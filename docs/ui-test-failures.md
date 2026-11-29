@@ -6900,3 +6900,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - `10942ba`、[mainの46255393070試行1・iOS 26手動明示選択](https://github.com/n624-dev/takupoke-ios/actions/runs/46255393070/job/141324177347)、iOS 26.5（23F77）・arm64、Xcode 27.2。2026-11-29 11:52:53 UTC、Apple MobileAssetカタログのネットワークエラー（code 47、`tryAgainLater=true`）で `xcodebuild -downloadPlatform` が終了70。XCTestは開始していない。
 - `MobileAssetError.Download|tryAgainLater|23F77` で直前の通常UI AとN185-CI6を照合。直前のPR試行2で同じランタイムの準備と手動明示選択が成功。残りのジョブの結果が確定してから、同じOS・SDK・ケースで再実行する。正式公開は公開ワークフロー自身のゲート判定を待つ。
+
+### 公開試行2でiOS 26手動単項目の消去ボタンへの接触が取り消された
+
+- `10942ba`、[公開46255393070試行2・iOS 26手動単項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46255393070/job/141358755309)、iOS 26.5、SDK 27.2。`testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground` はネイティブ消去ボタンの44pt枠を取得し、2026-11-29 14:35:21 UTCに枠中央のタッチがUIKitで取消（phase=4）。`ManualAssistanceChecks+Input.swift:148` で14:36:09に入力の全消去を確認できず、232.002秒で失敗。以降の入力・保存は未確認。
+- `Native clear|phase=4|消去` でN148と、正式の136089875821を確認。消去前の接触が取り消された段階が共通し、UIKitで取り消される下位原因は未確定。直前のPR全体試行2では同じiOS 26の手動単項目を通過。テスト・消去確認・待機期限を維持して、全ジョブ終端後に失敗したジョブを個別に指定する。正式公開の判定は同じ試行のジョブを照合する。
