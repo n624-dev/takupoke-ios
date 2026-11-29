@@ -6870,3 +6870,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - ソース `c7e32f0`、[全体46230503699の試行2・iOS 26通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141265806855)、Xcode 27.2、iOS 26.5。2026-11-29 07:31:09 UTC、`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable`（40.656秒）、`ApplicationChecks+WeekAppearance.swift:466`。横移動の着地0.232906秒から次の実枠0.332437秒まで99.530msで90msを超えた。以後の高さ変更中は最大49.760ms。初回のカウントダウン起動待ちと異なり、シミュレーター・アプリが起動し実描画を計測できた。
 - 週本文の作り直しは0件。着地からスクロール復帰まで約1.14ms、その後、着地16.12ms後から配置更新に約5.59ms。最初の実枠が遅れた全区間の原因は未確定。
+
+### #238 試行2のiOS 26通常UI Aで除外行の詳細を開けない
+
+- `c7e32f0`、[全体46230503699の試行2・iOS 26通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141265807130)、SDK 27.2、iOS 26.5。`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は「修正済み」から「除外した行」まで進んだ。07:34:25 UTCに対象行への接触開始を受信した後、この接触が取消（phase=4）になった。「3行目」のNavigationBarの待機は `ApplicationChecks.swift:149` で07:34:41 UTCに失敗。ケース241.306秒。後続は実行した。試行2はiOS 26通常A・Bが失敗し、残り13件は成功。
+- `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch|phase=4|除外した行` を照合。過去の画面照会や起動待ちとは段階が違う。週送りの候補 `e2ae0a0` は合格条件を維持して両OSの限定に成功し、着地後の最大間隔はiOS 26で61.892ms・iOS 27で45.263msだった。候補の全体46240783033で通常UI Aの元ケースも確認する。接触取消の下位原因は未確定。
