@@ -6865,3 +6865,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - ソース `c7e32f0`、[全体46230503699の試行1・iOS 26通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141246487326)、Xcode 27.2、iOS 26.5。ランタイム準備成功後、2026-11-29 06:38:49 UTC、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` の `ApplicationChecks.swift:139` でXCTestの起動進捗取得がタイムアウトした。ケースは183.229秒。後続のケースと後処理は実行した。全体は必須13件成功、iOS 26通常UI A・Bの2件失敗。
 - `Failed to get launch progress|testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` を検索し、同ケースの正式44700448423試行2と、今回の直前候補 `5f7c3c1` を照合した。前者はiOS 27の起動APIの返却待ち。直前候補はiOS 26通常UI Bを通過しており、起動ヘルパー、該当ケースとランナーに差分がない。今回の下位原因は未確定。同一ソースの失敗分2件を新しいランナーで再実行する。
+
+### #238 試行2のiOS 26通常UI Bで週送り着地直後の描画間隔が99.530ms
+
+- ソース `c7e32f0`、[全体46230503699の試行2・iOS 26通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141265806855)、Xcode 27.2、iOS 26.5。2026-11-29 07:31:09 UTC、`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable`（40.656秒）、`ApplicationChecks+WeekAppearance.swift:466`。横移動の着地0.232906秒から次の実枠0.332437秒まで99.530msで90msを超えた。以後の高さ変更中は最大49.760ms。初回のカウントダウン起動待ちと異なり、シミュレーター・アプリが起動し実描画を計測できた。
+- 週本文の作り直しは0件。着地からスクロール復帰まで約1.14ms、その後、着地16.12ms後から配置更新に約5.59ms。最初の実枠が遅れた全区間の原因は未確定。
