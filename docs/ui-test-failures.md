@@ -6875,3 +6875,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - `c7e32f0`、[全体46230503699の試行2・iOS 26通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141265807130)、SDK 27.2、iOS 26.5。`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は「修正済み」から「除外した行」まで進んだ。07:34:25 UTCに対象行への接触開始を受信した後、この接触が取消（phase=4）になった。「3行目」のNavigationBarの待機は `ApplicationChecks.swift:149` で07:34:41 UTCに失敗。ケース241.306秒。後続は実行した。試行2はiOS 26通常A・Bが失敗し、残り13件は成功。
 - `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch|phase=4|除外した行` を照合。過去の画面照会や起動待ちとは段階が違う。週送りの候補 `e2ae0a0` は合格条件を維持して両OSの限定に成功し、着地後の最大間隔はiOS 26で61.892ms・iOS 27で45.263msだった。候補の全体46240783033で通常UI Aの元ケースも確認する。接触取消の下位原因は未確定。
+
+### #238の更新後、iOS 26の手動3項目ジョブが45分の上限に到達
+
+- ソース `e2ae0a0`、[46240783033試行1のiOS 26手動3項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278497911)、指定iOS 26.5・Xcode 27.2。2026-11-29 09:05:49 UTCに取消で終了。GitHubのチェック注記は「The job has exceeded the maximum execution time of 45m0s」。ソース照合は成功し、準備と手動検査を含むステップの完了・後処理は記録されていない。ケースの最後に到達した段階はジョブログから確認できていない。
+- `maximum execution time of 45m|manual-26|testThreeFieldsRequireEachAcknowledgementAndFourRefuses` でN183-CI27を照合。同じ45分の上限で終了した先行例があり、直前の `c7e32f0` では同じOS・SDK・ケースが成功した。今回の週送り修正によるものとは判定せず、全ジョブ終端とログ確認後、準備条件・操作・合格基準を維持した再実行を選ぶ。
