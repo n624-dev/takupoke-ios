@@ -6895,3 +6895,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - `e2ae0a0`、[46240783033試行1のiOS 26手動明示選択](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278498024)、iOS 26.5、SDK 27.2。復旧List、ナビゲーションバー、選択欄を取得し、最初のスクロール後にListの再照会が返った。次の「時間割の復旧」バーの列挙が09:46:48 UTCに `ManualAssistanceChecks+Navigation.swift:55` で時間切れ。ケース227.711秒、終了65。XCTest失敗撮影あり。訂正と再起動の操作には到達していない。
 - 同じ試行の原本変更は同じスクロール後のList照会、こちらはList成功後のバー照会で止まった。正常な原本変更と明示選択を通した `c7e32f0` と比べ、週送りの修正による当該画面や手動スクリプトの変更はない。実アプリとXCTestのどちらで照会が止まったかは未確定。試行1の終端後に実行条件を維持して確認する。
+
+### 公開実行のiOS 26手動明示選択でAppleカタログの取得に失敗
+
+- `10942ba`、[mainの46255393070試行1・iOS 26手動明示選択](https://github.com/n624-dev/takupoke-ios/actions/runs/46255393070/job/141324177347)、iOS 26.5（23F77）・arm64、Xcode 27.2。2026-11-29 11:52:53 UTC、Apple MobileAssetカタログのネットワークエラー（code 47、`tryAgainLater=true`）で `xcodebuild -downloadPlatform` が終了70。XCTestは開始していない。
+- `MobileAssetError.Download|tryAgainLater|23F77` で直前の通常UI AとN185-CI6を照合。直前のPR試行2で同じランタイムの準備と手動明示選択が成功。残りのジョブの結果が確定してから、同じOS・SDK・ケースで再実行する。正式公開は公開ワークフロー自身のゲート判定を待つ。
