@@ -6880,3 +6880,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - ソース `e2ae0a0`、[46240783033試行1のiOS 26手動3項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278497911)、指定iOS 26.5・Xcode 27.2。2026-11-29 09:05:49 UTCに取消で終了。GitHubのチェック注記は「The job has exceeded the maximum execution time of 45m0s」。ソース照合は成功し、準備と手動検査を含むステップの完了・後処理は記録されていない。ケースの最後に到達した段階はジョブログから確認できていない。
 - `maximum execution time of 45m|manual-26|testThreeFieldsRequireEachAcknowledgementAndFourRefuses` でN183-CI27を照合。同じ45分の上限で終了した先行例があり、直前の `c7e32f0` では同じOS・SDK・ケースが成功した。今回の週送り修正によるものとは判定せず、全ジョブ終端とログ確認後、準備条件・操作・合格基準を維持した再実行を選ぶ。
+
+### #238の更新後、iOS 26通常UI AでAppleカタログの通信エラーが再発
+
+- `e2ae0a0`、[全体46240783033の試行1・iOS 26通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278497866)、Xcode 27.2、iOS 26.5（23F77）・arm64。2026-11-29 09:11:34 UTCにMobileAssetカタログの通信エラー（code 47、`tryAgainLater=true`）で `xcodebuild -downloadPlatform` は終了70。XCTestは未開始。
+- `MobileAssetError.Download|tryAgainLater` で同PRの46230503699試行1とN185-CI6を照合。候補の[iOS 26.5限定](https://github.com/n624-dev/takupoke-ios/actions/runs/46239066985/job/141271531268)では同じ取得手順と実UIが成功した。今回、XCTestへの到達を比較するため同じSDK、OSビルド、取得方法を維持して全ジョブ終端後に失敗した部分を再実行する。
