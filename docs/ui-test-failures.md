@@ -6890,3 +6890,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - `e2ae0a0`、[46240783033試行1のiOS 26手動原本変更](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278497931)、iOS 26.5、SDK 27.2。復旧のネイティブListを確認し、最初の検索とスクロールまで進んだ。09:28:55 UTCごろ次のList列挙を始め、09:31:08に `ManualAssistanceChecks+Navigation.swift:45` で `Timed out while evaluating UI query`。対象ケースは244.865秒、終了65。失敗時のXCTest撮影を記録した。原本の差し替えと拒否は未確認。
 - `ManualAssistanceChecks+Navigation.swift:45|Timed out while evaluating UI query` で同じList列挙の先行例を照合。正式527の同ケースは最初の設定Listで停止し、今回は復旧画面のスクロール後。直前の `c7e32f0` で同ケースが成功し、週送り修正による手動画面の実装・検査の差分はない。照会遅延の下位原因は未確定。終端後に同じケースを再実行し、原本変更・採用拒否・正常結果の保持を検証する。
+
+### #238の更新後、iOS 26手動明示選択で復旧画面のナビゲーションバー照会が時間切れ
+
+- `e2ae0a0`、[46240783033試行1のiOS 26手動明示選択](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278498024)、iOS 26.5、SDK 27.2。復旧List、ナビゲーションバー、選択欄を取得し、最初のスクロール後にListの再照会が返った。次の「時間割の復旧」バーの列挙が09:46:48 UTCに `ManualAssistanceChecks+Navigation.swift:55` で時間切れ。ケース227.711秒、終了65。XCTest失敗撮影あり。訂正と再起動の操作には到達していない。
+- 同じ試行の原本変更は同じスクロール後のList照会、こちらはList成功後のバー照会で止まった。正常な原本変更と明示選択を通した `c7e32f0` と比べ、週送りの修正による当該画面や手動スクリプトの変更はない。実アプリとXCTestのどちらで照会が止まったかは未確定。試行1の終端後に実行条件を維持して確認する。
