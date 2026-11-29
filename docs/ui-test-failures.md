@@ -6885,3 +6885,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - `e2ae0a0`、[全体46240783033の試行1・iOS 26通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278497866)、Xcode 27.2、iOS 26.5（23F77）・arm64。2026-11-29 09:11:34 UTCにMobileAssetカタログの通信エラー（code 47、`tryAgainLater=true`）で `xcodebuild -downloadPlatform` は終了70。XCTestは未開始。
 - `MobileAssetError.Download|tryAgainLater` で同PRの46230503699試行1とN185-CI6を照合。候補の[iOS 26.5限定](https://github.com/n624-dev/takupoke-ios/actions/runs/46239066985/job/141271531268)では同じ取得手順と実UIが成功した。今回、XCTestへの到達を比較するため同じSDK、OSビルド、取得方法を維持して全ジョブ終端後に失敗した部分を再実行する。
+
+### #238の更新後、iOS 26手動原本変更で復旧リストの再照会が時間切れ
+
+- `e2ae0a0`、[46240783033試行1のiOS 26手動原本変更](https://github.com/n624-dev/takupoke-ios/actions/runs/46240783033/job/141278497931)、iOS 26.5、SDK 27.2。復旧のネイティブListを確認し、最初の検索とスクロールまで進んだ。09:28:55 UTCごろ次のList列挙を始め、09:31:08に `ManualAssistanceChecks+Navigation.swift:45` で `Timed out while evaluating UI query`。対象ケースは244.865秒、終了65。失敗時のXCTest撮影を記録した。原本の差し替えと拒否は未確認。
+- `ManualAssistanceChecks+Navigation.swift:45|Timed out while evaluating UI query` で同じList列挙の先行例を照合。正式527の同ケースは最初の設定Listで停止し、今回は復旧画面のスクロール後。直前の `c7e32f0` で同ケースが成功し、週送り修正による手動画面の実装・検査の差分はない。照会遅延の下位原因は未確定。終端後に同じケースを再実行し、原本変更・採用拒否・正常結果の保持を検証する。
