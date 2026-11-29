@@ -27,13 +27,15 @@ final class FixtureGridMeasurements: ObservableObject {
 }
 
 struct FixtureActiveGridMetrics: View {
-    @Environment(\.isDisplayedTimetableWeek) private var isDisplayed
+    let week: SchoolDate
+    let selection: TimetableWeekSelection
     @ObservedObject private var motion = FixtureWeekMotionRecorder.shared
     @ObservedObject var measurements: FixtureGridMeasurements
     let read: () -> String
 
     var body: some View {
         // The layout assertions read this snapshot after the real frame capture.
+        let isDisplayed = selection.date == week
         if isDisplayed && !motion.isRecording {
             Text("grid metrics").font(.system(size: 1)).foregroundStyle(.clear)
                 .accessibilityIdentifier("fixture-grid-metrics")
