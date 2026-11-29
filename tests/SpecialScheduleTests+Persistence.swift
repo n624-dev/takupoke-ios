@@ -6,7 +6,8 @@ import GRDB
 
 extension SpecialScheduleTests {
     func testSpecialStoreRecoversOtherPDFWhenOneSavedPayloadIsUnreadable() throws {
-        for legacy in [false, true] {
+        enum Damage: CaseIterable { case unreadable, legacyUnreadable, identifiable, shared, interruptedShared }
+        for damage in Damage.allCases {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }
             let ownerQueue = DispatchQueue(label: "fictional-special-recovery")
@@ -23,9 +24,17 @@ extension SpecialScheduleTests {
             }
             let savedExam = try XCTUnwrap(store.savedURL(for: .exam))
             let savedReturn = try XCTUnwrap(store.savedURL(for: .examReturn))
+            let ownReference = try JSONEncoder().encode(XCTUnwrap(store.sources[.examReturn]))
+            var damaged = Data([0x7B])
+            if damage == .identifiable { damaged = ownReference }
+            if damage == .shared || damage == .interruptedShared {
+                var shared = try XCTUnwrap(JSONSerialization.jsonObject(with: ownReference) as? [String: Any])
+                shared["storedName"] = savedExam.lastPathComponent.lowercased()
+                damaged = try JSONSerialization.data(withJSONObject: shared)
+            }
             try store.queue.write { db in
-                try db.execute(sql: "UPDATE specialSchedule SET payload = ? WHERE kind = 'examReturn'", arguments: [Data([0x7B])])
-                if legacy { try db.execute(sql: "DROP TABLE specialSource; DROP TABLE specialAcquisitionAttempt") }
+                try db.execute(sql: "UPDATE specialSchedule SET payload = ? WHERE kind = 'examReturn'", arguments: [damaged])
+                if damage == .legacyUnreadable { try db.execute(sql: "DROP TABLE specialSource; DROP TABLE specialAcquisitionAttempt") }
             }
             try store.queue.close()
             let database = root.appendingPathComponent("specials.sqlite")
@@ -40,6 +49,48 @@ extension SpecialScheduleTests {
             XCTAssertTrue(FileManager.default.fileExists(atPath: savedReturn.path))
             let reopened = try SpecialScheduleStore.openRecovering(root: root, ownerQueue: ownerQueue)
             XCTAssertEqual(try Data(contentsOf: XCTUnwrap(reopened.savedURL(for: .exam))), Data("%PDF-fictional-exam".utf8))
+            try reopened.removeSelection(.exam)
+            let afterRemoval = try SpecialScheduleStore.openRecovering(root: root, ownerQueue: ownerQueue)
+            XCTAssertNil(afterRemoval.records[.exam])
+            XCTAssertEqual(FileManager.default.fileExists(atPath: savedExam.path), damage != .identifiable)
+            XCTAssertEqual(try Data(contentsOf: savedReturn), Data("%PDF-fictional-examReturn".utf8))
+            let archive = try DatabaseQueue(path: database.path)
+            try archive.read { db in
+                XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM specialSchedule WHERE kind = 'exam'"), 0)
+                XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM specialSchedule WHERE kind = 'examReturn'"), 1)
+            }
+            if damage == .unreadable || damage == .legacyUnreadable {
+                // A later successful identification must still be able to finish
+                // the deletion after both stores have been reopened.
+                try archive.write { db in
+                    try db.execute(sql: "UPDATE specialSchedule SET payload = ? WHERE kind = 'examReturn'", arguments: [ownReference])
+                }
+                _ = try SpecialScheduleStore.openRecovering(root: root, ownerQueue: ownerQueue)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: savedExam.path))
+                XCTAssertTrue(FileManager.default.fileExists(atPath: savedReturn.path))
+            }
+            if damage == .shared || damage == .interruptedShared {
+                let staged = afterRemoval.newStagingURL()
+                try Data(contentsOf: savedReturn).write(to: staged)
+                let copy = try MaterialFileReader.copy(staged, to: nil, isWorkbook: false, check: {})
+                try afterRemoval.saveSelection(staged: staged, kind: .examReturn, originalName: "return.pdf",
+                                               byteCount: copy.count, digest: copy.digest)
+                if damage == .interruptedShared {
+                    // Unknown archive schemas are left intact. Both durable intents
+                    // must resume at startup even if the issuing operation has ended.
+                    try archive.write { try $0.execute(sql: "CREATE TABLE fictionalPending (id INTEGER)") }
+                }
+                try afterRemoval.removeSelection(.examReturn)
+                if damage == .interruptedShared {
+                    XCTAssertTrue(FileManager.default.fileExists(atPath: savedExam.path))
+                    XCTAssertTrue(FileManager.default.fileExists(atPath: savedReturn.path))
+                    try archive.write { try $0.execute(sql: "DROP TABLE fictionalPending") }
+                    _ = try SpecialScheduleStore.openRecovering(root: root, ownerQueue: ownerQueue)
+                }
+                XCTAssertFalse(FileManager.default.fileExists(atPath: savedExam.path))
+                XCTAssertFalse(FileManager.default.fileExists(atPath: savedReturn.path))
+            }
+            try archive.close()
         }
     }
 

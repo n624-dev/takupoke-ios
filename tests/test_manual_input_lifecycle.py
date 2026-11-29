@@ -388,6 +388,11 @@ print("Verified actual stale/missing/review callback rejection and current callb
             self.skipTest("Swift required to execute the production retention lifecycle")
         application = (ROOT / "Takupoke/ApplicationData.swift").read_text(encoding="utf-8")
         prepare = block(application, "    func prepare(")
+        content = (ROOT / "Takupoke/ContentView.swift").read_text(encoding="utf-8")
+        timer = block(content, "        .onReceive(boundaryCheck) {").split(" in", 1)[1].rsplit("}", 1)[0]
+        self.assertIn("Timer.publish(every: 30", content)
+        self.assertEqual(timer.count("Task { await activate() }"), 1)
+        timer = timer.replace("Task { await activate() }", "scheduled = Task { await activate() }")
         original_root = ('try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,\n'
                          '                                                  appropriateFor: nil, create: true)')
         self.assertEqual(prepare.count(original_root), 1)
@@ -457,6 +462,13 @@ struct SchoolDataPeriod: Equatable {
     var recoveredRetention: String?
     var loadedPeriod: SchoolDataPeriod? = .init(half:1)
     func setFileMonitoring(_ enabled: Bool) { precondition(!enabled) }
+    enum Phase { case active, background }
+    var scenePhase = Phase.active
+    func activate() async { _ = await prepare() }
+    var scheduled: Task<Void, Never>?
+    func boundaryTick() {
+TIMER
+    }
 RECOVERY_ACTION
 PREPARE
 STOP
@@ -486,8 +498,14 @@ STOP
             precondition(app.links.resets == 1 && app.times.resets == 1 && app.countdown.includesDelivered == [true])
             app.countdown.response = true
             app.notifications.response = true
-            let recovered = await app.prepare()
-            precondition(recovered && app.ready && !app.retentionFailure && app.retentionFailureReason == nil)
+            app.scenePhase = .background
+            app.boundaryTick()
+            precondition(app.scheduled == nil && !app.ready)
+            app.scenePhase = .active
+            app.boundaryTick()
+            precondition(app.scheduled != nil)
+            await app.scheduled?.value
+            precondition(app.ready && !app.retentionFailure && app.retentionFailureReason == nil)
             precondition(app.loadedPeriod?.half == 2 && app.retentionNotice == !corrupt && !app.preparing)
             precondition((app.recoveredRetention != nil) == corrupt)
             precondition(SchoolDataRetention.replaced == 1 && SchoolDataRetention.quarantined == (corrupt ? 1 : 0))
@@ -495,7 +513,7 @@ STOP
         }
     }
 }
-'''.replace("RECOVERY_ACTION", block(application, "    var canRecoverRetention:")).replace(
+'''.replace("TIMER", timer).replace("RECOVERY_ACTION", block(application, "    var canRecoverRetention:")).replace(
     "PREPARE", prepare.replace(original_root, "testRoot")).replace(
     "STOP", block(application, "    private func stopPrivateWork("))
         with tempfile.TemporaryDirectory(prefix="retention-notice-retry-") as scratch:

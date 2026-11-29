@@ -15,17 +15,18 @@ final class SpecialScheduleStore {
     var records: [SpecialScheduleKind: SpecialScheduleRecord] = [:]
     var sources: [SpecialScheduleKind: SpecialScheduleSource] = [:]
     var acquisitionAttempts: [SpecialScheduleKind: AcquisitionAttempt] = [:]
-    var wasPartiallyRecovered: Bool { root.lastPathComponent == "recovered" }
+    private let preservedRoot: URL?
+    var wasPartiallyRecovered: Bool { preservedRoot != nil }
 
     static func openRecovering(root: URL, ownerQueue: DispatchQueue) throws -> SpecialScheduleStore {
         let recovered = root.appendingPathComponent("recovered", isDirectory: true)
         if FileManager.default.fileExists(atPath: recovered.path) {
-            return try SpecialScheduleStore(root: recovered, ownerQueue: ownerQueue)
+            return try SpecialScheduleStore(root: recovered, ownerQueue: ownerQueue, preservedRoot: root)
         }
         do { return try SpecialScheduleStore(root: root, ownerQueue: ownerQueue) }
         catch StoreError.invalidState {
             guard try recoverReadableSchedules(from: root, to: recovered) else { throw StoreError.invalidState }
-            return try SpecialScheduleStore(root: recovered, ownerQueue: ownerQueue)
+            return try SpecialScheduleStore(root: recovered, ownerQueue: ownerQueue, preservedRoot: root)
         }
     }
 
@@ -106,7 +107,8 @@ final class SpecialScheduleStore {
         return true
     }
 
-    init(root: URL, ownerQueue: DispatchQueue = DispatchQueue(label: "io.github.n624dev.takupoke.special-owner", qos: .userInitiated)) throws {
+    init(root: URL, ownerQueue: DispatchQueue = DispatchQueue(label: "io.github.n624dev.takupoke.special-owner", qos: .userInitiated), preservedRoot: URL? = nil) throws {
+        self.preservedRoot = preservedRoot
         self.ownerQueue = ownerQueue
         self.root = root
         files = root.appendingPathComponent("files", isDirectory: true)
@@ -203,6 +205,7 @@ final class SpecialScheduleStore {
         }) ?? [:]
         try removeUnreferencedFiles()
         for kind in Array(records.keys) { try recertifyAccepted(kind:kind) }
+        resumeArchivedRemovals()
     }
 
     private static func readRecords(_ db: Database, files: URL, kind: SpecialScheduleKind? = nil) throws -> [SpecialScheduleKind: SpecialScheduleRecord] {
@@ -308,6 +311,13 @@ final class SpecialScheduleStore {
             try db.execute(sql: "DELETE FROM specialSource WHERE kind = ?", arguments: [kind.rawValue])
             try db.execute(sql: "DELETE FROM specialSchedule WHERE kind = ?", arguments: [kind.rawValue])
             try Self.writeAcquisitionAttempt(nil, kind: kind, db: db)
+            if preservedRoot != nil {
+                try db.execute(sql: """
+                    CREATE TABLE IF NOT EXISTS archiveRemoval (kind TEXT PRIMARY KEY NOT NULL, proofs BLOB NOT NULL);
+                    """)
+                try db.execute(sql: "INSERT OR IGNORE INTO archiveRemoval VALUES (?, ?)",
+                               arguments: [kind.rawValue, try JSONEncoder().encode([ArchivedPDF]())])
+            }
         }
         sources.removeValue(forKey: kind)
         records.removeValue(forKey: kind)
@@ -316,6 +326,133 @@ final class SpecialScheduleStore {
         let retained = Set(sources.values.map(\.storedName) + records.values.map(\.storedName))
         for name in names.subtracting(retained) {
             try? SavedPDFLease.retire(files.appendingPathComponent(name))
+        }
+        resumeArchivedRemovals(first: kind)
+    }
+
+    private struct ArchivedPDF: Codable, Hashable {
+        let kind: SpecialScheduleKind
+        let storedName: String
+        let byteCount: Int
+        let digest: String
+
+        var hasValidIdentity: Bool {
+            storedName.utf8.count == 40 && storedName.hasSuffix(".pdf") &&
+                UUID(uuidString: String(storedName.dropLast(4))) != nil &&
+                (1...MaterialLibrary.maximumBytes).contains(byteCount) && digest.utf8.count == 64
+        }
+    }
+
+    private func resumeArchivedRemovals(first: SpecialScheduleKind? = nil) {
+        guard let preservedRoot else { return }
+        do {
+            let pending = try queue.read { db -> [String] in
+                guard try db.tableExists("archiveRemoval") else { return [] }
+                return try String.fetchAll(db, sql: "SELECT kind FROM archiveRemoval ORDER BY kind IS ? DESC, kind",
+                                           arguments: [first?.rawValue])
+            }
+            // On restart either intent can release a shared file for the other.
+            // Revisit the earlier kind once after removing the remaining references.
+            let retry = first == nil ? pending.dropLast() : []
+            for key in pending + retry {
+                guard let kind = SpecialScheduleKind(rawValue: key) else { continue }
+                // A transient archive failure leaves this intent for the next opening.
+                try? removeArchivedSelection(kind, at: preservedRoot)
+            }
+        } catch { return }
+    }
+
+    /// The archive is the former live database. Opening it as a normal store would
+    /// migrate it and sweep unreferenced PDFs, including evidence from unreadable rows.
+    private func removeArchivedSelection(_ kind: SpecialScheduleKind, at root: URL) throws {
+        let directory = root.resolvingSymlinksInPath().standardizedFileURL
+        let database = directory.appendingPathComponent("specials.sqlite")
+        let files = directory.appendingPathComponent("files", isDirectory: true)
+        guard database.resolvingSymlinksInPath().standardizedFileURL == database,
+              files.resolvingSymlinksInPath().standardizedFileURL == files else { return }
+        let persisted = try queue.read { db in
+            try Data.fetchOne(db, sql: "SELECT proofs FROM archiveRemoval WHERE kind = ?", arguments: [kind.rawValue])
+        }
+        guard let persisted else { return }
+        var proofs = try JSONDecoder().decode(Set<ArchivedPDF>.self, from: persisted)
+        guard proofs.allSatisfy({ $0.kind == kind && $0.hasValidIdentity }) else { return }
+        do {
+            let attributes = try database.resourceValues(forKeys: [.isRegularFileKey])
+            guard attributes.isRegularFile == true else { return }
+            let archive = try DatabaseQueue(path: database.path)
+            defer { try? archive.close() }
+            let retainedNames = try archive.write { db -> Set<String>? in
+                // Only modify the app's known archive layout. An unknown schema or
+                // trigger could couple deletion of this row to unrelated evidence.
+                let tables = Set(try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table'"))
+                guard tables.contains("specialSchedule"),
+                      tables.isSubset(of: ["specialSchedule", "specialSource", "specialAcquisitionAttempt"]),
+                      try Int.fetchOne(db, sql: "SELECT count(*) FROM sqlite_master WHERE type IN ('trigger', 'view')") == 0,
+                      try String.fetchAll(db, sql: "PRAGMA quick_check") == ["ok"],
+                      try Int.fetchOne(db, sql: "PRAGMA user_version") == 0,
+                      try Int.fetchOne(db, sql: "PRAGMA application_id") == 0 else { return nil }
+                for table in tables {
+                    guard try db.columns(in: table).map(\.name) == ["kind", "payload"],
+                          try db.primaryKey(table).columns == ["kind"],
+                          try db.foreignKeys(on: table).isEmpty else { return nil }
+                }
+
+                let previous = proofs
+                var identifiedTables: [String] = []
+                var otherNames: Set<String> = []
+                var allNamesKnown = true
+                for table in ["specialSchedule", "specialSource"] where tables.contains(table) {
+                    for row in try Row.fetchAll(db, sql: "SELECT kind, payload FROM \(table)") {
+                        let rawKind: DatabaseValue = row["kind"]
+                        let rawPayload: DatabaseValue = row["payload"]
+                        guard let key = String.fromDatabaseValue(rawKind),
+                              let data = Data.fromDatabaseValue(rawPayload),
+                              let ref = try? JSONDecoder().decode(ArchivedPDF.self, from: data),
+                              ref.kind.rawValue == key, ref.hasValidIdentity else {
+                            allNamesKnown = false
+                            continue
+                        }
+                        if ref.kind == kind {
+                            identifiedTables.append(table)
+                            proofs.insert(ref)
+                        } else {
+                            otherNames.insert(ref.storedName.lowercased())
+                        }
+                    }
+                }
+                // Persist only the identity needed for file cleanup before the archive
+                // can forget it. Either database can be retried after an interruption.
+                if proofs != previous {
+                    let data = try JSONEncoder().encode(proofs)
+                    try queue.write { active in
+                        try active.execute(sql: "UPDATE archiveRemoval SET proofs = ? WHERE kind = ?", arguments: [data, kind.rawValue])
+                    }
+                }
+                for table in identifiedTables {
+                    try db.execute(sql: "DELETE FROM \(table) WHERE kind = ?", arguments: [kind.rawValue])
+                }
+                if tables.contains("specialAcquisitionAttempt"), !identifiedTables.isEmpty {
+                    try db.execute(sql: "DELETE FROM specialAcquisitionAttempt WHERE kind = ?", arguments: [kind.rawValue])
+                }
+                return allNamesKnown ? otherNames : nil
+            }
+            guard let retainedNames else { return }
+            for ref in proofs where !retainedNames.contains(ref.storedName.lowercased()) {
+                let url = files.appendingPathComponent(ref.storedName)
+                if try MaterialFileReader.matchesStoredCopy(url, byteCount: ref.byteCount, digest: ref.digest, isWorkbook: false) {
+                    try SavedPDFLease.retire(url)
+                }
+            }
+            // Another deselection can later release the last shared reference.
+            guard proofs.allSatisfy({ !retainedNames.contains($0.storedName.lowercased()) }) else { return }
+            try queue.write { db in
+                try db.execute(sql: "DELETE FROM archiveRemoval WHERE kind = ?", arguments: [kind.rawValue])
+            }
+        } catch let error as CocoaError where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) {
+            return
+        } catch let error as DatabaseError where error.resultCode == .SQLITE_CORRUPT || error.resultCode == .SQLITE_NOTADB {
+            // Preserve an archive whose rows cannot be identified.
+            return
         }
     }
 

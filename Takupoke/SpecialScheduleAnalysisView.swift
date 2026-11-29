@@ -164,7 +164,7 @@ struct SpecialScheduleAnalysisView: View {
             Button("キャンセル", role: .cancel) {}
             Button("選択を解除", role: .destructive) { model.removeSelection(kind) }
         } message: {
-            Text("端末に保存したこの資料のPDF、解析結果、訂正内容、関連する通知が削除されます。OneDriveなどの元ファイルは残ります。")
+            Text("端末に保存したこの資料のPDF、解析結果、訂正内容、関連する通知が削除されます。復旧時の退避コピーも、この資料と特定して個別に削除できるものは削除します。OneDriveなどの元ファイルは残ります。")
         }
         .background(
             MaterialDocumentPicker(item: $fileRequest, requestID: fileRequest?.id,
