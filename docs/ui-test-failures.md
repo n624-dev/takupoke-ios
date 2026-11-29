@@ -6860,3 +6860,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 
 - ソース `c7e32f0`、[全体46230503699の試行1・iOS 26通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141246487491)、Xcode 27.2、iOS 26.5（23F77）、arm64。2026-11-29 06:47:16 UTC、Apple MobileAssetのランタイムカタログ要求がネットワークエラー（code 47、`tryAgainLater=true`）になり、`xcodebuild -downloadPlatform` が終了70を返した。シミュレーター作成とXCTestは開始していない。
 - `MobileAssetError.Download|tryAgainLater|23F77` でN185-CI6とN185-CI8を確認し、N185-CI6のソース `0294c79` と現在の準備スクリプトで同じダウンロード条件を確認した。試行1では同じ26.5を使う別の手動訂正ジョブ3件が成功している。今回もAppleの要求が失敗した範囲で、アプリ側の不具合は観測されていない。試行1のすべてのジョブが終了したら、同じコード・OS・SDK・合格条件で失敗分を再実行する。
+
+### #238 全体CIでiOS 26通常UI Bの起動進捗を取得できない
+
+- ソース `c7e32f0`、[全体46230503699の試行1・iOS 26通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141246487326)、Xcode 27.2、iOS 26.5。ランタイム準備成功後、2026-11-29 06:38:49 UTC、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` の `ApplicationChecks.swift:139` でXCTestの起動進捗取得がタイムアウトした。ケースは183.229秒。後続のケースと後処理は実行した。全体は必須13件成功、iOS 26通常UI A・Bの2件失敗。
+- `Failed to get launch progress|testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` を検索し、同ケースの正式44700448423試行2と、今回の直前候補 `5f7c3c1` を照合した。前者はiOS 27の起動APIの返却待ち。直前候補はiOS 26通常UI Bを通過しており、起動ヘルパー、該当ケースとランナーに差分がない。今回の下位原因は未確定。同一ソースの失敗分2件を新しいランナーで再実行する。
