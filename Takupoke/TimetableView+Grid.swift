@@ -76,7 +76,7 @@ extension TimetableView {
                 }
                 // This probe starts at the first lesson, so the header's
                 // final bottom is read from geometry, never fed back into layout.
-                .background(WeekPullObserver(week: week, pull: weekPull))
+                .background(WeekPullAttachment(week: week, selection: weekSelection, pull: weekPull))
                 ForEach(columns, id: \.day) { column in
                     if eventsOnly, let title = column.fullDayEventTitle {
                         fullDayEventCard(title, width: column.width, height: nil)
@@ -90,7 +90,7 @@ extension TimetableView {
         .scrollBounceBehavior(.always, axes: .horizontal)
         .fixedSize(horizontal: false, vertical: true)
         .dynamicTypeSize(.large...)
-        .modifier(WeekGridAccessibility(label: "\(selectedClasses.map(TimetableDisplayText.className).joined(separator: "・"))の週の時間割"))
+        .modifier(WeekGridAccessibility(week: week, selection: weekSelection, label: "\(selectedClasses.map(TimetableDisplayText.className).joined(separator: "・"))の週の時間割"))
         return VStack(spacing: 0) {
             if let updateFocus, days.contains(updateFocus) {
                 ScrollViewReader { scroll in
@@ -225,15 +225,13 @@ private struct WeekPageMeasurement: Equatable {
     let revision: [String]
 }
 
-extension EnvironmentValues {
-    @Entry var isDisplayedTimetableWeek = false
-}
-
 private struct WeekGridAccessibility: ViewModifier {
-    @Environment(\.isDisplayedTimetableWeek) private var isDisplayed
+    let week: SchoolDate
+    let selection: TimetableWeekSelection
     let label: String
 
     func body(content: Content) -> some View {
+        let isDisplayed = selection.date == week
         content.accessibilityIdentifier(isDisplayed ? "timetable-week-grid" : "")
             .accessibilityLabel(isDisplayed ? label : "")
             .accessibilityHidden(!isDisplayed)
@@ -374,7 +372,6 @@ private struct PositionedWeekPage: View, Equatable {
             .allowsHitTesting(acceptsTouches)
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!isDisplayed)
-            .environment(\.isDisplayedTimetableWeek, isDisplayed)
     }
 }
 
@@ -841,12 +838,24 @@ private struct WeekPullBadge: View {
     }
 }
 
+// Scope selection changes to the probe and the accessibility modifier.
+// The prepared grid's lessons do not read whether their week is selected.
+private struct WeekPullAttachment: View {
+    let week: SchoolDate
+    let selection: TimetableWeekSelection
+    let pull: WeekPullProgress
+
+    var body: some View {
+        WeekPullObserver(week: week, pull: pull, isDisplayed: selection.date == week)
+    }
+}
+
 /// Observe the horizontal scroll view's own pan. No competing gesture recognizer
 /// is installed, so wide content keeps priority over switching weeks.
 private struct WeekPullObserver: UIViewRepresentable {
-    @Environment(\.isDisplayedTimetableWeek) private var isDisplayed
     let week: SchoolDate
     let pull: WeekPullProgress
+    let isDisplayed: Bool
     func makeUIView(context: Context) -> Probe {
         let view = Probe(); view.isUserInteractionEnabled = false; return view
     }

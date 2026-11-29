@@ -545,6 +545,12 @@ final class Counter: @unchecked Sendable { var value = 0 }
         self.assertEqual(controls.count("bounds.contains("), 2)
         self.assertIn("bounds: bounds, revision: revision", block(grid, "func weekGrid("))
         self.assertIn("weekBounds.contains(target)", block(grid, "func weekGrid("))
+        positioned = block(grid, "private struct PositionedWeekPage:")
+        self.assertNotIn(".environment(", positioned)
+        self.assertIn(".allowsHitTesting(acceptsTouches)", positioned)
+        self.assertIn(".accessibilityHidden(!isDisplayed)", positioned)
+        self.assertIn("let isDisplayed = selection.date == week", block(grid, "private struct WeekGridAccessibility:"))
+        self.assertIn("isDisplayed: selection.date == week", block(grid, "private struct WeekPullAttachment:"))
         program = """import Foundation
 struct WeekPage: Equatable { let date: Int; let revision: Int }
 final class WeekPageMotion { var reservedHeight: CGFloat = 240 }

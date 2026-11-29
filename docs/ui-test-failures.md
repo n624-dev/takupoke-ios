@@ -6855,3 +6855,4 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 - 基点 `48a0a73` の作業差分、Swift 6.1.2／SQLite 3.53.4／Linux、Actions・Simulator未使用。11:03:28 UTCに `testFirstRegularAcquisitionFailurePersistsWithoutAnOriginal` が `invalidState` で停止。テストからは初回DB作成・失敗記録・再読込のいずれが停止したか未確定。特別資料の初回失敗の記録・再読込のケースは成功。Swift 135件中失敗1件。
 - `LocalMaterialDatabase.openLibrary` は先行所有者が保持する `LibraryLock` を `LOCK_EX` で取得できなければ `invalidState` を返す。初回テストは書き込み側を生存させたまま再読込していた。書き込み側を閉じてから再読込し、正常な排他制御と再起動時の永続化を両立する条件で再検証する。
 - 修正後の同じ135件は失敗0。初回取得失敗、選択中止、排他を解放した後の再読込、4種類の失敗理由と未取得表示まで検証した。
+- `WeekPagesCanvas|horizontal-arrival|configuration-begin` で `b33f6a3` の119.065ms、`28277ba` の97.385msと直近成功の `d0ab384` の往復54.754ms・66.632msを照合した。いずれも同じiOS 26.5／SDK 27.2で高さの実変化を測る。週の選択状態がページ全体へEnvironment値として渡り、着地のたびに準備済みの授業セルまで更新が伝わりうる。変更案では、選択への依存を操作を監視する小さいビューと、アクセシビリティを切り替える修飾子に限定する。週の識別子、初回の横移動、位置、タッチ、表示中の週だけのAX露出、90msの条件を維持する。LinuxのUI契約52件が成功。Xcode 27.2とiOS 26.5・27.0の週送り限定で、実位置を保ったまま着地間隔が収まるかを検証する。
