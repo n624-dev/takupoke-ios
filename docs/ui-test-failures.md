@@ -6855,3 +6855,8 @@ N245追記：ハーネス同期後のPython全体352件は266.187秒・失敗0�
 - 基点 `48a0a73` の作業差分、Swift 6.1.2／SQLite 3.53.4／Linux、Actions・Simulator未使用。11:03:28 UTCに `testFirstRegularAcquisitionFailurePersistsWithoutAnOriginal` が `invalidState` で停止。テストからは初回DB作成・失敗記録・再読込のいずれが停止したか未確定。特別資料の初回失敗の記録・再読込のケースは成功。Swift 135件中失敗1件。
 - `LocalMaterialDatabase.openLibrary` は先行所有者が保持する `LibraryLock` を `LOCK_EX` で取得できなければ `invalidState` を返す。初回テストは書き込み側を生存させたまま再読込していた。書き込み側を閉じてから再読込し、正常な排他制御と再起動時の永続化を両立する条件で再検証する。
 - 修正後の同じ135件は失敗0。初回取得失敗、選択中止、排他を解放した後の再読込、4種類の失敗理由と未取得表示まで検証した。
+
+### #238 全体CIでiOS 26のAppleランタイムカタログ取得が失敗
+
+- ソース `c7e32f0`、[全体46230503699の試行1・iOS 26通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46230503699/job/141246487491)、Xcode 27.2、iOS 26.5（23F77）、arm64。2026-11-29 06:47:16 UTC、Apple MobileAssetのランタイムカタログ要求がネットワークエラー（code 47、`tryAgainLater=true`）になり、`xcodebuild -downloadPlatform` が終了70を返した。シミュレーター作成とXCTestは開始していない。
+- `MobileAssetError.Download|tryAgainLater|23F77` でN185-CI6とN185-CI8を確認し、N185-CI6のソース `0294c79` と現在の準備スクリプトで同じダウンロード条件を確認した。試行1では同じ26.5を使う別の手動訂正ジョブ3件が成功している。今回もAppleの要求が失敗した範囲で、アプリ側の不具合は観測されていない。試行1のすべてのジョブが終了したら、同じコード・OS・SDK・合格条件で失敗分を再実行する。
