@@ -6879,3 +6879,9 @@ Linux Swift 6.1.2のローカルテストで、初回の testSQLiteReparsesRetai
 [全体46384202631・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46384202631/job/141730347343)、399122d、ubuntu-24.04。08:50 UTCに Distribution tests の382件中1件がエラー。test_native_motion_only_invalidates_the_footer_for_horizontal_changes でLinuxの swiftc -static-stdlib が30秒を超えた。実行ファイルのアサーションは未到達。依存するAppleの検証はスキップされた。
 
 失敗索引の「static-stdlib」「Observation」「test_native_motion_only_invalidates」を照合した。過去に動的リンクの未定義シンボルを避けるため静的リンクを採用している。今回はリンクエラーが出る前の期限切れで、プローブ・抽出対象の週送りコード・コンパイラ引数はいずれもmainからの差分0。同じソースをLinux Swift 6.1.2の同じ検査でコンパイル・実行し、3.338秒で成功した。元の制限、静的リンク、アサーションを維持し、同じSHAの失敗ジョブと依存ジョブのみを再試行する。
+
+### #241 iOS 27でテスト起動時にCoreSimulatorが終了
+
+[全体46384202631・試行2・iOS 27 UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46384202631/job/141738969209)、399122d、iOS 27.0／SDK 27.2。09:12:46 UTCの週送り検査開始後、xcodebuildが09:12:48に CoreSimulator の addDevicePairAsync で「Invalid parameter not satisfying: devicePair」を出して終了した。失敗時画像の取得もタイムアウトした。週送りの画面アサーションには到達していない。試行2のLinux検査は成功。
+
+devicePair・addDevicePairAsync・subscribeToNotificationsWithErrorで既往N169の記録を照合した。同じデバイスペアの例外で、今回の差分にはランナー・週送りの操作手順・SDK設定の変更がない。独立ジョブの結果を待ち、このジョブは同一ソース、同じ端末とチェック内容で再試行する。
