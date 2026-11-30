@@ -14,7 +14,9 @@ enum SchoolClassCatalog {
     // Bump the XLSX parser version whenever a confirmed edition changes.
     static let xlsxParserVersion = 16
     private static let allTargetsBySchoolYear: [Int: [String: [String]]] = [
-        2026: Dictionary(uniqueKeysWithValues: (2...5).map { (String($0), departmentClasses[$0 - 1]) })
+        2026: Dictionary(uniqueKeysWithValues: (2...5).map { grade in
+            (String(grade), ["CN", "ES", "IT"].map { "\(grade)_\($0)" })
+        })
     ]
 
     static func allTargets(grades: [String], date: String) throws -> [String] {

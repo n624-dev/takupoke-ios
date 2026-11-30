@@ -130,16 +130,33 @@ final class ScheduleNotificationTests: XCTestCase {
         }
         var baseline = Snapshot()
         baseline.changeDocument = "before"
-        baseline.changes = Set(try values([prior]).map { row in
-            Snapshot.Change(date: row.date, className: row.className, period: row.period, fingerprint: try XCTUnwrap(row.legacyFingerprint))
-        })
-        func update(_ rows: [[String]]) throws -> Snapshot {
+        func oldRows(_ row: [String]) throws -> Set<Snapshot.Change> {
+            Set(try values([row]).map { old in
+                Snapshot.Change(date: old.date, className: old.className, period: old.period, fingerprint: try XCTUnwrap(old.legacyFingerprint))
+            })
+        }
+        baseline.changes = try oldRows(prior)
+        func update(_ rows: [[String]], classes: Set<String> = ["1_1", "1_IT"]) throws -> Snapshot {
             try baseline.reconciling(changes: values(rows), specials: [:], availability: .init(changes: .available, specials: [:]),
-                today: day, classes: ["1_1","1_IT"], changesEnabled: true, specialsEnabled: false, changeDocument: "after")
+                today: day, classes: classes, changesEnabled: true, specialsEnabled: false, changeDocument: "after")
         }
         XCTAssertNil(try update([unrelated, prior]).pending["changes"])
         XCTAssertEqual(try update([prior, prior, unrelated]).pending["changes"]?.count, 1)
         XCTAssertNotNil(try update([unrelated]).pending["changes"])
+        let overlapping = ["1", "1・CN", "2026/10/16", "1", "架空科目A"]
+        for rows in [[prior, overlapping], [overlapping, prior]] {
+            XCTAssertEqual(try update(rows).pending["changes"]?.count, 1)
+        }
+        baseline.changes = try oldRows(overlapping)
+        for rows in [[prior, overlapping], [overlapping, prior]] {
+            XCTAssertEqual(try update(rows).pending["changes"]?.count, 1)
+        }
+        let cn: Set<String> = ["1_1", "1_CN"]
+        let single = ["1", "CN", "2026/10/16", "1", "架空科目A"]
+        baseline.changes = try oldRows(prior).union(values([single]))
+        XCTAssertEqual(try update([prior, single, overlapping], classes: cn).pending["changes"]?.count, 1)
+        baseline.changes = try oldRows(prior).union(oldRows(overlapping))
+        XCTAssertNil(try update([prior, overlapping, unrelated], classes: cn).pending["changes"])
     }
 
     private let today = SchoolDate(iso8601: "2032-10-15")!

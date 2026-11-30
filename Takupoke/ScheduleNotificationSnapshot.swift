@@ -73,6 +73,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let fingerprint: String
         var expansionID: String? = nil
         var legacyFingerprint: String? = nil
+        var repeatedSourceRow: Bool? = nil
 
         // Presentation metadata is absent from older baselines.
         static func == (lhs: Self, rhs: Self) -> Bool {
@@ -108,7 +109,8 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 fields.append(groupID)
             }
             return Self(date: row.change_date, className: row.displayClassName, period: period, fingerprint: digest(fields),
-                        expansionID: expansionID, legacyFingerprint: legacyFingerprint)
+                        expansionID: expansionID, legacyFingerprint: legacyFingerprint,
+                        repeatedSourceRow: row.notificationOccurrence == nil ? nil : true)
         }
     }
     struct ChangeTarget: Codable, Hashable {
@@ -388,15 +390,31 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         }.sorted { $0.key < $1.key }
     }
 
-    // A different workbook may arrive during the upgrade. Pair each old slot
-    // fingerprint with at most one equivalent current row so additions still count.
+    // v15 collapsed equal fingerprints inside each class slot. A shared line can
+    // therefore match an old slot alongside another line. Reserve unchanged single
+    // rows, then recover first occurrences whose full membership is accounted for.
     private static func migratingLegacyChanges(_ old: Set<Change>, in current: Set<Change>) -> Set<Change> {
-        let candidates = Dictionary(grouping: current) { $0.legacyFingerprint ?? $0.fingerprint }
-        return Set(old.map { previous in
-            if current.contains(previous) { return previous }
-            return candidates[previous.fingerprint]?.filter { $0.slot == previous.slot }
-                .min { ($0.expansionID ?? "", $0.fingerprint) < ($1.expansionID ?? "", $1.fingerprint) } ?? previous
-        })
+        var matched = old.intersection(current)
+        let remaining = old.subtracting(matched)
+        let available = Set(remaining.map(\.fingerprint))
+        let candidates = current.filter { $0.legacyFingerprint != nil && $0.repeatedSourceRow != true }
+        let groups = Dictionary(grouping: candidates, by: \.expansionID)
+        var covered = Set<String>()
+        for (id, members) in groups where id != nil {
+            let prior = Set(members.compactMap(\.legacyFingerprint))
+            if prior.isSubset(of: available) {
+                matched.formUnion(members)
+                covered.formUnion(prior)
+            }
+        }
+        let byPrior = Dictionary(grouping: candidates) { $0.legacyFingerprint }
+        for previous in remaining where !covered.contains(previous.fingerprint) {
+            // Preserve withdrawals and the remaining old slot when membership changed.
+            let retained = byPrior[previous.fingerprint]?.filter { $0.slot == previous.slot }
+                .min { ($0.expansionID ?? "", $0.fingerprint) < ($1.expansionID ?? "", $1.fingerprint) }
+            matched.insert(retained ?? previous)
+        }
+        return matched
     }
 
     private static func migratingLegacyTargets(_ targets: [ChangeTarget], in current: Set<Change>) -> [ChangeTarget] {
