@@ -1,7 +1,7 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`6e4e70f39890e0ce1ab422fc05be3e276415918743cd0d32c8ba040a897b9f3a`
+`3985e68d4eaaa3fef4647d2fdedf82a6b18720b6f6f348bd6ca03dd4246bfe6c`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -21,6 +21,7 @@ bash tools/test-parsing.sh
 - [Takupoke/XLSXReader+Worksheet.swift](../../Takupoke/XLSXReader+Worksheet.swift)
 - [Takupoke/XLSXReader.swift](../../Takupoke/XLSXReader.swift)
 - [Takupoke/ChangeWorkbookEditor.swift](../../Takupoke/ChangeWorkbookEditor.swift)
+- [tests/fixtures/grade-targets.json](../../tests/fixtures/grade-targets.json)
 - [tests/ParsingTests.swift](../../tests/ParsingTests.swift)
 
 ## [tests/test_change_preview_actions.py](../../tests/test_change_preview_actions.py)
@@ -68,6 +69,7 @@ bash tools/test-parsing.sh
 
 ## [tests/ParsingTests+Persistence.swift](../../tests/ParsingTests+Persistence.swift)
 
+- `testSQLiteReparsesRetainedWorkbookAfterVersion15UnknownAll`
 - `testPersistenceFailureAndNewSourceKeepLastGoodResult`
 - `testInvalidYearCannotReplaceAcceptedSqliteDatesAndFreshnessUsesYearAndConsents`
 - `testPersonalCorrectionSurvivesInsertedRowsAndYieldsToSchoolCorrection`
@@ -109,7 +111,9 @@ bash tools/test-parsing.sh
 - `testFormulaRangeCannotSupplyUnverifiedChangeCells`
 - `testFormulaRangeStartingBeforeHeaderStillMarksAffectedTableCells`
 - `testLeadingZeroGradesFromWorkbookProduceSelectableCanonicalClasses`
-- `testAllClassesRequireAnExplicitAnswerRegardlessOfOtherChangeRows`
+- `testCatalogTargetsThroughWorkbookAndPersonalReview`
+- `testConfirmedAllIgnoresOtherRowsAndRemovalOfPersonalOverrideRestoresCatalog`
+- `testUnconfirmedSchoolYearRequiresAnExplicitAnswerRegardlessOfOtherChangeRows`
 - `testEquivalentColumnsUseWrittenValuesAndRequireReviewOnlyForDisagreement`
 - `testOnlyExplicitWholeWorkbookExclusionCanBeSavedAsZeroChanges`
 - `testTypedDateCellsUseTheirWrittenCalendarDateAndBomIsAccepted`

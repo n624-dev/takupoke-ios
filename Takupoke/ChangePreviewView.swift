@@ -7,6 +7,11 @@ struct ChangeRecordFields: View {
     var body: some View {
         LabeledContent("日付", value: record.displayDate)
         LabeledContent("クラス", value: TimetableDisplayText.className(record.displayClassName))
+        if let targets = record.allTargets {
+            LabeledContent("「全」の対象", value: TimetableDisplayText.classNames(targets.classes))
+        } else if let targets = record.explicitTargets {
+            LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
+        }
         field("時限", record.period.isEmpty ? "" : record.displayPeriod)
         field("変更前", names.before.detailSubject)
         field("変更前の教員", names.before.detailTeacher)
@@ -49,7 +54,7 @@ struct ChangePreviewView: View {
                     Text(TimetableDisplayText.className(name)).tag(name)
                 }
             }
-            let visible = records.filter { selectedClass.isEmpty || $0.displayClassName == selectedClass }
+            let visible = ScheduleChange.distinctSourceRows(records.filter { selectedClass.isEmpty || $0.displayClassName == selectedClass })
             ForEach(Array(visible.enumerated()), id: \.offset) { _, record in
                 Section { ChangeRecordFields(record: record, names: mappings.names(for: record)) }
             }

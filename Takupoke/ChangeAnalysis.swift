@@ -15,7 +15,33 @@ struct ScheduleChange: Codable, Equatable {
     var change_kind: String? = nil
 
     var readableOriginal: String? = nil
+    struct AllTargets: Codable, Equatable {
+        let classes: [String]
+        let catalogVersion: Int
+    }
+
     var sourceRow: Int? = nil
+    var allTargets: AllTargets? = nil
+    var explicitTargets: [String]? = nil
+    var sourceClasses: [String] { allTargets?.classes ?? explicitTargets ?? [displayClassName] }
+    var hasMultipleTargets: Bool { allTargets != nil || explicitTargets != nil }
+    // Persist only repeat occurrences; single rows retain the original notification fingerprint.
+    var notificationOccurrence: Int? = nil
+
+    static func notificationPeriod(_ period: String) -> String {
+        let newNotation = period.precomposedStringWithCompatibilityMapping
+            .rangeOfCharacter(from: CharacterSet(charactersIn: "・、限")) != nil
+        return newNotation ? period : periods(in: period)?.map(String.init).joined(separator: ",") ?? period
+    }
+
+    static func distinctSourceRows(_ records: [Self]) -> [Self] {
+        var seen = Set<Int>()
+        return records.filter { record in
+            guard let row = record.sourceRow, record.hasMultipleTargets else { return true }
+            return seen.insert(row).inserted
+        }
+    }
+
     var reasonSource: String? = nil
     var reason: String? = nil
     var remainingNote: String? = nil
@@ -113,7 +139,7 @@ struct ChangeWeekdayConsent: Codable, Equatable {
 }
 
 struct ChangeAnalysis: Codable {
-    static let parserVersion = 15
+    static let parserVersion = SchoolClassCatalog.xlsxParserVersion
     var sourceModifiedAt: Date? = nil
     var personalEdit: Bool? = nil
     var personalSourceIdentity: String? = nil

@@ -6,12 +6,13 @@ extension TimetableView {
     fileprivate var changesSectionContent: some View {
         let range = changeRange
         let start = range == .week ? weekStart : today
-        let visible = listClasses.flatMap { className in
+        let filtered = listClasses.flatMap { className in
             TimetableSchedule.changes(in: changes, className: className, range: range,
                                       today: today, weekStart: start)
         }.filter { TimetableSchedule.shouldDisplay($0, isInternationalStudent: isInternationalStudent,
                                                    matchedByRule: isMappedInternational) }
             .sorted { ($0.change_date, $0.period, $0.displayClassName) < ($1.change_date, $1.period, $1.displayClassName) }
+        let visible = ScheduleChange.distinctSourceRows(filtered)
         return Section {
             Picker("表示範囲", selection: Binding(
                 get: { changeRange }, set: { changeRangeValue = $0.rawValue })) {
@@ -49,7 +50,7 @@ extension TimetableView {
                         selectedChange = selection
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(change.displayDate) · \(TimetableDisplayText.className(change.displayClassName)) · \(change.period.isEmpty ? "時限未記載" : change.displayPeriod)")
+                            Text("\(change.displayDate) · \(TimetableDisplayText.classNames(change.sourceClasses)) · \(change.period.isEmpty ? "時限未記載" : change.displayPeriod)")
                                 .font(.caption).foregroundStyle(.secondary)
                             Text(TimetableDisplayText.kana(selection.comparison.summary)).font(.subheadline)
                             if change.detailPeriods == nil {

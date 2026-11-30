@@ -134,8 +134,10 @@ struct HomeTodayView: View {
                 }
             } else {
                 if schedule.changes == nil { status("時間割変更の解析結果がありません。") }
-                ForEach(classes, id: \.self) { className in
-                    classRows(className)
+                let groups = visibleClassBlocks
+                ForEach(groups.indices, id: \.self) { index in
+                    let group = groups[index]
+                    classRows(group.name, blocks: group.blocks, hasSharedChange: group.hasSharedChange)
                 }
             }
         } header: {
@@ -189,17 +191,28 @@ struct HomeTodayView: View {
         homeClock.configure(intervals)
     }
 
-    @ViewBuilder private func classRows(_ className: String) -> some View {
-        let blocks = schedule.blocks(on: day, className: className, international: international) { subject, name, schoolYear in
-            guard let rules = mappings.current?.rules else { return false }
-            return rules.isInternationalStudentChangeField(subject, className: name, schoolYear: schoolYear)
+    private var visibleClassBlocks: [(name: String, blocks: [TimetableSchedule.GridBlock], hasSharedChange: Bool)] {
+        var seen = Set<TimetableSchedule.ExpandedBlock>()
+        return classes.map { name in
+            let blocks = schedule.blocks(on: day, className: name, international: international) { subject, name, year in
+                mappings.current?.rules.isInternationalStudentChangeField(subject, className: name, schoolYear: year) == true
+            }
+            let visible = blocks.filter { block in
+                guard let shared = TimetableSchedule.ExpandedBlock(block) else { return true }
+                return seen.insert(shared).inserted
+            }
+            return (name, visible, visible.count < blocks.count)
         }
+    }
+
+    @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], hasSharedChange: Bool) -> some View {
         let missing = schedule.missingMessages(on: day, className: className) + (mappings.failed && mappings.current == nil
             ? ["名称データを読み込めません。資料に記載された名称で表示しています。"] : [])
         Text(TimetableDisplayText.className(className))
             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
         ForEach(missing, id: \.self) { InlineWarning($0) }
-        if blocks.isEmpty && missing.isEmpty && schedule.changes != nil && eventsAvailable {
+        if hasSharedChange { Text("共通の変更は上のクラスに表示しています。").font(.caption).foregroundStyle(.secondary) }
+        if !hasSharedChange && blocks.isEmpty && missing.isEmpty && schedule.changes != nil && eventsAvailable {
             // The event title is already shown once above all classes.
             Text("授業はありません。")
                 .font(.subheadline).foregroundStyle(.secondary)

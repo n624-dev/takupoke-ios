@@ -13,6 +13,19 @@ extension TimetableSchedule {
         let content: Content
     }
 
+    struct ExpandedBlock: Hashable {
+        let sourceRow: Int
+        let start, end: Int
+
+        init?(_ block: GridBlock) {
+            guard case .change(let change) = block.content,
+                  change.hasMultipleTargets, let row = change.sourceRow else { return nil }
+            sourceRow = row
+            start = block.startPeriod
+            end = block.endPeriod
+        }
+    }
+
     struct PositionedBlock: Equatable {
         let block: GridBlock
         let lane: Int

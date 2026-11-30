@@ -1,5 +1,34 @@
 import Foundation
 
+enum SchoolClassCatalog {
+    // Public 17-class PDF contract; also checked by the independent fixture generator.
+    static let specialClasses = ["1_1", "1_2", "1_3"] + (2...5).flatMap { year in ["CN", "ES", "IT"].map { "\(year)_\($0)" } } + ["AI_1", "AI_2"]
+    private static let pdfByGrade = Dictionary(grouping: specialClasses) { id in
+        String(id.prefix { $0 != "_" })
+    }
+    static let firstYearHomerooms = pdfByGrade["1", default: []]
+    static let departments = pdfByGrade["2", default: []].map { String($0.dropFirst(2)) }
+    static let advancedClasses = pdfByGrade["AI", default: []]
+    static let departmentClasses = [departments.map { "1_" + $0 }] +
+        (2...5).map { pdfByGrade[String($0), default: []] }
+    // Bump the XLSX parser version whenever a confirmed edition changes.
+    static let xlsxParserVersion = 16
+    private static let allTargetsBySchoolYear: [Int: [String: [String]]] = [
+        2026: Dictionary(uniqueKeysWithValues: (2...5).map { (String($0), departmentClasses[$0 - 1]) })
+    ]
+
+    static func allTargets(grades: [String], date: String) throws -> [String] {
+        guard let year = SchoolDate(iso8601: date)?.schoolYear,
+              let edition = allTargetsBySchoolYear[year] else { throw ChangeParseError(code: .unknownAll) }
+        return try grades.flatMap { grade -> [String] in
+            guard let targets = edition[grade] else { throw ChangeParseError(code: .unknownAll) }
+            return targets
+        }
+    }
+
+    static let selectable = firstYearHomerooms + departmentClasses.flatMap { $0 } + advancedClasses
+}
+
 enum ChangeNormalizer {
     static let maximumRows = 10_000
     static let maximumColumns = 128
@@ -55,14 +84,27 @@ enum ChangeNormalizer {
         }
         return [String(year)]
     }
-    static func classes(_ value: String) throws -> [String] {
-        if token(value) == "全" { return [] }
+    enum ClassScope {
+        case all
+        case explicit([String])
+
+        func targets(grades: [String], date: String) throws -> [String] {
+            switch self {
+            case .all: return try SchoolClassCatalog.allTargets(grades: grades, date: date)
+            case .explicit(let classes):
+                return grades.flatMap { grade in classes.map { canonicalClassName(grade + "_" + $0) } }
+            }
+        }
+    }
+
+    static func classScope(_ value: String) throws -> ClassScope {
+        if token(value) == "全" { return .all }
         let parts = text(value).components(separatedBy: CharacterSet(charactersIn: ",，、・･•·")).map(token)
         guard !parts.isEmpty, parts.allSatisfy({ matches($0, "^[A-Z0-9]{1,12}$") }) else {
             throw ChangeParseError(code: .classes)
         }
         var seen = Set<String>()
-        return parts.filter { seen.insert($0).inserted }
+        return .explicit(parts.filter { seen.insert($0).inserted })
     }
 
     static func canonicalClassName(_ identifier: String) -> String {
@@ -149,7 +191,7 @@ enum ChangeNormalizer {
         let yearIndex = headers.firstIndex(of: "学 年")!
         let classIndex = headers.firstIndex(of: "学科・クラス")!
         let candidateColumns = OptionalColumn.columns(in: headers)
-        var table: [(row: Int, cells: [String], years: [String], classes: [String])] = []
+        var table: [(row: Int, cells: [String], years: [String], scope: ClassScope)] = []
         for i in (index + 1)..<rows.count {
             try check()
             // Do not silently truncate nonempty cells beyond the header.
@@ -161,13 +203,14 @@ enum ChangeNormalizer {
             if cells.allSatisfy(\.isEmpty) { continue }
             do {
                 cells[dateIndex] = try serialDate(cells[dateIndex])
-                let ys = try years(cells[yearIndex]), cs = try classes(cells[classIndex])
-                guard !cs.isEmpty else { throw ChangeParseError(code: .unknownAll, column: classIndex) }
-                table.append((i + 1, cells, ys, cs))
+                let ys = try years(cells[yearIndex])
+                let scope = try classScope(cells[classIndex])
+                table.append((i + 1, cells, ys, scope))
             } catch var error as ChangeParseError { error.row = i + 1; throw error }
         }
         var output: [ScheduleChange] = []
         var textBytes = 0
+        var notificationCounts = [[String]: Int]()
         for item in table {
             try check()
             let edit = edits[item.row] ?? ChangeRowEdit()
@@ -220,24 +263,41 @@ enum ChangeNormalizer {
             let reasonInfo = ChangeNormalizer.reason(dedicated: dedicated, note: value(.note))
             let updated = columns[.updated].flatMap(timestamp)
             let reasonColumn = dedicated.isEmpty ? columns[.note] : columns[.reason]
-            for year in item.years {
-                for cls in item.classes {
-                    let name = canonicalClassName("\(year)_\(cls)")
-                    let fields = [normalizedDate, name, period, before, after, teacher, room, note, raw]
-                    let canonical = fields.map(text).filter { !$0.isEmpty }.joined(separator: " | ")
-                    textBytes += fields.reduce(0) { $0 + $1.utf8.count } + canonical.utf8.count
-                    guard output.count < maximumRecords, textBytes <= maximumTextBytes else { throw ChangeParseError(code: .limit) }
-                    output.append(ScheduleChange(change_date: normalizedDate, class_name: name, period: period,
-                        before_subject: before, after_subject: after, teacher: teacher, room: room,
-                        note: note, raw_text: raw, canonical_text: canonical, change_kind: content,
-                        readableOriginal: workbook != nil || readable != raw ? readable : nil,
-                        sourceRow: workbook == nil ? nil : item.row,
-                        reasonSource: reasonInfo.reason == nil ? nil : reasonColumn.map { headers[$0] },
-                        reason: reasonInfo.reason, remainingNote: reasonInfo.remaining,
-                        updated: updated, personallyEdited: edit.isEmpty ? nil : true,
-                        personalReason: reasonColumn.flatMap { edit.values[$0] } == nil ? nil : true,
-                        personalUpdate: columns[.updated].flatMap { edit.values[$0] } == nil ? nil : true))
-                }
+            let targets: [String]
+            do { targets = try item.scope.targets(grades: item.years, date: normalizedDate) }
+            catch var error as ChangeParseError {
+                error.row = item.row
+                error.column = classIndex
+                throw error
+            }
+            let expansion: ScheduleChange.AllTargets?
+            switch item.scope {
+            case .all: expansion = .init(classes: targets, catalogVersion: SchoolClassCatalog.xlsxParserVersion)
+            case .explicit: expansion = nil
+            }
+            let kind = content == "休講" || content == "補講" ? content : "変更"
+            let notificationPeriod = ScheduleChange.notificationPeriod(period)
+            let targetBytes = targets.count > 1 ? targets.reduce(0) { $0 + $1.utf8.count } : 0
+            let signature = [normalizedDate, notificationPeriod, before, after, teacher, room, note, kind] + targets.sorted()
+            notificationCounts[signature, default: 0] += 1
+            let occurrence = notificationCounts[signature, default: 1]
+            for name in targets {
+                let fields = [normalizedDate, name, period, before, after, teacher, room, note, raw]
+                let canonical = fields.map(text).filter { !$0.isEmpty }.joined(separator: " | ")
+                textBytes += fields.reduce(0) { $0 + $1.utf8.count } + canonical.utf8.count + targetBytes
+                guard output.count < maximumRecords, textBytes <= maximumTextBytes else { throw ChangeParseError(code: .limit) }
+                output.append(ScheduleChange(change_date: normalizedDate, class_name: name, period: period,
+                    before_subject: before, after_subject: after, teacher: teacher, room: room,
+                    note: note, raw_text: raw, canonical_text: canonical, change_kind: content,
+                    readableOriginal: workbook != nil || readable != raw ? readable : nil,
+                    sourceRow: workbook != nil || targets.count > 1 || expansion != nil ? item.row : nil,
+                    allTargets: expansion, explicitTargets: expansion == nil && targets.count > 1 ? targets : nil,
+                    notificationOccurrence: occurrence > 1 ? occurrence : nil,
+                    reasonSource: reasonInfo.reason == nil ? nil : reasonColumn.map { headers[$0] },
+                    reason: reasonInfo.reason, remainingNote: reasonInfo.remaining,
+                    updated: updated, personallyEdited: edit.isEmpty ? nil : true,
+                    personalReason: reasonColumn.flatMap { edit.values[$0] } == nil ? nil : true,
+                    personalUpdate: columns[.updated].flatMap { edit.values[$0] } == nil ? nil : true))
             }
         }
         guard !output.isEmpty || allowEmptyPreview else { throw ChangeParseError(code: .empty) }
@@ -401,10 +461,16 @@ extension ChangeEditTable {
                 report(.weekdayMismatch, weekday, printed: v[weekday], calculated: ChangeNormalizer.weekday(normalizedDate))
             }
             let years = try? ChangeNormalizer.years(ChangeNormalizer.number(v[grade]))
-            let classes = try? ChangeNormalizer.classes(ChangeNormalizer.number(v[classroom]))
+            let classes = try? ChangeNormalizer.classScope(ChangeNormalizer.number(v[classroom]))
             if years == nil { report(.year, grade) }
             if classes == nil { report(.classes, classroom) }
-            if classes?.isEmpty == true { report(.unknownAll, classroom) }
+            if case .all? = classes {
+                if let years, let normalizedDate {
+                    if (try? SchoolClassCatalog.allTargets(grades: years, date: normalizedDate)) == nil {
+                        report(.unknownAll, classroom)
+                    }
+                } else { report(.unknownAll, classroom) }
+            }
             for field in ChangeNormalizer.OptionalColumn.allCases where aliases[field, default: []].count > 1 {
                 do {
                     _ = try field.resolve(columns: aliases[field, default: []], cells: v, row: number,

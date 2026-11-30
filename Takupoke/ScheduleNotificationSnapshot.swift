@@ -71,21 +71,44 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let className: String
         let period: String
         let fingerprint: String
+        var expansionID: String? = nil
+        var legacyFingerprint: String? = nil
+
+        // Presentation metadata is absent from older baselines.
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.slot == rhs.slot && lhs.fingerprint == rhs.fingerprint
+        }
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(slot)
+            hasher.combine(fingerprint)
+        }
         fileprivate var slot: Slot { .init(date:date,className:className,period:period) }
 
         static func from(_ row: ScheduleChange) -> Self {
             // Keep the saved identity for notations that gained display support.
-            let newNotation = row.period.precomposedStringWithCompatibilityMapping
-                .rangeOfCharacter(from: CharacterSet(charactersIn: "・、限")) != nil
-            let period = newNotation ? row.period : row.detailPeriods?.map(String.init).joined(separator: ",") ?? row.period
+            let period = ScheduleChange.notificationPeriod(row.period)
             var fields = [row.change_date, row.displayClassName, period,
                           row.before_subject, row.after_subject, row.teacher, row.room, row.note]
             let legacy = row.note.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
             let oldKind = legacy == "休講" || legacy == "補講" ? legacy : "変更"
             if row.cardKindLabel != oldKind { fields.append(row.cardKindLabel) }
-            let data = (try? JSONEncoder().encode(fields)) ?? Data()
-            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            return Self(date: row.change_date, className: row.displayClassName, period: period, fingerprint: hash)
+            func digest(_ values: [String]) -> String {
+                let data = (try? JSONEncoder().encode(values)) ?? Data()
+                return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            }
+            let legacyFingerprint = row.hasMultipleTargets || row.notificationOccurrence != nil ? digest(fields) : nil
+            var expansionID: String?
+            if let occurrence = row.notificationOccurrence { fields.append("occurrence/" + String(occurrence)) }
+            if row.hasMultipleTargets {
+                var groupFields = fields
+                groupFields.remove(at: 1)
+                groupFields += row.sourceClasses.sorted()
+                let groupID = digest(groupFields)
+                expansionID = groupID
+                fields.append(groupID)
+            }
+            return Self(date: row.change_date, className: row.displayClassName, period: period, fingerprint: digest(fields),
+                        expansionID: expansionID, legacyFingerprint: legacyFingerprint)
         }
     }
     struct ChangeTarget: Codable, Hashable {
@@ -93,6 +116,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let className: String
         let period: String
         let expectedFingerprints: [String]
+        var expansionIDs: [String]? = nil
         var visibilityEvidence: VisibilityEvidence? = nil
         var key: String { [date,className,period].joined(separator: "|") }
         fileprivate var slot: Slot { .init(date:date,className:className,period:period) }
@@ -144,6 +168,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         var changeTargets: [ChangeTarget]? = nil
     }
 
+    var changeParserVersion: Int? = nil
     var changeDocument: String? = nil
     var changes: Set<Change>?
     var changeVisibility: ChangeVisibility?
@@ -246,10 +271,22 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let identity = targets.map { target in
             var value = target
             value.visibilityEvidence = nil
+            value.expansionIDs = nil
             return value
         }
         let hash = SHA256.hash(data: try encoder.encode(identity)).map { String(format: "%02x", $0) }.joined()
-        return Pending(fingerprint: hash, count: targets.count, changeTargets: targets)
+        return Pending(fingerprint: hash, count: notificationCount(targets), changeTargets: targets)
+    }
+
+    private static func notificationCount(_ targets: [ChangeTarget]) -> Int {
+        // Retain each class slot for revalidation and routing, count its shared change once.
+        var groups = Set<String>()
+        var individualSlots = 0
+        for target in targets {
+            if let ids = target.expansionIDs { groups.formUnion(ids) }
+            else { individualSlots += 1 }
+        }
+        return individualSlots + groups.count
     }
 
     func reconciling(changes nextChanges: Set<Change>?, specials: [String: String], availability: Availability,
@@ -263,9 +300,16 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 // first personal save, adopt its document identity without announcing the edit.
                 let rebasePersonalEdit = personalEdit && changeDocument != nil &&
                     (self.changeDocument == nil || self.changeDocument == changeDocument)
-                let targets = rebasePersonalEdit
-                    ? validTargets(pending["changes"]?.changeTargets ?? [], in: nextChanges, today: today, classes: classes, scope: scope)
+                let reparse = self.changeParserVersion != ChangeAnalysis.parserVersion &&
+                    changeDocument != nil && self.changeDocument == changeDocument
+                var retained = pending["changes"]?.changeTargets ?? []
+                if reparse && !retained.isEmpty {
+                    retained = Self.migratingLegacyTargets(retained, in: nextChanges)
+                }
+                let targets = rebasePersonalEdit || reparse
+                    ? validTargets(retained, in: nextChanges, today: today, classes: classes, scope: scope)
                     : next.pendingChangeTargets(in: nextChanges, today: today, classes: classes, scope: scope)
+                next.changeParserVersion = ChangeAnalysis.parserVersion
                 next.changeDocument = changeDocument
                 if changesEnabled, !targets.isEmpty { next.pending["changes"] = try Self.notice(targets) }
                 else { next.pending.removeValue(forKey: "changes") }
@@ -273,6 +317,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 next.changeVisibility = scope?.visibility
             }
         case .absent:
+            next.changeParserVersion = nil
             next.pending.removeValue(forKey: "changes"); next.changes = nil; next.changeDocument = nil; next.changeVisibility = nil
         case .unavailable: break
         }
@@ -319,8 +364,43 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
 
     func changeTargets(comparedWith next: Set<Change>, today: SchoolDate, classes: Set<String>) -> [ChangeTarget] {
         let slots = changedSlots(comparedWith:next,today:today,classes:classes)
+        guard !slots.isEmpty else { return [] }
         let fingerprints = Self.fingerprints(for:slots,in:next)
-        return slots.map { $0.target(fingerprints:fingerprints[$0] ?? []) }.sorted { $0.key < $1.key }
+        let before = changes ?? []
+        let added = Dictionary(grouping: next.subtracting(before), by: \.slot)
+        let removed = Dictionary(grouping: before.subtracting(next), by: \.slot)
+        return slots.map { slot in
+            var target = slot.target(fingerprints: fingerprints[slot] ?? [])
+            // A replacement in one slot is one update. For withdrawals use the
+            // saved row identities, since the new workbook no longer contains them.
+            let rows = added[slot] ?? removed[slot] ?? []
+            let ids = rows.compactMap(\.expansionID)
+            if !ids.isEmpty {
+                let individual = ids.count < rows.count ? ["slot/" + target.key] : []
+                target.expansionIDs = ids.sorted() + individual
+            }
+            return target
+        }.sorted { $0.key < $1.key }
+    }
+
+    private static func migratingLegacyTargets(_ targets: [ChangeTarget], in current: Set<Change>) -> [ChangeTarget] {
+        let rowsBySlot = Dictionary(grouping: current, by: \.slot)
+        return targets.map { old in
+            let rows = rowsBySlot[old.slot] ?? []
+            let prior = Set(rows.map { $0.legacyFingerprint ?? $0.fingerprint })
+            guard prior == Set(old.expectedFingerprints), rows.contains(where: { $0.legacyFingerprint != nil }) else { return old }
+            var migrated = old.slot.target(fingerprints: rows.map(\.fingerprint).sorted())
+            migrated.visibilityEvidence = old.visibilityEvidence
+            let previouslyAdded = Set(old.visibilityEvidence?.updatedRows ?? old.expectedFingerprints)
+            let matching = rows.filter { previouslyAdded.contains($0.legacyFingerprint ?? $0.fingerprint) }
+            migrated.visibilityEvidence?.updatedRows = matching.map(\.fingerprint).sorted()
+            let groups = matching.compactMap(\.expansionID)
+            if !groups.isEmpty {
+                migrated.expansionIDs = groups.sorted()
+                if matching.count > groups.count { migrated.expansionIDs?.append("slot/" + old.key) }
+            }
+            return migrated
+        }
     }
 
     func validTargets(_ targets: [ChangeTarget], in next: Set<Change>, today: SchoolDate, classes: Set<String>, scope: ChangeScope? = nil) -> [ChangeTarget] {
@@ -390,7 +470,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
     }
 
     func changeCount(comparedWith next: Set<Change>, today: SchoolDate, classes: Set<String>) -> Int {
-        changeTargets(comparedWith:next,today:today,classes:classes).count
+        Self.notificationCount(changeTargets(comparedWith:next,today:today,classes:classes))
     }
 
     func specialChanged(kind: String, digest: String) -> Bool {

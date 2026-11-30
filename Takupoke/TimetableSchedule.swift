@@ -109,12 +109,9 @@ enum TimetableSchedule {
     }
     // Public timetable settings use a fixed first-year pairing. Local parser IDs
     // use underscores in place of the Web settings' hyphens.
-    static let firstYearHomerooms: Set<String> = ["1_1", "1_2", "1_3"]
-    static let firstYearDepartments: Set<String> = ["1_CN", "1_ES", "1_IT"]
-    static let selectableClasses: [String] =
-        ["1_1", "1_2", "1_3"] + (1...5).flatMap { year in
-            ["CN", "ES", "IT"].map { "\(year)_\($0)" }
-        } + ["AI_1", "AI_2"]
+    static let firstYearHomerooms = Set(SchoolClassCatalog.firstYearHomerooms)
+    static let firstYearDepartments = Set(SchoolClassCatalog.departmentClasses[0])
+    static let selectableClasses = SchoolClassCatalog.selectable
     static let normalPeriodTimes = [
         "08:50〜09:35", "09:35〜10:20", "10:30〜11:15", "11:15〜12:00",
         "12:50〜13:35", "13:35〜14:20", "14:30〜15:15", "15:15〜16:00"

@@ -36,7 +36,9 @@ extension ParsingTests {
                         // The pinned reference predates the independent kind field.
                         // Keep every original field comparison; new kinds have XLSX regressions below.
                         let actual = try ChangeNormalizer.parse(rows, defaultYear: item.defaultYear).map { row in
-                            var legacy = row; legacy.change_kind = nil; legacy.readableOriginal = nil; return legacy
+                            var legacy = row; legacy.change_kind = nil; legacy.readableOriginal = nil
+                            legacy.sourceRow = nil; legacy.notificationOccurrence = nil; legacy.explicitTargets = nil
+                            return legacy
                         }
                         if item.id == "empty-rows-and-duplicates" {
                             XCTAssertEqual(expected.count, 3)
