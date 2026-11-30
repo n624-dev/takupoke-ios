@@ -6918,3 +6918,6 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 - PR試行2の141738969337も同じ資料詳細の入口で停止し、新しいRunnerで通過。今回のmainと同内容のPRのiOS 26ではこのケースは合格済み。公開条件、テストの対象、タップ領域の判定を維持し、同じコミットの該当ジョブを再試行する。
 
 - [同試行のiOS 26 UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/141953608118) は24件がエラーなしで終了し、次のXCTestプロセスが接続を確立する前に停止。16:19:20 UTC以降にSimulatorのInstrumentsサービスの接続失敗が続き、16:26:03に “The test runner hung before establishing connection.” と出た。後続ケースは未検証。PRとmainのツリーが同一で、PRの通常26 Aでは両方のテストプロセスが通過している。XCTestとホストとの接続が成立する同条件でジョブを再試行する。
+
+- [iOS 26 OneCorrection](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/141953608454) は346.558秒、ManualAssistanceChecks+Input.swift:152のUI照会期限切れ。Simulatorによるアプリ起動失敗も記録された。PRの同じソースの再試行でこのケースは合格した。入力内容・期待値を維持して比較する。
+- [iOS 26 UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/141953608058) は16:55:54 UTCにfailure。check-run annotationはGitHubとホストとの通信断を報告した。終了時にもstepは実行中のままで、テストの最終結果を回収できなかった。PR時に合格済みの一連の操作を正常に通信できるRunnerで実行する。全体の初回は10成功・4失敗・2スキップ。公開ゲートは未通過。
