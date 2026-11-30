@@ -11,8 +11,8 @@ enum RecoveryValidator {
     private static func text(_ value: String) -> String {
         value.precomposedStringWithCompatibilityMapping.components(separatedBy: .whitespacesAndNewlines).joined()
     }
-    static let specialClasses = ["1_1", "1_2", "1_3"] + (2...5).flatMap { year in ["CN", "ES", "IT"].map { "\(year)_\($0)" } } + ["AI_1", "AI_2"]
-    static let knownClasses = specialClasses + ["1_CN", "1_ES", "1_IT"]
+    static let specialClasses = SchoolClassCatalog.specialClasses
+    static let knownClasses = specialClasses + SchoolClassCatalog.departmentClasses[0]
     private static func dayLabels(_ day: String, kind: RecoveryDocumentKind) -> [String] {
         if kind == .timetable { let label = ["1": "月", "2": "火", "3": "水", "4": "木", "5": "金"][day] ?? "?"; return [label, label + "曜", label + "曜日"] }
         let parts = day.split(separator: "-").compactMap { Int($0) }

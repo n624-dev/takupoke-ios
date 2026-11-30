@@ -4,6 +4,50 @@ import ZIPFoundation
 @testable import TakupokeParsing
 
 extension ParsingTests {
+    func testSQLiteReparsesRetainedWorkbookAfterVersion15UnknownAll() throws {
+        try temporary { root in
+            let db = root.appendingPathComponent("library")
+            let rows = [["学 年", "学科・クラス", "月日", "時限", "変更後"],
+                        ["3", "全", "2026/6/2", "2", "架空科目A"],
+                        ["2", "IT", "2026/6/3", "1", "架空科目B"]]
+            do {
+                let library = try LocalMaterialDatabase.openLibrary(root: db)
+                func acquire(_ content: [[String]], digest: String) throws {
+                    let file = library.newStagingURL()
+                    try write(workbook(content), to: file)
+                    try library.commit(staged: file, kind: .changes, source: MaterialSource(), originalName: "fictional.xlsx",
+                        byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                }
+                let previous = [rows[0], rows[2]]
+                try acquire(previous, digest: "previous")
+                var baseline = library.state
+                baseline.changeAnalysis = ChangeAnalysis(version: 15, sourceDigest: "previous", sourceName: "fictional.xlsx",
+                    defaultYear: 2026, parsedAt: Date(), records: try ChangeNormalizer.parse(previous, defaultYear: 2026))
+                try library.persist(baseline)
+                try acquire(rows, digest: "current")
+                var legacy = library.state
+                legacy.changeParseAttempt = .init(date: Date(), sourceDigest: "current", defaultYear: 2026,
+                    failure: .init(code: .unknownAll, row: 2), parserVersion: 15)
+                try library.persist(legacy)
+            }
+            do {
+                let library = try LocalMaterialDatabase.openLibrary(root: db)
+                XCTAssertTrue(ChangeParseAttempt.needsAnalysis(digest: "current", defaultYear: 2026,
+                    analysis: library.state.changeAnalysis, attempt: library.state.changeParseAttempt))
+                XCTAssertThrowsError(try library.reanalyzeChanges(defaultYear: 2026, check: { throw CancellationError() }))
+                XCTAssertEqual(library.state.changeAnalysis?.sourceDigest, "previous")
+                try library.reanalyzeChanges(defaultYear: 2026)
+            }
+            let recovered = try LocalMaterialDatabase.openLibrary(root: db)
+            let result = try XCTUnwrap(recovered.state.changeAnalysis)
+            XCTAssertTrue(result.matches(record: try XCTUnwrap(recovered.state.record(for: .changes)), defaultYear: 2026))
+            XCTAssertEqual(result.records.map(\.class_name), ["3_CN", "3_ES", "3_IT", "2_IT"])
+            XCTAssertEqual(result.records.map(\.sourceRow), [2, 2, 2, 3])
+            XCTAssertEqual(result.records.first?.allTargets?.classes, ["3_CN", "3_ES", "3_IT"])
+            XCTAssertNil(recovered.state.changeParseAttempt?.failure)
+        }
+    }
+
     func testPersistenceFailureAndNewSourceKeepLastGoodResult() throws {
         try temporary { root in
             var fail = false

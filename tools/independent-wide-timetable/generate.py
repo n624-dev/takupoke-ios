@@ -38,7 +38,7 @@ def digest(data):
 
 def canonical_classes(source_root, class_contract=None):
     """Fail on source contract changes instead of importing a private class list."""
-    source = class_contract.read_text(encoding="utf-8") if class_contract else (source_root / "Takupoke/RecoveryValidator.swift").read_text(encoding="utf-8")
+    source = class_contract.read_text(encoding="utf-8") if class_contract else (source_root / "Takupoke/ChangeNormalizer.swift").read_text(encoding="utf-8")
     line = next(line.strip() for line in source.splitlines() if "static let specialClasses =" in line)
     expected = 'static let specialClasses = ["1_1", "1_2", "1_3"] + (2...5).flatMap { year in ["CN", "ES", "IT"].map { "\\(year)_\\($0)" } } + ["AI_1", "AI_2"]'
     if line != expected:

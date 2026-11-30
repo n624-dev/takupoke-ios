@@ -17,6 +17,174 @@ final class ScheduleNotificationTests: XCTestCase {
         XCTAssertEqual(result.specialDigests["examReturn"], "return-old")
     }
 
+    func testExpandedRowsStayDistinctAndAParserUpgradeOnlyRebasesTheSameDocument() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let row = ["1", "1・IT", "2026/10/16", "1", "架空科目A"]
+        let unrelated = ["3", "ES", "2026/10/16", "2", "架空科目B"]
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func reconcile(_ previous: Snapshot, _ records: [ScheduleChange], _ document: String) throws -> Snapshot {
+            try previous.reconciling(changes: Set(records.map(Snapshot.Change.from)), specials: [:],
+                availability: .init(changes: .available, specials: [:]), today: day,
+                classes: ["1_1", "1_IT"], changesEnabled: true, specialsEnabled: false, changeDocument: document)
+        }
+        let records = try ChangeNormalizer.parse([header, row, row], defaultYear: 2026)
+        XCTAssertEqual(ScheduleChange.distinctSourceRows(records).map(\.sourceRow), [2, 3])
+        let groups = ScheduleChange.sourceRowGroups(records)
+        XCTAssertEqual(groups.map { $0.map(\.displayClassName) }, [["1_1", "1_IT"], ["1_1", "1_IT"]])
+        XCTAssertEqual(records.first?.sourceClasses, ["1_1", "1_IT"])
+        let shifted = try ChangeNormalizer.parse([header, unrelated, row, row], defaultYear: 2026)
+        let baseline = try reconcile(Snapshot(), [], "old")
+        let updated = try reconcile(baseline, records, "new")
+        XCTAssertEqual(updated.pending["changes"]?.count, 2)
+        XCTAssertEqual(updated.pending["changes"]?.changeTargets?.map(\.className), ["1_1", "1_IT"])
+        var delivered = updated
+        delivered.pending = [:]
+        XCTAssertNil(try reconcile(delivered, shifted, "rows-moved").pending["changes"])
+        XCTAssertEqual(try reconcile(delivered, [], "withdrawn").pending["changes"]?.count, 2)
+        var legacy = baseline
+        legacy.changeParserVersion = nil
+        XCTAssertNil(try reconcile(legacy, records, "old").pending["changes"])
+        XCTAssertEqual(try reconcile(legacy, records, "changed").pending["changes"]?.count, 2)
+        let analysis = ChangeAnalysis(sourceDigest: "test", sourceName: "test.xlsx", defaultYear: 2026, parsedAt: Date(), records: records)
+        let keys = ["1_1", "1_IT"].compactMap { name in
+            TimetableSchedule.blocks(on: day, className: name, timetable: nil, changes: analysis, includesChanges: true)
+                .first.flatMap(TimetableSchedule.ExpandedBlock.init)
+        }
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertEqual(Set(keys).count, 1)
+    }
+
+    func testAddingOrRemovingAnIdenticalExplicitRowAlongsideAllIsARealChange() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let all = ["2", "全", "2026/10/16", "1", "架空科目A"]
+        let one = ["2", "CN", "2026/10/16", "1", "架空科目A"]
+        let today = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func values(_ rows: [[String]]) throws -> Set<Snapshot.Change> {
+            Set(try ChangeNormalizer.parse([header] + rows, defaultYear: 2026).map(Snapshot.Change.from))
+        }
+        let first = try values([all]), both = try values([all, one])
+        XCTAssertEqual(both.count, 4)
+        XCTAssertEqual(try values([one, all]), both)
+        var baseline = Snapshot()
+        baseline.changes = first
+        XCTAssertEqual(baseline.changeCount(comparedWith: both, today: today, classes: ["2_CN"]), 1)
+        baseline.changes = both
+        XCTAssertEqual(baseline.changeCount(comparedWith: first, today: today, classes: ["2_CN"]), 1)
+    }
+
+    func testOverlappingAffiliationsCountNewPhysicalRowOnceInEitherOrder() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let first = ["1", "1・CN", "2026/10/16", "1", "架空科目A"]
+        let second = ["1", "1・IT", "2026/10/16", "1", "架空科目A"]
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func values(_ rows: [[String]]) throws -> Set<Snapshot.Change> {
+            Set(try ChangeNormalizer.parse([header] + rows, defaultYear: 2026).map(Snapshot.Change.from))
+        }
+        var baseline = Snapshot()
+        baseline.changes = try values([first])
+        for rows in [[first, second], [second, first]] {
+            XCTAssertEqual(baseline.changeCount(comparedWith: try values(rows), today: day, classes: ["1_1", "1_IT"]), 1)
+        }
+    }
+
+    func testSharedAndIndividualChangesInOneSlotRetainCountsAndLegacyPendingEvidence() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let a = ["2", "全", "2026/10/16", "1", "架空科目A"]
+        let b = ["2", "全", "2026/10/16", "1", "架空科目B"]
+        let c = ["2", "CN", "2026/10/16", "1", "架空科目C"]
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func values(_ rows: [[String]]) throws -> Set<Snapshot.Change> {
+            Set(try ChangeNormalizer.parse([header] + rows, defaultYear: 2026).map(Snapshot.Change.from))
+        }
+        var snapshot = Snapshot()
+        snapshot.changes = []
+        XCTAssertEqual(snapshot.changeCount(comparedWith: try values([a, b, c]), today: day, classes: ["2_CN", "2_ES"]), 3)
+        let old = try values([["2", "CN・ES", "2026/10/16", "1", "架空科目A"]])
+        let targets = try old.map { row in
+            let hash = try XCTUnwrap(row.legacyFingerprint)
+            return Snapshot.ChangeTarget(date: row.date, className: row.className, period: row.period,
+                expectedFingerprints: [hash], visibilityEvidence: .init(updatedRows: [hash]))
+        }
+        snapshot.changeDocument = "same-file"
+        snapshot.pending["changes"] = try Snapshot.notice(targets.sorted { $0.key < $1.key })
+        let adopted = try snapshot.reconciling(changes: old, specials: [:], availability: .init(changes: .available, specials: [:]),
+            today: day, classes: ["2_CN","2_ES"], changesEnabled: true, specialsEnabled: false, changeDocument: "same-file")
+        XCTAssertEqual(adopted.pending["changes"]?.fingerprint, snapshot.pending["changes"]?.fingerprint)
+        XCTAssertEqual(adopted.pending["changes"]?.count, 1)
+        let pending = try XCTUnwrap(adopted.pending["changes"]?.changeTargets)
+        XCTAssertEqual(Set(pending.flatMap(\.expectedFingerprints)), Set(old.map(\.fingerprint)))
+        for target in pending {
+            XCTAssertEqual(target.visibilityEvidence?.updatedRows, target.expectedFingerprints)
+        }
+    }
+
+    func testSharedRowsInOneSlotCountOnlyVisibleAdditionsAndWithdrawals() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let rows = try ChangeNormalizer.parse([header, ["2", "全", "2026/10/16", "1", "架空科目A"],
+            ["2", "全", "2026/10/16", "1", "留架空科目B"]], defaultYear: 2026)
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func reconcile(_ old: Snapshot, _ records: [ScheduleChange], international: Bool) throws -> Snapshot {
+            let values = Dictionary(uniqueKeysWithValues: records.map { (Snapshot.Change.from($0), $0) })
+            return try old.reconciling(changes: Set(values.keys), specials: [:],
+                availability: .init(changes: .available, specials: [:]), today: day, classes: ["2_CN", "2_IT"],
+                changesEnabled: true, specialsEnabled: false,
+                scope: .init(visibility: .init(rows: values, mapping: nil), international: international))
+        }
+        let empty = try reconcile(Snapshot(), [], international: true)
+        let added = try reconcile(empty, rows, international: true)
+        XCTAssertEqual(added.pending["changes"]?.count, 2)
+        XCTAssertEqual(try reconcile(empty, rows, international: false).pending["changes"]?.count, 1)
+        XCTAssertEqual(try reconcile(added, rows, international: false).pending["changes"]?.count, 1)
+        let removed = try reconcile(added, [], international: true)
+        XCTAssertEqual(removed.pending["changes"]?.count, 2)
+        XCTAssertEqual(try reconcile(removed, [], international: false).pending["changes"]?.count, 1)
+    }
+
+    func testUnrelatedWorkbookUpdateDuringUpgradeKeepsUnchangedLegacyMembershipsQuiet() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let prior = ["1", "1・IT", "2026/10/16", "1", "架空科目A"]
+        let unrelated = ["3", "ES", "2026/10/17", "1", "架空科目B"]
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func values(_ rows: [[String]]) throws -> Set<Snapshot.Change> {
+            Set(try ChangeNormalizer.parse([header] + rows, defaultYear: 2026).map(Snapshot.Change.from))
+        }
+        var baseline = Snapshot()
+        baseline.changeDocument = "before"
+        func oldRows(_ row: [String]) throws -> Set<Snapshot.Change> {
+            Set(try values([row]).map { old in
+                Snapshot.Change(date: old.date, className: old.className, period: old.period, fingerprint: try XCTUnwrap(old.legacyFingerprint))
+            })
+        }
+        baseline.changes = try oldRows(prior)
+        func update(_ rows: [[String]], classes: Set<String> = ["1_1", "1_IT"]) throws -> Snapshot {
+            try baseline.reconciling(changes: values(rows), specials: [:], availability: .init(changes: .available, specials: [:]),
+                today: day, classes: classes, changesEnabled: true, specialsEnabled: false, changeDocument: "after")
+        }
+        XCTAssertNil(try update([unrelated, prior]).pending["changes"])
+        XCTAssertEqual(try update([prior, prior, unrelated]).pending["changes"]?.count, 1)
+        XCTAssertNotNil(try update([unrelated]).pending["changes"])
+        let overlapping = ["1", "1・CN", "2026/10/16", "1", "架空科目A"]
+        for rows in [[prior, overlapping], [overlapping, prior]] {
+            XCTAssertEqual(try update(rows).pending["changes"]?.count, 1)
+        }
+        baseline.changes = try oldRows(overlapping)
+        for rows in [[prior, overlapping], [overlapping, prior]] {
+            XCTAssertEqual(try update(rows).pending["changes"]?.count, 1)
+        }
+        let cn: Set<String> = ["1_1", "1_CN"]
+        let single = ["1", "CN", "2026/10/16", "1", "架空科目A"]
+        baseline.changes = try oldRows(prior).union(values([single]))
+        XCTAssertEqual(try update([prior, single, overlapping], classes: cn).pending["changes"]?.count, 1)
+        baseline.changes = try oldRows(prior).union(oldRows(overlapping))
+        XCTAssertNil(try update([prior, overlapping, unrelated], classes: cn).pending["changes"])
+    }
+
     private let today = SchoolDate(iso8601: "2032-10-15")!
 
     private func change(_ fingerprint: String, date: String = "2032-10-15", className: String = "3_XY",

@@ -48,39 +48,30 @@ final class MainColorTests: XCTestCase {
                 let color = style.resolve(in: environment).resolve(in: environment)
                 let tint = theme.color(for: scheme, contrast: environment.colorSchemeContrast) ?? .accentColor
                 XCTAssertEqual(color, tint.resolve(in: environment), theme.title)
-                if theme == .yellow && scheme == .light {
-                    XCTAssertEqual(color, Color.accentColor.resolve(in: environment))
-                } else if theme != .systemDefault {
+                if theme != .systemDefault {
                     XCTAssertTrue(explicitColors.insert(color).inserted, theme.title)
                 }
             }
         }
     }
 
-    func testLightYellowIsAnIconColorAndDarkYellowRemainsSystemTint() throws {
+    func testLightYellowControlsUseTheThemeAndDarkYellowRemainsSystemTint() throws {
         guard #available(macOS 14.0, *) else { throw XCTSkip("Resolved SwiftUI colors require macOS 14") }
         var environment = EnvironmentValues()
         environment.colorScheme = .light
-        let icon = MainColor.lightYellowIcon.resolve(in: environment)
+        let icon = MainColor.lightYellow.resolve(in: environment)
         XCTAssertEqual(icon.red, 1, accuracy: 0.002)
         XCTAssertEqual(icon.green, 0.8, accuracy: 0.002)
         XCTAssertEqual(icon.blue, 0, accuracy: 0.002)
         for contrast in [ColorSchemeContrast.standard, .increased] {
-            XCTAssertNil(MainColor.yellow.color(for: .light, contrast: contrast),
-                         "Light yellow icons must not change the native tint of functional controls")
-            XCTAssertEqual(MainColor.yellow.displayColor(for: .light, contrast: contrast), .accentColor)
+            let tint = try XCTUnwrap(MainColor.yellow.color(for: .light, contrast: contrast))
+            XCTAssertEqual(tint.resolve(in: environment), icon)
+            XCTAssertEqual(MainColor.yellow.displayColor(for: .light, contrast: contrast), tint)
         }
-        let standardTitle = try XCTUnwrap(MainColor.yellow.tabTitleTint(for: .light, contrast: .standard))
-        let title = standardTitle.resolve(in: environment)
-        XCTAssertEqual(title.red, 71.0 / 255, accuracy: 0.002)
-        XCTAssertEqual(title.green, 71.0 / 255, accuracy: 0.002)
-        XCTAssertEqual(title.blue, 76.0 / 255, accuracy: 0.002)
-        XCTAssertEqual(MainColor.yellow.tabTitleTint(for: .light, contrast: .increased), .primary)
         environment.colorScheme = .dark
         for contrast in [ColorSchemeContrast.standard, .increased] {
             let dark = try XCTUnwrap(MainColor.yellow.color(for: .dark, contrast: contrast))
             XCTAssertEqual(dark.resolve(in: environment), Color.yellow.resolve(in: environment))
-            XCTAssertEqual(MainColor.yellow.tabTitleTint(for: .dark, contrast: contrast), dark)
         }
     }
 
@@ -111,16 +102,8 @@ final class MainColorTests: XCTestCase {
     func testDefaultHasNoTintOverrideAndExplicitBlueIsKept() {
         XCTAssertNil(MainColor.systemDefault.color(for: .light, contrast: .standard))
         XCTAssertEqual(MainColor.blue.color(for: .light, contrast: .standard), .blue)
-        XCTAssertTrue(MainColor.allCases.filter { $0 != .systemDefault && $0 != .yellow }
+        XCTAssertTrue(MainColor.allCases.filter { $0 != .systemDefault }
             .allSatisfy { $0.color(for: .light, contrast: .standard) != nil })
-        for scheme in [ColorScheme.light, .dark] {
-            for contrast in [ColorSchemeContrast.standard, .increased] {
-                for theme in MainColor.allCases where theme != .yellow {
-                    XCTAssertEqual(theme.tabTitleTint(for: scheme, contrast: contrast),
-                                   theme.color(for: scheme, contrast: contrast))
-                }
-            }
-        }
     }
     #endif
 }

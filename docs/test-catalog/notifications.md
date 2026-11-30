@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`bd14227b277c643139114d73a2e29222e27aeedcee2e07c0c2199cd1f5ce4dc2`
+`9ad7f5594b45d3ed308febad87bd4472eb554da534ba71ed8139e2b2e33b7d18`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -20,6 +20,12 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 ## [tests/ScheduleNotificationTests.swift](../../tests/ScheduleNotificationTests.swift)
 
 - `testRemovingExamResetsOnlyItsComparisonAndFirstReselectionIsQuiet`
+- `testExpandedRowsStayDistinctAndAParserUpgradeOnlyRebasesTheSameDocument`
+- `testAddingOrRemovingAnIdenticalExplicitRowAlongsideAllIsARealChange`
+- `testOverlappingAffiliationsCountNewPhysicalRowOnceInEitherOrder`
+- `testSharedAndIndividualChangesInOneSlotRetainCountsAndLegacyPendingEvidence`
+- `testSharedRowsInOneSlotCountOnlyVisibleAdditionsAndWithdrawals`
+- `testUnrelatedWorkbookUpdateDuringUpgradeKeepsUnchangedLegacyMembershipsQuiet`
 - `testNoticesUseVisibleChangedRowsAndRecheckBeforeSending`
 - `testUpdateNoticeSelectsNearestCurrentDateOrMatchingRememberedDate`
 - `testPersonalEditRebasesSameDocumentAndLaterSchoolUpdateNotifies`

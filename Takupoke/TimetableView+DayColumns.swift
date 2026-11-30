@@ -10,8 +10,9 @@ extension TimetableView {
             } else {
                 HStack(alignment: .top, spacing: gridSpacing) {
                     ForEach(selectedClasses.indices, id: \.self) { index in
+                        let previous = column.positioned.prefix(index).flatMap { $0 }.compactMap { TimetableSchedule.ExpandedBlock($0.block) }
                         classLane(on: column.day, className: selectedClasses[index], days: days,
-                                  positioned: column.positioned[index], rowHeights: rowHeights)
+                                  positioned: column.positioned[index], shared: Set(previous), rowHeights: rowHeights)
                     }
                 }
             }
@@ -33,7 +34,7 @@ extension TimetableView {
             .accessibilityIdentifier("timetable-event-\(title)")
     }
     private func classLane(on day: SchoolDate, className: String, days: [SchoolDate],
-                           positioned: [TimetableSchedule.PositionedBlock], rowHeights: [CGFloat]) -> some View {
+                           positioned: [TimetableSchedule.PositionedBlock], shared: Set<TimetableSchedule.ExpandedBlock>, rowHeights: [CGFloat]) -> some View {
         let width = laneWidth(positioned)
         let plan = daySchedule.sourceIndex.plan(on:day)
         return ZStack(alignment: .topLeading) {
@@ -56,7 +57,19 @@ extension TimetableView {
                 let span = entry.block.endPeriod - entry.block.startPeriod + 1
                 let height = rowHeights[(entry.block.startPeriod - 1)..<entry.block.endPeriod].reduce(0, +) +
                     CGFloat(span - 1) * gridSpacing
-                gridCard(entry.block, on: day, className: className, days: days, height: height)
+                Group {
+                    if let key = TimetableSchedule.ExpandedBlock(entry.block), shared.contains(key),
+                       case .change(let change) = entry.block.content {
+                        Button { selectedChange = changeSelection(for: change) } label: {
+                            Text("← 共通の変更").font(gridFont(9)).foregroundStyle(.secondary)
+                                .frame(width: dayColumnWidth, height: height)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(TimetableDisplayText.className(className) + "の共通の変更")
+                    } else {
+                        gridCard(entry.block, on: day, className: className, days: days, height: height)
+                    }
+                }
                     .offset(x: CGFloat(entry.lane) * (dayColumnWidth + gridSpacing),
                             y: rowHeights.prefix(entry.block.startPeriod - 1).reduce(0, +) +
                                 CGFloat(entry.block.startPeriod - 1) * gridSpacing)

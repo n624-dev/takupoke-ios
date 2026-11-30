@@ -15,7 +15,45 @@ struct ScheduleChange: Codable, Equatable {
     var change_kind: String? = nil
 
     var readableOriginal: String? = nil
+    struct AllTargets: Codable, Equatable {
+        let classes: [String]
+        let catalogVersion: Int
+    }
+
     var sourceRow: Int? = nil
+    var allTargets: AllTargets? = nil
+    var explicitTargets: [String]? = nil
+    var sourceClasses: [String] { allTargets?.classes ?? explicitTargets ?? [displayClassName] }
+    var hasMultipleTargets: Bool { allTargets != nil || explicitTargets != nil }
+    // Persist only repeat occurrences; single rows retain the original notification fingerprint.
+    var notificationOccurrence: Int? = nil
+
+    static func notificationPeriod(_ period: String) -> String {
+        let newNotation = period.precomposedStringWithCompatibilityMapping
+            .rangeOfCharacter(from: CharacterSet(charactersIn: "・、限")) != nil
+        return newNotation ? period : periods(in: period)?.map(String.init).joined(separator: ",") ?? period
+    }
+
+    static func sourceRowGroups(_ records: [Self]) -> [[Self]] {
+        var indices = [Int: Int]()
+        var groups = [[Self]]()
+        for record in records {
+            if let row = record.sourceRow, record.hasMultipleTargets {
+                if let index = indices[row] {
+                    groups[index].append(record)
+                    continue
+                }
+                indices[row] = groups.count
+            }
+            groups.append([record])
+        }
+        return groups
+    }
+
+    static func distinctSourceRows(_ records: [Self]) -> [Self] {
+        sourceRowGroups(records).compactMap(\.first)
+    }
+
     var reasonSource: String? = nil
     var reason: String? = nil
     var remainingNote: String? = nil
@@ -113,7 +151,7 @@ struct ChangeWeekdayConsent: Codable, Equatable {
 }
 
 struct ChangeAnalysis: Codable {
-    static let parserVersion = 15
+    static let parserVersion = SchoolClassCatalog.xlsxParserVersion
     var sourceModifiedAt: Date? = nil
     var personalEdit: Bool? = nil
     var personalSourceIdentity: String? = nil

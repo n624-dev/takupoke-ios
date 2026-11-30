@@ -1,0 +1,16 @@
+[
+  {"grade":"2","scope":"全","date":"2026/4/1","targets":["2_CN","2_ES","2_IT"]},
+  {"grade":"００３","scope":"全","date":"2027/3/31","targets":["3_CN","3_ES","3_IT"]},
+  {"grade":"4、5","scope":"全","date":"2026/9/2","targets":["4_CN","4_ES","4_IT","5_CN","5_ES","5_IT"]},
+  {"grade":"02～03","scope":"全","date":"2026/12/3","targets":["2_CN","2_ES","2_IT","3_CN","3_ES","3_IT"]},
+  {"grade":"3","scope":"ＥＳ・ＩＴ、ES","date":"2026/11/4","targets":["3_ES","3_IT"]},
+  {"grade":"1","scope":"AI","date":"2027/4/1","targets":["AI_1"]},
+  {"grade":"2","scope":"AI","date":"2026/5/1","targets":["AI_2"]},
+  {"grade":"1","scope":"全","date":"2026/5/1","error":"unknownAll"},
+  {"grade":"AI","scope":"全","date":"2026/5/1","error":"unknownAll"},
+  {"grade":"1～5","scope":"全","date":"2026/5/1","error":"unknownAll"},
+  {"grade":"6","scope":"全","date":"2026/5/1","error":"unknownAll"},
+  {"grade":"3","scope":"全","date":"2027/4/1","error":"unknownAll"},
+  {"grade":"3","scope":"全","date":"2026/3/31","error":"unknownAll"},
+  {"grade":"3","scope":"","date":"2026/5/1","error":"classes"}
+]

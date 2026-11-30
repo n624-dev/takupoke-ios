@@ -50,6 +50,11 @@ extension TimetablePresentation {
             Section("変更内容") {
                 LabeledContent("日付", value: change.displayDate)
                 LabeledContent("クラス", value: TimetableDisplayText.className(change.displayClassName))
+                if let targets = change.allTargets {
+                    LabeledContent("「全」の対象", value: TimetableDisplayText.classNames(targets.classes))
+                } else if let targets = change.explicitTargets {
+                    LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
+                }
                 LabeledContent("時限", value: change.displayPeriod)
                 if change.detailPeriods == nil {
                     InlineWarning("対象時限を特定できないため、時間割とホームには反映していません。")

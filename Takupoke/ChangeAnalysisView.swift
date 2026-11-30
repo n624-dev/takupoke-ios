@@ -16,7 +16,7 @@ struct ChangeAnalysisView: View {
     private var analysis: ChangeAnalysis? { model.state.changeAnalysis }
     private var classes: [String] { Set(analysis?.records.map(\.displayClassName) ?? []).sorted() }
     private var visible: [ScheduleChange] {
-        (analysis?.records ?? []).filter { selectedClass.isEmpty || $0.displayClassName == selectedClass }
+        ScheduleChange.distinctSourceRows((analysis?.records ?? []).filter { selectedClass.isEmpty || $0.displayClassName == selectedClass })
     }
 
     private var currentFailure: ChangeParseError? {
@@ -105,7 +105,7 @@ struct ChangeAnalysisView: View {
                     Text(analysis.sourceName)
                     LabeledContent("最終解析成功") { Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp) }
                     LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { "\($0)年度" } ?? "指定なし")
-                    LabeledContent("件数", value: "\(analysis.records.count)件")
+                    LabeledContent("件数", value: "\(ScheduleChange.distinctSourceRows(analysis.records).count)件")
                     if model.state.record(for: .changes).map({ analysis.matches(record: $0, defaultYear: defaultYear) }) != true {
                         InlineWarning("前回の解析結果です。現在のファイルを解析してください。")
                     }

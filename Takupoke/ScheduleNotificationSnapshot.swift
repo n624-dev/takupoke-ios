@@ -71,21 +71,46 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let className: String
         let period: String
         let fingerprint: String
+        var expansionID: String? = nil
+        var legacyFingerprint: String? = nil
+        var repeatedSourceRow: Bool? = nil
+
+        // Presentation metadata is absent from older baselines.
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.slot == rhs.slot && lhs.fingerprint == rhs.fingerprint
+        }
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(slot)
+            hasher.combine(fingerprint)
+        }
         fileprivate var slot: Slot { .init(date:date,className:className,period:period) }
 
         static func from(_ row: ScheduleChange) -> Self {
             // Keep the saved identity for notations that gained display support.
-            let newNotation = row.period.precomposedStringWithCompatibilityMapping
-                .rangeOfCharacter(from: CharacterSet(charactersIn: "・、限")) != nil
-            let period = newNotation ? row.period : row.detailPeriods?.map(String.init).joined(separator: ",") ?? row.period
+            let period = ScheduleChange.notificationPeriod(row.period)
             var fields = [row.change_date, row.displayClassName, period,
                           row.before_subject, row.after_subject, row.teacher, row.room, row.note]
             let legacy = row.note.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
             let oldKind = legacy == "休講" || legacy == "補講" ? legacy : "変更"
             if row.cardKindLabel != oldKind { fields.append(row.cardKindLabel) }
-            let data = (try? JSONEncoder().encode(fields)) ?? Data()
-            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            return Self(date: row.change_date, className: row.displayClassName, period: period, fingerprint: hash)
+            func digest(_ values: [String]) -> String {
+                let data = (try? JSONEncoder().encode(values)) ?? Data()
+                return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            }
+            let legacyFingerprint = row.hasMultipleTargets || row.notificationOccurrence != nil ? digest(fields) : nil
+            var expansionID: String?
+            if let occurrence = row.notificationOccurrence { fields.append("occurrence/" + String(occurrence)) }
+            if row.hasMultipleTargets {
+                var groupFields = fields
+                groupFields.remove(at: 1)
+                groupFields += row.sourceClasses.sorted()
+                let groupID = digest(groupFields)
+                expansionID = groupID
+                fields.append(groupID)
+            }
+            return Self(date: row.change_date, className: row.displayClassName, period: period, fingerprint: digest(fields),
+                        expansionID: expansionID, legacyFingerprint: legacyFingerprint,
+                        repeatedSourceRow: row.notificationOccurrence == nil ? nil : true)
         }
     }
     struct ChangeTarget: Codable, Hashable {
@@ -93,6 +118,8 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let className: String
         let period: String
         let expectedFingerprints: [String]
+        var expansionIDs: [String]? = nil
+        var priorDeliveryFingerprints: [String]? = nil
         var visibilityEvidence: VisibilityEvidence? = nil
         var key: String { [date,className,period].joined(separator: "|") }
         fileprivate var slot: Slot { .init(date:date,className:className,period:period) }
@@ -101,6 +128,8 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         var updatedRows: [String] = []
         var removedVisibleRow = false
         var removedOrdinaryUnderRules: String? = nil
+        var removedTimetableGroups: [String]? = nil
+        var removedOrdinaryGroups: [String]? = nil
     }
     struct ChangeVisibility: Codable, Equatable {
         let timetable: Set<Change>
@@ -144,6 +173,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         var changeTargets: [ChangeTarget]? = nil
     }
 
+    var changeParserVersion: Int? = nil
     var changeDocument: String? = nil
     var changes: Set<Change>?
     var changeVisibility: ChangeVisibility?
@@ -244,12 +274,21 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
     static func notice(_ targets: [ChangeTarget]) throws -> Pending {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let identity = targets.map { target in
-            var value = target
-            value.visibilityEvidence = nil
-            return value
+            target.slot.target(fingerprints: target.priorDeliveryFingerprints ?? target.expectedFingerprints)
         }
         let hash = SHA256.hash(data: try encoder.encode(identity)).map { String(format: "%02x", $0) }.joined()
-        return Pending(fingerprint: hash, count: targets.count, changeTargets: targets)
+        return Pending(fingerprint: hash, count: notificationCount(targets), changeTargets: targets)
+    }
+
+    private static func notificationCount(_ targets: [ChangeTarget]) -> Int {
+        // Retain each class slot for revalidation and routing, count its shared change once.
+        var groups = Set<String>()
+        var individualSlots = 0
+        for target in targets {
+            if let ids = target.expansionIDs { groups.formUnion(ids) }
+            else { individualSlots += 1 }
+        }
+        return individualSlots + groups.count
     }
 
     func reconciling(changes nextChanges: Set<Change>?, specials: [String: String], availability: Availability,
@@ -263,9 +302,21 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 // first personal save, adopt its document identity without announcing the edit.
                 let rebasePersonalEdit = personalEdit && changeDocument != nil &&
                     (self.changeDocument == nil || self.changeDocument == changeDocument)
-                let targets = rebasePersonalEdit
-                    ? validTargets(pending["changes"]?.changeTargets ?? [], in: nextChanges, today: today, classes: classes, scope: scope)
+                let upgrade = self.changeParserVersion != ChangeAnalysis.parserVersion
+                let reparse = upgrade &&
+                    changeDocument != nil && self.changeDocument == changeDocument
+                var retained = pending["changes"]?.changeTargets ?? []
+                if upgrade && !retained.isEmpty {
+                    retained = Self.migratingLegacyTargets(retained, in: nextChanges)
+                    next.pending["changes"]?.changeTargets = retained
+                }
+                if upgrade && !reparse, let old = next.changes {
+                    next.changes = Self.migratingLegacyChanges(old, in: nextChanges)
+                }
+                let targets = rebasePersonalEdit || reparse
+                    ? validTargets(retained, in: nextChanges, today: today, classes: classes, scope: scope)
                     : next.pendingChangeTargets(in: nextChanges, today: today, classes: classes, scope: scope)
+                next.changeParserVersion = ChangeAnalysis.parserVersion
                 next.changeDocument = changeDocument
                 if changesEnabled, !targets.isEmpty { next.pending["changes"] = try Self.notice(targets) }
                 else { next.pending.removeValue(forKey: "changes") }
@@ -273,6 +324,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 next.changeVisibility = scope?.visibility
             }
         case .absent:
+            next.changeParserVersion = nil
             next.pending.removeValue(forKey: "changes"); next.changes = nil; next.changeDocument = nil; next.changeVisibility = nil
         case .unavailable: break
         }
@@ -319,18 +371,81 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
 
     func changeTargets(comparedWith next: Set<Change>, today: SchoolDate, classes: Set<String>) -> [ChangeTarget] {
         let slots = changedSlots(comparedWith:next,today:today,classes:classes)
+        guard !slots.isEmpty else { return [] }
         let fingerprints = Self.fingerprints(for:slots,in:next)
-        return slots.map { $0.target(fingerprints:fingerprints[$0] ?? []) }.sorted { $0.key < $1.key }
+        let before = changes ?? []
+        let added = Dictionary(grouping: next.subtracting(before), by: \.slot)
+        let removed = Dictionary(grouping: before.subtracting(next), by: \.slot)
+        return slots.map { slot in
+            var target = slot.target(fingerprints: fingerprints[slot] ?? [])
+            // A replacement in one slot is one update. For withdrawals use the
+            // saved row identities, since the new workbook no longer contains them.
+            let rows = added[slot] ?? removed[slot] ?? []
+            let ids = rows.compactMap(\.expansionID)
+            if !ids.isEmpty {
+                let individual = ids.count < rows.count ? ["slot/" + target.key] : []
+                target.expansionIDs = ids.sorted() + individual
+            }
+            return target
+        }.sorted { $0.key < $1.key }
+    }
+
+    // v15 collapsed equal fingerprints inside each class slot. A shared line can
+    // therefore match an old slot alongside another line. Reserve unchanged single
+    // rows, then recover first occurrences whose full membership is accounted for.
+    private static func migratingLegacyChanges(_ old: Set<Change>, in current: Set<Change>) -> Set<Change> {
+        var matched = old.intersection(current)
+        let remaining = old.subtracting(matched)
+        let available = Set(remaining.map(\.fingerprint))
+        let candidates = current.filter { $0.legacyFingerprint != nil && $0.repeatedSourceRow != true }
+        let groups = Dictionary(grouping: candidates, by: \.expansionID)
+        var covered = Set<String>()
+        for (id, members) in groups where id != nil {
+            let prior = Set(members.compactMap(\.legacyFingerprint))
+            if prior.isSubset(of: available) {
+                matched.formUnion(members)
+                covered.formUnion(prior)
+            }
+        }
+        let byPrior = Dictionary(grouping: candidates) { $0.legacyFingerprint }
+        for previous in remaining where !covered.contains(previous.fingerprint) {
+            // Preserve withdrawals and the remaining old slot when membership changed.
+            let retained = byPrior[previous.fingerprint]?.filter { $0.slot == previous.slot }
+                .min { ($0.expansionID ?? "", $0.fingerprint) < ($1.expansionID ?? "", $1.fingerprint) }
+            matched.insert(retained ?? previous)
+        }
+        return matched
+    }
+
+    private static func migratingLegacyTargets(_ targets: [ChangeTarget], in current: Set<Change>) -> [ChangeTarget] {
+        let rowsBySlot = Dictionary(grouping: current, by: \.slot)
+        return targets.map { old in
+            let rows = rowsBySlot[old.slot] ?? []
+            let prior = Set(rows.map { $0.legacyFingerprint ?? $0.fingerprint })
+            guard prior == Set(old.expectedFingerprints), rows.contains(where: { $0.legacyFingerprint != nil }) else { return old }
+            var migrated = old.slot.target(fingerprints: rows.map(\.fingerprint).sorted())
+            migrated.priorDeliveryFingerprints = old.priorDeliveryFingerprints ?? old.expectedFingerprints
+            migrated.visibilityEvidence = old.visibilityEvidence
+            let previouslyAdded = Set(old.visibilityEvidence?.updatedRows ?? old.expectedFingerprints)
+            let matching = rows.filter { previouslyAdded.contains($0.legacyFingerprint ?? $0.fingerprint) }
+            migrated.visibilityEvidence?.updatedRows = matching.map(\.fingerprint).sorted()
+            let groups = matching.compactMap(\.expansionID)
+            if !groups.isEmpty {
+                migrated.expansionIDs = groups.sorted()
+                if matching.count > groups.count { migrated.expansionIDs?.append("slot/" + old.key) }
+            }
+            return migrated
+        }
     }
 
     func validTargets(_ targets: [ChangeTarget], in next: Set<Change>, today: SchoolDate, classes: Set<String>, scope: ChangeScope? = nil) -> [ChangeTarget] {
         let eligible = targets.filter { $0.slot.isRelevant(today:today,classes:classes) }
         let fingerprints = Self.fingerprints(for:Set(eligible.map(\.slot)),in:next)
-        let visible = scope.map { Self.visibleFingerprints(for: Set(eligible.map(\.slot)), scope: $0) }
-        return eligible.filter { target in
-            target.expectedFingerprints == (fingerprints[target.slot] ?? []) &&
-                Self.isVisible(target, visible: visible?[target.slot] ?? [], in: scope)
-        }.sorted { $0.key < $1.key }
+        let matching = eligible.filter { $0.expectedFingerprints == (fingerprints[$0.slot] ?? []) }
+        guard let scope else { return matching.sorted { $0.key < $1.key } }
+        let visible = Self.visibleRows(for: scope)
+        return matching.compactMap { Self.visibleTarget($0, rows: visible[$0.slot] ?? [], scope: scope) }
+            .sorted { $0.key < $1.key }
     }
 
     func pendingChangeTargets(in next: Set<Change>, today: SchoolDate, classes: Set<String>,
@@ -349,29 +464,47 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let added = Self.fingerprints(for: slots, in: next.subtracting(changes))
         let removed = changes.subtracting(next)
         let previous = changeVisibility
-        let removedVisible = Set(removed.filter { previous?.timetable.contains($0) == true }.map(\.slot))
-        let removedOrdinary = Set(removed.filter { previous?.ordinary.contains($0) == true }.map(\.slot))
-        let visible = Self.visibleFingerprints(for: slots, scope: scope)
+        let removedVisible = Dictionary(grouping: removed.filter { previous?.timetable.contains($0) == true }, by: \.slot)
+        let removedOrdinary = Dictionary(grouping: removed.filter { previous?.ordinary.contains($0) == true }, by: \.slot)
+        let visible = Self.visibleRows(for: scope)
         for var target in candidates {
+            let timetableRows = removedVisible[target.slot] ?? []
+            let ordinaryRows = removedOrdinary[target.slot] ?? []
             target.visibilityEvidence = .init(updatedRows: added[target.slot] ?? [],
-                removedVisibleRow: removedVisible.contains(target.slot),
-                removedOrdinaryUnderRules: removedOrdinary.contains(target.slot) ? previous?.mappingRevision : nil)
-            if Self.isVisible(target, visible: visible[target.slot] ?? [], in: scope) { bySlot[target.key] = target }
+                removedVisibleRow: !timetableRows.isEmpty,
+                removedOrdinaryUnderRules: ordinaryRows.isEmpty ? nil : previous?.mappingRevision,
+                removedTimetableGroups: Self.groupIDs(timetableRows, target: target),
+                removedOrdinaryGroups: Self.groupIDs(ordinaryRows, target: target))
+            if let eligible = Self.visibleTarget(target, rows: visible[target.slot] ?? [], scope: scope) {
+                bySlot[target.key] = eligible
+            }
         }
         return bySlot.values.sorted { $0.key < $1.key }
     }
 
-    private static func visibleFingerprints(for slots: Set<Slot>, scope: ChangeScope) -> [Slot: [String]] {
-        fingerprints(for: slots, in: scope.international ? scope.visibility.timetable : scope.visibility.ordinary)
+    private static func visibleRows(for scope: ChangeScope) -> [Slot: [Change]] {
+        Dictionary(grouping: scope.international ? scope.visibility.timetable : scope.visibility.ordinary, by: \.slot)
     }
 
-    private static func isVisible(_ target: ChangeTarget, visible: [String], in scope: ChangeScope?) -> Bool {
-        guard let scope else { return true }
-        guard scope.showsChanges else { return false }
-        guard let evidence = target.visibilityEvidence else { return !visible.isEmpty }
-        if !Set(evidence.updatedRows).isDisjoint(with: visible) { return true }
-        if scope.international { return evidence.removedVisibleRow }
-        return evidence.removedOrdinaryUnderRules == scope.visibility.mappingRevision
+    private static func groupIDs(_ rows: [Change], target: ChangeTarget) -> [String]? {
+        guard !rows.isEmpty else { return nil }
+        return Set(rows.map { $0.expansionID ?? "slot/" + target.key }).sorted()
+    }
+
+    private static func visibleTarget(_ target: ChangeTarget, rows: [Change], scope: ChangeScope) -> ChangeTarget? {
+        guard scope.showsChanges else { return nil }
+        guard let evidence = target.visibilityEvidence else { return rows.isEmpty ? nil : target }
+        var result = target
+        let updated = Set(evidence.updatedRows)
+        if let ids = groupIDs(rows.filter { updated.contains($0.fingerprint) }, target: target) {
+            result.expansionIDs = ids
+            return result
+        }
+        let removed = scope.international ? evidence.removedVisibleRow :
+            evidence.removedOrdinaryUnderRules == scope.visibility.mappingRevision
+        guard removed else { return nil }
+        result.expansionIDs = scope.international ? evidence.removedTimetableGroups : evidence.removedOrdinaryGroups
+        return result
     }
 
     private func changedSlots(comparedWith next: Set<Change>, today: SchoolDate, classes: Set<String>) -> Set<Slot> {
@@ -390,7 +523,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
     }
 
     func changeCount(comparedWith next: Set<Change>, today: SchoolDate, classes: Set<String>) -> Int {
-        changeTargets(comparedWith:next,today:today,classes:classes).count
+        Self.notificationCount(changeTargets(comparedWith:next,today:today,classes:classes))
     }
 
     func specialChanged(kind: String, digest: String) -> Bool {

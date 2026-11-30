@@ -30,6 +30,7 @@
         "Takupoke/XLSXReader+Worksheet.swift",
         "Takupoke/XLSXReader.swift",
         "Takupoke/ChangeWorkbookEditor.swift",
+        "tests/fixtures/grade-targets.json",
         "tests/ParsingTests.swift"
       ],
       "checks": [

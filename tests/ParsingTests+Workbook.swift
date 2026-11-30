@@ -93,7 +93,62 @@ extension ParsingTests {
         }
     }
 
-    func testAllClassesRequireAnExplicitAnswerRegardlessOfOtherChangeRows() throws {
+    func testCatalogTargetsThroughWorkbookAndPersonalReview() throws {
+        struct Example: Decodable {
+            let grade, scope, date: String
+            let targets: [String]?
+            let error: ChangeParseError.Code?
+        }
+        let fixture = try XCTUnwrap(Bundle.module.url(forResource: "grade-targets", withExtension: "json", subdirectory: "fixtures"))
+        let examples = try JSONDecoder().decode([Example].self, from: Data(contentsOf: fixture))
+        try temporary { root in
+            let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            for (index, example) in examples.enumerated() {
+                let url = root.appendingPathComponent("fictional-\(index).xlsx")
+                try write(workbook([header, [example.grade, example.scope, example.date, "1", "架空科目A"]]), to: url)
+                let book = try XLSXReader.editableWorkbook(url, layout: nil, check: {})
+                let issues = try book.table.review(edits: [:], defaultYear: 2026)
+                let rows = try XLSXReader.read(url, defaultYear: 2026)
+                if let error = example.error {
+                    XCTAssertEqual(issues[2]?.map(\.code), [error])
+                    assertCode(error) { _ = try ChangeNormalizer.parse(rows, defaultYear: 2026) }
+                } else {
+                    XCTAssertTrue(issues.isEmpty)
+                    let changes = try ChangeNormalizer.parse(rows, defaultYear: 2026)
+                    XCTAssertEqual(changes.map(\.class_name), example.targets)
+                    XCTAssertEqual(try book.table.records(edits: [:], defaultYear: 2026).map(\.class_name), example.targets)
+                    if example.scope == "全" {
+                        XCTAssertEqual(changes.first?.sourceRow, 2)
+                        XCTAssertEqual(changes.first?.allTargets?.classes, example.targets)
+                        XCTAssertEqual(changes.first?.allTargets?.catalogVersion, ChangeAnalysis.parserVersion)
+                    }
+                }
+            }
+        }
+    }
+
+    func testConfirmedAllIgnoresOtherRowsAndRemovalOfPersonalOverrideRestoresCatalog() throws {
+        try temporary { root in
+            let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            let all = ["3", "全", "2026/7/11", "2", "架空科目A"]
+            let others = ["IT", "ES", "CN"].map { ["3", $0, "2026/7/10", "1", "架空科目B"] }
+            for (index, rows) in [[header, all], [header, others[0], all], [header, all] + others].enumerated() {
+                let url = root.appendingPathComponent("fictional-all-\(index).xlsx")
+                try write(workbook(rows), to: url)
+                let book = try XLSXReader.editableWorkbook(url, layout: nil, check: {})
+                let row = try XCTUnwrap(rows.firstIndex(of: all)) + 1
+                let expected = ["3_CN", "3_ES", "3_IT"]
+                let excluded = Dictionary(uniqueKeysWithValues: (2...rows.count).filter { $0 != row }.map { ($0, ChangeRowEdit(excluded: true)) })
+                let changes = try book.table.records(edits: excluded, defaultYear: 2026)
+                XCTAssertEqual(changes.map(\.class_name), expected)
+                XCTAssertEqual(try book.table.records(edits: [row: .init(values: [1: "ES"])], defaultYear: 2026)
+                    .filter { $0.sourceRow == row }.map(\.class_name), ["3_ES"])
+                XCTAssertEqual(try book.table.records(edits: [:], defaultYear: 2026).filter { $0.sourceRow == row }.map(\.class_name), expected)
+            }
+        }
+    }
+
+    func testUnconfirmedSchoolYearRequiresAnExplicitAnswerRegardlessOfOtherChangeRows() throws {
         try temporary { root in
             let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
             let all = ["3", "全", "2032/7/11", "2", "架空科目A"]

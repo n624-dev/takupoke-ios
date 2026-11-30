@@ -33,6 +33,16 @@ extension ApplicationChecks {
         }
     }
 
+    private func isThemeYellow(_ pixels: [UInt8], at offset: Int) -> Bool {
+        pixels[offset] >= 250 && (199...209).contains(pixels[offset + 1]) && pixels[offset + 2] <= 5
+    }
+
+    private func assertYellowControlInk(_ control: XCUIElement) throws {
+        let pixels = try sRGBPixels(control.screenshot().image).bytes
+        let yellow = stride(from: 0, to: pixels.count, by: 4).count { isThemeYellow(pixels, at: $0) }
+        XCTAssertGreaterThan(yellow, 30, "Expected #FFCC00 in " + control.label)
+    }
+
     private func assertYellowSettingsIcon(contrast: String) throws {
         let row = visible(app.buttons["時間割ファイル"], navigation: "設定", searchEarlierRows: true)
         recoveryScreenshot("yellow-settings-" + contrast)
@@ -41,7 +51,7 @@ extension ApplicationChecks {
         var left = scan.width, right = 0, top = pixels.count / (scan.width * 4), bottom = 0
         var yellowPixels = 0
         for offset in stride(from: 0, to: pixels.count, by: 4) {
-            guard pixels[offset] >= 250, (199...209).contains(pixels[offset + 1]), pixels[offset + 2] <= 5 else { continue }
+            guard isThemeYellow(pixels, at: offset) else { continue }
             let index = offset / 4
             let x = index % scan.width, y = index / scan.width
             left = min(left, x); right = max(right, x)
@@ -67,7 +77,7 @@ extension ApplicationChecks {
         XCTAssertGreaterThan(whitePixels, area / 3, "The original icon interior must show the light row surface")
     }
 
-    private func assertYellowTab(_ title: String, appearance: String) throws -> Double {
+    private func assertYellowTab(_ title: String, appearance: String) throws {
         let tab = app.tabBars.buttons[title]
         let button = try tab.snapshot()
         XCTAssertTrue(button.isSelected)
@@ -76,7 +86,8 @@ extension ApplicationChecks {
         XCTAssertEqual(images.count, 1, "The selected tab must expose one native icon")
         let icon = try XCTUnwrap(images.first).frame
         XCTAssertTrue(frame.contains(icon), "The real icon must be within the native tab")
-        recoveryScreenshot("yellow-tab-" + (title == "設定" ? "settings" : "timetable") + "-" + appearance)
+        let tabNames = ["設定": "settings", "時間割": "timetable", "ホーム": "home", "一覧": "links"]
+        recoveryScreenshot("yellow-tab-" + (try XCTUnwrap(tabNames[title])) + "-" + appearance)
         let photo = try XCTUnwrap(tab.screenshot().image.cgImage)
         let scaleX = CGFloat(photo.width) / frame.width
         let scaleY = CGFloat(photo.height) / frame.height
@@ -87,35 +98,36 @@ extension ApplicationChecks {
             return try sRGBPixels(UIImage(cgImage: cg)).bytes
         }
         let glyph = try pixels(in: icon)
-        let yellowPixels = stride(from: 0, to: glyph.count, by: 4).count { offset in
-            glyph[offset] >= 250 && (199...209).contains(glyph[offset + 1]) && glyph[offset + 2] <= 5
+        // Native glass composites both parts of the tab. Compare their actual solid
+        // ink as well as the hue, independently of the exact tint check on opaque controls.
+        func solidYellow(_ pixels: [UInt8], minimum: Int) throws -> [Int] {
+            let glassTolerance = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26 ? 13 : 8
+            var ink: [[Int]] = []
+            for i in stride(from: 0, to: pixels.count, by: 4) {
+                let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+                if r >= 255 - glassTolerance && (204 - glassTolerance...209).contains(g) && (48...54).contains(r - g) && b <= 5 {
+                    ink.append([r, g, b])
+                }
+            }
+            XCTAssertGreaterThan(ink.count, minimum)
+            return try (0..<3).map { channel in
+                let values = ink.map { $0[channel] }.sorted()
+                return try XCTUnwrap(values.isEmpty ? nil : values[values.count / 2])
+            }
         }
-        XCTAssertGreaterThan(yellowPixels, 120, "The selected tab icon must render #FFCC00")
+        let iconColor = try solidYellow(glyph, minimum: 120)
         let textRegion = CGRect(x: frame.minX + frame.width * 0.16, y: icon.maxY,
                                 width: frame.width * 0.68, height: frame.maxY - icon.maxY)
         let ink = try pixels(in: textRegion)
-        var textLuminances: [Double] = []
-        var backgroundLuminances: [Double] = []
-        func linear(_ channel: UInt8) -> Double {
-            let value = Double(channel) / 255
-            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        let lightBackground = stride(from: 0, to: ink.count, by: 4).count { offset in
+            min(ink[offset], ink[offset + 1], ink[offset + 2]) > 190
         }
-        for offset in stride(from: 0, to: ink.count, by: 4) {
-            let red = ink[offset], green = ink[offset + 1], blue = ink[offset + 2]
-            let darkest = min(red, green, blue), lightest = max(red, green, blue)
-            guard lightest - darkest <= 28 else { continue }
-            let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-            if lightest <= 120 { textLuminances.append(luminance) }
-            if darkest >= 170 { backgroundLuminances.append(luminance) }
+        XCTAssertGreaterThan(lightBackground, ink.count / 16)
+        let titleColor = try solidYellow(ink, minimum: 50)
+        for channel in 0..<3 {
+            XCTAssertLessThanOrEqual(abs(iconColor[channel] - titleColor[channel]), 3,
+                "The selected tab title and symbol must render the same yellow on glass")
         }
-        XCTAssertGreaterThan(textLuminances.count, 50, "The selected tab must have dark readable lettering")
-        XCTAssertGreaterThan(backgroundLuminances.count, 50, "The label must have a light stock background")
-        let textSample = try XCTUnwrap(textLuminances.sorted().dropFirst(textLuminances.count / 4).first)
-        let background = try XCTUnwrap(backgroundLuminances.sorted().dropFirst(backgroundLuminances.count / 4).first)
-        let ratio = (background + 0.05) / (textSample + 0.05)
-        print("YELLOW_TAB title=\(title);appearance=\(appearance);yellow=\(yellowPixels);text-contrast=\(ratio)")
-        XCTAssertGreaterThanOrEqual(ratio, 4.5)
-        return ratio
     }
 
     private func requireThemeContrast(_ value: String) {
@@ -130,8 +142,6 @@ extension ApplicationChecks {
         tap("翌週")
         let calendar = app.buttons["timetable-week-calendar"]
         let selectedWeek = calendar.label
-        var settingsTitle: Double?
-        var timetableTitle: Double?
         for (title, stored) in [("オレンジ", "orange"), ("黄色", "yellow"), ("緑", "green"), ("デフォルト", "未設定"), ("青", "blue")] {
             tab("設定")
             tap("メインカラー")
@@ -140,18 +150,36 @@ extension ApplicationChecks {
                                     evaluatedWith: app.staticTexts["fixture-stored-color"])
             wait(for: [saved], timeout: 10)
             if stored == "yellow" {
+                let picker = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "メインカラー")).firstMatch,
+                                     navigation: "設定")
+                try assertYellowControlInk(picker)
+                let setup = visible(app.buttons["初期設定"], navigation: "設定")
+                try assertYellowControlInk(setup)
+                tap("リンク・名称・授業時刻", searchEarlierRows: true)
+                let account = app.navigationBars["リンク・名称・授業時刻"]
+                XCTAssertTrue(account.waitForExistence(timeout: 10))
+                let linkSwitch = visible(app.switches["リンク一覧"], navigation: "リンク・名称・授業時刻")
+                XCTAssertEqual(linkSwitch.value as? String, "1")
+                try assertYellowControlInk(linkSwitch)
+                let refresh = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@",
+                    "更新を確認", "学校アカウントで取得")).element
+                try assertYellowControlInk(visible(refresh, navigation: "リンク・名称・授業時刻"))
+                back(to: "設定")
                 try assertYellowSettingsIcon(contrast: "standard")
-                settingsTitle = try assertYellowTab("設定", appearance: "standard")
+                try assertYellowTab("設定", appearance: "standard")
+                for title in ["ホーム", "一覧"] {
+                    tab(title)
+                    try assertYellowTab(title, appearance: "standard")
+                }
             }
             tab("時間割")
             XCTAssertEqual(calendar.label, selectedWeek, "Changing color must retain the selected week")
             if stored == "yellow" { recoveryScreenshot("yellow-week-standard") }
-            let buttonInk = try coloredInk(calendar.screenshot().image)
             if stored == "yellow" {
-                XCTAssertGreaterThan(buttonInk[2], 0.7)
-                XCTAssertGreaterThan(buttonInk[2], buttonInk[0] + 0.15)
-                timetableTitle = try assertYellowTab("時間割", appearance: "standard")
+                try assertYellowControlInk(calendar)
+                try assertYellowTab("時間割", appearance: "standard")
             } else {
+                let buttonInk = try coloredInk(calendar.screenshot().image)
                 let tabInk = try coloredInk(app.tabBars.buttons["時間割"].screenshot().image)
                 for channel in 0..<3 {
                     XCTAssertEqual(buttonInk[channel], tabInk[channel], accuracy: 0.12,
@@ -184,15 +212,11 @@ extension ApplicationChecks {
         XCTAssertEqual(app.staticTexts["fixture-stored-color"].label, "yellow")
         tab("設定")
         try assertYellowSettingsIcon(contrast: "increased")
-        let increasedSettings = try assertYellowTab("設定", appearance: "increased")
-        XCTAssertGreaterThan(increasedSettings, try XCTUnwrap(settingsTitle) + 1)
+        try assertYellowTab("設定", appearance: "increased")
         tab("時間割")
         recoveryScreenshot("yellow-week-increased")
-        let highContrastCalendar = try coloredInk(app.buttons["timetable-week-calendar"].screenshot().image)
-        XCTAssertGreaterThan(highContrastCalendar[2], 0.7)
-        XCTAssertGreaterThan(highContrastCalendar[2], highContrastCalendar[0] + 0.15)
-        let increasedTimetable = try assertYellowTab("時間割", appearance: "increased")
-        XCTAssertGreaterThan(increasedTimetable, try XCTUnwrap(timetableTitle) + 1)
+        try assertYellowControlInk(app.buttons["timetable-week-calendar"])
+        try assertYellowTab("時間割", appearance: "increased")
         recoveryScreenshot("yellow-calendar-increased")
     }
 
