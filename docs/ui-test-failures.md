@@ -6873,3 +6873,9 @@ Linux Swift 6.1.2のローカルテストで、初回の testSQLiteReparsesRetai
 ### #124 配布SDK 27.2での標準タブの画素
 
 [限定46370143914](https://github.com/n624-dev/takupoke-ios/actions/runs/46370143914) の b00c477 はiOS 27で成功、iOS 26.5は標準設定の歯車の検査で0画素になった。設定行は黄色1105画素。復元したiOS 26のPNG（SHA-256 484fd3b5d7fcff354e924ec845f2f4d09e19f4d05b660096803dcc6ccbb86b38）では歯車の中心はRGB (244〜245,193〜194,0)、文字の中心は (244〜245,193,0)。N183-CI9の青への置換や前回のアイコンと文字の色差は見られない。ネイティブガラス上に限り、この計測に基づいてiOS 26の合成誤差を各成分13以内にする。指定色の単体検証、不透明な設定行の既存閾値、文字とアイコンの中央値差3以内、黄色の色相と最小画素数の条件を維持する。
+
+### #241 全体CIの週送り観測プローブがコンパイル中に時間切れ
+
+[全体46384202631・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46384202631/job/141730347343)、399122d、ubuntu-24.04。08:50 UTCに Distribution tests の382件中1件がエラー。test_native_motion_only_invalidates_the_footer_for_horizontal_changes でLinuxの swiftc -static-stdlib が30秒を超えた。実行ファイルのアサーションは未到達。依存するAppleの検証はスキップされた。
+
+失敗索引の「static-stdlib」「Observation」「test_native_motion_only_invalidates」を照合した。過去に動的リンクの未定義シンボルを避けるため静的リンクを採用している。今回はリンクエラーが出る前の期限切れで、プローブ・抽出対象の週送りコード・コンパイラ引数はいずれもmainからの差分0。同じソースをLinux Swift 6.1.2の同じ検査でコンパイル・実行し、3.338秒で成功した。元の制限、静的リンク、アサーションを維持し、同じSHAの失敗ジョブと依存ジョブのみを再試行する。
