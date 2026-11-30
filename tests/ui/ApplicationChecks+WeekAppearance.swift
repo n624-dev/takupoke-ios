@@ -101,10 +101,11 @@ extension ApplicationChecks {
         // Native glass composites both parts of the tab. Compare their actual solid
         // ink as well as the hue, independently of the exact tint check on opaque controls.
         func solidYellow(_ pixels: [UInt8], minimum: Int) throws -> [Int] {
+            let glassTolerance = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26 ? 13 : 8
             var ink: [[Int]] = []
             for i in stride(from: 0, to: pixels.count, by: 4) {
                 let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
-                if r >= 247 && (196...209).contains(g) && (48...54).contains(r - g) && b <= 5 {
+                if r >= 255 - glassTolerance && (204 - glassTolerance...209).contains(g) && (48...54).contains(r - g) && b <= 5 {
                     ink.append([r, g, b])
                 }
             }

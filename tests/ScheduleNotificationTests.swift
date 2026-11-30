@@ -119,6 +119,29 @@ final class ScheduleNotificationTests: XCTestCase {
         }
     }
 
+    func testUnrelatedWorkbookUpdateDuringUpgradeKeepsUnchangedLegacyMembershipsQuiet() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let prior = ["1", "1・IT", "2026/10/16", "1", "架空科目A"]
+        let unrelated = ["3", "ES", "2026/10/17", "1", "架空科目B"]
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func values(_ rows: [[String]]) throws -> Set<Snapshot.Change> {
+            Set(try ChangeNormalizer.parse([header] + rows, defaultYear: 2026).map(Snapshot.Change.from))
+        }
+        var baseline = Snapshot()
+        baseline.changeDocument = "before"
+        baseline.changes = Set(try values([prior]).map { row in
+            Snapshot.Change(date: row.date, className: row.className, period: row.period, fingerprint: try XCTUnwrap(row.legacyFingerprint))
+        })
+        func update(_ rows: [[String]]) throws -> Snapshot {
+            try baseline.reconciling(changes: values(rows), specials: [:], availability: .init(changes: .available, specials: [:]),
+                today: day, classes: ["1_1","1_IT"], changesEnabled: true, specialsEnabled: false, changeDocument: "after")
+        }
+        XCTAssertNil(try update([unrelated, prior]).pending["changes"])
+        XCTAssertEqual(try update([prior, prior, unrelated]).pending["changes"]?.count, 1)
+        XCTAssertNotNil(try update([unrelated]).pending["changes"])
+    }
+
     private let today = SchoolDate(iso8601: "2032-10-15")!
 
     private func change(_ fingerprint: String, date: String = "2032-10-15", className: String = "3_XY",

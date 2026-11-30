@@ -300,11 +300,16 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 // first personal save, adopt its document identity without announcing the edit.
                 let rebasePersonalEdit = personalEdit && changeDocument != nil &&
                     (self.changeDocument == nil || self.changeDocument == changeDocument)
-                let reparse = self.changeParserVersion != ChangeAnalysis.parserVersion &&
+                let upgrade = self.changeParserVersion != ChangeAnalysis.parserVersion
+                let reparse = upgrade &&
                     changeDocument != nil && self.changeDocument == changeDocument
                 var retained = pending["changes"]?.changeTargets ?? []
-                if reparse && !retained.isEmpty {
+                if upgrade && !retained.isEmpty {
                     retained = Self.migratingLegacyTargets(retained, in: nextChanges)
+                    next.pending["changes"]?.changeTargets = retained
+                }
+                if upgrade && !reparse, let old = next.changes {
+                    next.changes = Self.migratingLegacyChanges(old, in: nextChanges)
                 }
                 let targets = rebasePersonalEdit || reparse
                     ? validTargets(retained, in: nextChanges, today: today, classes: classes, scope: scope)
@@ -381,6 +386,17 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
             }
             return target
         }.sorted { $0.key < $1.key }
+    }
+
+    // A different workbook may arrive during the upgrade. Pair each old slot
+    // fingerprint with at most one equivalent current row so additions still count.
+    private static func migratingLegacyChanges(_ old: Set<Change>, in current: Set<Change>) -> Set<Change> {
+        let candidates = Dictionary(grouping: current) { $0.legacyFingerprint ?? $0.fingerprint }
+        return Set(old.map { previous in
+            if current.contains(previous) { return previous }
+            return candidates[previous.fingerprint]?.filter { $0.slot == previous.slot }
+                .min { ($0.expansionID ?? "", $0.fingerprint) < ($1.expansionID ?? "", $1.fingerprint) } ?? previous
+        })
     }
 
     private static func migratingLegacyTargets(_ targets: [ChangeTarget], in current: Set<Change>) -> [ChangeTarget] {
