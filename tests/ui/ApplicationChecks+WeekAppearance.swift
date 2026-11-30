@@ -86,7 +86,8 @@ extension ApplicationChecks {
         XCTAssertEqual(images.count, 1, "The selected tab must expose one native icon")
         let icon = try XCTUnwrap(images.first).frame
         XCTAssertTrue(frame.contains(icon), "The real icon must be within the native tab")
-        recoveryScreenshot("yellow-tab-" + (title == "設定" ? "settings" : "timetable") + "-" + appearance)
+        let tabNames = ["設定": "settings", "時間割": "timetable", "ホーム": "home", "一覧": "links"]
+        recoveryScreenshot("yellow-tab-" + (try XCTUnwrap(tabNames[title])) + "-" + appearance)
         let photo = try XCTUnwrap(tab.screenshot().image.cgImage)
         let scaleX = CGFloat(photo.width) / frame.width
         let scaleY = CGFloat(photo.height) / frame.height
@@ -97,15 +98,35 @@ extension ApplicationChecks {
             return try sRGBPixels(UIImage(cgImage: cg)).bytes
         }
         let glyph = try pixels(in: icon)
-        let yellowPixels = stride(from: 0, to: glyph.count, by: 4).count { offset in
-            isThemeYellow(glyph, at: offset)
+        // Native glass composites both parts of the tab. Compare their actual solid
+        // ink as well as the hue, independently of the exact tint check on opaque controls.
+        func solidYellow(_ pixels: [UInt8], minimum: Int) throws -> [Int] {
+            var ink: [[Int]] = []
+            for i in stride(from: 0, to: pixels.count, by: 4) {
+                let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+                if r >= 247 && (196...209).contains(g) && (48...54).contains(r - g) && b <= 5 {
+                    ink.append([r, g, b])
+                }
+            }
+            XCTAssertGreaterThan(ink.count, minimum)
+            return try (0..<3).map { channel in
+                let values = ink.map { $0[channel] }.sorted()
+                return try XCTUnwrap(values.isEmpty ? nil : values[values.count / 2])
+            }
         }
-        XCTAssertGreaterThan(yellowPixels, 120, "The selected tab icon must render #FFCC00")
+        let iconColor = try solidYellow(glyph, minimum: 120)
         let textRegion = CGRect(x: frame.minX + frame.width * 0.16, y: icon.maxY,
                                 width: frame.width * 0.68, height: frame.maxY - icon.maxY)
         let ink = try pixels(in: textRegion)
-        let yellowLetters = stride(from: 0, to: ink.count, by: 4).count { isThemeYellow(ink, at: $0) }
-        XCTAssertGreaterThan(yellowLetters, 50, "The selected tab title must use the same #FFCC00 as its icon")
+        let lightBackground = stride(from: 0, to: ink.count, by: 4).count { offset in
+            min(ink[offset], ink[offset + 1], ink[offset + 2]) > 190
+        }
+        XCTAssertGreaterThan(lightBackground, ink.count / 16)
+        let titleColor = try solidYellow(ink, minimum: 50)
+        for channel in 0..<3 {
+            XCTAssertLessThanOrEqual(abs(iconColor[channel] - titleColor[channel]), 3,
+                "The selected tab title and symbol must render the same yellow on glass")
+        }
     }
 
     private func requireThemeContrast(_ value: String) {
@@ -145,6 +166,10 @@ extension ApplicationChecks {
                 back(to: "設定")
                 try assertYellowSettingsIcon(contrast: "standard")
                 try assertYellowTab("設定", appearance: "standard")
+                for title in ["ホーム", "一覧"] {
+                    tab(title)
+                    try assertYellowTab(title, appearance: "standard")
+                }
             }
             tab("時間割")
             XCTAssertEqual(calendar.label, selectedWeek, "Changing color must retain the selected week")

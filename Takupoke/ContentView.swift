@@ -6,8 +6,6 @@ struct ContentView: View {
     private enum Tab: Hashable { case home, links, timetable, settings }
 
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var mainColor: MainColorModel
     @State private var selectedTab: Tab = .home
     @State private var timetableTodayRequest: UUID?
     @State private var timetableUpdateRequest: ScheduleUpdateNotice?
@@ -140,165 +138,22 @@ struct ContentView: View {
         else { setupPresented = true }
     }
 
-    @ViewBuilder private func tabLabel(_ title: LocalizedStringKey, symbol: String, tab: Tab,
-                                      selectedSymbol: String? = nil) -> some View {
-        if selectedTab == tab, mainColor.selection.usesLightYellow(in: colorScheme),
-           let image = UIImage(systemName: selectedSymbol ?? symbol) {
-            Label {
-                Text(title)
-            } icon: {
-                // Preserve this foreground when the native tab applies its title tint.
-                Image(uiImage: image.withTintColor(UIColor(MainColor.lightYellow), renderingMode: .alwaysOriginal))
-                    .renderingMode(.original)
-            }
-        } else {
-            Label(title, systemImage: symbol)
-        }
-    }
-
     private var tabs: some View {
         TabView(selection: $selectedTab) {
             HomeView(materials: materials, specialSchedules: specialSchedules, schoolEvents: schoolEvents) {
                 timetableTodayRequest = UUID()
                 selectedTab = .timetable
             }
-                .tabItem { tabLabel("ホーム", symbol: "house", tab: .home, selectedSymbol: "house.fill") }.tag(Tab.home)
+                .tabItem { Label("ホーム", systemImage: "house") }.tag(Tab.home)
             LinksView(model: links)
-                .tabItem { tabLabel("一覧", symbol: "list.bullet", tab: .links) }.tag(Tab.links)
+                .tabItem { Label("一覧", systemImage: "list.bullet") }.tag(Tab.links)
             TimetableView(model: materials, specialSchedules: specialSchedules, schoolEvents: schoolEvents, mappings: mappings, todayRequest: $timetableTodayRequest, updateRequest: $timetableUpdateRequest)
-                .tabItem { tabLabel("時間割", symbol: "calendar", tab: .timetable) }.tag(Tab.timetable)
+                .tabItem { Label("時間割", systemImage: "calendar") }.tag(Tab.timetable)
             SettingsView(materials: materials, specialSchedules: specialSchedules, schoolEvents: schoolEvents, mappings: mappings)
-                .tabItem { tabLabel("設定", symbol: "gearshape", tab: .settings, selectedSymbol: "gearshape.fill") }.tag(Tab.settings)
-        }
-        .background {
-            TabBarTitleTint(selectedTab: selectedTab,
-                            titleColor: mainColor.selection.usesLightYellow(in: colorScheme)
-                                ? UIColor(MainColor.lightYellow)
-                                : nil)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                .tabItem { Label("設定", systemImage: "gearshape") }.tag(Tab.settings)
         }
         .onChange(of: selectedTab) { tab in
             if tab == .links, !account.busy { Task { await links.refresh() } }
-        }
-    }
-
-    // Configure the existing native bar in its window. Tinting the SwiftUI
-    // TabView would also tint controls on each of its pages.
-    private struct TabBarTitleTint: UIViewRepresentable {
-        // Changing the selected tab can recreate its native item.
-        let selectedTab: Tab
-        let titleColor: UIColor?
-        func makeUIView(context: Context) -> Anchor { Anchor() }
-
-        func updateUIView(_ anchor: Anchor, context: Context) {
-            anchor.update(titleColor: titleColor)
-        }
-
-        static func dismantleUIView(_ anchor: Anchor, coordinator: ()) {
-            anchor.dismantle()
-        }
-
-        final class Anchor: UIView {
-            private var titleColor: UIColor?
-            private var appliedColor: UIColor?
-            private weak var overriddenBar: UITabBar?
-            private weak var overriddenItem: UITabBarItem?
-            private var previousItemColor: UIColor?
-            private var appliedItemColor: UIColor?
-            private var updatePending = false
-            private var isDismantled = false
-
-            override func didMoveToWindow() {
-                super.didMoveToWindow()
-                if window == nil { clearOverride() }
-                else { scheduleUpdate() }
-            }
-
-            override func layoutSubviews() {
-                super.layoutSubviews()
-                if titleColor != nil && overriddenBar == nil { scheduleUpdate() }
-            }
-
-            func update(titleColor: UIColor?) {
-                self.titleColor = titleColor
-                scheduleUpdate()
-            }
-
-            func dismantle() {
-                isDismantled = true
-                clearOverride()
-            }
-
-            private func scheduleUpdate() {
-                guard !isDismantled, !updatePending else { return }
-                updatePending = true
-                Task { @MainActor [weak self] in
-                    guard let self, !self.isDismantled else { return }
-                    self.updatePending = false
-                    self.apply()
-                }
-            }
-
-            private func apply() {
-                guard let window, let titleColor else {
-                    clearOverride()
-                    return
-                }
-                if overriddenBar?.window !== window { clearOverride() }
-                if overriddenBar == nil {
-                    let bars = nativeBars(in: window)
-                    guard bars.count == 1 else { return }
-                    overriddenBar = bars.first
-                }
-                guard let bar = overriddenBar else { return }
-                if bar.tintColor != titleColor {
-                    bar.tintColor = titleColor
-                    appliedColor = titleColor
-                }
-                applyItemTitle(to: bar.selectedItem, color: titleColor)
-            }
-
-            private func applyItemTitle(to item: UITabBarItem?, color: UIColor) {
-                if item !== overriddenItem {
-                    clearItemTitle()
-                    overriddenItem = item
-                    previousItemColor = item?.titleTextAttributes(for: .selected)?[.foregroundColor] as? UIColor
-                }
-                guard let item else { return }
-                var attributes = item.titleTextAttributes(for: .selected) ?? [:]
-                guard attributes[.foregroundColor] as? UIColor != color else { return }
-                attributes[.foregroundColor] = color
-                item.setTitleTextAttributes(attributes, for: .selected)
-                appliedItemColor = color
-            }
-
-            private func clearItemTitle() {
-                if let item = overriddenItem, let appliedItemColor {
-                    var attributes = item.titleTextAttributes(for: .selected) ?? [:]
-                    if attributes[.foregroundColor] as? UIColor == appliedItemColor {
-                        attributes[.foregroundColor] = previousItemColor
-                        item.setTitleTextAttributes(attributes.isEmpty ? nil : attributes, for: .selected)
-                    }
-                }
-                overriddenItem = nil
-                previousItemColor = nil
-                appliedItemColor = nil
-            }
-
-            private func clearOverride() {
-                clearItemTitle()
-                if let bar = overriddenBar, let appliedColor, bar.tintColor == appliedColor {
-                    bar.tintColor = nil
-                }
-                appliedColor = nil
-                overriddenBar = nil
-            }
-
-            private func nativeBars(in view: UIView) -> [UITabBar] {
-                if let bar = view as? UITabBar { return [bar] }
-                return view.subviews.flatMap { nativeBars(in: $0) }
-            }
         }
     }
 
