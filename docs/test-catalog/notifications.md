@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`9d6a0c9661dcd551effcd599355e520e1f8d47a7c159e69c9e5c1d8f41e270f5`
+`9ad7f5594b45d3ed308febad87bd4472eb554da534ba71ed8139e2b2e33b7d18`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -24,6 +24,7 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 - `testAddingOrRemovingAnIdenticalExplicitRowAlongsideAllIsARealChange`
 - `testOverlappingAffiliationsCountNewPhysicalRowOnceInEitherOrder`
 - `testSharedAndIndividualChangesInOneSlotRetainCountsAndLegacyPendingEvidence`
+- `testSharedRowsInOneSlotCountOnlyVisibleAdditionsAndWithdrawals`
 - `testUnrelatedWorkbookUpdateDuringUpgradeKeepsUnchangedLegacyMembershipsQuiet`
 - `testNoticesUseVisibleChangedRowsAndRecheckBeforeSending`
 - `testUpdateNoticeSelectsNearestCurrentDateOrMatchingRememberedDate`

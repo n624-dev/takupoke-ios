@@ -30,6 +30,8 @@ final class ScheduleNotificationTests: XCTestCase {
         }
         let records = try ChangeNormalizer.parse([header, row, row], defaultYear: 2026)
         XCTAssertEqual(ScheduleChange.distinctSourceRows(records).map(\.sourceRow), [2, 3])
+        let groups = ScheduleChange.sourceRowGroups(records)
+        XCTAssertEqual(groups.map { $0.map(\.displayClassName) }, [["1_1", "1_IT"], ["1_1", "1_IT"]])
         XCTAssertEqual(records.first?.sourceClasses, ["1_1", "1_IT"])
         let shifted = try ChangeNormalizer.parse([header, unrelated, row, row], defaultYear: 2026)
         let baseline = try reconcile(Snapshot(), [], "old")
@@ -108,15 +110,39 @@ final class ScheduleNotificationTests: XCTestCase {
                 expectedFingerprints: [hash], visibilityEvidence: .init(updatedRows: [hash]))
         }
         snapshot.changeDocument = "same-file"
-        snapshot.pending["changes"] = try Snapshot.notice(targets)
+        snapshot.pending["changes"] = try Snapshot.notice(targets.sorted { $0.key < $1.key })
         let adopted = try snapshot.reconciling(changes: old, specials: [:], availability: .init(changes: .available, specials: [:]),
             today: day, classes: ["2_CN","2_ES"], changesEnabled: true, specialsEnabled: false, changeDocument: "same-file")
+        XCTAssertEqual(adopted.pending["changes"]?.fingerprint, snapshot.pending["changes"]?.fingerprint)
         XCTAssertEqual(adopted.pending["changes"]?.count, 1)
         let pending = try XCTUnwrap(adopted.pending["changes"]?.changeTargets)
         XCTAssertEqual(Set(pending.flatMap(\.expectedFingerprints)), Set(old.map(\.fingerprint)))
         for target in pending {
             XCTAssertEqual(target.visibilityEvidence?.updatedRows, target.expectedFingerprints)
         }
+    }
+
+    func testSharedRowsInOneSlotCountOnlyVisibleAdditionsAndWithdrawals() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let rows = try ChangeNormalizer.parse([header, ["2", "全", "2026/10/16", "1", "架空科目A"],
+            ["2", "全", "2026/10/16", "1", "留架空科目B"]], defaultYear: 2026)
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-10-16"))
+        func reconcile(_ old: Snapshot, _ records: [ScheduleChange], international: Bool) throws -> Snapshot {
+            let values = Dictionary(uniqueKeysWithValues: records.map { (Snapshot.Change.from($0), $0) })
+            return try old.reconciling(changes: Set(values.keys), specials: [:],
+                availability: .init(changes: .available, specials: [:]), today: day, classes: ["2_CN", "2_IT"],
+                changesEnabled: true, specialsEnabled: false,
+                scope: .init(visibility: .init(rows: values, mapping: nil), international: international))
+        }
+        let empty = try reconcile(Snapshot(), [], international: true)
+        let added = try reconcile(empty, rows, international: true)
+        XCTAssertEqual(added.pending["changes"]?.count, 2)
+        XCTAssertEqual(try reconcile(empty, rows, international: false).pending["changes"]?.count, 1)
+        XCTAssertEqual(try reconcile(added, rows, international: false).pending["changes"]?.count, 1)
+        let removed = try reconcile(added, [], international: true)
+        XCTAssertEqual(removed.pending["changes"]?.count, 2)
+        XCTAssertEqual(try reconcile(removed, [], international: false).pending["changes"]?.count, 1)
     }
 
     func testUnrelatedWorkbookUpdateDuringUpgradeKeepsUnchangedLegacyMembershipsQuiet() throws {

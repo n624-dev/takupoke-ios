@@ -34,12 +34,24 @@ struct ScheduleChange: Codable, Equatable {
         return newNotation ? period : periods(in: period)?.map(String.init).joined(separator: ",") ?? period
     }
 
-    static func distinctSourceRows(_ records: [Self]) -> [Self] {
-        var seen = Set<Int>()
-        return records.filter { record in
-            guard let row = record.sourceRow, record.hasMultipleTargets else { return true }
-            return seen.insert(row).inserted
+    static func sourceRowGroups(_ records: [Self]) -> [[Self]] {
+        var indices = [Int: Int]()
+        var groups = [[Self]]()
+        for record in records {
+            if let row = record.sourceRow, record.hasMultipleTargets {
+                if let index = indices[row] {
+                    groups[index].append(record)
+                    continue
+                }
+                indices[row] = groups.count
+            }
+            groups.append([record])
         }
+        return groups
+    }
+
+    static func distinctSourceRows(_ records: [Self]) -> [Self] {
+        sourceRowGroups(records).compactMap(\.first)
     }
 
     var reasonSource: String? = nil
