@@ -6885,3 +6885,8 @@ Linux Swift 6.1.2のローカルテストで、初回の testSQLiteReparsesRetai
 [全体46384202631・試行2・iOS 27 UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46384202631/job/141738969209)、399122d、iOS 27.0／SDK 27.2。09:12:46 UTCの週送り検査開始後、xcodebuildが09:12:48に CoreSimulator の addDevicePairAsync で「Invalid parameter not satisfying: devicePair」を出して終了した。失敗時画像の取得もタイムアウトした。週送りの画面アサーションには到達していない。試行2のLinux検査は成功。
 
 devicePair・addDevicePairAsync・subscribeToNotificationsWithErrorで既往N169の記録を照合した。同じデバイスペアの例外で、今回の差分にはランナー・週送りの操作手順・SDK設定の変更がない。独立ジョブの結果を待ち、このジョブは同一ソース、同じ端末とチェック内容で再試行する。
+
+### #241 全体試行2のiOS 26での停止
+
+- [通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46384202631/job/141738969137) の週送り検査で、高さ調整中の最長フレーム間隔が100.809msとなり90msの基準を超えた。該当するN185-CI9の100.309msと照合した。高さ調整と計測のコードは同一で、今回の週表示には共有行を示す追加がある。1回の計測から原因を断定できないため閾値を維持し、同じコードで再測定する。
+- [端末内復旧の手動訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/46384202631/job/141738969337) は「通常時間割の詳細を見る」を16回の観測で操作できなかった。214.135秒。過去のN152と同じ資料一覧の入口で止まっており、今回の訂正画面のコードと操作手順に差分はない。診断ではクラッシュ理由未確定。元の実画面操作を維持して確認する。
