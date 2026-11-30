@@ -6911,3 +6911,8 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - [46423017229 / 141865509321](https://github.com/n624-dev/takupoke-ios/actions/runs/46423017229/job/141865509321)、1276548、試行1、iOS 26.5／SDK 27.2。testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground の実行先をXcodeが列挙できずexit 70。My MacとAny iOS Deviceだけが不適合として報告された。13:03:04 UTCの失敗画像撮影もタイムアウトし、実機能の検査に到達しなかった。
 - N127・43769812600・正式528の同じ実行先エラーを照合。以前は同じソースの新しいRunnerで本来の操作・検査まで到達した。今回の修正は端末準備・実行先・手動訂正を変更していない。条件を維持して、全体終了後に失敗ジョブだけを再試行する。
+
+### #241 main の端末内復旧テストで資料詳細に入る前に停止
+
+- [46447871307 / 141953608382](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/141953608382)、3236cc3、試行1、iOS 26.5／SDK 27.2、16:11:24 UTC。testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurvivesRelaunch は100.042秒で失敗。ManualAssistanceChecks+Navigation.swift:277 で「通常時間割の詳細を見る」の安全なタップ領域を16回の観測で得られず、訂正項目の選択前に終了（exit 65）。
+- PR試行2の141738969337も同じ資料詳細の入口で停止し、新しいRunnerで通過。今回のmainと同内容のPRのiOS 26ではこのケースは合格済み。公開条件、テストの対象、タップ領域の判定を維持し、同じコミットの該当ジョブを再試行する。
