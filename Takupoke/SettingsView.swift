@@ -20,11 +20,11 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func dataLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        if mainColor.selection.usesLightYellowIcons(in: scheme) {
+        if mainColor.selection.usesLightYellow(in: scheme) {
             Label {
                 Text(title)
             } icon: {
-                Image(systemName: systemImage).foregroundStyle(MainColor.lightYellowIcon)
+                Image(systemName: systemImage).foregroundStyle(MainColor.lightYellow)
             }
         } else {
             Label(title, systemImage: systemImage)

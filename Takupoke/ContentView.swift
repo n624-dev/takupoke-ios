@@ -7,7 +7,6 @@ struct ContentView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var mainColor: MainColorModel
     @State private var selectedTab: Tab = .home
     @State private var timetableTodayRequest: UUID?
@@ -143,13 +142,13 @@ struct ContentView: View {
 
     @ViewBuilder private func tabLabel(_ title: LocalizedStringKey, symbol: String, tab: Tab,
                                       selectedSymbol: String? = nil) -> some View {
-        if selectedTab == tab, mainColor.selection.usesLightYellowIcons(in: colorScheme),
+        if selectedTab == tab, mainColor.selection.usesLightYellow(in: colorScheme),
            let image = UIImage(systemName: selectedSymbol ?? symbol) {
             Label {
                 Text(title)
             } icon: {
                 // Preserve this foreground when the native tab applies its title tint.
-                Image(uiImage: image.withTintColor(UIColor(MainColor.lightYellowIcon), renderingMode: .alwaysOriginal))
+                Image(uiImage: image.withTintColor(UIColor(MainColor.lightYellow), renderingMode: .alwaysOriginal))
                     .renderingMode(.original)
             }
         } else {
@@ -173,8 +172,8 @@ struct ContentView: View {
         }
         .background {
             TabBarTitleTint(selectedTab: selectedTab,
-                            titleColor: mainColor.selection.usesLightYellowIcons(in: colorScheme)
-                                ? mainColor.selection.tabTitleTint(for: colorScheme, contrast: colorSchemeContrast).map { UIColor($0) }
+                            titleColor: mainColor.selection.usesLightYellow(in: colorScheme)
+                                ? UIColor(MainColor.lightYellow)
                                 : nil)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

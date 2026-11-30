@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`a3d5f49ef8da4b7e8c9a594b2f0a1bdf9e320451d1af9e01b666424ba31c5247`
+`aec3ef17886ef7a5fa4ffe311d1f2edd630758baf2b7af2bb1b9e39640e7d5d1`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -85,7 +85,7 @@ bash tools/test-app-ui.sh
 - `testUnsetPreferenceDoesNotCreateAStoredColor`
 - `testAllSavedColorsSurviveReadAndDefaultRemovesOnlyColor`
 - `testWeekControlsUseTheSharedTintInBothAppearances`
-- `testLightYellowIsAnIconColorAndDarkYellowRemainsSystemTint`
+- `testLightYellowControlsUseTheThemeAndDarkYellowRemainsSystemTint`
 - `testSharedSelectionPublishesImmediatelyAndDefaultRemovesOnlyItsPreference`
 - `testDefaultHasNoTintOverrideAndExplicitBlueIsKept`
 
