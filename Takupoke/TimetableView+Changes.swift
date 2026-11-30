@@ -46,9 +46,11 @@ extension TimetableView {
             } else {
                 ForEach(Array(visible.enumerated()), id: \.offset) { _, group in
                     if let change = group.first {
-                        let selection = changeSelection(for: change)
                         if group.count == 1 {
-                            Button { selectedChange = selection } label: { changeRowLabel(selection) }
+                            let selection = changeSelection(for: change)
+                            Button { selectedChange = selection } label: {
+                                changeRowLabel(change, classes: [change.displayClassName], summary: selection.comparison.summary)
+                            }
                                 .buttonStyle(.plain)
                         } else {
                             Menu {
@@ -57,7 +59,10 @@ extension TimetableView {
                                         selectedChange = changeSelection(for: member)
                                     }
                                 }
-                            } label: { changeRowLabel(selection) }
+                            } label: {
+                                changeRowLabel(change, classes: group.map(\.displayClassName),
+                                    summary: [change.cardKindLabel, change.after_subject].filter { !$0.isEmpty }.joined(separator: " · "))
+                            }
                         }
                     }
                 }
@@ -65,12 +70,11 @@ extension TimetableView {
         } header: { Text("時間割変更一覧") }
     }
 
-    private func changeRowLabel(_ selection: ChangeSelection) -> some View {
-        let change = selection.change
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("\(change.displayDate) · \(TimetableDisplayText.classNames(change.sourceClasses)) · \(change.period.isEmpty ? "時限未記載" : change.displayPeriod)")
+    private func changeRowLabel(_ change: ScheduleChange, classes: [String], summary: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(change.displayDate) · \(TimetableDisplayText.classNames(classes)) · \(change.period.isEmpty ? "時限未記載" : change.displayPeriod)")
                 .font(.caption).foregroundStyle(.secondary)
-            Text(TimetableDisplayText.kana(selection.comparison.summary)).font(.subheadline)
+            Text(TimetableDisplayText.kana(summary)).font(.subheadline)
             if change.detailPeriods == nil {
                 Text("時間割・ホームに未反映").font(.caption).foregroundStyle(.secondary)
             }
