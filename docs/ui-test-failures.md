@@ -6916,3 +6916,5 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - [46447871307 / 141953608382](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/141953608382)、3236cc3、試行1、iOS 26.5／SDK 27.2、16:11:24 UTC。testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurvivesRelaunch は100.042秒で失敗。ManualAssistanceChecks+Navigation.swift:277 で「通常時間割の詳細を見る」の安全なタップ領域を16回の観測で得られず、訂正項目の選択前に終了（exit 65）。
 - PR試行2の141738969337も同じ資料詳細の入口で停止し、新しいRunnerで通過。今回のmainと同内容のPRのiOS 26ではこのケースは合格済み。公開条件、テストの対象、タップ領域の判定を維持し、同じコミットの該当ジョブを再試行する。
+
+- [同試行のiOS 26 UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/141953608118) は24件がエラーなしで終了し、次のXCTestプロセスが接続を確立する前に停止。16:19:20 UTC以降にSimulatorのInstrumentsサービスの接続失敗が続き、16:26:03に “The test runner hung before establishing connection.” と出た。後続ケースは未検証。PRとmainのツリーが同一で、PRの通常26 Aでは両方のテストプロセスが通過している。XCTestとホストとの接続が成立する同条件でジョブを再試行する。
