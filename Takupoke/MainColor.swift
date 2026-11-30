@@ -32,16 +32,14 @@ enum MainColor: String, CaseIterable, Identifiable {
         }
     }
     #if canImport(SwiftUI)
-    static let lightYellowIcon = Color(.sRGB, red: 1, green: 0.8, blue: 0)
+    static let lightYellow = Color(.sRGB, red: 1, green: 0.8, blue: 0)
 
     func color(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color? {
         switch self {
         case .systemDefault: return nil
         case .blue: return .blue
         case .yellow:
-            // Light yellow is applied separately to icons. Native controls
-            // inside each page use the standard tint.
-            return scheme == .dark ? .yellow : nil
+            return scheme == .light ? Self.lightYellow : .yellow
         case .green: return .green
         case .orange: return .orange
         case .red: return .red
@@ -50,14 +48,8 @@ enum MainColor: String, CaseIterable, Identifiable {
         }
     }
 
-    func usesLightYellowIcons(in scheme: ColorScheme) -> Bool {
+    func usesLightYellow(in scheme: ColorScheme) -> Bool {
         self == .yellow && scheme == .light
-    }
-
-    func tabTitleTint(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color? {
-        guard usesLightYellowIcons(in: scheme) else { return color(for: scheme, contrast: contrast) }
-        if contrast == .increased { return .primary }
-        return Color(.sRGB, red: 71.0 / 255, green: 71.0 / 255, blue: 76.0 / 255)
     }
 
     // Custom text and shapes need a concrete color; use the inherited accent
