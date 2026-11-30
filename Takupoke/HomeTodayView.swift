@@ -204,7 +204,7 @@ struct HomeTodayView: View {
                 if case .change(let change) = block.content { sharedChanges.append(change) }
                 return false
             }
-            return (name, visible, sharedChanges)
+            return (name, visible, ScheduleChange.distinctSourceRows(sharedChanges))
         }
     }
 
