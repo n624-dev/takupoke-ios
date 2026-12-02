@@ -325,8 +325,7 @@ OBSERVE
         self.assertIn('NSPredicate(format: "identifier == %@", dayHeaderID)', anchors)
         self.assertIn('scrollLabels: scrollAnchors,', recovery)
         self.assertIn('allowPartiallyVisibleScrollLabels: true', recovery)
-        self.assertIn('let timetable = ui("時間割", "Timetable")', recovery)
-        self.assertIn('bodyViewport(navigation: timetable).intersection(grid.frame)', recovery)
+        self.assertIn('bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)', recovery)
         self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
 
     def test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling(self):

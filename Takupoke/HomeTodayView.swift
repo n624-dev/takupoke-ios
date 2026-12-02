@@ -213,7 +213,7 @@ struct HomeTodayView: View {
 
     @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange]) -> some View {
         let missing = schedule.missingMessages(on: day, className: className) + (mappings.failed && mappings.current == nil
-            ? ["名称データを読み込めません。資料に記載された名称で表示しています。"] : [])
+            ? [String(localized: "名称データを読み込めません。資料に記載された名称で表示しています。")] : [])
         let pending = schedule.changes?.pendingTargets(for: [className], dates: day...day) ?? []
         Text(TimetableDisplayText.className(className))
             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)

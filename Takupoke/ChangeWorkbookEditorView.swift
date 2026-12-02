@@ -271,7 +271,7 @@ struct ChangeWorkbookEditorView: View {
             case .field(let value):
                 guard view.table.headers.indices.contains(group.column), let row = group.rows.first else { return String(localized: "列") }
                 let shown = view.table.displayCell(row: row, column: group.column, edit: edits[row] ?? ChangeRowEdit(),
-                                                   year: preview.defaultYear ?? 0)
+                                                   year: preview.defaultYear ?? 0, dateFallback: String(localized: "月日を確認"))
                 return String(localized: "\(view.table.headers[group.column])　\(value.isEmpty ? String(localized: "空欄") : shown)")
             }
         }
@@ -338,7 +338,8 @@ struct ChangeWorkbookEditorView: View {
                     let original = view.table.rows[row-1].indices.contains(column) ? view.table.rows[row-1][column] : ""
                     VStack(alignment: .leading) {
                         Text(view.table.headers[column]).font(.headline)
-                        let originalDisplay = view.table.displayCell(row: row, column: column, year: preview.defaultYear ?? 0)
+                        let originalDisplay = view.table.displayCell(row: row, column: column, year: preview.defaultYear ?? 0,
+                                                                     dateFallback: String(localized: "月日を確認"))
                         Text(original.isEmpty ? String(localized: "原本は空欄") : String(localized: "原本　\(originalDisplay)"))
                             .font(.footnote).foregroundStyle(.secondary)
                         let isDate = ChangeNormalizer.text(view.table.headers[column]) == "月日"
@@ -347,6 +348,9 @@ struct ChangeWorkbookEditorView: View {
                             let year = preview.defaultYear ?? 0
                             let values = view.table.values(at: row, edit: edit, defaultYear: year)
                             if isDate {
+                                if JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) {
+                                    return view.table.normalizedDate(values, row: row, edit: edit, defaultYear: year) ?? ""
+                                }
                                 return view.table.displayDate(values, row: row, edit: edit, year: year) ?? ""
                             }
                             return values[column]

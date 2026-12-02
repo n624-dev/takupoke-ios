@@ -1081,6 +1081,23 @@
         }
       }
     },
+    "%@を取得できませんでした。ファイルを選び直してください。": {
+      "comment": "A timetable document could not be fetched, and no previously saved copy is available.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to download %@. Select the file again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を取得できませんでした。ファイルを選び直してください。"
+          }
+        }
+      }
+    },
     "%@を解析して保存しました。": {
       "comment": "Completion message in exam analysis results. Completed file action. The argument is the title of the timetable file type.",
       "extractionState": "manual",
@@ -11670,6 +11687,23 @@
         }
       }
     },
+    "名称データを読み込めません。資料に記載された名称で表示しています。": {
+      "comment": "Home timetable fallback when name mappings could not be loaded.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to load Name Data. Names are shown as written in the documents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称データを読み込めません。資料に記載された名称で表示しています。"
+          }
+        }
+      }
+    },
     "名称データ・授業時刻には学校アカウントでの認証が必要です。選択したデータを1回の認証で取得します。": {
       "comment": "Text in school account data settings.",
       "localizations": {
@@ -17292,7 +17326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "text recognition from images (P22)"
+            "value": "an area that requires text recognition from images (P22)"
           }
         },
         "ja": {
@@ -17316,6 +17350,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "留学生向けの授業も表示"
+          }
+        }
+      }
+    },
+    "登録済み": {
+      "comment": "Status of a school event already added to Countdowns.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registered"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録済み"
           }
         }
       }

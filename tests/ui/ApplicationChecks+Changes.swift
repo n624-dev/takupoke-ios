@@ -552,7 +552,7 @@ extension ApplicationChecks {
         let originalDate = app.collectionViews.staticTexts[ui("原本　2026年11月17日", "Original: 2026年11月17日")]
         XCTAssertTrue(rowControl(originalDate, row: 3).exists)
         let dateField = rowControl(app.textFields["change-editor-field-2"], row: 3)
-        XCTAssertEqual(dateField.value as? String, "2026年11月17日")
+        XCTAssertEqual(dateField.value as? String, ui("2026年11月17日", "2026-11-17"))
         let excluded = app.switches[ui("この行を除外", "Exclude This Row")]
         XCTAssertEqual(rowControl(excluded, row: 3).value as? String, "1")
         tapNativeSwitch(excluded, navigation: ui("3行目", "Row 3"), thumbDragDuration: 0.33)
@@ -575,7 +575,7 @@ extension ApplicationChecks {
             XCTAssertTrue(input.isEnabled && input.isHittable)
             input.tap()
             input.typeText(value + "\n")
-            let typed = expectation(for: NSPredicate(format: "value == %@", column == 2 ? "2032年7月13日" : value), evaluatedWith: input)
+            let typed = expectation(for: NSPredicate(format: "value == %@", column == 2 ? ui("2032年7月13日", "2032-07-13") : value), evaluatedWith: input)
             XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 10), .completed)
         }
         let grade = rowControl(field(0), row: 4)

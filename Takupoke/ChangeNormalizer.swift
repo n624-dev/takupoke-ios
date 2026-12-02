@@ -640,12 +640,12 @@ struct ChangeWorkbookVerification {
 }
 
 extension ChangeEditTable {
-    func displayCell(row: Int, column: Int, edit: ChangeRowEdit = ChangeRowEdit(), year: Int) -> String {
+    func displayCell(row: Int, column: Int, edit: ChangeRowEdit = ChangeRowEdit(), year: Int,
+                     dateFallback: String = "月日を確認") -> String {
         let rowValues = values(at: row, edit: edit, defaultYear: year)
         guard rowValues.indices.contains(column) else { return "" }
         guard ChangeNormalizer.text(headers[column]) == "月日" else { return rowValues[column] }
-        return displayDate(rowValues, row: row, edit: edit, year: year) ??
-            NSLocalizedString("月日を確認", comment: "Prompt shown when a date in the XLSX workbook cannot be read.")
+        return displayDate(rowValues, row: row, edit: edit, year: year) ?? dateFallback
     }
 
     func displayDate(_ values: [String], row: Int, edit: ChangeRowEdit, year: Int) -> String? {
@@ -683,7 +683,8 @@ extension ChangeEditTable {
             let label = field == "学年" ? NSLocalizedString("学年", comment: "App-generated label for the student year in a workbook review.") : header
             let displayed: String
             if ChangeNormalizer.text(field) == "月日" {
-                displayed = displayCell(row: row, column: column, edit: edit, year: year)
+                displayed = displayCell(row: row, column: column, edit: edit, year: year,
+                                        dateFallback: NSLocalizedString("月日を確認", comment: "Prompt shown when a date in the XLSX workbook cannot be read."))
             } else if value.isEmpty {
                 guard ["学年", "学科・クラス"].contains(field) else { return nil }
                 displayed = NSLocalizedString("空欄", comment: "An empty field in an XLSX workbook.")

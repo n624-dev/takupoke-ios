@@ -363,7 +363,7 @@ private struct CountdownEventPicker: View {
             .filter { (1900...9998).contains($0) }.sorted()
     }
 
-    private func eventRow(_ event: CountdownModel.PublicEvent, status: String?) -> some View {
+    private func eventRow(_ event: CountdownModel.PublicEvent, status: LocalizedStringKey?) -> some View {
         VStack(alignment: .leading) {
             Text(event.dates.title)
             Text(CountdownDisplayText.ranges(event.dates.ranges))

@@ -1085,7 +1085,7 @@ extension ApplicationChecks {
             ]))
         let largeHeader = visible(dayHeader, navigation: timetable, scrollLabels: scrollAnchors,
                                   allowPartiallyVisibleScrollLabels: true)
-        let viewport = bodyViewport(navigation: timetable).intersection(grid.frame)
+        let viewport = bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)
         captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,
                                textSize: "accessibility-extra-extra-extra-large")
 

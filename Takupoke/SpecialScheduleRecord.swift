@@ -76,7 +76,7 @@ extension MaterialLibraryState {
         guard let notice = TimetableDaySchedule.DocumentNotice.material(self, kind: kind, changeSchoolYear: changeSchoolYear),
               notice.cause != .unselected else { return nil }
         if record(for: kind) == nil, notice.cause == .acquisitionFailure, !notice.hasPrevious, !notice.previousTargetsUnknown {
-            return "\(kind.title)を取得できませんでした。ファイルを選び直してください。"
+            return String.localizedStringWithFormat(NSLocalizedString("%@を取得できませんでした。ファイルを選び直してください。", comment: "A timetable document could not be fetched, and no previously saved copy is available."), kind.title)
         }
         return notice.message(for: kind.title)
     }

@@ -67,7 +67,7 @@ extension ApplicationChecks {
         screen(ui("通常時間割", "Regular Timetable"))
         openRecoveryWarningSheet()
         let ocr = recoveryList.staticTexts[ui("資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は画像からの文字認識が必要（P22）です。前回の正常結果を保持しています。",
-                                            "Unable to verify the file’s contents and their positions. Unable to verify text recognition from images (P22). The last successful result is still available.")]
+                                            "Unable to verify the file’s contents and their positions. Unable to verify an area that requires text recognition from images (P22). The last successful result is still available.")]
         XCTAssertTrue(ocr.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-ocr-failed", anchor: ocr)
         XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
