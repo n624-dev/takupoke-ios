@@ -106,21 +106,21 @@ enum MappingError: Error, LocalizedError {
 
     var authenticationFailureDescription: String? {
         switch self {
-        case .authentication: return "認証を完了できませんでした。"
-        case .authenticationTimedOut: return "認証の待ち時間を超えました。"
-        case .authenticationNetwork: return "認証サービスに接続できませんでした。"
+        case .authentication: return NSLocalizedString("認証を完了できませんでした。", comment: "User-facing name mappings or authentication error.")
+        case .authenticationTimedOut: return NSLocalizedString("認証の待ち時間を超えました。", comment: "User-facing name mappings or authentication error.")
+        case .authenticationNetwork: return NSLocalizedString("認証サービスに接続できませんでした。", comment: "User-facing name mappings or authentication error.")
         default: return nil
         }
     }
 
     var errorDescription: String? {
         switch self {
-        case .invalidPackage: return "名称データの形式または整合性を確認できませんでした。"
-        case .invalidResponse: return "名称データの配信応答を確認できませんでした。"
+        case .invalidPackage: return NSLocalizedString("名称データの形式または整合性を確認できませんでした。", comment: "User-facing name mappings or authentication error.")
+        case .invalidResponse: return NSLocalizedString("名称データの配信応答を確認できませんでした。", comment: "User-facing name mappings or authentication error.")
         case .authentication, .authenticationTimedOut, .authenticationNetwork: return authenticationFailureDescription
-        case .unavailable: return "名称データを取得できませんでした。"
-        case .storage: return "名称データを保存できませんでした。"
-        case .changedDuringDownload: return "取得中に名称データが更新されました。もう一度お試しください。"
+        case .unavailable: return NSLocalizedString("名称データを取得できませんでした。", comment: "User-facing name mappings or authentication error.")
+        case .storage: return NSLocalizedString("名称データを保存できませんでした。", comment: "User-facing name mappings or authentication error.")
+        case .changedDuringDownload: return NSLocalizedString("取得中に名称データが更新されました。もう一度お試しください。", comment: "User-facing name mappings or authentication error.")
         }
     }
 }

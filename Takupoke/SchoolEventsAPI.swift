@@ -8,13 +8,24 @@ enum SchoolEventsError: LocalizedError {
     }
 
     func message(hasSavedEvents: Bool) -> String {
-        let retained = hasSavedEvents ? "保存済みの結果は保持しています。" : ""
         switch self {
-        case .invalidResponse: return "学校行事APIの内容を確認できません。" + retained
-        case .unavailable: return "学校行事を取得できませんでした。通信状態を確認して再試行してください。" + retained
-        case .unsupportedYear: return "この年度の学校行事はAPIでまだ公開されていません。"
-        case .storage: return "学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。" + retained
-        case .cancelled: return "学校行事の取得を中止しました。" + retained
+        case .invalidResponse:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事APIの内容を確認できません。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事APIの内容を確認できません。", comment: "Error while downloading School Events.")
+        case .unavailable:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事を取得できませんでした。通信状態を確認して再試行してください。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事を取得できませんでした。通信状態を確認して再試行してください。", comment: "Error while downloading School Events.")
+        case .unsupportedYear: return NSLocalizedString("この年度の学校行事はAPIでまだ公開されていません。", comment: "School Events are not published for the requested school year.")
+        case .storage:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。", comment: "Error while downloading School Events.")
+        case .cancelled:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事の取得を中止しました。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事の取得を中止しました。", comment: "Error while downloading School Events.")
         }
     }
 }

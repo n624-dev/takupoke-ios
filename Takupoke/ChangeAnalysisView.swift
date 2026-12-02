@@ -41,7 +41,7 @@ struct ChangeAnalysisView: View {
                 if !validYear { InlineWarning("西暦1900〜9998の学校年度を入力してください。") }
                 if let source = model.state.record(for: .changes) {
                     StatusRow(title: source.originalName, status: model.fileStatus(.changes)
-                        .omittingRepeatedDetail(model.changeFailureMessage ?? model.state.attempts[MaterialKind.changes.rawValue]?.failure))
+                        .omittingRepeatedDetail(model.changeFailureMessage ?? model.state.attempts[MaterialKind.changes.rawValue]?.userFailure))
                         .accessibilityIdentifier("change-analysis-status")
                         .accessibilityValue(model.fileStatus(.changes).title)
                 }
@@ -51,7 +51,7 @@ struct ChangeAnalysisView: View {
                 }
                 if let message = model.changeFailureMessage {
                     InlineWarning(verbatim: message)
-                } else if let attempt = model.state.attempts[MaterialKind.changes.rawValue], let failure = attempt.failure {
+                } else if let attempt = model.state.attempts[MaterialKind.changes.rawValue], let failure = attempt.userFailure {
                     if attempt.wasCancelled { Text(failure).foregroundStyle(.secondary) }
                     else { InlineWarning(verbatim: failure) }
                 }

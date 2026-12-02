@@ -632,7 +632,7 @@ struct ChangeWorkbookVerification {
             }
         } catch {
             try check()
-            return .init(savedGroups: result.savedGroups, error: error.localizedDescription)
+            return .init(savedGroups: result.savedGroups, error: FileOperationOutcome.message(error))
         }
         try check()
         return result
@@ -644,7 +644,8 @@ extension ChangeEditTable {
         let rowValues = values(at: row, edit: edit, defaultYear: year)
         guard rowValues.indices.contains(column) else { return "" }
         guard ChangeNormalizer.text(headers[column]) == "月日" else { return rowValues[column] }
-        return displayDate(rowValues, row: row, edit: edit, year: year) ?? "月日を確認"
+        return displayDate(rowValues, row: row, edit: edit, year: year) ??
+            NSLocalizedString("月日を確認", comment: "Prompt shown when a date in the XLSX workbook cannot be read.")
     }
 
     func displayDate(_ values: [String], row: Int, edit: ChangeRowEdit, year: Int) -> String? {
@@ -668,19 +669,34 @@ extension ChangeEditTable {
         guard let column = weekdayColumn, let day = derivedWeekday(values, row: row, edit: edit, defaultYear: year) else { return nil }
         let original = rows[row - 1]
         let printed = original.indices.contains(column) ? original[column] : ""
-        return "原本の曜日 " + (printed.isEmpty ? "空欄" : printed) + " → 補完後 " + day
+        let blank = NSLocalizedString("空欄", comment: "An empty field in an XLSX workbook.")
+        let calculatedDay = NSLocalizedString(day, comment: "Calculated weekday from the workbook date, never a value from the source.")
+        return String.localizedStringWithFormat(NSLocalizedString("原本の曜日 %@ → 補完後 %@", comment: "Comparison of the weekday text from the workbook with the app’s calculated weekday."), printed.isEmpty ? blank : printed, calculatedDay)
     }
 
     func summary(row: Int, edit: ChangeRowEdit, year: Int) -> String {
         let values = values(at: row, edit: edit, defaultYear: year)
         return headers.indices.compactMap { column -> String? in
             let value = values[column]
-            let label = ChangeNormalizer.token(headers[column]) == "学年" ? "学年" : headers[column]
-            if ChangeNormalizer.text(label) == "月日" { return label + " " + displayCell(row: row, column: column, edit: edit, year: year) }
-            if value.isEmpty {
-                return ["学年", "学科・クラス", "月日"].contains(label) ? label + " 空欄" : nil
+            let header = headers[column]
+            let field = ChangeNormalizer.token(header) == "学年" ? "学年" : header
+            let label: String
+            switch field {
+            case "学年": label = NSLocalizedString("学年", comment: "Workbook review field for the student year.")
+            case "学科・クラス": label = NSLocalizedString("学科・クラス", comment: "Workbook review field for department and class.")
+            case "月日": label = NSLocalizedString("月日", comment: "Workbook review field for a date.")
+            default: label = headers[column]
             }
-            return label + " " + value
+            let displayed: String
+            if ChangeNormalizer.text(field) == "月日" {
+                displayed = displayCell(row: row, column: column, edit: edit, year: year)
+            } else if value.isEmpty {
+                guard ["学年", "学科・クラス"].contains(field) else { return nil }
+                displayed = NSLocalizedString("空欄", comment: "An empty field in an XLSX workbook.")
+            } else {
+                displayed = value
+            }
+            return String.localizedStringWithFormat(NSLocalizedString("%@ %@", comment: "A workbook review field label and its displayed value."), label, displayed)
         }.joined(separator: "　")
     }
 }

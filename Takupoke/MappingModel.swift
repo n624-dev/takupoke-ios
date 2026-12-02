@@ -17,7 +17,7 @@ final class MappingModel: ObservableObject {
     private var revisionBusyOwner: UUID?
     private var damagedFile: MappingStore.DamagedFile?
     private var storedReadFailed = false
-    private static let storedReadWarning = "保存した名称データを読み込めません。学校アカウントで取得し直してください。"
+    private static let storedReadWarning = NSLocalizedString("保存した名称データを読み込めません。学校アカウントで取得し直してください。", comment: "Status of the saved name mappings and their update.")
     private var checkedAtStartup = false
     private var generation = UUID()
     private let directory: URL?
@@ -100,7 +100,7 @@ final class MappingModel: ObservableObject {
                 _ = try await revision()
             } catch {
                 guard operation == generation, !(error is CancellationError) else { return }
-                reportFailure("名称データの更新を確認できませんでした。")
+                reportFailure(NSLocalizedString("名称データの更新を確認できませんでした。", comment: "Status of the saved name mappings and their update."))
             }
         }
     }
@@ -132,7 +132,7 @@ final class MappingModel: ObservableObject {
             }
             if let inspected { recordConfirmation(.init(installation: inspected, result: result, at: Date())) }
             apply(result)
-            if case .unchanged = result, !failed { message = "名称データは最新です。" }
+            if case .unchanged = result, !failed { message = NSLocalizedString("名称データは最新です。", comment: "Status of the saved name mappings and their update.") }
             return result
         }
     }
@@ -171,7 +171,7 @@ final class MappingModel: ObservableObject {
         updateAvailable = false
         failed = false
         if let installation { recordConfirmation(.init(adopted: installation, at: package.fetchedAt)) }
-        message = "名称データを更新しました。"
+        message = NSLocalizedString("名称データを更新しました。", comment: "Status of the saved name mappings and their update.")
     }
 
     func report(_ error: Error) {
@@ -183,8 +183,11 @@ final class MappingModel: ObservableObject {
 
     private func reportFailure(_ description: String) {
         failed = true
-        let warning = storedReadFailed ? Self.storedReadWarning + "\n" : ""
-        message = warning + description + (current == nil ? "" : "保存済みの対応表を使用します。")
+        let warning = storedReadFailed ? Self.storedReadWarning : nil
+        let updateFailure = current != nil
+            ? String.localizedStringWithFormat(NSLocalizedString("%@保存済みの対応表を使用します。", comment: "Update error followed by confirmation that the previously saved data is still in use."), description)
+            : description
+        message = warning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, updateFailure) } ?? updateFailure
     }
 
     func resetForRetention() {

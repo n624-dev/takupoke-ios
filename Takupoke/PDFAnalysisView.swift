@@ -64,11 +64,11 @@ struct PDFAnalysisView: View {
             Section {
                 if let source = model.state.record(for: kind) {
                     StatusRow(title: source.originalName, status: model.fileStatus(kind)
-                        .omittingRepeatedDetail(model.state.attempts[kind.rawValue]?.failure))
+                        .omittingRepeatedDetail(model.state.attempts[kind.rawValue]?.userFailure))
                 }
                 if model.busy { LoadingRow(title: model.cancellationRequested ? "中止して処理の終了を待っています⋯" : "ファイルを処理中⋯") }
                 if model.lastOperationWasCancelled { Text("前回の処理を中止しました。").foregroundStyle(.secondary) }
-                if let attempt = model.state.attempts[kind.rawValue], let failure = attempt.failure {
+                if let attempt = model.state.attempts[kind.rawValue], let failure = attempt.userFailure {
                     if attempt.wasCancelled { Text(failure).foregroundStyle(.secondary) }
                     else { InlineWarning(verbatim: failure) }
                 }

@@ -19,7 +19,7 @@ final class StatusPresentationTests: XCTestCase {
         state.changeAnalysis = ChangeAnalysis(sourceDigest: "fictional-digest", sourceName: "fictional.xlsx", defaultYear: 2032,
                                               parsedAt: Date(), records: [])
         for cancelled in [nil, true] as [Bool?] {
-            state.attempts["changes"] = .init(date: Date(), failure: MaterialError.cancelled.localizedDescription, cancelled: cancelled)
+            state.attempts["changes"] = .init(date: Date(), failure: MaterialError.cancelled.diagnosticMessage, cancelled: cancelled)
             let value = FileStatusPresentation.material(state, kind: .changes, year: 2032)
             XCTAssertEqual(value.status.tone, .neutral)
             XCTAssertTrue(value.hasSavedAnalysis)
@@ -35,6 +35,13 @@ final class StatusPresentationTests: XCTestCase {
         let missing = FileStatusPresentation.material(state, kind: .changes, year: 2032)
         XCTAssertEqual(missing.status.detail, MaterialError.accessExpired.localizedDescription)
         XCTAssertFalse(missing.hasSavedAnalysis)
+        let legacyUnknown = "架空の診断情報"
+        state.attempts["changes"] = .init(date: Date(), failure: legacyUnknown)
+        let unavailable = FileStatusPresentation.material(state, kind: .changes, year: 2032)
+        XCTAssertEqual(unavailable.status.detail, MaterialError.unavailable.localizedDescription)
+        XCTAssertEqual(state.attempts["changes"]?.failure, legacyUnknown)
+        let typed = AcquisitionAttempt(date: Date(), failure: legacyUnknown, cancelled: false, problem: .permission)
+        XCTAssertEqual(typed.userFailure, MaterialError.accessExpired.localizedDescription)
     }
 
     func testWorkbookStatusDistinguishesUnknownPreviousTargetsFromConfirmedZero() throws {
@@ -141,7 +148,7 @@ final class StatusPresentationTests: XCTestCase {
         XCTAssertEqual(updateState(), .unconfirmed)
         state.records[0].lastCheckedAt = date.addingTimeInterval(60)
         XCTAssertEqual(updateState(), .confirmed)
-        state.attempts["changes"] = .init(date: date.addingTimeInterval(120), failure: MaterialError.cancelled.localizedDescription)
+        state.attempts["changes"] = .init(date: date.addingTimeInterval(120), failure: MaterialError.cancelled.diagnosticMessage)
         XCTAssertEqual(updateState(), .confirmed)
         state.attempts["changes"] = .init(date: date.addingTimeInterval(180), failure: MaterialError.accessExpired.localizedDescription)
         XCTAssertEqual(updateState(), .failed)
@@ -215,6 +222,11 @@ final class StatusPresentationTests: XCTestCase {
         let result = StatusPresentation.summary([.init(title: "停止", tone: .unavailable), .init(title: "更新", tone: .attention),
                                                 .init(title: "中止", tone: .neutral), .init(title: "未選択", tone: .neutral)])
         XCTAssertEqual(result.title, "要確認 2件")
+        let translated = StatusPresentation(title: "Awaiting Publisher Update", tone: .attention, updateState: .updateWaiting)
+        let unrelated = StatusPresentation(title: "更新待ち", tone: .attention)
+        XCTAssertEqual(StatusPresentation.summary([translated]).updateState, .updateWaiting)
+        XCTAssertNil(StatusPresentation.summary([unrelated]).updateState)
+        XCTAssertNil(StatusPresentation.summary([translated, unrelated]).updateState)
         XCTAssertEqual(StatusPresentation.summary([.init(title: "正常", tone: .good)], paused: true).tone, .neutral)
         XCTAssertEqual(StatusPresentation.summary([.init(title: "正常", tone: .good)], checking: true).tone, .checking)
     }

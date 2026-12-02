@@ -11,7 +11,7 @@ struct ServiceStatusView: View {
         List {
             Section {
                 StatusRow(title: service.title, status: model.cache.presentation(for: service, at: Date()),
-                          date: model.cache.retained[service]?.checkedAt, dateLabel: String(localized: "このサービスの取得・確認"))
+                          date: model.cache.retained[service]?.checkedAt, dateLabel: String(localized: "このサービスの取得・確認", comment: "Date caption showing the most recent public monitoring result."))
                     .accessibilityIdentifier("status-monitor-current")
                 if model.checking { LoadingRow(title: "稼働状況を確認中⋯") }
                 if model.cache.failed {
@@ -26,7 +26,7 @@ struct ServiceStatusView: View {
                     let feature = model.functional[service]?.feature(id)
                     StatusRow(title: FunctionalStatusSnapshot.Feature.title(for: id),
                               status: model.featureStatus(id, for: service, at: Date()),
-                              date: feature?.checkedAt, dateLabel: String(localized: "最終確認"))
+                              date: feature?.checkedAt, dateLabel: String(localized: "最終確認", comment: "Date caption showing the most recent public monitoring result."))
                         .accessibilityIdentifier("status-functional-\(id)")
                 }
             }
@@ -96,10 +96,10 @@ struct ServiceStatusView: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(incident.title)
-                                StatusLabel(value: incident.resolved ? .init(title: "解決済み", tone: .good) :
-                                    incident.state == "downtime" ? .init(title: "停止中", tone: .unavailable) :
-                                    .init(title: "詳細を確認", tone: .unknown)).font(.caption)
+                                Text(verbatim: incident.title)
+                                StatusLabel(value: incident.resolved ? .init(title: NSLocalizedString("解決済み", comment: "Short status displayed for a service incident."), tone: .good) :
+                                    incident.state == "downtime" ? .init(title: NSLocalizedString("停止中", comment: "Short status displayed for a service incident."), tone: .unavailable) :
+                                    .init(title: NSLocalizedString("詳細を確認", comment: "Short status displayed for a service incident."), tone: .unknown)).font(.caption)
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("status-incident-\(incident.id)")

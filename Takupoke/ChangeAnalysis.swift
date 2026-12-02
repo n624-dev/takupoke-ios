@@ -559,13 +559,18 @@ struct ChangeReviewGroup: Identifiable {
         let sorted = Set(rowIDs).sorted()
         guard let first = sorted.first else { return "" }
         var ranges: [String] = [], start = first, end = first
-        func appendRange() { ranges.append(start == end ? "\(start)行目" : "\(start)〜\(end)行目") }
+        func appendRange() {
+            let label = start == end
+                ? String(format: NSLocalizedString("%lld行目", comment: "A single row number in a workbook."), start)
+                : String(format: NSLocalizedString("%lld〜%lld行目", comment: "The first and last row numbers of an inclusive workbook range."), start, end)
+            ranges.append(label)
+        }
         for row in sorted.dropFirst() {
             if end < Int.max, row == end+1 { end = row }
             else { appendRange(); start = row; end = row }
         }
         appendRange()
-        return ranges.joined(separator:"、")
+        return ranges.joined(separator: NSLocalizedString("、", comment: "Separator for a list of workbook row numbers or other items."))
     }
 }
 
@@ -631,33 +636,34 @@ struct ChangeParseError: Error, Codable, LocalizedError, Equatable {
     var errorDescription: String? {
         let detail: String
         switch code {
-        case .invalidArchive: detail = "XLSXの構造を読み取れません。破損・暗号化されたファイルは解析できません。"
-        case .limit: detail = "ファイルが解析可能なサイズ・行数・件数の上限を超えています。"
-        case .invalidXML: detail = "XLSX内の表の構造が不正です。"
-        case .missingSheet: detail = "「時間割変更」シートが見つからないか、重複しています。"
-        case .unsupported: detail = "このXLSXには未対応の構造や外部参照が含まれています。"
-        case .formula: detail = "見出し、または曜日以外の列に数式があります。この箇所の数式は解析できません。"
-        case .formulaCache: detail = "曜日の計算結果が保存されていません。内容を確認して修正できます。"
-        case .weekdayMismatch: detail = "曜日と月日が一致しないか、曜日の表記を確認できません。内容を確認して修正できます。"
-        case .weekdayOnly: detail = "曜日以外の値がない行があります。内容を確認して、その行を除外できます。"
-        case .mergedCells: detail = "見出しや表の行に結合セルがあります。結合された値は推測して補えません。"
-        case .dateSystem: detail = "ブックの日付システムを確認できません。"
-        case .cellType: detail = "表に未対応のセル形式やExcelのエラー値があります。"
-        case .headers: detail = "必要な見出し（学 年・学科・クラス・月日）がないか、見出しが重複しています。"
-        case .date: detail = "日付を確定できません。年なし日付の場合は補完する年を指定してください。"
-        case .defaultYear: detail = "西暦1900〜9998の学校年度を入力してください。"
-        case .year: detail = "学年の指定を読み取れません。"
-        case .classes: detail = "クラスの指定を読み取れません。"
+        case .invalidArchive: detail = NSLocalizedString("XLSXの構造を読み取れません。破損・暗号化されたファイルは解析できません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .limit: detail = NSLocalizedString("ファイルが解析可能なサイズ・行数・件数の上限を超えています。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .invalidXML: detail = NSLocalizedString("XLSX内の表の構造が不正です。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .missingSheet: detail = NSLocalizedString("「時間割変更」シートが見つからないか、重複しています。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .unsupported: detail = NSLocalizedString("このXLSXには未対応の構造や外部参照が含まれています。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .formula: detail = NSLocalizedString("見出し、または曜日以外の列に数式があります。この箇所の数式は解析できません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .formulaCache: detail = NSLocalizedString("曜日の計算結果が保存されていません。内容を確認して修正できます。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .weekdayMismatch: detail = NSLocalizedString("曜日と月日が一致しないか、曜日の表記を確認できません。内容を確認して修正できます。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .weekdayOnly: detail = NSLocalizedString("曜日以外の値がない行があります。内容を確認して、その行を除外できます。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .mergedCells: detail = NSLocalizedString("見出しや表の行に結合セルがあります。結合された値は推測して補えません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .dateSystem: detail = NSLocalizedString("ブックの日付システムを確認できません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .cellType: detail = NSLocalizedString("表に未対応のセル形式やExcelのエラー値があります。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .headers: detail = NSLocalizedString("必要な見出し（学 年・学科・クラス・月日）がないか、見出しが重複しています。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .date: detail = NSLocalizedString("日付を確定できません。年なし日付の場合は補完する年を指定してください。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .defaultYear: detail = NSLocalizedString("西暦1900〜9998の学校年度を入力してください。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .year: detail = NSLocalizedString("学年の指定を読み取れません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .classes: detail = NSLocalizedString("クラスの指定を読み取れません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
         case .unknownAll:
-            if let unresolvedScope { detail = "「全」の一部または全部を確認してください。\(unresolvedScope.label)。" }
-            else { detail = "「全」の対象クラスを確認し、この行に入力してください。" }
-        case .conflictingColumns: detail = "同じ項目の列に異なる値があります。元の記載を確認し、使う値を入力してください。"
-        case .empty: detail = "時間割変更の行がありません。空の結果では前回の解析結果を置き換えません。"
-        case .cancelled: detail = "解析を中止しました。"
-        case .staleConfirmation: detail = "資料・補完年度・確認内容が変わりました。現在の資料を解析して、内容を確認し直してください。"
-        case .storage: detail = "解析結果を保存できません。"
+            if let unresolvedScope { detail = String.localizedStringWithFormat(NSLocalizedString("「全」の一部または全部を確認してください。%@。", comment: "Workbook warning with the unresolved target-class scope."), unresolvedScope.label) }
+            else { detail = NSLocalizedString("「全」の対象クラスを確認し、この行に入力してください。", comment: "User-facing error and correction instructions for a timetable changes workbook.") }
+        case .conflictingColumns: detail = NSLocalizedString("同じ項目の列に異なる値があります。元の記載を確認し、使う値を入力してください。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .empty: detail = NSLocalizedString("時間割変更の行がありません。空の結果では前回の解析結果を置き換えません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .cancelled: detail = NSLocalizedString("解析を中止しました。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .staleConfirmation: detail = NSLocalizedString("資料・補完年度・確認内容が変わりました。現在の資料を解析して、内容を確認し直してください。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
+        case .storage: detail = NSLocalizedString("解析結果を保存できません。", comment: "User-facing error and correction instructions for a timetable changes workbook.")
         }
-        return (row.map { "\($0)行目：" } ?? "") + detail
+        guard let row else { return detail }
+        return String(format: NSLocalizedString("%lld行目：%@", comment: "The workbook row number and the explanation of its error."), row, detail)
     }
 }
 

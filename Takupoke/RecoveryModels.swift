@@ -20,11 +20,11 @@ enum RecoveryModelAction: Equatable {
 
     var message: String {
         switch self {
-        case .preparing: return "OSのAIモデルが準備中です。準備が完了してから再試行してください。"
-        case .enableSystemModel: return "端末の設定でApple Intelligenceを有効にしてから再確認してください。"
-        case .installModel: return "この資料の復旧には、提供済みの追加AIモデルを取得してください。"
-        case .waitForLocalStorage: return "保存済みAIモデルを確認しています。完了してから再確認してください。"
-        case .unavailable: return "この端末で利用できる復旧用AIモデルはありません。元のPDFは確認できます。"
+        case .preparing: return NSLocalizedString("OSのAIモデルが準備中です。準備が完了してから再試行してください。", comment: "On-device AI availability and next step for PDF recovery.")
+        case .enableSystemModel: return NSLocalizedString("端末の設定でApple Intelligenceを有効にしてから再確認してください。", comment: "On-device AI availability and next step for PDF recovery.")
+        case .installModel: return NSLocalizedString("この資料の復旧には、提供済みの追加AIモデルを取得してください。", comment: "On-device AI availability and next step for PDF recovery.")
+        case .waitForLocalStorage: return NSLocalizedString("保存済みAIモデルを確認しています。完了してから再確認してください。", comment: "On-device AI availability and next step for PDF recovery.")
+        case .unavailable: return NSLocalizedString("この端末で利用できる復旧用AIモデルはありません。元のPDFは確認できます。", comment: "On-device AI availability and next step for PDF recovery.")
         }
     }
 }

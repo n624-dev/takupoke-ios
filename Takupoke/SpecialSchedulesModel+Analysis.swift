@@ -4,7 +4,7 @@ extension SpecialSchedulesModel {
     /// Manual telemetry is deliberately separate from analysis saving and from
     /// the internal full-text export. Re-reads only the saved original locally.
     func diagnoseReturnLesson(_ lesson: SpecialScheduleLesson) {
-        perform(success: "位置情報を取得しました。コピーして開発相談へ貼り付けてください。") { store, control, capture in
+        perform(success: NSLocalizedString("位置情報を取得しました。コピーして開発相談へ貼り付けてください。", comment: "Confirmation after visiting the lesson position tool.")) { store, control, capture in
             guard let url = store.savedURL(for:.examReturn),
                   let record = store.records[.examReturn], record.analysis.lessons.contains(lesson) else {
                 throw PDFParseError(code:.storage)
@@ -23,7 +23,7 @@ extension SpecialSchedulesModel {
     func analyze(kind: SpecialScheduleKind, selection: ScopedMaterialSelection?) {
         guard !busy else { return }
         fullReadReports[kind] = nil
-        perform(success: "\(kind.title)を解析して保存しました。", reporting: kind) { store, control, capture in
+        perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を解析して保存しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title), reporting: kind) { store, control, capture in
             defer {
                 if let evidence = store.pipelineEvidence[kind] {
                     capture.report = evidence.report; capture.failure = evidence.failure; capture.recoveryPages = evidence.pages

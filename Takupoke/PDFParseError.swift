@@ -55,6 +55,10 @@ struct PDFParseError: Error, LocalizedError, Codable, Equatable {
             return String(format: "P%02d", number)
         }
 
+        var userLabel: String {
+            NSLocalizedString(label, comment: "PDF stage label listed in the string catalog.")
+        }
+
         var label: String {
             switch self {
             case .characterMapping: return "文字と位置の対応（P01）"
@@ -375,23 +379,25 @@ struct PDFParseError: Error, LocalizedError, Codable, Equatable {
     }
     var userMessage: String {
         switch code {
-        case .unreadable: return "PDFを読み取れませんでした。"
-        case .unsupported: return "PDFを解析できませんでした。対応していない書式が含まれています。"
-        case .ambiguous: return "PDFの内容を確実に読み取れないため、解析を停止しました。"
-        case .limit: return "PDFの解析上限を超えています。"
-        case .cancelled: return "PDF解析を中止しました。"
-        case .storage: return "PDF解析結果を保存できませんでした。"
+        case .unreadable: return NSLocalizedString("PDFを読み取れませんでした。", comment: "Short explanation of PDF analysis failure shown next to the diagnostic code.")
+        case .unsupported: return NSLocalizedString("PDFを解析できませんでした。対応していない書式が含まれています。", comment: "Short explanation of PDF analysis failure shown next to the diagnostic code.")
+        case .ambiguous: return NSLocalizedString("PDFの内容を確実に読み取れないため、解析を停止しました。", comment: "Short explanation of PDF analysis failure shown next to the diagnostic code.")
+        case .limit: return NSLocalizedString("PDFの解析上限を超えています。", comment: "Short explanation of PDF analysis failure shown next to the diagnostic code.")
+        case .cancelled: return NSLocalizedString("PDF解析を中止しました。", comment: "Short explanation of PDF analysis failure shown next to the diagnostic code.")
+        case .storage: return NSLocalizedString("PDF解析結果を保存できませんでした。", comment: "Short explanation of PDF analysis failure shown next to the diagnostic code.")
         }
     }
-    var retentionMessage: String { "前回の正常な解析結果は保持しています。" }
+    var retentionMessage: String { NSLocalizedString("前回の正常な解析結果は保持しています。", comment: "Short explanation of PDF analysis failure shown next to the diagnostic code.") }
     var userCode: String? {
         let parts = [stage?.diagnosticCode, branch?.rawValue].compactMap { $0 }
         let code = parts.joined(separator: " / ")
-        if let page { return code.isEmpty ? "\(page)ページ目" : "\(code)（\(page)ページ目）" }
+        if let page { return code.isEmpty ? String(format: NSLocalizedString("%lldページ目", comment: "Page number on a PDF analysis error."), page) : String(format: NSLocalizedString("%@（%lldページ目）", comment: "Diagnostic code and page number on a PDF analysis error."), code, page) }
         return code.isEmpty ? nil : code
     }
     var errorDescription: String? {
-        [userMessage, retentionMessage, userCode.map { "エラーコード：\($0)" }]
-            .compactMap { $0 }.joined(separator: " ")
+        if let userCode {
+            return String.localizedStringWithFormat(NSLocalizedString("%@ %@ エラーコード：%@", comment: "PDF error explanation, confirmation that the last result is retained, and the error code."), userMessage, retentionMessage, userCode)
+        }
+        return String.localizedStringWithFormat(NSLocalizedString("%@ %@", comment: "PDF error explanation followed by saved-result status."), userMessage, retentionMessage)
     }
 }

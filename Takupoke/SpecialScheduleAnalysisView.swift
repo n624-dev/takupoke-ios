@@ -24,16 +24,22 @@ struct SpecialScheduleAnalysisView: View {
         return selectedPDF == nil || record?.digest != source?.digest
     }
 
+    private var acquisitionFailure: String? {
+        guard let failure = model.availability.sources[kind]?.acquisitionFailure else { return nil }
+        return model.availability.acquisitionAttempts[kind]?.problem?.message ??
+            MaterialError.userMessage(forLegacyFailure: failure)
+    }
+
     var body: some View {
         List {
             Section {
                 StatusRow(title: source?.originalName ?? record?.originalName ?? kind.title,
-                          status: model.fileStatus(kind).omittingRepeatedDetail(source?.acquisitionFailure))
+                          status: model.fileStatus(kind).omittingRepeatedDetail(acquisitionFailure))
                 if model.busy {
                     LoadingRow(title: model.cancellationRequested ? "中止して処理の終了を待っています⋯" : "ファイルを処理中⋯",
                                cancel: model.cancellationRequested ? nil : { model.cancelCurrentOperation() })
                 }
-                if let failure = source?.acquisitionFailure { InlineWarning(verbatim: failure) }
+                if let failure = acquisitionFailure { InlineWarning(verbatim: failure) }
                 if model.lastOperationWasCancelled { Text("前回の処理を中止しました。").foregroundStyle(.secondary) }
                 if let failure = source?.failure {
                     PDFAnalysisFailureRows(failure: failure, hasPreviousAnalysis: record != nil)

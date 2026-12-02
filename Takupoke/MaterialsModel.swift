@@ -150,7 +150,7 @@ final class MaterialsModel: ObservableObject {
             let (kind, url) = selected
             guard acceptsChangeYear(kind) else { continue }
             let year = automaticChangeSchoolYear
-            perform(success: "\(kind.title)を取得して解析しました。") { worker, control in
+            perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を取得して解析しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title)) { worker, control in
                 try worker.pipeline(kind, reason: .selection, control: control) { worker, control in
                     try worker.selectFile(url, kind: kind, control: control)
                     try Self.analyzeAfterAcquisition(kind, year: year, worker: worker, control: control)
@@ -172,7 +172,7 @@ final class MaterialsModel: ObservableObject {
         }
         guard acceptsChangeYear(kind) else { return }
         let year = automaticChangeSchoolYear
-        perform(success: "\(kind.title)を再取得して解析しました。") { worker, control in
+        perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を再取得して解析しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title)) { worker, control in
             try worker.pipeline(kind, reason: .manual, control: control) { worker, control in
                 try worker.refresh(kind, control: control)
                 try Self.analyzeAfterAcquisition(kind, year: year, worker: worker, control: control)
@@ -181,7 +181,7 @@ final class MaterialsModel: ObservableObject {
     }
 
     func fetchEvents() {
-        perform(success: "学校行事PDFを取得・確認して解析しました。") { worker, control in
+        perform(success: NSLocalizedString("学校行事PDFを取得・確認して解析しました。", comment: "Status or recovery instruction for timetable file analysis.")) { worker, control in
             try worker.fetchEvents(control: control)
             try worker.analyzePDF(kind: .events, control: control)
         }
@@ -220,7 +220,7 @@ final class MaterialsModel: ObservableObject {
         guard let year = defaultYear ?? automaticChangeSchoolYear, (1900...9998).contains(year) else {
             failed = true; message = ChangeParseError(code: .defaultYear).localizedDescription; return
         }
-        perform(success: "時間割変更を解析しました。", changeYear: year) {
+        perform(success: NSLocalizedString("時間割変更を解析しました。", comment: "Status or recovery instruction for timetable file analysis."), changeYear: year) {
             worker, control in
             try worker.pipeline(.changes, reason: .manual, control: control) { worker, control in
                 try worker.analyzeChanges(defaultYear: year, control: control)
@@ -229,7 +229,7 @@ final class MaterialsModel: ObservableObject {
     }
 
     func analyzePDF(_ kind: MaterialKind) {
-        perform(success: "\(kind.title)を解析しました。") {
+        perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を解析しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title)) {
             worker, control in
             try worker.pipeline(kind, reason: .manual, control: control) { worker, control in
                 try worker.analyzePDF(kind: kind, control: control)
@@ -257,7 +257,7 @@ final class MaterialsModel: ObservableObject {
         guard let year = preview.defaultYear, let digest = preview.sourceDigest, let identity = preview.sourceIdentity else {
             return ChangeParseError(code: .staleConfirmation).localizedDescription
         }
-        perform(success: "個人修正を時間割に反映しました。", preserveChangePreview: true, dismissChangePreviewOnSuccess: true, changeYear: year) { worker, control in
+        perform(success: NSLocalizedString("個人修正を時間割に反映しました。", comment: "Status or recovery instruction for timetable file analysis."), preserveChangePreview: true, dismissChangePreviewOnSuccess: true, changeYear: year) { worker, control in
             try worker.pipeline(.changes, reason: .review, control: control) { worker, control in
             try worker.refresh(.changes, control: control)
             guard let library = worker.library else { throw ChangeParseError(code: .storage) }
@@ -276,14 +276,14 @@ final class MaterialsModel: ObservableObject {
     }
 
     func changePreviewActionFailure(_ preview: ChangePreview) -> String? {
-        if retired { return "資料の画面を開き直してください。" }
-        if busy { return "処理が終わってから、もう一度確定してください。" }
+        if retired { return NSLocalizedString("資料の画面を開き直してください。", comment: "Status or recovery instruction for timetable file analysis.") }
+        if busy { return NSLocalizedString("処理が終わってから、もう一度確定してください。", comment: "Status or recovery instruction for timetable file analysis.") }
         guard let record = state.record(for: .changes),
               preview.sourceDigest == record.digest,
               preview.sourceIdentity == (record.source.selectionID ?? record.storedName),
               preview.defaultYear == automaticChangeSchoolYear,
               preview.parserVersion == ChangeAnalysis.parserVersion else {
-            return "資料または補完年度が変わりました。内容を確認し直してください。"
+            return NSLocalizedString("資料または補完年度が変わりました。内容を確認し直してください。", comment: "Status or recovery instruction for timetable file analysis.")
         }
         return nil
     }
@@ -292,8 +292,8 @@ final class MaterialsModel: ObservableObject {
     func correctWeekdays(_ preview: ChangePreview) -> String? {
         if let failure = changePreviewActionFailure(preview) { return failure }
         guard let year = automaticChangeSchoolYear else { return ChangeParseError(code: .defaultYear).localizedDescription }
-        guard preview.canCorrectWeekdays else { return "曜日の確認内容を開き直してください。" }
-        perform(success: "日付から求めた曜日で読み込みました。同じ内容の行には更新後も適用します。", preserveChangePreview: true, dismissChangePreviewOnSuccess: true, changeYear: year) {
+        guard preview.canCorrectWeekdays else { return NSLocalizedString("曜日の確認内容を開き直してください。", comment: "Status or recovery instruction for timetable file analysis.") }
+        perform(success: NSLocalizedString("日付から求めた曜日で読み込みました。同じ内容の行には更新後も適用します。", comment: "Status or recovery instruction for timetable file analysis."), preserveChangePreview: true, dismissChangePreviewOnSuccess: true, changeYear: year) {
             try $0.correctWeekdays(preview, defaultYear: year, control: $1)
         }
         return nil
@@ -305,8 +305,8 @@ final class MaterialsModel: ObservableObject {
     func skipChangeRows(_ preview: ChangePreview, rows: Set<Int>, correctWeekdays: Bool = false) -> String? {
         if let failure = changePreviewActionFailure(preview) { return failure }
         guard let year = automaticChangeSchoolYear else { return ChangeParseError(code: .defaultYear).localizedDescription }
-        guard preview.canSkipRows, !rows.isEmpty || correctWeekdays || preview.usesDateDerivedWeekdays else { return "除外する行を確認してください。" }
-        perform(success: "選んだ\(rows.count)行を除外して読み込みました。同じ内容の行には更新後も適用します。", preserveChangePreview: true, dismissChangePreviewOnSuccess: true, changeYear: year) {
+        guard preview.canSkipRows, !rows.isEmpty || correctWeekdays || preview.usesDateDerivedWeekdays else { return NSLocalizedString("除外する行を確認してください。", comment: "Status or recovery instruction for timetable file analysis.") }
+        perform(success: String.localizedStringWithFormat(NSLocalizedString("選んだ%lld行を除外して読み込みました。同じ内容の行には更新後も適用します。", comment: "Number of workbook rows excluded by the user."), rows.count), preserveChangePreview: true, dismissChangePreviewOnSuccess: true, changeYear: year) {
             try $0.skipChangeRows(preview, rows: rows, defaultYear: year, control: $1, correctWeekdays: correctWeekdays)
         }
         return nil
@@ -359,7 +359,7 @@ final class MaterialsModel: ObservableObject {
         FilePipeline.shared.cancel([.timetable, .changes])
         control?.cancel()
         if busy {
-            message = "中止を要求しました。処理の終了を待っています。"
+            message = NSLocalizedString("中止を要求しました。処理の終了を待っています。", comment: "Status or recovery instruction for timetable file analysis.")
         } else {
             lastOperationWasCancelled = true
             failed = false
@@ -376,7 +376,7 @@ final class MaterialsModel: ObservableObject {
         let year = automaticChangeSchoolYear
         let result = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                perform(success: "保存済みファイルの変更を確認しました。", completion: {
+                perform(success: NSLocalizedString("保存済みファイルの変更を確認しました。", comment: "Status or recovery instruction for timetable file analysis."), completion: {
                     if self.backgroundRefreshID == id { self.backgroundRefreshID = nil }
                     continuation.resume(returning: $0)
                 }) {
@@ -521,7 +521,7 @@ extension MaterialsModel {
         let save = RecoverySaveAttempt()
         return await withTaskCancellationHandler {
         await withCheckedContinuation { continuation in
-            perform(success:"復旧結果を採用しました。",completion:{ continuation.resume(returning:save.result(saved:$0)) }) { worker,control in
+            perform(success:NSLocalizedString("復旧結果を採用しました。", comment: "Status or recovery instruction for timetable file analysis."),completion:{ continuation.resume(returning:save.result(saved:$0)) }) { worker,control in
                 guard let library = worker.library, let selected = library.state.record(for:.timetable),
                       selected.storedName == preview.source.storedName, selected.digest == preview.source.digest,
                       let attempt = library.state.pdfParseAttempts?[MaterialKind.timetable.rawValue],

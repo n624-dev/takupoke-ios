@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 extension StatusPresentation {
     func omittingRepeatedDetail(_ message: String?) -> Self {
         guard let message, detail == message else { return self }
-        return .init(title: title, tone: tone)
+        return .init(title: title, tone: tone, updateState: updateState)
     }
 
     var color: Color {
@@ -44,7 +44,7 @@ struct StatusRow: View {
             StatusLabel(value: status).font(.subheadline)
             if let detail = status.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             if let date {
-                Text("\(dateLabel)：\(date, format: JapaneseDateDisplay.timestamp)")
+                Text("\(dateLabel)：\(date.formatted(JapaneseDateDisplay.timestamp))")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -161,10 +161,10 @@ struct FileRefreshMenu: View {
 extension FileRefreshDiagnostics.Source {
     var title: String {
         switch self {
-        case .timetable: return String(localized: "通常時間割")
-        case .changes: return String(localized: "時間割変更")
-        case .exam: return String(localized: "試験時間割")
-        case .examReturn: return String(localized: "試験返却時間割")
+        case .timetable: return MaterialKind.timetable.title
+        case .changes: return MaterialKind.changes.title
+        case .exam: return SpecialScheduleKind.exam.title
+        case .examReturn: return SpecialScheduleKind.examReturn.title
         }
     }
 }

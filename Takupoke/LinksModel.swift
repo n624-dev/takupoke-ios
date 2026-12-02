@@ -210,9 +210,11 @@ final class LinksModel: ObservableObject {
         } else {
             description = (error as? LinksError ?? .unavailable).localizedDescription
         }
-        let visibleFailure = saved == nil ? description : String(format: NSLocalizedString(
-            "%@ 保存済みの一覧を表示しています。", comment: "Links error followed by the status of saved links."), description)
-        message = [storedReadWarning, visibleFailure].compactMap { $0 }.joined(separator: "\n")
+        let warning = storedReadWarning
+        let updateFailure = saved != nil
+            ? String.localizedStringWithFormat(NSLocalizedString("%@ 保存済みの一覧を表示しています。", comment: "Update error followed by confirmation that the previously saved data is still in use."), description)
+            : description
+        message = warning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, updateFailure) } ?? updateFailure
     }
 
     func resetForRetention() {

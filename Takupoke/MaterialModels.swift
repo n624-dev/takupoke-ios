@@ -120,7 +120,14 @@ struct AcquisitionAttempt: Codable {
     var failedToAcquire: Bool {
         guard let failure else { return false }
         // Older records stored Japanese error text without a cancellation bit.
-        return !(cancelled ?? (failure == MaterialError.cancelled.errorDescription))
+        return !(cancelled ?? (failure == MaterialError.cancelled.diagnosticMessage))
+    }
+
+    var userFailure: String? {
+        guard let failure else { return nil }
+        if wasCancelled { return MaterialError.cancelled.localizedDescription }
+        return MaterialError.knownDiagnostic(failure)?.localizedDescription ??
+            problem?.message ?? MaterialError.unavailable.localizedDescription
     }
 }
 
@@ -141,16 +148,19 @@ enum AcquisitionProblem: String, Codable, Sendable {
         }
     }
 
-    var message: String {
+    var message: String { materialError.localizedDescription }
+    var diagnosticMessage: String { materialError.diagnosticMessage }
+
+    private var materialError: MaterialError {
         switch self {
-        case .sizeLimit: return MaterialError.tooLarge.localizedDescription
-        case .invalidFormat: return MaterialError.invalidFile.localizedDescription
-        case .permission: return MaterialError.accessExpired.localizedDescription
-        case .staleBookmark: return MaterialError.bookmarkStale.localizedDescription
-        case .unresolvedBookmark: return MaterialError.bookmarkUnresolved.localizedDescription
-        case .temporary: return MaterialError.providerReadFailed.localizedDescription
-        case .storage: return MaterialError.invalidState.localizedDescription
-        case .unavailable: return MaterialError.unavailable.localizedDescription
+        case .sizeLimit: return .tooLarge
+        case .invalidFormat: return .invalidFile
+        case .permission: return .accessExpired
+        case .staleBookmark: return .bookmarkStale
+        case .unresolvedBookmark: return .bookmarkUnresolved
+        case .temporary: return .providerReadFailed
+        case .storage: return .invalidState
+        case .unavailable: return .unavailable
         }
     }
 }
@@ -170,12 +180,25 @@ struct MaterialLibraryState: Codable {
     }
 }
 
-enum MaterialError: LocalizedError {
+enum MaterialError: LocalizedError, CaseIterable {
     case unavailable, invalidFile, tooLarge, invalidState, cancelled
     case accessExpired, bookmarkFailed, providerReadFailed, invalidWebURL, webUnavailable
     case bookmarkStale, bookmarkUnresolved
 
     var errorDescription: String? {
+        NSLocalizedString(diagnosticMessage, comment: "File download error listed in the string catalog.")
+    }
+
+    static func knownDiagnostic(_ message: String) -> Self? {
+        allCases.first { $0.diagnosticMessage == message }
+    }
+
+    static func userMessage(forLegacyFailure failure: String) -> String {
+        (knownDiagnostic(failure) ?? .unavailable).localizedDescription
+    }
+
+    // These original messages remain stable for diagnostics and old stored attempts.
+    var diagnosticMessage: String {
         switch self {
         case .unavailable:
             return "取得できませんでした。「ファイル」で対象のファイルを開けるか確認し、必要なら選び直してください。前回のファイルは保持しています。"

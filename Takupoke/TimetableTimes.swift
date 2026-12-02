@@ -42,11 +42,11 @@ enum TimetableTimesError: Error, LocalizedError {
     case invalidData, unavailable, storage, authentication, changed
     var errorDescription: String? {
         switch self {
-        case .invalidData: return "授業時刻の形式を確認できませんでした。"
-        case .unavailable: return "授業時刻を取得できませんでした。"
-        case .storage: return "授業時刻を保存できませんでした。"
-        case .authentication: return "認証を完了できませんでした。"
-        case .changed: return "取得中に授業時刻が更新されました。もう一度お試しください。"
+        case .invalidData: return NSLocalizedString("授業時刻の形式を確認できませんでした。", comment: "User-facing Lesson Times or authentication error.")
+        case .unavailable: return NSLocalizedString("授業時刻を取得できませんでした。", comment: "User-facing Lesson Times or authentication error.")
+        case .storage: return NSLocalizedString("授業時刻を保存できませんでした。", comment: "User-facing Lesson Times or authentication error.")
+        case .authentication: return NSLocalizedString("認証を完了できませんでした。", comment: "User-facing Lesson Times or authentication error.")
+        case .changed: return NSLocalizedString("取得中に授業時刻が更新されました。もう一度お試しください。", comment: "User-facing Lesson Times or authentication error.")
         }
     }
 }

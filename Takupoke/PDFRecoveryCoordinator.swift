@@ -50,7 +50,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.cancel()
-                if !LocalAIFeaturePolicy.enabled { self.status = "復旧はOFFです。" }
+                if !LocalAIFeaturePolicy.enabled { self.status = NSLocalizedString("復旧はOFFです。", comment: "Status or next step shown while recovering a PDF on this device.") }
             }
         }
     }
@@ -60,12 +60,12 @@ final class PDFRecoveryCoordinator: ObservableObject {
 
     func start(_ kind: RecoveryDocumentKind) {
         guard !running, recoveryWorkers[kind] == nil else { return }
-        guard LocalAIFeaturePolicy.enabled else { cancel(); status = "復旧はOFFです。"; return }
+        guard LocalAIFeaturePolicy.enabled else { cancel(); status = NSLocalizedString("復旧はOFFです。", comment: "Status or next step shown while recovering a PDF on this device."); return }
         cancel(); failureReason = nil; preview = nil
         let operation = UUID(); self.operation = operation; aiTicket = LocalAIFeaturePolicy.capture()
         let ticket = aiTicket
         let preparationControl = AcquisitionControl(); self.preparationControl = preparationControl
-        running = true; status = "保存済みのPDFを確認しています⋯"
+        running = true; status = NSLocalizedString("保存済みのPDFを確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         recoveryWorkers[kind] = operation
         task = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -169,7 +169,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 try check(operation)
                 guard RecoveryConversion.matchesPeriod(input.document,source.period) else { throw RecoveryFailure.differentPeriod }
                 guard inputErrors.isEmpty else { throw RecoveryFailure(validationCodes: inputErrors, providerResult: false) }
-                status = "折り返された見出しの構造を端末内で確認しています⋯"
+                status = NSLocalizedString("折り返された見出しの構造を端末内で確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
                 guard LocalAIFeaturePolicy.enabled else {
                     running = false; failureReason = .settingsDisabled; return
                 }
@@ -216,7 +216,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 manualInitialValues = [:]
                 manualDraft = draft; manualImages = images; running = false
                 pendingDocument = nil; pendingPages = nil
-                status = "原本と照合して、確認が必要な\(draft.fields.count)項目を入力してください。"
+                status = String.localizedStringWithFormat(NSLocalizedString("原本と照合して、確認が必要な%lld項目を入力してください。", comment: "Number of fields to enter after checking the original PDF."), draft.fields.count)
                 return
             }
             pendingDocument = doc; pendingPages = nil
@@ -229,7 +229,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
     func submitManual(_ values: [String:String], acknowledged:Set<String>) {
         guard !running, manualReview == nil, let draft = manualDraft, let source, recoveryWorkers[source.kind] == nil,
               acknowledged == Set(draft.fields.map(\.id)) else { return }
-        running = true; failureReason = nil; status = "原本と入力内容を確認しています⋯"
+        running = true; failureReason = nil; status = NSLocalizedString("原本と入力内容を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         let operation = self.operation, control = AcquisitionControl(); preparationControl = control
         let ticket = aiTicket
         let app = ApplicationData.shared
@@ -254,7 +254,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 guard manualDraft?.id == draft.id else { throw CancellationError() }
                 manualReview = RecoveryManualReview(draftID:draft.id,candidate:candidate,comparison:comparison,previousDate:source.kind == .timetable ? previousTimetable?.parsedAt : previousSpecial?.parsedAt)
                 running = false
-                status = "訂正箇所と前回からの変更を先に確認してください。"
+                status = NSLocalizedString("訂正箇所と前回からの変更を先に確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
             } catch {
                 guard self.operation == operation else { return }
                 manualDraft = nil; manualImages = [:]; manualContextImages = [:]; manualReview = nil; pendingDocument = nil; pendingPages = nil; self.source = nil
@@ -270,9 +270,9 @@ final class PDFRecoveryCoordinator: ObservableObject {
               manualCorrectionTargets.contains(target), source != nil, recoveryWorkers[candidate.source.kind] == nil else { return }
         let selected = Set((candidate.result.humanCorrections ?? []).map(\.target)).union([target])
         guard selected.count <= RecoveryManualAssistance.maximumFields else {
-            failureReason = nil; status = "訂正できる本文は、確認が必要な項目を含め合計3項目までです。"; return
+            failureReason = nil; status = NSLocalizedString("訂正できる本文は、確認が必要な項目を含め合計3項目までです。", comment: "Status or next step shown while recovering a PDF on this device."); return
         }
-        running = true; failureReason = nil; status = "原本と訂正する本文を確認しています⋯"
+        running = true; failureReason = nil; status = NSLocalizedString("原本と訂正する本文を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         let operation = self.operation, ticket = aiTicket
         let control = AcquisitionControl(); preparationControl = control
         let retained = previewRasters
@@ -306,7 +306,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 manualContextImages = try Self.contextImages(draft,rasters:rasters)
                 manualImages = images; manualDraft = draft; manualReview = nil; preview = nil
                 pendingDocument = nil; pendingPages = nil; running = false
-                status = "原本と照合して、選択した\(draft.fields.count)項目を確認してください。"
+                status = String.localizedStringWithFormat(NSLocalizedString("原本と照合して、選択した%lld項目を確認してください。", comment: "Number of selected fields to check against the original PDF."), draft.fields.count)
             } catch {
                 guard self.operation == operation else { return }
                 running = false; failureReason = .correctionTargetUnverified
@@ -319,7 +319,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
         let operation = self.operation, control = AcquisitionControl(), ticket = aiTicket
         preparationControl = control
         running = true; failureReason = nil
-        status = "原本から訂正対象を確認しています⋯"
+        status = NSLocalizedString("原本から訂正対象を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         recoveryWorkers[source.kind] = operation
         task = Task { @MainActor in
             defer { recoveryWorkerFinished(source.kind, operation: operation) }
@@ -339,12 +339,12 @@ final class PDFRecoveryCoordinator: ObservableObject {
                     manualImages = manualImages.filter { retained.contains($0.key) }
                     manualContextImages = manualContextImages.filter { retained.contains($0.key) }
                     manualDraft = newDraft
-                    status = "原本と照合して、選択した\(newDraft.fields.count)項目を確認してください。"
+                    status = String.localizedStringWithFormat(NSLocalizedString("原本と照合して、選択した%lld項目を確認してください。", comment: "Number of selected fields to check against the original PDF."), newDraft.fields.count)
                 case .preview(let result):
                     manualDraft = nil; manualImages = [:]; manualContextImages = [:]
                     manualInitialValues = [:]; manualInitialAcknowledged = []
                     preview = RecoveryPreview(document: draft.document, result: result, source: source)
-                    status = "採用前に元のPDFと資料全体の内容を確認してください。"
+                    status = NSLocalizedString("採用前に元のPDFと資料全体の内容を確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
                 }
                 running = false
             } catch {
@@ -358,7 +358,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
     func editManualReview() {
         guard !running, manualDraft != nil else { return }
         manualReview = nil
-        status = "原本と入力内容を照合してください。"
+        status = NSLocalizedString("原本と入力内容を照合してください。", comment: "Status or next step shown while recovering a PDF on this device.")
     }
     func showManualPreview() {
         guard !running, let review = manualReview, let draft = manualDraft,
@@ -379,7 +379,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 preview = review.candidate
                 manualInitialValues = [:]; manualInitialAcknowledged = []
                 manualReview = nil; manualDraft = nil; manualImages = [:]; manualContextImages = [:]; running = false
-                status = "採用前に元のPDFと資料全体の内容を確認してください。"
+                status = NSLocalizedString("採用前に元のPDFと資料全体の内容を確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
             } catch {
                 guard self.operation == operation else { return }
                 cancel()
@@ -399,11 +399,11 @@ final class PDFRecoveryCoordinator: ObservableObject {
         task?.cancel(); preparationControl?.cancel(); preparationControl = nil
         operation = UUID(); previewNeedsRevalidation = preview != nil; running = false
         if preview != nil {
-            status = "採用前に元のPDFと資料全体の内容を確認してください。"
+            status = NSLocalizedString("採用前に元のPDFと資料全体の内容を確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
         } else if manualReview != nil {
-            status = "訂正箇所と前回からの変更を先に確認してください。"
+            status = NSLocalizedString("訂正箇所と前回からの変更を先に確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
         } else {
-            status = "原本と照合して、確認が必要な項目を入力してください。"
+            status = NSLocalizedString("原本と照合して、確認が必要な項目を入力してください。", comment: "Status or next step shown while recovering a PDF on this device.")
         }
     }
 
@@ -417,7 +417,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
         preparationControl = control
         let ticket = aiTicket
         running = true
-        status = "元のPDFを再確認しています⋯"
+        status = NSLocalizedString("元のPDFを再確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         recoveryWorkers[candidate.source.kind] = operation
         task = Task { @MainActor in
             defer { recoveryWorkerFinished(candidate.source.kind, operation: operation) }
@@ -435,7 +435,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 previewNeedsRevalidation = false
                 running = false
                 preparationControl = nil
-                status = "採用前に元のPDFと資料全体の内容を確認してください。"
+                status = NSLocalizedString("採用前に元のPDFと資料全体の内容を確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
             } catch is CancellationError {
                 guard self.operation == operation else { return }
                 invalidateManualIfSourceChanged()
@@ -540,7 +540,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
         defer { LocalRecoveryModelManager.shared.release(lease:operation) }
         let ticket = aiTicket
         do {
-            try check(operation); status = "端末内で読み取り、原文を検証しています⋯"
+            try check(operation); status = NSLocalizedString("端末内で読み取り、原文を検証しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
             let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
             let providers: [any LocalRecoveryProvider] = LocalAIFeaturePolicy.enabled ? [SystemLanguageRecoveryProvider()] + (await LocalRecoveryModelManager.shared.providers(lease:operation)) : []
             try check(operation)
@@ -551,10 +551,10 @@ final class PDFRecoveryCoordinator: ObservableObject {
             try check(operation)
             running = false
             if let result = result.result {
-                preview = RecoveryPreview(document:doc,result:result,source:source); status = "採用前に元のPDFと内容を確認してください。"
+                preview = RecoveryPreview(document:doc,result:result,source:source); status = NSLocalizedString("採用前に元のPDFと内容を確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
             } else if result.state == .awaitingModel {
                 if LocalAIFeaturePolicy.enabled { modelStatus(result.errors) }
-                else { status = "復旧はOFFです。" }
+                else { status = NSLocalizedString("復旧はOFFです。", comment: "Status or next step shown while recovering a PDF on this device.") }
                 // A temporarily unready system model never triggers an automatic download.
             } else { failureReason = RecoveryFailure(validationCodes: result.errors, providerResult: true) }
         } catch {
@@ -565,7 +565,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
     func adopt() {
         guard LocalAIFeaturePolicy.enabled, !running, !previewNeedsRevalidation, let preview,
               recoveryWorkers[preview.source.kind] == nil else { return }
-        running = true; failureReason = nil; status = "確認済みの結果を保存しています⋯"
+        running = true; failureReason = nil; status = NSLocalizedString("確認済みの結果を保存しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         let operation = self.operation
         recoveryWorkers[preview.source.kind] = operation
         task = Task { @MainActor in
@@ -575,14 +575,14 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 let result = preview.document.kind == .timetable ? await ApplicationData.shared.materials.adoptRecovery(preview) : await ApplicationData.shared.specialSchedules.adoptRecovery(preview)
                 try check(operation); running = false
                 if case .retryableFailure = result {
-                    status = "確認済みの復旧結果を保存できます。"
+                    status = NSLocalizedString("確認済みの復旧結果を保存できます。", comment: "Status or next step shown while recovering a PDF on this device.")
                     failureReason = .adoptionStorageFailure
                     return
                 }
                 previewRasters = [:]; manualInitialValues = [:]
                 self.preview = nil; source = nil
                 if case .saved = result {
-                    pendingDocument = nil; pendingPages = nil; status = "復旧結果を採用しました。"
+                    pendingDocument = nil; pendingPages = nil; status = NSLocalizedString("復旧結果を採用しました。", comment: "Status or next step shown while recovering a PDF on this device.")
                 } else {
                     failureReason = .adoptionTargetChanged
                 }
@@ -597,7 +597,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
         previewNeedsRevalidation = false
         previewRasters = [:]; manualInitialValues = [:]; manualInitialAcknowledged = []
         preview = nil; manualDraft = nil; manualImages = [:]; manualContextImages = [:]; manualReview = nil; pendingDocument = nil; pendingPages = nil; source = nil; modelAction = nil
-        status = "復旧を開始してください。"; failureReason = nil
+        status = NSLocalizedString("復旧を開始してください。", comment: "Status or next step shown while recovering a PDF on this device."); failureReason = nil
     }
     private func check(_ operation: UUID) throws {
         try Task.checkCancellation(); try LocalAIFeaturePolicy.check(aiTicket)

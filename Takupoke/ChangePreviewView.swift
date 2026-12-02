@@ -106,7 +106,7 @@ struct ChangePreviewView: View {
                 records = resolution.records
                 unresolved = resolution.unresolved
                 error = nil
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = FileOperationOutcome.message(error) }
         }
     }
 }
