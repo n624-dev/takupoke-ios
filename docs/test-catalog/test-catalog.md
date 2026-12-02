@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`b2933a480b20414395af0784bc40590b57ee23cb814838f385527da75981b386`
+`702402f8b0be7e221d8307c1ceb1db6d1bf97838310d60af99e3c0bac0a7517a`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -97,6 +97,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
+- `test_failed_direct_screenshot_install_preserves_native_xctest_and_nonzero_status`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
 - `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`
 - `test_year_input_probe_keeps_preceding_case_and_reads_keyboard_settings_without_writes`

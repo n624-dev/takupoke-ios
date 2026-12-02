@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`75efb2b628368767f897eb82ac6fb5f8ce068ec1c7c5a5e4c056387048cafcbf`
+`1f2d9c2f59ebb86938a4e54c9254230c689c73daacfa93105c7f5534cd17b367`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -97,6 +97,7 @@ bash tools/test-app-ui.sh
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
+- `test_failed_direct_screenshot_install_preserves_native_xctest_and_nonzero_status`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
 - `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`
 - `test_year_input_probe_keeps_preceding_case_and_reads_keyboard_settings_without_writes`

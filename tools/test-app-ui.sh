@@ -186,15 +186,20 @@ while read -r device_type runtime runtime_version runtime_build; do
         xcodebuild "${xcode_args[@]}" build-for-testing
     boot_simulator
     if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
-        [[ "${TKPK_UI_PROBE_CASE:-}" == week-layout && "$runtime_version" == "27.0" && "$evidence_sdk" == "27.2" ]]
         stage direct-week-capture-enter
-        xcrun simctl install "$simulator_id" "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
-        python3 -B tools/ui_warning_evidence.py --direct-simulator "$simulator_id" --capture-scratch "$scratch_dir" \
-            --output "$RUNNER_TEMP/takupoke-week-live-owned" --phase ios-27-direct-week --commit "$GITHUB_SHA" \
-            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "$device_name" \
-            --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
-            --appearance "$appearance" --text-size "$content_size" || direct_capture_status=$?
-        stage direct-week-capture-complete
+        if [[ "${TKPK_UI_PROBE_CASE:-}" == week-layout && "$runtime_version" == "27.0" && "$evidence_sdk" == "27.2" ]] &&
+            xcrun simctl install "$simulator_id" "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app" &&
+            python3 -B tools/ui_warning_evidence.py --direct-simulator "$simulator_id" --capture-scratch "$scratch_dir" \
+                --output "$RUNNER_TEMP/takupoke-week-live-owned" --phase ios-27-direct-week --commit "$GITHUB_SHA" \
+                --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "$device_name" \
+                --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
+                --appearance "$appearance" --text-size "$content_size"; then
+            stage direct-week-capture-complete
+        else
+            direct_capture_status=$?
+            stage direct-week-capture-failed
+            printf 'Direct timetable capture exited %s. Continuing with the selected XCTest cases.\n' "$direct_capture_status" >&2
+        fi
     fi
     capture_week_badges() {
         local container

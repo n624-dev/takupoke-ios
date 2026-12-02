@@ -214,7 +214,8 @@ else: print('Synthetic Xcode version')
                              fail_frontend=False, fail_device_window=False,
                              missing_frontend=False, probe_case=None, fail_tests=False,
                              duplicate_result=False, fail_notification=False,
-                             fail_notification_boot=False, fail_case=None, omit_identity=False):
+                             fail_notification_boot=False, fail_case=None, omit_identity=False,
+                             fail_direct_install=False):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -232,6 +233,11 @@ else: print('Synthetic Xcode version')
                 "import json, os\n"
                 "with open(os.environ['CALLS'], 'a') as output:\n"
                 "    output.write(json.dumps(['project', os.environ['TKPK_VOICEOVER_AUTOMATION']]) + '\\n')\n")
+            if fail_direct_install:
+                (repo / "tools/ui_warning_evidence.py").write_text(
+                    "import json, os, sys\n"
+                    "with open(os.environ['CALLS'], 'a') as output:\n"
+                    "    output.write(json.dumps(['evidence', *sys.argv[1:]]) + '\\n')\n")
             fake = "#!" + sys.executable + "\n" + '''
 import json, os, sys
 from pathlib import Path
@@ -258,11 +264,15 @@ if Path(sys.argv[0]).name == 'xcodebuild':
     if os.environ.get('FAIL_CASE') in tests: sys.exit(49)
     if os.environ.get('FAIL_NOTIFICATION') and 'testNotificationControlsAndAppearance' in tests: sys.exit(46)
 elif Path(sys.argv[0]).name == 'log': print('[]')
+elif Path(sys.argv[0]).name == 'git': print(os.environ['GITHUB_SHA'])
 elif Path(sys.argv[0]).name == 'xcode-select': print(os.environ['SYNTHETIC_DEVELOPER'])
 elif Path(sys.argv[0]).name == 'defaults': print('1' if args[1] == 'com.apple.iphonesimulator' else '0')
 elif Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_FRONTEND'): sys.exit(43)
 elif (Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_DEVICE_WINDOW')
       and any(arg.startswith('devices://') for arg in args)): sys.exit(44)
+elif args == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print('27.2')
+elif args[:2] == ['simctl', 'install'] and os.environ.get('FAIL_DIRECT_INSTALL'): sys.exit(48)
+elif args[:2] == ['simctl', 'ui'] and args[3:] == ['appearance']: print('light')
 elif args[:2] == ['simctl', 'list']:
     major = os.environ['TKPK_TEST_IOS']
     print(json.dumps({'runtimes': [{'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5'), 'version': major + ('.0' if major == '27' else '.5'), 'buildversion': '24A001' if major == '27' else '23F77'}, {'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1', 'version': '27.1'}],
@@ -278,7 +288,7 @@ elif (args[:3] == ['simctl', 'bootstatus', '00000000-0000-0000-0000-000000000002
       and os.environ.get('FAIL_NOTIFICATION_BOOT')): sys.exit(47)
 elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINER'])
 '''
-            for tool in ("xcrun", "xcodebuild", "xcode-select", "open", "defaults", "codesign", "log"):
+            for tool in ("xcrun", "xcodebuild", "xcode-select", "open", "defaults", "codesign", "log", "git"):
                 path = repo / "bin" / tool
                 path.write_text(fake)
                 path.chmod(0o755)
@@ -317,11 +327,14 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 environment["FAIL_DEVICE_WINDOW"] = "1"
             if probe_case:
                 environment.update(TKPK_UI_RELAUNCH_PROBE="1", TKPK_UI_PROBE_CASE=probe_case)
+            if fail_direct_install:
+                environment.update(TKPK_UI_EVIDENCE="1", FAIL_DIRECT_INSTALL="1", RUNNER_TEMP=str(repo),
+                                   GITHUB_SHA="a" * 40, GITHUB_RUN_ID="1", GITHUB_RUN_ATTEMPT="1")
             result = subprocess.run(["bash", "tools/test-app-ui.sh"], cwd=repo, env=environment,
                                     capture_output=True, text=True, timeout=15)
             calls = [json.loads(line) for line in calls_file.read_text().splitlines()]
             screenshots = [call for call in calls if call[:3] == ["xcrun", "simctl", "io"] and call[4] == "screenshot"]
-            self.assertEqual(len(screenshots), int(result.returncode != 0), result.stdout + result.stderr)
+            self.assertEqual(len(screenshots), int(result.returncode != 0 and not fail_direct_install), result.stdout + result.stderr)
             if screenshots:
                 deletion = ["xcrun", "simctl", "delete", screenshots[0][3]]
                 self.assertLess(calls.index(screenshots[0]), calls.index(deletion))
@@ -332,6 +345,19 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertIn(["xcrun", "simctl", "shutdown", "00000000-0000-0000-0000-000000000002"], calls)
                 self.assertIn(["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000002"], calls)
             return result, calls
+
+    def test_failed_direct_screenshot_install_preserves_native_xctest_and_nonzero_status(self):
+        result, calls = self.run_synthetic_runner(27, "all", probe_case="week-layout", fail_direct_install=True)
+        self.assertEqual(result.returncode, 48, result.stdout + result.stderr)
+        self.assertIn("Direct timetable capture exited 48", result.stderr)
+        self.assertNotIn("stage=direct-week-capture-complete", result.stderr)
+        [install] = [call for call in calls if call[:3] == ["xcrun", "simctl", "install"]]
+        [xctest] = [call for call in calls if "test-without-building" in call]
+        [evidence] = [call for call in calls if call[0] == "evidence"]
+        self.assertLess(calls.index(install), calls.index(xctest))
+        self.assertIn("--xcresult", evidence)
+        self.assertNotIn("--direct-simulator", evidence)
+        self.assertIn("Verified native identity for every selected application UI case", result.stdout)
 
     def test_optional_hang_observer_preserves_phase_results_and_owned_cleanup(self):
         for failed in (False, True):
