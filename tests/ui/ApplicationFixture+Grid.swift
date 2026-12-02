@@ -155,6 +155,9 @@ extension TimetableView {
 }
 
 enum SimulatorWeekLayoutFixture {
+    private static let homeroom = "1_1"
+    private static let department = "1_IT"
+
     static var enabled: Bool {
         let arguments = ProcessInfo.processInfo.arguments
         return arguments.contains("--week-overlap-layout") || arguments.contains("--week-warning-layout")
@@ -165,20 +168,10 @@ enum SimulatorWeekLayoutFixture {
         return SchoolDate(year: period.schoolYear, month: period.half == 1 ? 5 : 11, day: 15)!.monday
     }
 
-    static func seed(_ base: URL) throws {
-        let arguments = ProcessInfo.processInfo.arguments
-        let recovering = arguments.contains("--week-warning-recovered")
-        guard enabled, arguments.contains("--reset-fixture") || recovering else { return }
-        let warning = arguments.contains("--week-warning-layout")
-        let homeroom = "1_1", department = "1_IT"
-        let defaults = UserDefaults.standard
-        defaults.set(warning ? homeroom : "\(homeroom)|\(department)", forKey: "timetableSelectedClasses")
-        defaults.set(!warning, forKey: "timetableInternationalStudent")
-
-        let materials = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
-        guard var normal = materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue] else { throw MaterialError.invalidState }
+    static var timetableLessons: [PDFLesson]? {
+        guard enabled else { return nil }
         let classes: [(Int, [Int], String, String)]
-        if warning {
+        if ProcessInfo.processInfo.arguments.contains("--week-warning-layout") {
             classes = (1...5).map { ($0, [1, 2], homeroom, "架空通常科目") }
         } else {
             classes = [
@@ -195,13 +188,29 @@ enum SimulatorWeekLayoutFixture {
                 (5, [1, 2], department, "架空変更前科目K"),
             ]
         }
-        normal.lessons = classes.flatMap { weekday, periods, className, subject in
+        return classes.flatMap { weekday, periods, className, subject in
             periods.map { period in
                 PDFLesson(className: className, weekday: weekday, period: period,
                     names: .init(subject: subject, teacher: "架空教員A", room: "架空教室A"), sourceText: subject, page: 1)
             }
         }
-        try materials.savePDFAnalysis(normal)
+    }
+
+    static func seed(_ base: URL) throws {
+        let arguments = ProcessInfo.processInfo.arguments
+        let recovering = arguments.contains("--week-warning-recovered")
+        guard enabled, arguments.contains("--reset-fixture") || recovering else { return }
+        if recovering {
+            try recoverSpecials(in: base)
+            return
+        }
+        let warning = arguments.contains("--week-warning-layout")
+        let defaults = UserDefaults.standard
+        defaults.set(warning ? homeroom : "\(homeroom)|\(department)", forKey: "timetableSelectedClasses")
+        defaults.set(!warning, forKey: "timetableInternationalStudent")
+
+        let materials = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
+        guard let timetable = materials.state.record(for: .timetable) else { throw MaterialError.invalidState }
         let friday = monday.addingDays(4)!.iso8601
         if !warning, let source = materials.state.record(for: .changes) {
             let targets = [homeroom, department]
@@ -228,14 +237,11 @@ enum SimulatorWeekLayoutFixture {
             .init(startDate: friday, endDate: friday, title: "架空行事", tag: "行事（授業あり）")
         ]
         try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI")).save(
-            SchoolEventsPayload(version: "v1", schoolYear: monday.schoolYear, sourcePdfSha256: normal.sourceDigest,
+            SchoolEventsPayload(version: "v1", schoolYear: monday.schoolYear, sourcePdfSha256: timetable.digest,
                                 sourcePdfETag: "\"fictional\"", events: events))
-        if recovering {
-            try recoverSpecials(in: base, homeroom: homeroom)
-        }
     }
 
-    private static func recoverSpecials(in base: URL, homeroom: String) throws {
+    private static func recoverSpecials(in base: URL) throws {
         let store = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
         let classes = RecoveryValidator.specialClasses
         let dates = [0, 2, 7, 8, 9].map { monday.addingDays($0)!.iso8601 }

@@ -9733,3 +9733,10 @@ Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース
 - `255c5533` までのPython検査はUIマニフェスト52件、アプリのランナー19件、手動訂正生成21件とランナー7件、配布32件と公開ゲート13件、失敗時撮影7件、画像と承認の照合11件に成功した。リポジトリのカタログ507ファイル、Bash構文、全コミットの空白も確認した。
 - Linux標準の `plutil` で未対応のOpenStep形式変換だけを一時的なFoundationの変換で補い、実際のアプリと手動訂正の生成器で両方のXcodeプロジェクトを生成した。生成されたSwiftソースを全件構文検査した。対象環境での型検査・操作・画像撮影はAppleの実行で確認する。
 - 実行時の領域・状態・復旧を確認する209件を撮影台帳に登録した。検索語 `FirstFailedSpecial|change-pending-targets|persistAndRequireProof|capture_failed_simulator_screen|plutil` で既存のN96・N190、#242の日時fixture、#206の採用証明と失敗索引を照合した。Linuxの画像照合は架空のコマンド出力を使う。対象コミットのApple Simulator画像、両者の直接レビュー、実機更新、AltStore公開はこの記録に含めない。
+
+### #243 週レイアウトの初期データ修正
+
+- iOS 27.0／SDK 27.2の `567fbaff` は週レイアウトの架空データ作成中、SQLiteの解析版の一意制約で停止した。授業カードの測定と成功時撮影は未到達。[限定46842790358](https://github.com/n624-dev/takupoke-ios/actions/runs/46842790358)
+- `SimulatorWeekLayoutFixture|savePDFAnalysis|analysis.*UNIQUE|week-warning-layout` で失敗索引と実保存を照合した。重複配置と警告の各ケースは、選んだ授業を初回の解析結果として一度だけ保存する。警告の復旧再起動では通常時間割と行事を読み戻し、試験・返却資料だけを採用する。同じ原本を再解析する別fixtureでは新しい解析日時を使い、旧Parser版を再現するfixtureでは版番号が変わる。授業を置き換えた状態で同じ解析版を再保存する経路は週レイアウトにあった。製品の解析版の制約を使う。
+- Linux Swift 6.1.2・SQLite 3.53.4で `testRuntimeRejectsChangedLessonsUnderTheSameAnalysisEditionKey`、`testRuntimeBindsReparseToExactAcquisitionEvenWhenBytesMatch`、`testRuntimeAnalysisRollbackPreservesLastGoodRows` の3件が成功した。同じ解析版で授業を入れ替えると一意制約で拒否され、保存済みデータとメモリ内の前回結果が残ることを確認した。
+- c51b8b70の訂正対象探索と6d97f629の前回解析日時の照会を統合した。後者は日時を含む一意の要素を採用し、その要素を撮影に使う。LinuxのUIマニフェスト53件、手動訂正生成21件、画像収集・照合13件が成功した。通常・重複・警告・復旧の各起動条件で実際のfixtureの授業生成を確認した。アプリと手動訂正の生成後のSwift構文も確認した。修正後の実画面と成功時撮影はApple側で確認が必要。

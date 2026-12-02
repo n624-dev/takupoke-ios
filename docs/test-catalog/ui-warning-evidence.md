@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`912f8b79e78ae59da5f3b9ef8cc5dad43ec5d37fa5d91d0cf44c5619dd2800a0`
+`e92fb686c62ae1120697f67f1f32db48d834a82f6470cf6254b79d6feb5b8784`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -110,6 +110,7 @@ bash tools/test-manual-ui.sh
 - `test_countdown_os_trace_adds_only_fixed_stage_observation`
 - `test_countdown_reservation_observer_forwards_exact_requests_and_only_safe_stages`
 - `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
+- `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
 - `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
 - `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
 - `test_week_column_placement_reuses_only_the_matching_size_measurement`

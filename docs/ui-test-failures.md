@@ -6998,3 +6998,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、基点 `5a48f205`、Linuxの架空 `xcresulttool export attachments` manifest検査2件中1件が失敗した。`suggestedHumanReadableName` の撮影名の後ろにApple形式の連番とUUIDがあると、従来のパターンはケースや文字サイズを照合する前に添付名を拒否した。Apple Simulatorの実出力はこの試行では未使用。
 - `xcresult|attachments|failure-diagnostic` でXCTest撮影と所有PNGの処理を照合。末尾の連番とUUIDだけを識別し、従来形式、ケース所有、文字サイズ、PNGの内容と同一チェックポイントの重複検査を維持する。
+
+### #243 週レイアウト用の初期データが同じPDF解析版を再保存（2026-12-02）
+
+- `567fbaff` のiOS 27.0／SDK 27.2。週レイアウトの架空アプリは起動時の初期データ作成中にSQLiteの解析版の一意制約で停止した。週の画面寸法の検査と成功画像の撮影は未到達。[限定46842790358](https://github.com/n624-dev/takupoke-ios/actions/runs/46842790358)
+- `SimulatorWeekLayoutFixture|savePDFAnalysis|analysis.*UNIQUE|week-warning-layout` で初期データと保存経路を照合した。汎用の通常授業を保存した後、週fixtureが同じ解析結果をコピーして授業だけを変更していた。原本・種類・Parser版・条件・解析日時が同じまま再挿入を試みていた。授業データを初回保存前に選び、復旧で再起動するときは通常時間割を保存済みの版から読み続け、試験・返却の資料だけを追加する。
+- Linuxで追加した初回のソース回帰は、壊れた架空JSONを含む起動関数全体を括弧で抽出しようとして停止した。通常時間割の初期化と保存を含む区間に対象を絞り、実際の保存境界の検査を続ける。
+- 抽出範囲を修正した検査は旧fixtureで、週レイアウトの授業が初回の解析結果に渡されていないことを検出した。

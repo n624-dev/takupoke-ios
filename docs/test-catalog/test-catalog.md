@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`316ddc9883cac03812841f77b8160970bffdf31d3c9eea8479657724bcfc4ed2`
+`e229fe549714ae3ffaeff06b9569045754742ef36751fd16ec100c33e2da7e6d`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -47,6 +47,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_countdown_os_trace_adds_only_fixed_stage_observation`
 - `test_countdown_reservation_observer_forwards_exact_requests_and_only_safe_stages`
 - `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
+- `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
 - `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
 - `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
 - `test_week_column_placement_reuses_only_the_matching_size_measurement`

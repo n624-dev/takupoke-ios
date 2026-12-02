@@ -294,6 +294,24 @@ OBSERVE
         project_generator = (ROOT / "tools/app_test_project.py").read_text()
         self.assertIn("settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='DEBUG'", project_generator)
 
+    def test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save(self):
+        app = (ROOT / "tests/ui/ApplicationFixture.swift").read_text()
+        seed = app.split("private static func seed() throws {", 1)[1]
+        initial = seed.split("let firstTimetableFailure =", 1)[1].split("let monday = day.displayWeekStart", 1)[0]
+        lesson_input = "lessons: SimulatorWeekLayoutFixture.timetableLessons ??"
+        save = "try library.savePDFAnalysis(analysis)"
+        self.assertIn(lesson_input, initial)
+        self.assertEqual(initial.count(save), 1)
+        self.assertLess(initial.index(lesson_input), initial.index(save))
+        self.assertIn("try SimulatorWeekLayoutFixture.seed(base)", seed)
+
+        grid = (ROOT / "tests/ui/ApplicationFixture+Grid.swift").read_text()
+        fixture = block(grid, "enum SimulatorWeekLayoutFixture")
+        self.assertNotIn("savePDFAnalysis(", fixture)
+        recovered = block(fixture, "if recovering")
+        self.assertIn("try recoverSpecials(in: base)", recovered)
+        self.assertIn("return", recovered)
+
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:

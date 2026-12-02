@@ -445,9 +445,10 @@ struct SimulatorApplication: App {
                 try library.commit(staged: staged, kind: .timetable, source: .init(grant: nil, childName: nil),
                                    originalName: "fictional.pdf", byteCount: raw.count, digest: digest, modifiedAt: nil)
             }
+            // A stored analysis edition is immutable. Choose the week data before saving it.
             let analysis = PDFAnalysis(kind: .timetable, sourceDigest: digest, sourceName: "fictional.pdf", parsedAt: Date(),
                 schoolYear: period.schoolYear, term: period.half == 1 ? "前期" : "後期",
-                lessons: (1...5).flatMap { weekday in (1...8).map { number in
+                lessons: SimulatorWeekLayoutFixture.timetableLessons ?? (1...5).flatMap { weekday in (1...8).map { number in
                     PDFLesson(className: "3_IT", weekday: weekday, period: number,
                         names: .init(subject: "架空科目\(number <= 2 ? "A" : "B")", teacher: "架空教員A", room: "架空教室A"), sourceText: "", page: 1)
                 } }, events: [], notices: [])

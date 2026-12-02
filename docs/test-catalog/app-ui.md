@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`cc4e83433056b336639b6fb4c4b25a74bfdd016dd7e6916e8efc7d70c7daf3fe`
+`bcb4afbbdd28e514b6c83aa89106d2f6052b03d72069c759ca9b955e7a9c2ba4`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -103,6 +103,7 @@ bash tools/test-app-ui.sh
 - `test_countdown_os_trace_adds_only_fixed_stage_observation`
 - `test_countdown_reservation_observer_forwards_exact_requests_and_only_safe_stages`
 - `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
+- `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
 - `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
 - `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
 - `test_week_column_placement_reuses_only_the_matching_size_measurement`
