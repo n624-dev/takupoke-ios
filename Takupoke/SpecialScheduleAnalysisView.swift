@@ -111,9 +111,10 @@ struct SpecialScheduleAnalysisView: View {
                 } header: { Text("解析結果").accessibilityIdentifier("material-analysis-section") }
                 Section("授業一覧") {
                     ForEach(Array(record.analysis.lessons.enumerated()), id: \.offset) { _, lesson in
+                        let date = JapaneseDateDisplay.full(iso8601: lesson.date)
                         NavigationLink {
                             List {
-                                LabeledContent("日付", value: lesson.date)
+                                LabeledContent("日付", value: date)
                                 LabeledContent("クラス", value: TimetableDisplayText.className(lesson.className))
                                 LabeledContent("時限", value: String(localized: "\(lesson.period)限"))
                                 if let time = record.analysis.timeRange(for: lesson) { LabeledContent("時刻", value: time) }
@@ -151,7 +152,7 @@ struct SpecialScheduleAnalysisView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(PDFDisplayText.continuous(lesson.subject)).font(.headline)
-                                Text("\(lesson.date) · \(TimetableDisplayText.className(lesson.className)) · \(lesson.period)限")
+                                Text("\(date) · \(TimetableDisplayText.className(lesson.className)) · \(lesson.period)限")
                                     .font(.caption).foregroundStyle(.secondary)
                                 let metadata = [lesson.teacher, lesson.room].filter { !$0.isEmpty }
                                 if !metadata.isEmpty {

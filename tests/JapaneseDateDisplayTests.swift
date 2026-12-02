@@ -49,6 +49,25 @@ final class JapaneseDateDisplayTests: XCTestCase {
         XCTAssertEqual(day.iso8601, "2027-04-01")
     }
 
+    func testParsedPDFDatesUseLocaleAndPreserveJapaneseAndUnrecognizedDates() throws {
+        let previous = NSTimeZone.default
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        defer { NSTimeZone.default = previous }
+
+        let japanese = JapaneseDateDisplay.locale(preferredLocalization: "ja", region: "FR")
+        let english = JapaneseDateDisplay.locale(preferredLocalization: "en", region: "US")
+        let british = JapaneseDateDisplay.locale(preferredLocalization: "en", region: "GB")
+        let endOfSchoolYear = "2027-03-31"
+        let startOfSchoolYear = "2027-04-01"
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: endOfSchoolYear, in: japanese), "2027-03-31")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: startOfSchoolYear, in: japanese), "2027-04-01")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: endOfSchoolYear, in: english), "Mar 31, 2027")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: startOfSchoolYear, in: english), "Apr 1, 2027")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: endOfSchoolYear, in: british), "31 Mar 2027")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: "2027-02-29", in: english), "2027-02-29")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: "架空の期間未確認", in: english), "架空の期間未確認")
+    }
+
     func testWeekRangeUsesBothMonthsAcrossSchoolYearBoundary() throws {
         let start = try XCTUnwrap(SchoolDate(iso8601: "2027-03-29"))
         let end = try XCTUnwrap(start.addingDays(6))

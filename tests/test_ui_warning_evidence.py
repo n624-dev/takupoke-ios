@@ -264,7 +264,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         images = []
         for language, merged_label, next_day_label in (
             ("ja", "2026-10-01 · 1・2限", "2026-10-02 · 1限"),
-            ("en", "2026-10-01 · Periods 1・2", "2026-10-02 · Periods 1"),
+            ("en", "Oct 1, 2026 · Periods 1–2", "Oct 2, 2026 · Period 1"),
         ):
             output = self.result / language
             output.mkdir()

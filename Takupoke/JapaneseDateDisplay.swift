@@ -55,6 +55,12 @@ enum JapaneseDateDisplay {
         return day.dateInJapan()?.formatted(format) ?? day.iso8601
     }
 
+    /// Render a parsed PDF date for the screen while preserving the saved spelling in Japanese.
+    static func full(iso8601 value: String, in locale: Locale = locale) -> String {
+        guard isEnglish(locale), let day = SchoolDate(iso8601: value) else { return value }
+        return full(day, in: locale)
+    }
+
     static func weekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
         formatted(day, using: style(in: locale).weekday(isEnglish(locale) ? .abbreviated : .short))
     }

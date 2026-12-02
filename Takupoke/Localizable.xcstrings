@@ -72,44 +72,61 @@
         }
       }
     },
-    "%@ / 教員: %@ / 教室: %@ / %lld-%lld限": {
-      "comment": "Lesson in the recovery comparison without a time. Arguments are subject, teacher, room, and first and last periods.",
+    "%@ / 教員: %@ / 教室: %@ / %@": {
+      "comment": "Lesson in the recovery comparison without a time. Arguments are subject, teacher, room, and the formatted period label.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ / Teacher: %@ / Room: %@ / Periods %lld–%lld"
+            "value": "%@ / Teacher: %@ / Room: %@ / %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ / 教員: %@ / 教室: %@ / %lld-%lld限"
+            "value": "%@ / 教員: %@ / 教室: %@ / %@"
           }
         }
       }
     },
-    "%@ / 教員: %@ / 教室: %@ / %lld-%lld限 / %@": {
-      "comment": "Lesson in the recovery comparison. Arguments are subject, teacher, room, first period, last period, and time.",
+    "%@ / 教員: %@ / 教室: %@ / %@ / %@": {
+      "comment": "Lesson in the recovery comparison. Arguments are subject, teacher, room, the formatted period label, and original time.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ / Teacher: %@ / Room: %@ / Periods %lld–%lld / %@"
+            "value": "%@ / Teacher: %@ / Room: %@ / %@ / %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ / 教員: %@ / 教室: %@ / %lld-%lld限 / %@"
+            "value": "%@ / 教員: %@ / 教室: %@ / %@ / %@"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "comment": "PDF recovery preview row heading. Arguments are the formatted school day and the period label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
           }
         }
       }
     },
     "%@ · %@ · %@": {
-      "comment": "Timetable change row metadata. Arguments are the date, class names, and period label.",
+      "comment": "Timetable change row metadata (date, class names, period label), or PDF correction location (class name, school day, period label).",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -121,23 +138,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %@ · %@"
-          }
-        }
-      }
-    },
-    "%@ · %@ · %@限": {
-      "comment": "Text in PDF recovery.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %@ · Periods %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %@ · %@限"
           }
         }
       }
@@ -176,25 +176,8 @@
         }
       }
     },
-    "%@ · %@限": {
-      "comment": "Text in PDF recovery.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · Periods %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %@限"
-          }
-        }
-      }
-    },
     "%@ 〜 %@": {
-      "comment": "Inclusive date range of the service monitoring history. The date strings are the first and last observed dates.",
+      "comment": "Inclusive date range of the service monitoring history or a parsed PDF event. Arguments are the first and last dates.",
       "localizations": {
         "en": {
           "stringUnit": {

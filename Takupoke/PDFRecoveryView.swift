@@ -244,8 +244,9 @@ struct PDFRecoveryView: View {
             let input = Dictionary(uniqueKeysWithValues:preview.document.cells.map { ($0.id,$0) })
             ForEach(preview.result.cells.filter { input[$0.cellId]?.slots.first?.className == (selectedClass.isEmpty ? preview.document.classes.first : selectedClass) },id:\.cellId) { result in
                 if let cell = input[result.cellId], let slot = cell.slots.first {
+                    let periods = cell.slots.map(\.period).sorted()
                     VStack(alignment:.leading,spacing:5) {
-                        Text("\(day(slot.day)) · \(cell.slots.map(\.period).sorted().map(String.init).joined(separator:"・"))限").font(.headline)
+                        Text("\(day(slot.day)) · \(TimetableDisplayText.periodListLabel(periods))").font(.headline)
                         if result.state == .empty { Text("空欄").foregroundStyle(.secondary) }
                         ForEach(Array(result.lessons.enumerated()),id:\.offset) { lessonIndex,lesson in
                             Text(lesson.subject.value)
@@ -264,7 +265,6 @@ struct PDFRecoveryView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                                 .accessibilityIdentifier("recovery-preview-details-"+cell.id+"-\(lessonIndex)")
                         }
-                        let periods = cell.slots.map(\.period).sorted()
                         let key = periods.count > 1 ? "\(slot.day):\(periods.first!)-\(periods.last!)" : "\(slot.day):\(slot.period)"
                         if let time = periods.count > 1 ? preview.document.spanTimes[key] : preview.document.times[key] { Text(time).font(.caption).foregroundStyle(.secondary) }
                     }
@@ -293,7 +293,8 @@ struct PDFRecoveryView: View {
     }
     @ViewBuilder private func fieldLocation(_ field:RecoveryManualField,draft:RecoveryManualDraft) -> some View {
         if let cell = draft.document.cells.first(where:{ $0.id == field.target.cellId }), let slot = cell.slots.first {
-            Text("\(TimetableDisplayText.className(slot.className)) · \(day(slot.day)) · \(cell.slots.map(\.period).sorted().map(String.init).joined(separator:"・"))限").font(.subheadline)
+            let periods = TimetableDisplayText.periodListLabel(cell.slots.map(\.period).sorted())
+            Text("\(TimetableDisplayText.className(slot.className)) · \(day(slot.day)) · \(periods)").font(.subheadline)
         }
     }
     private func lessons(_ values: [RecoveryManualComparison.Lesson]) -> String {
@@ -301,10 +302,13 @@ struct PDFRecoveryView: View {
         return values.map { lesson in
             let teacher = lesson.teacher.isEmpty ? String(localized: "記載なし") : lesson.teacher
             let room = lesson.room.isEmpty ? String(localized: "記載なし") : lesson.room
+            let periods = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
+                ? TimetableDisplayText.periodLabel(lesson.spanStart, lesson.spanEnd)
+                : "\(lesson.spanStart)-\(lesson.spanEnd)限"
             if let time = lesson.time {
-                return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(lesson.spanStart)-\(lesson.spanEnd)限 / \(time)")
+                return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(periods) / \(time)")
             }
-            return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(lesson.spanStart)-\(lesson.spanEnd)限")
+            return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(periods)")
         }.joined(separator: "\n")
     }
 
@@ -317,7 +321,8 @@ struct PDFRecoveryView: View {
     }
 
     private func day(_ value: String) -> String {
-        guard kind == .timetable, let weekday = Int(value), String(weekday) == value else { return value }
+        if kind != .timetable { return JapaneseDateDisplay.full(iso8601: value) }
+        guard let weekday = Int(value), String(weekday) == value else { return value }
         return JapaneseDateDisplay.pdfWeekday(weekday, full: true) ?? value
     }
 }

@@ -181,6 +181,7 @@ struct PDFAnalysisView: View {
                     }
                 } else {
                     ForEach(Array(analysis.events.enumerated()), id: \.offset) { _, event in
+                        let date = JapaneseDateDisplay.full(iso8601: event.date)
                         Section {
                             Text(event.title).font(.headline)
                             LabeledContent("対象欄", value: event.scope)
@@ -197,14 +198,15 @@ struct PDFAnalysisView: View {
                                 }
                             }
                             if let endDate = event.endDate {
-                                LabeledContent("期間", value: event.date + " 〜 " + endDate)
+                                let end = JapaneseDateDisplay.full(iso8601: endDate)
+                                LabeledContent("期間", value: String(localized: "\(date) 〜 \(end)"))
                                 Text("終了日を含みます。確認元：\(event.periodEvidence ?? "PDF")")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             if event.periodNeedsReview {
                                 InlineWarning("終了日を確認できません。元PDFを確認してください。")
                             }
-                        } header: { Text(event.date) }
+                        } header: { Text(date) }
                     }
                 }
             } else {

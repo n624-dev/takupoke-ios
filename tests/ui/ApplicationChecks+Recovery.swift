@@ -343,16 +343,19 @@ extension ApplicationChecks {
             let parts = calendar.dateComponents([.year, .month], from: Date())
             let year = try XCTUnwrap(parts.year)
             let month = try XCTUnwrap(parts.month)
-            let schoolMonth = "\(month < 4 ? year - 1 : year)-\((4...9).contains(month) ? "04" : "10")"
+            let schoolYear = month < 4 ? year - 1 : year
+            let firstHalf = (4...9).contains(month)
+            let schoolMonth = "\(schoolYear)-\(firstHalf ? "04" : "10")"
+            let englishMonth = firstHalf ? "Apr" : "Oct"
             openRecoveryPreview(material: document.material, recovery: document.title)
             try captureSpecialRecoveryRow(
                 "recovery-\(document.kind)-preview-merged", title: document.title,
-                heading: ui("\(schoolMonth)-01 · 1・2限", "\(schoolMonth)-01 · Periods 1・2"),
+                heading: ui("\(schoolMonth)-01 · 1・2限", "\(englishMonth) 1, \(schoolYear) · Periods 1–2"),
                 details: ["架空科目A", ui("教員: 架空教員A / 教室: 架空教室A", "Teacher: 架空教員A / Room: 架空教室A")],
                 clock: "08:00〜09:00")
             try captureSpecialRecoveryRow(
                 "recovery-\(document.kind)-preview-next-day", title: document.title,
-                heading: ui("\(schoolMonth)-02 · 1限", "\(schoolMonth)-02 · Periods 1"),
+                heading: ui("\(schoolMonth)-02 · 1限", "\(englishMonth) 2, \(schoolYear) · Period 1"),
                 details: [ui("空欄", "Blank")], clock: document.nextDayClock)
             XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
             let adoption = recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")]

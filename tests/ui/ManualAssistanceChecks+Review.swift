@@ -75,8 +75,10 @@ extension ManualAssistanceChecks {
             let after = visible(list.staticTexts["manual-change-after"].firstMatch, knownID:"manual-change-after").label
             XCTAssertTrue(before.hasPrefix(ui("前回: ", "Previous: ")))
             XCTAssertTrue(before.contains("架空科"))
+            XCTAssertTrue(before.contains(ui(" / 1-1限", " / Period 1")))
             XCTAssertTrue(after.hasPrefix(ui("今回: ", "Current: ")))
             XCTAssertTrue(after.contains(expected[0]))
+            XCTAssertTrue(after.contains(ui(" / 1-1限", " / Period 1")))
         } else {
             let comparison = visible(list.staticTexts["manual-comparison-unavailable"].firstMatch,
                                      knownID:"manual-comparison-unavailable")

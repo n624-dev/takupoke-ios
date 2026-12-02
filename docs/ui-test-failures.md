@@ -1,3 +1,8 @@
+## #247 LinuxでPDF表示の変更後にXcodeプロジェクト生成が停止（2026-12-02）
+
+- 基点 `8af76461` の作業差分、Debian 13／Swift 6.1.2。通常UI生成の `app_test_project.py:538` で、PATH上の `plutil -convert json` がPickers用の `project.pbxproj` の変換を終了コード1で止めた。変更対象のSwiftソースの生成後検査、Apple SDKのビルド、実UIは未到達。製品ソース自体のSwift構文検査と日付のホストXCTest6件は成功した。
+- `plutil|Unimplemented|PropertyListSerialization` でN190と#243の生成記録を照合した。同じLinuxの変換で `Unimplemented` を確認した。#243と同じFoundationの一時OpenStep変換を用い、変更した4ファイルの生成後構文と呼び出し箇所を通常・手動の両方で確認した。Appleのプロジェクト生成・型検査・実操作は未実行。
+
 ## #247のPDF復旧タイトルで文書種別のcaseが型検査に失敗（2026-12-02）
 
 - `decebcc9`、[実行46890489998・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/attempts/1)、iOS 27.0／Xcode・SDK 27.2。[手動単項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041796) は13:50:23 UTCに生成 `PDFRecoveryView.swift:26:15`、[通常errors-B](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041866) は13:53:31 UTCに同ファイルの21:15で停止。両方の全ログで確認した唯一のコンパイル診断は、`RecoveryDocumentKind` に `.examReturn` がないというエラーだった。`build-for-testing` が65で終了し、操作・撮影には未到達。統合先 `76ed3d37` にも同じ参照があった。
