@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`75efb2b628368767f897eb82ac6fb5f8ce068ec1c7c5a5e4c056387048cafcbf`
+`ca8ada0cf8797e29bbdc49f62a7f8d2be2abfffc59b27ac57922da77b8936656`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -107,6 +107,7 @@ bash tools/test-app-ui.sh
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`

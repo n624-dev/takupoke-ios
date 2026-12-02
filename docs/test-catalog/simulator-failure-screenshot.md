@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`e82dec9beaf2378dab5094cb1404e9952a70461b28f56a03a69990cc8287c2a0`
+`2c29488143ff956534d038e2ec240607037d5a125293a4670cfdd38380c4b839`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -15,6 +15,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 
 ## [tests/test_simulator_failure_screenshot.py](../../tests/test_simulator_failure_screenshot.py)
 
+- `test_artifact_runs_only_filter_the_console_copy_of_failure_images`
 - `test_xctest_warning_does_not_consume_the_single_failure_capture`
 - `test_fallback_skips_a_complete_native_capture_and_keeps_once_limit`
 - `test_signal_exit_does_not_wait_for_screenshot_before_cleanup`
@@ -37,6 +38,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`

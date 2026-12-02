@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`2b2dae8283e5d74924ed20e97b831d92a61a2334ec7645d24501cf3954bbc8a5`
+`cc4e83433056b336639b6fb4c4b25a74bfdd016dd7e6916e8efc7d70c7daf3fe`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -318,6 +318,7 @@ bash tools/test-app-ui.sh
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`

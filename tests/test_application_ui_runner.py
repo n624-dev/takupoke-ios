@@ -1,4 +1,5 @@
 """Run the actual UI shell orchestration with isolated Apple command doubles."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import ui_test_manifest as manifest
+from test_ui_warning_evidence import PNG as FICTIONAL_SCREENSHOT
 
 
 @unittest.skipUnless(os.name == "posix", "macOS CI Bash runner")
@@ -214,7 +216,8 @@ else: print('Synthetic Xcode version')
                              fail_frontend=False, fail_device_window=False,
                              missing_frontend=False, probe_case=None, fail_tests=False,
                              duplicate_result=False, fail_notification=False,
-                             fail_notification_boot=False, fail_case=None, omit_identity=False):
+                             fail_notification_boot=False, fail_case=None, omit_identity=False,
+                             failure_evidence=False):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -224,8 +227,9 @@ else: print('Synthetic Xcode version')
             for name in ("test-app-ui.sh", "resolve-xcode-packages.sh", "ui_test_manifest.py", "timed_command.py",
                          "notification_service_trace.py", "manual_ui_diagnostics.py", "watch_app_hang.py",
                          "boot-simulator-ui.sh", "simulator-ci-trace.sh", "simulator_ci_trace.py",
-                         "simulator_failure_screenshot.py"):
+                         "simulator_failure_screenshot.py", "ui_warning_evidence.py"):
                 shutil.copyfile(ROOT / "tools" / name, repo / "tools" / name)
+            shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", repo / "tests/ui-warning-evidence.json")
             for name in manifest.CHECK_SOURCES:
                 shutil.copyfile(ROOT / "tests/ui" / name, repo / "tests/ui" / name)
             (repo / "tools/app_test_project.py").write_text(
@@ -233,7 +237,7 @@ else: print('Synthetic Xcode version')
                 "with open(os.environ['CALLS'], 'a') as output:\n"
                 "    output.write(json.dumps(['project', os.environ['TKPK_VOICEOVER_AUTOMATION']]) + '\\n')\n")
             fake = "#!" + sys.executable + "\n" + '''
-import json, os, sys
+import base64, json, os, sys
 from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as output:
@@ -259,6 +263,8 @@ if Path(sys.argv[0]).name == 'xcodebuild':
     if os.environ.get('FAIL_NOTIFICATION') and 'testNotificationControlsAndAppearance' in tests: sys.exit(46)
 elif Path(sys.argv[0]).name == 'log': print('[]')
 elif Path(sys.argv[0]).name == 'xcode-select': print(os.environ['SYNTHETIC_DEVELOPER'])
+elif Path(sys.argv[0]).name == 'git' and args == ['rev-parse', 'HEAD']: print(os.environ['GITHUB_SHA'])
+elif args == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print('27.2')
 elif Path(sys.argv[0]).name == 'defaults': print('1' if args[1] == 'com.apple.iphonesimulator' else '0')
 elif Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_FRONTEND'): sys.exit(43)
 elif (Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_DEVICE_WINDOW')
@@ -276,9 +282,11 @@ elif args[:2] == ['simctl', 'create']:
     print('00000000-0000-0000-0000-000000000001' if creates == 1 else '00000000-0000-0000-0000-000000000002')
 elif (args[:3] == ['simctl', 'bootstatus', '00000000-0000-0000-0000-000000000002']
       and os.environ.get('FAIL_NOTIFICATION_BOOT')): sys.exit(47)
+elif args[:2] == ['simctl', 'io'] and args[3] == 'screenshot' and os.environ.get('FAKE_FAILURE_SCREENSHOT'):
+    Path(args[4]).write_bytes(base64.b64decode(os.environ['FAKE_FAILURE_SCREENSHOT']))
 elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINER'])
 '''
-            for tool in ("xcrun", "xcodebuild", "xcode-select", "open", "defaults", "codesign", "log"):
+            for tool in ("xcrun", "xcodebuild", "xcode-select", "open", "defaults", "codesign", "log", "git"):
                 path = repo / "bin" / tool
                 path.write_text(fake)
                 path.chmod(0o755)
@@ -317,6 +325,10 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 environment["FAIL_DEVICE_WINDOW"] = "1"
             if probe_case:
                 environment.update(TKPK_UI_RELAUNCH_PROBE="1", TKPK_UI_PROBE_CASE=probe_case)
+            if failure_evidence:
+                environment.update(TKPK_UI_EVIDENCE_DIR=str(repo / "evidence"), GITHUB_SHA="a" * 40,
+                                   GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2",
+                                   FAKE_FAILURE_SCREENSHOT=base64.b64encode(FICTIONAL_SCREENSHOT).decode("ascii"))
             result = subprocess.run(["bash", "tools/test-app-ui.sh"], cwd=repo, env=environment,
                                     capture_output=True, text=True, timeout=15)
             calls = [json.loads(line) for line in calls_file.read_text().splitlines()]
@@ -331,6 +343,17 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             if len([call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]) == 2:
                 self.assertIn(["xcrun", "simctl", "shutdown", "00000000-0000-0000-0000-000000000002"], calls)
                 self.assertIn(["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000002"], calls)
+            if failure_evidence:
+                output = repo / "evidence" / "ios-27-runner-failure"
+                self.assertTrue((output / "manifest.json").is_file(), result.stdout + result.stderr)
+                evidence = json.loads((output / "manifest.json").read_text())
+                self.assertEqual((evidence["result"], evidence["commit"], evidence["runID"], evidence["attempt"]),
+                                 ("failed", "a" * 40, 123, 2))
+                self.assertEqual(evidence["tests"], [])
+                [capture] = evidence["screenshots"]
+                self.assertEqual(capture["id"], "failure-diagnostic")
+                self.assertEqual(capture["test"], "simulator-runner")
+                self.assertEqual((output / capture["file"]).read_bytes(), FICTIONAL_SCREENSHOT)
             return result, calls
 
     def test_optional_hang_observer_preserves_phase_results_and_owned_cleanup(self):
@@ -502,6 +525,12 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         self.assertEqual(result.returncode, 43, result.stdout + result.stderr)
         self.assertFalse(any("test-without-building" in call for call in calls))
         self.assertTrue(any(call[0] == "open" for call in calls))
+
+    def test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png(self):
+        result, calls = self.run_synthetic_runner(27, "A", fail_frontend=True, failure_evidence=True)
+        self.assertEqual(result.returncode, 43, result.stdout + result.stderr)
+        self.assertFalse(any("test-without-building" in call for call in calls))
+        self.assertNotIn("TAKUPOKE_UI_IMAGE", result.stdout + result.stderr)
 
     def test_missing_selected_xcode_frontend_fails_without_running_ui(self):
         result, calls = self.run_synthetic_runner(27, "A", missing_frontend=True)

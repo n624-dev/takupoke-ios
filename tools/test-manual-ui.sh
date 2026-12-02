@@ -32,7 +32,7 @@ cleanup() {
     stage cleanup-enter
     capture_failed_simulator_screen "$original_exit" "$simulator_id" "$scratch_dir" "$scratch_dir/manual-ui.log" \
         > "$scratch_dir/owned-failure.log"
-    cat "$scratch_dir/owned-failure.log"
+    print_simulator_ci_output "$scratch_dir/owned-failure.log"
     if [[ "$original_exit" != 0 && -n "$evidence_dir" && -n "${evidence_sdk:-}" && -n "${runtime_version:-}" &&
           ! -d "$evidence_dir/ios-$runtime_version-manual" ]]; then
         collect_manual_warning_evidence failed large || true
@@ -116,7 +116,7 @@ stage boot-complete
 stage test-enter
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
     "${build_args[@]}" "${diagnostic_args[@]}" "$only_testing" test-without-building \
-    2>&1 | tee "$scratch_dir/manual-ui.log"
+    2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output
 stage test-complete
 stage completion-verification-enter
 python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime" <<'PY'

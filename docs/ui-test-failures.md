@@ -6977,3 +6977,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、`a30cb202`、Linux Swift 6.1.2。任意訂正の解除を独立した実画面で撮る差分の `test_manual_ui_project.py` は21件中1件失敗した。採用する3値の照合に撮影識別子の引数を追加したため、旧引数形式の文字列を探したLinux検査と不一致になった。実画面には未到達。
 - `persistAndRequireProof|withdraw-and-replace-optional-correction` で #206 の候補を照合。差し替えた値の完全一致と再起動後の証拠を維持する。新しい名前付き撮影引数と、保存済みの証拠照合後に撮る順も検査する。
+
+### #243 XCTest開始前の失敗撮影にケース名がない
+
+- 2026-12-02、基点 `a8a1f490` の候補、Linuxの架空Simulatorランナー検査。起動時の終了コード43と所有端末の終了処理は保たれたが、PNGのmanifestが作成されなかった。撮影器のCLIがケース名を1件以上必須としており、XCTestへ未到達の失敗診断にはケース名がない。
+- `capture_failed_simulator_screen|failure-diagnostic|test_failed_frontend_launch` を照合。既存の失敗時撮影を使い、ケースのない失敗だけをRunner診断として保存する。成功扱いには実際に指定したXCTestとネイティブ結果を引き続き要求する。

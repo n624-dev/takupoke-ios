@@ -2,6 +2,16 @@
 simulator_ci_trace_pid=""
 simulator_ci_failure_screen_attempted=0
 
+print_simulator_ci_output() {
+    if [[ -n "${evidence_dir:-}" ]]; then
+        # Keep the original capture in the owned log for the artifact
+        # collector. Public logs must not retain a second copy of the PNG.
+        awk '/^TAKUPOKE_UI_IMAGE (BEGIN|DATA|END) simulator-failure / {next} {print; fflush()}' "$@"
+    else
+        cat "$@"
+    fi
+}
+
 capture_failed_simulator_screen() {
     local status="$1" device="$2" scratch="$3" test_log="${4:-}"
     if [[ "$status" != 0 && "$status" != 130 && "$status" != 143 &&

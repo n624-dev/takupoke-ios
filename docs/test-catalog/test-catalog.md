@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`b2933a480b20414395af0784bc40590b57ee23cb814838f385527da75981b386`
+`316ddc9883cac03812841f77b8160970bffdf31d3c9eea8479657724bcfc4ed2`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -107,6 +107,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`

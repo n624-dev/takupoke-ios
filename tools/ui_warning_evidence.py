@@ -124,8 +124,11 @@ def collect(args):
         raise ValueError("Screenshot evidence requires an exact source commit")
     if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.-]{0,60}", args.phase):
         raise ValueError("Invalid screenshot evidence phase")
-    if args.result == "passed" and not args.xcresult.is_dir():
-        raise ValueError("Passed UI phase has no native XCTest result bundle")
+    if args.result == "passed":
+        if not args.tests:
+            raise ValueError("Passed UI phase has no selected native test")
+        if not args.xcresult.is_dir():
+            raise ValueError("Passed UI phase has no native XCTest result bundle")
     if not (args.run_id > 0 and args.attempt > 0 and args.device and args.build and args.runtime and args.sdk):
         raise ValueError("Screenshot evidence requires an actual Simulator and CI identity")
     selected = set(args.tests)
@@ -154,7 +157,9 @@ def collect(args):
         if data:
             log = args.log.read_text(encoding="utf-8", errors="replace") if args.log.is_file() else ""
             attempts = FAILED_CASE.findall(log)
-            diagnostic_case = attempts[-1] if attempts and attempts[-1] in selected else "xctest"
+            diagnostic_case = "xctest" if selected else "simulator-runner"
+            if attempts and attempts[-1] in selected:
+                diagnostic_case = attempts[-1]
             records.append(write_image(output, diagnostic_case, {
                 "screen": "simulator", "state": "test-failure", "id": "failure-diagnostic",
                 "position": "current", "textSize": args.text_size,
@@ -194,7 +199,7 @@ def main():
     parser.add_argument("--appearance", choices=("light", "dark"), required=True)
     parser.add_argument("--text-size", choices=sorted(TEXT_SIZES), required=True)
     parser.add_argument("--result", choices=("passed", "failed"), required=True)
-    parser.add_argument("tests", nargs="+")
+    parser.add_argument("tests", nargs="*")
     collect(parser.parse_args())
 
 

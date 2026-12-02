@@ -8,7 +8,7 @@
 
 | 入口と主な実装 | 写真で確認する状態 | 撮影を組み込んだ既存・追加ケース |
 | --- | --- | --- |
-| ホームの今日の予定・更新情報、`HomeTodayView`・`HomeDataStatus`・`CountdownHomeSection` | 通常／変更／試験／返却と行事の未反映・取得失敗・解析失敗・前回結果、通常だけの参考表示、読込中・読込失敗・再読込、保存済みクラスが候補外、元PDF更新待ち、複数警告、詳細への遷移 | `testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`、`testFileFailuresKeepResultsAndStayInTheirOwnDetails`、`testChangedAccountDataNoticeOpensSharedAcquisition`、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` |
+| ホームの今日の予定・更新情報、`HomeTodayView`・`MaterialLibraryState.scheduleWarning`・`CountdownHomeSection` | 通常／変更／試験／返却と行事の未反映・取得失敗・解析失敗・前回結果、通常だけの参考表示、読込中・読込失敗・再読込、保存済みクラスが候補外、元PDF更新待ち、複数警告、詳細への遷移 | `testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`、`testFileFailuresKeepResultsAndStayInTheirOwnDetails`、`testChangedAccountDataNoticeOpensSharedAcquisition`、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` |
 | 週時間割・日付見出し・変更一覧と詳細、`TimetableView`・`TimetableView+WeekSection`・`TimetableView+GridHeaders`・`TimetableView+Changes`・`TimetablePresentation+Details` | 読込失敗、学期不明、前回結果、曜日振替競合、試験・返却未反映、正常に確認済みの空欄、行事による通常授業抑制、保存済みクラス欠落、変更の対象時限未確定、詳細からの復帰 | `testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`、`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`、`testSharedTimetableRectanglesFollowVisibleOverlap` |
 | 一覧・リンク操作、`LinksView`・`LinksPreferencesWarning`・`LinkRow`・`LinksDataDetailView` | 初回通信・認証失敗、保存済み一覧を表示中の更新失敗、保存読込・個人設定の失敗と再読込・復旧、外部アプリで開けない標準アラート、設定への遷移、成功時 | `testDistributedFailuresKeepSavedDataAndClearAfterRetry`、`testStatusScreenUsesPublicResourcesAndDataRoutes` |
 | カウントダウン管理・詳細・編集・行事選択、`CountdownView`・`CountdownModel` | 登録や自動表示の入力不正、日付・起点日・通知日数などの検証、行事を取得できない状態、登録元の変更、保存／移行／削除失敗、設定保持、通知対象なし、保存読込不能、通知の取消・初期化の確認と結果、再登録 | `testCountdownDeleteWriteFailureKeepsDetailAndCanRetry`、`testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList`、`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` |
@@ -31,7 +31,7 @@
 
 標準のiPhone 16／ライト／標準文字サイズは通常アプリの既存A・Bと手動訂正を維持して採る。多数の追加経路は同じランナー・同じアプリ生成器を使うWで実行し、既存のテストを追加検査の所要時間と競合させない。iOS 26.5と27.0を使用し、OS 26.0のRuntimeでの実行はこの構成に含まれない。追加の2ジョブではiPhone SE（第3世代）／ダーク／アクセシビリティ大と、iPhone 16 Pro Max／ライト／最大の標準文字サイズで、認証失敗と復旧の長文を採る。週時間割の警告・長い見出し・復旧は別のiPhone SE／ダークジョブで標準サイズと最大アクセシビリティサイズを採る。保存失敗を表示するホームでは同じ端末で標準とアクセシビリティ大を測る。iPad（A16）／iOS 27.0で、現行配布の `TARGETED_DEVICE_FAMILY = 1` を保ち、iPhone互換表示のホーム、週警告の本文幅、日付見出しと週グリッドの実寸を確認して撮る。この配布設定には、ネイティブiPadの全画面・狭いウインドウは含まれない。標準通知の拒否は未許可の専用iPhone 16を両OSに用意し、既存の通知許可・配信シナリオの端末状態から独立させる。
 
-各PNGにコミット、実行ID・試行、テスト、画面・状態・スクロール位置、Simulator機種、iOSの版とビルド番号、SDK、外観、Dynamic Type、寸法とSHA-256を対応付ける。XCTestの正常・異常状態の到達確認後に、実際に表示された要素の測定枠と画面を採る。撮影失敗・必須PNGの欠落・不一致は成功扱いにしない。テスト失敗の既存診断は通常どおり取得し、画像を抽出できた時点でmanifestにも付ける。Apple側の起動失敗などで有効な画像がない場合は、取得不能として記録する。
+各PNGにコミット、実行ID・試行、テスト、画面・状態・スクロール位置、Simulator機種、iOSの版とビルド番号、SDK、外観、Dynamic Type、寸法とSHA-256を対応付ける。XCTestの正常・異常状態の到達確認後に、実際に表示された要素の測定枠と画面を採る。撮影失敗・必須PNGの欠落・不一致は成功扱いにしない。テスト失敗の既存診断は通常どおり取得し、XCTest開始前など所有端末の終了時に撮れた画像も失敗manifestに記録する。直接レビュー用のジョブでは画像のBase64本文を公開ログへ重複保存しない。Apple側の起動失敗などで有効な画像がない場合は、取得不能として記録する。
 
 公開CIで使用するのは生成した架空のアプリデータと制御した通信応答。生成器で本番URLを書き換え、URLProtocolは想定外の要求も遮断する。認証失敗のケースは生成アプリのブラウザー結果境界に架空の失敗を渡し、実際の学校アカウントを使用しない。公開Actions artifactに含めるものは登録済みの架空画面PNGと撮影manifestに限る。ジョブ終了時に所有する一時領域を回収し、GitHub側の画面artifactは3日で失効する。
 

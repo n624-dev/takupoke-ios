@@ -63,10 +63,27 @@ collect_host_failure() {
         python3 -B tools/notification_service_trace.py --boot-failure "$simulator_id" || true
     fi
 }
+collect_app_warning_evidence() {
+    local bundle="$1" log="$2" fallback="$3" phase="$4" result="$5"
+    shift 5
+    python3 -B tools/ui_warning_evidence.py --xcresult "$bundle" --log "$log" --fallback-log "$fallback" \
+        --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
+        --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+        --device "$device_name" --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
+        --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" "$@"
+}
 cleanup() {
     local task_exit_status=$?
     stage cleanup-enter
-    capture_failed_simulator_screen "$task_exit_status" "$simulator_id" "$scratch_dir"
+    local prior_failure_capture="$simulator_ci_failure_screen_attempted"
+    local fallback_log="$scratch_dir/runner-failure.log"
+    capture_failed_simulator_screen "$task_exit_status" "$simulator_id" "$scratch_dir" > "$fallback_log"
+    print_simulator_ci_output "$fallback_log"
+    if [[ -n "$evidence_dir" && "$prior_failure_capture" == 0 && "$simulator_ci_failure_screen_attempted" == 1 &&
+          -n "${runtime_version:-}" && -n "${evidence_sdk:-}" ]]; then
+        collect_app_warning_evidence "$scratch_dir/RunnerFailureResults.xcresult" "$scratch_dir/runner-diagnostics.log" \
+            "$fallback_log" runner-failure failed || true
+    fi
     stop_hang_watch
     if [[ -n "$simulator_id" ]]; then
         if [[ "$task_exit_status" != "0" ]]; then
@@ -255,12 +272,13 @@ PY_OWNED_UI
         local fallback_log="$scratch_dir/$evidence_phase-failure.log"
         local result_args=()
         if [[ -n "$evidence_dir" ]]; then result_args=(-resultBundlePath "$result_bundle"); fi
-        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${result_args[@]}" "$@" 2>&1 | tee "$log_path" || phase_status=$?
+        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${result_args[@]}" "$@" 2>&1 \
+            | tee "$log_path" | print_simulator_ci_output || phase_status=$?
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
             phase_status=1
         fi
         capture_failed_simulator_screen "$phase_status" "$simulator_id" "$scratch_dir" "$log_path" > "$fallback_log"
-        cat "$fallback_log"
+        print_simulator_ci_output "$fallback_log"
         stop_hang_watch
         if [[ -n "$evidence_dir" ]]; then
             local outcome=passed
@@ -271,11 +289,8 @@ PY_OWNED_UI
             for selector in "$@"; do
                 if [[ "$selector" == "$prefix"* ]]; then tests+=("${selector#"$prefix"}"); fi
             done
-            if ! python3 -B tools/ui_warning_evidence.py --xcresult "$result_bundle" --log "$log_path" \
-                      --fallback-log "$fallback_log" --output "$evidence_dir" --phase "ios-$ios_major-$evidence_phase" \
-                      --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
-                      --device "$device_name" --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
-                      --appearance "$appearance" --text-size "$content_size" --result "$outcome" "${tests[@]}"; then
+            if ! collect_app_warning_evidence "$result_bundle" "$log_path" "$fallback_log" "$evidence_phase" \
+                                                    "$outcome" "${tests[@]}"; then
                 phase_status=1
             fi
         fi
