@@ -7124,3 +7124,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `b39b60beba3822ba2c00eada2d07f6d60da90cf9`、[限定46906232508・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46906232508/attempts/1)、iPhone 16／iOS 27.0 (24A434)／SDK 27.2、ライト、文字サイズ `large`。`testCompactWeekWarningPreview` は初期状態の実ボタン取得後、`ApplicationChecks+Timetable.swift:1169` の折りたたみ行の高さ検査で、実測52.3333ptが上限52ptを超えて停止した。折りたたみPNGの成功撮影、実タップ、展開PNGには未到達。
 - 直接確認した失敗時の393×852 PNG（SHA-256 `399724622440a8b824be73a4d3a93d3c80755cac8f8fe8c31298bc4479c677a5`）では、1行の警告、週の範囲、火曜1限の科目・教員・教室が見えた。試行のmanifestでは折りたたみと展開の両PNGが欠落。重複授業の直接撮影は同試行で成立した。
 - `testCompactWeekWarningPreview|52\.5|52\.3333|TimetableView+WeekSection` で、同じ端末が展開後の範囲検索で止まった限定46895277148と、標準文字の折りたたみ行が52.5ptだったiPhone SEの限定46895276881を照合した。今回は後者と同じ初期の行高検査で止まった。#246の `f5a7ced4` と同じ44ptの最小高さを、実ボタンのラベルと当該List行に適用する。44〜52ptの検査、初期の授業文字、実タップ1回、同じ週と展開後の対象範囲・確認ボタンの検査を保つ。
+
+### #243 44ptの最小高さを指定した後もiPhone 16の週警告が52ptを超える（2026-12-02）
+
+- `bb94c27c0d1c6bf5430af0a32c5ad3d8ef8996d9`、iPhone 16／iOS 27.0／SDK 27.2、ライト、標準文字サイズ `large`。`testCompactWeekWarningPreview` は折りたたまれた1行の警告ボタンを取得し、`ApplicationChecks+Timetable.swift:1169` の高さ検査で終了した。実測は52.333333333333314ptで、上限52ptを超えた。直前の試行46906232508と同じ実測値。折りたたみPNGの成功撮影、警告の実タップ、展開PNGには未到達。下位原因の判断前に観測を記録した。[限定46942100269・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46942100269/attempts/1)
