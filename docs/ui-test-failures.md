@@ -7052,3 +7052,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `testAuthenticationFailureIsVisibleInSettingsAndSetup|ApplicationChecks+Navigation|往復|scrollDrag` でN47とN96を照合。N96と同じ旧 `tap` の往復が、今回は最初の設定行で発生した。このケースを既存 `visible` の実枠に基づく有界ドラッグへ移し、一意のボタン、5秒の存在確認、完全包含、有効かつ操作可能な状態と一回のタップを要求する。最終AXの寸法を既存の幾何検査に加え、クリップの拒否と、画面内の上限付きドラッグで補正できることを検査する。
 - `--warning-authentication-failure` は架空の配信版の更新判定を通し、生成したアプリの認証コールバックから失敗を返す。設定と初期設定は同じモデルを使うため、初期設定の前に保存済みデータを保って再起動し、初期設定の実操作から新たに同じ警告が出ることを確認する。既存の警告・詳細・復旧・撮影の確認は維持する。
 - Linux Swift 6.1.2で幾何XCTest 9件と変更したUIテストの構文検査が成功。UIマニフェスト検査53件とテストカタログの整合検査も成功。修正後のSimulatorでの操作・撮影は未確認。
+
+### #247 — Linuxのリンク設定回帰テストがFoundationのAPI差で停止
+
+- 2026-12-02、候補 `f559d530` のLinux Swift 6.1.2で、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` が架空データの実行前、生成した `LinksModel.swift` の型検査で停止した。テストはSwiftUIの依存部分を置換し、設定の読込・保存・更新確認に実モデルを使う。差分の `String(localized:)` はこのホストのFoundationでは提供されない。
+- `LinkRow|LinkPreferences|localization|Localization` で索引を検索し、N242の実長押し・メニュー到達と今回のSwiftの型検査を区別した。基点の日本語メッセージと同じ返却経路を持ち、LinuxとAppleの両方で提供されるFoundationの `NSLocalizedString` と書式プレースホルダーを使う。既存の異常経路・確認条件・検索／設定の保存を変更しない。
