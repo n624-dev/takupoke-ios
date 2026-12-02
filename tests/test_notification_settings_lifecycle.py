@@ -538,21 +538,23 @@ struct FixtureCard {
 }
 struct CountdownNotice {
     static let prefix = "takupoke.countdown."
-    static let privatePrefix = "fictional.private."
+    static let privatePrefix = prefix + "private."
     let identifier: String
     let title = "架空通知"
     let fireAt: Date
-    let targetID = UUID()
+    let targetID: UUID
     let targetKey = "fictional"
     var target: CountdownNoticeTarget { .init(id:targetID,key:targetKey) }
     let classScope: String?
     let publicSourceFreshUntil: Date?
-    init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil, classScope: String? = nil) {
+    init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil, classScope: String? = nil,
+         targetID: UUID = UUID(), fireAt: Date? = nil) {
         identifier = id
         let minute = ((Date().timeIntervalSince1970 + interval) / 60).rounded(.down)
-        fireAt = Date(timeIntervalSince1970: minute * 60)
+        self.fireAt = fireAt ?? Date(timeIntervalSince1970: minute * 60)
         publicSourceFreshUntil = freshUntil
         self.classScope = classScope
+        self.targetID = targetID
     }
     static func holdsWhileLoading(identifier:String, storedScope:String?, currentScope:String,
                                   activeReminderKeys:Set<String>, acceptsLegacy:Bool) -> Bool { false }
@@ -678,6 +680,8 @@ RESERVE
 RESERVE_ONE
 MATCH
 LOCALIZE_PENDING
+FINISH_RESERVATION_WRITE
+HOLDS_PENDING_WHILE_LOADING
 UNDO_RESERVATION
 RETENTION_INVALIDATE
 }
@@ -820,7 +824,7 @@ COUNTDOWN_NOTIFICATION_TEXT
             ("fictional.public", true, false, false, false),
             ("fictional.public", false, true, false, false),
             ("fictional.public", false, false, true, false),
-            ("fictional.private.1", false, false, false, false)
+            (CountdownNotice.privatePrefix + "1", false, false, false, false)
         ] {
             let expiring = Harness()
             expiring.center.pausesAdd = true
@@ -865,7 +869,7 @@ COUNTDOWN_NOTIFICATION_TEXT
 
         for selectedClass in [false, true] {
             let migration = Harness()
-            let id = CountdownNotice.prefix + UUID().uuidString
+            let id = (selectedClass ? CountdownNotice.privatePrefix : CountdownNotice.prefix) + UUID().uuidString
             let reminder = CountdownNotice(id, classScope: selectedClass ? "fictional-scope" : nil)
             let content = UNMutableNotificationContent()
             content.title = selectedClass ? "選択クラスの次の試験日" : reminder.title
@@ -897,20 +901,39 @@ COUNTDOWN_NOTIFICATION_TEXT
             precondition(migration.center.called == [id,id] && migration.center.requests.count == 1)
             precondition(migration.center.removals.isEmpty && migration.center.deliveredRemovals.isEmpty)
 
-            migration.center.requests[id] = UNNotificationRequest(identifier:id,content:content,trigger:trigger)
-            migration.center.pausesAdd = true
-            let replacement = Task { await migration.reconcile(reminder) }
-            let deadline = ContinuousClock.now.advanced(by:.seconds(3))
-            while migration.center.unfinishedAdd == nil {
-                precondition(ContinuousClock.now < deadline)
-                await Task.yield()
+            // The owner stays enabled when a new reminder time, class scope,
+            // or canceled reconciliation invalidates an in-flight replacement.
+            for change in ["same", "time", "scope", "cancel", "disable", "retention"] {
+                let late = Harness()
+                late.center.requests[id] = UNNotificationRequest(identifier:id,content:content,trigger:trigger)
+                late.center.pausesAdd = true
+                let replacement = Task { await late.reconcile(reminder) }
+                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                while late.center.unfinishedAdd == nil {
+                    precondition(ContinuousClock.now < deadline)
+                    await Task.yield()
+                }
+                if change == "cancel" {
+                    replacement.cancel()
+                } else if change == "disable" {
+                    late.disabledTargets.insert(reminder.targetID)
+                    late.center.removePendingNotificationRequests(withIdentifiers:[id])
+                } else if change == "retention" {
+                    late.invalidateForTest()
+                } else {
+                    late.revision = UUID()
+                    let updated = change == "same" ? reminder : CountdownNotice(id,
+                        classScope: change == "scope" ? "fictional-reassigned-scope" : reminder.classScope,
+                        targetID: reminder.targetID, fireAt: reminder.fireAt.addingTimeInterval(change == "time" ? 3600 : 0))
+                    late.request = .init(revision: late.revision, desired: [updated])
+                }
+                late.center.unfinishedAdd?.resume()
+                await replacement.value
+                let keepsReservation = change == "same" || (change == "retention" && !selectedClass)
+                precondition((late.center.requests[id] != nil) == keepsReservation && late.center.called == [id])
+                precondition(late.center.removals == (keepsReservation ? [] : change == "disable" ? [id,id] : [id]))
+                precondition(late.center.deliveredRemovals == (keepsReservation || change == "cancel" ? [] : [id]))
             }
-            migration.disabledTargets.insert(reminder.targetID)
-            migration.center.removePendingNotificationRequests(withIdentifiers:[id])
-            migration.center.unfinishedAdd?.resume()
-            await replacement.value
-            precondition(migration.center.requests.isEmpty && migration.center.called == [id,id,id])
-            precondition(migration.center.removals == [id,id] && migration.center.deliveredRemovals == [id])
         }
     }
 }
@@ -921,6 +944,8 @@ COUNTDOWN_NOTIFICATION_TEXT
     "DISPLACED", block(notice_plan, "static func displacedReservations(")).replace(
     "RESERVE", block(source, "private func reserveNotifications(")).replace(
     "LOCALIZE_PENDING", block(source, "private func localizePending(")).replace(
+    "FINISH_RESERVATION_WRITE", block(source, "private func finishReservationWrite(")).replace(
+    "HOLDS_PENDING_WHILE_LOADING", block(source, "private func holdsPendingWhileLoading(")).replace(
     "COUNTDOWN_NOTIFICATION_TEXT", block(source, "private enum CountdownNotificationText {")).replace(
     "MATCH", block(source, "private func matches(")).replace("UNDO_RESERVATION", block(source, "private func undoReservation(")).replace(
     "RECONCILE", block(source, "private func reconcile(_ plan:")).replace(

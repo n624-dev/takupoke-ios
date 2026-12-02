@@ -651,11 +651,7 @@ final class CountdownModel: ObservableObject {
         guard !Task.isCancelled, revision == plan.revision else { return }
         let desired = allowed ? Dictionary(uniqueKeysWithValues: plan.desired.map { ($0.identifier, $0) }) : [:]
         func holdsWhileLoading(_ existing: UNNotificationRequest) -> Bool {
-            guard allowed, let scope = plan.loadingClassScope else { return false }
-            return CountdownNotice.holdsWhileLoading(identifier: existing.identifier,
-                storedScope: existing.content.userInfo["classScope"] as? String,
-                currentScope: scope, activeReminderKeys: plan.activeReminderKeys,
-                acceptsLegacy: plan.acceptsLegacyClassNotice)
+            allowed && holdsPendingWhileLoading(existing, for: plan)
         }
         let owned = pending.filter { $0.identifier.hasPrefix(CountdownNotice.prefix) }
         let obsolete = owned.filter { existing in
@@ -711,9 +707,9 @@ final class CountdownModel: ObservableObject {
             guard !Task.isCancelled, revision == plan.revision else { return }
             guard CountdownNotificationText.needsLocalization(existing.content) else { continue }
             if holdsWhileLoading(existing) {
-                await localizePending(existing, selectedClass: true, for: plan)
+                await localizePending(existing, classScope: plan.loadingClassScope, for: plan)
             } else if let notice = desired[existing.identifier], notice.canReserve(at: Date()), matches(existing, notice) {
-                await localizePending(existing, selectedClass: notice.classScope != nil, for: plan)
+                await localizePending(existing, classScope: notice.classScope, for: plan)
             }
         }
     }
@@ -819,38 +815,50 @@ final class CountdownModel: ObservableObject {
         } catch {
             // The actual pending list decides what has been reserved.
         }
+        return await finishReservationWrite(identifier: notice.identifier, owner: notice.targetID, for: plan) { next in
+            next.desired.contains {
+                $0.identifier == notice.identifier && $0.fireAt == notice.fireAt && $0.target == notice.target
+                    && $0.classScope == notice.classScope && ($0.classScope != nil || $0.title == notice.title)
+                    && $0.canReserve(at: Date())
+            }
+        }
+    }
+
+    private func finishReservationWrite(identifier: String, owner: UUID, for plan: NoticePlan,
+                                        matchesNext: (NoticePlan) -> Bool) async -> Bool {
         let exactRetainedWrite = retentionPreservedWrite?.write == notificationWriter.latestCompletion?.write
-            && retentionPreservedWrite?.write.identifier == notice.identifier
+            && retentionPreservedWrite?.write.identifier == identifier
             && retentionPreservedWrite?.write.revision == plan.revision
         let preservingDuringRetention = exactRetainedWrite && retentionPreservedWrite?.invalidation == revision
         if exactRetainedWrite {
             retentionPreservedWrite = nil
         }
         if revision != plan.revision {
-            let stillDesired = request?.desired.contains {
-                $0.identifier == notice.identifier && $0.fireAt == notice.fireAt && $0.target == notice.target
-                    && $0.classScope == notice.classScope && ($0.classScope != nil || $0.title == notice.title)
-                    && $0.canReserve(at: Date())
-            } ?? (preservingDuringRetention && !Task.isCancelled)
-            if !stillDesired || !notificationEnabled(for: notice.targetID) {
-                await undoReservation(notice.identifier, includeDelivered: true)
+            let stillDesired = request.map(matchesNext) ?? (preservingDuringRetention && !Task.isCancelled)
+            if !stillDesired || !notificationEnabled(for: owner) {
+                await undoReservation(identifier, includeDelivered: true)
             }
             return false
         }
+        if !notificationEnabled(for: owner) {
+            await undoReservation(identifier, includeDelivered: true)
+            return false
+        }
         if Task.isCancelled {
-            await undoReservation(notice.identifier, includeDelivered: false)
+            await undoReservation(identifier, includeDelivered: false)
             return false
         }
         return true
     }
 
-    private func localizePending(_ request: UNNotificationRequest, selectedClass: Bool, for plan: NoticePlan) async {
+    private func localizePending(_ request: UNNotificationRequest, classScope: String?, for plan: NoticePlan) async {
         guard let trigger = request.trigger as? UNCalendarNotificationTrigger, !trigger.repeats,
               let rawFireAt = request.content.userInfo["fireAt"] as? Double, rawFireAt.isFinite,
               let owner = (request.content.userInfo["countdownID"] as? String).flatMap(UUID.init(uuidString:)),
               let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
         let fireAt = Date(timeIntervalSince1970: rawFireAt)
-        CountdownNotificationText.apply(to: content, selectedClass: selectedClass)
+        CountdownNotificationText.apply(to: content, selectedClass: classScope != nil)
+        var enteredCenter = false
         do {
             try await notificationWriter.add(identifier: request.identifier, revision: plan.revision) {
                 // A pending request can be replaced in place. Never convert it
@@ -858,14 +866,30 @@ final class CountdownModel: ObservableObject {
                 guard revision == plan.revision, fireAt > Date(), trigger.nextTriggerDate() == fireAt else {
                     throw CancellationError()
                 }
+                enteredCenter = true
                 try await center.add(UNNotificationRequest(identifier: request.identifier, content: content, trigger: trigger))
             }
         } catch {
             // The old pending request is still usable if the replacement fails.
         }
-        if retentionPreservedWrite?.write == notificationWriter.latestCompletion?.write { retentionPreservedWrite = nil }
-        // Cancel a late replacement only if this target was turned off.
-        if !notificationEnabled(for: owner) { await undoReservation(request.identifier, includeDelivered: true) }
+        guard enteredCenter else { return }
+        _ = await finishReservationWrite(identifier: request.identifier, owner: owner, for: plan) { next in
+            let now = Date()
+            if fireAt > now, let classScope, next.loadingClassScope == classScope,
+               holdsPendingWhileLoading(request, for: next) { return true }
+            return next.desired.contains { proposed in
+                proposed.targetID == owner && proposed.classScope == classScope &&
+                    proposed.canReserve(at: now) && matches(request, proposed)
+            }
+        }
+    }
+
+    private func holdsPendingWhileLoading(_ request: UNNotificationRequest, for plan: NoticePlan) -> Bool {
+        guard let scope = plan.loadingClassScope else { return false }
+        return CountdownNotice.holdsWhileLoading(identifier: request.identifier,
+            storedScope: request.content.userInfo["classScope"] as? String,
+            currentScope: scope, activeReminderKeys: plan.activeReminderKeys,
+            acceptsLegacy: plan.acceptsLegacyClassNotice)
     }
 
     private func undoReservation(_ identifier: String, includeDelivered: Bool) async {
