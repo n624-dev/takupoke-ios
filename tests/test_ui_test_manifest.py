@@ -331,12 +331,28 @@ OBSERVE
         self.assertIn('(2, [1], homeroom, "架空一限")', lectures)
         source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
         warning = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
-        before_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[0]
-        self.assertIn('gridMetrics(requiringTextFrames: true, allowScrolling: false)', before_capture)
-        self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', before_capture)
-        self.assertNotIn('visible(', before_capture)
-        self.assertNotIn('swipe', before_capture)
+        initial = warning.split('setWeekNoticeExpanded(true)', 1)[0]
+        self.assertIn('gridMetrics(requiringTextFrames: true, allowScrolling: false)', initial)
+        self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', initial)
+        self.assertNotIn('visible(', initial)
+        self.assertNotIn('swipe', initial)
+        self.assertLess(initial.index('saveWarningEvidence("week-warning-collapsed", screenshot: app.screenshot())'),
+                        initial.index('ObservedScreenGeometry.contains(control.frame'))
         self.assertIn('let fullLesson = visible(firstLesson.element', warning)
+
+    def test_focused_se_week_diagnosis_uses_the_existing_release_profile(self):
+        self.assertEqual(manifest.PROBE_GROUPS['warning-timetable-boundary'], (manifest.TIMETABLE_WARNING_TEST,))
+        workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
+        self.assertIn('          - warning-timetable-boundary\n', workflow)
+        self.assertIn('test "$TKPK_TEST_IOS" = 26', workflow)
+        for parameter, setting in (("SIMULATOR_FRONTEND", "gui"), ("UI_TEST_DEVICE", "'iPhone SE (3rd generation)'"),
+                                   ("UI_TEST_APPEARANCE", "dark"), ("UI_TEST_TEXT_SIZE", "large"),
+                                   ("EXPECTED_IOS_SDK", "27.2"), ("UI_EVIDENCE", "1")):
+            self.assertIn(f'test "$TKPK_{parameter}" = {setting}', workflow)
+        self.assertIn("python3 -B tools/prepare-ios26-runtime.py --hold-export", workflow)
+        self.assertIn("if: inputs.case == 'warning-timetable-boundary'\n        run: bash tools/test-app-ui.sh", workflow)
+        self.assertIn("if: always() && env.TKPK_UI_EVIDENCE == '1'", workflow)
+        self.assertIn("retention-days: 3", workflow)
 
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")

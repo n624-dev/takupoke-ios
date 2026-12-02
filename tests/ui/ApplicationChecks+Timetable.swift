@@ -928,9 +928,13 @@ extension ApplicationChecks {
         XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 10), .completed)
         let control = try summary.snapshot()
         let initialViewport = bodyViewport(navigation: "時間割")
+        // Preserve the untouched viewport even if a subsequent geometry assertion fails.
+        saveWarningEvidence("week-warning-collapsed", screenshot: app.screenshot())
+        print("TAKUPOKE_SE_WEEK_INITIAL summary=\(control.frame);viewport=\(initialViewport);grid=\(grid.frame)")
         XCTAssertTrue(ObservedScreenGeometry.contains(control.frame, in: initialViewport, scale: UIScreen.main.scale))
         XCTAssertLessThanOrEqual(control.frame.height, 52)
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        saveWarningEvidence("week-warning-collapsed-crop", screenshot: summary.screenshot())
         // Require the real contents of a single-period lesson below the collapsed row without scrolling.
         let subject = "架空一限"
         let firstLesson = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", "科目、\(subject)、"))
@@ -952,11 +956,13 @@ extension ApplicationChecks {
         let nativeCard = try firstLesson.element.snapshot()
         XCTAssertTrue(nativeCard.isEnabled)
         let initialGridViewport = initialViewport.intersection(grid.frame)
+        let header = (initial["headerFrames"] as? [String: [String: Double]])?[days[0]]
+        print("TAKUPOKE_SE_WEEK_GEOMETRY gridViewport=\(initialGridViewport);nativeCard=\(nativeCard.frame);"
+              + "card=\(renderedCard);content=\(renderedContent);mondayHeader=\(String(describing: header))")
         XCTAssertGreaterThanOrEqual(nativeCard.frame.minY, control.frame.maxY)
         XCTAssertTrue(ObservedScreenGeometry.containsCardContent(renderedContent, measuredCard: renderedCard,
             nativeCard: nativeCard.frame, in: initialGridViewport, scale: UIScreen.main.scale),
             "The standard lesson's rendered contents must be visible below the collapsed warning before scrolling")
-        captureWeekNoticeEvidence("week-warning-collapsed", anchor: summary)
         let morning = days[0], wednesday = days[2], thursday = days[3]
         let examText = "試験時間割の資料を解析できませんでした。正常な解析結果がありません。"
         let returnText = "試験返却時間割の資料を解析できませんでした。正常な解析結果がありません。"
