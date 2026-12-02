@@ -1,3 +1,8 @@
+## PR #244のiOS 27通常Bで通知日の削除直後に古い値が返る（2026-12-02）
+
+- `ab85c616`、[全体46845439230試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174845)、iOS 27.0／SDK 27.2。`testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors` は標準文字サイズの横並びと初期値7を確認した後、10:20:43 UTCに `ApplicationChecks+Notifications.swift:470` で削除後の期待値が空、実TextFieldの照会値が7となって失敗した。126.950秒。アプリは `field-edit-changed` を記録し、失敗時のPNGにはカーソルのある空欄と無効な「保存」が表示された。後続の入力上限・保存・再起動の検査は未到達。
+- `Native editor must contain the complete input|field-edit-changed|typeText` で [140839794585](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585) の試験名入力を照合。前回は空から入力全文、今回は7から空への更新で、両方とも入力直後に画面とAXの値が一致しなかった。既存の入力照会と同じ10秒内に同じ実TextFieldから期待する値を確認する。一度の入力、無効／有効な保存、保存値と再起動の検査を維持する。Linux Swift 6.1.2の構文検査とテスト一覧の照合は成功。iOSの確認は未実行。
+
 ## 時間割変更の前回解析日時の照会が同じ行の2要素に一致（2026-12-02）
 
 - `0f040dbd`、[iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/46843868227/job/143331077689) と [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/46843868227/job/143331077211)、SDK 27.2。`testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook` はホームの前回結果をタップし「時間割変更」の詳細に到達した。08:53:25／09:02:54 UTCに `ApplicationChecks+Navigation.swift:149` で `Multiple matching elements found`。同じ `LabeledContent` の行にある `前回結果の解析日時` と、日時を含む `前回結果の解析日時、2026/12/02 …` の2つの `StaticText` が一致し、順序は両OSで逆だった。週・一覧・再起動・新しい資料による解決の検査は未到達。
