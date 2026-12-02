@@ -893,40 +893,108 @@ extension ApplicationChecks {
         func verifyDataRows(_ status: String, on page: String, regularHeight: CGFloat,
                             searchEarlierRows: Bool = false) throws -> XCUIElement {
             let labels = dataTitles.map { stateLabel($0, status) }
-            let middle = app.buttons.matching(NSPredicate(format: "label == %@", labels[1])).firstMatch
-            _ = visible(middle, navigation: page, searchEarlierRows: searchEarlierRows)
-            let buttons = app.buttons.matching(NSPredicate(format: "label IN %@", labels))
+            let prefixes = dataTitles.map { stateLabel($0, "") }
+            let exactLabels = NSPredicate(format: "label IN %@", labels)
+            let deadline = ProcessInfo.processInfo.systemUptime + 15
+            let scale = UIScreen.main.scale
+            var drags = 0
+            var observation = "No List observation"
+            var settled: (anchor: XCUIElement, frames: [CGRect], viewport: CGRect)?
+            repeat {
+                let body = bodyViewport(navigation: page)
+                // Read geometry from the native List, including any rows
+                // whose statuses are still being published independently.
+                let candidates = app.collectionViews.allElementsBoundByIndex.compactMap {
+                    list -> (element: XCUIElement, viewport: CGRect, rows: [any XCUIElementSnapshot])? in
+                    guard let snapshot = try? list.snapshot(), let nodes = snapshotNodes(in: snapshot) else { return nil }
+                    let viewport = snapshot.frame.intersection(body)
+                    guard usable(viewport) else { return nil }
+                    let rows = nodes.filter { node in
+                        node.elementType == .button && prefixes.contains { node.label.hasPrefix($0) }
+                    }
+                    return rows.isEmpty ? nil : (list, viewport, rows)
+                }
+                let list = candidates.count == 1 ? candidates.first : nil
+                let viewport = list?.viewport ?? body
+                let rows = list?.rows ?? []
+                let ordered = prefixes.map { prefix -> (any XCUIElementSnapshot)? in
+                    let matches = rows.filter { $0.label.hasPrefix(prefix) }
+                    return matches.count == 1 ? matches.first : nil
+                }
+                let frames = ordered.map { row -> CGRect? in
+                    guard let frame = row?.frame, usable(frame) else { return nil }
+                    return frame
+                }
+                let locatedFrames = frames.compactMap { $0 }
+                let bounds = locatedFrames.reduce(CGRect.null) { $0.union($1) }
+                observation = "lists=\(candidates.count);labels=\(rows.map(\.label));enabled=\(rows.map(\.isEnabled))"
+                    + ";frames=\(frames);viewport=\(viewport);drags=\(drags)"
+                if let list, rows.count == labels.count, ordered.compactMap({ $0?.label }) == labels,
+                   rows.allSatisfy(\.isEnabled), locatedFrames.count == labels.count,
+                   ObservedScreenGeometry.contains(bounds, in: viewport, scale: scale) {
+                    // Resolve live controls only after all three frames fit.
+                    // A List can recycle a row between snapshot and hit test.
+                    let buttons = list.element.buttons.matching(exactLabels).allElementsBoundByAccessibilityElement
+                    let operable = buttons.compactMap { button -> (label: String, element: XCUIElement)? in
+                        guard let bound = try? button.snapshot(), bound.elementType == .button, bound.isEnabled,
+                              rows.contains(where: { $0.label == bound.label && $0.frame == bound.frame }),
+                              button.isHittable else { return nil }
+                        return (bound.label, button)
+                    }
+                    observation += ";operable=\(operable.map(\.label))"
+                    if buttons.count == labels.count, operable.map(\.label).sorted() == labels.sorted(),
+                       let middle = operable.first(where: { $0.label == labels[1] }),
+                       ProcessInfo.processInfo.systemUptime <= deadline {
+                        settled = (middle.element, locatedFrames, viewport)
+                        break
+                    }
+                }
+
+                if drags < 6, ProcessInfo.processInfo.systemUptime < deadline,
+                   usable(viewport), candidates.count <= 1 {
+                    var drag = ObservedScreenGeometry.scrollDrag(for: bounds, in: viewport)
+                    if drag == nil, locatedFrames.count < labels.count {
+                        // Keep the viewports overlapping when an adjacent row
+                        // has no native frame yet. Use the observed group's
+                        // order before falling back to the caller's direction.
+                        let earlier: Bool
+                        if frames[0] == nil, frames[2] != nil { earlier = true }
+                        else if frames[2] == nil, frames[0] != nil { earlier = false }
+                        else if usable(bounds), bounds.midY != viewport.midY { earlier = bounds.midY < viewport.midY }
+                        else { earlier = searchEarlierRows }
+                        let offset = viewport.height / 4 * (earlier ? 1 : -1)
+                        let start = CGPoint(x: viewport.midX, y: viewport.midY)
+                        drag = (start, CGPoint(x: start.x, y: start.y + offset))
+                    }
+                    if let drag {
+                        let origin = app.coordinate(withNormalizedOffset: .zero)
+                        let window = app.frame
+                        let start = origin.withOffset(CGVector(dx: drag.start.x - window.minX, dy: drag.start.y - window.minY))
+                        let end = origin.withOffset(CGVector(dx: drag.end.x - window.minX, dy: drag.end.y - window.minY))
+                        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+                        drags += 1
+                        continue
+                    }
+                }
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+            } while ProcessInfo.processInfo.systemUptime < deadline
+
+            let result = try XCTUnwrap(settled,
+                "Expected three unique, fully visible and operable status rows on \(page): \(labels);\(observation)")
             // The adjacent action uses the same List and body font. Allow for
             // the scaled symbol and the disclosure indicator in a status row.
             let heightLimit = regularHeight + 8
-            let scale = UIScreen.main.scale
-            for attempt in 0...3 {
-                let rows = try buttons.allElementsBoundByAccessibilityElement.map { try $0.snapshot() }
-                XCTAssertEqual(rows.map(\.label).sorted(), labels.sorted())
-                let frames = try labels.map { label in try XCTUnwrap(rows.first { $0.label == label }?.frame) }
-                let viewport = bodyViewport(navigation: page)
-                let bounds = frames.reduce(CGRect.null) { $0.union($1) }
-                print("ACQUISITION_ROWS regularHeight=\(regularHeight);frames=\(frames);viewport=\(viewport)")
-                for frame in frames {
-                    XCTAssertTrue(usable(frame))
-                    XCTAssertGreaterThanOrEqual(frame.height, 44)
-                    XCTAssertLessThanOrEqual(frame.height, heightLimit)
-                }
-                // The distance between centers also measures layout outside
-                // the accessibility label, including any empty row space.
-                for (upper, lower) in zip(frames, frames.dropFirst()) {
-                    XCTAssertEqual(lower.midY - upper.midY, regularHeight, accuracy: 8)
-                }
-                if ObservedScreenGeometry.contains(bounds, in: viewport, scale: scale) { return middle }
-                guard attempt < 3, let drag = ObservedScreenGeometry.scrollDrag(for: bounds, in: viewport) else { break }
-                let origin = app.coordinate(withNormalizedOffset: .zero)
-                let window = app.frame
-                let start = origin.withOffset(CGVector(dx: drag.start.x - window.minX, dy: drag.start.y - window.minY))
-                let end = origin.withOffset(CGVector(dx: drag.end.x - window.minX, dy: drag.end.y - window.minY))
-                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            print("ACQUISITION_ROWS regularHeight=\(regularHeight);frames=\(result.frames);viewport=\(result.viewport)")
+            for frame in result.frames {
+                XCTAssertGreaterThanOrEqual(frame.height, 44)
+                XCTAssertLessThanOrEqual(frame.height, heightLimit)
             }
-            XCTFail("The three status rows must fit together in the visible body on \(page)")
-            return middle
+            // The distance between centers also measures layout outside
+            // the accessibility label, including any empty row space.
+            for (upper, lower) in zip(result.frames, result.frames.dropFirst()) {
+                XCTAssertEqual(lower.midY - upper.midY, regularHeight, accuracy: 8)
+            }
+            return result.anchor
         }
 
         func verifyDetailRow(_ title: String, regularHeight: CGFloat) {
@@ -985,12 +1053,8 @@ extension ApplicationChecks {
         tapRow(accountPage, on: settings)
         screen(accountPage)
         let recoveryRowHeight = tapRow(update, on: accountPage)
-        let mapping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", nameData)).firstMatch
-        _ = visible(mapping, navigation: accountPage)
-        let confirmed = app.buttons.matching(NSPredicate(format: "label == %@", stateLabel(nameData, upToDate))).firstMatch
-        XCTAssertTrue(confirmed.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
         let compact = try verifyDataRows(upToDate, on: accountPage, regularHeight: recoveryRowHeight)
+        XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
         captureWarningEvidence("settings-authentication-revision-recovered", anchor: compact)
     }
 }

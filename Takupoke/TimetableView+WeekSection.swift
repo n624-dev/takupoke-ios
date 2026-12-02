@@ -357,6 +357,8 @@ private struct TimetableWeekNotices: View {
 }
 
 private struct TimetableWeekNoticeRows: View {
+    private static let disclosureMinHeight: CGFloat = 44
+
     let timetable: TimetableView
     let notices: [TimetableWeekNotice]
     let summaries: [String]
@@ -375,11 +377,12 @@ private struct TimetableWeekNoticeRows: View {
                         .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: Self.disclosureMinHeight)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+            .environment(\.defaultMinListRowHeight, Self.disclosureMinHeight)
             .accessibilityIdentifier("timetable-week-notice-disclosure")
             .accessibilityLabel(summary)
             .accessibilityValue(isExpanded ? String(localized: "展開済み", comment: "VoiceOver disclosure state.") : String(localized: "折りたたみ", comment: "VoiceOver disclosure state."))

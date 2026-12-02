@@ -7179,3 +7179,33 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 2026-12-02、基点 `8af76461`、Linux Swift 6.1.2。実際のアプリ準備と期限処理を接続した通知検査の初回は、抽出したテスト用の名称変更により `expirePrivateNotices` から `invalidatePrivateNotificationPlan` を参照できずコンパイルで停止した。配信の判定には未到達。
 - `expirePrivateNotices|invalidatePrivateNotificationPlan|通知のキャンセルと学内データ期限処理` で抽出元を照合した。従来の単独検査用の呼出しをテスト側で包み、実際の期限処理とその内部呼出しは元の名前で接続する。
 - 基点の再試行は `Probe.swift:1278` の `full=false delivered=true write=true reads=true` で停止した。準備の例外処理と学内通知の停止を通り、正時に既配信の通知を遅い置換の完了処理が消した。iOS通知サービスは未検証。
+
+### #246 iOS 27の通知許可ダイアログを観測できない（2026-12-02）
+
+- `8fea9834`（PRのマージソース `e673d4b6`）の [実行46861139154試行1の permission-ios27](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475598)、iPhone 16／iOS 27.0／SDK 27.2。`testNotificationPermissionPromptAndDenial` は時間割変更の実 `UISwitch` へ49.84msの接触を1回送り、15:02:11 UTCに `notification-auth-request` と `notification-auth-returned` を観測した。45秒内にSpringBoardの許可ダイアログを確認できず、15:03:01 UTCに `ApplicationChecks+CountdownWarnings.swift:235` で失敗。105.206秒。取得できたOS診断では4サービスが稼働し、許可要求のコールバックを確認できなかった。
+- 失敗時の実XCTest PNG（393×852、SHA-256 `77434592ed16ebe20192d08200dcc24ea0a75af33844e2480f736949a2d35c5f`）にもダイアログはなく、通知画面で両スイッチがOFFだった。拒否操作、復帰後の案内と成功時撮影は未到達。[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15620461562)
+- `testNotificationPermissionPromptAndDenial|notification-auth-returned|許可応答を確認できない` でU27・U31・N183-CI20と `8fea9834`／`cb79e3ee` の実要求・描画待ちを照合した。U27・N183-CI20と同じく同期呼出しの復帰後にダイアログとコールバックが観測されなかった。U31にはOSサービス到達の記録があるが、今回の局所ログでは該当イベントの記録を得られず、提示されなかった原因は未確定。`9db506b4` はiOS 26.5で観測した拒否コールバックの後の案内消失を扱う。iOS 27.0では実要求、一回の実接触、45秒、実拒否と復帰後の撮影を維持する。
+
+### #246 iPadのiPhone互換ウインドウと警告の枠が異なる原点で比較される（2026-12-02）
+
+- `8fea9834`（PRのマージソース `e673d4b6`）の [実行46861139154試行1の ipad-compatibility](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475714)、iPad（A16）／iPadOS 27.0／SDK 27.2。`testIPadRunsTheProductWarningInPhoneCompatibilityMode` はホーム警告の実枠 `(225, 230.5, 370, 70.5)` を取得した。AXのメインウインドウ、ナビゲーションバー、本文List、タブバーはいずれもx=205ptだが、比較した本文枠は `(0, 137.5, 410, 959.5)` だった。6回のスワイプで包含は成立せず、14:05:11 UTCに `ApplicationChecks+Navigation.swift:248` で失敗。85.375秒。成功時撮影と後続の週表示は未到達。
+- 失敗時の実XCTest PNG（712×1024、SHA-256 `f4ee29d011556ea0ca1ad4d0bda05d3af4acbefa144d28ea0b1057e62e9fff47`）ではiPadの背景に囲まれた互換ウインドウ内に警告の全文が収まっていた。[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15615408015)
+- `testIPadRunsTheProductWarningInPhoneCompatibilityMode|Element remains outside the visible content|scrollDrag|互換ウインドウ` でN47・N96と `8fea9834`／`cb79e3ee` の本文・タブ取得を照合した。N47・N96は縦方向のはみ出しや探索で、今回の警告は正しいウインドウでは全体が表示済みだった。アプリ枠が実バーを包含しない場合は、実バーを完全に含む一意のAXウインドウ枠を選ぶ。本文の画像条件と、既存の一度の実タブ操作に同じ選択を適用する。実iPadの表示幅、互換表示、警告の完全包含と3枚の撮影の条件を維持する。
+- Debian 13／Swift 6.1.2で、実座標を使った幾何回帰を含む13件、比較用XCTest 10件、UIマニフェスト57件、Swift構文、テストカタログが成功。対象落ち、複数候補、真のクリップの拒否も確認した。修正後のiPad Simulatorでの操作・撮影は未確認。
+
+### #243 認証失敗の撮影で起動マーカーが戻るボタンに重なる（2026-12-02）
+
+- `large-light` の撮影manifestに記録されたソース `e673d4b6fab4361ea5ed65b73430bb7dc5f68d48`、実行46861139154・試行1、iPhone 16 Pro Max／iOS 27.0（24A434）／SDK 27.2、ライト、標準文字サイズの最大 `extra-extra-extra-large`。`testAuthenticationFailureIsVisibleInSettingsAndSetup` のmanifestは `passed` で欠落0件。6枚のPNGを直接確認すると、リンク一覧・授業時刻・名称データ・配信データの認証失敗時と更新確認復旧時の5枚で、左上の「準備完了」が戻る矢印に重なっていた。初期設定の1枚には表示されなかった。6枚のSHA-256はmanifestと一致した。[撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15612268759)
+- Debian 13で新しい生成元の契約検査を実行すると、`9da52729` のマーカーの前景が透明でないため1件失敗した。`fixture-ready|準備完了|testAuthenticationFailureIsVisibleInSettingsAndSetup|large-light` で照合した。N159は起動中のAX照会、同じ実行の `small-dark` は設定行の操作前で停止した。今回は起動判定・操作・撮影が成立した後の画素の問題。PR #248の `b7413937` の生成元と同じく、`fixture-ready` のTextだけに `.foregroundStyle(.clear)` を指定し、AXからの照会と入力を通す設定を保つ。[PR #248](https://github.com/n624-dev/takupoke-ios/pull/248)
+
+### #246 ローカルの模擬iOS 26ランタイム準備が15秒で停止（2026-12-02）
+
+- Debian 13／Python 3.12のローカル配布契約検査（統合ソース `6164d371`、全407件、448.691秒）で、`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` が `prepare-ios26-runtime.py --hold-export` の復帰前に15秒で `TimeoutExpired`。エラー1、環境によるskip 2。模擬状態の検査で、Apple SDKと実Simulatorは使っていない。下位原因は未確定。
+- `partial-verifying-stuck|test_ios26_export_lives|TimeoutExpired` でL20261113-runtime-mock、`0bbb0249`／`4e2852f1`、#242の記録および現行の模擬テストと準備スクリプトを照合した。同じ条件は単独で成功した記録と15秒停止が再発した記録がある。基点 `cb79e3ee` から該当2ファイルに差分はない。ホストの並行Swiftビルドを終えてから、元の期限と期待値で当該テストのみを比較する。
+- 並行のSwift検査が終わったあと、Debian 13／Python 3.12.14で同じケースを単独で実行し、全模擬条件が129.925秒で成功した。初回の全体検査と単独結果は区別する。
+
+### #243 小型画面で週警告の折りたたみ行が高さ上限を超える（2026-12-02）
+
+- `8e1077def8d627cde0f8e3ac22ef32b9fcb8a2a9`、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク、標準文字サイズ `large`。`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は週画面と警告の折りたたみ行に到達し、初期の実枠を記録した。警告行は `(16, 412, 343, 52.5)`、本文領域は `(0, 126, 375, 458)`、週グリッドは `(16, 472.5, 343, 728.5)`。16:12:35 UTCに `ApplicationChecks+Timetable.swift:941` で高さ52.5ptが上限52ptを超え、43.188秒で終了。初期の授業枠、展開、詳細、復旧後の確認は未到達。原因の判断前に観測を記録した。[実行46895276881・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895276881/job/143509867886)
+- `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery|52\.5|TimetableView+WeekSection|No visible list label` で、折りたたみ導入前の `c80fa438` と限定46850975487の記録、導入時の `4dfbc3d6` および今回の実装を照合した。以前の停止は最大文字のドラッグ始点だった。今回は標準文字の初期行。元の750×1334のPNG（SHA-256 `6c16ca89b8b5e4f36b4572f0b1ec744ef88d5ecd17cd3e84ca3b846ba6b092dc`）では、警告が1行に収まり、区切り線の間隔は隣の表示モード行とほぼ同じ。標準のList行の最小高さが候補のため、警告ボタンの操作領域とその行の最小値に同じ44ptを指定する。最大文字では本文の高さに応じて伸びる。[AppleのList行の最小高さ](https://developer.apple.com/documentation/swiftui/environmentvalues/defaultminlistrowheight)
+- 初期PNGでは火曜1限の文字がタブバーに重なっている。警告行の高さを修正した候補で、スクロール前に授業の文字全体が見える条件は別に実測する。既存ケースは標準の44〜52pt、初期の授業文字の包含と最大文字での行の拡大を実枠で検査するため、そのまま使う。
