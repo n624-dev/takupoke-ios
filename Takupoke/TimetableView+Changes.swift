@@ -24,7 +24,7 @@ extension TimetableView {
         return Section {
             Picker("表示範囲", selection: Binding(
                 get: { changeRange }, set: { changeRangeValue = $0.rawValue })) {
-                ForEach(ChangeRange.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                ForEach(ChangeRange.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             NavigationLink {
@@ -33,7 +33,7 @@ extension TimetableView {
                     set: { changeClassesValue = $0 }))
             } label: {
                 LabeledContent("対象クラス", value: changeClassesValue.isEmpty
-                    ? (savedClasses.isEmpty ? "未選択" : TimetableDisplayText.classNames(savedClasses))
+                    ? (savedClasses.isEmpty ? String(localized: "未選択") : TimetableDisplayText.classNames(savedClasses))
                     : TimetableDisplayText.classNames(savedChangeClasses))
             }
             if !changeClassesValue.isEmpty && savedChangeClasses.contains(where: { !availableClasses.contains($0) }) {
@@ -77,7 +77,7 @@ extension TimetableView {
                                 }
                             } label: {
                                 changeRowLabel(change, classes: group.map(\.displayClassName),
-                                    summary: [change.cardKindLabel, change.after_subject].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    summary: [TimetableDisplayText.changeKind(change), change.after_subject].filter { !$0.isEmpty }.joined(separator: " · "))
                             }
                         }
                     }
@@ -88,7 +88,8 @@ extension TimetableView {
 
     private func changeRowLabel(_ change: ScheduleChange, classes: [String], summary: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(change.displayDate) · \(TimetableDisplayText.classNames(classes)) · \(change.period.isEmpty ? "時限未記載" : change.displayPeriod)")
+            let period = change.period.isEmpty ? String(localized: "時限未記載", comment: "Missing period in the timetable changes list.") : TimetableDisplayText.changePeriod(change)
+            Text(String(localized: "\(TimetableDisplayText.changeDate(change)) · \(TimetableDisplayText.classNames(classes)) · \(period)", comment: "Timetable change row metadata. Arguments are the date, class names, and period label."))
                 .font(.caption).foregroundStyle(.secondary)
             Text(TimetableDisplayText.kana(summary)).font(.subheadline)
             if change.retainedFrom != nil { Text("前回結果・対象クラス確認待ち").font(.caption).foregroundStyle(.secondary) }

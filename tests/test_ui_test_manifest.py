@@ -79,6 +79,32 @@ CALLS
             path.write_text(probe)
             subprocess.run([compiler, "-typecheck", str(path)], check=True, timeout=30)
 
+    def test_localized_pdf_recovery_title_compiles_with_the_real_document_kind(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required to type-check the recovery document kind")
+        source = (ROOT / "Takupoke/RecoveryModels.swift").read_text()
+        kind = block(source, "enum RecoveryDocumentKind:")
+        source = (ROOT / "Takupoke/PDFRecoveryView.swift").read_text()
+        title = block(source, "private var title: String")
+        probe = """
+import Foundation
+#if os(Linux)
+extension String {
+    init(localized key: String) { self = key }
+}
+#endif
+DOCUMENT_KIND
+struct RecoveryTitle {
+    let kind: RecoveryDocumentKind
+    TITLE
+}
+""".replace("DOCUMENT_KIND", kind).replace("TITLE", title)
+        with tempfile.TemporaryDirectory(prefix="recovery-title-kind-") as directory:
+            path = Path(directory) / "RecoveryTitle.swift"
+            path.write_text(probe)
+            subprocess.run([compiler, "-typecheck", str(path)], check=True, timeout=30)
+
     def test_countdown_progress_fixture_uses_matching_confirmed_source_evidence(self):
         fixture = (ROOT / "tests/ui/ApplicationFixture+Events.swift").read_text()
         progress = block(fixture, "static func seedProgress(")
@@ -94,9 +120,11 @@ CALLS
         self.assertIn('XCTAssertFalse(progress.exists)', test)
         self.assertIn('contains("・自動")', test)
         self.assertIn('card.label.contains(label)', test)
-        journey = block((ROOT / "tests/ui/ApplicationChecks+Events.swift").read_text(),
-                        "func testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent()")
-        menu = block(journey, "func add(_ mode:")
+        event_checks = (ROOT / "tests/ui/ApplicationChecks+Events.swift").read_text()
+        menu = block(event_checks, "func openCountdownAddOption(_ mode:")
+        self.assertIn('openCountdownAddOption(ui("自分で入力", "Enter Manually")', event_checks)
+        localized_checks = (ROOT / "tests/ui/ApplicationChecks+Localization.swift").read_text()
+        self.assertIn('openCountdownAddOption(ui("自分で入力", "Enter Manually")', localized_checks)
         self.assertEqual(menu.count("app.snapshot()"), 1)
         self.assertIn('$0.elementType == .button && $0.label == mode', menu)
         self.assertIn('choices.count > 1 { ambiguous = true; return true }', menu)
@@ -114,12 +142,13 @@ CALLS
         self.assertIn('$0.identifier == "change-analysis-status"', status)
         self.assertIn('statuses.count > 1 { ambiguous = true; return true }', status)
         self.assertIn('XCTAssertFalse(ambiguous,', status)
-        self.assertIn('status.label.hasSuffix("解析済み") || (status.value as? String) == "解析済み"', status)
+        self.assertIn('let analysed = ui("解析済み", "Analyzed")', status)
+        self.assertIn('status.label.hasSuffix(analysed) || (status.value as? String) == analysed', status)
         self.assertIn('timeout: 15), .completed', status)
         before, after = check.split("launchReady()", 1)
         for phase in (before[before.index('XCTAssertTrue(count.waitForExistence'):], after):
             self.assertIn('requireCompletedAnalysis()', phase)
-            self.assertIn('count.label.contains("103行")', phase)
+            self.assertIn('count.label.contains(ui("103行", "103 rows"))', phase)
             self.assertIn('除外した行：3〜4行目、200〜300行目', phase)
             self.assertIn('assertRetainedChangeRows(stage:', phase)
 
@@ -317,20 +346,22 @@ OBSERVE
         recovery = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
         anchors = recovery.split("let scrollAnchors =", 1)[1].split("let largeHeader =", 1)[0]
         self.assertIn('app.collectionViews.descendants(matching: .any)', anchors)
-        self.assertIn('["週の時間割", examScopeText, returnScopeText, overrideScopeText]', anchors)
+        self.assertIn('[ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText]', anchors)
         self.assertIn('+ warningRows.map(\\.0)', anchors)
         self.assertIn('NSPredicate(format: "identifier == %@", dayHeaderID)', anchors)
         self.assertIn('scrollLabels: scrollAnchors,', recovery)
         self.assertIn('allowPartiallyVisibleScrollLabels: true', recovery)
-        self.assertIn('bodyViewport(navigation: "時間割").intersection(grid.frame)', recovery)
+        self.assertIn('bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)', recovery)
         self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
 
     def test_pending_notice_scope_cannot_infer_a_sql_literal(self):
         source = (ROOT / "Takupoke/TimetableView+WeekSection.swift").read_text()
         review = block(source, "private func changeNotices(")
         pending = block(review, "if !pending.isEmpty")
-        self.assertIn("let scope: String = pending.map { day, targets -> String in", pending)
-        self.assertIn('}.joined(separator: "、")', pending)
+        self.assertIn("let scopes: [String] = pending.map { day, targets -> String in", pending)
+        self.assertIn('NSLocalizedString("%@（%@）"', pending)
+        self.assertIn("String.localizedStringWithFormat(format, JapaneseDateDisplay.monthDay(day), TimetableDisplayText.classNames(classes))", pending)
+        self.assertIn('let scope: String = scopes.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")', pending)
         self.assertIn("scope: scope, action: .changes", pending)
 
     def test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling(self):
@@ -776,7 +807,7 @@ enum SimulatorEventsYearFixture {
         app = (folder / "ApplicationChecks+Navigation.swift").read_text()
         manual = (folder / "ManualAssistanceChecks.swift").read_text()
         self.assertIn("guard pressNativeTabIcon(title, in: app, timeout: 45)", app)
-        self.assertIn('guard pressNativeTabIcon("設定", in: app, timeout: nativeStateTimeout)', manual)
+        self.assertIn('guard pressNativeTabIcon(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout)', manual)
         self.assertIn("return current.exists && current.isSelected", app)
         self.assertIn("current.count==1 && current[0].isSelected", manual)
         contact = (folder / common).read_text()
@@ -797,8 +828,8 @@ enum SimulatorEventsYearFixture {
         source = (ROOT / "tests/ui/ApplicationChecks+Changes.swift").read_text()
         helper, case = source.split("private func assertRetainedChangeRows(", 1)[1].split(
             "func testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch(", 1)
-        self.assertIn('let retainedIsVisible = visible(app.staticTexts["変更後、架空科目C"]).exists', helper)
-        self.assertIn('let excludedExists = app.staticTexts["変更後、架空除外科目B"].exists', helper)
+        self.assertIn('let retainedIsVisible = visible(app.staticTexts[ui("変更後、架空科目C", "After, 架空科目C")]).exists', helper)
+        self.assertIn('let excludedExists = app.staticTexts[ui("変更後、架空除外科目B", "After, 架空除外科目B")].exists', helper)
         self.assertIn(r'visible=\(retainedIsVisible) excluded=\(!excludedExists)', helper)
         self.assertIn('XCTAssertTrue(retainedIsVisible)', helper)
         self.assertIn('XCTAssertFalse(excludedExists)', helper)
@@ -821,9 +852,9 @@ enum SimulatorEventsYearFixture {
         self.assertIn("XCTWaiter.wait(for: [ready], timeout: 10)", helper)
         self.assertEqual(helper.count("NativeTestContacts.send("), 1)
         self.assertEqual(case.count("tapRowReviewApply(in: review)"), 3)
-        self.assertIn('let alert = app.alerts["個人修正を反映しますか？"]', case)
-        self.assertIn('alert.buttons["キャンセル"].tap()', case)
-        self.assertEqual(case.count('alert.buttons["反映する"].tap()'), 2)
+        self.assertIn('let alert = app.alerts[ui("個人修正を反映しますか？", "Apply Personal Edits?")]', case)
+        self.assertIn('alert.buttons[ui("キャンセル", "Cancel")].tap()', case)
+        self.assertEqual(case.count('alert.buttons[ui("反映する", "Apply")].tap()'), 2)
 
     def test_toolbar_tap_checks_one_current_native_button(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Navigation.swift").read_text()
@@ -991,6 +1022,35 @@ precondition(!absent)
             with self.assertRaises(AssertionError):
                 app_test_project.instrument_notification_switch(changed)
 
+    def test_notification_background_fixture_only_changes_the_worker_input(self):
+        source = (ROOT / "Takupoke/MaterialsModel.swift").read_text(encoding="utf-8")
+        generated = app_test_project.instrument_notification_background_workbook(source)
+        callback = "    func refreshInBackground() async -> Bool {"
+        self.assertEqual(source.split(callback)[0], generated.split(callback)[0])
+        capture = "        let fixtureRevision = FixtureNotificationAcceptance.workbookRevision\n"
+        input = ("                    if let fixtureRevision {\n"
+                 "                        try FixtureNotificationAcceptance.adoptWorkbook(worker.library, revision: fixtureRevision)\n"
+                 "                    }\n")
+        self.assertEqual(generated.count(capture), 1)
+        self.assertEqual(generated.count(input), 1)
+        self.assertEqual(generated.replace(capture, "").replace(input, ""), source)
+        background = generated.split(callback)[1].split("    func perform(")[0]
+        self.assertLess(background.index(capture), background.index("try worker.open()"))
+        self.assertLess(background.index(input), background.index("try Self.refreshSelectedFiles"))
+
+    def test_pending_countdown_evidence_shows_the_real_event_card_with_diagnostics_hidden(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+NotificationAcceptance.swift").read_text(encoding="utf-8")
+        route = block(source, "func testNativeSettingsLanguageChangeDeliversExistingCountdownOnce()")
+        capture = route.index('captureWarningEvidence("localized-countdown-pending-english", anchor: visible(pendingCard, navigation: "Countdown"))')
+        proof = route.index('assertNoticeObservation(observation, equals: "pending=1;delivered=0;id=true;planned=true;metadata=true;on-time=false")')
+        hidden = route.index('app.staticTexts[observation].waitForNonExistence(timeout: 10)')
+        self.assertLess(proof, hidden)
+        for fragment in ('app.buttons["countdown-all"]', 'screen("Countdown")', 'app.buttons.matching(identifier: "countdown-list-card")',
+                         'title, "1 notification scheduled"'):
+            self.assertLess(hidden, route.index(fragment))
+            self.assertLess(route.index(fragment), capture)
+        self.assertLess(capture, route.index('observeNativeNotification(title: title, body: body, in: system'))
+
     def test_notification_readiness_probe_observes_os_without_granting_or_saving(self):
         launch = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
         self.assertIn('"testNotificationControlsAndAppearance": ["--theme-probe", "--notification-permission-probe", "--fixture-input-trace"]', launch)
@@ -1041,6 +1101,7 @@ precondition(!absent)
         self.assertNotIn("TKPK_NOTIFICATION_SETTINGS_READ", workflow)
         checks = (ROOT / "tests/ui/ApplicationChecks+Notifications.swift").read_text(encoding="utf-8")
         self.assertIn('"notRequested"', checks)
+
         self.assertIn('changes=false;saved=false;specials=false;savedSpecials=false;', checks)
         activate_switch = 'tapNativeSwitch(toggle, thumbDragDuration: thumbDragDuration)'
         self.assertEqual(len(re.findall(r"\btapNativeSwitch\s*\(\s*toggle\b", checks)), 1)
@@ -1101,7 +1162,8 @@ precondition(!absent)
         self.assertIn('selectRows("change-select-row-', rows)
         expected_controls = ["excluded", "derive", "blankRowExcluded"]
         self.assertCountEqual(re.findall(
-            r"tapNativeSwitch\(\s*(\w+)\s*,[^)]*?thumbDragDuration:\s*0\.33\s*\)", rows), expected_controls)
+            r'tapNativeSwitch\(\s*(\w+)\s*,\s*navigation:\s*ui\("[^"]+", "[^"]+"\),'
+            r'\s*thumbDragDuration:\s*0\.33\s*\)', rows), expected_controls)
         self.assertEqual(rows.count("tapNativeSwitch("), len(expected_controls))
         self.assertNotIn(".press(forDuration: 0.1)", switch)
         self.assertNotIn(".doubleTap(", switch)
@@ -1526,11 +1588,19 @@ METHOD
         case = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text(encoding="utf-8")
         recovery = case.split("func testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals()", 1)[1].split("func testSettingsAccountDataAndFileDetails()", 1)[0]
         self.assertIn('notice.waitForExistence(timeout: 45)', recovery)
-        self.assertLess(recovery.index('notice.buttons["閉じる"].tap()'), recovery.index('notice.waitForNonExistence(timeout: 10)'))
-        self.assertLess(recovery.index('notice.waitForNonExistence(timeout: 10)'), recovery.index('app.staticTexts["fixture-ready"]'))
+        self.assertLess(recovery.index('notice.buttons[ui("閉じる", "Close")].tap()'),
+                        recovery.index('notice.waitForNonExistence(timeout: 10)'))
+        self.assertLess(recovery.index('notice.waitForNonExistence(timeout: 10)'), recovery.index('confirmNativeLocale(in: app)'))
+        identity = (ROOT / "tests/Support/SimulatorIdentityTestCase.swift").read_text(encoding="utf-8")
+        locale = block(identity, "func confirmNativeLocale(in app:")
+        self.assertIn('app.staticTexts["fixture-ready"]', locale)
+        self.assertIn('XCTAssertTrue(ready.waitForExistence(timeout: 45)', locale)
+        self.assertIn('XCTAssertEqual(values[0], NativeUILanguage.appLanguage)', locale)
+        self.assertIn('XCTAssertEqual(values[2], region)', locale)
+        self.assertIn('XCTAssertEqual(values[3], NativeUILanguage.language)', locale)
         self.assertIn('marker=1;old=0;prefs=1;public=1;original=1;archive=1', recovery)
         self.assertLess(recovery.index('let fingerprints'), recovery.index('app.terminate()'))
-        self.assertIn('XCTAssertFalse(app.alerts["保存期間の復旧"].exists)', recovery)
+        self.assertIn('XCTAssertFalse(app.alerts[ui("保存期間の復旧", "Restore Saved Period")].exists)', recovery)
 
     def test_owned_launch_trace_filters_other_content_and_refuses_symlinks_and_large_files(self):
         runner = (ROOT / "tools/test-app-ui.sh").read_text(encoding="utf-8")
@@ -1707,7 +1777,7 @@ METHOD
                          "Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
                          "Warning evidence / large-light",
                          "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
-                         "Warning evidence / permission-ios27"})
+                         "Warning evidence / permission-ios27", "Localization checks"})
         self.assertIn(manifest.SYSTEM_SIZE_TEST, manifest.SHARDS["B"])
 
     def test_missing_obsolete_or_duplicate_source_tests_fail(self):
@@ -1769,13 +1839,17 @@ METHOD
         self.assertEqual({name.strip() for name in dependency.group(1).split(",")},
                          {"checks", "native-parsing", "simulator-27-a", "simulator-27-b",
                           "simulator-26-a", "simulator-26-b", "manual-27", "manual-26", "simulator-warning",
-                          "warning-evidence-boundaries"})
+                          "warning-evidence-boundaries", "localization-ready"})
         self.assertIn("actions: read", release)
         self.assertLess(release.index("tools/release_gate.py"), release.index("tools/publish.py"))
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                workflow, re.MULTILINE | re.DOTALL))
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", workflow.split("jobs:\n", 1)[0])
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", jobs["checks"])
+        self.assertIn("uses: ./.github/workflows/ios-localization.yml", jobs["native-localization"])
+        self.assertIn("name: Localization checks", jobs["localization-ready"])
+        self.assertIn("needs: native-localization", jobs["localization-ready"])
+        self.assertNotIn("continue-on-error", jobs["localization-ready"])
         self.assertIn("Xcode_26.6.app", jobs["native-parsing"])
         for job in ("build-check", "release"):
             self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", jobs[job])
@@ -1834,7 +1908,7 @@ METHOD
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
         self.assertEqual(len(expanded), 10)
         self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 16)
-        self.assertEqual(len(release_gate.REQUIRED), 24)  # Includes two W shards and six focused environment checks.
+        self.assertEqual(len(release_gate.REQUIRED), 25)  # Includes both W shards, six environment checks, and localization.
         self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
         self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)

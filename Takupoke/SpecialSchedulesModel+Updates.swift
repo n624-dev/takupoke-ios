@@ -8,7 +8,7 @@ extension SpecialSchedulesModel {
         pendingManualChecks.formUnion(selected.filter { blocked.contains($0.rawValue) })
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
         guard !requested.isEmpty else { return }
-        perform(success: "選択済みファイルの更新を確認しました。") { store, control, _ in
+        perform(success: NSLocalizedString("選択済みファイルの更新を確認しました。", comment: "Status or recovery instruction for timetable file analysis.")) { store, control, _ in
             try Self.refreshSelectedFiles(store, requested: requested, control: control, reason: .manual)
         }
     }
@@ -18,7 +18,7 @@ extension SpecialSchedulesModel {
         if busy || FilePipeline.shared.isRecovering(kind.rawValue) || fileMonitor.isRegistering(kind.rawValue) {
             pendingManualRefresh.insert(kind); return
         }
-        perform(success: "\(kind.title)を再取得して解析しました。") { store, control, _ in
+        perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を再取得して解析しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title)) { store, control, _ in
             try Self.refreshSelectedFiles(store, requested: [kind.rawValue], control: control, force: true)
         }
     }

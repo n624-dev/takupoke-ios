@@ -9,7 +9,7 @@ extension MaterialsModel {
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
         guard !requested.isEmpty else { return }
         let year = automaticChangeSchoolYear
-        perform(success: "選択済みファイルの更新を確認しました。", preserveChangePreview: true) { worker, control in
+        perform(success: NSLocalizedString("選択済みファイルの更新を確認しました。", comment: "Status or recovery instruction for timetable file analysis."), preserveChangePreview: true) { worker, control in
             try Self.refreshSelectedFiles(worker, requested: requested, year: year, control: control, reason: .manual)
         }
     }
@@ -31,7 +31,7 @@ extension MaterialsModel {
         let requested = fileRefreshQueue.take(ready: ready, busy: busy, blocked: Set(FilePipeline.shared.activeSources.map(\.rawValue)).union(fileMonitor.blockedSources))
         guard !requested.isEmpty else { return }
         let year = automaticChangeSchoolYear
-        perform(success: "保存済みファイルの変更を確認しました。", preserveChangePreview: true) { worker, control in
+        perform(success: NSLocalizedString("保存済みファイルの変更を確認しました。", comment: "Status or recovery instruction for timetable file analysis."), preserveChangePreview: true) { worker, control in
             try Self.refreshSelectedFiles(worker, requested: requested, year: year, control: control)
         }
     }

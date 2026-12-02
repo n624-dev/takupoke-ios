@@ -218,8 +218,8 @@ enum FictionalServerError: Error { case unexpected }
             "func setEnabled(", "func applyPreference(", "func confirmAuthorization()",
             "func disableNotifications(", "func finishDeferredNotificationRemovals(",
             "func clearDisabledNotifications(", "func removeUpdateNotifications(", "func drainPending()"))
-        declarations = "\n".join(line for line in source.splitlines()
-            if "static let updateIdentifiers" in line or "static let notificationStopPending" in line)
+        declarations = next(line for line in source.splitlines() if "static let updateIdentifiers" in line)
+        declarations += "\n" + block(source, "enum Status: Equatable {")
         program = r'''import Foundation
 @MainActor final class UserDefaults {
     static let standard = UserDefaults()
@@ -248,7 +248,8 @@ struct Snapshot { var pending = ["changes":1,"exam":2,"examReturn":3]; var heldC
 DECLARATIONS
     let center = Center()
     var changesEnabled = true, specialsEnabled = true, requestingPermission = false
-    var message: String?, permissionMessage: String?
+    var status: Status?, permissionMessage: String?
+    var message: String? { status?.message }
     private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     var baseline: Snapshot? = Snapshot(), pending: String?
@@ -420,10 +421,12 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
     var notificationCards: [CountdownNoticeTarget:CountdownCard]?
     var notificationStatuses = [CountdownNoticeTarget:String]()
     private var request: NoticePlan?, applyingPlan: NoticePlan?
+    private var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var revision = UUID()
     var queuedIdentifiers: Set<String> { Set(request?.desired.map(\.identifier) ?? []) }
     var loadingScope: String? { request?.loadingClassScope }
     var acceptsLegacy: Bool? { request?.acceptsLegacyClassNotice }
+    var interruptedIdentifiers: Set<String> { Set(interruptedPlan?.plan.desired.map(\.identifier) ?? []) }
     init(_ initial: CountdownLibrary) { library = initial }
     func queue(_ pending: [CountdownNotice], applying: [CountdownNotice]) {
         request = .init(revision: revision, desired: pending, cards: notificationCards ?? [:],
@@ -432,6 +435,11 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
                              loadingClassScope: nil, activeReminderKeys: [], acceptsLegacyClassNotice: false)
     }
     func clearQueuedPlan() { request = nil }
+    func suspendPlanForTest() {
+        revision = UUID()
+        interruptedPlan = request.map { ($0, revision) }
+        request = nil
+    }
 METHODS
 }
 @main struct Probe {
@@ -495,6 +503,12 @@ METHODS
             precondition(interrupted.save(stopped) && interrupted.center.pending == [secondKey])
             precondition(interrupted.queuedIdentifiers == (invalidated ? [] : [secondKey]))
         }
+        let suspended = Harness(.init(registrations:[first,second]))
+        suspended.queue([.init(identifier:firstKey,targetID:first.id), .init(identifier:secondKey,targetID:second.id)], applying:[])
+        suspended.suspendPlanForTest()
+        suspended.center.pending = [firstKey,secondKey]
+        precondition(suspended.save(stopped) && suspended.center.pending == [secondKey])
+        precondition(suspended.queuedIdentifiers.isEmpty && suspended.interruptedIdentifiers == [secondKey])
     }
 }
 '''.replace("IDENTIFIER", block(planning, "static func identifier(for target:")) \
@@ -509,6 +523,11 @@ METHODS
             self.skipTest("Swift required to execute the production reservation loop")
         source = (ROOT / "Takupoke/CountdownModel.swift").read_text(encoding="utf-8")
         notice_plan = (ROOT / "Takupoke/Countdown.swift").read_text(encoding="utf-8")
+        application = (ROOT / "Takupoke/ApplicationData.swift").read_text(encoding="utf-8")
+        prepare = block(application, "    func prepare(")
+        original_root = ('try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,\n'
+                         '                                                  appropriateFor: nil, create: true)')
+        self.assertEqual(prepare.count(original_root), 1)
         notifications = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text()
         owners = "\n@MainActor\n".join(block(notifications, f"final class {name} {{") for name in (
             "NotificationWriteOwner", "NotificationWork", "NotificationRemovalOwner"))
@@ -526,49 +545,78 @@ struct CountdownNoticeTarget: Hashable { let id: UUID; let key: String }
 struct FixtureCard {
     enum Availability { case loading, available; var allowsNotification: Bool { self == .available } }
     struct Reminder { let key: String; func fireDate(start: Date) -> Date? { start } }
-    struct Preferences { let notifications = true; let reminders = [Reminder]() }
-    struct Dates { let start = Date() }
+    struct Preferences { let notifications = true; let reminders: [Reminder] }
+    struct Dates { let start: Date }
     let title = "架空通知"
-    let preferences = Preferences()
+    let classScope: String?
+    var isPrivate: Bool { classScope != nil }
+    let preferences: Preferences
     let availability = Availability.available
-    let dates: Dates? = Dates()
+    let dates: Dates?
     let publicSourceFreshUntil: Date? = nil
+    init(_ notice: CountdownNotice) {
+        classScope = notice.classScope
+        preferences = Preferences(reminders: [Reminder(key: String(notice.identifier.split(separator: ".").last!))])
+        dates = Dates(start: notice.fireAt)
+    }
 }
 struct CountdownNotice {
     static let prefix = "takupoke.countdown."
-    static let privatePrefix = "fictional.private."
+    static let privatePrefix = prefix + "private."
     let identifier: String
     let title = "架空通知"
     let fireAt: Date
-    let targetID = UUID()
-    let targetKey = "fictional"
+    let targetID: UUID
+    let targetKey: String
     var target: CountdownNoticeTarget { .init(id:targetID,key:targetKey) }
-    let classScope: String? = nil
+    let classScope: String?
     let publicSourceFreshUntil: Date?
-    init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil) {
+    init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil, classScope: String? = nil,
+         targetID: UUID = UUID(), fireAt: Date? = nil, targetKey: String = "fictional") {
         identifier = id
-        fireAt = Date().addingTimeInterval(interval)
+        let minute = ((Date().timeIntervalSince1970 + interval) / 60).rounded(.down)
+        self.fireAt = fireAt ?? Date(timeIntervalSince1970: minute * 60)
         publicSourceFreshUntil = freshUntil
+        self.classScope = classScope
+        self.targetID = targetID
+        self.targetKey = targetKey
     }
     static func holdsWhileLoading(identifier:String, storedScope:String?, currentScope:String,
                                   activeReminderKeys:Set<String>, acceptsLegacy:Bool) -> Bool { false }
 CAN_RESERVE
 DISPLACED
 }
-struct UNCalendarNotificationTrigger {
+class UNNotificationTrigger {}
+final class UNCalendarNotificationTrigger: UNNotificationTrigger {
     let dateMatching: DateComponents
     let repeats: Bool
+    init(dateMatching: DateComponents, repeats: Bool) { self.dateMatching = dateMatching; self.repeats = repeats }
+    func nextTriggerDate() -> Date? { dateMatching.date }
 }
 struct Sound { static let `default` = Sound() }
-final class UNMutableNotificationContent {
+class UNNotificationContent {
     var title = "", body = ""
     var sound: Sound?
     var userInfo = [String:Any]()
+    func mutableCopy() -> Any {
+        let result = UNMutableNotificationContent()
+        result.title = title
+        result.body = body
+        result.sound = sound
+        result.userInfo = userInfo
+        return result
+    }
 }
+final class UNMutableNotificationContent: UNNotificationContent {}
+#if os(Linux)
+extension NSString {
+    static func localizedUserNotificationString(forKey key: String, arguments: [Any]?) -> String { "deferred:" + key }
+}
+#endif
 struct UNNotificationRequest {
     let identifier: String
-    let content: UNMutableNotificationContent
-    let trigger: UNCalendarNotificationTrigger
+    let content: UNNotificationContent
+    let trigger: UNNotificationTrigger?
 }
 struct Delivered { let request: UNNotificationRequest }
 struct Settings {
@@ -586,6 +634,9 @@ struct Settings {
     var withheldRead: Int?
     var pausesAdd = false
     var unfinishedAdd: CheckedContinuation<Void, Never>?
+    var waitingRequest: UNNotificationRequest?
+    var failsAfterPause = false
+    var deliveredWhileWaiting = false
     var reads = 0
     var measuredLimit: Int?
     func pendingNotificationRequests() async -> [UNNotificationRequest]? {
@@ -604,12 +655,25 @@ struct Settings {
     func add(_ request: UNNotificationRequest) async throws {
         let id = request.identifier
         called.append(id)
-        precondition(!request.trigger.repeats && request.trigger.dateMatching.timeZone?.identifier == "Asia/Tokyo")
+        let trigger = request.trigger as! UNCalendarNotificationTrigger
+        precondition(!trigger.repeats && trigger.dateMatching.timeZone?.identifier == "Asia/Tokyo")
         if id == "late" { rejectedButAppearsLater = request; throw CocoaError(.fileReadUnknown) }
         if failOnce.remove(id) != nil || failPermanently.contains(id) { throw CocoaError(.fileReadUnknown) }
-        if pausesAdd { await withCheckedContinuation { unfinishedAdd = $0 } }
+        if pausesAdd {
+            waitingRequest = request
+            await withCheckedContinuation { unfinishedAdd = $0 }
+            waitingRequest = nil
+            if failsAfterPause { throw CocoaError(.fileReadUnknown) }
+            if deliveredWhileWaiting { return }
+        }
         if let measuredLimit, requests[id] == nil, requests.count >= measuredLimit { return }
         requests[id] = request
+    }
+    func deliverWaitingRequest(useOriginal: Bool = false) {
+        let replacement = waitingRequest!
+        let original = requests.removeValue(forKey: replacement.identifier)!
+        delivered.append(.init(request: useOriginal ? original : replacement))
+        deliveredWhileWaiting = true
     }
 }
 @MainActor enum ScheduleNotifications {
@@ -630,13 +694,20 @@ struct Settings {
     }
     var revision = UUID()
     var request: NoticePlan?
+    var applyingPlan: NoticePlan?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
+    var worker: NotificationWork?
     var disabledTargets = Set<UUID>()
     var waits = [Duration]()
     var notificationStatuses = [CountdownNoticeTarget:String]()
+    var cards = [FixtureCard]()
+    var notificationCards: [CountdownNoticeTarget:FixtureCard]?
+EXPIRY_STATE
     let center = Center()
     let notificationWriter: NotificationWriteOwner
     let retentionRemovals = NotificationRemovalOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
     init(writer: NotificationWriteOwner? = nil) { notificationWriter = writer ?? NotificationWriteOwner() }
     func notificationEnabled(for id: UUID) -> Bool { !disabledTargets.contains(id) }
     func apply(_ desired: [CountdownNotice], allowed: Bool = true) async -> [String]? {
@@ -648,15 +719,101 @@ struct Settings {
             })?.map(\.identifier).sorted()
     }
     func reconcile(_ notice: CountdownNotice) async {
-        await reconcile(.init(revision:revision,desired:[notice],cards:[notice.target:FixtureCard()]))
+        await reconcile(.init(revision:revision,desired:[notice],cards:[notice.target:FixtureCard(notice)]))
     }
+    func startMigration(_ existing: UNNotificationRequest, notice: CountdownNotice,
+                        now: @escaping () -> Date) -> NotificationWork {
+        let plan = NoticePlan(revision:revision,desired:[notice],cards:[notice.target:FixtureCard(notice)])
+        applyingPlan = plan
+        let work = NotificationWork { await self.localizePending(existing, classScope: notice.classScope, for: plan, now: now) }
+        worker = work
+        return work
+    }
+    func startFreshReservation(_ notice: CountdownNotice) -> NotificationWork {
+        let plan = NoticePlan(revision:revision,desired:[notice],cards:[notice.target:FixtureCard(notice)])
+        applyingPlan = plan
+        let work = NotificationWork { _ = await self.reserve(notice, for:plan) }
+        worker = work
+        return work
+    }
+    func interrupt() { cancelNotificationReconciliation(revision) }
+    func invalidateForTest() { invalidatePrivateNotificationPlan(removeDelivered: true) }
 RECONCILE
 REPORT
 RESERVE
 RESERVE_ONE
 MATCH
+LOCALIZE_PENDING
+FINISH_RESERVATION_WRITE
+KEEPS_DELIVERED
+CANCEL_RECONCILIATION
+PLAN_BEFORE_INTERRUPTION
+HOLDS_PENDING_WHILE_LOADING
 UNDO_RESERVATION
 RETENTION_INVALIDATE
+EXPIRE_PRIVATE_NOTICES
+}
+COUNTDOWN_NOTIFICATION_TEXT
+@MainActor enum UIApplication {
+    static let shared = UIApplicationState()
+    struct UIApplicationState { let isProtectedDataAvailable = true }
+}
+struct SchoolDataPeriod: Equatable {
+    static let currentPeriod = Self(half: 2)
+    static func current() -> Self { currentPeriod }
+    let half: Int
+}
+@MainActor struct SchoolDataRetention {
+    let root: URL
+    enum Failure: Error, Equatable { case invalidMarker, notificationCleanup(recoveringInvalidMarker: Bool) }
+    static let privatePaths = [String]()
+    static var temporaryFailure = false
+    static var replaced = false
+    func installedPeriod() throws -> SchoolDataPeriod? {
+        .init(half: Self.temporaryFailure ? 2 : 1)
+    }
+    func finalizeUnverifiedArchive() throws {
+        if Self.temporaryFailure { throw CocoaError(.fileReadNoPermission) }
+    }
+    func saveProofForInstalledPeriod(_ period: SchoolDataPeriod) throws {}
+    func restoreInvalidPeriod(_ period: SchoolDataPeriod) throws -> Bool { false }
+    func replace(with period: SchoolDataPeriod) throws { Self.replaced = true }
+    func finishRecovery() throws {}
+}
+@MainActor final class FileRefreshDiagnostics {
+    static let shared = FileRefreshDiagnostics()
+    func clear() {}
+}
+@MainActor final class RetentionDependency {
+    func suspend() {}
+    func resume() {}
+    func allow() {}
+    func cancel() {}
+    func resumeAfterRetention() {}
+    func closeForRetention() async {}
+    func stopForRetention() async {}
+    func resetForRetention() {}
+}
+@MainActor final class RetentionUpdateNotifications {
+    var calls = [String]()
+    func suspendForUnavailableData() async -> Bool { calls.append("suspend"); return true }
+    func resetForRetention() async -> Bool { calls.append("reset"); return true }
+}
+@MainActor final class RetentionApplication {
+    let testRoot = FileManager.default.temporaryDirectory
+    let countdown: Harness
+    init(countdown: Harness) { self.countdown = countdown }
+    let notifications = RetentionUpdateNotifications()
+    let projections = RetentionDependency(), textMeasurements = RetentionDependency(), homeClock = RetentionDependency()
+    let recovery = RetentionDependency(), account = RetentionDependency(), materials = RetentionDependency()
+    let specialSchedules = RetentionDependency(), mappings = RetentionDependency(), links = RetentionDependency(), times = RetentionDependency()
+    var ready = true, preparing = false, retentionFailure = false, retentionNotice = false
+    var retentionFailureReason: SchoolDataRetention.Failure?
+    var loadedPeriod: SchoolDataPeriod?
+    var recoveredRetention: String?
+    func setFileMonitoring(_ enabled: Bool) { precondition(!enabled) }
+APPLICATION_PREPARE
+APPLICATION_STOP_PRIVATE_WORK
 }
 @main struct Probe {
     @MainActor static func waitForRead(_ center: Center) async {
@@ -796,7 +953,7 @@ RETENTION_INVALIDATE
             ("fictional.public", true, false, false, false),
             ("fictional.public", false, true, false, false),
             ("fictional.public", false, false, true, false),
-            ("fictional.private.1", false, false, false, false)
+            (CountdownNotice.privatePrefix + "1", false, false, false, false)
         ] {
             let expiring = Harness()
             expiring.center.pausesAdd = true
@@ -826,7 +983,7 @@ RETENTION_INVALIDATE
             let obsolete = CountdownNotice.prefix + "fictional.delivered"
             history.center.delivered = [obsolete, "fictional.external"].map { id in
                 Delivered(request:.init(identifier:id,content:UNMutableNotificationContent(),
-                    trigger:.init(dateMatching:.init(),repeats:false)))
+                    trigger:UNCalendarNotificationTrigger(dateMatching:.init(),repeats:false)))
             }
             await history.reconcile(notice)
             let expectedReservations = canReadPending ? [notice.identifier] : []
@@ -838,16 +995,335 @@ RETENTION_INVALIDATE
             precondition(history.center.deliveredRemovals == expectedHistoryRemoval)
             precondition(history.center.delivered.contains { $0.request.identifier == "fictional.external" })
         }
+
+        for (selectedClass, schoolEvent) in [(false,false), (false,true), (true,false)] {
+            let migration = Harness()
+            let owner = UUID()
+            let id = (selectedClass ? CountdownNotice.privatePrefix : CountdownNotice.prefix + "personal.") + owner.uuidString + ".0-10-0"
+            let reminder = CountdownNotice(id, classScope: selectedClass ? "fictional-scope" : nil, targetID: owner,
+                targetKey: schoolEvent ? "2032:fictional-school-event" : owner.uuidString)
+            let content = UNMutableNotificationContent()
+            content.title = selectedClass ? "選択クラスの次の試験日" : reminder.title
+            content.body = "カウントダウンを確認してください。"
+            content.sound = .default
+            content.userInfo = ["countdownID": reminder.targetID.uuidString, "targetKey": reminder.targetKey,
+                "fireAt": reminder.fireAt.timeIntervalSince1970, "fictionalExtra": "unchanged"]
+            if let scope = reminder.classScope { content.userInfo["classScope"] = scope }
+            let fields: Set<Calendar.Component> = [.calendar,.timeZone,.year,.month,.day,.hour,.minute]
+            let trigger = UNCalendarNotificationTrigger(dateMatching: SchoolDate.japanCalendar.dateComponents(fields, from:reminder.fireAt), repeats:false)
+            precondition(trigger.nextTriggerDate() == reminder.fireAt)
+            migration.center.requests[id] = UNNotificationRequest(identifier:id,content:content,trigger:trigger)
+            migration.center.failPermanently.insert(id)
+            await migration.reconcile(reminder)
+            precondition(migration.center.requests[id]?.content === content && migration.center.called == [id])
+            precondition(migration.notificationStatuses[reminder.target] == "1件予約済み")
+            migration.center.failPermanently.remove(id)
+            await migration.reconcile(reminder)
+            await migration.reconcile(reminder)
+            let localized = migration.center.requests[id]!
+            let expectedTitle = selectedClass ? NSString.localizedUserNotificationString(forKey:"選択クラスの次の試験日",arguments:nil) : reminder.title
+            precondition(localized.content.title == expectedTitle)
+            precondition(localized.content.body == NSString.localizedUserNotificationString(forKey:"カウントダウンを確認してください。",arguments:nil))
+            precondition(localized.content.sound != nil && localized.trigger === trigger && localized.identifier == id)
+            for (key, value) in content.userInfo {
+                precondition(localized.content.userInfo[key] as? NSObject == value as? NSObject)
+            }
+            precondition(localized.content.userInfo.count == content.userInfo.count + 1)
+            precondition(migration.center.called == [id,id] && migration.center.requests.count == 1)
+            precondition(migration.center.removals.isEmpty && migration.center.deliveredRemovals.isEmpty)
+
+            // The owner stays enabled when a new reminder time, class scope,
+            // or canceled reconciliation invalidates an in-flight replacement.
+            for change in ["same", "time", "scope", "cancel", "disable", "retention"] {
+                let late = Harness()
+                late.center.requests[id] = UNNotificationRequest(identifier:id,content:content,trigger:trigger)
+                late.center.pausesAdd = true
+                let replacement = Task { await late.reconcile(reminder) }
+                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                while late.center.unfinishedAdd == nil {
+                    precondition(ContinuousClock.now < deadline)
+                    await Task.yield()
+                }
+                if change == "cancel" {
+                    replacement.cancel()
+                } else if change == "disable" {
+                    late.disabledTargets.insert(reminder.targetID)
+                    late.center.removePendingNotificationRequests(withIdentifiers:[id])
+                } else if change == "retention" {
+                    late.invalidateForTest()
+                } else {
+                    late.revision = UUID()
+                    let updated = change == "same" ? reminder : CountdownNotice(id,
+                        classScope: change == "scope" ? "fictional-reassigned-scope" : reminder.classScope,
+                        targetID: reminder.targetID, fireAt: reminder.fireAt.addingTimeInterval(change == "time" ? 3600 : 0),
+                        targetKey: reminder.targetKey)
+                    late.request = .init(revision: late.revision, desired: [updated])
+                }
+                late.center.unfinishedAdd?.resume()
+                await replacement.value
+                let keepsReservation = ["same", "cancel"].contains(change) || (change == "retention" && !selectedClass)
+                precondition((late.center.requests[id] != nil) == keepsReservation && late.center.called == [id])
+                precondition(late.center.removals == (keepsReservation ? [] : change == "disable" ? [id,id] : [id]))
+                precondition(late.center.deliveredRemovals == (keepsReservation || change == "cancel" ? [] : [id]))
+            }
+
+            let existing = UNNotificationRequest(identifier:id, content:content, trigger:trigger)
+            for change in ["same", "time", "scope", "removed-target", "cancel", "cancel-new-time", "disable", "retention"] {
+                let late = Harness()
+                late.center.requests[id] = existing
+                late.center.pausesAdd = true
+                var clock = reminder.fireAt.addingTimeInterval(-1)
+                let replacement = late.startMigration(existing, notice:reminder, now:{ clock })
+                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                while late.center.unfinishedAdd == nil {
+                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                }
+                clock = reminder.fireAt
+                late.center.deliverWaitingRequest()
+                let newReminder = CountdownNotice(id,
+                    classScope: change == "scope" ? "fictional-reassigned-scope" : reminder.classScope,
+                    targetID: reminder.targetID,
+                    fireAt: reminder.fireAt.addingTimeInterval(["time", "cancel-new-time"].contains(change) ? 3600 : 0),
+                    targetKey: reminder.targetKey)
+                if change == "disable" {
+                    late.disabledTargets.insert(reminder.targetID)
+                } else if change == "retention" {
+                    late.invalidateForTest()
+                } else if change != "cancel" {
+                    late.revision = UUID()
+                    let cards = change == "removed-target" ? [:] : [newReminder.target:FixtureCard(newReminder)]
+                    let pending = newReminder.canReserve(at: clock) ? [newReminder] : []
+                    late.request = .init(revision:late.revision,desired:pending,cards:cards)
+                }
+                if change.hasPrefix("cancel") {
+                    let previousRevision = late.revision
+                    late.interrupt()
+                    precondition(late.revision != previousRevision && late.request == nil && replacement.task.isCancelled)
+                }
+                late.center.unfinishedAdd?.resume()
+                await replacement.value
+                let legitimate = ["same", "cancel"].contains(change) || (change == "retention" && !selectedClass)
+                precondition(late.center.requests.isEmpty && late.center.called == [id])
+                precondition(late.center.delivered.map(\.request.identifier) == (legitimate ? [id] : []), change)
+                precondition(late.center.deliveredRemovals == (legitimate ? [] : [id]))
+                precondition(late.center.removals == [id])
+            }
+
+            for (fails, changesTime) in [(false,false), (true,false), (true,true)] {
+                let interrupted = Harness()
+                interrupted.center.requests[id] = existing
+                interrupted.center.pausesAdd = true
+                interrupted.center.failsAfterPause = fails
+                let replacement = interrupted.startMigration(existing, notice:reminder, now:{ reminder.fireAt.addingTimeInterval(-1) })
+                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                while interrupted.center.unfinishedAdd == nil {
+                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                }
+                if changesTime {
+                    let later = CountdownNotice(id, classScope: reminder.classScope, targetID: reminder.targetID,
+                        fireAt: reminder.fireAt.addingTimeInterval(3600), targetKey: reminder.targetKey)
+                    interrupted.revision = UUID()
+                    interrupted.request = .init(revision:interrupted.revision,desired:[later],cards:[later.target:FixtureCard(later)])
+                }
+                let previousRevision = interrupted.revision
+                interrupted.interrupt()
+                precondition(interrupted.revision != previousRevision && interrupted.request == nil && replacement.task.isCancelled)
+                interrupted.interrupt()
+                interrupted.center.unfinishedAdd?.resume()
+                await replacement.value
+                if let outstanding = interrupted.center.requests[id] {
+                    precondition(outstanding.identifier == id && outstanding.trigger === trigger && !changesTime)
+                    precondition((outstanding.content === content) == fails)
+                } else {
+                    precondition(changesTime)
+                }
+                let removed = changesTime ? [id] : []
+                precondition(interrupted.center.removals == removed && interrupted.center.deliveredRemovals == removed)
+            }
+
+            let overlapOrders = [["cancel", "expire"], ["expire", "cancel"],
+                                 ["cancel", "expire", "expire", "cancel"], ["expire", "cancel", "cancel", "expire"]]
+            for events in overlapOrders {
+                for edit in ["unchanged", "same-plan", "moved", "disabled"] {
+                    for delivered in [false, true] {
+                        let overlap = Harness()
+                        overlap.center.requests[id] = existing
+                        overlap.center.pausesAdd = true
+                        var clock = reminder.fireAt.addingTimeInterval(-1)
+                        let replacement = overlap.startMigration(existing, notice:reminder, now:{ clock })
+                        let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                        while overlap.center.unfinishedAdd == nil {
+                            precondition(ContinuousClock.now < deadline); await Task.yield()
+                        }
+                        if delivered {
+                            clock = reminder.fireAt
+                            overlap.center.deliverWaitingRequest()
+                        }
+                        if edit == "moved" || edit == "same-plan" {
+                            let later = CountdownNotice(id, classScope: reminder.classScope, targetID: reminder.targetID,
+                                fireAt: reminder.fireAt.addingTimeInterval(edit == "moved" ? 3600 : 0), targetKey: reminder.targetKey)
+                            overlap.revision = UUID()
+                            let pending = later.canReserve(at: clock) ? [later] : []
+                            overlap.request = .init(revision:overlap.revision,desired:pending,cards:[later.target:FixtureCard(later)])
+                        } else if edit == "disabled" {
+                            overlap.disabledTargets.insert(reminder.targetID)
+                        }
+                        for event in events {
+                            let before = overlap.revision
+                            if event == "cancel" { overlap.interrupt() }
+                            else { overlap.invalidateForTest() }
+                            precondition(overlap.revision != before && overlap.request == nil)
+                        }
+                        precondition(replacement.task.isCancelled)
+                        overlap.center.unfinishedAdd?.resume()
+                        await replacement.value
+                        let kept = ["unchanged", "same-plan"].contains(edit) && !selectedClass
+                        let context = "\(events) edit=\(edit) class=\(selectedClass) school=\(schoolEvent) delivered=\(delivered)"
+                        precondition((overlap.center.requests[id] != nil) == (kept && !delivered), context)
+                        precondition(overlap.center.delivered.map(\.request.identifier) == (kept && delivered ? [id] : []), context)
+                        precondition(overlap.center.deliveredRemovals == (kept ? [] : [id]), context)
+                        precondition(overlap.center.removals == (kept && !delivered ? [] : [id]), context)
+                        precondition(overlap.center.called == [id])
+                    }
+                }
+            }
+
+            if selectedClass {
+                for removeDelivered in [false, true] {
+                    for delivered in [true, false] {
+                        for writeSucceeds in [true, false] {
+                            for readsSucceed in [true, false] {
+                                let late = Harness()
+                                late.center.requests[id] = existing
+                                late.center.pausesAdd = true
+                                late.center.failsAfterPause = !writeSucceeds
+                                late.center.withheldRead = readsSucceed ? nil : 1
+                                late.center.canReadDelivered = readsSucceed
+                                var clock = reminder.fireAt.addingTimeInterval(-1)
+                                let replacement = late.startMigration(existing, notice:reminder, now:{ clock })
+                                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                                while late.center.unfinishedAdd == nil {
+                                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                                }
+                                if delivered {
+                                    clock = reminder.fireAt
+                                    late.center.deliverWaitingRequest(useOriginal: !writeSucceeds)
+                                }
+                                SchoolDataRetention.replaced = false
+                                SchoolDataRetention.temporaryFailure = !removeDelivered
+                                let app = RetentionApplication(countdown: late)
+                                let previous = late.revision
+                                let preparation = Task { await app.prepare() }
+                                while late.revision == previous {
+                                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                                }
+                                precondition(!replacement.task.isCancelled && app.preparing)
+                                late.center.unfinishedAdd?.resume()
+                                let prepared = await preparation.value
+                                await replacement.value
+                                let details = "full=\(removeDelivered) delivered=\(delivered) write=\(writeSucceeds) reads=\(readsSucceed)"
+                                let kept = delivered && !removeDelivered
+                                precondition(late.center.requests.isEmpty, details)
+                                precondition(late.center.delivered.map(\.request.identifier) == (kept ? [id] : []), details)
+                                precondition(late.center.deliveredRemovals == (removeDelivered ? [id] : []), details)
+                                precondition(late.center.called == [id], details)
+                                precondition(app.notifications.calls == (removeDelivered ? ["reset"] : ["suspend"]), details)
+                                precondition(prepared == (removeDelivered && readsSucceed) && SchoolDataRetention.replaced == prepared, details)
+                                precondition(app.ready == prepared && app.retentionFailure != prepared, details)
+                            }
+                        }
+                    }
+                }
+
+                for (firstFull, secondFull) in [(false,false), (true,false), (false,true), (true,true)] {
+                    for cancellation in ["before", "between", "after"] {
+                        for changeTime in [false, true] {
+                            let late = Harness()
+                            late.center.requests[id] = existing
+                            late.center.pausesAdd = true
+                            var clock = reminder.fireAt.addingTimeInterval(-1)
+                            let replacement = late.startMigration(existing, notice:reminder, now:{ clock })
+                            let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                            while late.center.unfinishedAdd == nil {
+                                precondition(ContinuousClock.now < deadline); await Task.yield()
+                            }
+                            clock = reminder.fireAt
+                            late.center.deliverWaitingRequest()
+                            if cancellation == "before" { late.interrupt() }
+                            let beforeFirst = late.revision
+                            let first = Task { await late.expirePrivateNotices(removeDelivered:firstFull) }
+                            while late.revision == beforeFirst {
+                                precondition(ContinuousClock.now < deadline); await Task.yield()
+                            }
+                            first.cancel()
+                            let firstFinished = await first.value
+                            precondition(!firstFinished && late.center.delivered.count == 1)
+                            if cancellation == "between" { late.interrupt() }
+                            let beforeSecond = late.revision
+                            let second = Task { await late.expirePrivateNotices(removeDelivered:secondFull) }
+                            while late.revision == beforeSecond {
+                                precondition(ContinuousClock.now < deadline); await Task.yield()
+                            }
+                            if cancellation == "after" { late.interrupt() }
+                            if changeTime {
+                                let later = CountdownNotice(id, classScope:reminder.classScope, targetID:reminder.targetID,
+                                    fireAt:reminder.fireAt.addingTimeInterval(3600), targetKey:reminder.targetKey)
+                                late.revision = UUID()
+                                late.request = .init(revision:late.revision,desired:[later],cards:[later.target:FixtureCard(later)])
+                            }
+                            late.center.unfinishedAdd?.resume()
+                            let secondFinished = await second.value
+                            await replacement.value
+                            let removeHistory = firstFull || secondFull || changeTime
+                            let details = "\(firstFull) → \(secondFull), cancel=\(cancellation), moved=\(changeTime)"
+                            precondition(secondFinished && late.center.requests.isEmpty && late.center.called == [id], details)
+                            precondition(late.center.delivered.map(\.request.identifier) == (removeHistory ? [] : [id]), details)
+                            precondition(late.center.deliveredRemovals == (removeHistory ? [id] : []), details)
+                        }
+                    }
+                }
+
+                // An in-flight fresh write has no existing reservation to preserve.
+                let fresh = Harness()
+                fresh.center.pausesAdd = true
+                let writing = fresh.startFreshReservation(reminder)
+                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                while fresh.center.unfinishedAdd == nil {
+                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                }
+                fresh.center.delivered.append(.init(request: fresh.center.waitingRequest!))
+                fresh.center.deliveredWhileWaiting = true
+                let before = fresh.revision
+                let suspension = Task { await fresh.expirePrivateNotices(removeDelivered:false) }
+                while fresh.revision == before {
+                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                }
+                fresh.center.unfinishedAdd?.resume()
+                let suspended = await suspension.value
+                await writing.value
+                precondition(suspended && fresh.center.delivered.isEmpty && fresh.center.deliveredRemovals == [id])
+            }
+        }
     }
 }
 '''.replace("NOTIFICATION_OWNERS", owners).replace("RESERVE_ONE", block(source, "private func reserve(_ notice:")).replace(
-    "RETENTION_INVALIDATE", block(source, "private func invalidatePrivateNotificationPlan(").replace("private func", "func").replace(
-        "invalidatePrivateNotificationPlan", "invalidateForTest")).replace(
+    "RETENTION_INVALIDATE", block(source, "private func invalidatePrivateNotificationPlan(")).replace(
     "CAN_RESERVE", block(notice_plan, "func canReserve(at")).replace(
     "DISPLACED", block(notice_plan, "static func displacedReservations(")).replace(
     "RESERVE", block(source, "private func reserveNotifications(")).replace(
+    "LOCALIZE_PENDING", block(source, "private func localizePending(")).replace(
+    "FINISH_RESERVATION_WRITE", block(source, "private func finishReservationWrite(")).replace(
+    "KEEPS_DELIVERED", block(source, "private func keepsDelivered(")).replace(
+    "CANCEL_RECONCILIATION", block(source, "private func cancelNotificationReconciliation(")).replace(
+    "PLAN_BEFORE_INTERRUPTION", block(source, "private func planBeforeInterruption(")).replace(
+    "HOLDS_PENDING_WHILE_LOADING", block(source, "private func holdsPendingWhileLoading(")).replace(
+    "COUNTDOWN_NOTIFICATION_TEXT", block(source, "private enum CountdownNotificationText {")).replace(
     "MATCH", block(source, "private func matches(")).replace("UNDO_RESERVATION", block(source, "private func undoReservation(")).replace(
     "RECONCILE", block(source, "private func reconcile(_ plan:")).replace(
+    "EXPIRE_PRIVATE_NOTICES", block(source, "func expirePrivateNotices(")).replace(
+    "EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE).replace(
+    "APPLICATION_PREPARE", prepare.replace(original_root, "testRoot")).replace(
+    "APPLICATION_STOP_PRIVATE_WORK", block(application, "private func stopPrivateWork(")).replace(
     "REPORT", block(source, "private func reportUnconfirmedNotices("))
         self.run_probe(compiler, program)
 
@@ -868,7 +1344,7 @@ RETENTION_INVALIDATE
 @MainActor final class Schedule {
     let center = Center()
     var changesEnabled = false, specialsEnabled = false, requestingPermission = false
-    var message: String?, permissionMessage: String?
+    var status: Int?, permissionMessage: String?
     private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     final class Center {
@@ -1301,6 +1777,7 @@ BRIDGE
         permission = block(source, "    func checkPermission() async")
         enable = "\n".join(block(source, name) for name in (
             "func setEnabled(", "func applyPreference(", "func confirmAuthorization()"))
+        status = block(source, "enum Status: Equatable {")
         gate_start = source.index("    private func deliveryAllowed() async -> Bool? {")
         gate_end = source.index("    private func apply(", gate_start)
         program = r'''import Foundation
@@ -1343,7 +1820,9 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     var specialsEnabled: Bool
     var requestingPermission = false
     let center: UNUserNotificationCenter
-    var message: String?
+    STATUS
+    var status: Status?
+    var message: String? { status?.message }
     var permissionMessage: String?
     private var deniedEnableRequest = false
     private var permissionReadSequence = 0, lastAppliedPermissionSequence = 0
@@ -1372,7 +1851,7 @@ ENABLE
                                            currentStatus: Authorization) async {
         let center = UNUserNotificationCenter(nil)
         let harness = Harness(true,false,center)
-        harness.message = "independent storage failure"
+        harness.status = .saveFailed
         let earlier = Task { () -> Bool? in
             if !newerDelivery { return await harness.evaluate() }
             await harness.checkPermission()
@@ -1393,7 +1872,7 @@ ENABLE
         center.complete(0,authorization:earlierStatus)
         let stale = await earlier.value
         precondition(stale == nil && harness.permissionMessage == expected)
-        precondition(harness.message == "independent storage failure" && center.count == 2)
+        precondition(harness.status == .saveFailed && harness.message == "通知の更新確認を保存できませんでした。" && center.count == 2)
     }
 
     @MainActor static func main() async {
@@ -1404,9 +1883,9 @@ ENABLE
         disabled.permissionMessage = "iPhoneの設定で通知を許可してください。"
         await disabled.checkPermission()
         precondition(disabled.permissionMessage == nil && disabled.message == nil && unavailable.count == 0)
-        disabled.message = "unrelated failure"
+        disabled.status = .loadFailed
         await disabled.checkPermission()
-        precondition(disabled.message == "unrelated failure" && unavailable.count == 0)
+        precondition(disabled.status == .loadFailed && disabled.message == "通知の比較データを読み込めませんでした。次の更新確認で再試行します。" && unavailable.count == 0)
 
         let denialCenter = UNUserNotificationCenter(UNNotificationSettings(.denied))
         let denied = Harness(false, false, denialCenter)
@@ -1445,13 +1924,13 @@ ENABLE
                 let harness = Harness(changes, specials, center)
                 for previous in [nil, "iPhoneの設定で通知を許可してください。", "unrelated failure"] {
                     harness.permissionMessage = previous
-                    harness.message = "independent storage failure"
+                    harness.status = .saveFailed
                     await harness.checkPermission()
                     let expected = enabled && status == .denied
                         ? "iPhoneの設定で通知を許可してください。"
                         : nil
                     precondition(harness.permissionMessage == expected)
-                    precondition(harness.message == "independent storage failure")
+                    precondition(harness.status == .saveFailed && harness.message == "通知の更新確認を保存できませんでした。")
                 }
                 precondition(center.count == (enabled ? 4 : 0))
             }
@@ -1464,7 +1943,7 @@ ENABLE
     }
 }
 '''.replace("BRIDGE", bridge).replace("OBSERVED", observed).replace("GATE", source[gate_start:gate_end]).replace(
-    "PERMISSION", permission).replace("ENABLE", enable)
+    "PERMISSION", permission).replace("ENABLE", enable).replace("STATUS", status)
         self.run_probe(compiler, program)
 
     def test_actual_apply_keeps_denial_storage_and_independent_delivery_results_separate(self):
@@ -1479,6 +1958,7 @@ ENABLE
         gate_start = source.index("    private func deliveryAllowed() async -> Bool? {")
         methods = source[gate_start:source.index("    private func changeNotice(", gate_start)]
         methods += "\n" + block(source, "func removeSpecialSchedule(_ kind:")
+        methods += "\n" + block(source, "enum Status: Equatable {")
         program = r'''import Foundation
 enum Authorization { case denied, authorized, provisional, ephemeral }
 final class UNNotificationSettings: @unchecked Sendable { let authorizationStatus:Authorization; init(_ status:Authorization){authorizationStatus=status} }
@@ -1524,7 +2004,9 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  mutating func removeSpecialSchedule(_ kind:SpecialScheduleKind){pending.removeValue(forKey:kind.rawValue)}
 }
 @MainActor final class Harness {
- var changesEnabled=true,specialsEnabled=true,message:String?,permissionMessage:String?
+ var changesEnabled=true,specialsEnabled=true,permissionMessage:String?
+ var status: Status?
+ var message: String? { status?.message }
  private var deniedEnableRequest=false
  private var permissionReadSequence=0,lastAppliedPermissionSequence=0
  let center=UNUserNotificationCenter();var generation=UUID(),latestRevision=UUID(),loaded=true
@@ -1604,10 +2086,10 @@ METHODS
   superseded.center.response=UNNotificationSettings(.authorized)
   superseded.baseline?.pending=["examReturn":.init()]
   superseded.rejected="examReturn"
-  superseded.message="current notice status"
+  superseded.status = .unconfirmedDelivery
   superseded.duringSend={ [weak superseded] _ in superseded?.latestRevision=UUID() }
   await superseded.update(["examReturn"])
-  precondition(superseded.message=="current notice status" && superseded.baseline?.pending["examReturn"] != nil)
+  precondition(superseded.status == .unconfirmedDelivery && superseded.baseline?.pending["examReturn"] != nil)
 
   let removed=Harness(root)
   removed.center.response=UNNotificationSettings(.authorized)
@@ -1672,11 +2154,15 @@ struct Card { let isPrivate: Bool }
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
+    struct NoticePlan { let revision: UUID }
+    var applyingPlan: NoticePlan?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var cards = [Card(isPrivate:true),Card(isPrivate:false)]
     var notificationCards: [Int:Card]? = [0:Card(isPrivate:true),1:Card(isPrivate:false)]
 EXPIRY_STATE
     var revision = UUID()
-    var request: Int? = 0
+    var request: NoticePlan? = .init(revision: UUID())
     var worker: NotificationWork?
     func begin() {
         worker = NotificationWork { [self] in
@@ -1734,7 +2220,8 @@ RETENTION_INVALIDATE
 }
 '''.replace("BRIDGES", bridges).replace("EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE).replace(
             "EXPIRY", block(model, "func expirePrivateNotices(")).replace(
-            "RETENTION_INVALIDATE", block(model, "private func invalidatePrivateNotificationPlan(")) + "\n@MainActor\n" + block(
+            "RETENTION_INVALIDATE", block(model, "private func invalidatePrivateNotificationPlan(") + "\n" +
+            block(model, "private func planBeforeInterruption(")) + "\n@MainActor\n" + block(
             notifications, "final class NotificationWork {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationRemovalOwner {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationWriteOwner {")
@@ -1863,10 +2350,14 @@ RESET_UPDATES
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
+    struct NoticePlan { let revision: UUID }
+    var applyingPlan: NoticePlan?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var cards = [Card(isPrivate:true),Card(isPrivate:false)]
     var notificationCards: [Int:Card]? = [0:Card(isPrivate:true),1:Card(isPrivate:false)]
 EXPIRY_STATE
-    var revision = UUID(), request: Int? = 1
+    var revision = UUID(), request: NoticePlan? = .init(revision: UUID())
     var worker: NotificationWork?
     func start(_ identifier: String) {
         worker = NotificationWork {
@@ -1930,7 +2421,8 @@ RETENTION_INVALIDATE
         program = program.replace("RESET_UPDATES", block(notifications, "func resetForRetention("))
         program = program.replace("EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE)
         program = program.replace("EXPIRE", block(countdown, "func expirePrivateNotices("))
-        program = program.replace("RETENTION_INVALIDATE", block(countdown, "private func invalidatePrivateNotificationPlan("))
+        program = program.replace("RETENTION_INVALIDATE", block(countdown, "private func invalidatePrivateNotificationPlan(") + "\n" +
+                                  block(countdown, "private func planBeforeInterruption("))
         program += "\n@MainActor\n" + block(notifications, "final class NotificationWork {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationRemovalOwner {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationWriteOwner {")
@@ -2001,6 +2493,8 @@ UPDATE_DRAIN
     struct NoticePlan { let revision: UUID }
     var request: NoticePlan?, worker: NotificationWork?
     var applyingPlan: NoticePlan?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
+    var privateExpiryWrite: Int?
     var revision = UUID()
     var waiting: CheckedContinuation<Void, Never>?
     var applied: [UUID] = []

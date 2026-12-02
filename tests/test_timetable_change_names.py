@@ -42,7 +42,8 @@ SUBJECT
             path = Path(scratch)
             (path / "probe.swift").write_text(program)
             subprocess.run([compiler, "-swift-version", "5", "-parse-as-library", "-module-cache-path", str(path / "modules"),
-                            str(ROOT / "Takupoke/TimetableLessonNames.swift"), str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
+                            str(ROOT / "Takupoke/TimetableLessonNames.swift"),
+                            str(ROOT / "Takupoke/JapaneseDateDisplay.swift"), str(ROOT / "Takupoke/SchoolDate.swift"), str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 
     def test_list_uses_formal_names_for_explicit_and_inferred_subjects_with_source_fallback(self):
@@ -63,7 +64,7 @@ MODELS
 @main struct Probe {
     static func main() {
         let mapped = TimetableLessonNames(subject: "架空略A", subjectFullName: "架空正式科目A")
-        let base = ChangeBaseCandidate(names: mapped, source: "通常時間割")
+        let base = ChangeBaseCandidate(names: mapped, source: .regular)
         let names = ChangePresentation(before: .init(subject: ""), after: .init(subject: "架空未登録B"))
         let change = ScheduleChange()
         let inferred = ChangeComparison(change: change, names: names, candidates: [1: [base]])
@@ -82,6 +83,7 @@ MODELS
             subprocess.run([compiler, "-swift-version", "5", "-parse-as-library",
                             "-module-cache-path", str(path / "modules"),
                             str(ROOT / "Takupoke/TimetableLessonNames.swift"),
+                            str(ROOT / "Takupoke/JapaneseDateDisplay.swift"), str(ROOT / "Takupoke/SchoolDate.swift"),
                             str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 

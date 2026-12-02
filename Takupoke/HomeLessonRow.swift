@@ -19,7 +19,7 @@ struct HomeLessonRow: View {
     }
 
     private var subjectText: String {
-        let source = names.detailSubject.isEmpty ? "変更を確認" : names.detailSubject
+        let source = names.detailSubject.isEmpty ? NSLocalizedString("変更を確認", comment: "Fallback description for a change with no subject name.") : names.detailSubject
         let text = usesRawMetadata ? TimetableDisplayText.cardLine(TimetableDisplayText.kana(source)) : TimetableDisplayText.continuous(source)
         return TimetableDisplayText.cellSubject(text)
     }
@@ -36,7 +36,7 @@ struct HomeLessonRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Text(time.map(TimetableDisplayText.periodTime) ?? "時刻未確認")
+                Text(time.map(TimetableDisplayText.periodTime) ?? String(localized: "時刻未確認", comment: "Unverified lesson time in timetable and Home."))
                     .font(.subheadline.monospacedDigit())
                     .multilineTextAlignment(.center)
                     .frame(minWidth: 56)
@@ -45,7 +45,7 @@ struct HomeLessonRow: View {
                     if change != nil || inProgress {
                         HStack(spacing: 8) {
                             if let change {
-                                Label(change.cardKindLabel, systemImage: "arrow.triangle.2.circlepath")
+                                Label(TimetableDisplayText.changeKind(change), systemImage: "arrow.triangle.2.circlepath")
                                     .foregroundStyle(.orange)
                                 if change.retainedFrom != nil { Text("前回結果").foregroundStyle(.secondary) }
                             }
@@ -77,8 +77,8 @@ struct HomeLessonRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(TimetableDisplayText.lessonAccessibilityLabel(
-            names: names, time: time, kind: change?.cardKindLabel) +
-            (change?.retainedFrom == nil ? "" : "、前回結果") + (inProgress ? "、授業中" : ""))
+            names: names, time: time, kind: change.map(TimetableDisplayText.changeKind),
+            previous: change?.retainedFrom != nil, inProgress: inProgress))
         .accessibilityHint("授業詳細を開きます")
     }
 }

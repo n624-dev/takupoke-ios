@@ -110,7 +110,7 @@ struct HomeTodayView: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(day.month)月\(day.day)日（\(["月", "火", "水", "木", "金", "土", "日"][day.schoolWeekday - 1])）")
+                Text(String(localized: "\(JapaneseDateDisplay.monthDay(day))（\(JapaneseDateDisplay.weekday(day))）", comment: "Date and short weekday at the top of Home. Arguments are the date and weekday."))
                     .font(.headline)
                 let titles = TimetableSchedule.events(on: day, analysis: schedule.events).map(\.title)
                 if !titles.isEmpty {
@@ -119,10 +119,10 @@ struct HomeTodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            ForEach(materialWarnings, id: \.self) { InlineWarning($0) }
+            ForEach(materialWarnings, id: \.self) { InlineWarning(verbatim: $0) }
             SpecialScheduleWarnings(model: specialSchedules)
             SchoolEventsWarnings(model: schoolEvents)
-            if schoolEvents.ready && !eventsAvailable { status("学校行事は未取得です。") }
+            if schoolEvents.ready && !eventsAvailable { status(String(localized: "学校行事は未取得です。")) }
             if loadFailed {
                 InlineWarning("データを読み込めませんでした。")
                 Button("再試行", action: retryLoading)
@@ -133,7 +133,7 @@ struct HomeTodayView: View {
                     TimetablePrimaryClassSelection(classes: TimetableSchedule.selectableClasses, value: $classesValue)
                 }
             } else {
-                if schedule.changes == nil { status("時間割変更の解析結果がありません。") }
+                if schedule.changes == nil { status(String(localized: "時間割変更の解析結果がありません。")) }
                 let groups = visibleClassBlocks
                 ForEach(groups.indices, id: \.self) { index in
                     let group = groups[index]
@@ -213,14 +213,16 @@ struct HomeTodayView: View {
 
     @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange]) -> some View {
         let missing = schedule.missingMessages(on: day, className: className) + (mappings.failed && mappings.current == nil
-            ? ["名称データを読み込めません。資料に記載された名称で表示しています。"] : [])
+            ? [String(localized: "名称データを読み込めません。資料に記載された名称で表示しています。")] : [])
         let pending = schedule.changes?.pendingTargets(for: [className], dates: day...day) ?? []
         Text(TimetableDisplayText.className(className))
             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-        ForEach(missing, id: \.self) { InlineWarning($0) }
+        ForEach(missing, id: \.self) { InlineWarning(verbatim: $0) }
         ChangePendingWarning(targets: pending, accessibilityID: "home-change-pending-targets")
         ForEach(Array(sharedChanges.enumerated()), id: \.offset) { _, change in
-            Button(change.displayPeriod + (change.retainedFrom == nil ? "の共通の変更" : "の共通の変更（前回結果）")) {
+            Button(change.retainedFrom == nil
+                ? String(localized: "\(TimetableDisplayText.changePeriod(change))の共通の変更", comment: "Opens a timetable change shared by multiple classes. Argument is the affected period label.")
+                : String(localized: "\(TimetableDisplayText.changePeriod(change))の共通の変更（前回結果）", comment: "Opens a retained timetable change shared by multiple classes. Argument is the affected period label.")) {
                 selectedChange = presentation.changeSelection(for: change, classes: classes)
             }
             .font(.caption)
@@ -282,7 +284,7 @@ struct SpecialScheduleWarnings: View {
         }
         ForEach(SpecialScheduleKind.allCases) { kind in
             if let message = availability.message(for: kind) {
-                InlineWarning(message)
+                InlineWarning(verbatim: message)
                 NavigationLink("\(kind.title)の資料を確認") {
                     SpecialScheduleAnalysisView(model: model, kind: kind)
                 }

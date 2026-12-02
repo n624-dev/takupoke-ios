@@ -11,7 +11,7 @@ struct ServiceStatusView: View {
         List {
             Section {
                 StatusRow(title: service.title, status: model.cache.presentation(for: service, at: Date()),
-                          date: model.cache.retained[service]?.checkedAt, dateLabel: "このサービスの取得・確認")
+                          date: model.cache.retained[service]?.checkedAt, dateLabel: String(localized: "このサービスの取得・確認", comment: "Date caption showing the most recent public monitoring result."))
                     .accessibilityIdentifier("status-monitor-current")
                 if model.checking { LoadingRow(title: "稼働状況を確認中⋯") }
                 if model.cache.failed {
@@ -26,7 +26,7 @@ struct ServiceStatusView: View {
                     let feature = model.functional[service]?.feature(id)
                     StatusRow(title: FunctionalStatusSnapshot.Feature.title(for: id),
                               status: model.featureStatus(id, for: service, at: Date()),
-                              date: feature?.checkedAt, dateLabel: "最終確認")
+                              date: feature?.checkedAt, dateLabel: String(localized: "最終確認", comment: "Date caption showing the most recent public monitoring result."))
                         .accessibilityIdentifier("status-functional-\(id)")
                 }
             }
@@ -42,7 +42,9 @@ struct ServiceStatusView: View {
                         LabeledContent("公開ページの稼働率") { Text(availability, format: .percent.precision(.fractionLength(3))) }
                     }
                     if let first = resource.history.first, let last = resource.history.last {
-                        LabeledContent("履歴の対象期間", value: "\(first.date.iso8601) 〜 \(last.date.iso8601)")
+                        let range = String(localized: "\(JapaneseDateDisplay.full(first.date)) 〜 \(JapaneseDateDisplay.full(last.date))",
+                                           comment: "Inclusive date range of the service monitoring history.")
+                        LabeledContent("履歴の対象期間", value: range)
                     }
                 }
                 if !resource.history.isEmpty {
@@ -52,7 +54,7 @@ struct ServiceStatusView: View {
                                 RoundedRectangle(cornerRadius: 3)
                                     .fill(day.state.presentation.color)
                                     .frame(height: 20)
-                                    .accessibilityLabel("\(day.date.iso8601)：\(day.state.presentation.title)")
+                                    .accessibilityLabel(Text("\(JapaneseDateDisplay.full(day.date))：\(day.state.presentation.title)"))
                             }
                         }
                         .accessibilityElement(children: .contain)
@@ -61,7 +63,7 @@ struct ServiceStatusView: View {
                         DisclosureGroup("日別の内訳") {
                             ForEach(resource.history.reversed()) { day in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(day.date.iso8601).font(.subheadline)
+                                    Text(JapaneseDateDisplay.full(day.date)).font(.subheadline)
                                     StatusLabel(value: day.state.presentation).font(.caption)
                                     if let seconds = day.downtime, seconds > 0 {
                                         Text("停止時間：\(seconds.formatted(.number.precision(.fractionLength(0))))秒")
@@ -73,6 +75,7 @@ struct ServiceStatusView: View {
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("status-monitor-day-detail-\(day.id)")
                             }
                         }
                     }
@@ -96,10 +99,10 @@ struct ServiceStatusView: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(incident.title)
-                                StatusLabel(value: incident.resolved ? .init(title: "解決済み", tone: .good) :
-                                    incident.state == "downtime" ? .init(title: "停止中", tone: .unavailable) :
-                                    .init(title: "詳細を確認", tone: .unknown)).font(.caption)
+                                Text(verbatim: incident.title)
+                                StatusLabel(value: incident.resolved ? .init(title: NSLocalizedString("解決済み", comment: "Short status displayed for a service incident."), tone: .good) :
+                                    incident.state == "downtime" ? .init(title: NSLocalizedString("停止中", comment: "Short status displayed for a service incident."), tone: .unavailable) :
+                                    .init(title: NSLocalizedString("詳細を確認", comment: "Short status displayed for a service incident."), tone: .unknown)).font(.caption)
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("status-incident-\(incident.id)")

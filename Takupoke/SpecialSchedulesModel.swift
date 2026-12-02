@@ -187,7 +187,7 @@ final class SpecialSchedulesModel: ObservableObject {
         pendingManualRefresh.remove(kind)
         pendingManualChecks.remove(kind)
         fileRefreshQueue.discardPending(kind.rawValue)
-        perform(success: "\(kind.title)の選択を解除しました。", reporting: kind, completion: { [weak self] succeeded in
+        perform(success: String.localizedStringWithFormat(NSLocalizedString("%@の選択を解除しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title), reporting: kind, completion: { [weak self] succeeded in
             guard let self, succeeded else { return }
             self.recoveryCaptures.removeValue(forKey: kind)
             self.fileRefreshQueue.discardPending(kind.rawValue)
@@ -246,7 +246,7 @@ final class SpecialSchedulesModel: ObservableObject {
         FilePipeline.shared.cancel([.exam, .examReturn])
         control?.cancel()
         if busy {
-            message = "中止を要求しました。処理の終了を待っています。"
+            message = NSLocalizedString("中止を要求しました。処理の終了を待っています。", comment: "Status or recovery instruction for timetable file analysis.")
         } else {
             lastOperationWasCancelled = true
             failed = false
@@ -380,7 +380,7 @@ final class SpecialSchedulesModel: ObservableObject {
                         (error as? PDFParseError)?.localizedDescription
                         ?? (error as? FilePipeline.Failure)?.localizedDescription
                         ?? (error as? MaterialError)?.localizedDescription
-                        ?? "\(kind?.title ?? "試験時間割・試験返却時間割")を保存できませんでした。前回の解析結果は保持しています。"
+                        ?? String.localizedStringWithFormat(NSLocalizedString("%@を保存できませんでした。前回の解析結果は保持しています。", comment: "The type of timetable that could not be saved."), kind?.title ?? NSLocalizedString("試験時間割・試験返却時間割", comment: "Combined label for both optional timetable file types."))
                 }
                 if case .success = result { completion?(true) } else { completion?(false) }
             }
@@ -421,7 +421,7 @@ extension SpecialSchedulesModel {
         let save = RecoverySaveAttempt()
         return await withTaskCancellationHandler {
         await withCheckedContinuation { continuation in
-            perform(success:"復旧結果を採用しました。",completion:{ continuation.resume(returning:save.result(saved:$0)) }) { store,control,_ in
+            perform(success:NSLocalizedString("復旧結果を採用しました。", comment: "Status or recovery instruction for timetable file analysis."),completion:{ continuation.resume(returning:save.result(saved:$0)) }) { store,control,_ in
                 guard let selected = store.sources[kind], selected.attemptParserVersion == SpecialScheduleAnalysis.parserVersion,
                       selected.failure.map(RecoveryPolicy.eligible) == true, selected.recoveryJob?.pdfHash == selected.digest,
                       let selectedURL = store.selectedURL(for:kind), selectedURL == preview.source.url else { throw PDFParseError(code:.storage) }

@@ -6,9 +6,9 @@ enum BoundedHTTPResponse {
 
         var errorDescription: String? {
             switch self {
-            case .unexpectedResponse: return "配信元からの応答を確認できませんでした。"
-            case .sizeExceeded: return "受信データのサイズが上限を超えました。"
-            case .deadlineExceeded: return "通信が制限時間を超えました。"
+            case .unexpectedResponse: return NSLocalizedString("配信元からの応答を確認できませんでした。", comment: "User-facing error for an invalid, oversized, or slow service response.")
+            case .sizeExceeded: return NSLocalizedString("受信データのサイズが上限を超えました。", comment: "User-facing error for an invalid, oversized, or slow service response.")
+            case .deadlineExceeded: return NSLocalizedString("通信が制限時間を超えました。", comment: "User-facing error for an invalid, oversized, or slow service response.")
             }
         }
     }

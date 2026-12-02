@@ -36,7 +36,7 @@ class DevelopmentReleaseTests(IPAFixture):
     def test_all_seventeen_checks_preserve_original_jobs_and_require_every_manual_case(self):
         run,jobs,workflow = self.context()
         self.assertEqual(len(dev.REQUIRED),17)
-        formal_only = release_gate.WARNING_EVIDENCE_JOBS | manifest.WARNING_ROUTE_JOBS
+        formal_only = release_gate.WARNING_EVIDENCE_JOBS | manifest.WARNING_ROUTE_JOBS | {release_gate.LOCALIZATION_JOB}
         self.assertEqual(dev.REQUIRED, (release_gate.REQUIRED - formal_only) | {"Check iPhone build without publishing"})
         ordinary = [job for job in jobs if job["name"] not in manifest.MANUAL_REQUIRED_JOBS]
         self.assertEqual(len(ordinary),7)

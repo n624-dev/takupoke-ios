@@ -1,0 +1,307 @@
+import XCTest
+import UIKit
+
+extension ApplicationChecks {
+    func testNativeLocalizedTabRoutesKeepSchoolData() {
+        let links = ui("一覧", "Links")
+        let timetable = ui("時間割", "Timetable")
+        captureLocalizedScreen("localized-home", title: ui("たくポケ", "Takupoke"))
+
+        tab(links)
+        let schoolLink = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch
+        XCTAssertTrue(schoolLink.waitForExistence(timeout: 10), app.debugDescription)
+        captureLocalizedScreen("localized-links", title: links)
+        let hidden = ui("非表示のリンク", "Hidden Links")
+        tapToolbar(hidden, bar: links)
+        captureLocalizedScreen("localized-hidden-links", title: hidden)
+        back(to: links)
+
+        tab(timetable)
+        captureLocalizedScreen("localized-timetable", title: timetable)
+        let lesson = app.scrollViews["timetable-week-grid"].buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch
+        XCTAssertTrue(lesson.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(lesson.label.contains(ui("科目", "Subject")), app.debugDescription)
+
+        let calendar = visible(app.buttons.matching(identifier: "timetable-week-calendar").firstMatch, navigation: timetable)
+        XCTAssertTrue(calendar.isEnabled && calendar.isHittable, app.debugDescription)
+        calendar.tap()
+        let weekPicker = ui("週を選ぶ", "Select Week")
+        captureLocalizedScreen("localized-week-picker", title: weekPicker)
+        tapToolbar(ui("キャンセル", "Cancel"), bar: weekPicker)
+        XCTAssertTrue(app.navigationBars[weekPicker].waitForNonExistence(timeout: 15), app.debugDescription)
+        let changes = ui("時間割変更一覧", "Timetable Changes")
+        let changesList = visible(app.staticTexts[changes], navigation: timetable)
+        captureWarningEvidence("localized-timetable-changes", anchor: changesList)
+        let target = ui("対象クラス", "Target Classes")
+        let filter = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", target)).firstMatch,
+                             navigation: timetable)
+        XCTAssertTrue(filter.isEnabled && filter.isHittable, app.debugDescription)
+        filter.tap()
+        let classFilter = ui("変更一覧のクラス", "Timetable Changes Classes")
+        screen(classFilter)
+        let apply = app.navigationBars[classFilter].buttons[ui("適用", "Apply")]
+        XCTAssertTrue(apply.waitForExistence(timeout: 10) && apply.isEnabled, app.debugDescription)
+        captureWarningEvidence("localized-timetable-target-classes", anchor: apply, viewport: app.frame)
+    }
+
+    func testNativeLocalizedDataSettingsRoutes() {
+        let settings = ui("設定", "Settings")
+        let files = ui("時間割ファイル", "Timetable Files")
+        let status = ui("ステータス", "Status")
+        tab(settings)
+        captureLocalizedScreen("localized-settings", title: settings)
+        visible(app.buttons["settings-status"], navigation: settings).tap()
+        captureLocalizedScreen("localized-status", title: status)
+        back(to: settings)
+        enterLocalizedSettings(files, capture: "localized-files")
+        for (key, japanese, english) in [
+            ("regular", "通常時間割", "Regular Timetable"),
+            ("changes", "時間割変更", "Timetable Changes"),
+            ("exam", "試験時間割", "Exam Timetable"),
+            ("return", "試験返却時間割", "Exam Return Timetable"),
+        ] {
+            tap(ui("\(japanese)の詳細を見る", "View \(english) Details"))
+            captureLocalizedScreen("localized-files-" + key, title: ui(japanese, english))
+            back(to: files)
+        }
+        back(to: settings)
+        let events = ui("学校行事", "School Events")
+        enterLocalizedSettings(events, capture: "localized-school-events")
+        let detailLabel = ui("年度の学校行事の詳細を見る", "View School Events Details for ")
+        let detailFormat = ui("label ENDSWITH %@", "label BEGINSWITH %@")
+        let eventsDetail = visible(app.buttons.matching(NSPredicate(format: detailFormat, detailLabel)).firstMatch,
+                                   navigation: events)
+        XCTAssertTrue(eventsDetail.isEnabled && eventsDetail.isHittable, app.debugDescription)
+        eventsDetail.tap()
+        let savedEvent = visible(app.staticTexts["架空行事A"], navigation: events)
+        captureWarningEvidence("localized-school-events-detail", anchor: savedEvent)
+        back(to: events)
+        XCTAssertTrue(savedEvent.waitForNonExistence(timeout: 10), app.debugDescription)
+        back(to: settings)
+        let account = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
+        enterLocalizedSettings(account, capture: "localized-account-data")
+        for (key, title) in [("links", ui("リンク一覧", "Links")), ("names", ui("名称データ", "Name Data")),
+                             ("times", ui("授業時刻", "Lesson Times"))] {
+            enterLocalizedSettings(title, capture: "localized-account-data-" + key)
+            back(to: account)
+        }
+        back(to: settings)
+        let countdown = ui("カウントダウン", "Countdown")
+        enterLocalizedSettings(countdown, capture: "localized-countdown")
+        let automatic = ui("試験の自動表示", "Automatically Show Exams")
+        visible(app.buttons["countdown-automatic"], navigation: countdown).tap()
+        captureLocalizedScreen("localized-countdown-automatic", title: automatic)
+        back(to: countdown)
+        let editor = ui("カウントダウンを設定", "Set Up Countdown")
+        openCountdownAddOption(ui("自分で入力", "Enter Manually"), opens: editor)
+        captureLocalizedScreen("localized-countdown-editor", title: editor)
+    }
+
+    func testNativeLocalizedClassAndDepartmentSettings() {
+        let settings = ui("設定", "Settings")
+        let classTitle = ui("クラス", "Class")
+        tab(settings)
+        let classRow = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", classTitle)).firstMatch,
+                               navigation: settings)
+        XCTAssertTrue(classRow.isEnabled && classRow.isHittable && classRow.label.contains("3-IT"), app.debugDescription)
+        classRow.tap()
+        screen(classTitle)
+        let international = visible(app.switches[ui("留学生向けの授業も表示", "Also Show Lessons for International Students")],
+                                    navigation: classTitle)
+        XCTAssertTrue(international.isEnabled)
+        captureWarningEvidence("localized-class-settings", anchor: international)
+        back(to: settings)
+
+        let department = ui("シラバスの学科", "Syllabus Department")
+        let syllabus = visible(app.buttons["syllabus-department"], navigation: settings)
+        XCTAssertTrue(syllabus.isEnabled && syllabus.isHittable, app.debugDescription)
+        syllabus.tap()
+        screen(department)
+        let noDepartment = ui("学科を選択しない", "No Department Selected")
+        let choice = visible(app.staticTexts[noDepartment].firstMatch, navigation: department)
+        XCTAssertTrue(app.staticTexts["通信ネットワーク工学科（2026年度以降入学者）"].firstMatch.exists, app.debugDescription)
+        captureWarningEvidence("localized-syllabus-department", anchor: choice)
+    }
+
+    func testNativeLocalizedSupportAndSetupRoutes() {
+        let settings = ui("設定", "Settings")
+        tab(settings)
+        enterLocalizedSettings(ui("端末内AIモデル", "On-Device AI Models"), capture: "localized-ai-models")
+        back(to: settings)
+        enterLocalizedSettings(ui("通知", "Notifications"), capture: "localized-notification-settings")
+        back(to: settings)
+        tap(ui("初期設定", "Setup"))
+        let pages = [("data", ui("データを取得", "Download Data")), ("files", ui("時間割ファイル", "Timetable Files")),
+                     ("class", ui("クラス", "Class")), ("notifications", ui("通知", "Notifications"))]
+        for (index, page) in pages.enumerated() {
+            captureLocalizedScreen("localized-setup-" + page.0, title: page.1)
+            if index < pages.count - 1 { tapSetupNext(from: page.1) }
+        }
+        tapToolbar(ui("あとで設定", "Set Up Later"), bar: pages[3].1)
+        screen(settings)
+        let help = ui("使い方", "Help")
+        enterLocalizedSettings(help, capture: "localized-help")
+        for (key, title) in [("start", ui("はじめに", "Getting Started")), ("timetable", ui("時間割を見る", "View Timetable")),
+                             ("links", ui("リンクを使う", "Using Links")), ("updates", ui("更新と通知", "Updates and Notifications")),
+                             ("troubleshooting", ui("困ったとき", "Troubleshooting"))] {
+            enterLocalizedSettings(title, capture: "localized-help-" + key)
+            back(to: help)
+        }
+        back(to: settings)
+        let about = ui("このアプリについて", "About")
+        enterLocalizedSettings(about, capture: "localized-about")
+        for (key, title) in [("terms", ui("利用規約", "Terms of Use")), ("privacy", ui("プライバシーポリシー", "Privacy Policy")),
+                             ("licenses", ui("オープンソースライセンス", "Open Source Licenses"))] {
+            enterLocalizedSettings(title, capture: "localized-about-" + key)
+            if key == "licenses" {
+                for (licenseKey, name) in [("zipfoundation", "ZIPFoundation"), ("schedule-csv", "denpa-schedule-csv"),
+                                           ("grdb", "GRDB.swift")] {
+                    tap(name)
+                    screen(name)
+                    let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Copyright")).firstMatch
+                    XCTAssertTrue(text.waitForExistence(timeout: 10), app.debugDescription)
+                    captureLocalizedScreen("localized-license-" + licenseKey, title: name)
+                    back(to: title)
+                }
+            }
+            back(to: about)
+        }
+    }
+
+    func testNativeUnsupportedLanguageFallsBackToJapanese() {
+        XCTAssertEqual(NativeUILanguage.language, "fr")
+        XCTAssertTrue(app.tabBars.buttons["ホーム"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Home"].exists)
+        captureLocalizedScreen("localized-unsupported-language", title: "たくポケ")
+    }
+
+    func testNativePseudolanguageExpandsRealTabLabels() {
+        let home = app.tabBars.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*Home.*Home.*")).firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(home.isHittable, app.debugDescription)
+        XCTAssertTrue(contained(home, in: app.frame))
+        captureWarningEvidence("localized-pseudolanguage", anchor: home, viewport: app.frame)
+    }
+
+    func testNativeSettingsLanguageChangeKeepsSavedClass() {
+        // Every launch after this point leaves language and region selection to
+        // iOS Settings. Keep this test's synthetic stores across the changes.
+        app.launchArguments.removeAll()
+        ensureJapaneseIsAPreferredSystemLanguage()
+        selectSystemAppLanguage("English")
+        launchReady(waitForReadyMarker: false)
+        confirmSwitchedNativeLocale(in: app, language: "en")
+        let english = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(english.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(pressNativeTabIcon("Settings", in: app, timeout: 45))
+        let savedClass = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Class")).firstMatch
+        let englishClass = visible(savedClass, navigation: "Settings", allowPartiallyVisibleScrollLabels: true)
+        XCTAssertTrue(englishClass.label.contains("3-IT"), app.debugDescription)
+        captureWarningEvidence("localized-settings-switched-english", anchor: englishClass)
+        englishClass.tap()
+        tap("Class")
+        tap("4-IT")
+        XCTAssertTrue(app.switches["Also Show Lessons for International Students"].exists, app.debugDescription)
+
+        selectSystemAppLanguage("Japanese")
+        launchReady(waitForReadyMarker: false)
+        confirmSwitchedNativeLocale(in: app, language: "ja")
+        XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(pressNativeTabIcon("設定", in: app, timeout: 45))
+        let japaneseClass = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "クラス")).firstMatch,
+                                    navigation: "設定", allowPartiallyVisibleScrollLabels: true)
+        XCTAssertTrue(japaneseClass.label.contains("4-IT"), app.debugDescription)
+        captureWarningEvidence("localized-settings-switched-japanese", anchor: japaneseClass)
+        XCTAssertFalse(app.tabBars.buttons["Settings"].exists)
+    }
+
+    func testNativeIPadCompatibilityInBothOrientations() {
+        let device = XCUIDevice.shared
+        defer { device.orientation = .portrait }
+        for (name, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
+            device.orientation = orientation
+            let observed = expectation(for: NSPredicate { _, _ in device.orientation == orientation }, evaluatedWith: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: 15), .completed)
+            let home = app.tabBars.buttons[ui("ホーム", "Home")]
+            XCTAssertTrue(home.waitForExistence(timeout: 15))
+            XCTAssertTrue(home.isHittable)
+            let raster = XCUIScreen.main.screenshot().image.cgImage
+            let displayWidth = CGFloat(raster?.width ?? 0) / UIScreen.main.scale
+            let content = app.collectionViews.firstMatch
+            XCTAssertGreaterThan(displayWidth, 700, "Require an actual iPad display")
+            XCTAssertTrue(content.exists, app.debugDescription)
+            XCTAssertGreaterThan(content.frame.width, 0, "Require a measurable iPhone compatibility viewport")
+            XCTAssertLessThan(content.frame.width, displayWidth, "Require the iPhone compatibility viewport")
+            XCTAssertGreaterThan(content.frame.height, content.frame.width, "Require a portrait app viewport")
+            captureWarningEvidence("localized-ipad-" + name, anchor: home, viewport: app.frame, systemScreen: true)
+        }
+    }
+
+    func ensureJapaneseIsAPreferredSystemLanguage() {
+        let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        func setting(_ title: String) -> XCUIElement {
+            let row = preferences.staticTexts[title].firstMatch
+            for _ in 0..<6 where !row.isHittable { preferences.swipeUp() }
+            XCTAssertTrue(row.isHittable, preferences.debugDescription)
+            return row
+        }
+        preferences.launch()
+        setting("General").tap()
+        setting("Language & Region").tap()
+        let japanese = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
+                                                                  "Japanese", "日本語")).firstMatch
+        if !japanese.exists {
+            let add = preferences.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Add Language")).firstMatch
+            XCTAssertTrue(add.isHittable, preferences.debugDescription)
+            add.tap()
+            let search = preferences.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
+            search.tap()
+            search.typeText("Japanese")
+            XCTAssertTrue(japanese.waitForExistence(timeout: 10), preferences.debugDescription)
+            japanese.tap()
+            let keepEnglish = preferences.buttons["Use English"].firstMatch
+            XCTAssertTrue(keepEnglish.waitForExistence(timeout: 10), preferences.debugDescription)
+            keepEnglish.tap()
+            XCTAssertTrue(japanese.waitForExistence(timeout: 15), preferences.debugDescription)
+        }
+        preferences.terminate()
+    }
+
+    func selectSystemAppLanguage(_ name: String) {
+        let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        preferences.launch()
+        let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
+        for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
+        XCTAssertTrue(apps.isHittable, preferences.debugDescription)
+        apps.tap()
+        let search = preferences.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
+        search.tap()
+        search.typeText("Takupoke")
+        let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), preferences.debugDescription)
+        entry.tap()
+        let language = preferences.cells.containing(.staticText, identifier: "Language").firstMatch
+        XCTAssertTrue(language.waitForExistence(timeout: 10), preferences.debugDescription)
+        language.tap()
+        let choice = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
+            name, name == "Japanese" ? "日本語" : name)).firstMatch
+        for _ in 0..<4 where !choice.isHittable { preferences.swipeUp() }
+        XCTAssertTrue(choice.isHittable, preferences.debugDescription)
+        choice.tap()
+        preferences.terminate()
+    }
+
+    private func enterLocalizedSettings(_ title: String, capture: String) {
+        tap(title)
+        captureLocalizedScreen(capture, title: title)
+    }
+
+    private func captureLocalizedScreen(_ checkpoint: String, title: String) {
+        let bar = app.navigationBars[title]
+        XCTAssertTrue(bar.waitForExistence(timeout: 20), app.debugDescription)
+        captureWarningEvidence(checkpoint, anchor: bar, viewport: app.frame)
+    }
+}

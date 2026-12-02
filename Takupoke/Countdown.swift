@@ -5,7 +5,6 @@ struct CountdownRange: Codable, Equatable {
     let end: SchoolDate
 
     var valid: Bool { start.isValidCalendarDay && end.isValidCalendarDay && start <= end }
-    var label: String { start == end ? start.iso8601 : "\(start.iso8601)〜\(end.iso8601)" }
 }
 
 struct CountdownDates: Codable, Equatable {
@@ -58,17 +57,6 @@ struct CountdownDates: Codable, Equatable {
 enum CountdownPhase: Equatable {
     case upcoming(Int), today, firstDay, inProgress, lastDay, finished
 
-    var label: String {
-        switch self {
-        case .upcoming(let days): return "まで あと\(days)日"
-        case .today: return "今日"
-        case .firstDay: return "今日から"
-        case .inProgress: return "期間中"
-        case .lastDay: return "最終日"
-        case .finished: return "終了"
-        }
-    }
-
     var active: Bool {
         switch self {
         case .upcoming, .finished: return false
@@ -82,7 +70,6 @@ enum CountdownProgress: Equatable { case hidden, invalid, value(Double) }
 enum CountdownLookahead: Int, Codable, CaseIterable, Identifiable {
     case always = 0, month = 30, fortnight = 14, week = 7
     var id: Int { rawValue }
-    var label: String { self == .always ? "常時" : "\(rawValue)日前" }
 
     func includes(_ phase: CountdownPhase) -> Bool {
         switch phase {
@@ -103,7 +90,6 @@ struct CountdownReminder: Codable, Equatable, Hashable {
 
     var valid: Bool { (0...Self.maximumDaysBefore).contains(daysBefore) && (0..<24).contains(hour) && (0..<60).contains(minute) }
     var key: String { "\(daysBefore)-\(hour)-\(minute)" }
-    var label: String { "\(daysBefore == 0 ? "当日" : "\(daysBefore)日前") \(String(format: "%02d:%02d", hour, minute))" }
 
     func fireDate(start: SchoolDate) -> Date? {
         guard valid, let day = start.addingDays(-daysBefore) else { return nil }
@@ -152,7 +138,7 @@ struct CountdownReminderDayEdits {
 }
 
 struct CountdownPreferences: Codable, Equatable {
-    static let defaultProgressLabel = "設定期間の経過率"
+    static var defaultProgressLabel: String { NSLocalizedString("設定期間の経過率", comment: "Default label for the fraction of the selected countdown period that has elapsed.") }
 
     var showsOnHome = true
     var lookahead: CountdownLookahead = .always
@@ -317,7 +303,10 @@ struct CountdownRegistration: Codable, Equatable, Identifiable {
 enum CountdownExamMode: String, Codable, CaseIterable, Identifiable {
     case school, selectedClass
     var id: String { rawValue }
-    var label: String { self == .school ? "次の試験期間" : "選択クラスの次の試験日" }
+    var label: String {
+        self == .school ? NSLocalizedString("次の試験期間", comment: "Title of the automatic countdown to the next school-wide exam period.")
+            : NSLocalizedString("選択クラスの次の試験日", comment: "Title of the automatic countdown to the next exam date for the selected class.")
+    }
 }
 
 struct CountdownAutomatic: Codable, Equatable, Identifiable {
@@ -378,22 +367,38 @@ enum CountdownAvailability: Equatable {
     var label: String? {
         switch self {
         case .available: return nil
-        case .loading: return "資料を確認中"
-        case .missingYear: return "行事ID付きの学校行事を取得してください。"
-        case .missingEvent: return "元の行事を確認できません。対象を選び直してください。"
-        case .sourcePending: return "保存済みの版は元PDFとの一致が未確認です。通知は保留しています。"
-        case .sourceChecking: return "元PDFとの一致を確認中です。通知は保留しています。"
-        case .sourceCheckFailed: return "元PDFとの一致を確認できませんでした。通知は保留しています。"
-        case .sourceDifference: return "保存済みの版と元PDFに差異があります。通知は保留しています。"
-        case .noClass: return "時間割でクラスを選択してください。"
-        case .noExam: return "保存済みの資料に該当する試験がありません。"
-        case .noDocument: return "試験時間割は未取得です。"
-        case .notAnalysed: return "試験時間割は未解析です。"
-        case .analysisFailed: return "試験時間割を解析できませんでした。"
-        case .expired: return "試験時間割の保存期間が終了しました。"
-        case .previousResult: return "試験時間割は前回の正常な解析結果です。"
-        case .changesUnavailable: return "時間割変更を読み込めません。試験の通知は保留しています。"
-        case .changesUnconfirmed: return "時間割変更の結果を確認中です。試験の通知は保留しています。"
+        case .loading:
+            return NSLocalizedString("資料を確認中", comment: "Countdown status for loading.")
+        case .missingYear:
+            return NSLocalizedString("行事ID付きの学校行事を取得してください。", comment: "Countdown status for missingYear.")
+        case .missingEvent:
+            return NSLocalizedString("元の行事を確認できません。対象を選び直してください。", comment: "Countdown status for missingEvent.")
+        case .sourcePending:
+            return NSLocalizedString("保存済みの版は元PDFとの一致が未確認です。通知は保留しています。", comment: "Countdown status for sourcePending.")
+        case .sourceChecking:
+            return NSLocalizedString("元PDFとの一致を確認中です。通知は保留しています。", comment: "Countdown status for sourceChecking.")
+        case .sourceCheckFailed:
+            return NSLocalizedString("元PDFとの一致を確認できませんでした。通知は保留しています。", comment: "Countdown status for sourceCheckFailed.")
+        case .sourceDifference:
+            return NSLocalizedString("保存済みの版と元PDFに差異があります。通知は保留しています。", comment: "Countdown status for sourceDifference.")
+        case .noClass:
+            return NSLocalizedString("時間割でクラスを選択してください。", comment: "Countdown status for noClass.")
+        case .noExam:
+            return NSLocalizedString("保存済みの資料に該当する試験がありません。", comment: "Countdown status for noExam.")
+        case .noDocument:
+            return NSLocalizedString("試験時間割は未取得です。", comment: "Countdown status for noDocument.")
+        case .notAnalysed:
+            return NSLocalizedString("試験時間割は未解析です。", comment: "Countdown status for notAnalysed.")
+        case .analysisFailed:
+            return NSLocalizedString("試験時間割を解析できませんでした。", comment: "Countdown status for analysisFailed.")
+        case .expired:
+            return NSLocalizedString("試験時間割の保存期間が終了しました。", comment: "Countdown status for expired.")
+        case .previousResult:
+            return NSLocalizedString("試験時間割は前回の正常な解析結果です。", comment: "Countdown status for previousResult.")
+        case .changesUnavailable:
+            return NSLocalizedString("時間割変更を読み込めません。試験の通知は保留しています。", comment: "Countdown status for changesUnavailable.")
+        case .changesUnconfirmed:
+            return NSLocalizedString("時間割変更の結果を確認中です。試験の通知は保留しています。", comment: "Countdown status for changesUnconfirmed.")
         }
     }
     var allowsNotification: Bool { self == .available || self == .previousResult }

@@ -38,7 +38,7 @@ extension TimetableView {
                 Group {
                     if column.unconfirmedPeriods.contains(period) {
                         Image(systemName: "questionmark").foregroundStyle(.secondary)
-                            .accessibilityLabel("\(day.month)月\(day.day)日、\(period)限、資料の確認が必要です")
+                            .accessibilityLabel(String(localized: "\(JapaneseDateDisplay.monthDay(day))、\(TimetableDisplayText.periodLabel(period))、資料の確認が必要です", comment: "VoiceOver for a grid cell whose source document needs review. Arguments are the date and period label."))
                     } else if plan.isNoClass {
                         Color.clear
                     } else {

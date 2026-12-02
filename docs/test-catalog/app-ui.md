@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`3dff3d0750dbea06eb21b801b963c66d8e37e654fd7ec156562915650e54d51f`
+`184195b5ac2898c260bb4e5e4d7cfd95efc9e5a4d6c14d46a940f7c5dde778e0`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -97,6 +97,7 @@ bash tools/test-app-ui.sh
 
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
+- `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
 - `test_countdown_progress_fixture_uses_matching_confirmed_source_evidence`
 - `test_change_workbook_checks_one_completed_analysis_both_before_and_after_relaunch`
 - `test_notification_navigation_can_reset_timetable_details_from_its_own_file`
@@ -128,6 +129,8 @@ bash tools/test-app-ui.sh
 - `test_status_launch_does_not_inherit_a_previous_events_fixture`
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
+- `test_notification_background_fixture_only_changes_the_worker_input`
+- `test_pending_countdown_evidence_shows_the_real_event_card_with_diagnostics_hidden`
 - `test_notification_readiness_probe_observes_os_without_granting_or_saving`
 - `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
 - `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`

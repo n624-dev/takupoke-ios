@@ -322,6 +322,30 @@
         "screen": "Notifications",
         "state": "notification-settings-enabled",
         "position": "current"
+      },
+      {
+        "id": "localized-main-color-menu",
+        "screen": "Settings / Main Color",
+        "state": "choices",
+        "position": "menu"
+      },
+      {
+        "id": "localized-link-opening-menu",
+        "screen": "Settings / Open Links In",
+        "state": "choices",
+        "position": "menu"
+      },
+      {
+        "id": "localized-main-color-saved",
+        "screen": "Settings / Main Color",
+        "state": "saved-after-relaunch",
+        "position": "current"
+      },
+      {
+        "id": "localized-link-opening-saved",
+        "screen": "Settings / Open Links In",
+        "state": "saved-after-relaunch",
+        "position": "current"
       }
     ],
     "testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors": [
@@ -363,6 +387,12 @@
         "id": "recovery-restart-succeeded",
         "screen": "PDF recovery",
         "state": "restart-succeeded",
+        "position": "current"
+      },
+      {
+        "id": "recovery-work-in-progress",
+        "screen": "Timetable Recovery",
+        "state": "checking-saved-pdf",
         "position": "current"
       }
     ],
@@ -414,6 +444,32 @@
         "screen": "PDF recovery",
         "state": "preview-adopted",
         "position": "current"
+      }
+    ],
+    "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption": [
+      {
+        "id": "recovery-exam-preview-merged",
+        "screen": "Exam Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "first-day-merged-periods"
+      },
+      {
+        "id": "recovery-exam-preview-next-day",
+        "screen": "Exam Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "second-day-first-period"
+      },
+      {
+        "id": "recovery-return-preview-merged",
+        "screen": "Exam Return Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "first-day-merged-periods"
+      },
+      {
+        "id": "recovery-return-preview-next-day",
+        "screen": "Exam Return Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "second-day-first-period"
       }
     ],
     "testTimetableTimesRevisionFailureKeepsSavedTimes": [
@@ -469,6 +525,12 @@
         "id": "events-cancelled-fetch-recovered",
         "screen": "School events",
         "state": "cancelled-fetch-recovered",
+        "position": "current"
+      },
+      {
+        "id": "events-fetch-in-progress",
+        "screen": "Settings / School Events",
+        "state": "download-in-progress",
         "position": "current"
       }
     ],
@@ -623,6 +685,66 @@
         "id": "files-unselected",
         "screen": "Timetable files",
         "state": "unselected",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-home-class",
+        "screen": "Home",
+        "state": "no-class-selected",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-links",
+        "screen": "Links",
+        "state": "not-downloaded",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-hidden-links",
+        "screen": "Links / Hidden Links",
+        "state": "no-hidden-links",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-timetable",
+        "screen": "Timetable",
+        "state": "no-class-selected",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-school-events",
+        "screen": "Settings / School Events",
+        "state": "not-downloaded",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-countdown",
+        "screen": "Settings / Countdown",
+        "state": "no-countdowns",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-countdown-school-events",
+        "screen": "Settings / Countdown / Select School Event",
+        "state": "no-events-with-identifiers",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-setup-data",
+        "screen": "Setup / Download Data",
+        "state": "data-not-downloaded",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-setup-files",
+        "screen": "Setup / Timetable Files",
+        "state": "no-file-selected",
+        "position": "current"
+      },
+      {
+        "id": "localized-empty-setup-class",
+        "screen": "Setup / Class",
+        "state": "no-class-selected",
         "position": "current"
       }
     ],
@@ -1498,6 +1620,354 @@
         "state": "optional-replacement-adopted",
         "position": "current"
       }
+    ],
+    "testNativeLocalizedTabRoutesKeepSchoolData": [
+      {
+        "id": "localized-home",
+        "screen": "Home",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-links",
+        "screen": "Links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-hidden-links",
+        "screen": "Hidden links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-timetable",
+        "screen": "Timetable",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-timetable-changes",
+        "screen": "Timetable changes",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-week-picker",
+        "screen": "Week selector",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-timetable-target-classes",
+        "screen": "Timetable / Timetable Changes Classes",
+        "state": "target-classes-picker",
+        "position": "current"
+      }
+    ],
+    "testNativeLocalizedDataSettingsRoutes": [
+      {
+        "id": "localized-settings",
+        "screen": "Settings",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-status",
+        "screen": "Status",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files",
+        "screen": "Files",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-regular",
+        "screen": "Files regular",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-changes",
+        "screen": "Files changes",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-exam",
+        "screen": "Files exam",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-return",
+        "screen": "Files return",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-school-events",
+        "screen": "School events",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data",
+        "screen": "Account data",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data-links",
+        "screen": "Account data links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data-names",
+        "screen": "Account data names",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data-times",
+        "screen": "Account data times",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-countdown",
+        "screen": "Countdown",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-countdown-automatic",
+        "screen": "Automatic Exam Display",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-countdown-editor",
+        "screen": "Countdown editor",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-school-events-detail",
+        "screen": "Settings / School Events / Details",
+        "state": "downloaded-results",
+        "position": "current"
+      }
+    ],
+    "testNativeLocalizedSupportAndSetupRoutes": [
+      {
+        "id": "localized-ai-models",
+        "screen": "Ai models",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-notification-settings",
+        "screen": "Notification settings",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-data",
+        "screen": "Setup data",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-files",
+        "screen": "Setup files",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-class",
+        "screen": "Setup class",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-notifications",
+        "screen": "Setup notifications",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help",
+        "screen": "Help",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about",
+        "screen": "About",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about-terms",
+        "screen": "About terms",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about-privacy",
+        "screen": "About privacy",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about-licenses",
+        "screen": "About licenses",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-start",
+        "screen": "Getting Started",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-timetable",
+        "screen": "View Timetable",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-links",
+        "screen": "Using Links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-updates",
+        "screen": "Updates and Notifications",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-troubleshooting",
+        "screen": "Troubleshooting",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-license-zipfoundation",
+        "screen": "Settings / About / Open Source Licenses / ZIPFoundation",
+        "state": "license-text",
+        "position": "current"
+      },
+      {
+        "id": "localized-license-schedule-csv",
+        "screen": "Settings / About / Open Source Licenses / denpa-schedule-csv",
+        "state": "license-text",
+        "position": "current"
+      },
+      {
+        "id": "localized-license-grdb",
+        "screen": "Settings / About / Open Source Licenses / GRDB.swift",
+        "state": "license-text",
+        "position": "current"
+      }
+    ],
+    "testNativeUnsupportedLanguageFallsBackToJapanese": [
+      {
+        "id": "localized-unsupported-language",
+        "screen": "Unsupported language",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativePseudolanguageExpandsRealTabLabels": [
+      {
+        "id": "localized-pseudolanguage",
+        "screen": "Pseudolanguage",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativeIPadCompatibilityInBothOrientations": [
+      {
+        "id": "localized-ipad-portrait",
+        "screen": "Ipad portrait",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-ipad-landscape",
+        "screen": "Ipad landscape",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativeLocalizedClassAndDepartmentSettings": [
+      {
+        "id": "localized-class-settings",
+        "screen": "Settings / Class",
+        "state": "saved-class-and-international-student-switch",
+        "position": "current"
+      },
+      {
+        "id": "localized-syllabus-department",
+        "screen": "Settings / Syllabus Department",
+        "state": "department-options",
+        "position": "current"
+      }
+    ],
+    "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges": [
+      {
+        "id": "localized-background-notification-1",
+        "screen": "Notification Center",
+        "state": "singular-timetable-update",
+        "position": "system"
+      },
+      {
+        "id": "localized-background-notification-2",
+        "screen": "Notification Center",
+        "state": "plural-timetable-update",
+        "position": "system"
+      }
+    ],
+    "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce": [
+      {
+        "id": "localized-countdown-pending-english",
+        "screen": "Countdown",
+        "state": "one-scheduled-notification-before-app-language-change",
+        "position": "countdown-event-card",
+        "nativeAppLanguage": "en"
+      },
+      {
+        "id": "localized-countdown-delivered-japanese",
+        "screen": "Notification Center",
+        "state": "delivered-after-app-language-change",
+        "position": "system",
+        "nativeAppLanguage": "ja"
+      }
+    ],
+    "testNativeSettingsLanguageChangeKeepsSavedClass": [
+      {
+        "id": "localized-settings-switched-english",
+        "screen": "Settings",
+        "state": "english-before-class-change",
+        "position": "current",
+        "nativeAppLanguage": "en"
+      },
+      {
+        "id": "localized-settings-switched-japanese",
+        "screen": "Settings",
+        "state": "japanese-after-class-change",
+        "position": "current",
+        "nativeAppLanguage": "ja"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -1640,6 +2110,8 @@
     "mapping-package-invalid",
     "mapping-save-failed",
     "recovery-adoption-write-failed",
+    "recovery-exam-preview-merged",
+    "recovery-exam-preview-next-day",
     "recovery-manual-adopted",
     "recovery-manual-explicit-limit",
     "recovery-manual-replacement-adopted",
@@ -1658,6 +2130,8 @@
     "recovery-preview-adopted",
     "recovery-preview-awaits-adoption",
     "recovery-restart-succeeded",
+    "recovery-return-preview-merged",
+    "recovery-return-preview-next-day",
     "recovery-source-missing",
     "retention-marker-unreadable",
     "retention-period-changed-dialog",
@@ -1725,6 +2199,76 @@
     "week-warning-material-recovery",
     "week-warning-recovered-single",
     "week-warning-recovered-single-crop",
-    "week-weekend-makeup-and-event"
+    "week-weekend-makeup-and-event",
+    "localized-home",
+    "localized-links",
+    "localized-hidden-links",
+    "localized-timetable",
+    "localized-timetable-changes",
+    "localized-settings",
+    "localized-status",
+    "localized-files",
+    "localized-files-regular",
+    "localized-files-changes",
+    "localized-files-exam",
+    "localized-files-return",
+    "localized-school-events",
+    "localized-account-data",
+    "localized-account-data-links",
+    "localized-account-data-names",
+    "localized-account-data-times",
+    "localized-countdown",
+    "localized-ai-models",
+    "localized-notification-settings",
+    "localized-setup-data",
+    "localized-setup-files",
+    "localized-setup-class",
+    "localized-setup-notifications",
+    "localized-help",
+    "localized-about",
+    "localized-about-terms",
+    "localized-about-privacy",
+    "localized-about-licenses",
+    "localized-unsupported-language",
+    "localized-pseudolanguage",
+    "localized-ipad-portrait",
+    "localized-ipad-landscape",
+    "localized-week-picker",
+    "localized-countdown-automatic",
+    "localized-countdown-editor",
+    "localized-help-start",
+    "localized-help-timetable",
+    "localized-help-links",
+    "localized-help-updates",
+    "localized-help-troubleshooting",
+    "localized-class-settings",
+    "localized-syllabus-department",
+    "localized-timetable-target-classes",
+    "localized-school-events-detail",
+    "localized-license-zipfoundation",
+    "localized-license-schedule-csv",
+    "localized-license-grdb",
+    "localized-empty-home-class",
+    "localized-empty-links",
+    "localized-empty-hidden-links",
+    "localized-empty-timetable",
+    "localized-empty-school-events",
+    "localized-empty-countdown",
+    "localized-empty-countdown-school-events",
+    "localized-empty-setup-data",
+    "localized-empty-setup-files",
+    "localized-empty-setup-class",
+    "localized-main-color-menu",
+    "localized-link-opening-menu",
+    "localized-main-color-saved",
+    "localized-link-opening-saved",
+    "events-fetch-in-progress",
+    "recovery-work-in-progress",
+    "localized-background-notification-1",
+    "localized-background-notification-2",
+    "localized-countdown-pending-english",
+    "localized-countdown-delivered-japanese",
+    "localized-settings-switched-english",
+    "localized-settings-switched-japanese"
   ]
 }

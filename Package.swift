@@ -29,6 +29,8 @@ let package = Package(
                     "Assets.xcassets",
                     "AppIcon.icon",
                     "Info.plist",
+                    "InfoPlist.xcstrings",
+                    "Localizable.xcstrings",
                     "PrivacyInfo.xcprivacy",
                     "LicenseDocuments",
                     "OpenSourceLicensesView.swift",

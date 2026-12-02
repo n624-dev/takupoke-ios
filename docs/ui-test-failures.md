@@ -1,3 +1,36 @@
+## #247 LinuxでPDF表示の変更後にXcodeプロジェクト生成が停止（2026-12-02）
+
+- 基点 `8af76461` の作業差分、Debian 13／Swift 6.1.2。通常UI生成の `app_test_project.py:538` で、PATH上の `plutil -convert json` がPickers用の `project.pbxproj` の変換を終了コード1で止めた。変更対象のSwiftソースの生成後検査、Apple SDKのビルド、実UIは未到達。製品ソース自体のSwift構文検査と日付のホストXCTest6件は成功した。
+- `plutil|Unimplemented|PropertyListSerialization` でN190と#243の生成記録を照合した。同じLinuxの変換で `Unimplemented` を確認した。#243と同じFoundationの一時OpenStep変換を用い、変更した4ファイルの生成後構文と呼び出し箇所を通常・手動の両方で確認した。Appleのプロジェクト生成・型検査・実操作は未実行。
+
+## #247のPDF復旧タイトルで文書種別のcaseが型検査に失敗（2026-12-02）
+
+- `decebcc9`、[実行46890489998・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/attempts/1)、iOS 27.0／Xcode・SDK 27.2。[手動単項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041796) は13:50:23 UTCに生成 `PDFRecoveryView.swift:26:15`、[通常errors-B](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041866) は13:53:31 UTCに同ファイルの21:15で停止。両方の全ログで確認した唯一のコンパイル診断は、`RecoveryDocumentKind` に `.examReturn` がないというエラーだった。`build-for-testing` が65で終了し、操作・撮影には未到達。統合先 `76ed3d37` にも同じ参照があった。
+- `PDFRecoveryView.swift|RecoveryDocumentKind|examReturn` で復旧画面の先行ビルド障害と、モデル・解析画面から復旧画面への呼出しを照合した。復旧の列挙型は既存の `.return` を持ち、試験資料側の別の列挙型は `.examReturn` を持つ。復旧タイトルの分岐を既存の種類に合わせ、日英カタログのキーと保存識別子を維持して型検査する。
+- 生成済みの通常・手動アプリから抽出した修正後の分岐は、Linux Swift 6.1.2で実際の列挙型を使う型検査に成功した。旧式を使う対照の初回は、一時パスをPython unittestがケース名と解釈してSwiftに到達しなかった。テストの指定と一時パスの受け渡しを分けて同じ対照を再実行する。
+
+## #247の通知受入fixtureで既存app-refresh登録の生成検査が失敗（2026-12-02）
+
+- `76ed3d37` と同じ生成器・fixture、Linux／Python 3.12。`test_generated_host_preserves_production_background_task_registration` は、実app-refresh登録の本体が製品と同じ2呼出しから `FixtureNotificationAcceptance.refresh()` に変更されているため停止した。手動生成器の残る21件は成功した。
+- `backgroundTask|app-refresh|FixtureNotificationAcceptance.refresh` で通知の先行検査と製品・生成コードを照合した。実OSが実行する登録とその2呼出しを製品と一致させる。架空の背景遷移からも同じ製品の更新メソッドを呼び、既存の配信・期限・採証の条件を維持する。
+- 2呼出しを戻した最初の再検査では、製品側の `await BackgroundRefresh.schedule()` と生成側で同じ `await` を保持していない差が残った。SwiftUIが保持するクロージャでのactor境界も含めて製品と一致させる。MainActor内の架空背景遷移は、同じスケジュール方法を直接呼ぶ。
+
+## #247と同じ週警告のスコープでSwiftがSQLを推論した（2026-12-02）
+
+- #243の[実行46881348958・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958/attempts/1)、iOS 27.0／SDK 27.2。13:29 UTC、通常UI生成アプリの `TimetableView+WeekSection.swift:93` で確認待ちの対象を結合した値が `SQL` と推論され、`String` を期待する通知行に渡せずビルドが停止した。実操作と撮影には未到達。
+- `scope|pending.map|SQL` で失敗した生成ソースと #247 の対応箇所を照合した。変換結果をSwiftの `String` として固定する。日付・クラス名・翻訳キーを維持し、GRDBが見えるコンパイル条件で確認する。
+- LinuxのGRDB型検査の初回呼出しはSQLiteのCヘッダーのパスを渡さず、`sqlite3.h` を見つけられなかった。リポジトリのSwift環境にあるヘッダーで型検査は成功したが、続く実行用リンクはSQLiteライブラリのパスが不足した。ヘッダーとライブラリの両方を同じ環境から指定して再検査する。
+
+## #247のロケール領収に対応するテスト登録が古い（2026-12-02）
+
+- `49374c97`、Linux／Python 3.12、`tools/test_catalog.py check --base decebcc9`。ロケール証拠の17件は成功したが、追加ケースの宣言が生成済みの `docs/test-catalog/ui-warning-evidence.md` に含まれず一覧検査が停止した。実Simulatorへの接続前の検査。
+- `ローカライズ|locale|台帳` で先行記録を照合した。今回の不足はテスト宣言の一覧だけ。既存のチェックポイントと検査条件を変えず、宣言から一覧を再生成する。
+
+## #247の日本語時間割で端末の地域により月日順が変わった（2026-12-02）
+
+- `cebc1774`、Linux Swift 6.1.2／Foundation。実際の `SchoolDate` と `JapaneseDateDisplay` を使う照合で、11月23日の短い日付が `ja_JP` では既存の `11/23`、`ja_GB`、`ja_FR`では `23/11`、`ja_CA`では `11-23` になった。同じ日に日本語の年月日、曜日、学校年度の値は維持された。
+- `JapaneseDateDisplay.numeric|weekRange|ja_JP` と既存の週見出しを照合。日本語の短い日付の月・日順と区切りは既存の表示に固定し、英語の短い日付は各地域のFoundation書式を使用する。フランスの端末地域で日本語へフォールバックした場合も、元の月日順と週の両端を検査する。
+
 ## PR #244の通常Aで保存済みの変更行の再編集が止まる（2026-12-02）
 
 - `ab85c616`、[全体46845439230試行1のiOS 26.5 A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174811)、SDK 27.2。`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は初回の103行除外と再起動前後のC保持・B除外を確認した。3行目の再編集で除外OFFのAX値0を確認し、10:29:08 UTCから曜日補完へ実接触した。アプリへの開始・移動・終了の配送後も値1を観測できず、10:29:27 UTCに `ApplicationChecks+Changes.swift:281` の15秒待機が失敗した。ケース308.448秒。失敗PNGとAXには一段前の「除外した行」、選択可能102行、3行目の選択無効と要確認1項目が表示された。
@@ -7070,8 +7103,79 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `4b34cf78` 前後の差分、Linux／Swift 6.1.2。架空アプリのXcodeプロジェクト生成には成功した。追加の構文検査で生成先を再帰的に一括指定し、Vendored Swift Packageの3つの `Package.swift` を同じモジュールに渡したため、同名ファイル診断で停止した。Apple SDKでのビルドや操作はこの試行の対象外。
 - `testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190と限定46850975487の記録を照合した。N190のOpenStep変換はFoundationを使う一時変換で完了した。Swiftの構文検査をアプリのSourcesとUIテストのSourcesに分け、独立する依存パッケージのmanifestをアプリへ混ぜない。最大文字の縦移動では実表示の警告・対象範囲・日付を始点候補にし、日付見出し全体の可視条件を維持した。
 
+### #247 — Linuxのリンク設定回帰テストがFoundationのAPI差で停止
+
+- 2026-12-02、候補 `f559d530` のLinux Swift 6.1.2で、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` が架空データの実行前、生成した `LinksModel.swift` の型検査で停止した。テストはSwiftUIの依存部分を置換し、設定の読込・保存・更新確認に実モデルを使う。差分の `String(localized:)` はこのホストのFoundationでは提供されない。
+- `LinkRow|LinkPreferences|localization|Localization` で索引を検索し、N242の実長押し・メニュー到達と今回のSwiftの型検査を区別した。基点の日本語メッセージと同じ返却経路を持ち、LinuxとAppleの両方で提供されるFoundationの `NSLocalizedString` と書式プレースホルダーを使う。既存の異常経路・確認条件・検索／設定の保存を変更しない。
+
+### #247 Linuxの旧カウントダウン通知移行テスト
+
+- 2026-12-02、基点 `481f4518` の作業差分、Linux Swift 6.1.2。実製品の通知メソッドを抜き出した `test_countdown_retries_missing_reservations_and_prioritizes_confirmed_capacity` の初回は `Probe.swift:791` の事前条件で停止した。Apple通知センターと実表示は未検証。停止条件は生成Swiftと照合する。
+- `Probe.swift:791|countdown_retries_missing_reservations|expirePrivateNotices` で旧通知の取り消し競合記録と照合した。今回は旧予約が残った状態で、架空の予約時刻が製品の分単位と異なっていた。製品の予約が使う日本時間の年月日時分をテストにも使う。元の通知ID・トリガーと発火時刻の一致、OS受付失敗後の予約保持、再試行後に重複しない条件を維持する。
+
+### #247 Linuxの時間割文言プローブで追加の型を参照できない（2026-12-02）
+
+- 基点 `693bce93` の表示文言の作業差分、Debian 13／Swift 6.1.2（Xcodeなし）。`test_timetable_change_names.py` の2件は、`TimetableLessonNames.swift` に追加した表示処理が参照する `ScheduleChange`、`ChangeNormalizer`、`JapaneseDateDisplay` がプローブのコンパイル入力になく停止した。画面表示・解析結果の条件は未実行。
+- `test_timetable_change_names|SchoolDate|TimetableLessonNames|型検査ダブル` で #242 の `SimulatorChangeRowSkipFixture` 未宣言と照合した。変更の表示だけが利用するAPIは `ChangeAnalysis.swift` に置く。元の試行に日付書式の実装と `SchoolDate` を加え、科目名・原文保持の既存の判定を維持する。
+- 依存追加後の同じ2件は、`periodTime` の入力範囲と表示区切りが同じ変数名で宣言されたため、Swift型検査の再宣言エラーで停止した。上記の型不足とは異なる。表示側の変数名を分け、既存の科目名と原文保持の判定を変えずに再実行する。
+- 同じ候補の独立Foundation XCTestでは、英国地域の数値日付が期待値の `1/4` でなく `01/04` と表示された。実装は標準書式の桁数を採用する。英国の月日順の確認には月名付きの `1 Apr` を使用し、XCTestでは日本語フォールバック、曜日、東京の時刻、年度境界も引き続き照合する。
+
+### #247 統合後の通知許可プローブが比較状態の型を参照できない（2026-12-02）
+
+- `bc5d7816`、Debian 13／Swift 6.1.2。`test_disabled_delivery_never_reads_os_settings_and_enabled_delivery_requires_real_status` は、OS照会を模して製品の通知許可処理を抽出し、生成先 `Probe.swift:136` の `status = nil` で未宣言のため型検査で停止した。許可・配信、画面表示は未到達。
+- `test_disabled_delivery_never_reads|test_actual_apply_keeps_denial|notification-auth-denied` で履歴と両側の実コードを照合した。比較状態に列挙を採用した後も旧プローブだけが文字列の状態を持っていた。同じ本番の列挙を読み込み、保存・読み込み失敗と日本語表示を照合する。既存のOS照会回数、拒否、前景への復帰、後着応答と設定保持の検査を維持する。
+
+## #247 取得エラーの原文保存を確認する抽出検査がコンパイルで停止（2026-12-02）
+
+- `7dc8f8b5`、Linux Swift 6.1.2。 `test_acquisition_acknowledges_only_committed_copy_and_honors_cancellation_during_migration` の `probe.swift` で、抽出した取得処理と `AcquisitionProblem` が参照する `MaterialError.diagnosticMessage` を架空の型が持たず、Swiftの型検査で停止した。実処理・Simulatorには未到達。
+- `provider-commit|test_change_preview_actions|抽出.*型` で #192・#193 の同じ検査を照合。今回は取得エラーの表示言語と保存時の原文を分離した境界が不足。本番の `MaterialError` も抽出し、取消フラグと原文を照合する。既存の原本保持・取消・保存後の応答の条件を維持する。
+
+### #247 手動訂正の日英切替で既存のソース契約が停止（2026-12-02）
+
+- 基点 `bc5d7816` の日英対応作業ツリー、Debian 13／Swift 6.1.2、SDK・Simulator未使用。`test_manual_*.py` 53件の初回で3件が失敗した。背景再照合・手動画像・採用診断のソース検査が、日本語固定のfixtureエラー代入、「等倍」の照会、「この資料全体の結果を使用」の接触を探して停止した。Swiftで実行した既存の確認・幾何XCTestは成功した。
+- `manual navigation target|manual-edit-done|captureWarningEvidence|persistAndRequireProof` で #246 の成功時撮影、N183-CI21、N191と照合した。過去の失敗はApple上の観測・接触に到達した後、今回はその前のソース契約。二言語の正確なラベルとローカライズした代入を検査する。ボタンの役割・識別子・枠の包含、1回の実接触、採用前後と再起動後の照合順を維持する。
+- 該当3件の限定再検査では2件が成功し、同じ手動画像・操作のソース検査に復旧バーの日本語固定照会が残っていた。復旧バーの各言語での正確な識別と、各役割の実メニュー操作名もまとめて照合する。
+
+### #247 統合後に旧UI登録・共通タブ操作の契約が停止（2026-12-02）
+
+- 候補 `9e763c0f`、Debian 13／Python 3.12.14／Swift 6.1.2、SDKとSimulatorなし。`test_all_source_tests_are_assigned_once_and_both_os_checks_are_required` と `test_both_suites_use_the_same_native_tab_contact` が静的なマニフェスト・操作コードの照合で失敗した。iOSの操作・撮影は未到達。
+- 同一候補の56件のUIマニフェスト照合で、公開ゲートの旧24件・依存先一覧、手動タブの日本語リテラル、復旧後のready直接照会で合計4失敗・1エラー。手動runnerの架空実行は、検証時にimportする `ui_test_manifest.py` が証跡台帳を見つけられず、完了・実行識別の判定前に停止した。先行の全件固定数、共通タブ操作、手動撮影の記録と照合した。旧90 UIケース、両OSの手動5ケース、全ての既存ゲートを保持し、追加の言語ゲートと実ロケール確認を固定値・順序の検査に含める。手動runnerの架空作業先には実台帳をコピーする。
+
+### #247 アプリのリソースを持たないSwiftホストの表示が英語書式になる（2026-12-02）
+
+- 統合候補 `1641b7eb` の Debian 13／Swift 6.1.2／SQLite 3.53.4。`tools/test-parsing.sh` は849件を実行し、`TimetableNameTests` の2ケースと `TimetableScheduleTests` の2ケースで12アサーション失敗。時限範囲とVoiceOverに英語の記号が入り、週と警告範囲に英語の月名が入った。日本語文言の内容、試験・変更の判定、保存には同じ失敗が出ていない。Appleのアプリバンドルによる表示は未到達。
+- 比較用のLinux Swiftインタープリターで `Bundle.main.developmentLocalization` を単独表示すると、Foundationのgetter内でsignal 4になった。先の849件ではこのgetterを呼んでおらず、異なる停止段階。Appleアプリ内の選択言語を尊重しつつ、アプリの言語を持たないホストのフォールバックをこのgetterに依存せず確認する。
+- `時間割文言プローブ|Linux.*Foundation|WeekRangeRetainsBothDates` で、以前はFoundation API不足で止まった検査と今回の実出力を照合した。このホストの `Bundle.main.localizations` は空だが `preferredLocalizations` は `en` を返し、現在地域は `001`。日本語でも地域 `001` の数値日付は日・月の順になった。日本語カタログを持つアプリだけOSの選択言語と地域を使用し、アプリの言語リソースがないホストでは日本語・日本を既定にする。既存の日本語期待値と英語・地域別の書式検査を維持する。
+- 同じlocale修正を含む `a4e70c33` のLinux Python全414件（567.868秒）では、`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` と `partial-verifying-expired-ready` の各子プロセスが15秒で停止し、環境skipは2件。既往の #118 とローカライズ基盤の同条件を照合した。同時にSwiftの検査が進行していたが下位原因は未確定。実Apple Runtimeの結果とは区別し、変更のない準備コードを同じ期限・期待値で単独実行する。
+
+### #247 日英のXCTest移植後に日本語だけの構文照合が停止（2026-12-02）
+
+- `963ea073`、Linux／Python 3.12.14／Swift 6.1.2。追加の言語別画面を統合した後のUIマニフェスト検査56件のうち4件は、最大文字の週警告アンカー、通知準備の待機位置、保存した変更と確認ダイアログのソース照合で失敗した。Simulatorの実操作・撮影は未到達。
+- `test_enlarged_week_warning|test_retained_row_checks|test_row_apply|test_notification_readiness_probe` で旧ケースと同じ観測・保存順を照合。日本語固定の照会と、ネストした `ui(...)` の閉じ括弧で早く終わるSwitch呼び出し検査を修正する。週警告と対象日、元科目と除外科目、実確認の各タップ、3つのSwitchと0.33秒の物理操作を同じ条件で要求する。
+
+### #247 新しい通知XCTestのLinux台帳検査
+
+- 2026-12-02、基点 `decebcc9` に予約置換修正 `44004d72` を加えた作業差分、Linux Swift 6.1.2／Python 3.12。通知XCTestの構文検査は成功。テスト台帳は架空入力のSwiftファイルをXCTest宣言側へ登録して拒否した。画像台帳は新しい通知画像が既存の必須公開チェックポイント一覧にないため拒否した。Appleビルド・通知配信は未実行。
+- `No test declarations|known_cases_and_keeps_pending|画像台帳` で台帳の分担と検証を照合した。架空入力のSwiftは関連ソースとして登録する。通知の実画像は各新規XCTestの成功添付として出力する。既存の必須公開画像の条件や台帳は変えない。
+
+### #247 発火時刻を跨いだ旧通知の置換検査
+
+- 2026-12-02、基点 `acdfd9ab` の作業差分、Linux Swift 6.1.2。通知の実メソッドを切り出した検査は、既定クロージャの中括弧を関数本体と見なして `keepsDelivered` の宣言途中で停止した。バックグラウンドのキャンセル検査は同一試行で成功。通知履歴の照合とiOSでの配信には未到達。
+- `keepsDelivered|expected.*body|test_countdown_retries_missing` で生成Swiftを照合した。スコープの照合器は既定値nilで渡し、省略した場合は従来の履歴判定を使う。通知日時を跨ぐ条件と確認項目は維持する。
+
 ## #243 週の変更対象範囲を `SQL` と推論してビルド停止（2026-12-02）
 
 - `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
 - `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
 - Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。
+
+### #247 カウントダウン通知のキャンセルと学内データ期限処理の重複
+
+- 2026-12-02、基点 `a00e4d21`、Linux Swift 6.1.2。実際の予約置換の応答を止め、キャンセルと学内資料の期限判定を行う回帰を追加すると、`Probe.swift:1042` の `cancel → expire`、変更なし・個人または公開・未配信で停止した。遅い応答後に有効な予約が取り消された。Appleの配信は未実行。
+- `expirePrivateNotices|cancelNotificationReconciliation|NotificationWriteOwner` で、11月27日の学内資料切替の回帰と、発火日時を跨いだ置換試験を照合した。今回は取り消しと学内期限処理が別々に計画の世代を更新する。期限処理が作用しない個人・公開用の置換に、最新の照合計画を両方の処理にわたって引き継ぐ。時刻が変わった予約、解除済みの予約、期限処理対象の学内通知は引き継がない。
+
+### #247 一時的な学内データ不可のあとに消える配信済み通知
+
+- 2026-12-02、基点 `8af76461`、Linux Swift 6.1.2。実際のアプリ準備と期限処理を接続した通知検査の初回は、抽出したテスト用の名称変更により `expirePrivateNotices` から `invalidatePrivateNotificationPlan` を参照できずコンパイルで停止した。配信の判定には未到達。
+- `expirePrivateNotices|invalidatePrivateNotificationPlan|通知のキャンセルと学内データ期限処理` で抽出元を照合した。従来の単独検査用の呼出しをテスト側で包み、実際の期限処理とその内部呼出しは元の名前で接続する。
+- 基点の再試行は `Probe.swift:1278` の `full=false delivered=true write=true reads=true` で停止した。準備の例外処理と学内通知の停止を通り、正時に既配信の通知を遅い置換の完了処理が消した。iOS通知サービスは未検証。

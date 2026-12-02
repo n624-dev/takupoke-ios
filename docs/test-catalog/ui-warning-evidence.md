@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`2dad83a2c41de077049ede8f4c8c2361fa960d3b39a88da28ceb361e529d8af9`
+`a2e42e4ef26cdaf262b59de40c6890f39dea745540d6158cf86f4127d5c04d8b`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -28,9 +28,13 @@ bash tools/test-manual-ui.sh
 - `test_bad_png_never_becomes_evidence`
 - `test_middle_corruption_is_rejected_even_with_an_intact_header_and_end`
 - `test_real_sized_notice_crop_passes_collection_and_archive_review`
+- `test_switched_notifications_bind_each_native_locale_png_and_exact_probe`
 - `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
+- `test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
+- `test_missing_native_label_receipt_or_language_is_rejected`
+- `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`
 - `test_missing_required_route_prevents_review`
 - `test_passing_xctest_without_its_required_capture_fails_collection`
 - `test_required_both_explicit_distinct_receipts`
@@ -106,6 +110,7 @@ bash tools/test-manual-ui.sh
 
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
+- `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
 - `test_countdown_progress_fixture_uses_matching_confirmed_source_evidence`
 - `test_change_workbook_checks_one_completed_analysis_both_before_and_after_relaunch`
 - `test_notification_navigation_can_reset_timetable_details_from_its_own_file`
@@ -137,6 +142,8 @@ bash tools/test-manual-ui.sh
 - `test_status_launch_does_not_inherit_a_previous_events_fixture`
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
+- `test_notification_background_fixture_only_changes_the_worker_input`
+- `test_pending_countdown_evidence_shows_the_real_event_card_with_diagnostics_hidden`
 - `test_notification_readiness_probe_observes_os_without_granting_or_saving`
 - `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
 - `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`

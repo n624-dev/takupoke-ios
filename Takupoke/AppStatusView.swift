@@ -27,10 +27,10 @@ struct AppStatusEvidence {
     }
 
     @MainActor var eventsStatus: StatusPresentation {
-        guard let year else { return .init(title: "学校年度を確認してください", tone: .attention) }
+        guard let year else { return .init(title: NSLocalizedString("学校年度を確認してください", comment: "Status dashboard label describing local data or service availability."), tone: .attention) }
         let source = services.eventsPresentation(events, year: year)
         if let source, source.updateWaiting {
-            return .init(title: "更新待ち", tone: .attention, detail: source.warningMessage)
+            return .init(title: NSLocalizedString("更新待ち", comment: "Status dashboard label describing local data or service availability."), tone: .attention, detail: source.warningMessage, updateState: .updateWaiting)
         }
         return .schoolEvents(ready: events.ready, failed: events.failed,
             checking: events.busy || events.isChecking(year: year),
@@ -43,7 +43,7 @@ struct AppStatusEvidence {
         guard let year, let version = currentEventsVersion(year: year, at: now), version.dataVersion == events.saved[year]?.dataVersion,
               version.reviewState == "reviewed",
               let date = version.reviewCheckedAt, date <= now else { return FunctionalStatusSnapshot.unknown }
-        return .init(title: "確認済み", tone: .good)
+        return .init(title: NSLocalizedString("確認済み", comment: "Status dashboard label describing local data or service availability."), tone: .good)
     }
 
     var eventsLastReviewedAt: Date? {
@@ -55,11 +55,11 @@ struct AppStatusEvidence {
     }
 
     var eventsRevision: StatusPresentation {
-        guard let year, let saved = events.saved[year] else { return .init(title: "未取得", tone: .neutral) }
+        guard let year, let saved = events.saved[year] else { return .init(title: NSLocalizedString("未取得", comment: "Status dashboard label describing local data or service availability."), tone: .neutral) }
         guard let version = currentEventsVersion(year: year, at: Date()), let savedVersion = saved.dataVersion else { return FunctionalStatusSnapshot.unknown }
-        if savedVersion == version.dataVersion { return .init(title: "配信版と一致", tone: .good) }
-        if publisherWaiting { return .init(title: "保存済み", tone: .neutral) }
-        return .init(title: "更新あり", tone: .attention)
+        if savedVersion == version.dataVersion { return .init(title: NSLocalizedString("配信版と一致", comment: "Status dashboard label describing local data or service availability."), tone: .good) }
+        if publisherWaiting { return .init(title: NSLocalizedString("保存済み", comment: "Status dashboard label describing local data or service availability."), tone: .neutral) }
+        return .init(title: NSLocalizedString("更新あり", comment: "Status dashboard label describing local data or service availability."), tone: .attention)
     }
 
     @MainActor var linkStatus: StatusPresentation {
@@ -74,14 +74,14 @@ struct AppStatusEvidence {
     @MainActor var summary: StatusPresentation {
         let missing = missingRequiredDocuments
         return .dataSummary([
-            ("学校行事", eventsUpdateState),
-            ("リンク一覧", .distributed(acquired: links.saved != nil, updateAvailable: links.updateAvailable,
+            (String(localized: "学校行事"), eventsUpdateState),
+            (String(localized: "リンク一覧"), .distributed(acquired: links.saved != nil, updateAvailable: links.updateAvailable,
                                   failed: links.failed, busy: links.busy || !links.ready && !links.failed,
                                   confirmation: links.revisionConfirmation)),
-            ("名称データ", .distributed(acquired: mappings.current != nil, updateAvailable: mappings.updateAvailable,
+            (String(localized: "名称データ"), .distributed(acquired: mappings.current != nil, updateAvailable: mappings.updateAvailable,
                                   failed: mappings.failed, busy: mappings.busy || !mappings.ready && !mappings.failed,
                                   confirmation: mappings.revisionConfirmation)),
-            ("授業時刻", .distributed(acquired: times.current != nil, updateAvailable: times.updateAvailable,
+            (String(localized: "授業時刻"), .distributed(acquired: times.current != nil, updateAvailable: times.updateAvailable,
                                   failed: times.failed, busy: times.busy || !times.ready && !times.failed,
                                   confirmation: times.revisionConfirmation)),
         ] + materialUpdates(missing: missing) + specialUpdates(missing: missing))
@@ -122,7 +122,7 @@ struct AppStatusEvidence {
 
     private func materialUpdates(missing: Set<TimetableDaySchedule.RequiredDocument>) -> [(title: String, state: DataUpdateState)] {
         guard materials.ready else {
-            return [("通常時間割・時間割変更", materials.failed ? .unavailable : .checking)]
+            return [(NSLocalizedString("通常時間割・時間割変更", comment: "Status dashboard label describing local data or service availability."), materials.failed ? .unavailable : .checking)]
         }
         return [MaterialKind.timetable, .changes].map { kind in
             if kind == .timetable && missing.contains(.timetable) { return (kind.title, .unavailable) }
@@ -133,7 +133,7 @@ struct AppStatusEvidence {
     }
 
     private func specialUpdates(missing: Set<TimetableDaySchedule.RequiredDocument>) -> [(title: String, state: DataUpdateState)] {
-        guard specials.ready else { return [("試験・返却時間割", specials.failed ? .unavailable : .checking)] }
+        guard specials.ready else { return [(NSLocalizedString("試験・返却時間割", comment: "Status dashboard label describing local data or service availability."), specials.failed ? .unavailable : .checking)] }
         return SpecialScheduleKind.allCases.map { kind in
             if missing.contains(.special(kind)) { return (kind.title, .unavailable) }
             let state = FileStatusPresentation.special(specials.availability, kind: kind,
@@ -153,20 +153,20 @@ struct AppStatusEvidence {
     }
 
     var networkStatus: StatusPresentation {
-        guard let available = application.networkPathAvailable else { return .init(title: "未確認", tone: .unknown) }
-        return .init(title: available ? "ネットワーク接続あり" : "ネットワーク接続なし", tone: available ? .neutral : .attention,
-                     detail: "端末の接続状況です。APIの応答を保証するものではありません。")
+        guard let available = application.networkPathAvailable else { return .init(title: NSLocalizedString("未確認", comment: "Status dashboard label describing local data or service availability."), tone: .unknown) }
+        return .init(title: available ? NSLocalizedString("ネットワーク接続あり", comment: "Status dashboard label describing local data or service availability.") : NSLocalizedString("ネットワーク接続なし", comment: "Status dashboard label describing local data or service availability."), tone: available ? .neutral : .attention,
+                     detail: NSLocalizedString("端末の接続状況です。APIの応答を保証するものではありません。", comment: "Status dashboard label describing local data or service availability."))
     }
     var storageStatus: StatusPresentation {
-        if application.retentionFailure { return .init(title: "保存データを利用できません", tone: .unavailable, detail: application.retentionFailureMessage) }
+        if application.retentionFailure { return .init(title: NSLocalizedString("保存データを利用できません", comment: "Status dashboard label describing local data or service availability."), tone: .unavailable, detail: application.retentionFailureMessage) }
         if (!materials.ready && materials.failed) || (!specials.ready && specials.failed) || (!events.ready && events.failed) ||
             (!links.ready && links.failed) || (!mappings.ready && mappings.failed) || (!times.ready && times.failed) {
-            return .init(title: "保存データを読み込めません", tone: .unavailable)
+            return .init(title: NSLocalizedString("保存データを読み込めません", comment: "Status dashboard label describing local data or service availability."), tone: .unavailable)
         }
         if !application.readyForCurrentPeriod || !materials.ready || !specials.ready || !events.ready || !links.ready || !mappings.ready || !times.ready {
-            return .init(title: "保存データを確認中", tone: .unknown)
+            return .init(title: NSLocalizedString("保存データを確認中", comment: "Status dashboard label describing local data or service availability."), tone: .unknown)
         }
-        return .init(title: "保存先を利用可能", tone: .good)
+        return .init(title: NSLocalizedString("保存先を利用可能", comment: "Status dashboard label describing local data or service availability."), tone: .good)
     }
 
     static func selectedYear(_ value: String, today: SchoolDate) -> Int? {
@@ -249,7 +249,7 @@ struct AppStatusView: View {
     var body: some View {
         List {
             Section {
-                StatusRow(title: "利用中のデータの確認状況", status: evidence.summary)
+                StatusRow(title: String(localized: "利用中のデータの確認状況"), status: evidence.summary)
                     .accessibilityIdentifier("status-data-summary")
                 if let checked = services.cache.checkedAt {
                     LabeledContent("稼働情報の取得・確認") { Text(checked, format: JapaneseDateDisplay.timestamp) }
@@ -318,23 +318,23 @@ struct AppStatusView: View {
     private var distributedData: some View {
         Section {
             NavigationLink { SchoolEventsSettingsView(model: schoolEvents) } label: {
-                StatusRow(title: "学校行事", status: evidence.eventsStatus,
-                          subtitle: evidence.year.map { "\($0)年度" },
-                          date: evidence.year.flatMap { schoolEvents.saved[$0]?.lastEventsCheckedAt }, dateLabel: "行事データの更新確認")
+                StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus,
+                          subtitle: evidence.year.map { String(localized: "\(String($0))年度") },
+                          date: evidence.year.flatMap { schoolEvents.saved[$0]?.lastEventsCheckedAt }, dateLabel: String(localized: "行事データの更新確認"))
             }.accessibilityIdentifier("status-events")
             NavigationLink { LinksDataDetailView() } label: {
-                StatusRow(title: "リンク一覧", status: evidence.linkStatus, date: links.saved?.checkedAt, dateLabel: "最終取得")
+                StatusRow(title: String(localized: "リンク一覧"), status: evidence.linkStatus, date: links.saved?.checkedAt, dateLabel: String(localized: "最終取得"))
             }.accessibilityIdentifier("status-links")
             NavigationLink { MappingSettingsView(model: mappings) } label: {
-                StatusRow(title: "名称データ", status: evidence.mappingStatus, date: mappings.current?.fetchedAt, dateLabel: "最終取得")
+                StatusRow(title: String(localized: "名称データ"), status: evidence.mappingStatus, date: mappings.current?.fetchedAt, dateLabel: String(localized: "最終取得"))
             }.accessibilityIdentifier("status-mappings")
             NavigationLink { TimetableTimesDetailView() } label: {
-                StatusRow(title: "授業時刻", status: evidence.timesStatus, date: times.current?.fetchedAt, dateLabel: "最終取得")
+                StatusRow(title: String(localized: "授業時刻"), status: evidence.timesStatus, date: times.current?.fetchedAt, dateLabel: String(localized: "最終取得"))
             }.accessibilityIdentifier("status-times")
             NavigationLink("学校アカウントで取得・更新") { AccountDataSettingsView() }
-            StatusRow(title: "行事の内容レビュー", status: evidence.eventsReview,
-                      date: evidence.eventsLastReviewedAt, dateLabel: "最終レビュー")
-            StatusRow(title: "端末に保存した行事", status: evidence.eventsRevision)
+            StatusRow(title: String(localized: "行事の内容レビュー"), status: evidence.eventsReview,
+                      date: evidence.eventsLastReviewedAt, dateLabel: String(localized: "最終レビュー"))
+            StatusRow(title: String(localized: "端末に保存した行事"), status: evidence.eventsRevision)
         } header: { Text("配信データ") } footer: {
             Text("元PDFとの照合、配信元のレビュー、端末保存版の確認結果をそれぞれ表示します。")
         }
@@ -380,22 +380,22 @@ struct AppStatusView: View {
 
     private var deviceData: some View {
         Section("この端末") {
-            StatusRow(title: "ネットワーク", status: evidence.networkStatus)
+            StatusRow(title: String(localized: "ネットワーク"), status: evidence.networkStatus)
                 .accessibilityIdentifier("status-device-network")
             NavigationLink { AccountDataSettingsView() } label: {
-                StatusRow(title: "学内認証", status: .init(title: account.busy ? "取得・認証中" : "データ取得時に認証", tone: account.busy ? .checking : .neutral),
-                          subtitle: "保存済みデータの有無と、現在の認証状態は別に扱います。")
+                StatusRow(title: String(localized: "学内認証"), status: .init(title: account.busy ? String(localized: "取得・認証中") : String(localized: "データ取得時に認証"), tone: account.busy ? .checking : .neutral),
+                          subtitle: String(localized: "保存済みデータの有無と、現在の認証状態は別に扱います。"))
             }
             NavigationLink { materialSettings } label: {
-                StatusRow(title: "ファイルの自動確認", status: .init(
-                    title: materials.fileRefreshQueue.suspended || specialSchedules.fileRefreshQueue.suspended ? "一時停止中" : "有効",
+                StatusRow(title: String(localized: "ファイルの自動確認"), status: .init(
+                    title: materials.fileRefreshQueue.suspended || specialSchedules.fileRefreshQueue.suspended ? String(localized: "一時停止中") : String(localized: "有効"),
                     tone: .neutral))
             }
             backgroundRefreshStatus
-            StatusRow(title: "ローカル保存データ", status: evidence.storageStatus)
+            StatusRow(title: String(localized: "ローカル保存データ"), status: evidence.storageStatus)
                 .accessibilityIdentifier("status-device-storage")
             NavigationLink { materialSettings } label: {
-                StatusRow(title: "選択ファイルへのアクセス", status: .init(title: "各ファイルの確認結果を参照", tone: .neutral))
+                StatusRow(title: String(localized: "選択ファイルへのアクセス"), status: .init(title: String(localized: "各ファイルの確認結果を参照"), tone: .neutral))
             }
         }
     }
@@ -404,17 +404,17 @@ struct AppStatusView: View {
         let record = BackgroundRefresh.diagnostics()
         let title: String
         switch record.reservation {
-        case .scheduled: title = "iPhoneが更新依頼を受付済み"
-        case .unavailable: title = "iPhoneのバックグラウンド更新を利用できません"
-        case .notPermitted, .pendingLimit, .otherFailure: title = "最新の更新依頼は受け付けられませんでした"
-        case nil: title = "更新依頼の記録なし"
+        case .scheduled: title = NSLocalizedString("iPhoneが更新依頼を受付済み", comment: "Status dashboard label describing local data or service availability.")
+        case .unavailable: title = NSLocalizedString("iPhoneのバックグラウンド更新を利用できません", comment: "Status dashboard label describing local data or service availability.")
+        case .notPermitted, .pendingLimit, .otherFailure: title = NSLocalizedString("最新の更新依頼は受け付けられませんでした", comment: "Status dashboard label describing local data or service availability.")
+        case nil: title = NSLocalizedString("更新依頼の記録なし", comment: "Status dashboard label describing local data or service availability.")
         }
         return VStack(alignment: .leading, spacing: 5) {
             Text("アプリを閉じている間の更新").font(.headline)
             Text(title).font(.subheadline)
-            backgroundRefreshDate("最後に依頼", record.lastAttemptAt)
-            backgroundRefreshDate("最後に受付", record.lastScheduledAt)
-            backgroundRefreshDate("最後に実行", record.lastExecutionAt)
+            backgroundRefreshDate(String(localized: "最後に依頼"), record.lastAttemptAt)
+            backgroundRefreshDate(String(localized: "最後に受付"), record.lastScheduledAt)
+            backgroundRefreshDate(String(localized: "最後に実行"), record.lastExecutionAt)
             Text("実行する時刻はiPhoneが決めます。").foregroundStyle(.secondary)
         }
         .font(.caption)

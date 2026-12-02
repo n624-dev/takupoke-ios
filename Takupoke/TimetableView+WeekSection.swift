@@ -4,35 +4,36 @@ extension TimetableView {
     func weekSection(within bounds: ClosedRange<SchoolDate>) -> some View {
         Section {
             TimetableWeekControls(timetable: self, bounds: bounds)
-            Picker("表示モード", selection: $includesChanges) {
-                Text("通常").tag(false)
-                Text("変更込み").tag(true)
+            Picker(String(localized: "表示モード", comment: "Segmented control for the weekly timetable mode."), selection: $includesChanges) {
+                Text(String(localized: "通常", comment: "Regular timetable mode without changes.")).tag(false)
+                Text(String(localized: "変更込み", comment: "Timetable mode that applies changes.")).tag(true)
             }
             .pickerStyle(.segmented)
             if let updateFocus {
-                LabeledContent("通知から表示した日", value: "\(updateFocus.month)月\(updateFocus.day)日")
+                LabeledContent(String(localized: "通知から表示した日", comment: "Identification of the timetable date opened by a notification."), value: JapaneseDateDisplay.monthDay(updateFocus))
                     .accessibilityIdentifier("timetable-update-day")
             }
             if let updateMessage { Text(updateMessage).font(.caption).foregroundStyle(.secondary) }
             TimetableWeekNotices(timetable: self)
             if selectedClasses.isEmpty {
                 if savedClasses.isEmpty {
-                    Text("クラスを設定すると時間割を表示します。").foregroundStyle(.secondary)
+                    Text(String(localized: "クラスを設定すると時間割を表示します。", comment: "No timetable class has been selected.")).foregroundStyle(.secondary)
                 } else {
-                    InlineWarning("保存したクラスは現在の資料に見つかりません。資料を再解析するか、クラスを選び直してください。")
+                    InlineWarning(verbatim: String(localized: "保存したクラスは現在の資料に見つかりません。資料を再解析するか、クラスを選び直してください。", comment: "Warning for a saved class missing from the currently available documents."))
                 }
             } else {
                 TimetableWeekGridRow(timetable: self, bounds: bounds)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
             }
             if selectedClasses.isEmpty { weekEvents(on: weekStart) }
-        } header: { Text("週の時間割") }
+        } header: { Text(String(localized: "週の時間割", comment: "Heading for the timetable of the current week.")) }
     }
 
     fileprivate func weekControls(within bounds: ClosedRange<SchoolDate>) -> some View {
         let selected = weekStart
         let hasPrevious = selected.addingDays(-7).map { bounds.contains($0) } ?? false
         let hasNext = selected.addingDays(7).map { bounds.contains($0) } ?? false
+        let wrapLongLabels = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
         return ViewThatFits(in: .horizontal) {
             weekControlRow(start: selected, compact: false, hasPrevious: hasPrevious, hasNext: hasNext)
             weekControlRow(start: selected, compact: true, hasPrevious: hasPrevious, hasNext: hasNext)
@@ -42,9 +43,9 @@ extension TimetableView {
                     calendarButton(start: selected, compact: true, fitsOwnRow: true)
                 }
                 HStack {
-                    previousWeekButton(available: hasPrevious)
+                    previousWeekButton(available: hasPrevious, wrapsLabel: wrapLongLabels)
                     Spacer()
-                    nextWeekButton(available: hasNext)
+                    nextWeekButton(available: hasNext, wrapsLabel: wrapLongLabels)
                 }
             }
         }
@@ -62,8 +63,8 @@ extension TimetableView {
             notices += changeNotices(on: days, sourceIndex: schedule.sourceIndex, schoolYear: year)
         }
         if let weekday = issues.first(where: { $0.issue == .weekdayOverride }) {
-            notices.append(.init(id: "timetable-warning-weekday", summary: "曜日振替は未反映",
-                message: weekday.issue.message + "。曜日振替を反映していません。", scope: weekday.scopeLabel,
+            notices.append(.init(id: "timetable-warning-weekday", summary: String(localized: "曜日振替は未反映", comment: "Weekly warning summary for an unresolved weekday substitution."),
+                message: String(localized: "曜日振替を確定できません。曜日振替を反映していません。", comment: "Weekly warning when a published weekday substitution cannot be confirmed."), scope: weekday.scopeLabel,
                 action: .weekdayOverride))
         }
         notices += specialNotices(issues)
@@ -84,11 +85,13 @@ extension TimetableView {
                 message: notice.message(for: MaterialKind.changes.title), warning: notice.showsWarning, action: .changes))
         }
         if !pending.isEmpty {
-            let scope: String = pending.map { day, targets -> String in
+            let scopes: [String] = pending.map { day, targets -> String in
                 let classes = selectedClasses.filter { name in targets.contains { $0.scope.includes(name) } }
-                return "\(day.month)月\(day.day)日（\(TimetableDisplayText.classNames(classes))）"
-            }.joined(separator: "、")
-            notices.append(.init(id: "week-change-pending-targets", summary: "時間割変更の対象は確認待ち",
+                let format = NSLocalizedString("%@（%@）", comment: "Warning scope with affected dates, followed by unchanged class names.")
+                return String.localizedStringWithFormat(format, JapaneseDateDisplay.monthDay(day), TimetableDisplayText.classNames(classes))
+            }
+            let scope: String = scopes.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")
+            notices.append(.init(id: "week-change-pending-targets", summary: String(localized: "時間割変更の対象は確認待ち", comment: "Weekly warning summary for changes with unconfirmed targets."),
                 message: ChangePendingWarning.message(for: pending.flatMap { $0.1 }), scope: scope, action: .changes))
         }
         return notices
@@ -108,10 +111,10 @@ extension TimetableView {
         notices += unresolved.map { issue in
             let summary: String
             switch issue.issue {
-            case .termUnknown: summary = "通常時間割の学期は未確認"
-            case .outsideTerm: summary = "通常時間割の対象外の日があります"
-            case .classMissing: summary = "選択したクラスの通常時間割がありません"
-            default: summary = "通常時間割は未反映"
+            case .termUnknown: summary = String(localized: "通常時間割の学期は未確認", comment: "Weekly warning summary for an unknown placement of an academic term.")
+            case .outsideTerm: summary = String(localized: "通常時間割の対象外の日があります", comment: "Weekly warning summary for dates outside the Regular Timetable term.")
+            case .classMissing: summary = String(localized: "選択したクラスの通常時間割がありません", comment: "Weekly warning summary for selected classes missing from the Regular Timetable.")
+            default: summary = String(localized: "通常時間割は未反映", comment: "Weekly warning summary for the Regular Timetable.")
             }
             return .init(id: "timetable-warning-timetable-\(issue.issue)", summary: summary,
                          message: issue.issue.message, scope: issue.scopeLabel, action: .timetable)
@@ -124,13 +127,13 @@ extension TimetableView {
         var notices: [TimetableWeekNotice] = []
         if !availability.ready {
             if availability.loadFailed {
-                notices.append(.init(id: "timetable-warning-special-load", summary: "試験・返却資料を読み込めません",
-                    message: "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。",
+                notices.append(.init(id: "timetable-warning-special-load", summary: String(localized: "試験・返却資料を読み込めません", comment: "Weekly warning summary for stored special timetable documents."),
+                    message: String(localized: "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。", comment: "Failure loading saved information about the special timetables."),
                     action: .reloadSpecials))
             } else {
                 notices.append(.init(id: "timetable-special-loading", summary: nil,
-                    message: "試験・返却資料は未確認です。通常時間割は参考表示です。",
-                    warning: false, loading: "試験・返却資料を読み込み中⋯"))
+                    message: String(localized: "試験・返却資料は未確認です。通常時間割は参考表示です。", comment: "Pending load of saved information about the special timetables."),
+                    warning: false, loading: String(localized: "試験・返却資料を読み込み中⋯", comment: "Reading previously saved information about the special timetables.")))
             }
         }
         for kind in SpecialScheduleKind.allCases {
@@ -144,7 +147,7 @@ extension TimetableView {
             ].compactMap { $0 }.joined(separator: " ")
             let summary: String? = if !availability.ready { nil }
                 else if let notice { notice.weekSummary(for: kind.title, busy: availability.busy, hasUncoveredScope: needsScope) }
-                else { "\(kind.title)は未反映" }
+                else { String(localized: "\(kind.title)は未反映", comment: "Weekly warning summary for a timetable analysis waiting to be applied.") }
             notices.append(.init(id: "timetable-warning-\(kind.rawValue)", summary: summary,
                 message: message, scope: issue?.scopeLabel, warning: notice?.showsWarning ?? (availability.ready || availability.loadFailed),
                 action: .special(kind)))
@@ -155,12 +158,12 @@ extension TimetableView {
     private func eventNotices(on days: [SchoolDate], services: ServiceStatusModel) -> [TimetableWeekNotice] {
         guard schoolEvents.ready else {
             if schoolEvents.failed && !schoolEvents.busy {
-                return [.init(id: "timetable-warning-events-load", summary: "学校行事を読み込めません",
-                    message: "学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。", action: .reloadEvents)]
+                return [.init(id: "timetable-warning-events-load", summary: String(localized: "学校行事を読み込めません", comment: "Weekly warning summary for stored School Events."),
+                    message: String(localized: "学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。", comment: "Failure loading stored School Events."), action: .reloadEvents)]
             }
             return [.init(id: "timetable-events-loading", summary: nil,
-                message: "学校行事は未確認です。通常時間割は参考表示です。",
-                warning: false, loading: "学校行事を読み込み中⋯")]
+                message: String(localized: "学校行事は未確認です。通常時間割は参考表示です。", comment: "Pending load of saved School Events."),
+                warning: false, loading: String(localized: "学校行事を読み込み中⋯", comment: "Reading the saved School Events."))]
         }
         let coverage = SchoolEventsCoverage(savedYears: Set(schoolEvents.saved.keys))
         let missing = days.filter { !coverage.contains(day: $0) }
@@ -169,16 +172,16 @@ extension TimetableView {
         let unacquired = uncached.filter { !checking.contains($0) }
         var notices: [TimetableWeekNotice] = []
         if !unacquired.isEmpty {
-            notices.append(.init(id: "timetable-warning-events-coverage", summary: "学校行事は未取得",
-                message: "学校行事は未取得です。", scope: Self.weekDateList(unacquired), warning: false, action: .events))
+            notices.append(.init(id: "timetable-warning-events-coverage", summary: String(localized: "学校行事は未取得", comment: "Weekly warning summary for missing School Events."),
+                message: String(localized: "学校行事は未取得です。", comment: "No School Events have been downloaded for these dates."), scope: Self.weekDateList(unacquired), warning: false, action: .events))
         }
         if !checking.isEmpty {
             notices.append(.init(id: "timetable-events-checking", summary: nil,
-                message: "学校行事を確認中", scope: Self.weekDateList(checking), warning: false, action: .events))
+                message: String(localized: "学校行事を確認中", comment: "Checking availability of School Events data."), scope: Self.weekDateList(checking), warning: false, action: .events))
         }
         if let warning = schoolEvents.cacheWarning {
             let affected = missing.filter { schoolEvents.failedCacheYears.contains($0.schoolYear) }
-            notices.append(.init(id: "timetable-warning-events-cache", summary: "保存済みの学校行事を読み込めません",
+            notices.append(.init(id: "timetable-warning-events-cache", summary: String(localized: "保存済みの学校行事を読み込めません", comment: "Weekly warning summary for unreadable stored School Events."),
                 message: warning, scope: affected.isEmpty ? nil : Self.weekDateList(affected), action: .events))
         }
         let published = services.eventSourceWarnings(for: schoolEvents)
@@ -187,33 +190,36 @@ extension TimetableView {
             guard matching.first?.year == first.year else { continue }
             let scope = days.filter { day in matching.contains { $0.year == day.schoolYear } }
             notices.append(.init(id: "timetable-warning-events-\(first.year)",
-                summary: first.updateWaiting ? "学校行事は配信元の更新待ち" : "学校行事の更新は未確認",
-                message: matching.map { "\($0.year)年度：\($0.message)" }.joined(separator: "\n"),
+                summary: first.updateWaiting ? String(localized: "学校行事は配信元の更新待ち", comment: "Weekly warning summary for a published change awaiting a supplied update.") : String(localized: "学校行事の更新は未確認", comment: "Weekly warning summary for an unconfirmed underlying update."),
+                message: matching.map { warning in
+                    let year = warning.year.formatted(.number.grouping(.never).locale(JapaneseDateDisplay.locale))
+                    return String(localized: "\(year)年度：\(warning.message)", comment: "A School Events warning tagged with its school year.")
+                }.joined(separator: "\n"),
                 scope: scope.isEmpty ? nil : Self.weekDateList(scope), action: .events))
         }
         return notices
     }
 
     private static func weekDateList(_ days: [SchoolDate]) -> String {
-        days.map { "\($0.month)月\($0.day)日" }.joined(separator: "、")
+        JapaneseDateDisplay.dateList(days)
     }
 
     @ViewBuilder fileprivate func weekNoticeAction(_ action: TimetableWeekNotice.Action) -> some View {
         switch action {
         case .timetable:
-            NavigationLink("通常時間割の資料を確認") { PDFAnalysisView(model: model, mappings: mappings, kind: .timetable) }
+            NavigationLink(String(localized: "通常時間割の資料を確認", comment: "Opens the Regular Timetable source document settings.")) { PDFAnalysisView(model: model, mappings: mappings, kind: .timetable) }
         case .changes:
-            NavigationLink("時間割変更の資料を確認") { ChangeAnalysisView(model: model, mappings: mappings) }
+            NavigationLink(String(localized: "時間割変更の資料を確認", comment: "Opens the Timetable Changes source document settings.")) { ChangeAnalysisView(model: model, mappings: mappings) }
         case .weekdayOverride:
-            NavigationLink("曜日振替の学校行事を確認") { SchoolEventsSettingsView(model: schoolEvents) }
+            NavigationLink(String(localized: "曜日振替の学校行事を確認", comment: "Opens School Events settings from a weekday substitution warning.")) { SchoolEventsSettingsView(model: schoolEvents) }
         case .special(let kind):
-            NavigationLink("\(kind.title)の資料を確認") { SpecialScheduleAnalysisView(model: specialSchedules, kind: kind) }
+            NavigationLink(String(localized: "\(kind.title)の資料を確認", comment: "Opens the source document settings for the named special timetable.")) { SpecialScheduleAnalysisView(model: specialSchedules, kind: kind) }
         case .events:
-            NavigationLink("学校行事を確認") { SchoolEventsSettingsView(model: schoolEvents) }
+            NavigationLink(String(localized: "学校行事を確認", comment: "Opens School Events settings.")) { SchoolEventsSettingsView(model: schoolEvents) }
         case .reloadEvents:
-            Button("学校行事を再読み込み") { schoolEvents.loadIfNeeded() }
+            Button(String(localized: "学校行事を再読み込み", comment: "Attempts to reload saved School Events.")) { schoolEvents.loadIfNeeded() }
         case .reloadSpecials:
-            Button("試験・返却資料を再読み込み") { specialSchedules.loadIfNeeded() }
+            Button(String(localized: "試験・返却資料を再読み込み", comment: "Attempts to reload exam and exam return information.")) { specialSchedules.loadIfNeeded() }
         }
     }
 
@@ -227,32 +233,37 @@ extension TimetableView {
         }
     }
 
-    @ViewBuilder private func previousWeekButton(available: Bool) -> some View {
+    @ViewBuilder private func previousWeekButton(available: Bool, wrapsLabel: Bool = false) -> some View {
         if available {
             Button { moveWeek(-7) } label: {
-                Text("前週").fixedSize().foregroundStyle(weekControlColor)
+                Text("前週", comment: "Button moving to the previous timetable week.")
+                    .fixedSize(horizontal: !wrapsLabel, vertical: true)
+                    .foregroundStyle(weekControlColor)
             }
-            .fixedSize()
+            .fixedSize(horizontal: !wrapsLabel, vertical: true)
         }
     }
 
-    @ViewBuilder private func nextWeekButton(available: Bool) -> some View {
+    @ViewBuilder private func nextWeekButton(available: Bool, wrapsLabel: Bool = false) -> some View {
         if available {
             Button { moveWeek(7) } label: {
-                Text("翌週").fixedSize().foregroundStyle(weekControlColor)
+                Text("翌週", comment: "Button moving to the next timetable week.")
+                    .fixedSize(horizontal: !wrapsLabel, vertical: true)
+                    .foregroundStyle(weekControlColor)
             }
-            .fixedSize()
+            .fixedSize(horizontal: !wrapsLabel, vertical: true)
         }
     }
 
     private func calendarButton(start: SchoolDate, compact: Bool, fitsOwnRow: Bool = false) -> some View {
         let end = start.addingDays(6)!
+        let wrapsLabel = fitsOwnRow && JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
         return Button(action: openWeekPicker) {
             HStack(spacing: 5) {
                 Image(systemName: "calendar").fixedSize().accessibilityHidden(true)
                 Text(start.weekRangeLabel(ending: end, compact: compact))
-                    .lineLimit(1)
-                    .minimumScaleFactor(fitsOwnRow ? 0.65 : 1)
+                    .lineLimit(wrapsLabel ? nil : 1)
+                    .minimumScaleFactor(fitsOwnRow && !wrapsLabel ? 0.65 : 1)
                     .fixedSize(horizontal: !fitsOwnRow, vertical: true)
             }
             .fixedSize(horizontal: !fitsOwnRow, vertical: true)
@@ -260,9 +271,9 @@ extension TimetableView {
             .foregroundStyle(weekControlColor)
         }
         .fixedSize(horizontal: !fitsOwnRow, vertical: true)
-        .accessibilityLabel("\(start.month)月\(start.day)日から\(end.month)月\(end.day)日")
+        .accessibilityLabel(String(localized: "\(JapaneseDateDisplay.monthDay(start))から\(JapaneseDateDisplay.monthDay(end))", comment: "VoiceOver for the week selector date range. Arguments are start and end dates."))
         .accessibilityIdentifier("timetable-week-calendar")
-        .accessibilityHint("カレンダーで表示する週を選びます")
+        .accessibilityHint(String(localized: "カレンダーで表示する週を選びます", comment: "VoiceOver hint for the timetable calendar button."))
     }
 }
 
@@ -317,7 +328,7 @@ private struct TimetableWeekNoticeDetail: View {
     }
 
     @ViewBuilder private var message: some View {
-        if notice.warning { InlineWarning(notice.message) }
+        if notice.warning { InlineWarning(verbatim: notice.message) }
         else if notice.loading != nil {
             Text(notice.message).font(.caption).foregroundStyle(.secondary)
         } else {
@@ -353,12 +364,12 @@ private struct TimetableWeekNoticeRows: View {
 
     var body: some View {
         if let first = summaries.first {
-            let summary = summaries.count == 1 ? first : "時間割の警告 \(summaries.count)件"
+            let summary = summaries.count == 1 ? first : String(localized: "時間割の警告 \(summaries.count)件", comment: "Collapsed summary of multiple warnings in the weekly timetable.")
             Button {
                 isExpanded.toggle()
             } label: {
                 HStack(spacing: 8) {
-                    InlineWarning(summary)
+                    InlineWarning(verbatim: summary)
                     Spacer(minLength: 4)
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
@@ -371,12 +382,12 @@ private struct TimetableWeekNoticeRows: View {
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             .accessibilityIdentifier("timetable-week-notice-disclosure")
             .accessibilityLabel(summary)
-            .accessibilityValue(isExpanded ? "展開済み" : "折りたたみ")
-            .accessibilityHint(isExpanded ? "警告の詳細を閉じます" : "対象の日とクラス、確認や復旧の方法を表示します")
+            .accessibilityValue(isExpanded ? String(localized: "展開済み", comment: "VoiceOver disclosure state.") : String(localized: "折りたたみ", comment: "VoiceOver disclosure state."))
+            .accessibilityHint(isExpanded ? String(localized: "警告の詳細を閉じます", comment: "VoiceOver hint when the weekly warning disclosure is expanded.") : String(localized: "対象の日とクラス、確認や復旧の方法を表示します", comment: "VoiceOver hint when the weekly warning disclosure is collapsed."))
         }
         if summaries.isEmpty || isExpanded {
             ForEach(notices) { notice in
-                if let loading = notice.loading { LoadingRow(title: loading) }
+                if let loading = notice.loading { LoadingRow(verbatimTitle: loading) }
                 TimetableWeekNoticeDetail(notice: notice)
                 if let action = notice.action, notices.last(where: { $0.action == action })?.id == notice.id {
                     timetable.weekNoticeAction(action)

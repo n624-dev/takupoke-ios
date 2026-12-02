@@ -119,7 +119,9 @@ struct SimulatorApplication: App {
     private static let secondCountdownNoticeID = UUID(uuidString: "bbff9741-f38f-4336-893f-623753ffd9ac")!
     @AppStorage(MainColor.storageKey) private var storedMainColor = MainColor.systemDefault.rawValue
     @State private var notificationProbe = "待機中"
+    @State private var notificationTitle = ""
     @State private var notificationDeliveryProof = "待機中"
+    @StateObject private var notificationAcceptance = FixtureNotificationAcceptance()
     @State private var recoveryOCRProbe = "OCR実行中"
     @State private var recoveryTableProbe = ""
     @State private var recoveryOffProbe = "未実行"
@@ -132,6 +134,14 @@ struct SimulatorApplication: App {
         return arguments.contains("--grid-probe") || arguments.contains("--failed-refresh") || arguments.contains("--countdown-reminder-layout")
     }
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
+    private var localeReceipt: String {
+        let locale = Locale.current
+        let preferred = UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first
+            ?? Locale.preferredLanguages.first
+        let preference = preferred.flatMap { Locale.Language(identifier: $0).languageCode?.identifier } ?? ""
+        return [Bundle.main.preferredLocalizations.first ?? "", locale.identifier,
+                locale.region?.identifier ?? "", preference].joined(separator: "|")
+    }
     init() {
         FixtureCITrace.install()
         FixtureInputDelivery.install()
@@ -284,12 +294,24 @@ struct SimulatorApplication: App {
                     if ProcessInfo.processInfo.arguments.contains("--retention-corrupt") {
                         SimulatorRetentionProofView()
                     }
+                    if applicationReady {
+                        let arguments = ProcessInfo.processInfo.arguments
+                        let background = arguments.contains(FixtureNotificationAcceptance.backgroundFlag)
+                        if background || arguments.contains(FixtureNotificationAcceptance.countdownFlag) {
+                            FixtureNotificationAcceptanceControls(proof: notificationAcceptance, background: background)
+                                .padding(.bottom, 60)
+                        }
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                    notificationAcceptance.didEnterBackground()
                 }
                 .overlay(alignment: .topLeading) {
                     if applicationReady {
                         VStack {
-                            Text("準備完了").font(.caption2)
+                            Text(verbatim: "Fixture ready").font(.caption2).foregroundStyle(.clear)
                                 .accessibilityIdentifier("fixture-ready")
+                                .accessibilityValue(localeReceipt)
                                 .allowsHitTesting(false)
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe") {
                                 Text(LocalAIFeaturePolicy.enabled ? "1" : "0").id(useAiFeatures)
@@ -312,6 +334,7 @@ struct SimulatorApplication: App {
                     }
                     if ProcessInfo.processInfo.arguments.contains("--theme-probe") {
                         Text(UserDefaults.standard.string(forKey: MainColor.storageKey) ?? "未設定")
+                            .foregroundStyle(.clear)
                             .id(storedMainColor)
                             .accessibilityIdentifier("fixture-stored-color")
                             .allowsHitTesting(false)
@@ -333,6 +356,9 @@ struct SimulatorApplication: App {
                     if ProcessInfo.processInfo.arguments.contains("--notification-probe") {
                         VStack {
                             Text(notificationProbe).accessibilityIdentifier("fixture-notification-result")
+                            Text(verbatim: notificationTitle).foregroundStyle(.clear)
+                                .accessibilityIdentifier("fixture-notification-title")
+                                .allowsHitTesting(false)
                             Text(notificationDeliveryProof).accessibilityIdentifier("fixture-notification-delivery-proof")
                         }.allowsHitTesting(false)
                     }
@@ -390,6 +416,7 @@ struct SimulatorApplication: App {
                         if let received = fresh.first {
                             let revision = received.request.content.userInfo["revision"] as? String ?? ""
                             notificationDeliveryProof = "delivered=\(delivered.count);fresh=\(fresh.count);revision=\(!revision.isEmpty)"
+                            notificationTitle = received.request.content.title
                             notificationProbe = received.request.content.body
                             return
                         }
@@ -592,6 +619,9 @@ struct SimulatorApplication: App {
             try Data().write(to: base.appendingPathComponent("fixture-seeded"))
         }
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--schedule-localized-countdown") {
+            try FixtureNotificationAcceptance.seedSchoolCountdown(in: base)
+        }
         if arguments.contains("--warning-links-preferences-unreadable") {
             defaults.set(Data("{".utf8), forKey: "linkPreferences.v1")
         }

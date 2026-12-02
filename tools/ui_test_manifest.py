@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CHECK_SOURCES = (
     "ApplicationChecks.swift",
     "ApplicationChecks+Navigation.swift",
+    "ApplicationChecks+Localization.swift",
+    "ApplicationChecks+NotificationAcceptance.swift",
     "NativeTabActivation.swift",
     "NativeTestContacts.swift",
     "ApplicationChecks+Changes.swift",
@@ -36,6 +38,7 @@ FIXTURE_SOURCES = (
     "ApplicationFixture+Recovery.swift",
     "ApplicationFixture+OCR.swift",
     "ApplicationFixture+NotificationPermission.swift",
+    "ApplicationFixture+NotificationAcceptance.swift",
     "ApplicationFixture+WeekMotion.swift",
     "ApplicationFixture+WeekHandoff.swift",
 )
@@ -151,7 +154,20 @@ SERVICE_WARNING_TESTS = (
     "testStatusShowsPublisherUpdateWaiting",
 )
 TIMETABLE_WARNING_TEST = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
+LOCALIZED_SCREENS = ("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes",
+                     "testNativeLocalizedSupportAndSetupRoutes", "testNativeLocalizedClassAndDepartmentSettings")
+LOCALIZATION_PROBES = {
+    "localization-screens": LOCALIZED_SCREENS,
+    "localization-fallback": ("testNativeUnsupportedLanguageFallsBackToJapanese",),
+    "localization-pseudolanguage": ("testNativePseudolanguageExpandsRealTabLabels",),
+    "localization-settings": ("testNativeSettingsLanguageChangeKeepsSavedClass",),
+    "localization-notification-background": ("testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",),
+    "localization-notification-language-change": ("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce",),
+    "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
+}
 PROBE_GROUPS = {
+    **LOCALIZATION_PROBES,
+    "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
     "warning-network": WARNING_NETWORK_TESTS,
     "warning-original": ("testUnopenableSavedPDFShowsRecoveryGuidance",),
     "warning-materials": ("testFileDetailWarningsDistinguishParseAndAcquisitionFailures",
@@ -307,6 +323,19 @@ SHARDS = {
     ),
 }
 
+def probe_groups():
+    # Importing the shared execution-identity validator is independent of
+    # selecting the localization evidence checkpoints.
+    owners = json.loads((ROOT / "tests/ui-warning-evidence.json").read_text(encoding="utf-8"))["captures"]
+    partitions = {shard: tests for shard, tests in SHARDS.items() if shard != "W"}
+    split = SHARDS["W"].index("testRecoveryWarningsShowMissingSourceAndFailedOCR")
+    partitions.update(W1=SHARDS["W"][:split], W2=SHARDS["W"][split:])
+    native_delivery = {"testChangedDataProducesOneLocalNotification", COUNTDOWN_NOTIFICATION_TEST,
+                       SCHOOL_COUNTDOWN_NOTIFICATION_TEST}
+    return PROBE_GROUPS | {f"localization-errors-{shard}": tuple(test for test in tests if test in owners or test in native_delivery)
+                           for shard, tests in partitions.items()}
+
+
 REQUIRED_JOBS = frozenset(
     f"Application iOS {ios} UI {shard}" for ios in (26, 27) for shard in SHARDS
 )
@@ -339,7 +368,8 @@ def validate_source(source):
     declared = Counter(re.findall(r"\bfunc\s+(test\w+)\s*\(", source))
     if unknown := sorted(fixture_keys.keys() - declared.keys()):
         raise ValueError(f"Unknown UI launch fixture keys: {unknown}")
-    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS) for test in tests)
+    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS, *LOCALIZATION_PROBES.values())
+                       for test in tests)
     if any(count != 1 for count in selected.values()):
         raise ValueError("UI manifest contains duplicate tests")
     # VoiceOver has one implementation per conditional compilation branch.
@@ -442,7 +472,8 @@ def main():
     parser.add_argument("--ios", type=int, choices=(26, 27))
     parser.add_argument("--system-size-only", action="store_true")
     parser.add_argument("--relaunch-probe", action="store_true")
-    parser.add_argument("--probe-case", choices=(*RELAUNCH_PROBE_TESTS, *PROBE_GROUPS))
+    groups = probe_groups()
+    parser.add_argument("--probe-case", choices=(*RELAUNCH_PROBE_TESTS, *groups))
     parser.add_argument("--runner-log", action="store_true")
     args = parser.parse_args()
     validate_source(check_source())
@@ -454,7 +485,7 @@ def main():
         parser.error("A complete runner log is separate from a single system-size check")
     tests = RELAUNCH_PROBE_TESTS if args.relaunch_probe else selected_tests(args.shard)
     if args.probe_case:
-        tests = PROBE_GROUPS.get(args.probe_case, (args.probe_case,))
+        tests = groups.get(args.probe_case, (args.probe_case,))
     if args.phase != "all" and (args.runner_log or args.system_size_only):
         parser.error("Runner and OS size verification require the full selection")
     if args.mode == "phases" and args.phase != "all":

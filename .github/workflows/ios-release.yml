@@ -549,6 +549,18 @@ jobs:
         if: always() && matrix.ios == 26
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
 
+  native-localization:
+    needs: checks
+    uses: ./.github/workflows/ios-localization.yml
+
+  localization-ready:
+    name: Localization checks
+    needs: native-localization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Native localization checks succeeded for this run and attempt.'
+
   build-check:
     name: Check iPhone build outside development distribution
     needs: checks
@@ -587,7 +599,7 @@ jobs:
 
   release:
     name: Build and publish AltStore release
-    needs: [checks, native-parsing, simulator-27-a, simulator-27-b, simulator-26-a, simulator-26-b, manual-27, manual-26, simulator-warning, warning-evidence-boundaries]
+    needs: [checks, native-parsing, simulator-27-a, simulator-27-b, simulator-26-a, simulator-26-b, manual-27, manual-26, simulator-warning, warning-evidence-boundaries, localization-ready]
     if: >-
       github.repository == 'n624-dev/takupoke-ios' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.review_run != '' && inputs.review_attempt != '' &&

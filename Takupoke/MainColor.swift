@@ -21,14 +21,14 @@ enum MainColor: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .systemDefault: return "デフォルト"
-        case .blue: return "青"
-        case .yellow: return "黄色"
-        case .green: return "緑"
-        case .orange: return "オレンジ"
-        case .red: return "赤"
-        case .pink: return "ピンク"
-        case .purple: return "紫"
+        case .systemDefault: return NSLocalizedString("デフォルト", comment: "Main Color picker option.")
+        case .blue: return NSLocalizedString("青", comment: "Main Color picker option.")
+        case .yellow: return NSLocalizedString("黄色", comment: "Main Color picker option.")
+        case .green: return NSLocalizedString("緑", comment: "Main Color picker option.")
+        case .orange: return NSLocalizedString("オレンジ", comment: "Main Color picker option.")
+        case .red: return NSLocalizedString("赤", comment: "Main Color picker option.")
+        case .pink: return NSLocalizedString("ピンク", comment: "Main Color picker option.")
+        case .purple: return NSLocalizedString("紫", comment: "Main Color picker option.")
         }
     }
     #if canImport(SwiftUI)

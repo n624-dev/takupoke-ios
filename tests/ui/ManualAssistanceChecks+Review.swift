@@ -27,7 +27,7 @@ extension ManualAssistanceChecks {
         XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:owner),"lastgood-preserved")
     }
     func openReviewPreview() {
-        contactRecoveryButton("訂正と変更を確認して資料全体へ",id:"manual-review-submit")
+        contactRecoveryButton(ui("訂正と変更を確認して資料全体へ", "Review Corrections and Changes, Then View Full Document"),id:"manual-review-submit")
     }
     private func coordinatorState(ambiguous:inout Bool)->String? {
         guard let root=try? app.snapshot(),let nodes=snapshotNodes(in:root) else { return nil }
@@ -49,13 +49,18 @@ extension ManualAssistanceChecks {
         XCTAssertFalse(ambiguousState,"The review state must remain unique")
         XCTAssertEqual(outcome,.completed,app.debugDescription)
         print("TAKUPOKE-MANUAL-REVIEW " + observedState)
-        XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
+        XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
         requireLastGood(in:observation)
         // This is the first review section, above the retained editor scroll
         // position. A virtualized header has no usable frame; start toward the
         // top until actual offscreen geometry can determine a direction.
         let list=app.collectionViews["manual-recovery-list"]
-        _=visible(list.staticTexts["manual-review-header"].firstMatch,towardTop:true,knownID:"manual-review-header")
+        let header = visible(list.staticTexts["manual-review-header"].firstMatch,
+                             towardTop:true, knownID:"manual-review-header")
+        XCTAssertEqual(header.label, ui(
+            "この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。",
+            "Nothing is applied yet. Review your entries and changes from any comparable previous results."
+        ))
         for value in expected {
             let reviewed=list.staticTexts.matching(NSPredicate(
                 format:"identifier BEGINSWITH %@ AND label == %@","manual-reviewed-",value))
@@ -64,14 +69,28 @@ extension ManualAssistanceChecks {
             })
         }
         if comparable {
-            XCTAssertEqual(visible(recoveryList.staticTexts["manual-comparison-available"].firstMatch,knownID:"manual-comparison-available").label,"本文の変更: 1箇所")
-            XCTAssertTrue(visible(recoveryList.staticTexts["manual-change-before"].firstMatch,knownID:"manual-change-before").label.contains("架空科"))
-            XCTAssertTrue(visible(recoveryList.staticTexts["manual-change-after"].firstMatch,knownID:"manual-change-after").label.contains(expected[0]))
-        } else { _=visible(recoveryList.staticTexts["manual-comparison-unavailable"].firstMatch,knownID:"manual-comparison-unavailable") }
+            let count = visible(list.staticTexts["manual-comparison-available"].firstMatch, knownID:"manual-comparison-available")
+            XCTAssertEqual(count.label, ui("本文の変更: 1箇所", "1 change to text"))
+            let before = visible(list.staticTexts["manual-change-before"].firstMatch, knownID:"manual-change-before").label
+            let after = visible(list.staticTexts["manual-change-after"].firstMatch, knownID:"manual-change-after").label
+            XCTAssertTrue(before.hasPrefix(ui("前回: ", "Previous: ")))
+            XCTAssertTrue(before.contains("架空科"))
+            XCTAssertTrue(before.contains(ui(" / 1-1限", " / Period 1")))
+            XCTAssertTrue(after.hasPrefix(ui("今回: ", "Current: ")))
+            XCTAssertTrue(after.contains(expected[0]))
+            XCTAssertTrue(after.contains(ui(" / 1-1限", " / Period 1")))
+        } else {
+            let comparison = visible(list.staticTexts["manual-comparison-unavailable"].firstMatch,
+                                     knownID:"manual-comparison-unavailable")
+            XCTAssertEqual(comparison.label, ui(
+                "前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。",
+                "The previous results can’t be compared because the school year, target, and text range can’t be matched. Changes aren’t inferred."
+            ))
+        }
     }
     func inspectSource(_ id:String) {
         let zoomID="manual-zoom-"+id
-        visible(recoveryList.buttons[zoomID],knownID:zoomID,buttonLabel:"対象セルを拡大して確認").tap()
+        visible(recoveryList.buttons[zoomID],knownID:zoomID,buttonLabel:ui("対象セルを拡大して確認", "Zoom In on This Cell")).tap()
         // Resolve the open sheet's scroll view in the same snapshot as its image
         // and highlight, including after the slider changes scale.
         var ambiguous = false
@@ -120,8 +139,8 @@ extension ManualAssistanceChecks {
             XCTFail("The zoomed source must have one real image containing its unique highlight: " + observation); return
         }
         XCTAssertGreaterThan(box.width,highlightBefore.width)
-        controls.buttons["等倍"].tap();XCTAssertEqual(uniqueLabel("manual-source-scale",in:controls),scale)
-        app.navigationBars["原画像の確認"].buttons["確認を終える"].tap()
+        controls.buttons[ui("等倍", "Actual Size")].tap();XCTAssertEqual(uniqueLabel("manual-source-scale",in:controls),scale)
+        app.navigationBars[ui("原画像の確認", "Review Original Image")].buttons[ui("確認を終える", "Finish Review")].tap()
     }
     func observedPreviewRevalidations() -> Int? {
         var ambiguous = false
@@ -150,7 +169,7 @@ extension ManualAssistanceChecks {
         XCTAssertFalse(ambiguous,"Preview must have a unique coordinator state")
         XCTAssertEqual(outcome,.completed,app.debugDescription)
         let header=visible(app.collectionViews["manual-recovery-list"].staticTexts["manual-preview-header"].firstMatch,towardTop:true,knownID:"manual-preview-header")
-        XCTAssertEqual(header.label,"採用する資料全体",app.debugDescription)
+        XCTAssertEqual(header.label,ui("採用する資料全体", "Full Document to Apply"),app.debugDescription)
     }
     func fieldIDs(expectedCount:Int)->[String]? {
         var observed:[String]?,ambiguous=false

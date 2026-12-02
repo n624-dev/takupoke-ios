@@ -6,7 +6,34 @@ import UserNotifications
 @MainActor
 final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let updateIdentifiers = ["takupoke.changes", "takupoke.exam", "takupoke.examReturn"]
-    private static let notificationStopPending = "処理中だった通知の取り消しを確認中です。"
+
+    enum Status: Equatable {
+        case confirmingCancellation, saveFailed, awaitingMaterials, unsupportedFormat, loadFailed, deliveryFailed, unconfirmedDelivery
+
+        var message: String {
+            switch self {
+            case .confirmingCancellation:
+                NSLocalizedString("処理中だった通知の取り消しを確認中です。", comment: "Notification settings: confirming cancellation of an in-flight request")
+            case .saveFailed:
+                NSLocalizedString("通知の更新確認を保存できませんでした。", comment: "Notification settings: failed to save the update comparison")
+            case .awaitingMaterials:
+                NSLocalizedString("現在の資料が準備できたら、通知の比較データを復旧します。",
+                    comment: "Notification settings: comparison recovery waits for loaded documents")
+            case .unsupportedFormat:
+                NSLocalizedString("この版では通知の比較データを読み込めません。保存したデータは保持しています。",
+                    comment: "Notification settings: comparison data format is unsupported, the saved data is kept")
+            case .loadFailed:
+                NSLocalizedString("通知の比較データを読み込めませんでした。次の更新確認で再試行します。", comment: "Notification settings: comparison data could not be loaded")
+            case .deliveryFailed:
+                NSLocalizedString("更新通知を送信できませんでした。次の更新確認で再試行します。",
+                    comment: "Notification settings: at least one enabled update alert failed to send")
+            case .unconfirmedDelivery:
+                NSLocalizedString("通知の送信結果を確認できません。iPhoneの応答を待っています。",
+                    comment: "Notification settings: still waiting for the system to confirm delivery")
+            }
+        }
+    }
+
     struct CountdownDestination: Identifiable {
         let target: CountdownNoticeTarget
         var id: CountdownNoticeTarget { target }
@@ -17,8 +44,9 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     @Published private(set) var changesEnabled = UserDefaults.standard.bool(forKey: "notifyScheduleChanges")
     @Published private(set) var specialsEnabled = UserDefaults.standard.bool(forKey: "notifySpecialSchedules")
     @Published private(set) var requestingPermission = false
-    @Published private(set) var message: String?
+    @Published private var status: Status?
     @Published private(set) var permissionMessage: String?
+    var message: String? { status?.message }
 
     private let center = UNUserNotificationCenter.current()
     private let notificationWriter = NotificationWriteOwner()
@@ -104,7 +132,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         // Manual choices also complete notification setup; reopening the
         // general setup must not enable a type the person turned off.
         UserDefaults.standard.set(true, forKey: "notificationsSetupCompleted")
-        message = nil
+        status = nil
         if value || (!changesEnabled && !specialsEnabled) {
             lastAppliedPermissionSequence = permissionReadSequence
             deniedEnableRequest = false
@@ -123,7 +151,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let finished = await worker.waitForCompletion()
         if !finished, !Task.isCancelled, !(changes ? changesEnabled : specialsEnabled),
            ids.contains(where: disabledNotificationsAwaitingWrite.contains) {
-            message = Self.notificationStopPending
+            status = .confirmingCancellation
         }
     }
 
@@ -133,7 +161,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 (id == "takupoke.changes" ? !changesEnabled : !specialsEnabled)
         }
         disabledNotificationsAwaitingWrite.removeAll()
-        if message == Self.notificationStopPending { message = nil }
+        if status == .confirmingCancellation { status = nil }
         if !ids.isEmpty { clearDisabledNotifications(ids) }
     }
 
@@ -142,7 +170,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             for id in ids { value.pending.removeValue(forKey: String(id.dropFirst("takupoke.".count))) }
             if ids.contains("takupoke.changes") { value.heldChangeTargets = nil }
             do { try save(value, to: storageFile()) }
-            catch { message = "通知の更新確認を保存できませんでした。" }
+            catch { status = .saveFailed }
         }
         removeUpdateNotifications(ids)
     }
@@ -168,7 +196,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             specialComparisonsToReset.remove(key)
         } catch {
             // Keep the removal pending if the comparison store could not be read.
-            message = "通知の更新確認を保存できませんでした。"
+            status = .saveFailed
         }
     }
 
@@ -205,12 +233,13 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             guard try await Self.requestAuthorization(from: center) else {
                 lastAppliedPermissionSequence = permissionReadSequence
                 deniedEnableRequest = true
-                permissionMessage = "iPhoneの設定で通知を許可してください。"
+                permissionMessage = NSLocalizedString("iPhoneの設定で通知を許可してください。",
+                    comment: "Notification permission was denied, direct the user to iOS Settings")
                 return false
             }
             return true
         } catch {
-            permissionMessage = "通知の許可を確認できませんでした。"
+            permissionMessage = NSLocalizedString("通知の許可を確認できませんでした。", comment: "The system notification permission request failed")
             return false
         }
     }
@@ -397,7 +426,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let denied = settings.authorizationStatus == .denied
         deniedEnableRequest = deniedEnableRequest && denied
         permissionMessage = denied && (changesEnabled || specialsEnabled || deniedEnableRequest)
-            ? "iPhoneの設定で通知を許可してください。" : nil
+            ? NSLocalizedString("iPhoneの設定で通知を許可してください。",
+                    comment: "Notification permission was denied, direct the user to iOS Settings") : nil
     }
 
     private func apply(_ input: Input) async {
@@ -412,7 +442,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 catch ScheduleNotificationSnapshot.ReadError.invalidStructure {
                     guard input.availability.changes != .unavailable ||
                           SpecialScheduleKind.allCases.contains(where: { input.availability.state(for: $0.rawValue) != .unavailable }) else {
-                        message = "現在の資料が準備できたら、通知の比較データを復旧します。"
+                        status = .awaitingMaterials
                         return
                     }
                     let current = try ScheduleNotificationSnapshot().reconciling(changes: input.changes,
@@ -423,10 +453,10 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                     try ScheduleNotificationSnapshot.restoreKnownStructure(at: file, with: current)
                     baseline = current
                 } catch ScheduleNotificationSnapshot.ReadError.unsupportedFormat {
-                    message = "この版では通知の比較データを読み込めません。保存したデータは保持しています。"
+                    status = .unsupportedFormat
                     return
                 } catch {
-                    message = "通知の比較データを読み込めませんでした。次の更新確認で再試行します。"
+                    status = .loadFailed
                     return
                 }
                 loaded = true
@@ -513,10 +543,9 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             }
             guard operation == generation, latestRevision == input.revision, !Task.isCancelled,
                   input.period == SchoolDataPeriod.current(), UIApplication.shared.isProtectedDataAvailable else { return }
-            message = failedKinds.contains(where: enabled)
-                ? "更新通知を送信できませんでした。次の更新確認で再試行します。" : nil
+            status = failedKinds.contains(where: enabled) ? .deliveryFailed : nil
         } catch {
-            if operation == generation, !Task.isCancelled { message = "通知の更新確認を保存できませんでした。" }
+            if operation == generation, !Task.isCancelled { status = .saveFailed }
         }
     }
 
@@ -532,10 +561,19 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     private func send(kind: String, notice: ScheduleNotificationSnapshot.Pending, revision: UUID) async throws {
         try Task.checkCancellation()
         let content = UNMutableNotificationContent()
-        content.title = kind == "changes" ? "時間割変更があります" :
-            "\(kind == "exam" ? SpecialScheduleKind.exam.title : SpecialScheduleKind.examReturn.title)が更新されました"
-        content.body = kind == "changes" ? "\(notice.count)件の時間割変更を確認してください。" :
-            "時間割で更新内容を確認してください。"
+        switch kind {
+        case "changes":
+            content.title = String(localized: "時間割変更があります", comment: "Title of a notification about updated timetable changes")
+            content.body = String(localized: "\(notice.count)件の時間割変更を確認してください。",
+                comment: "Body of a timetable change notification, with the count of changes")
+        case "exam":
+            content.title = String(localized: "試験時間割が更新されました", comment: "Title of an exam timetable update notification")
+        default:
+            content.title = String(localized: "試験返却時間割が更新されました", comment: "Title of an exam return timetable update notification")
+        }
+        if kind != "changes" {
+            content.body = String(localized: "時間割で更新内容を確認してください。", comment: "Body of an exam or exam return timetable update notification")
+        }
         var information: [String: Any] = ["revision": notice.fingerprint]
         if kind == "changes", let targets = notice.changeTargets, let document = baseline?.changeDocument {
             information["document"] = ScheduleUpdateNotice.digest(document)
@@ -551,7 +589,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let identifier = "takupoke." + kind
         try await notificationWriter.add(identifier: identifier, revision: revision, responseUnconfirmed: { [weak self] in
             guard let self, kind == "changes" ? self.changesEnabled : self.specialsEnabled else { return }
-            self.message = "通知の送信結果を確認できません。iPhoneの応答を待っています。"
+            self.status = .unconfirmedDelivery
         }) {
             try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         }

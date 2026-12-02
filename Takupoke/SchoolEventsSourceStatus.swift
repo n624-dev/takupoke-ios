@@ -217,13 +217,13 @@ struct SchoolEventsSourcePresentation {
            let cached, observed <= cached.receivedAt {
             warning = description(.source_differs)
         } else if longUnconfirmed {
-            warning = "学校行事の更新確認がしばらくできていません。保存済みの行事を表示しています。"
+            warning = NSLocalizedString("学校行事の更新確認がしばらくできていません。保存済みの行事を表示しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
         } else {
             warning = nil
         }
         guard let cached else {
-            let detail = mismatch ? "APIと保存済み行事の配信版が一致しないため、更新状況は未確認です。"
-                : checking ? "元PDFの更新状況を確認中です。" : "元PDFの更新状況は未確認です。"
+            let detail = mismatch ? NSLocalizedString("APIと保存済み行事の配信版が一致しないため、更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
+                : checking ? NSLocalizedString("元PDFの更新状況を確認中です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") : NSLocalizedString("元PDFの更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
             return .init(message: error ?? detail,
                          warningMessage: warning, lastSuccessfulMessage: nil, lastSuccessAt: nil, receivedAt: nil,
                          evidence: checking && error == nil ? .checking : .unknown)
@@ -232,16 +232,16 @@ struct SchoolEventsSourcePresentation {
         let old = value.stale || !cached.isFresh(at: now) || success.map { now.timeIntervalSince($0) >= 24 * 60 * 60 } != false
         let message: String
         if let error { message = error }
-        else if checking { message = "元PDFの更新状況を確認中です。" }
+        else if checking { message = NSLocalizedString("元PDFの更新状況を確認中です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
         else if value.checking {
             message = cached.isFresh(at: now)
-                ? "APIが元PDFを確認中です。前回の確認結果を表示しています。"
-                : "前回確認時は元PDFを確認中でした。現在の更新状況は未確認です。"
+                ? NSLocalizedString("APIが元PDFを確認中です。前回の確認結果を表示しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
+                : NSLocalizedString("前回確認時は元PDFを確認中でした。現在の更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
         }
-        else if value.status == .unavailable { message = "APIで元PDFの更新状況を確認できませんでした。" }
-        else if value.status == .unknown { message = "元PDFの更新状況は未確認です。" }
-        else if cached.previousSuccess != nil { message = "APIから以前の確認結果が返りました。新しい成功結果を保持しています。現在の更新状況は未確認です。" }
-        else if old { message = "元PDFの確認結果は古くなっています。現在の更新状況は未確認です。" }
+        else if value.status == .unavailable { message = NSLocalizedString("APIで元PDFの更新状況を確認できませんでした。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
+        else if value.status == .unknown { message = NSLocalizedString("元PDFの更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
+        else if cached.previousSuccess != nil { message = NSLocalizedString("APIから以前の確認結果が返りました。新しい成功結果を保持しています。現在の更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
+        else if old { message = NSLocalizedString("元PDFの確認結果は古くなっています。現在の更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
         else { message = description(value.status) }
         let evidence: Evidence
         if error != nil { evidence = .unknown }
@@ -259,10 +259,10 @@ struct SchoolEventsSourcePresentation {
 
     private static func description(_ status: SchoolEventsSourceStatus.Status) -> String {
         switch status {
-        case .matched: return "元PDFの本文は登録元と一致しています。"
-        case .source_differs: return "学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。"
-        case .unavailable: return "更新状況を確認できません。"
-        case .unknown: return "未確認です。"
+        case .matched: return NSLocalizedString("元PDFの本文は登録元と一致しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
+        case .source_differs: return NSLocalizedString("学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
+        case .unavailable: return NSLocalizedString("更新状況を確認できません。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
+        case .unknown: return NSLocalizedString("未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
         }
     }
 }

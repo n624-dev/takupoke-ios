@@ -964,6 +964,35 @@
         "tests/ui/ApplicationChecks+Settings.swift",
         "tests/test_application_ui_runner.py"
       ]
+    },
+    {
+      "id": "localization",
+      "title": "日本語・英語の文言、OS言語選択、実画面と配布リソース",
+      "environment": "Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。",
+      "commands": [
+        "python3 -B tools/check_localization.py",
+        "python3 -B -m unittest discover -s tests -p test_localization.py -v",
+        "bash tools/test-app-ui.sh",
+        "bash tools/test-manual-ui.sh"
+      ],
+      "sources": [
+        ".github/workflows/ios-localization.yml",
+        "tools/check_localization.py",
+        "tools/localization_source_checks.py",
+        "tools/localization_source_exclusions.json",
+        "tools/localization_test_matrix.py",
+        "tests/ui/ApplicationFixture+NotificationAcceptance.swift"
+      ],
+      "checks": [
+        "tests/test_localization.py",
+        "tests/test_ui_warning_evidence.py",
+        "tests/ui/ApplicationChecks+Localization.swift",
+        "tests/ui/ApplicationChecks+NotificationAcceptance.swift",
+        "tests/ui/ApplicationChecks+Notifications.swift",
+        "tests/ui/ApplicationChecks+Recovery.swift",
+        "tests/ui/ApplicationChecks+ServiceWarnings.swift",
+        "tests/ui/ApplicationChecks+Settings.swift"
+      ]
     }
   ]
 }

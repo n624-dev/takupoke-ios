@@ -100,8 +100,8 @@ extension TimetableView {
             }
             if !item.lesson.room.isEmpty { parts.append((cardRoom(item.lesson.room, width: width), gridUIFont(9), 1)) }
         case .change(let change):
-            parts.append((change.cardKindLabel, gridUIFont(11, weight: .semibold), 1))
-            if change.retainedFrom != nil { parts.append(("前回結果", gridUIFont(9), 1)) }
+            parts.append((TimetableDisplayText.changeKind(change), gridUIFont(11, weight: .semibold), nil))
+            if change.retainedFrom != nil { parts.append((String(localized: "前回結果", comment: "Badge or VoiceOver description indicating a retained prior timetable change."), gridUIFont(9), nil)) }
             if !change.isCancellation {
                 parts.append((changeCardSubject(change, names: mappings.names(for: change).after, width: width), gridUIFont(11, weight: .semibold), nil))
             }

@@ -165,7 +165,7 @@ final class MaterialWorker {
             let cancelled: Bool
             if case .cancelled = safeError { cancelled = true } else { cancelled = false }
             let problem = cancelled ? nil : AcquisitionProblem(error)
-            try? library.recordFailure(kind, message: safeError.localizedDescription, cancelled: cancelled, problem: problem)
+            try? library.recordFailure(kind, message: safeError.diagnosticMessage, cancelled: cancelled, problem: problem)
             throw safeError
         }
     }

@@ -45,9 +45,22 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                            "exportedFileName": self.png.name}
         self.unrelated = {"suggestedHumanReadableName": "Test Runner Diagnostics", "exportedFileName": "../../unsafe"}
 
-    def export_fixture(self, entries=None, test=TEST):
-        manifest = [{"testIdentifier": f"ApplicationChecks/{test}()",
-                     "attachments": [self.attachment, self.unrelated] if entries is None else entries}]
+    def export_fixture(self, entries=None, test=TEST, *, profile="ja", label="Observed fictional label",
+                       omit_label=False, receipt_override=None):
+        attachments = [self.attachment, self.unrelated] if entries is None else list(entries)
+        registered = {match[1] for attachment in attachments
+                      if (match := evidence.SCREENSHOT.fullmatch(attachment["suggestedHumanReadableName"]))}
+        if not omit_label:
+            settings = evidence.language_settings(profile)
+            for checkpoint in registered:
+                metadata = {"label": label, "sha256": hashlib.sha256(self.png.read_bytes()).hexdigest(),
+                            "nativeLocale": (f"{settings['appLanguage']}|{settings['locale']}|"
+                                             f"{settings['locale'][-2:]}|{settings['requestedLanguage']}")} | (receipt_override or {})
+                name = f"{checkpoint}.json"
+                (self.export / name).write_text(json.dumps(metadata), encoding="utf-8")
+                attachments.append({"suggestedHumanReadableName": f"takupoke-label--{checkpoint}.json",
+                                    "exportedFileName": name})
+        manifest = [{"testIdentifier": f"ApplicationChecks/{test}()", "attachments": attachments}]
         (self.export / "manifest.json").write_text(json.dumps(manifest))
 
     def collect(self):
@@ -59,6 +72,8 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(capture["id"], CAPTURE)
         self.assertEqual(capture["test"], TEST)
         self.assertEqual(capture["textSize"], "large")
+        self.assertEqual(capture["label"], "Observed fictional label")
+        self.assertEqual(capture["locale"], "ja_JP")
         self.assertEqual(capture["sha256"], hashlib.sha256(PNG).hexdigest())
         self.assertEqual(list(self.result.iterdir()), [self.result / capture["file"]])
         self.assertEqual((self.result / capture["file"]).read_bytes(), PNG)
@@ -145,7 +160,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual((capture["width"], capture["height"]), (670, 88))
         result = self.make_archive(capture=capture, png=crop, tests=[test])
         _, observed = review.inspect_archive(result, commit=COMMIT, run_id=123, attempt=2, major=26)
-        self.assertEqual(observed, [(checkpoint, 26, "light", "large", "iPhone 16")])
+        self.assertEqual(observed, [(checkpoint, 26, "light", "large", "iPhone 16", "ja")])
 
         self.export_fixture()
         with self.assertRaisesRegex(ValueError, "invalid dimensions"):
@@ -158,10 +173,41 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid dimensions"):
             review.inspect_archive(result, commit=COMMIT, run_id=123, attempt=2, major=26)
 
+    def test_switched_notifications_bind_each_native_locale_png_and_exact_probe(self):
+        registered = evidence.checkpoints()
+        checkpoints = {"localized-countdown-pending-english": "en|en_US|US|en",
+                       "localized-countdown-delivered-japanese": "ja|en_US|US|en"}
+        test, _ = registered[next(iter(checkpoints))]
+        captures = []
+        for checkpoint, receipt in checkpoints.items():
+            attachment = self.attachment | {"suggestedHumanReadableName": f"takupoke-warning--{checkpoint}.png"}
+            for invalid in ("ja|ja_JP|JP|ja", ("ja" if receipt.startswith("en") else "en") + receipt[2:]):
+                self.export_fixture([attachment], test=test, receipt_override={"nativeLocale": invalid})
+                with self.assertRaisesRegex(ValueError, "invalid observed label"):
+                    evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+            self.export_fixture([attachment], test=test, receipt_override={"nativeLocale": receipt})
+            [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+            self.assertEqual(capture["nativeLocale"], receipt)
+            self.assertEqual(capture["nativeAppLanguage"], receipt[:2])
+            captures.append(capture)
+        requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=27, expected_tests=(test,))
+        path = self.make_archive(capture=captures[0], iOS="27.0", tests=[test], phase="ios-27-remaining")
+        with self.assertRaisesRegex(ValueError, "lacks a registered native checkpoint"):
+            review.inspect_archive(path, **requirements)
+        path = self.make_archive(capture=captures[0], iOS="27.0", tests=[test], phase="ios-27-remaining", screenshots=captures)
+        with zipfile.ZipFile(path, "a") as archive:
+            archive.writestr("ios-27-remaining/" + captures[1]["file"], PNG)
+        digest, observations = review.inspect_archive(path, **requirements)
+        self.assertEqual(len(digest), 64)
+        self.assertEqual({observation[0] for observation in observations}, checkpoints.keys())
+        with self.assertRaisesRegex(ValueError, "another native probe"):
+            review.inspect_archive(path, **(requirements | {"expected_tests": (TEST,)}))
+
     def test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit(self):
         registered = evidence.checkpoints()
         valid_tests = set(ui_test_manifest.selected_tests("all")) | set(ui_test_manifest.MANUAL_CASES) \
-            | set(ui_test_manifest.ISOLATED_WARNING_TESTS)
+            | set(ui_test_manifest.ISOLATED_WARNING_TESTS) \
+            | {test for tests in ui_test_manifest.LOCALIZATION_PROBES.values() for test in tests}
         self.assertTrue({case for case, _ in registered.values()} <= valid_tests)
         expected = evidence.read_json(evidence.CATALOG)["requiredCheckpoints"]
         self.assertEqual(len(set(expected)), len(expected))
@@ -199,18 +245,69 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
                 self.assertEqual((capture["test"], capture["textSize"], capture["position"]), (test, size, position))
 
-    def make_archive(self, *, capture=None, png=PNG, **changes):
+    def test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions(self):
+        test = "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption"
+        positions = {"merged": "first-day-merged-periods", "next-day": "second-day-first-period"}
+        screens = {"exam": "Exam Timetable Recovery", "return": "Exam Return Timetable Recovery"}
+        expected = {f"recovery-{kind}-preview-{row}": (screen, position)
+                    for kind, screen in screens.items() for row, position in positions.items()}
+        registered = evidence.checkpoints()
+        required = evidence.read_json(evidence.CATALOG)["requiredCheckpoints"]
+        self.assertTrue(expected.keys() <= set(required))
+        self.assertIn(test, ui_test_manifest.selected_tests("B"))
+        self.assertIn(test, ui_test_manifest.probe_groups()["localization-errors-B"])
+        for identifier, (screen, position) in expected.items():
+            self.assertEqual(registered[identifier], (test, {
+                "id": identifier, "screen": screen, "state": "preview-awaits-adoption", "position": position,
+            }))
+
+        images = []
+        for language, merged_label, next_day_label in (
+            ("ja", "2026-10-01 · 1・2限", "2026-10-02 · 1限"),
+            ("en", "Oct 1, 2026 · Periods 1–2", "Oct 2, 2026 · Period 1"),
+        ):
+            output = self.result / language
+            output.mkdir()
+            captures = []
+            for identifier in expected:
+                label = next_day_label if identifier.endswith("-next-day") else merged_label
+                self.export_fixture([self.attachment | {
+                    "suggestedHumanReadableName": f"takupoke-warning--{identifier}.png",
+                }], test=test, profile=language, label=label)
+                [capture] = evidence.export_checkpoints(self.export, output, {test}, registered, "large", language)
+                self.assertEqual(capture["label"], label)
+                captures.append(capture)
+            for major, version in ((26, "26.5"), (27, "27.0")):
+                phase = f"ios-{major}-remaining"
+                path = self.make_archive(capture=captures[0], iOS=version, tests=[test], phase=phase, profile=language,
+                                         screenshots=captures)
+                with zipfile.ZipFile(path, "a") as archive:
+                    for capture in captures[1:]:
+                        archive.write(output / capture["file"], f"{phase}/{capture['file']}")
+                _, observed = review.inspect_archive(path, commit=COMMIT, run_id=123, attempt=2, major=major,
+                                                     profile=language, expected_tests=(test,))
+                self.assertEqual(set(observed), {(key, major, "light", "large", "iPhone 16", language) for key in expected})
+                images.extend(observed)
+        with patch.object(review, "read_json", return_value={"requiredCheckpoints": list(expected)}), \
+                patch.object(review, "checkpoints", return_value={key: registered[key] for key in expected}):
+            review.check_coverage(images)
+            for capture in images:
+                identifier, major, _, _, _, language = capture
+                with self.subTest(capture=capture), self.assertRaisesRegex(ValueError, f"{identifier}/{language}/iOS {major}"):
+                    review.check_coverage(set(images) - {capture})
+
+    def make_archive(self, *, capture=None, png=PNG, profile="ja", **changes):
         if capture is None:
             self.export_fixture()
             capture = self.collect()[0]
-        manifest = {"schemaVersion": 1, "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
+        manifest = {"schemaVersion": evidence.MANIFEST_SCHEMA, **evidence.language_settings(profile), "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
                     "result": "passed", "device": "iPhone 16", "iOS": "26.5", "runtimeBuild": "23F77",
                     "sdk": "27.2", "appearance": "light", "systemTextSize": "large", "tests": [TEST],
                     "missing": [], "exportFailed": False, "screenshots": [capture]} | changes
         path = self.root / "archive.zip"
         with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr("ios-26-remaining/manifest.json", json.dumps(manifest))
-            archive.writestr("ios-26-remaining/" + capture["file"], png)
+            archive.writestr(manifest["phase"] + "/manifest.json", json.dumps(manifest))
+            archive.writestr(manifest["phase"] + "/" + capture["file"], png)
         return path
 
     def test_review_checks_exact_commit_attempt_and_file_bytes(self):
@@ -218,7 +315,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26)
         digest, images = review.inspect_archive(result, **requirements)
         self.assertEqual(len(digest), 64)
-        self.assertEqual(images, [(CAPTURE, 26, "light", "large", "iPhone 16")])
+        self.assertEqual(images, [(CAPTURE, 26, "light", "large", "iPhone 16", "ja")])
         for changes in ({"commit": "b" * 40}, {"run_id": 99}, {"attempt": 3}, {"major": 27}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 review.inspect_archive(result, **(requirements | changes))
@@ -227,9 +324,46 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected files"):
             review.inspect_archive(result, **requirements)
 
+    def test_missing_native_label_receipt_or_language_is_rejected(self):
+        for case in ({"omit_label": True}, {"label": ""}, {"receipt_override": {"sha256": "x" * 64}},
+                     {"receipt_override": {"nativeLocale": "ja|en_US|US|ja"}}):
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, "invalid observed label"):
+                self.export_fixture(**case)
+                self.collect()
+
+        self.export_fixture(profile="en")
+        [capture] = evidence.export_checkpoints(self.export, self.result, {TEST}, evidence.checkpoints(), "large", "en")
+        archive = self.make_archive(capture=capture, profile="en")
+        requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26)
+        _, observed = review.inspect_archive(archive, profile="en", **requirements)
+        self.assertEqual(observed, [(CAPTURE, 26, "light", "large", "iPhone 16", "en")])
+        with self.assertRaisesRegex(ValueError, "another commit, attempt or environment"):
+            review.inspect_archive(archive, profile="ja", **requirements)
+        forged = self.make_archive(capture=capture | {"locale": "ja_JP"}, profile="en")
+        with self.assertRaisesRegex(ValueError, "another language environment"):
+            review.inspect_archive(forged, profile="en", **requirements)
+
+    def test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region(self):
+        for observed in ("fr_FR", "ja_FR", "ja_FR@calendar=gregorian"):
+            self.assertTrue(evidence.valid_native_locale("fr", f"ja|{observed}|FR|fr"))
+        for wrong in ("en|en_FR|FR|fr", "ja|ja_JP|JP|fr", "ja|ja_FR|JP|fr", "ja|ja_FR|FR|ja"):
+            self.assertFalse(evidence.valid_native_locale("fr", wrong))
+        self.assertFalse(evidence.valid_native_locale("en", "en|en_FR|FR|en"))
+        self.assertFalse(evidence.valid_native_locale("ja", "ja|ja_FR|FR|ja"))
+        receipt = "ja|ja_FR@calendar=gregorian|FR|fr"
+        self.export_fixture(profile="fr", receipt_override={"nativeLocale": receipt})
+        [capture] = evidence.export_checkpoints(self.export, self.result, {TEST}, evidence.checkpoints(), "large", "fr")
+        self.assertEqual(capture["nativeLocale"], receipt)
+        archive = self.make_archive(capture=capture, profile="fr")
+        requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26, profile="fr")
+        digest, _ = review.inspect_archive(archive, **requirements)
+        changed = self.make_archive(capture=capture | {"nativeLocale": "ja|fr_FR|FR|fr"}, profile="fr")
+        changed_digest, _ = review.inspect_archive(changed, **requirements)
+        self.assertNotEqual(digest, changed_digest)
+
     def test_missing_required_route_prevents_review(self):
         with self.assertRaisesRegex(ValueError, "Missing route"):
-            review.check_coverage([(CAPTURE, 26, "light", "large", "iPhone 16")])
+            review.check_coverage([(CAPTURE, 26, "light", "large", "iPhone 16", "ja")])
 
     def test_passing_xctest_without_its_required_capture_fails_collection(self):
         xcresult = self.root / "owned.xcresult"
@@ -239,7 +373,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                                   result="passed", device="iPhone 16", runtime="26.5", build="23F77",
                                   sdk="27.2", appearance="light", text_size="large", xcresult=xcresult,
                                   log=self.root / "native.log", fallback_log=self.root / "fallback.log",
-                                  output=output, tests=[TEST])
+                                  output=output, tests=[TEST], language="ja")
         with patch.object(evidence.subprocess, "run") as command:
             with self.assertRaisesRegex(ValueError, "Passed UI phase is missing required evidence"):
                 evidence.collect(args)

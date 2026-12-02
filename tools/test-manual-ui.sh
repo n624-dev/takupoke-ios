@@ -22,7 +22,7 @@ collect_manual_warning_evidence() {
     local size="$2"
     python3 -B tools/ui_warning_evidence.py --xcresult "$scratch_dir/ManualResults.xcresult" \
         --log "$scratch_dir/manual-ui.log" --fallback-log "$scratch_dir/owned-failure.log" \
-        --output "$evidence_dir" --phase "ios-$runtime_version-manual" --commit "$GITHUB_SHA" \
+        --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$runtime_version-manual" --commit "$GITHUB_SHA" \
         --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "iPhone 16" \
         --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
         --appearance light --text-size "$size" --result "$result" "$manual_case"
@@ -101,6 +101,9 @@ build_args=(
 stage build-enter
 python3 -B tools/timed_command.py 'Manual UI build' xcodebuild \
     "${build_args[@]}" build-for-testing
+if [[ "${TKPK_CHECK_LOCALIZATION:-0}" == 1 ]]; then
+    python3 -B tools/check_localization.py --app "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
+fi
 stage build-complete
 # Complete compilation before the owned simulator's first startup, as in
 # the application and picker runners. Reuse this exact successful build.

@@ -24,6 +24,7 @@ struct StatusPresentation: Equatable {
     let title: String
     let tone: Tone
     var detail: String? = nil
+    var updateState: DataUpdateState? = nil
 
     var needsAttention: Bool { tone == .attention || tone == .unavailable }
     var symbol: String {
@@ -40,44 +41,44 @@ struct StatusPresentation: Equatable {
     static func summary(_ values: [Self], checking: Bool = false, paused: Bool = false) -> Self {
         let attention = values.filter(\.needsAttention)
         if !attention.isEmpty {
-            if attention.allSatisfy({ $0.title == "更新待ち" }) {
-                return .init(title: "更新待ち", tone: .attention, detail: attention.first?.detail)
+            if attention.allSatisfy({ $0.updateState == .updateWaiting }) {
+                return .init(title: NSLocalizedString("更新待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: attention.first?.detail, updateState: .updateWaiting)
             }
-            return .init(title: "要確認 \(attention.count)件", tone: .attention,
-                         detail: checking ? "更新状況も確認しています。" : "詳しい状態と対処方法を確認できます。")
+            return .init(title: String.localizedStringWithFormat(NSLocalizedString("要確認 %lld件", comment: "Number of items that need attention."), attention.count), tone: .attention,
+                         detail: checking ? NSLocalizedString("更新状況も確認しています。", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("詳しい状態と対処方法を確認できます。", comment: "Status shown for local files, distributed data, and their latest update."))
         }
         if checking || values.contains(where: { $0.tone == .checking }) {
-            return .init(title: "確認中", tone: .checking)
+            return .init(title: NSLocalizedString("確認中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
         }
         if paused {
-            return .init(title: "自動確認を一時停止中", tone: .neutral,
-                         detail: "次にアプリを開き直すと再開します。")
+            return .init(title: NSLocalizedString("自動確認を一時停止中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral,
+                         detail: NSLocalizedString("次にアプリを開き直すと再開します。", comment: "Status shown for local files, distributed data, and their latest update."))
         }
         if values.isEmpty || values.contains(where: { $0.tone == .unknown }) {
-            return .init(title: "未確認の項目があります", tone: .unknown)
+            return .init(title: NSLocalizedString("未確認の項目があります", comment: "Status shown for local files, distributed data, and their latest update."), tone: .unknown)
         }
         if values.contains(where: { $0.tone == .neutral }) {
-            return .init(title: "各項目の状態を確認できます", tone: .neutral)
+            return .init(title: NSLocalizedString("各項目の状態を確認できます", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral)
         }
-        return .init(title: "確認した項目は正常です", tone: .good)
+        return .init(title: NSLocalizedString("確認した項目は正常です", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
     }
 
     static func downloaded(acquired: Bool, updateAvailable: Bool, failed: Bool, busy: Bool,
                            confirmation: DistributedRevisionConfirmation? = nil) -> Self {
         switch DataUpdateState.distributed(acquired: acquired, updateAvailable: updateAvailable,
                                            failed: failed, busy: busy, confirmation: confirmation) {
-        case .checking: return .init(title: "確認・取得中", tone: .checking)
+        case .checking: return .init(title: NSLocalizedString("確認・取得中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
         case .failed, .unavailable:
-            return .init(title: "要確認", tone: .attention,
-                         detail: acquired ? "前回取得したデータは保持しています。" : "データを取得できていません。")
-        case .unused: return .init(title: "未取得", tone: .neutral)
-        case .updateAvailable: return .init(title: "更新あり", tone: .attention)
-        case .confirmed: return .init(title: "更新確認済み", tone: .good)
+            return .init(title: NSLocalizedString("要確認", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention,
+                         detail: acquired ? NSLocalizedString("前回取得したデータは保持しています。", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("データを取得できていません。", comment: "Status shown for local files, distributed data, and their latest update."))
+        case .unused: return .init(title: NSLocalizedString("未取得", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral)
+        case .updateAvailable: return .init(title: NSLocalizedString("更新あり", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention)
+        case .confirmed: return .init(title: NSLocalizedString("更新確認済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
         case .unconfirmed, .updateWaiting:
             if confirmation?.outcome == .adopted {
-                return .init(title: "取得済み", tone: .neutral, detail: "配信版を検証して保存しました。")
+                return .init(title: NSLocalizedString("取得済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral, detail: NSLocalizedString("配信版を検証して保存しました。", comment: "Status shown for local files, distributed data, and their latest update."))
             }
-            return .init(title: "保存済み・更新未確認", tone: .unknown)
+            return .init(title: NSLocalizedString("保存済み・更新未確認", comment: "Status shown for local files, distributed data, and their latest update."), tone: .unknown)
         }
     }
 
@@ -86,62 +87,62 @@ struct StatusPresentation: Equatable {
         let checking = values.contains { $0.state == .checking }
         let unavailable = issues.filter { $0.state == .unavailable }
         if let issue = unavailable.first {
-            let title = unavailable.count == 1 ? "\(issue.title)を利用できません" : "\(unavailable.count)件のデータを利用できません"
-            return .init(title: title, tone: .unavailable, detail: checking ? "他のデータの更新を確認中です。" : nil)
+            let title = unavailable.count == 1 ? String.localizedStringWithFormat(NSLocalizedString("%@を利用できません", comment: "A single data category is unavailable."), issue.title) : String.localizedStringWithFormat(NSLocalizedString("%lld件のデータを利用できません", comment: "Number of unavailable data categories."), unavailable.count)
+            return .init(title: title, tone: .unavailable, detail: checking ? NSLocalizedString("他のデータの更新を確認中です。", comment: "Status shown for local files, distributed data, and their latest update.") : nil)
         }
         if issues.count > 1 {
-            return .init(title: "要確認 \(issues.count)件", tone: .attention,
-                         detail: checking ? "他のデータの更新を確認中です。" : nil)
+            return .init(title: String.localizedStringWithFormat(NSLocalizedString("要確認 %lld件", comment: "Number of items that need attention."), issues.count), tone: .attention,
+                         detail: checking ? NSLocalizedString("他のデータの更新を確認中です。", comment: "Status shown for local files, distributed data, and their latest update.") : nil)
         }
         if let issue = issues.first {
             switch issue.state {
             case .updateWaiting:
-                return .init(title: "更新待ち", tone: .attention, detail: "\(issue.title)は配信元の更新待ちです。")
+                return .init(title: NSLocalizedString("更新待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: String.localizedStringWithFormat(NSLocalizedString("%@は配信元の更新待ちです。", comment: "Explanation for a data category awaiting a publisher update."), issue.title), updateState: .updateWaiting)
             case .updateAvailable:
-                return .init(title: "\(issue.title)に更新があります", tone: .attention)
+                return .init(title: String.localizedStringWithFormat(NSLocalizedString("%@に更新があります", comment: "Name of the data category with an available update."), issue.title), tone: .attention)
             default:
-                return .init(title: "\(issue.title)の更新を確認できません", tone: .attention)
+                return .init(title: String.localizedStringWithFormat(NSLocalizedString("%@の更新を確認できません", comment: "Name of the data category that could not be checked for updates."), issue.title), tone: .attention)
             }
         }
-        if checking { return .init(title: "更新を確認中", tone: .checking) }
+        if checking { return .init(title: NSLocalizedString("更新を確認中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking) }
         let unknown = values.filter { $0.state == .unconfirmed }
         if let item = unknown.first {
-            let title = unknown.count == 1 ? "\(item.title)の更新が未確認" : "\(unknown.count)件のデータの更新が未確認"
+            let title = unknown.count == 1 ? String.localizedStringWithFormat(NSLocalizedString("%@の更新が未確認", comment: "Name of a data category whose update status is unknown."), item.title) : String.localizedStringWithFormat(NSLocalizedString("%lld件のデータの更新が未確認", comment: "Number of unchecked data categories."), unknown.count)
             return .init(title: title, tone: .unknown)
         }
         if values.contains(where: { $0.state == .confirmed }) {
-            return .init(title: "更新確認済み", tone: .good)
+            return .init(title: NSLocalizedString("更新確認済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
         }
-        return .init(title: "データを設定してください", tone: .neutral)
+        return .init(title: NSLocalizedString("データを設定してください", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral)
     }
 
     static func schoolEvents(ready: Bool, failed: Bool, checking: Bool, cacheFailed: Bool,
                              acquired: Bool, source: SchoolEventsSourcePresentation?) -> Self {
         guard ready else {
-            return .init(title: failed ? "保存データを読み込めません" : "保存データを確認中",
+            return .init(title: failed ? NSLocalizedString("保存データを読み込めません", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("保存データを確認中", comment: "Status shown for local files, distributed data, and their latest update."),
                          tone: failed ? .unavailable : .checking)
         }
-        if cacheFailed { return .init(title: "再取得が必要", tone: .attention) }
+        if cacheFailed { return .init(title: NSLocalizedString("再取得が必要", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention) }
         if acquired, let source, source.updateWaiting || source.evidence == .differs {
-            return .init(title: "更新待ち", tone: .attention, detail: source.warningMessage ?? source.message)
+            return .init(title: NSLocalizedString("更新待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: source.warningMessage ?? source.message, updateState: .updateWaiting)
         }
         if checking {
-            return .init(title: acquired ? "行事データを確認中" : "行事データを取得中", tone: .checking)
+            return .init(title: acquired ? NSLocalizedString("行事データを確認中", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("行事データを取得中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
         }
         if failed {
-            return .init(title: "取得状況の確認が必要", tone: .attention,
-                         detail: acquired ? "前回取得した行事データは保持しています。" : nil)
+            return .init(title: NSLocalizedString("取得状況の確認が必要", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention,
+                         detail: acquired ? NSLocalizedString("前回取得した行事データは保持しています。", comment: "Status shown for local files, distributed data, and their latest update.") : nil)
         }
-        guard acquired else { return .init(title: "未取得", tone: .neutral) }
-        guard let source else { return .init(title: "元PDFは未確認", tone: .unknown) }
+        guard acquired else { return .init(title: NSLocalizedString("未取得", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral) }
+        guard let source else { return .init(title: NSLocalizedString("元PDFは未確認", comment: "Status shown for local files, distributed data, and their latest update."), tone: .unknown) }
         if let warning = source.warningMessage {
-            return .init(title: "内容・更新状況の確認が必要", tone: .attention, detail: warning)
+            return .init(title: NSLocalizedString("内容・更新状況の確認が必要", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: warning)
         }
         switch source.evidence {
-        case .matched: return .init(title: "元PDFの一致を確認", tone: .good, detail: "行事内容の正確さを保証する判定ではありません。")
-        case .differs: return .init(title: "更新待ち", tone: .attention, detail: source.message)
-        case .checking: return .init(title: "元PDFを確認中", tone: .checking)
-        case .unknown: return .init(title: "元PDFは未確認", tone: .unknown, detail: source.message)
+        case .matched: return .init(title: NSLocalizedString("元PDFの一致を確認", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good, detail: NSLocalizedString("行事内容の正確さを保証する判定ではありません。", comment: "Status shown for local files, distributed data, and their latest update."))
+        case .differs: return .init(title: NSLocalizedString("更新待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: source.message, updateState: .updateWaiting)
+        case .checking: return .init(title: NSLocalizedString("元PDFを確認中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .unknown: return .init(title: NSLocalizedString("元PDFは未確認", comment: "Status shown for local files, distributed data, and their latest update."), tone: .unknown, detail: source.message)
         }
     }
 }
@@ -171,10 +172,10 @@ struct FileStatusPresentation {
                          recoveryRejected: Bool = false) -> Self {
         guard let record = state.record(for: kind) else {
             if let attempt = state.attempts[kind.rawValue], attempt.failedToAcquire {
-                return .init(status: .init(title: "取得できませんでした", tone: .attention,
-                                          detail: attempt.problem?.message ?? attempt.failure), hasSavedAnalysis: false, updateState: .unavailable)
+                return .init(status: .init(title: NSLocalizedString("取得できませんでした", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention,
+                                          detail: attempt.problem?.message ?? attempt.userFailure), hasSavedAnalysis: false, updateState: .unavailable)
             }
-            return .init(status: .init(title: "未選択", tone: .neutral), hasSavedAnalysis: false, updateState: .unused)
+            return .init(status: .init(title: NSLocalizedString("未選択", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral), hasSavedAnalysis: false, updateState: .unused)
         }
         let hasAnalysis: Bool
         let isCurrent: Bool
@@ -198,35 +199,34 @@ struct FileStatusPresentation {
             parseCancelled = failure?.code == .cancelled
             parseFailed = failure != nil && !parseCancelled
         }
-        let previousResultSuffix = hasAnalysis ? "（前回結果あり）" : (previousTargetsUnknown ? "（前回も対象クラス確認待ち）" : "")
         let result: StatusPresentation
         let updateState: DataUpdateState
         if recoveryRejected {
-            result = .init(title: "保存済み復旧結果を再検証できません", tone: .attention)
+            result = .init(title: NSLocalizedString("保存済み復旧結果を再検証できません", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention)
             updateState = .unavailable
         } else if let attempt = state.attempts[kind.rawValue], attempt.failedToAcquire {
-            result = .init(title: "取得失敗" + previousResultSuffix, tone: .attention,
-                           detail: attempt.problem?.message ?? attempt.failure)
+            result = .init(title: hasAnalysis ? NSLocalizedString("取得失敗（前回結果あり）", comment: "File status with an analysis from a previous version that is still available.") : (previousTargetsUnknown ? NSLocalizedString("取得失敗（前回も対象クラス確認待ち）", comment: "File status when the previous edition also had target classes pending review.") : NSLocalizedString("取得失敗", comment: "File status without an applicable saved analysis.")), tone: .attention,
+                           detail: attempt.problem?.message ?? attempt.userFailure)
             updateState = hasAnalysis ? .failed : .unavailable
         } else if parseFailed {
-            result = .init(title: kind == .changes && isCurrent ? (isPartial ? "一部確認待ち（再解析は失敗）" : "解析済み（再解析は失敗）") :
-                            "解析失敗" + previousResultSuffix, tone: .attention)
+            result = .init(title: kind == .changes && isCurrent ? (isPartial ? NSLocalizedString("一部確認待ち（再解析は失敗）", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("解析済み（再解析は失敗）", comment: "Status shown for local files, distributed data, and their latest update.")) :
+                            hasAnalysis ? NSLocalizedString("解析失敗（前回結果あり）", comment: "File status with an analysis from a previous version that is still available.") : (previousTargetsUnknown ? NSLocalizedString("解析失敗（前回も対象クラス確認待ち）", comment: "File status when the previous edition also had target classes pending review.") : NSLocalizedString("解析失敗", comment: "File status without an applicable saved analysis.")), tone: .attention)
             updateState = hasAnalysis ? .failed : .unavailable
         } else if state.attempts[kind.rawValue]?.wasCancelled == true || parseCancelled {
-            let detail = previousTargetsUnknown ? "保存済みの結果では対象クラスの確認が残っています。" :
-                (hasAnalysis ? "保存済みの解析結果は保持しています。" : "まだ正常な解析結果はありません。")
-            result = .init(title: "確認・解析を中止しました", tone: .neutral, detail: detail)
+            let detail = previousTargetsUnknown ? NSLocalizedString("保存済みの結果では対象クラスの確認が残っています。", comment: "Status shown for local files, distributed data, and their latest update.") :
+                (hasAnalysis ? NSLocalizedString("保存済みの解析結果は保持しています。", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("まだ正常な解析結果はありません。", comment: "Status shown for local files, distributed data, and their latest update."))
+            result = .init(title: NSLocalizedString("確認・解析を中止しました", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral, detail: detail)
             updateState = !hasAnalysis ? .unavailable : (isCurrent && !isPartial && record.lastCheckedAt != nil ? .confirmed : .unconfirmed)
         } else if isCurrent && isPartial {
-            result = .init(title: "一部確認待ち", tone: .attention,
+            result = .init(title: NSLocalizedString("一部確認待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention,
                            detail: changeAnalysis?.records.isEmpty == true ?
-                            "現在の資料の対象クラスを確認中です。" : "確定済みの時間割変更を使用できます。")
+                            NSLocalizedString("現在の資料の対象クラスを確認中です。", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("確定済みの時間割変更を使用できます。", comment: "Status shown for local files, distributed data, and their latest update."))
             updateState = .unconfirmed
         } else if isCurrent {
-            result = .init(title: "解析済み", tone: .good)
+            result = .init(title: NSLocalizedString("解析済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
             updateState = record.lastCheckedAt == nil ? .unconfirmed : .confirmed
         } else {
-            result = .init(title: "未解析" + previousResultSuffix, tone: .attention)
+            result = .init(title: hasAnalysis ? NSLocalizedString("未解析（前回結果あり）", comment: "File status with an analysis from a previous version that is still available.") : (previousTargetsUnknown ? NSLocalizedString("未解析（前回も対象クラス確認待ち）", comment: "File status when the previous edition also had target classes pending review.") : NSLocalizedString("未解析", comment: "File status without an applicable saved analysis.")), tone: .attention)
             updateState = hasAnalysis ? .failed : .unavailable
         }
         return .init(status: result, hasSavedAnalysis: hasAnalysis, updateState: updateState)
@@ -238,38 +238,38 @@ struct FileStatusPresentation {
         let attempt = availability.acquisitionAttempts[kind]
         guard let source = availability.sources[kind] else {
             if let attempt, attempt.failedToAcquire {
-                return .init(status: .init(title: "取得できませんでした", tone: .attention,
-                                          detail: attempt.problem?.message ?? attempt.failure),
+                return .init(status: .init(title: NSLocalizedString("取得できませんでした", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention,
+                                          detail: attempt.problem?.message ?? attempt.userFailure),
                              hasSavedAnalysis: saved, updateState: saved ? .failed : .unavailable)
             }
-            return .init(status: .init(title: saved ? "前回の解析結果あり" : "未選択",
+            return .init(status: .init(title: saved ? NSLocalizedString("前回の解析結果あり", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("未選択", comment: "Status shown for local files, distributed data, and their latest update."),
                                       tone: saved ? .attention : .neutral), hasSavedAnalysis: saved, updateState: saved ? .failed : .unused)
         }
         let result: StatusPresentation
         let updateState: DataUpdateState
         if recoveryRejected {
-            result = .init(title: "保存済み復旧結果を再検証できません", tone: .attention)
+            result = .init(title: NSLocalizedString("保存済み復旧結果を再検証できません", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention)
             updateState = .unavailable
         } else if source.acquisitionFailure != nil {
-            result = .init(title: saved ? "更新確認失敗（前回結果あり）" : "更新確認失敗", tone: .attention,
-                           detail: attempt?.problem?.message ?? source.acquisitionFailure)
+            result = .init(title: saved ? NSLocalizedString("更新確認失敗（前回結果あり）", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("更新確認失敗", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention,
+                           detail: attempt?.problem?.message ?? source.acquisitionFailure.map { MaterialError.userMessage(forLegacyFailure: $0) })
             updateState = saved ? .failed : .unavailable
         } else if source.failure?.code == .cancelled {
-            result = .init(title: "解析を中止しました", tone: .neutral,
-                           detail: saved ? "保存済みの解析結果は保持しています。" : "まだ正常な解析結果はありません。")
+            result = .init(title: NSLocalizedString("解析を中止しました", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral,
+                           detail: saved ? NSLocalizedString("保存済みの解析結果は保持しています。", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("まだ正常な解析結果はありません。", comment: "Status shown for local files, distributed data, and their latest update."))
             updateState = !saved ? .unavailable :
                 (availability.state(for: kind) == .current && source.lastCheckedAt != nil ? .confirmed : .unconfirmed)
         } else if source.failure != nil {
-            result = .init(title: saved ? "解析失敗（前回結果あり）" : "解析失敗", tone: .attention)
+            result = .init(title: saved ? NSLocalizedString("解析失敗（前回結果あり）", comment: "File status with an analysis from a previous version that is still available.") : NSLocalizedString("解析失敗", comment: "File status with an analysis from a previous version that is still available."), tone: .attention)
             updateState = saved ? .failed : .unavailable
         } else if source.grant == nil {
-            result = .init(title: "再選択が必要", tone: .attention)
+            result = .init(title: NSLocalizedString("再選択が必要", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention)
             updateState = saved ? .failed : .unavailable
         } else if availability.state(for: kind) == .current {
-            result = .init(title: "解析済み", tone: .good)
+            result = .init(title: NSLocalizedString("解析済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
             updateState = source.lastCheckedAt == nil ? .unconfirmed : .confirmed
         } else {
-            result = .init(title: saved ? "未解析（前回結果あり）" : "未解析", tone: .attention)
+            result = .init(title: saved ? NSLocalizedString("未解析（前回結果あり）", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("未解析", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention)
             updateState = saved ? .failed : .unavailable
         }
         return .init(status: result, hasSavedAnalysis: saved, updateState: updateState)
@@ -299,22 +299,22 @@ extension MaterialLibraryState {
 extension FilePipeline.Status {
     var presentation: StatusPresentation {
         if waitingForWorker {
-            return .init(title: stage == .cancelled ? "中止しました・終了待ち" : "期限切れ・終了待ち", tone: stage == .cancelled ? .neutral : .attention,
-                         detail: "前回の正常結果を保持しています。同じファイルは旧処理の終了後に再取得できます。")
+            return .init(title: stage == .cancelled ? NSLocalizedString("中止しました・終了待ち", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("期限切れ・終了待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: stage == .cancelled ? .neutral : .attention,
+                         detail: NSLocalizedString("前回の正常結果を保持しています。同じファイルは旧処理の終了後に再取得できます。", comment: "Status shown for local files, distributed data, and their latest update."))
         }
         switch stage {
-        case .queued: return .init(title: "確認待ち", tone: .checking)
-        case .access: return .init(title: "ファイルへのアクセス待ち", tone: .checking)
-        case .acquiring: return .init(title: "ファイルを取得中", tone: .checking)
-        case .checkingDigest: return .init(title: "内容の変更を確認中", tone: .checking)
-        case .parsing: return .init(title: "ファイルを解析中", tone: .checking)
-        case .validating: return .init(title: "解析結果を検証中", tone: .checking)
-        case .saving: return .init(title: "解析結果を保存中", tone: .checking)
-        case .cancelled: return .init(title: "確認を中止しました", tone: .neutral)
-        case .timedOut: return .init(title: "更新確認が期限切れになりました", tone: .attention, detail: "前回の正常結果は保持しています。再取得できます。")
-        case .recovering: return .init(title: "旧処理の終了待ち", tone: .neutral)
-        case .failed: return .init(title: "更新を確認できませんでした", tone: .attention, detail: acquisitionProblem?.message)
-        case .succeeded, .unchanged: return .init(title: "更新確認済み", tone: .good)
+        case .queued: return .init(title: NSLocalizedString("確認待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .access: return .init(title: NSLocalizedString("ファイルへのアクセス待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .acquiring: return .init(title: NSLocalizedString("ファイルを取得中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .checkingDigest: return .init(title: NSLocalizedString("内容の変更を確認中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .parsing: return .init(title: NSLocalizedString("ファイルを解析中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .validating: return .init(title: NSLocalizedString("解析結果を検証中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .saving: return .init(title: NSLocalizedString("解析結果を保存中", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
+        case .cancelled: return .init(title: NSLocalizedString("確認を中止しました", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral)
+        case .timedOut: return .init(title: NSLocalizedString("更新確認が期限切れになりました", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: NSLocalizedString("前回の正常結果は保持しています。再取得できます。", comment: "Status shown for local files, distributed data, and their latest update."))
+        case .recovering: return .init(title: NSLocalizedString("旧処理の終了待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral)
+        case .failed: return .init(title: NSLocalizedString("更新を確認できませんでした", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: acquisitionProblem?.message)
+        case .succeeded, .unchanged: return .init(title: NSLocalizedString("更新確認済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
         }
     }
 }

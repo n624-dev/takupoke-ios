@@ -244,17 +244,22 @@ struct FixtureRecoveryProbe: View {
     @ObservedObject private var model = ApplicationData.shared.materials
     @ObservedObject private var specials = ApplicationData.shared.specialSchedules
     var body: some View {
+        let arguments = ProcessInfo.processInfo.arguments
+        let exam = arguments.contains("--recovery-exam")
+        let examReturn = arguments.contains("--recovery-return")
         let adopted: Bool = {
-            if ProcessInfo.processInfo.arguments.contains("--recovery-exam") {
+            if exam {
                 return specials.records[.exam]?.analysis.recovery != nil
             }
-            if ProcessInfo.processInfo.arguments.contains("--recovery-return") {
+            if examReturn {
                 return specials.records[.examReturn]?.analysis.recovery != nil
             }
             return model.state.pdfAnalyses?[MaterialKind.timetable.rawValue]?.recovery != nil
         }()
         Text(adopted ? "確認後に正式採用済み" : "前回の正式結果を保持")
-            .font(.caption2).accessibilityIdentifier("fixture-recovery-formal")
+            .font(.caption2)
+            .foregroundStyle(exam || examReturn ? Color.clear : Color.primary)
+            .accessibilityIdentifier("fixture-recovery-formal")
             .allowsHitTesting(false)
     }
 }

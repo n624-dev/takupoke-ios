@@ -56,13 +56,17 @@ extension ChangeNormalizer {
 }
 
 extension ChangeNormalizer {
-    static func readableDate(_ value: String, defaultYear: Int?, uses1904: Bool = false) -> String? {
+    static func readableDate(_ value: String, defaultYear: Int?, uses1904: Bool = false,
+                             displayLocale: Locale? = nil) -> String? {
         var input = text(value)
         if uses1904, matches(input, #"^[0-9]+(?:\.[0-9]+)?$"#), let number = Double(input) {
             input = String(number + 1462)
         }
         guard let iso = try? date(input, defaultYear: defaultYear),
               let day = SchoolDate(iso8601: iso) else { return nil }
+        if let displayLocale, JapaneseDateDisplay.isEnglish(displayLocale) {
+            return JapaneseDateDisplay.dated(day, in: displayLocale)
+        }
         return "\(day.year)年\(day.month)月\(day.day)日"
     }
 

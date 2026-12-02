@@ -62,8 +62,8 @@ final class LocalRecoveryModelManager: ObservableObject {
                 }
             }
             installed = next
-            if needsRepair { message = nil; failure = "保存済みAIモデルの一部を確認できません。モデルを再取得または削除してください。" }
-        } catch { message = nil; failure = "保存済みAIモデルを確認できませんでした。" }
+            if needsRepair { message = nil; failure = NSLocalizedString("保存済みAIモデルの一部を確認できません。モデルを再取得または削除してください。", comment: "Download, storage, or deletion status for an on-device AI model.") }
+        } catch { message = nil; failure = NSLocalizedString("保存済みAIモデルを確認できませんでした。", comment: "Download, storage, or deletion status for an on-device AI model.") }
     }
     func providers(lease: UUID) async -> [any LocalRecoveryProvider] {
         guard LocalAIFeaturePolicy.enabled, !busy else { return [] }
@@ -82,7 +82,7 @@ final class LocalRecoveryModelManager: ObservableObject {
         guard LocalAIFeaturePolicy.enabled, !busy, leases.isEmpty, installableCatalog.contains(manifest),
               UIApplication.shared.applicationState == .active else { return }
         let ticket = LocalAIFeaturePolicy.capture()
-        let control = AcquisitionControl(); self.control = control; busy = true; failure = nil; message = "AIモデルをダウンロードしています⋯"
+        let control = AcquisitionControl(); self.control = control; busy = true; failure = nil; message = NSLocalizedString("AIモデルをダウンロードしています⋯", comment: "Download, storage, or deletion status for an on-device AI model.")
         task = Task { @MainActor in
             var local: URL?
             defer { if let local { try? FileManager.default.removeItem(at:local) }; busy = false; self.control = nil; task = nil }
@@ -121,8 +121,8 @@ final class LocalRecoveryModelManager: ObservableObject {
                         #endif
                     } else { throw RecoveryModelStore.Failure.unavailable }
                 },check:{ try control.check(); try Task.checkCancellation(); try LocalAIFeaturePolicy.check(ticket, requireEnabled: true) })
-                message = "AIモデルを準備しました。"; installed[manifest.runtime] = manifest
-            } catch { message = nil; failure = "AIモデルを準備できませんでした。前のモデルを保持しています。" }
+                message = NSLocalizedString("AIモデルを準備しました。", comment: "Download, storage, or deletion status for an on-device AI model."); installed[manifest.runtime] = manifest
+            } catch { message = nil; failure = NSLocalizedString("AIモデルを準備できませんでした。前のモデルを保持しています。", comment: "Download, storage, or deletion status for an on-device AI model.") }
         }
     }
     private nonisolated static func availableMemory() -> Int64 {
@@ -170,8 +170,8 @@ final class LocalRecoveryModelManager: ObservableObject {
         guard !busy, leases.isEmpty else { return }; busy = true; failure = nil
         task = Task { @MainActor in
             defer { busy = false; task = nil }
-            do { try await store.delete(runtime:runtime); installed[runtime] = nil; message = "AIモデルを削除しました。" }
-            catch { message = nil; failure = "AIモデルを削除できませんでした。" }
+            do { try await store.delete(runtime:runtime); installed[runtime] = nil; message = NSLocalizedString("AIモデルを削除しました。", comment: "Download, storage, or deletion status for an on-device AI model.") }
+            catch { message = nil; failure = NSLocalizedString("AIモデルを削除できませんでした。", comment: "Download, storage, or deletion status for an on-device AI model.") }
         }
     }
     func cancel() { control?.cancel(); task?.cancel() }
