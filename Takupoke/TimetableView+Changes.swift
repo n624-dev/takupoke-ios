@@ -33,7 +33,7 @@ extension TimetableView {
                     set: { changeClassesValue = $0 }))
             } label: {
                 LabeledContent("対象クラス", value: changeClassesValue.isEmpty
-                    ? (savedClasses.isEmpty ? "未選択" : TimetableDisplayText.classNames(savedClasses))
+                    ? (savedClasses.isEmpty ? String(localized: "未選択") : TimetableDisplayText.classNames(savedClasses))
                     : TimetableDisplayText.classNames(savedChangeClasses))
             }
             if !changeClassesValue.isEmpty && savedChangeClasses.contains(where: { !availableClasses.contains($0) }) {

@@ -121,7 +121,7 @@ enum TimetableDisplayText {
     }
 
     static func classNames(_ values: [String]) -> String {
-        values.map(className).joined(separator: "・")
+        values.map(className).joined(separator: NSLocalizedString("・", comment: "Separator between original class identifiers."))
     }
 
     /// Convert halfwidth katakana only when presenting timetable data. Source

@@ -57,7 +57,7 @@ extension ApplicationChecks {
         let pendingRow = app.collectionViews.buttons.matching(contains(ui("4行目の「全」・2032年度の対象定義なし（学 年 3）", "“All” in Row 4 · No target classes are defined for school year 2032 (year groups 3)"))).firstMatch
         XCTAssertTrue(visible(pendingRow, navigation: ui("時間割変更", "Timetable Changes")).exists)
         captureWarningEvidence("change-targets-source-pending", anchor: pendingRow)
-        let all = contains(ui("「全」の対象", "“全”"))
+        let all = contains(ui("「全」の対象", "Target Classes for “All”"))
         XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(all).firstMatch, navigation: ui("時間割変更", "Timetable Changes")).exists)
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-fixture" }
