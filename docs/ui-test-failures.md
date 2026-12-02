@@ -7091,3 +7091,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bc5d7816`、Debian 13／Swift 6.1.2。`test_disabled_delivery_never_reads_os_settings_and_enabled_delivery_requires_real_status` は、OS照会を模して製品の通知許可処理を抽出し、生成先 `Probe.swift:136` の `status = nil` で未宣言のため型検査で停止した。許可・配信、画面表示は未到達。
 - `test_disabled_delivery_never_reads|test_actual_apply_keeps_denial|notification-auth-denied` で履歴と両側の実コードを照合した。比較状態に列挙を採用した後も旧プローブだけが文字列の状態を持っていた。同じ本番の列挙を読み込み、保存・読み込み失敗と日本語表示を照合する。既存のOS照会回数、拒否、前景への復帰、後着応答と設定保持の検査を維持する。
+
+## #247 取得エラーの原文保存を確認する抽出検査がコンパイルで停止（2026-12-02）
+
+- `7dc8f8b5`、Linux Swift 6.1.2。 `test_acquisition_acknowledges_only_committed_copy_and_honors_cancellation_during_migration` の `probe.swift` で、抽出した取得処理と `AcquisitionProblem` が参照する `MaterialError.diagnosticMessage` を架空の型が持たず、Swiftの型検査で停止した。実処理・Simulatorには未到達。
+- `provider-commit|test_change_preview_actions|抽出.*型` で #192・#193 の同じ検査を照合。今回は取得エラーの表示言語と保存時の原文を分離した境界が不足。本番の `MaterialError` も抽出し、取消フラグと原文を照合する。既存の原本保持・取消・保存後の応答の条件を維持する。
