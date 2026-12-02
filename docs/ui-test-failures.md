@@ -7059,3 +7059,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `notification-auth-denied|notification-settings-not-requested|checkPermission|permissionMessage` でN118の照合後に警告が消えた経路を比較。今回は通知を有効にする操作が拒否され、通知設定はどちらもOFFのまま。`confirmAuthorization` が出した警告を、前景復帰の `checkPermission` のOFF分岐が消す。Linux Swift 6.1.2でOS境界だけを架空にし、実 `setEnabled` → `checkPermission` を実行した回帰でも候補修正前は同じ箇所で失敗した。
 - 有効化操作に対する拒否をアプリ起動中の表示に保持する。拒否後の通知画面では現在のOS応答を照合し、許可が確認できたら案内を消す。両方OFFの比較更新はOS照会や配信を行わず、架空の回帰で拒否の案内を保持し続け、照会中止や後着応答で消えず、実装の許可確認で設定を書き換えずに消えることを確認する。実OSダイアログと警告・復旧ボタンの完全包含は既存のXCTestで確認する。
 - Linux Swift 6.1.2で通知ライフサイクル16件、UIマニフェスト53件、Swift構文、テストカタログ検査が成功。元の実行のiOS 27側は11:59 UTCの照会では待機中。修正後のSimulatorでの拒否・画面撮影は未確認。
+
+### #243 週警告行の拡大画像を全画面用の寸法で拒否（2026-12-02）
+
+- `4dfbc3d6` に対するLinux Python 3.12.14の `test_real_sized_notice_crop_passes_collection_and_archive_review` は、2倍表示の44pt行を模した670×88 PNGの収集で `Screenshot has invalid dimensions` を再現した。週の警告行・詳細の実要素撮影を追加したが、全画面の最小200pxを適用していた。
+- `png_dimensions|week-warning-collapsed-crop|inspect_archive` で収集と照合を確認した。登録した実要素の切り出しだけ低い高さを許容し、全画面の寸法、PNGの検証、画像の同一性と必須項目を維持する。

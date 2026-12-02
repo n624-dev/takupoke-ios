@@ -97,7 +97,8 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                 if member not in paths or member in accounted or bundle.getinfo(member).file_size > MAX_BYTES:
                     raise ValueError("Required screenshot PNG missing or oversized")
                 data = bundle.read(member)
-                if (png_dimensions(data) != (capture.get("width"), capture.get("height"))
+                element_crop = catalog_record.get("captureKind") == "element-crop"
+                if (png_dimensions(data, element_crop=element_crop) != (capture.get("width"), capture.get("height"))
                         or capture.get("sha256") != hashlib.sha256(data).hexdigest()):
                     raise ValueError("Screenshot PNG and manifest disagree")
                 seen.add(identifier)

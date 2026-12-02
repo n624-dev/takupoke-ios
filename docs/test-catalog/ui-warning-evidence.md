@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`fdc50514f93df8fce0c53aeb6015405b21fec104a1fa5258113930936798ef23`
+`c6a8deb9ad79f0b88580d88083ec11fd723a33dc41af238b2300dbf2bbe730c7`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -27,6 +27,7 @@ bash tools/test-manual-ui.sh
 - `test_default_checkpoints_reject_an_unexpected_text_size_override`
 - `test_bad_png_never_becomes_evidence`
 - `test_middle_corruption_is_rejected_even_with_an_intact_header_and_end`
+- `test_real_sized_notice_crop_passes_collection_and_archive_review`
 - `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`

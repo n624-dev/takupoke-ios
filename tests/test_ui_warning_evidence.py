@@ -20,8 +20,12 @@ def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-PNG = (evidence.PNG_START + chunk(b"IHDR", struct.pack(">IIBBBBB", 300, 600, 8, 0, 0, 0, 0))
-       + chunk(b"IDAT", zlib.compress(b"\0" * 301 * 600)) + evidence.PNG_END)
+def fixture_png(width, height):
+    return (evidence.PNG_START + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\0" * (width + 1) * height)) + evidence.PNG_END)
+
+
+PNG = fixture_png(300, 600)
 COMMIT = "a" * 40
 TEST = "testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals"
 CAPTURE = "retention-recovered-dialog"
@@ -128,6 +132,32 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "damaged"):
             evidence.png_dimensions(bytes(changed))
 
+    def test_real_sized_notice_crop_passes_collection_and_archive_review(self):
+        checkpoint = "week-warning-collapsed-crop"
+        registered = evidence.checkpoints()
+        test, _ = registered[checkpoint]
+        crop = fixture_png(670, 88)  # 44 pt disclosure on a 2x display.
+        self.png.write_bytes(crop)
+        self.export_fixture([self.attachment | {
+            "suggestedHumanReadableName": f"takupoke-warning--{checkpoint}.png",
+        }], test=test)
+        [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+        self.assertEqual((capture["width"], capture["height"]), (670, 88))
+        result = self.make_archive(capture=capture, png=crop, tests=[test])
+        _, observed = review.inspect_archive(result, commit=COMMIT, run_id=123, attempt=2, major=26)
+        self.assertEqual(observed, [(checkpoint, 26, "light", "large", "iPhone 16")])
+
+        self.export_fixture()
+        with self.assertRaisesRegex(ValueError, "invalid dimensions"):
+            self.collect()
+        with self.assertRaisesRegex(ValueError, "invalid dimensions"):
+            evidence.png_dimensions(fixture_png(670, 1), element_crop=True)
+        forged = capture | {"id": CAPTURE, "test": TEST, "file": f"{TEST}--{CAPTURE}--large.png"}
+        forged.update(registered[CAPTURE][1])
+        result = self.make_archive(capture=forged, png=crop, tests=[TEST])
+        with self.assertRaisesRegex(ValueError, "invalid dimensions"):
+            review.inspect_archive(result, commit=COMMIT, run_id=123, attempt=2, major=26)
+
     def test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit(self):
         registered = evidence.checkpoints()
         valid_tests = set(ui_test_manifest.selected_tests("all")) | set(ui_test_manifest.MANUAL_CASES) \
@@ -168,9 +198,10 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
                 self.assertEqual((capture["test"], capture["textSize"], capture["position"]), (test, size, position))
 
-    def make_archive(self, **changes):
-        self.export_fixture()
-        capture = self.collect()[0]
+    def make_archive(self, *, capture=None, png=PNG, **changes):
+        if capture is None:
+            self.export_fixture()
+            capture = self.collect()[0]
         manifest = {"schemaVersion": 1, "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
                     "result": "passed", "device": "iPhone 16", "iOS": "26.5", "runtimeBuild": "23F77",
                     "sdk": "27.2", "appearance": "light", "systemTextSize": "large", "tests": [TEST],
@@ -178,7 +209,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         path = self.root / "archive.zip"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("ios-26-remaining/manifest.json", json.dumps(manifest))
-            archive.writestr("ios-26-remaining/" + capture["file"], PNG)
+            archive.writestr("ios-26-remaining/" + capture["file"], png)
         return path
 
     def test_review_checks_exact_commit_attempt_and_file_bytes(self):

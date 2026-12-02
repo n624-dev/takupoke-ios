@@ -55,13 +55,14 @@ def checkpoints(catalog_path=CATALOG):
     return by_id
 
 
-def png_dimensions(data):
+def png_dimensions(data, *, element_crop=False):
     if (len(data) < 45 or len(data) > MAX_BYTES
             or not data.startswith(PNG_START + b"\0\0\0\x0dIHDR") or not data.endswith(PNG_END)):
         raise ValueError("Screenshot is not a bounded PNG")
     width = int.from_bytes(data[16:20], "big")
     height = int.from_bytes(data[20:24], "big")
-    if not (200 <= width <= 5000 and 200 <= height <= 5000):
+    minimum_height = 32 if element_crop else 200
+    if not (200 <= width <= 5000 and minimum_height <= height <= 5000):
         raise ValueError("Screenshot has invalid dimensions")
     offset = len(PNG_START)
     has_image_data = False
@@ -87,7 +88,7 @@ def image_bytes(path):
 
 
 def write_image(output, test, settings, data):
-    width, height = png_dimensions(data)
+    width, height = png_dimensions(data, element_crop=settings.get("captureKind") == "element-crop")
     identifier, size = settings["id"], settings["textSize"]
     file_name = f"{test}--{identifier}--{size}.png"
     with (output / file_name).open("xb") as stream:

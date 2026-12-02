@@ -1253,6 +1253,7 @@
         "id": "week-warning-collapsed-crop",
         "screen": "Timetable week",
         "state": "warning-collapsed-crop",
+        "captureKind": "element-crop",
         "position": "disclosure-row"
       },
       {
@@ -1265,6 +1266,7 @@
         "id": "week-warning-expanded-crop",
         "screen": "Timetable week",
         "state": "warning-expanded-crop",
+        "captureKind": "element-crop",
         "position": "weekday-conflict-detail"
       },
       {
@@ -1277,6 +1279,7 @@
         "id": "week-warning-collapsed-accessibility-crop",
         "screen": "Timetable week",
         "state": "warning-collapsed-accessibility-crop",
+        "captureKind": "element-crop",
         "position": "disclosure-row"
       },
       {
@@ -1289,6 +1292,7 @@
         "id": "week-warning-expanded-accessibility-crop",
         "screen": "Timetable week",
         "state": "warning-expanded-accessibility-crop",
+        "captureKind": "element-crop",
         "position": "weekday-conflict-detail"
       },
       {
@@ -1307,6 +1311,7 @@
         "id": "week-warning-recovered-single-crop",
         "screen": "Timetable week",
         "state": "recovered-single-weekday-warning-crop",
+        "captureKind": "element-crop",
         "position": "disclosure-row"
       },
       {
