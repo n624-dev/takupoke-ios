@@ -218,8 +218,8 @@ enum FictionalServerError: Error { case unexpected }
             "func setEnabled(", "func applyPreference(", "func confirmAuthorization()",
             "func disableNotifications(", "func finishDeferredNotificationRemovals(",
             "func clearDisabledNotifications(", "func removeUpdateNotifications(", "func drainPending()"))
-        declarations = "\n".join(line for line in source.splitlines()
-            if "static let updateIdentifiers" in line or "static let notificationStopPending" in line)
+        declarations = next(line for line in source.splitlines() if "static let updateIdentifiers" in line)
+        declarations += "\n" + block(source, "enum Status: Equatable {")
         program = r'''import Foundation
 @MainActor final class UserDefaults {
     static let standard = UserDefaults()
@@ -248,7 +248,8 @@ struct Snapshot { var pending = ["changes":1,"exam":2,"examReturn":3]; var heldC
 DECLARATIONS
     let center = Center()
     var changesEnabled = true, specialsEnabled = true, requestingPermission = false
-    var message: String?, permissionMessage: String?
+    var status: Status?, permissionMessage: String?
+    var message: String? { status?.message }
     private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     var baseline: Snapshot? = Snapshot(), pending: String?
@@ -529,6 +530,7 @@ struct FixtureCard {
     struct Preferences { let notifications = true; let reminders = [Reminder]() }
     struct Dates { let start = Date() }
     let title = "架空通知"
+    let classScope: String? = nil
     let preferences = Preferences()
     let availability = Availability.available
     let dates: Dates? = Dates()
@@ -543,32 +545,51 @@ struct CountdownNotice {
     let targetID = UUID()
     let targetKey = "fictional"
     var target: CountdownNoticeTarget { .init(id:targetID,key:targetKey) }
-    let classScope: String? = nil
+    let classScope: String?
     let publicSourceFreshUntil: Date?
-    init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil) {
+    init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil, classScope: String? = nil) {
         identifier = id
-        fireAt = Date().addingTimeInterval(interval)
+        let minute = ((Date().timeIntervalSince1970 + interval) / 60).rounded(.down)
+        fireAt = Date(timeIntervalSince1970: minute * 60)
         publicSourceFreshUntil = freshUntil
+        self.classScope = classScope
     }
     static func holdsWhileLoading(identifier:String, storedScope:String?, currentScope:String,
                                   activeReminderKeys:Set<String>, acceptsLegacy:Bool) -> Bool { false }
 CAN_RESERVE
 DISPLACED
 }
-struct UNCalendarNotificationTrigger {
+class UNNotificationTrigger {}
+final class UNCalendarNotificationTrigger: UNNotificationTrigger {
     let dateMatching: DateComponents
     let repeats: Bool
+    init(dateMatching: DateComponents, repeats: Bool) { self.dateMatching = dateMatching; self.repeats = repeats }
+    func nextTriggerDate() -> Date? { dateMatching.date }
 }
 struct Sound { static let `default` = Sound() }
-final class UNMutableNotificationContent {
+class UNNotificationContent {
     var title = "", body = ""
     var sound: Sound?
     var userInfo = [String:Any]()
+    func mutableCopy() -> Any {
+        let result = UNMutableNotificationContent()
+        result.title = title
+        result.body = body
+        result.sound = sound
+        result.userInfo = userInfo
+        return result
+    }
 }
+final class UNMutableNotificationContent: UNNotificationContent {}
+#if os(Linux)
+extension NSString {
+    static func localizedUserNotificationString(forKey key: String, arguments: [Any]?) -> String { "deferred:" + key }
+}
+#endif
 struct UNNotificationRequest {
     let identifier: String
-    let content: UNMutableNotificationContent
-    let trigger: UNCalendarNotificationTrigger
+    let content: UNNotificationContent
+    let trigger: UNNotificationTrigger?
 }
 struct Delivered { let request: UNNotificationRequest }
 struct Settings {
@@ -604,7 +625,8 @@ struct Settings {
     func add(_ request: UNNotificationRequest) async throws {
         let id = request.identifier
         called.append(id)
-        precondition(!request.trigger.repeats && request.trigger.dateMatching.timeZone?.identifier == "Asia/Tokyo")
+        let trigger = request.trigger as! UNCalendarNotificationTrigger
+        precondition(!trigger.repeats && trigger.dateMatching.timeZone?.identifier == "Asia/Tokyo")
         if id == "late" { rejectedButAppearsLater = request; throw CocoaError(.fileReadUnknown) }
         if failOnce.remove(id) != nil || failPermanently.contains(id) { throw CocoaError(.fileReadUnknown) }
         if pausesAdd { await withCheckedContinuation { unfinishedAdd = $0 } }
@@ -655,9 +677,11 @@ REPORT
 RESERVE
 RESERVE_ONE
 MATCH
+LOCALIZE_PENDING
 UNDO_RESERVATION
 RETENTION_INVALIDATE
 }
+COUNTDOWN_NOTIFICATION_TEXT
 @main struct Probe {
     @MainActor static func waitForRead(_ center: Center) async {
         let deadline = ContinuousClock.now.advanced(by:.seconds(3))
@@ -826,7 +850,7 @@ RETENTION_INVALIDATE
             let obsolete = CountdownNotice.prefix + "fictional.delivered"
             history.center.delivered = [obsolete, "fictional.external"].map { id in
                 Delivered(request:.init(identifier:id,content:UNMutableNotificationContent(),
-                    trigger:.init(dateMatching:.init(),repeats:false)))
+                    trigger:UNCalendarNotificationTrigger(dateMatching:.init(),repeats:false)))
             }
             await history.reconcile(notice)
             let expectedReservations = canReadPending ? [notice.identifier] : []
@@ -838,6 +862,56 @@ RETENTION_INVALIDATE
             precondition(history.center.deliveredRemovals == expectedHistoryRemoval)
             precondition(history.center.delivered.contains { $0.request.identifier == "fictional.external" })
         }
+
+        for selectedClass in [false, true] {
+            let migration = Harness()
+            let id = CountdownNotice.prefix + UUID().uuidString
+            let reminder = CountdownNotice(id, classScope: selectedClass ? "fictional-scope" : nil)
+            let content = UNMutableNotificationContent()
+            content.title = selectedClass ? "選択クラスの次の試験日" : reminder.title
+            content.body = "カウントダウンを確認してください。"
+            content.sound = .default
+            content.userInfo = ["countdownID": reminder.targetID.uuidString, "targetKey": reminder.targetKey,
+                "fireAt": reminder.fireAt.timeIntervalSince1970, "fictionalExtra": "unchanged"]
+            if let scope = reminder.classScope { content.userInfo["classScope"] = scope }
+            let fields: Set<Calendar.Component> = [.calendar,.timeZone,.year,.month,.day,.hour,.minute]
+            let trigger = UNCalendarNotificationTrigger(dateMatching: SchoolDate.japanCalendar.dateComponents(fields, from:reminder.fireAt), repeats:false)
+            precondition(trigger.nextTriggerDate() == reminder.fireAt)
+            migration.center.requests[id] = UNNotificationRequest(identifier:id,content:content,trigger:trigger)
+            migration.center.failPermanently.insert(id)
+            await migration.reconcile(reminder)
+            precondition(migration.center.requests[id]?.content === content && migration.center.called == [id])
+            precondition(migration.notificationStatuses[reminder.target] == "1件予約済み")
+            migration.center.failPermanently.remove(id)
+            await migration.reconcile(reminder)
+            await migration.reconcile(reminder)
+            let localized = migration.center.requests[id]!
+            let expectedTitle = selectedClass ? NSString.localizedUserNotificationString(forKey:"選択クラスの次の試験日",arguments:nil) : reminder.title
+            precondition(localized.content.title == expectedTitle)
+            precondition(localized.content.body == NSString.localizedUserNotificationString(forKey:"カウントダウンを確認してください。",arguments:nil))
+            precondition(localized.content.sound != nil && localized.trigger === trigger && localized.identifier == id)
+            for (key, value) in content.userInfo {
+                precondition(localized.content.userInfo[key] as? NSObject == value as? NSObject)
+            }
+            precondition(localized.content.userInfo.count == content.userInfo.count + 1)
+            precondition(migration.center.called == [id,id] && migration.center.requests.count == 1)
+            precondition(migration.center.removals.isEmpty && migration.center.deliveredRemovals.isEmpty)
+
+            migration.center.requests[id] = UNNotificationRequest(identifier:id,content:content,trigger:trigger)
+            migration.center.pausesAdd = true
+            let replacement = Task { await migration.reconcile(reminder) }
+            let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+            while migration.center.unfinishedAdd == nil {
+                precondition(ContinuousClock.now < deadline)
+                await Task.yield()
+            }
+            migration.disabledTargets.insert(reminder.targetID)
+            migration.center.removePendingNotificationRequests(withIdentifiers:[id])
+            migration.center.unfinishedAdd?.resume()
+            await replacement.value
+            precondition(migration.center.requests.isEmpty && migration.center.called == [id,id,id])
+            precondition(migration.center.removals == [id,id] && migration.center.deliveredRemovals == [id])
+        }
     }
 }
 '''.replace("NOTIFICATION_OWNERS", owners).replace("RESERVE_ONE", block(source, "private func reserve(_ notice:")).replace(
@@ -846,6 +920,8 @@ RETENTION_INVALIDATE
     "CAN_RESERVE", block(notice_plan, "func canReserve(at")).replace(
     "DISPLACED", block(notice_plan, "static func displacedReservations(")).replace(
     "RESERVE", block(source, "private func reserveNotifications(")).replace(
+    "LOCALIZE_PENDING", block(source, "private func localizePending(")).replace(
+    "COUNTDOWN_NOTIFICATION_TEXT", block(source, "private enum CountdownNotificationText {")).replace(
     "MATCH", block(source, "private func matches(")).replace("UNDO_RESERVATION", block(source, "private func undoReservation(")).replace(
     "RECONCILE", block(source, "private func reconcile(_ plan:")).replace(
     "REPORT", block(source, "private func reportUnconfirmedNotices("))
@@ -868,7 +944,7 @@ RETENTION_INVALIDATE
 @MainActor final class Schedule {
     let center = Center()
     var changesEnabled = false, specialsEnabled = false, requestingPermission = false
-    var message: String?, permissionMessage: String?
+    var status: Int?, permissionMessage: String?
     private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     final class Center {
@@ -1479,6 +1555,7 @@ ENABLE
         gate_start = source.index("    private func deliveryAllowed() async -> Bool? {")
         methods = source[gate_start:source.index("    private func changeNotice(", gate_start)]
         methods += "\n" + block(source, "func removeSpecialSchedule(_ kind:")
+        methods += "\n" + block(source, "enum Status: Equatable {")
         program = r'''import Foundation
 enum Authorization { case denied, authorized, provisional, ephemeral }
 final class UNNotificationSettings: @unchecked Sendable { let authorizationStatus:Authorization; init(_ status:Authorization){authorizationStatus=status} }
@@ -1524,7 +1601,9 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  mutating func removeSpecialSchedule(_ kind:SpecialScheduleKind){pending.removeValue(forKey:kind.rawValue)}
 }
 @MainActor final class Harness {
- var changesEnabled=true,specialsEnabled=true,message:String?,permissionMessage:String?
+ var changesEnabled=true,specialsEnabled=true,permissionMessage:String?
+ var status: Status?
+ var message: String? { status?.message }
  private var deniedEnableRequest=false
  private var permissionReadSequence=0,lastAppliedPermissionSequence=0
  let center=UNUserNotificationCenter();var generation=UUID(),latestRevision=UUID(),loaded=true
@@ -1604,10 +1683,10 @@ METHODS
   superseded.center.response=UNNotificationSettings(.authorized)
   superseded.baseline?.pending=["examReturn":.init()]
   superseded.rejected="examReturn"
-  superseded.message="current notice status"
+  superseded.status = .unconfirmedDelivery
   superseded.duringSend={ [weak superseded] _ in superseded?.latestRevision=UUID() }
   await superseded.update(["examReturn"])
-  precondition(superseded.message=="current notice status" && superseded.baseline?.pending["examReturn"] != nil)
+  precondition(superseded.status == .unconfirmedDelivery && superseded.baseline?.pending["examReturn"] != nil)
 
   let removed=Harness(root)
   removed.center.response=UNNotificationSettings(.authorized)

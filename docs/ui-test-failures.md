@@ -7074,3 +7074,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、候補 `f559d530` のLinux Swift 6.1.2で、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` が架空データの実行前、生成した `LinksModel.swift` の型検査で停止した。テストはSwiftUIの依存部分を置換し、設定の読込・保存・更新確認に実モデルを使う。差分の `String(localized:)` はこのホストのFoundationでは提供されない。
 - `LinkRow|LinkPreferences|localization|Localization` で索引を検索し、N242の実長押し・メニュー到達と今回のSwiftの型検査を区別した。基点の日本語メッセージと同じ返却経路を持ち、LinuxとAppleの両方で提供されるFoundationの `NSLocalizedString` と書式プレースホルダーを使う。既存の異常経路・確認条件・検索／設定の保存を変更しない。
+
+### #247 Linuxの旧カウントダウン通知移行テスト
+
+- 2026-12-02、基点 `481f4518` の作業差分、Linux Swift 6.1.2。実製品の通知メソッドを抜き出した `test_countdown_retries_missing_reservations_and_prioritizes_confirmed_capacity` の初回は `Probe.swift:791` の事前条件で停止した。Apple通知センターと実表示は未検証。停止条件は生成Swiftと照合する。
+- `Probe.swift:791|countdown_retries_missing_reservations|expirePrivateNotices` で旧通知の取り消し競合記録と照合した。今回は旧予約が残った状態で、架空の予約時刻が製品の分単位と異なっていた。製品の予約が使う日本時間の年月日時分をテストにも使う。元の通知ID・トリガーと発火時刻の一致、OS受付失敗後の予約保持、再試行後に重複しない条件を維持する。

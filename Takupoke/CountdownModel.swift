@@ -91,7 +91,8 @@ final class CountdownModel: ObservableObject {
             let changed = storageState != state
             if changed { storageState = state }
             if changed || reportFailure {
-                feedback = .init(title: "保存したカウントダウンを読み込めません。端末内の登録は保持しています。", tone: .attention)
+                feedback = .init(title: NSLocalizedString("保存したカウントダウンを読み込めません。端末内の登録は保持しています。",
+                    comment: "Countdown storage could not open the existing registrations"), tone: .attention)
             }
         }
     }
@@ -113,8 +114,10 @@ final class CountdownModel: ObservableObject {
             library = CountdownLibrary()
             storageState = .ready
             feedback = removed
-                ? .init(title: "元のファイルを保全して、カウントダウンを初期化しました。", tone: .good)
-                : .init(title: "元のファイルを保全して初期化しました。以前の予約済み通知は確認できていません。", tone: .attention)
+                ? .init(title: NSLocalizedString("元のファイルを保全して、カウントダウンを初期化しました。",
+                    comment: "Countdown storage reset succeeded and kept the original file"), tone: .good)
+                : .init(title: NSLocalizedString("元のファイルを保全して初期化しました。以前の予約済み通知は確認できていません。",
+                    comment: "Countdown reset succeeded but removal of old notifications is unconfirmed"), tone: .attention)
             storageActionInProgress = false
             _ = onChange?()
         } catch CountdownStore.ReadError.noLongerCorrupt {
@@ -124,7 +127,8 @@ final class CountdownModel: ObservableObject {
             storageActionInProgress = false
             load()
             if storageState == .ready { _ = onChange?() }
-            else { feedback = .init(title: "初期化できませんでした。元のファイルを保持しています。", tone: .attention) }
+            else { feedback = .init(title: NSLocalizedString("初期化できませんでした。元のファイルを保持しています。",
+                comment: "Countdown reset failed and kept the original file"), tone: .attention) }
         }
     }
 
@@ -134,8 +138,10 @@ final class CountdownModel: ObservableObject {
         let removed = await removeUnavailableStorageNotices()
         storageActionInProgress = false
         feedback = removed
-            ? .init(title: "予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。", tone: .good)
-            : .init(title: "予約済みのカウントダウン通知を確認できません。もう一度お試しください。", tone: .attention)
+            ? .init(title: NSLocalizedString("予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。",
+                comment: "The stop-notifications recovery action canceled scheduled countdown notices"), tone: .good)
+            : .init(title: NSLocalizedString("予約済みのカウントダウン通知を確認できません。もう一度お試しください。",
+                comment: "The stop-notifications recovery action could not read the pending notices"), tone: .attention)
     }
 
     private func removeUnavailableStorageNotices() async -> Bool {
@@ -178,17 +184,20 @@ final class CountdownModel: ObservableObject {
         case .change(let key, let date, let useUnlinked):
             let app = ApplicationData.shared
             guard let current = previewAutomatic(automatic, using: app, at: Date()).progress, current.key == key else {
-                feedback = .init(title: "対象の試験が変わりました。起点日を選び直してください。", tone: .attention)
+                feedback = .init(title: NSLocalizedString("対象の試験が変わりました。起点日を選び直してください。",
+                    comment: "The target exam changed while a countdown progress date was being edited"), tone: .attention)
                 return false
             }
             guard date.map({ $0.isValidCalendarDay && $0 < current.goal }) != false else {
-                feedback = .init(title: "進捗の起点日は、目標日より前に設定してください。", tone: .attention)
+                feedback = .init(title: NSLocalizedString("進捗の起点日は、目標日より前に設定してください。",
+                    comment: "Validation of the countdown progress start date"), tone: .attention)
                 return false
             }
             if useUnlinked { next.automatic.unlinkedProgressStart = nil }
             if key.isPrivate {
                 guard let period = app.loadedPeriod, let store, var scoped = classProgress(in: store, period: period) else {
-                    feedback = .init(title: "この試験の起点日の保存先を確認できません。しばらく待って再試行してください。", tone: .attention)
+                    feedback = .init(title: NSLocalizedString("この試験の起点日の保存先を確認できません。しばらく待って再試行してください。",
+                        comment: "The countdown progress start date for a selected class could not be saved safely"), tone: .attention)
                     return false
                 }
                 // The fallback key describes just this one day. Remove it
@@ -234,7 +243,8 @@ final class CountdownModel: ObservableObject {
             }
             return true
         } catch {
-            feedback = .init(title: "カウントダウンを保存できません。前の設定を保持しています。", tone: .attention)
+            feedback = .init(title: NSLocalizedString("カウントダウンを保存できません。前の設定を保持しています。",
+                comment: "Countdown storage could not save a change"), tone: .attention)
             return false
         }
     }
@@ -352,7 +362,8 @@ final class CountdownModel: ObservableObject {
                 update(using: app, at: now)
                 return
             } catch {
-                feedback = .init(title: "カウントダウンを移行できません。前の設定を保持しています。", tone: .attention)
+                feedback = .init(title: NSLocalizedString("カウントダウンを移行できません。前の設定を保持しています。",
+                    comment: "Countdown storage migration failed"), tone: .attention)
             }
         }
         let nextProgress = currentExam?.examProgress
@@ -533,7 +544,8 @@ final class CountdownModel: ObservableObject {
         // This runs after explicitly enabling notifications in an editor. The
         // system remembers its prior answer and presents only the first request.
         do { _ = try await ScheduleNotifications.requestAuthorization(from: center) }
-        catch { feedback = .init(title: "通知の許可を確認できません。端末の通知設定を確認してください。", tone: .attention) }
+        catch { feedback = .init(title: NSLocalizedString("通知の許可を確認できません。端末の通知設定を確認してください。",
+            comment: "Countdown could not verify notification authorization"), tone: .attention) }
     }
 
     func expirePrivateNotices(removeDelivered: Bool) async -> Bool {
@@ -659,7 +671,7 @@ final class CountdownModel: ObservableObject {
                   let key = existing.content.userInfo["targetKey"] as? String,
                   let card = plan.cards[.init(id: id, key: key)], let start = card.dates?.start else { return true }
             return !allowed || !card.preferences.notifications || !card.availability.allowsNotification ||
-                existing.content.title != card.title ||
+                !CountdownNotificationText.matchesTitle(existing.content, original: card.title, selectedClass: card.classScope != nil) ||
                 !card.preferences.reminders.contains { reminder in
                     existing.identifier.hasSuffix("." + reminder.key) &&
                         existing.content.userInfo["fireAt"] as? Double == reminder.fireDate(start: start)?.timeIntervalSince1970
@@ -675,25 +687,42 @@ final class CountdownModel: ObservableObject {
         for (target, card) in plan.cards where card.preferences.notifications {
             let expected = desiredByTarget[target] ?? []
             if card.availability == .loading && plan.loadingClassScope != nil {
-                statuses[target] = "資料の読み込み後に予約を確認します。"
+                statuses[target] = NSLocalizedString("資料の読み込み後に予約を確認します。", comment: "Countdown notification status while documents are loading")
             }
             else if !card.availability.allowsNotification || card.publicSourceFreshUntil.map({ Date() >= $0 }) == true {
-                statuses[target] = "通知は保留中です。"
+                statuses[target] = NSLocalizedString("通知は保留中です。", comment: "Countdown notifications are on hold")
             }
-            else if !allowed { statuses[target] = "端末で通知が許可されていません。" }
-            else if expected.isEmpty { statuses[target] = "これからの通知日時はありません。" }
+            else if !allowed {
+                statuses[target] = NSLocalizedString("端末で通知が許可されていません。", comment: "The device has not authorized countdown notifications")
+            }
+            else if expected.isEmpty {
+                statuses[target] = NSLocalizedString("これからの通知日時はありません。",
+                    comment: "No countdown notifications will be scheduled because there are no future reminder times")
+            }
             else {
                 let count = expected.filter { notice in current.contains { matches($0, notice) } }.count
-                statuses[target] = count == expected.count ? "\(count)件予約済み" : "\(count)件予約済み・\(expected.count - count)件を予約できません。"
+                statuses[target] = CountdownNotificationText.reservationStatus(count: count, expected: expected.count)
             }
         }
         if notificationStatuses != statuses { notificationStatuses = statuses }
+
+        guard allowed else { return }
+        for existing in current where existing.identifier.hasPrefix(CountdownNotice.prefix) {
+            guard !Task.isCancelled, revision == plan.revision else { return }
+            guard CountdownNotificationText.needsLocalization(existing.content) else { continue }
+            if holdsWhileLoading(existing) {
+                await localizePending(existing, selectedClass: true, for: plan)
+            } else if let notice = desired[existing.identifier], notice.canReserve(at: Date()), matches(existing, notice) {
+                await localizePending(existing, selectedClass: notice.classScope != nil, for: plan)
+            }
+        }
     }
 
     private func reportUnconfirmedNotices(_ plan: NoticePlan) {
         guard !Task.isCancelled, revision == plan.revision else { return }
         let statuses = plan.cards.filter { $0.value.preferences.notifications }
-            .mapValues { _ in "通知の予約状況を確認できません。" }
+            .mapValues { _ in NSLocalizedString("通知の予約状況を確認できません。",
+                comment: "The app could not verify whether countdown notifications are scheduled") }
         if notificationStatuses != statuses { notificationStatuses = statuses }
     }
 
@@ -769,17 +798,20 @@ final class CountdownModel: ObservableObject {
         guard !Task.isCancelled, revision == plan.revision else { return false }
         guard notice.canReserve(at: Date()) else { return true }
         let content = UNMutableNotificationContent()
-        content.title = notice.title; content.body = "カウントダウンを確認してください。"; content.sound = .default
+        content.title = notice.title
+        content.sound = .default
         content.userInfo = ["countdownID": notice.targetID.uuidString, "targetKey": notice.targetKey,
                             "fireAt": notice.fireAt.timeIntervalSince1970]
         if let scope = notice.classScope { content.userInfo["classScope"] = scope }
+        CountdownNotificationText.apply(to: content, selectedClass: notice.classScope != nil)
         let fields = SchoolDate.japanCalendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: notice.fireAt)
         let trigger = UNCalendarNotificationTrigger(dateMatching: fields, repeats: false)
         do {
             try await notificationWriter.add(identifier: notice.identifier, revision: plan.revision,
                 responseUnconfirmed: { [weak self] in
                     guard let self, self.revision == plan.revision, self.notificationEnabled(for: notice.targetID) else { return }
-                    self.notificationStatuses[notice.target] = "予約結果を確認できません。iPhoneの応答を待っています。"
+                    self.notificationStatuses[notice.target] = NSLocalizedString("予約結果を確認できません。iPhoneの応答を待っています。",
+                        comment: "Still waiting for the system to confirm a countdown reservation")
                 }) {
                 guard notice.canReserve(at: Date()) else { throw CancellationError() }
                 try await center.add(UNNotificationRequest(identifier: notice.identifier, content: content, trigger: trigger))
@@ -797,7 +829,8 @@ final class CountdownModel: ObservableObject {
         if revision != plan.revision {
             let stillDesired = request?.desired.contains {
                 $0.identifier == notice.identifier && $0.fireAt == notice.fireAt && $0.target == notice.target
-                    && $0.title == notice.title && $0.canReserve(at: Date())
+                    && $0.classScope == notice.classScope && ($0.classScope != nil || $0.title == notice.title)
+                    && $0.canReserve(at: Date())
             } ?? (preservingDuringRetention && !Task.isCancelled)
             if !stillDesired || !notificationEnabled(for: notice.targetID) {
                 await undoReservation(notice.identifier, includeDelivered: true)
@@ -809,6 +842,30 @@ final class CountdownModel: ObservableObject {
             return false
         }
         return true
+    }
+
+    private func localizePending(_ request: UNNotificationRequest, selectedClass: Bool, for plan: NoticePlan) async {
+        guard let trigger = request.trigger as? UNCalendarNotificationTrigger, !trigger.repeats,
+              let rawFireAt = request.content.userInfo["fireAt"] as? Double, rawFireAt.isFinite,
+              let owner = (request.content.userInfo["countdownID"] as? String).flatMap(UUID.init(uuidString:)),
+              let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
+        let fireAt = Date(timeIntervalSince1970: rawFireAt)
+        CountdownNotificationText.apply(to: content, selectedClass: selectedClass)
+        do {
+            try await notificationWriter.add(identifier: request.identifier, revision: plan.revision) {
+                // A pending request can be replaced in place. Never convert it
+                // into an immediate alert or replace one whose fire time passed.
+                guard revision == plan.revision, fireAt > Date(), trigger.nextTriggerDate() == fireAt else {
+                    throw CancellationError()
+                }
+                try await center.add(UNNotificationRequest(identifier: request.identifier, content: content, trigger: trigger))
+            }
+        } catch {
+            // The old pending request is still usable if the replacement fails.
+        }
+        if retentionPreservedWrite?.write == notificationWriter.latestCompletion?.write { retentionPreservedWrite = nil }
+        // Cancel a late replacement only if this target was turned off.
+        if !notificationEnabled(for: owner) { await undoReservation(request.identifier, includeDelivered: true) }
     }
 
     private func undoReservation(_ identifier: String, includeDelivered: Bool) async {
@@ -824,8 +881,43 @@ final class CountdownModel: ObservableObject {
     }
 
     private func matches(_ request: UNNotificationRequest, _ notice: CountdownNotice) -> Bool {
-        request.identifier == notice.identifier && request.content.title == notice.title &&
+        request.identifier == notice.identifier &&
+            CountdownNotificationText.matchesTitle(request.content, original: notice.title, selectedClass: notice.classScope != nil) &&
             request.content.userInfo["targetKey"] as? String == notice.targetKey &&
             request.content.userInfo["fireAt"] as? Double == notice.fireAt.timeIntervalSince1970
+    }
+}
+
+private enum CountdownNotificationText {
+    private static let versionKey = "countdownNotificationTextVersion"
+    private static let selectedClassTitle = "選択クラスの次の試験日"
+
+    static func needsLocalization(_ content: UNNotificationContent) -> Bool {
+        content.userInfo[versionKey] as? Int != 1
+    }
+
+    static func matchesTitle(_ content: UNNotificationContent, original: String, selectedClass: Bool) -> Bool {
+        // The generated class reminder title can have different rendered languages.
+        selectedClass || content.title == original
+    }
+
+    static func apply(to content: UNMutableNotificationContent, selectedClass: Bool) {
+        // iOS resolves these catalog keys at delivery using the app language.
+        // The title stays literal for school events and user-entered names.
+        if selectedClass {
+            content.title = NSString.localizedUserNotificationString(forKey: selectedClassTitle, arguments: nil)
+        }
+        content.body = NSString.localizedUserNotificationString(forKey: "カウントダウンを確認してください。", arguments: nil)
+        content.userInfo[versionKey] = 1
+    }
+
+    static func reservationStatus(count: Int, expected: Int) -> String {
+        if count == expected {
+            let format = NSLocalizedString("%lld件予約済み", comment: "Number of Countdown notifications successfully scheduled")
+            return String.localizedStringWithFormat(format, count)
+        }
+        let format = NSLocalizedString("%lld件予約済み・%lld件を予約できません。",
+            comment: "Countdown notification status: the first count succeeded and the second failed")
+        return String.localizedStringWithFormat(format, count, expected - count)
     }
 }
