@@ -43,7 +43,8 @@ struct ChangeAnalysisView: View {
                     .keyboardType(.numberPad).disabled(model.busy)
                 if !validYear { InlineWarning("西暦1900〜9998の学校年度を入力してください。") }
                 if let source = model.state.record(for: .changes) {
-                    StatusRow(title: source.originalName, status: model.fileStatus(.changes))
+                    StatusRow(title: source.originalName, status: model.fileStatus(.changes)
+                        .omittingRepeatedDetail(model.changeFailureMessage ?? model.state.attempts[MaterialKind.changes.rawValue]?.failure))
                         .accessibilityIdentifier("change-analysis-status")
                         .accessibilityValue(model.fileStatus(.changes).title)
                 }

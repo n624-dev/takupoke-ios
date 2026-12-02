@@ -11,7 +11,8 @@ enum SimulatorChangeRowSkipFixture {
 
     static func owns(_ url: URL) -> Bool {
         let arguments = ProcessInfo.processInfo.arguments
-        guard arguments.contains("--change-row-skip") || arguments.contains("--change-weekday-carryover"),
+        guard arguments.contains("--change-row-skip") || arguments.contains("--change-weekday-carryover")
+            || arguments.contains("--change-review-warning-conflict") || arguments.contains("--change-review-warning-save"),
             let base = try? FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         else { return false }
@@ -119,6 +120,49 @@ enum SimulatorChangeRowSkipFixture {
         beforeUpgrade.changeParseAttempt = .init(date: Date(), sourceDigest: digest, defaultYear: today.schoolYear,
             failure: .init(code: .unknownAll, row: 2), parserVersion: 16)
         try library.persist(beforeUpgrade)
+    }
+
+    static func seedReviewWarnings(_ base: URL) throws {
+        let year = 2032
+        UserDefaults.standard.set(String(year), forKey: ChangeNormalizer.schoolYearSettingKey)
+        let directory = base.appendingPathComponent("FictionalChangeRowSkip", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("完全架空変更.xlsx")
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        try writeWorkbook([
+            ["学 年", "学科・クラス", "月日", "曜日", "時限", "変更内容", "科目(担当教員)"],
+            ["1", "ZZ", "2032/7/10", "土", "1", "補講", "架空保存前科目A"],
+        ], numericDate: false, to: url)
+        let worker = MaterialWorker()
+        try worker.open()
+        try worker.selectFile(ScopedMaterialSelection(url), kind: .changes, control: AcquisitionControl())
+        try worker.analyzeChanges(defaultYear: year, control: AcquisitionControl())
+        guard ProcessInfo.processInfo.arguments.contains("--change-review-warning-conflict") else { return }
+
+        // A previous version left an ambiguous decision whose old column
+        // label is no longer present. Let the real editor restore and test it.
+        guard let library = worker.library,
+            let recordIndex = library.state.records.firstIndex(where: { $0.kind == .changes })
+        else { throw ChangeParseError(code: .storage) }
+        let review = try library.changeEditor(year: year)
+        let original = review.table.original(at: 2)
+        let prior = ChangeEdits.Entry(row: 7, original: original, occurrences: 1,
+            edit: ChangeRowEdit(values: [6: "架空旧科目"]), valueLabels: [6: "架空廃止列"])
+        var next = library.state
+        next.records[recordIndex].source.personalChanges = PersonalChangeSettings(
+            year: year, layout: review.layout, rows: nil, history: [prior],
+            reviewedDigest: next.records[recordIndex].digest, ambiguousRows: [2],
+            ambiguousOriginals: [original], ambiguousLayout: review.layout)
+        try library.persist(next)
+    }
+
+    static func failReviewWriteOnce() throws {
+        guard ProcessInfo.processInfo.arguments.contains("--change-review-warning-save") else { return }
+        let defaults = UserDefaults.standard
+        let attempted = "fixture.personalChangeWriteAttempted"
+        guard !defaults.bool(forKey: attempted) else { return }
+        defaults.set(true, forKey: attempted)
+        throw ChangeParseError(code: .storage)
     }
 
     private static func writeWorkbook(_ rows: [[String]], numericDate: Bool, to url: URL) throws {

@@ -38,7 +38,7 @@ def png_problem(data):
     return None
 
 
-def has_native_image(log):
+def native_image(log):
     prefix = "TAKUPOKE_UI_IMAGE "
     header = re.compile(r"BEGIN simulator-failure ([0-9a-f]{64}) ([1-9][0-9]{0,6})")
     data_line = re.compile(r"DATA simulator-failure ([0-9]{1,3}) ([A-Za-z0-9+/=]{1,6000})")
@@ -63,11 +63,15 @@ def has_native_image(log):
                     try:
                         data = base64.b64decode("".join(chunks), validate=True)
                     except binascii.Error:
-                        return False
+                        return None
                     if len(data) == int(expected[1]) and png_problem(data) is None and hashlib.sha256(data).hexdigest() == expected[0]:
-                        return True
+                        return data
                 expected = None
-    return False
+    return None
+
+
+def has_native_image(log):
+    return native_image(log) is not None
 
 
 def capture(simulator, scratch):

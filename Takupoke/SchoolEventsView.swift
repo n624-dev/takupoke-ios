@@ -77,13 +77,18 @@ struct SchoolEventsSettingsSection: View {
                 }
                     .disabled(!model.ready || model.busy)
             } else {
-                InlineWarning("4桁の学校年度を入力してください。")
+                InlineWarning("西暦1900〜9998の学校年度を入力してください。")
             }
             if model.busy {
                 LoadingRow(title: "学校行事を取得中⋯", cancel: { model.cancel() })
             }
-            if model.failed, let message = model.message {
-                InlineWarning(message)
+            if let message = model.message {
+                if model.lastOperationWasCancelled {
+                    StatusLabel(value: .init(title: message, tone: .neutral))
+                        .font(.callout)
+                } else if model.failed {
+                    InlineWarning(message)
+                }
             }
             if let warning = model.cacheWarning {
                 InlineWarning(warning)

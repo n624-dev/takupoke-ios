@@ -1,6 +1,22 @@
 import SwiftUI
 import UIKit
 
+enum SimulatorNotificationWarningFixture {
+    static var rejectAuthorization: Bool {
+        ProcessInfo.processInfo.arguments.contains("--notification-authorization-failure")
+    }
+
+    static var rejectStorageRead: Bool {
+        ProcessInfo.processInfo.arguments.contains("--countdown-notice-read-failure")
+    }
+
+    static func checkScheduleRegistration() throws {
+        if ProcessInfo.processInfo.arguments.contains("--schedule-notification-registration-failure") {
+            throw CocoaError(.featureUnsupported)
+        }
+    }
+}
+
 // Observe only the real checkPermission response in the disposable app copy.
 // Each read has its own identity; leaving the screen invalidates late responses.
 @MainActor

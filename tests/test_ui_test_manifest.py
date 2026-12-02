@@ -854,7 +854,10 @@ enum SimulatorEventsYearFixture {
         self.assertNotIn("status.n624.jp", generated)
         self.assertEqual(generated.count('.appendingPathComponent("service-status")'), 1)
         self.assertIn('static let pageURL = URL(string: "https://fixture.example.test")!', generated)
-        self.assertEqual(generated.replace('.appendingPathComponent("service-status")', ''), rewritten)
+        self.assertEqual(generated.count("https://fixture.example.test/api-functional-status"), 1)
+        self.assertEqual(generated.count("https://fixture.example.test/auth-functional-status"), 1)
+        self.assertEqual(generated.replace('.appendingPathComponent("service-status")', '')
+                         .replace('/api-functional-status', '').replace('/auth-functional-status', ''), rewritten)
         marker = 'nonisolated static let endpoint = URL(string: "https://fixture.example.test")!'
         for invalid in (rewritten.replace(marker, ''), rewritten + marker):
             with self.assertRaises(AssertionError):
@@ -1613,7 +1616,7 @@ METHOD
 
     def test_all_source_tests_are_assigned_once_and_both_os_checks_are_required(self):
         manifest.validate_source(manifest.check_source())
-        self.assertEqual(len(manifest.selected_tests("all")), 48)
+        self.assertEqual(len(manifest.selected_tests("all")), 89)
         self.assertIn("testStatusScreenUsesPublicResourcesAndDataRoutes", manifest.SHARDS["A"])
         self.assertIn(manifest.SCHOOL_COUNTDOWN_NOTIFICATION_TEST, manifest.SHARDS["A"])
         self.assertIn(manifest.COUNTDOWN_DELETE_TEST, manifest.SHARDS["A"])
@@ -1632,7 +1635,11 @@ METHOD
         self.assertIn("testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover", manifest.SHARDS["A"])
         self.assertTrue(all(manifest.SHARDS[shard] for shard in ("A", "B")))
         self.assertFalse(set(manifest.SHARDS["A"]) & set(manifest.SHARDS["B"]))
-        self.assertEqual(release_gate.REQUIRED, manifest.ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests"})
+        self.assertEqual(release_gate.REQUIRED, manifest.ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests",
+                         "Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
+                         "Warning evidence / large-light",
+                         "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
+                         "Warning evidence / permission-ios27"})
         self.assertIn(manifest.SYSTEM_SIZE_TEST, manifest.SHARDS["B"])
 
     def test_missing_obsolete_or_duplicate_source_tests_fail(self):
@@ -1679,7 +1686,7 @@ METHOD
         entries = re.findall(r"- ios: (26|27)\n\s+shard: ([AB])", simulator)
         self.assertEqual(len(entries), 4)
         self.assertEqual({f"Application iOS {ios} UI {shard}" for ios, shard in entries},
-                         manifest.REQUIRED_JOBS)
+                         manifest.REQUIRED_JOBS - {"Application iOS 26 UI W", "Application iOS 27 UI W"})
         self.assertIn("name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}", simulator)
         self.assertIn("TKPK_UI_SHARD: ${{ matrix.shard }}", simulator)
         release = workflow.split("  release:\n", 1)[1]
@@ -1687,7 +1694,8 @@ METHOD
         self.assertIsNotNone(dependency)
         self.assertEqual({name.strip() for name in dependency.group(1).split(",")},
                          {"checks", "native-parsing", "simulator-27-a", "simulator-27-b",
-                          "simulator-26-a", "simulator-26-b", "manual-27", "manual-26"})
+                          "simulator-26-a", "simulator-26-b", "manual-27", "manual-26", "simulator-warning",
+                          "warning-evidence-boundaries"})
         self.assertIn("actions: read", release)
         self.assertLess(release.index("tools/release_gate.py"), release.index("tools/publish.py"))
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
@@ -1750,8 +1758,8 @@ METHOD
         expanded = {f"Manual correction iOS {ios} / {case}" for ios in (26, 27) for case in cases}
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
         self.assertEqual(len(expanded), 8)
-        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 12)
-        self.assertEqual(len(release_gate.REQUIRED), 14)  # Main builds its IPA in the publishing job.
+        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 14)
+        self.assertEqual(len(release_gate.REQUIRED), 22)  # Original 14, two W shards and six focused environment checks.
         self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
         self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)

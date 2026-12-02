@@ -335,6 +335,11 @@ METHODS
             "private struct NoticePlan", "func save(_ registration:", "func save(_ automatic:", "func delete(_ id:", "private func commit(",
             "private func removeDisabledNotices(", "private func notificationEnabled(", "private func removeNotices("))
         program = r'''import Foundation
+struct StatusPresentation: Equatable {
+    enum Tone: Equatable { case good, attention }
+    let title: String
+    let tone: Tone
+}
 struct CountdownReminder { let key: String }
 struct Preferences { var notifications = true; var reminders = [CountdownReminder(key:"7-20-0")] }
 struct Reference { let key: String }
@@ -403,7 +408,7 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
     let center = Center()
     var store: Store? = Store()
     var library: CountdownLibrary
-    var message: String?, onChange: (() -> Bool)?
+    var feedback: StatusPresentation?, onChange: (() -> Bool)?
     var automaticProgress: CountdownExamProgress?
     var previewReady = true
     func previewAutomatic(_ draft: CountdownAutomatic, using app: ApplicationData, at now: Date) -> (progress: CountdownExamProgress?, available: Bool) {
@@ -924,6 +929,11 @@ METHODS
         source = (ROOT / "Takupoke/CountdownModel.swift").read_text(encoding="utf-8")
         action = block(source, "func notificationPermission()")
         program = r'''import Foundation
+struct StatusPresentation: Equatable {
+    enum Tone: Equatable { case good, attention }
+    let title: String
+    let tone: Tone
+}
 final class Center {
     enum Authorization { case notDetermined }
     let authorizationStatus = Authorization.notDetermined
@@ -942,7 +952,7 @@ final class Center {
 }
 @MainActor final class CountdownProbe {
     let center = Center()
-    var message: String?
+    var feedback: StatusPresentation?
 ACTION
 }
 @main struct Probe {
@@ -951,12 +961,12 @@ ACTION
             let model = CountdownProbe()
             model.center.response = .success(granted)
             await model.notificationPermission()
-            precondition(model.center.requests == 1 && model.center.settingsReads == 0 && model.message == nil)
+            precondition(model.center.requests == 1 && model.center.settingsReads == 0 && model.feedback == nil)
         }
         let failure = CountdownProbe()
         failure.center.response = .failure(CocoaError(.fileReadUnknown))
         await failure.notificationPermission()
-        precondition(failure.center.requests == 1 && failure.center.settingsReads == 0 && failure.message != nil)
+        precondition(failure.center.requests == 1 && failure.center.settingsReads == 0 && failure.feedback?.tone == .attention)
     }
 }
 '''.replace("ACTION", action)
@@ -971,6 +981,11 @@ ACTION
         prefix = next(line for line in (ROOT / "Takupoke/Countdown.swift").read_text(encoding="utf-8").splitlines()
                       if line.startswith('    static let prefix = "takupoke.countdown.'))
         program = r'''import Foundation
+struct StatusPresentation: Equatable {
+    enum Tone: Equatable { case good, attention }
+    let title: String
+    let tone: Tone
+}
 enum CountdownNotice {
 PREFIX
 }
@@ -1016,7 +1031,7 @@ typealias UNNotificationRequest = FakeCenter.Request
 @MainActor final class Harness {
     STATE
     let center = FakeCenter(), availableStore = CountdownStore()
-    var store: CountdownStore?, library = CountdownLibrary(), message: String?
+    var store: CountdownStore?, library = CountdownLibrary(), feedback: StatusPresentation?
     var storageState = StorageState.unavailable, storageActionInProgress = false
     var onChange: (() -> Bool)?, revision = UUID(), request: Int? = 1, worker: Task<Void, Never>?
     func openStore() throws -> CountdownStore { availableStore }
@@ -1033,10 +1048,10 @@ typealias UNNotificationRequest = FakeCenter.Request
         await stop.stopNoticesWhileStorageIsUnavailable()
         precondition(stop.center.state == unchanged && stop.center.reads == 1)
         precondition(stop.request == nil && !stop.storageActionInProgress && stop.storageState == .unavailable)
-        precondition(stop.availableStore.writes == 0)
+        precondition(stop.availableStore.writes == 0 && stop.feedback?.tone == .good)
         stop.availableStore.readError = .unsafeFile
         stop.retryStorageLoad()
-        precondition(stop.message?.contains("読み込めません") == true)
+        precondition(stop.feedback?.title.contains("読み込めません") == true)
 
         let reset = Harness()
         await reset.recoverCorruptStorage()
@@ -1061,7 +1076,7 @@ typealias UNNotificationRequest = FakeCenter.Request
         }
         await reset.recoverCorruptStorage()
         precondition(callbacks == 1 && reset.availableStore.writes == 1 && reset.center.reads == 1)
-        precondition(reset.availableStore.clearedSnapshots == [nil])
+        precondition(reset.availableStore.clearedSnapshots == [nil] && reset.feedback?.tone == .good)
         await reset.stopNoticesWhileStorageIsUnavailable()
         precondition(reset.center.reads == 1)
 
@@ -1083,16 +1098,16 @@ typealias UNNotificationRequest = FakeCenter.Request
         async let stopping: Void = stalledStop.stopNoticesWhileStorageIsUnavailable()
         async let resetting: Void = stalledReset.recoverCorruptStorage()
         _ = await (stopping, resetting)
-        precondition(stalledStop.storageState == .unavailable && stalledStop.message?.contains("確認できません") == true)
+        precondition(stalledStop.storageState == .unavailable && stalledStop.feedback?.title.contains("確認できません") == true)
         precondition(stalledReset.availableStore.writes == 1 && stalledReset.storageState == .ready)
-        precondition(stalledReset.message?.contains("確認できていません") == true)
+        precondition(stalledReset.feedback?.title.contains("確認できていません") == true && stalledReset.feedback?.tone == .attention)
         for model in [stalledStop, stalledReset] {
             precondition(model.center.reads == 1 && model.center.held != nil)
-            let message = model.message
+            let feedback = model.feedback
             model.center.held?(model.center.state.map { .init(identifier:$0) })
             await Task.yield()
             precondition(model.center.removals.isEmpty && model.center.state.count == 4)
-            precondition(!model.storageActionInProgress && model.message == message)
+            precondition(!model.storageActionInProgress && model.feedback == feedback)
         }
     }
 }

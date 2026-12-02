@@ -12,10 +12,10 @@ struct ServiceStatusView: View {
             Section {
                 StatusRow(title: service.title, status: model.cache.presentation(for: service, at: Date()),
                           date: model.cache.retained[service]?.checkedAt, dateLabel: "このサービスの取得・確認")
+                    .accessibilityIdentifier("status-monitor-current")
                 if model.checking { LoadingRow(title: "稼働状況を確認中⋯") }
                 if model.cache.failed {
-                    Text("情報を更新できませんでした。現在の状況は未確認です。")
-                        .foregroundStyle(.secondary)
+                    InlineWarning("情報を更新できませんでした。現在の状況は未確認です。")
                 }
                 Link("公開ステータスページ", destination: ServiceStatusModel.pageURL)
             } footer: {
@@ -27,6 +27,7 @@ struct ServiceStatusView: View {
                     StatusRow(title: FunctionalStatusSnapshot.Feature.title(for: id),
                               status: model.featureStatus(id, for: service, at: Date()),
                               date: feature?.checkedAt, dateLabel: "最終確認")
+                        .accessibilityIdentifier("status-functional-\(id)")
                 }
             }
             if let retained = model.cache.retained[service] {
@@ -100,6 +101,8 @@ struct ServiceStatusView: View {
                                     incident.state == "downtime" ? .init(title: "停止中", tone: .unavailable) :
                                     .init(title: "詳細を確認", tone: .unknown)).font(.caption)
                             }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("status-incident-\(incident.id)")
                         }
                     }
                 }

@@ -2,6 +2,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension StatusPresentation {
+    func omittingRepeatedDetail(_ message: String?) -> Self {
+        guard let message, detail == message else { return self }
+        return .init(title: title, tone: tone)
+    }
+
     var color: Color {
         switch tone {
         case .good: return .green

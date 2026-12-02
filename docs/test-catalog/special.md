@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`071ea46402968b09ea42c12805c7bc67dde8195ec05e342a20b2f6496f6337e7`
+`abba21838eab2e6cc2d8425306792b8b5260af36e59a9f8a7fc4a778055d3d1d`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -113,6 +113,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 
 - `testHomeKeepsLoadedLessonsWhenIndependentStoresAreUnavailable`
 - `testHomeWarningsUseTheRetainedResultForEachSelectedMaterial`
+- `testFirstAcquisitionFailureWithNoSelectionIsDistinctFromCancellation`
 - `testLoadingFailureAndUnselectedAreDistinctForBothKinds`
 - `testFirstFailedAnalysisAndPreviousSuccessUseDifferentWarnings`
 

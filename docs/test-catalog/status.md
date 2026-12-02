@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`90420335fd88a09ed3fef80b0edf5f15ac6785b260fa19a5ace74b6f30d33a8e`
+`75efb2b628368767f897eb82ac6fb5f8ce068ec1c7c5a5e4c056387048cafcbf`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -46,6 +46,20 @@ bash tools/test-app-ui.sh
 - `testOnlyCancellationErrorsAreNeutral`
 - `testExplicitResumeIsInSessionAndDoesNotReplayDiscardedRequests`
 
+## [tests/ui/ApplicationChecks+ServiceWarnings.swift](../../tests/ui/ApplicationChecks+ServiceWarnings.swift)
+
+- `testTimetableTimesRevisionFailureKeepsSavedTimes`
+- `testSchoolEventsFirstFetchFailureAndRecovery`
+- `testSchoolEventsCachedFetchFailurePreservesResult`
+- `testSchoolEventsCancellationKeepsRetryAvailable`
+- `testSchoolEventsSaveFailureAllowsRetry`
+- `testSchoolEventsSourceUnverifiedPreservesResult`
+- `testStatusShowsDeviceNetworkAndStorageFailures`
+- `testStatusShowsExpiredFunctionWithFreshSibling`
+- `testStatusShowsActiveAndResolvedIncidents`
+- `testStatusMonitoringFailureRetainsPreviousResult`
+- `testStatusShowsPublisherUpdateWaiting`
+
 ## [tests/ui/ApplicationChecks+Settings.swift](../../tests/ui/ApplicationChecks+Settings.swift)
 
 - `testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals`
@@ -60,6 +74,23 @@ bash tools/test-app-ui.sh
 - `testLinkPreferencesSurviveRelaunch`
 - `testLegalDocumentsAndIndividualLicenses`
 - `testSetupCanBeSkippedAndOffersAllFiles`
+- `testDistributedFailuresKeepSavedDataAndClearAfterRetry`
+- `testAuthenticationFailureIsVisibleInSettingsAndSetup`
+- `testUnopenableSavedPDFShowsRecoveryGuidance`
+- `testLinksCacheAndPreferencesWarningsRemainDistinct`
+- `testUnhandledLinkAndBundleErrorsShowTheirOwnMessages`
+- `testFileDetailWarningsDistinguishParseAndAcquisitionFailures`
+- `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
+- `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
+- `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`
+- `testFileOperationShowsCancellationAndSaveFailure`
+- `testSetupAndMaterialsCancelTheNativeFilePicker`
+- `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`
+- `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable`
+- `testFirstTimetableAcquisitionFailureExplainsReselection`
+- `testIPadRunsTheProductWarningInPhoneCompatibilityMode`
+- `testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument`
+- `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 

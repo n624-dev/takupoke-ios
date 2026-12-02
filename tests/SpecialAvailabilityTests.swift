@@ -38,6 +38,18 @@ final class SpecialAvailabilityTests: XCTestCase {
         XCTAssertNil(state.scheduleWarning(for: .timetable, changeSchoolYear: 2032))
     }
 
+    func testFirstAcquisitionFailureWithNoSelectionIsDistinctFromCancellation() {
+        for kind: MaterialKind in [.timetable, .changes] {
+            var state = MaterialLibraryState()
+            XCTAssertNil(state.scheduleWarning(for: kind, changeSchoolYear: 2032))
+            state.attempts[kind.rawValue] = AcquisitionAttempt(date: Date(), failure: "架空の取得失敗", problem: .permission)
+            XCTAssertEqual(state.scheduleWarning(for: kind, changeSchoolYear: 2032),
+                           "\(kind.title)を取得できませんでした。ファイルを選び直してください。")
+            state.attempts[kind.rawValue] = AcquisitionAttempt(date: Date(), failure: MaterialError.cancelled.localizedDescription)
+            XCTAssertNil(state.scheduleWarning(for: kind, changeSchoolYear: 2032))
+        }
+    }
+
     func testLoadingFailureAndUnselectedAreDistinctForBothKinds() {
         for kind in SpecialScheduleKind.allCases {
             for busy in [false, true] {

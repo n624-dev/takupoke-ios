@@ -12,13 +12,14 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from app_test_project import instrument_recovery_fixture
+from recovery_warning_fixture import instrument as instrument_warning_fixture
 from ui_test_manifest import manual_check_source
 
 spec=importlib.util.spec_from_file_location("manual_ui_project",ROOT/"tools/manual_ui_project.py")
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 def generated_manual_coordinator(source):
-    return module.coordinator(instrument_recovery_fixture(source))
+    return module.coordinator(instrument_warning_fixture("PDFRecoveryCoordinator.swift", instrument_recovery_fixture(source)))
 
 class ManualUIProjectTests(unittest.TestCase):
     def test_missing_or_duplicate_anchor_fails_closed(self):

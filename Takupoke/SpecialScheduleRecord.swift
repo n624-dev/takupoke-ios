@@ -79,7 +79,10 @@ struct SpecialScheduleAvailability {
 
 extension MaterialLibraryState {
     func scheduleWarning(for kind: MaterialKind, changeSchoolYear: Int?) -> String? {
-        guard let source = record(for: kind) else { return nil }
+        guard let source = record(for: kind) else {
+            guard attempts[kind.rawValue]?.failedToAcquire == true else { return nil }
+            return "\(kind.title)を取得できませんでした。ファイルを選び直してください。"
+        }
         let state: SpecialScheduleAvailability.State
         if kind == .changes {
             if let analysis = changeAnalysis {

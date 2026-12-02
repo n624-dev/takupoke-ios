@@ -65,6 +65,110 @@ extension ApplicationChecks {
         XCTAssertFalse(warning.exists)
     }
 
+    private var changeReviewTitle: String { "内容を確認・修正" }
+
+    private func openChangeReview() {
+        tab("設定")
+        tap("時間割ファイル")
+        screen("時間割ファイル")
+        tap("時間割変更の詳細を見る")
+        screen("時間割変更")
+        tap(changeReviewTitle)
+        screen(changeReviewTitle)
+    }
+
+    func testChangeReviewShowsInvalidItemAndPreviewFailure() {
+        let review = changeReviewTitle
+        openChangeReview()
+        let groupTitle = "曜日を日付から補完"
+        visible(app.buttons["change-group-weekdayMismatch-3-3"], navigation: review).tap()
+        screen(groupTitle)
+        visible(app.buttons["change-editor-row-3"], navigation: groupTitle).tap()
+        screen("3行目")
+        let item = app.collectionViews["change-editor-form-3"].staticTexts[
+            "曜日　曜日と月日が一致しないか、曜日の表記を確認できません。内容を確認して修正できます。"]
+        XCTAssertTrue(item.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("change-review-item-invalid", anchor: item)
+
+        back(to: groupTitle)
+        back(to: review)
+        tap("シート・見出しの設定", searchEarlierRows: true)
+        let dateHeader = visible(app.textFields["change-editor-header-2"], navigation: review)
+        XCTAssertEqual(dateHeader.value as? String, "月日")
+        XCTAssertTrue(dateHeader.isHittable && dateHeader.isEnabled)
+        dateHeader.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        dateHeader.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "INVALID\n")
+        XCTAssertEqual(dateHeader.value as? String, "INVALID")
+        XCTAssertFalse(app.navigationBars[review].buttons["反映する"].isEnabled)
+        tap("時間割のプレビュー")
+        screen("時間割のプレビュー")
+        let warning = app.staticTexts["必要な見出し（学 年・学科・クラス・月日）がないか、見出しが重複しています。"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("change-preview-load-failed", anchor: warning)
+    }
+
+    func testChangeReviewShowsUnusablePreviousEdit() {
+        let review = changeReviewTitle
+        openChangeReview()
+        let pending = app.staticTexts["change-pending-row-count"]
+        XCTAssertTrue(pending.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(pending.label, "あと1行の確認が必要です。")
+        let row = visible(app.buttons["change-editor-row-2"], navigation: review)
+        XCTAssertTrue(row.label.contains("以前の修正を選んでください。"), row.label)
+        captureWarningEvidence("change-review-previous-edit-conflict", anchor: row)
+        XCTAssertFalse(app.navigationBars[review].buttons["反映する"].isEnabled)
+
+        XCTAssertTrue(row.isHittable && row.isEnabled)
+        row.tap()
+        screen("2行目")
+        let form = app.collectionViews["change-editor-form-2"]
+        let warning = form.staticTexts["以前の修正を適用する列を確認できません。現在の項目に修正値を入力してください。"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("change-review-column-unavailable", anchor: warning)
+        XCTAssertFalse(form.buttons["以前の7行目の修正を使う"].isEnabled)
+        let useInput = visible(form.buttons["この行の入力を使う"], navigation: "2行目")
+        XCTAssertTrue(useInput.isHittable && useInput.isEnabled)
+        useInput.tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 10), app.debugDescription)
+    }
+
+    func testChangeReviewWriteFailureKeepsEditsAndCanRetry() {
+        let review = changeReviewTitle
+        openChangeReview()
+        tap("すべての行")
+        screen("すべての行")
+        visible(app.buttons["change-editor-row-2"], navigation: "すべての行").tap()
+        screen("2行目")
+        let editor = app.collectionViews["change-editor-form-2"]
+        let subjects = editor.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "原本"))
+        let subject = visible(editor.textFields["change-editor-field-6"], navigation: "2行目", scrollLabels: subjects)
+        XCTAssertEqual(subject.value as? String, "架空保存前科目A")
+        XCTAssertTrue(subject.isHittable && subject.isEnabled)
+        subject.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        subject.typeText("-EDIT\n")
+        XCTAssertEqual(subject.value as? String, "架空保存前科目A-EDIT")
+        back(to: "すべての行")
+        back(to: review)
+        tapRowReviewApply(in: review)
+
+        let alert = app.alerts["個人修正を反映しますか？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 15))
+        alert.buttons["反映する"].tap()
+        let warning = app.staticTexts["解析結果を保存できません。"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.navigationBars[review].exists)
+        XCTAssertTrue(app.staticTexts["前回の正常結果を表示中です。"].exists)
+        captureWarningEvidence("change-review-save-failed", anchor: warning)
+
+        tapRowReviewApply(in: review)
+        XCTAssertTrue(alert.waitForExistence(timeout: 15), app.debugDescription)
+        alert.buttons["反映する"].tap()
+        XCTAssertTrue(app.navigationBars[review].waitForNonExistence(timeout: 30), app.debugDescription)
+        screen("時間割変更")
+        XCTAssertTrue(visible(app.staticTexts["変更後、架空保存前科目A-EDIT"], navigation: "時間割変更").exists)
+        XCTAssertFalse(warning.exists)
+    }
+
     func testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups() {
         let detail = "時間割変更", review = "内容を確認・修正", groupPage = "「日」だけの行"
         let pending = app.staticTexts["change-pending-row-count"]
@@ -259,6 +363,7 @@ extension ApplicationChecks {
                 let detail = visible(app.buttons["change-editor-row-3"], navigation: page)
                 XCTAssertTrue(detail.label.contains("原本の曜日 月 → 補完後 火"), detail.label)
                 XCTAssertTrue(detail.label.contains("要確認1項目"), detail.label)
+                captureWarningEvidence("change-review-weekday-unresolved", anchor: detail)
             }
             selectRows(selection, on: page)
             visible(app.buttons["選んだ行を除外"], navigation: page, searchEarlierRows: true).tap()
@@ -291,6 +396,7 @@ extension ApplicationChecks {
         let alert = app.alerts["個人修正を反映しますか？"]
         XCTAssertTrue(alert.waitForExistence(timeout: 15))
         XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format:"label CONTAINS %@","200〜300行目")).firstMatch.exists)
+        captureWarningEvidence("change-review-confirmation", anchor: alert, viewport: app.frame)
         alert.buttons["キャンセル"].tap()
         XCTAssertTrue(app.navigationBars[review].exists)
         tapRowReviewApply(in: review)
@@ -314,6 +420,7 @@ extension ApplicationChecks {
         let ranges = app.staticTexts["change-skipped-rows"]
         XCTAssertTrue(ranges.waitForExistence(timeout:15))
         XCTAssertEqual(ranges.label,"除外した行：3〜4行目、200〜300行目")
+        captureWarningEvidence("change-review-saved", anchor: visible(ranges))
         assertRetainedChangeRows(stage: "after-apply")
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-fixture" }

@@ -21,6 +21,8 @@ extension ApplicationChecks {
             let warning = title + "の選択した資料をまだ反映できていません。正常な解析結果がありません。"
             XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 10), app.debugDescription)
         }
+        captureWarningEvidence("home-first-special-parse-failure",
+            anchor: visible(app.staticTexts["試験時間割の選択した資料をまだ反映できていません。正常な解析結果がありません。"]))
         tab("時間割")
         for title in ["試験時間割", "試験返却時間割"] {
             let warning = title + "の資料を解析できませんでした。正常な解析結果がありません。"
@@ -504,6 +506,7 @@ extension ApplicationChecks {
                 launchReady()
             }
             tab("時間割")
+            var capturedSuppressedEvent = false
             for title in ["標準", "最大", "標準"] {
                 let metrics = try selectTypeSize(title)
                 let scale = try XCTUnwrap(metrics["scale"] as? Double)
@@ -525,6 +528,11 @@ extension ApplicationChecks {
                     XCTAssertEqual((metrics["cards"] as? [[String: Any]])?.count, 0)
                     let event = app.descendants(matching: .any)["timetable-event-架空行事A"].firstMatch
                     XCTAssertTrue(event.exists)
+                    if title == "標準", !capturedSuppressedEvent {
+                        captureWarningEvidence("week-event-normal-suppressed",
+                                               anchor: visible(event, navigation: "時間割"))
+                        capturedSuppressedEvent = true
+                    }
                     let sizes = try XCTUnwrap(metrics["eventSizes"] as? [String: [String: Double]])
                     XCTAssertEqual(try XCTUnwrap(sizes["架空行事A"]?["height"]), 72 * scale, accuracy: 1)
                     XCTAssertEqual(

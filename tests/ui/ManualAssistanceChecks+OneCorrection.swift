@@ -129,18 +129,21 @@ extension ManualAssistanceChecks {
         XCTAssertEqual(visible(status,towardTop:true,knownID:"manual-status").label,
             "訂正できる本文は、確認が必要な項目を含め合計3項目までです。")
         XCTAssertTrue(recoveryList.staticTexts["訂正できる本文は、確認が必要な項目を含め合計3項目までです。"].waitForExistence(timeout:nativeStateTimeout),app.debugDescription)
+        captureWarningEvidence("recovery-manual-explicit-limit", anchor: status)
         requirePreview()
         XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した3項目を含みます。"].exists)
         XCTAssertFalse(observation.staticTexts["manual-field-ids"].exists)
         persistAndRequireProof([subjectKey:subject,teacherKey:teacher,roomKey:room])
     }
 
-    func persistAndRequireProof(_ expected:[String:String]) {
+    func persistAndRequireProof(_ expected:[String:String], captureAdoption: Bool = false) {
         requireLastGood(in:observation)
         let values=expected.sorted { $0.key < $1.key }.map { $0.key+"="+$0.value }.joined(separator:"|")
         let proof="adopted=\(expected.count);valid=true;values="+values
         tap("この資料全体の結果を使用")
-        XCTAssertTrue(recoveryList.staticTexts["復旧結果を採用しました。"].waitForExistence(timeout:20),app.debugDescription)
+        let adopted = recoveryList.staticTexts["復旧結果を採用しました。"]
+        XCTAssertTrue(adopted.waitForExistence(timeout:20),app.debugDescription)
+        if captureAdoption { captureWarningEvidence("recovery-manual-adopted", anchor: adopted) }
         XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)
         guard terminateCurrentFixture() else { return };app.launchArguments=["--manual-ui","-AppleLanguages","(ja)","-AppleLocale","ja_JP"]
         guard launchApplicationOnce() else { return }

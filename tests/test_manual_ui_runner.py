@@ -86,8 +86,8 @@ elif Path(sys.argv[0]).name == 'xcodebuild':
                     'simulatorCompileTarget':True,'pid':123}))
             print("Test Case '-[PickerTapChecks.ManualAssistanceChecks " + name + "]' passed (1.0 seconds).")
 elif args[:2] == ['simctl', 'list']:
-    print(json.dumps({'runtimes': [{'isAvailable': True, 'version': '26.5',
-        'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-26-5'}, {'isAvailable': True, 'version': '27.0', 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-0'}, {'isAvailable': True, 'version': '27.1', 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1'}],
+    print(json.dumps({'runtimes': [{'isAvailable': True, 'version': '26.5', 'buildversion': '23F77',
+        'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-26-5'}, {'isAvailable': True, 'version': '27.0', 'buildversion': '24A001', 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-0'}, {'isAvailable': True, 'version': '27.1', 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1'}],
         'devicetypes': [{'name': 'iPhone 16', 'identifier': 'fictional-device'}],
         'devices': {'com.apple.CoreSimulator.SimRuntime.iOS-' + ('27-0' if os.environ['TKPK_TEST_IOS'] == '27' else '26-5'):
             [{'udid': '00000000-0000-0000-0000-000000000001', 'state': 'Booted'}]}}))

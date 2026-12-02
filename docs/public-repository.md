@@ -79,7 +79,7 @@ GitHub の公開リポジトリを作成・接続するときは、公開先と�
 
 ## Actions・IPA・AltStore Source
 
-- 公開 CI の解析テストには架空データを使用する。学校資料をログや Actions artifact に出さない。
+- 公開CIのテストには架空データを使用する。#243の直接レビューでは架空画面PNGと撮影manifestだけをActions artifactに3日間保存する。学校の実資料、認証情報、個人情報を画像やログに含めない。
 - 必要な秘密情報は GitHub Actions Secrets などで管理し、コード・設定・Source JSON に直書きしない。
 - IPA に実資料、端末 DB、個人用設定、認証情報を同梱しない。
 - Release 添付、Source JSON、スクリーンショット、ビルドログも公開対象として確認する。

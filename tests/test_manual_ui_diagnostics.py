@@ -186,13 +186,14 @@ class ManualDiagnosticsTests(unittest.TestCase):
         function = source[source.index('stage() {'):source.index('\ntrap cleanup EXIT')]
         shell = '''set -eu
 source tools/simulator-ci-trace.sh
-scratch_dir=owned-scratch
+scratch_dir="$OWNED_SCRATCH"
+evidence_dir=""
 simulator_id=owned-simulator
 diagnostic_started=0
 TKPK_MANUAL_DIAGNOSTICS=1
 python3() {
     if [[ "$2" == tools/simulator_failure_screenshot.py ]]; then
-        [[ "$3 $4" == 'owned-simulator owned-scratch' ]] || exit 98
+        [[ "$3" == "owned-simulator" && "$4" == "$OWNED_SCRATCH" ]] || exit 98
         echo screenshot-before-delete >> "$CALLS"
         return 8
     fi
@@ -209,16 +210,18 @@ rm() { echo "delete-$*" >> "$CALLS"; }
 ''' + function + '\ntrap cleanup EXIT\nexit "$ORIGINAL_EXIT"\n'
         with tempfile.TemporaryDirectory() as directory:
             calls = Path(directory) / 'calls'
+            scratch = Path(directory) / 'owned-scratch'
+            scratch.mkdir()
             for original_exit in (0, 7, 143):
                 with self.subTest(original_exit=original_exit):
                     calls.write_text('')
                     run = subprocess.run(['bash', '-c', shell], cwd=ROOT, text=True, capture_output=True,
-                                         env=os.environ | {'CALLS': str(calls), 'ORIGINAL_EXIT': str(original_exit)})
+                                         env=os.environ | {'CALLS': str(calls), 'ORIGINAL_EXIT': str(original_exit), 'OWNED_SCRATCH': str(scratch)})
                     self.assertEqual(run.returncode, original_exit, run.stderr)
                     captures = ['screenshot-before-delete'] if original_exit == 7 else []
                     self.assertEqual(calls.read_text().splitlines(), captures + [
                         'diagnostic-before-delete', 'simctl shutdown owned-simulator',
-                        'simctl delete owned-simulator', 'delete--rf owned-scratch'])
+                        'simctl delete owned-simulator', f'delete--rf {scratch}'])
                     self.assertEqual(run.stdout.splitlines(), [
                         'TAKUPOKE_MANUAL_RUNNER stage=' + stage for stage in (
                             'cleanup-enter', 'cleanup-diagnostics-enter', 'cleanup-shutdown-enter',
@@ -278,7 +281,7 @@ rm() { echo "delete-$*" >> "$CALLS"; }
         self.assertIn('if matches.count>1 { ambiguous=true;return true }', inventory)
         self.assertIn('guard !ambiguous,result == .completed,let ids=observed,ids.count==expectedCount', inventory)
         self.assertIn('!ids.contains(""),Set(ids).count==ids.count', inventory)
-        self.assertIn('persistAndRequireProof([key:value+"再確認"])', checks)
+        self.assertIn('persistAndRequireProof([key:value+"再確認"], captureAdoption: true)', checks)
         proof = checks.split('func persistAndRequireProof(', 1)[1].split('\n    }', 1)[0]
         self.assertIn(r'let proof="adopted=\(expected.count);valid=true;values="+values', proof)
         self.assertIn('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)', proof)

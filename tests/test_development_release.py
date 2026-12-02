@@ -288,9 +288,18 @@ class DevelopmentReleaseTests(IPAFixture):
                     self.assertNotIn(789,f.drafts);self.assertIn(777,f.drafts)
                     self.assertEqual(f.deleted_releases,[789]);self.assertEqual(f.finalizations,[])
 
-    def test_workflow_has_no_artifacts_and_only_formal_release_can_write(self):
+    def test_workflow_retains_only_fictional_screenshots_and_only_formal_release_can_write(self):
         source=(Path(__file__).resolve().parents[1]/".github/workflows/ios-release.yml").read_text()
-        self.assertNotIn("actions/upload-artifact",source)
+        uploads = source.split("uses: actions/upload-artifact@")[1:]
+        self.assertEqual(len(uploads), 8)
+        for upload in uploads:
+            action = upload.split("\n      - name:", 1)[0]
+            self.assertIn("name: warning-evidence-", action)
+            self.assertIn("path: ${{ runner.temp }}/takupoke-warning-evidence-owned/", action)
+            self.assertIn("if-no-files-found: error", action)
+            self.assertIn("retention-days: 3", action)
+        self.assertNotIn("actions/cache", source)
+        self.assertNotIn("actions/download-artifact", source)
         helper=(Path(__file__).resolve().parents[1]/"tools/development_release.py").read_text()
         self.assertNotIn("/artifacts",helper)
         before_release,release=source.split("  release:\n",1)
@@ -300,7 +309,7 @@ class DevelopmentReleaseTests(IPAFixture):
         self.assertIn("name: Check iPhone build outside development distribution",before_release)
         self.assertIn("contents: write",release)
         self.assertIn("github.ref == 'refs/heads/main'",release)
-        self.assertIn("github.event_name != 'pull_request'",release)
+        self.assertIn("github.event_name == 'workflow_dispatch'",release)
 
     def test_conditionally_skipped_nonfeature_build_has_distinct_name_not_duplicate_credit(self):
         run,jobs,workflow=self.context()

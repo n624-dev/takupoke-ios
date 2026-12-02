@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from picker_test_project import generate as generate_picker
+from recovery_warning_fixture import instrument as instrument_recovery_warning_fixture
 from ui_test_manifest import CHECK_SOURCES, FIXTURE_SOURCES
 
 WEEK_MOTION_INSERTIONS = (
@@ -113,8 +114,12 @@ def rewrite_network_urls(text):
 
 def instrument_service_status_endpoint(text):
     marker = 'nonisolated static let endpoint = URL(string: "https://fixture.example.test")!'
+    functional = 'URL(string: service == .api ? "https://fixture.example.test" : "https://fixture.example.test")!'
     assert text.count(marker) == 1, 'Service status fixture endpoint insertion point missing or duplicated'
-    return text.replace(marker, marker + '.appendingPathComponent("service-status")')
+    assert text.count(functional) == 1, 'Functional status fixture endpoints missing or duplicated'
+    return text.replace(marker, marker + '.appendingPathComponent("service-status")').replace(
+        functional, 'URL(string: service == .api ? "https://fixture.example.test/api-functional-status" : '
+        '"https://fixture.example.test/auth-functional-status")!')
 
 
 TIMETABLE_DATE_SITES = {
@@ -322,6 +327,25 @@ def instrument_notification_permission(text):
     return text.replace(auth, NOTIFICATION_AUTH_REQUEST + auth + NOTIFICATION_AUTH_CALLBACK).replace(
         end, end + NOTIFICATION_AUTH_RETURNED)
 
+
+def instrument_notification_warning_failures(text):
+    insertions = {
+        '            center.requestAuthorization(options: [.alert, .sound]) { granted, error in': '''
+            if SimulatorNotificationWarningFixture.rejectAuthorization {
+                continuation.resume(throwing: CocoaError(.featureUnsupported))
+                return
+            }
+''',
+        '        let identifiers = await readPending(from:center,timeout:timeout)?.map(\\.identifier)':
+            '        if SimulatorNotificationWarningFixture.rejectStorageRead { return nil }\n',
+        '            try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))':
+            '            try SimulatorNotificationWarningFixture.checkScheduleRegistration()\n',
+    }
+    for marker, stimulus in insertions.items():
+        assert text.count(marker) == 1, 'Synthetic notification failure insertion point missing'
+        text = text.replace(marker, stimulus.lstrip("\n") + marker)
+    return text
+
 def retention_notice_read_insertions():
     for operation, stage in (('getPendingNotificationRequests', 'pending'),
                              ('getDeliveredNotifications', 'delivered')):
@@ -510,6 +534,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
         shutil.copyfile(repo/'tools'/script, destination/'tools'/script)
     for path in copied.glob('*.swift'):
         text = path.read_text()
+        text = instrument_recovery_warning_fixture(path.name, text)
         if path.name == 'SafariLinkView.swift':
             text = instrument_browser_fixture(text)
         if path.name == 'LinksView.swift':
@@ -519,15 +544,56 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
         if path.name == 'NotificationSettingsView.swift':
             text = instrument_notification_switch(text)
         if path.name == 'ScheduleNotifications.swift':
+            text = instrument_notification_warning_failures(text)
             text = instrument_notification_permission(text)
             text = instrument_retention_notifications(text)
         if path.name == 'CountdownModel.swift':
             text = instrument_countdown_notification_center(text)
+        if path.name == 'Countdown.swift':
+            marker = '        try Self.write(bytes, to:backup)'
+            assert text.count(marker) == 1, 'Synthetic countdown storage failure insertion point missing'
+            text = text.replace(marker, '        try SimulatorCountdownWarningFixture.checkResetWrite()\n' + marker)
         if path.name == 'CountdownView.swift':
             text = instrument_countdown_notification_draft(text)
         # A URLProtocol below rejects every request. Rewrite URLs as a second
         # guard against any production communication from the test app.
         text = rewrite_network_urls(text)
+        if path.name == 'MappingOIDC.swift':
+            marker = '        let callback: URL = try await withCheckedThrowingContinuation'
+            assert text.count(marker) == 1, 'Fictional authentication callback insertion point missing'
+            text = text.replace(marker, '''        if SimulatorMappingWarningFixture.enabled {
+            return SimulatorMappingWarningFixture.syntheticAccessToken
+        }
+        if ProcessInfo.processInfo.arguments.contains("--warning-authentication-failure") {
+            _ = try Self.browserResult(url: nil, error: MappingError.authentication).get()
+        }
+''' + marker)
+        if path.name == 'MappingModel.swift':
+            marker = '                try store.save(package)'
+            assert text.count(marker) == 1, 'Fictional mapping save insertion point missing'
+            text = text.replace(marker, '                try SimulatorMappingWarningFixture.checkWrite()\n' + marker)
+        if path.name in ('LegalDocumentView.swift', 'OpenSourceLicensesView.swift'):
+            marker = 'guard let url = Bundle.main.url('
+            assert text.count(marker) == 1, 'Bundled document lookup insertion point missing'
+            text = text.replace(marker, 'guard !ProcessInfo.processInfo.arguments.contains("--warning-bundle-unreadable"),\n'
+                                '              let url = Bundle.main.url(')
+        if path.name == 'SavedPDFLease.swift':
+            marker = '        guard url.isFileURL else { return nil }'
+            assert text.count(marker) == 1, 'Fictional local original lease insertion point missing'
+            text = text.replace(marker, '        if ProcessInfo.processInfo.arguments.contains("--warning-lease-unavailable") { return nil }\n'
+                                + marker)
+        if path.name == 'MaterialWorker+Pipeline.swift':
+            before_operation = '            var failure: Error?'
+            before_save = '            try library.acceptPipeline(copy, kind: kind, expected: expected, ticket: ticket)'
+            assert text.count(before_operation) == 1 and text.count(before_save) == 1, 'File pipeline fixture insertion point missing'
+            text = text.replace(before_operation, '''            if kind == .timetable, reason == .manual {
+                try SimulatorMaterialWarningFixture.beforeFileRead(ticket)
+            }
+''' + before_operation)
+            text = text.replace(before_save, '''            if kind == .timetable, reason == .manual {
+                try SimulatorMaterialWarningFixture.checkFileWrite()
+            }
+''' + before_save)
         text = re.sub(r'(\b(?:let|var) (\w+) = URLSessionConfiguration\.(?:ephemeral|default))',
                       lambda match: match[1] + "\n        " + match[2] + ".protocolClasses = [FixtureNetwork.self]", text)
         if path.name == 'ServiceStatusModel.swift':
@@ -538,6 +604,9 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
             assert text.count(endpoint) == 1, 'Event fixture endpoint insertion point missing'
             text = text.replace(endpoint, endpoint + '.appendingPathComponent("events")')
         if path.name == 'ApplicationData.swift':
+            reachable = 'let reachable = path.status == .satisfied'
+            assert text.count(reachable) == 1, 'Network path fixture insertion point missing'
+            text = text.replace(reachable, 'let reachable = SimulatorServiceWarningsFixture.networkReachable(path.status == .satisfied)')
             clock = 'let homeClock = HomeScheduleClock()'
             assert text.count(clock) == 1, 'Home clock provider insertion point missing'
             text = text.replace(clock, 'let homeClock = HomeScheduleClock(now: { SimulatorHomeBoundaryFixture.enabled ? SimulatorHomeBoundaryFixture.current : Date() })')

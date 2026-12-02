@@ -144,6 +144,7 @@ extension ApplicationChecks {
         let notice = app.alerts["保存期間の復旧"]
         XCTAssertTrue(notice.waitForExistence(timeout: 45), app.debugDescription)
         XCTAssertTrue(notice.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "資料は端末に保全")).firstMatch.exists)
+        captureWarningEvidence("retention-recovered-dialog", anchor: notice, viewport: app.frame)
         notice.buttons["閉じる"].tap()
         XCTAssertTrue(notice.waitForNonExistence(timeout: 10), "The recovery completion alert must close")
         XCTAssertTrue(app.staticTexts["fixture-ready"].waitForExistence(timeout: 45), app.debugDescription)
@@ -161,6 +162,7 @@ extension ApplicationChecks {
         launchReady()
         XCTAssertTrue(app.tabBars.buttons["ホーム"].exists)
         XCTAssertFalse(app.alerts["保存期間の復旧"].exists)
+        captureWarningEvidence("retention-recovered-home", anchor: app.tabBars.buttons["ホーム"], viewport: app.frame)
     }
 
     func testSettingsAccountDataAndFileDetails() {
@@ -366,9 +368,12 @@ extension ApplicationChecks {
         let resume = app.buttons["自動確認を再開"]
         _ = visible(resume, navigation: "時間割ファイル")
         XCTAssertTrue(app.staticTexts["自動確認を一時停止しています。次にアプリを開き直すと再開します。"].exists)
+        captureWarningEvidence("files-automatic-refresh-paused", anchor: resume)
         resume.tap()
         XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["自動確認を一時停止しています。次にアプリを開き直すと再開します。"].exists)
+        captureWarningEvidence("files-automatic-refresh-resumed",
+                               anchor: visible(app.buttons["すべての更新を確認"]))
     }
     func testStatusScreenUsesPublicResourcesAndDataRoutes() {
         tab("設定")
@@ -380,6 +385,7 @@ extension ApplicationChecks {
         let confirmed = NSPredicate(format: "label CONTAINS %@", "更新確認済み")
         let aggregateConfirmed = XCTNSPredicateExpectation(predicate: confirmed, object: summary)
         XCTAssertEqual(XCTWaiter.wait(for: [aggregateConfirmed], timeout: 10), .completed)
+        captureWarningEvidence("status-data-confirmed", anchor: visible(summary, navigation: "ステータス"))
         _ = heading("配信データ")
         let links = app.buttons["status-links"]
         _ = visible(links, navigation: "ステータス")
@@ -390,6 +396,7 @@ extension ApplicationChecks {
         screen("リンク一覧")
         XCTAssertTrue(app.staticTexts["最終取得"].exists)
         XCTAssertTrue(app.staticTexts["件数"].exists)
+        captureWarningEvidence("data-links-confirmed", anchor: visible(app.staticTexts["最終取得"]))
         back(to: "ステータス")
         _ = heading("時間割ファイル")
         _ = heading("サービス稼働状況")
@@ -407,6 +414,8 @@ extension ApplicationChecks {
         _ = heading("公開ページの稼働率")
         _ = heading("日別の稼働履歴")
         XCTAssertFalse(app.staticTexts["停止中"].exists)
+        captureWarningEvidence("status-monitored-service-normal",
+                               anchor: visible(app.staticTexts["日別の稼働履歴"], navigation: "たくポケAPI"))
         back(to: "ステータス")
         _ = heading("この端末")
         _ = visible(app.descendants(matching: .any)["status-background-refresh"], navigation: "ステータス")
@@ -428,6 +437,7 @@ extension ApplicationChecks {
             ).firstMatch
             XCTAssertTrue(row.exists, app.debugDescription)
         }
+        captureWarningEvidence("settings-data-unacquired", anchor: visible(app.buttons["学校アカウントで取得"]))
         back(to: "設定")
         tap("時間割ファイル")
         screen("時間割ファイル")
@@ -437,6 +447,7 @@ extension ApplicationChecks {
             XCTAssertTrue(row.isEnabled, app.debugDescription)
             XCTAssertFalse(app.buttons["\(title)の詳細を見る"].exists)
         }
+        captureWarningEvidence("files-unselected", anchor: app.buttons["試験返却時間割のファイルを選ぶ"])
     }
     func testChangedAccountDataNoticeOpensSharedAcquisition() {
         XCTAssertTrue(app.tabBars.buttons["ホーム"].waitForExistence(timeout: 30))
@@ -444,6 +455,7 @@ extension ApplicationChecks {
             NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "名称データ", "更新があります")
         ).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("home-data-update-available", anchor: visible(notice))
         notice.tap()
         XCTAssertTrue(app.navigationBars["リンク・名称・授業時刻"].waitForExistence(timeout: 5))
         for title in ["リンク一覧", "名称データ", "授業時刻"] {
@@ -469,6 +481,10 @@ extension ApplicationChecks {
                 XCTAssertEqual(XCTWaiter.wait(for: [resized], timeout: 10), .completed)
             }
             XCTAssertEqual(label.label, text)
+            let materialID = title == "時間割変更" ? "change" : "exam"
+            let state = baseline == nil ? "previous" : "previous-enlarged"
+            captureWarningEvidence("home-file-" + materialID + "-" + state, anchor: label,
+                                   textSize: baseline == nil ? nil : "accessibility-large")
             return label.frame.height
         }
         let standard = (changes: height("時間割変更"), exam: height("試験時間割"))
@@ -492,6 +508,8 @@ extension ApplicationChecks {
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "解析済み")).firstMatch.exists,
             app.debugDescription)
+        let parsed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "解析済み")).firstMatch
+        captureWarningEvidence("file-normal-parsed", anchor: visible(parsed))
         back(to: "時間割ファイル")
         tap("時間割変更の詳細を見る")
         screen("時間割変更")
@@ -499,6 +517,8 @@ extension ApplicationChecks {
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "取得失敗（前回結果あり）")).firstMatch
                 .exists, app.debugDescription)
+        captureWarningEvidence("file-changes-acquisition-failed-previous",
+                               anchor: visible(app.staticTexts["架空の変更ファイル取得エラー"]))
         _ = heading("件数")
         back(to: "時間割ファイル")
         tap("試験時間割の詳細を見る")
@@ -507,14 +527,18 @@ extension ApplicationChecks {
         let message = app.staticTexts["pdf-failure-message"]
         _ = visible(message)
         XCTAssertEqual(message.label,"PDFを解析できませんでした。対応していない書式が含まれています。")
+        captureWarningEvidence("file-exam-parse-failed-previous", anchor: message)
         let code = app.staticTexts["pdf-failure-code"]
         _ = visible(code)
         XCTAssertEqual(code.label,"エラーコード、P12 / R126（1ページ目）")
+        captureWarningEvidence("file-exam-parse-failed-code", anchor: code)
         XCTAssertFalse(message.label.contains("P12"))
         XCTAssertFalse(message.label.contains("確認箇所"))
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "解析失敗（前回結果あり）")).firstMatch
                 .exists, app.debugDescription)
+        captureWarningEvidence("file-exam-awaits-application",
+                               anchor: requireWarning("新しい資料は未反映です。", screen: "試験時間割"))
         _ = heading("件数")
     }
     func testSettingsClassSelectionSharesTimetablePreference() {
@@ -671,11 +695,13 @@ extension ApplicationChecks {
         tap("初期設定")
         screen("データを取得")
         XCTAssertTrue(app.buttons["あとで設定"].waitForExistence(timeout: 5))
+        captureWarningEvidence("setup-acquisition-normal", anchor: app.navigationBars["データを取得"], viewport: app.frame)
         tapSetupNext(from: "データを取得")
         screen("時間割ファイル")
         for name in ["通常時間割", "時間割変更", "試験時間割", "試験返却時間割"] {
             _ = visible(app.buttons["\(name)の詳細を見る"], navigation: "時間割ファイル")
         }
+        captureWarningEvidence("setup-files-normal", anchor: app.buttons["試験返却時間割の詳細を見る"])
         tap("学校行事を取得")
         screen("学校行事")
         back(to: "時間割ファイル")
@@ -687,5 +713,604 @@ extension ApplicationChecks {
         XCTAssertTrue(app.buttons["通知をオンにする"].waitForExistence(timeout: 5))
         tapToolbar("あとで設定", bar: "通知")
         XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 5))
+    }
+}
+
+extension ApplicationChecks {
+    private func requireWarning(_ text: String, screen: String, earlier: Bool = false) -> XCUIElement {
+        let warning = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        let match = visible(warning, navigation: screen, searchEarlierRows: earlier)
+        XCTAssertTrue(match.exists, app.debugDescription)
+        return match
+    }
+
+    func testDistributedFailuresKeepSavedDataAndClearAfterRetry() {
+        let links = "一覧"
+        let retained = "保存済みの一覧を表示しています。"
+        let status = "ステータス"
+        let failure = "情報を更新できませんでした。現在の状況は未確認です。"
+
+        tab(links)
+        screen(links)
+        captureWarningEvidence("links-network-failed-cached", anchor: requireWarning(retained, screen: links))
+        tap("リンク一覧の更新を確認")
+        screen("リンク・名称・授業時刻")
+        let review = app.buttons["更新を確認"]
+        XCTAssertTrue(visible(review).isHittable, app.debugDescription)
+        review.tap()
+        let lookupFailure = requireWarning("保存済みの対応表を使用します。", screen: "リンク・名称・授業時刻")
+        captureWarningEvidence("settings-distributed-revision-failed", anchor: lookupFailure)
+        tap("授業時刻", searchEarlierRows: true)
+        screen("授業時刻")
+        captureWarningEvidence("data-times-network-revision-failure",
+                               anchor: requireWarning("授業時刻を取得できませんでした。", screen: "授業時刻"))
+
+        tab("設定")
+        visible(app.buttons["settings-status"], navigation: "設定").tap()
+        screen(status)
+        let offline = requireWarning("稼働情報を取得できませんでした。", screen: status)
+        captureWarningEvidence("status-monitoring-offline", anchor: offline)
+        let service = visible(app.buttons["status-service-9028864"], navigation: status, searchEarlierRows: true)
+        XCTAssertTrue(service.label.contains("未確認"), app.debugDescription)
+        service.tap()
+        screen("たくポケAPI")
+        captureWarningEvidence("status-service-unconfirmed", anchor: requireWarning(failure, screen: "たくポケAPI"))
+
+        app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--warning-network-failure" }
+        launchReady()
+        tab(links)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", retained)).firstMatch.exists)
+        captureWarningEvidence("links-network-recovered", anchor: visible(app.buttons["架空リンクA"]))
+        tab("設定")
+        visible(app.buttons["settings-status"], navigation: "設定").tap()
+        screen(status)
+        let statusRow = visible(app.buttons["status-service-9028864"], navigation: status)
+        statusRow.tap()
+        screen("たくポケAPI")
+        let refresh = app.navigationBars["たくポケAPI"].buttons["稼働状況を更新"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in refresh.exists && refresh.isEnabled && refresh.isHittable },
+                                              object: refresh)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        refresh.tap()
+        let recovered = requireWarning("正常稼働", screen: "たくポケAPI")
+        XCTAssertFalse(app.staticTexts[failure].exists, app.debugDescription)
+        captureWarningEvidence("status-service-recovered", anchor: recovered)
+    }
+
+    func testAuthenticationFailureIsVisibleInSettingsAndSetup() {
+        let accountPage = "リンク・名称・授業時刻"
+        let authenticationFailure = "認証を完了できませんでした。"
+        let mappingWarning = authenticationFailure + "保存済みの対応表を使用します。"
+        tab("設定")
+        tap(accountPage)
+        screen(accountPage)
+        tap("更新を確認")
+        captureWarningEvidence("settings-acquisition-authentication-failed",
+                               anchor: requireWarning(mappingWarning, screen: accountPage))
+        let mapping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "名称データ")).firstMatch
+        let detail = visible(mapping, navigation: accountPage, searchEarlierRows: true)
+        XCTAssertTrue(detail.isHittable, app.debugDescription)
+        detail.tap()
+        screen("名称データ")
+        captureWarningEvidence("mapping-authentication-failed-cached",
+                               anchor: requireWarning(mappingWarning, screen: "名称データ"))
+        back(to: accountPage)
+        for (title, identifier) in [("リンク一覧", "data-links-authentication-failed"),
+                                    ("授業時刻", "data-times-authentication-failed")] {
+            tap(title, searchEarlierRows: title == "リンク一覧")
+            screen(title)
+            let warning = requireWarning(authenticationFailure, screen: title)
+            captureWarningEvidence(identifier, anchor: warning)
+            back(to: accountPage)
+        }
+        back(to: "設定")
+        tap("初期設定")
+        let setup = "データを取得"
+        screen(setup)
+        tap("更新を確認")
+        captureWarningEvidence("setup-acquisition-authentication-failed",
+                               anchor: requireWarning(mappingWarning, screen: setup))
+        tapToolbar("あとで設定", bar: setup)
+        XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 10), app.debugDescription)
+
+        app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--warning-authentication-failure" }
+        launchReady()
+        tab("設定")
+        tap(accountPage)
+        screen(accountPage)
+        tap("更新を確認")
+        let confirmed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                                                        "名称データ", "更新確認済み")).firstMatch
+        XCTAssertTrue(confirmed.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
+        captureWarningEvidence("settings-authentication-revision-recovered", anchor: visible(confirmed))
+    }
+}
+
+extension ApplicationChecks {
+    func testUnopenableSavedPDFShowsRecoveryGuidance() {
+        let title = "通常時間割"
+        let warning = "PDFを開けませんでした。元の画面に戻ってファイルを確認してください。"
+        func openSavedPDF() {
+            tab("設定")
+            tap("時間割ファイル")
+            screen("時間割ファイル")
+            tap("通常時間割の詳細を見る")
+            screen(title)
+            tap("保存済みのPDFを見る")
+        }
+
+        openSavedPDF()
+        let failure = app.staticTexts[warning]
+        XCTAssertTrue(failure.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("file-original-pdf-unreadable", anchor: failure, viewport: app.frame)
+        let close = app.navigationBars[title].buttons["閉じる"]
+        XCTAssertTrue(close.isHittable, app.debugDescription)
+        close.tap()
+        XCTAssertTrue(failure.waitForNonExistence(timeout: 10), app.debugDescription)
+        let retry = visible(app.buttons["同じファイルを再取得"], navigation: title)
+        XCTAssertTrue(retry.isEnabled && retry.isHittable, app.debugDescription)
+
+        app.launchArguments.removeAll { $0 == "--warning-corrupt-original" }
+        app.launchArguments.append("--warning-lease-unavailable")
+        launchReady()
+        openSavedPDF()
+        let unavailable = app.alerts["保存したPDFを開けませんでした"]
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("file-original-lease-unavailable", anchor: unavailable, viewport: app.frame)
+        unavailable.buttons["閉じる"].tap()
+        XCTAssertTrue(unavailable.waitForNonExistence(timeout: 10), app.debugDescription)
+
+        app.launchArguments.removeAll { $0 == "--warning-lease-unavailable" }
+        launchReady()
+        openSavedPDF()
+        let document = app.descendants(matching: .any)["saved-pdf-document"].firstMatch
+        XCTAssertTrue(document.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(failure.exists, app.debugDescription)
+        captureWarningEvidence("file-original-pdf-opened", anchor: document, viewport: app.frame)
+    }
+}
+
+extension ApplicationChecks {
+    func testLinksCacheAndPreferencesWarningsRemainDistinct() {
+        let list = "一覧"
+        let storedReadFailure = "保存済みの一覧を読み込めませんでした。"
+        let preferencesFailure = "一覧の設定を読み込めませんでした。保存済みの設定は変更していません。"
+        let recovered = "読み取れた一覧設定を引き継ぎ、元の設定を端末に保全しました。"
+
+        tab(list)
+        captureWarningEvidence("links-preferences-unreadable", anchor: requireWarning(preferencesFailure, screen: list))
+        captureWarningEvidence("links-cache-unreadable", anchor: requireWarning(storedReadFailure, screen: list))
+        let acquire = app.buttons["リンク一覧を取得"]
+        XCTAssertTrue(visible(acquire).isHittable, app.debugDescription)
+
+        app.launchArguments.removeAll {
+            $0 == "--warning-links-cache-unreadable" || $0 == "--warning-links-preferences-unreadable" || $0 == "--warning-network-failure"
+        }
+        app.launchArguments.append("--warning-links-preferences-recoverable")
+        launchReady()
+        tab(list)
+        captureWarningEvidence("links-preferences-partially-recovered", anchor: requireWarning(recovered, screen: list))
+        tap("一覧の個人設定を再読み込み")
+        XCTAssertTrue(app.staticTexts[recovered].waitForNonExistence(timeout: 10), app.debugDescription)
+        let savedLink = visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch)
+        XCTAssertTrue(savedLink.exists && savedLink.isHittable, app.debugDescription)
+        XCTAssertFalse(app.staticTexts[preferencesFailure].exists, app.debugDescription)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", storedReadFailure)).firstMatch.exists)
+        captureWarningEvidence("links-preferences-recovered", anchor: savedLink)
+    }
+
+    func testUnhandledLinkAndBundleErrorsShowTheirOwnMessages() {
+        tab("一覧")
+        let target = visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch)
+        XCTAssertTrue(target.isHittable, app.debugDescription)
+        target.tap()
+        let failure = app.alerts["リンクを開けませんでした"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("links-open-app-failed", anchor: failure, viewport: app.frame)
+        failure.buttons["閉じる"].tap()
+        XCTAssertTrue(failure.waitForNonExistence(timeout: 10), app.debugDescription)
+        screen("一覧")
+
+        tab("設定")
+        tap("このアプリについて")
+        screen("このアプリについて")
+        tap("利用規約")
+        screen("利用規約")
+        captureWarningEvidence("support-legal-document-unreadable",
+                               anchor: requireWarning("文書を読み込めませんでした。", screen: "利用規約"))
+        back(to: "このアプリについて")
+        tap("オープンソースライセンス")
+        screen("オープンソースライセンス")
+        tap("ZIPFoundation")
+        screen("ZIPFoundation")
+        captureWarningEvidence("support-license-unreadable",
+                               anchor: requireWarning("ライセンス情報を読み取れません。", screen: "ZIPFoundation"))
+    }
+}
+
+extension ApplicationChecks {
+    func testFileDetailWarningsDistinguishParseAndAcquisitionFailures() {
+        let list = "時間割ファイル"
+        let ordinary = "通常時間割", changes = "時間割変更", exam = "試験時間割", returns = "試験返却時間割"
+        let code = "エラーコード、P12 / R126（1ページ目）"
+        func openFiles() {
+            tab("設定")
+            tap(list)
+            screen(list)
+        }
+        func open(_ title: String, earlier: Bool = false) {
+            tap("\(title)の詳細を見る", searchEarlierRows: earlier)
+            screen(title)
+        }
+
+        openFiles()
+        for (title, identifier) in [(ordinary, "file-normal-parse-failed-code"),
+                                     (returns, "file-exam-return-parse-failed-code")] {
+            open(title)
+            let failure = visible(app.staticTexts["pdf-failure-code"], navigation: title)
+            XCTAssertEqual(failure.label, code, app.debugDescription)
+            captureWarningEvidence(identifier, anchor: failure)
+            XCTAssertTrue(app.staticTexts["pdf-failure-message"].exists, app.debugDescription)
+            back(to: list)
+        }
+        open(changes, earlier: true)
+        captureWarningEvidence("file-changes-parse-failed",
+                               anchor: requireWarning("XLSXの構造を読み取れません。", screen: changes))
+        let year = visible(app.textFields.firstMatch, navigation: changes, searchEarlierRows: true)
+        XCTAssertTrue(year.isHittable, app.debugDescription)
+        year.tap()
+        year.typeText("1899")
+        let invalid = app.staticTexts["西暦1900〜9998の学校年度を入力してください。"]
+        XCTAssertTrue(invalid.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("file-changes-invalid-year", anchor: invalid, viewport: app.frame)
+
+        app.launchArguments.removeAll { $0 == "--warning-material-parse-failures" }
+        app.launchArguments.append("--warning-material-acquisition-failures")
+        launchReady()
+        openFiles()
+        for (title, identifier) in [(ordinary, "file-normal-acquisition-failed"),
+                                     (exam, "file-exam-acquisition-failed"),
+                                     (returns, "file-exam-return-acquisition-failed")] {
+            open(title)
+            let warning = requireWarning("ファイルを選び直してください。", screen: title)
+            XCTAssertFalse(app.staticTexts["pdf-failure-code"].exists, app.debugDescription)
+            captureWarningEvidence(identifier, anchor: warning)
+            if title != ordinary {
+                if title == exam {
+                    let chooseAgain = requireWarning("ファイルの自動更新確認には、このPDFをもう一度選んでください。", screen: title)
+                    captureWarningEvidence("files-access-expired-reselection", anchor: chooseAgain)
+                }
+                let removal = visible(app.buttons["選択を解除"], navigation: title)
+                XCTAssertTrue(removal.isHittable, app.debugDescription)
+                removal.tap()
+                let confirmation = app.alerts["\(title)の選択を解除しますか？"]
+                XCTAssertTrue(confirmation.waitForExistence(timeout: 10), app.debugDescription)
+                let id = title == exam ? "file-exam-confirm-removal" : "file-exam-return-confirm-removal"
+                captureWarningEvidence(id, anchor: confirmation, viewport: app.frame)
+                confirmation.buttons["キャンセル"].tap()
+                XCTAssertTrue(confirmation.waitForNonExistence(timeout: 10), app.debugDescription)
+            }
+            back(to: list)
+        }
+    }
+
+    func testMaterialsStoreReadFailureDoesNotBecomeUnselected() {
+        let retry = "再試行"
+        let failure = "データを読み込めませんでした。"
+        let materials = "時間割ファイル"
+        captureWarningEvidence("home-primary-store-unreadable", anchor: requireWarning(failure, screen: "たくポケ"))
+        let homeRetry = visible(app.buttons[retry], navigation: "たくポケ")
+        XCTAssertTrue(homeRetry.isHittable, app.debugDescription)
+        homeRetry.tap()
+        XCTAssertTrue(app.staticTexts[failure].waitForExistence(timeout: 10), app.debugDescription)
+
+        tab("時間割")
+        let weekRetry = visible(app.buttons[retry], navigation: "時間割")
+        XCTAssertTrue(weekRetry.isEnabled && weekRetry.isHittable, app.debugDescription)
+        captureWarningEvidence("week-material-load-failed", anchor: weekRetry)
+        tab("設定")
+        tap(materials)
+        screen(materials)
+        let reload = visible(app.buttons["保存情報を再読み込み"].firstMatch, navigation: materials)
+        XCTAssertTrue(reload.isHittable, app.debugDescription)
+        captureWarningEvidence("files-materials-database-unreadable", anchor: reload)
+        let selection = app.buttons["通常時間割のファイルを選ぶ"]
+        XCTAssertTrue(selection.exists, app.debugDescription)
+        XCTAssertFalse(selection.isEnabled, app.debugDescription)
+
+        app.launchArguments.removeAll { $0 == "--warning-material-store-unreadable" || $0 == "--reset-fixture" }
+        launchReady()
+        tab("設定")
+        tap(materials)
+        screen(materials)
+        XCTAssertFalse(reload.exists, app.debugDescription)
+        let original = visible(app.buttons["通常時間割の詳細を見る"], navigation: materials)
+        XCTAssertTrue(original.isHittable && original.isEnabled, app.debugDescription)
+        captureWarningEvidence("files-materials-database-recovered", anchor: original)
+    }
+}
+
+extension ApplicationChecks {
+    func testFirstAcquisitionFailureOpensRecoveryFromListAndSetup() {
+        let list = "一覧", data = "リンク・名称・授業時刻"
+        let network = "一覧を取得できませんでした。"
+        tab(list)
+        captureWarningEvidence("links-network-first-failed", anchor: requireWarning(network, screen: list))
+        tap("リンク一覧を取得")
+        screen(data)
+        XCTAssertTrue(visible(app.buttons["学校アカウントで取得"], navigation: data).isHittable, app.debugDescription)
+
+        app.launchArguments.removeAll { $0 == "--warning-network-failure" }
+        app.launchArguments.append("--warning-authentication-failure")
+        launchReady()
+        tab("設定")
+        tap("初期設定")
+        let setup = "データを取得"
+        screen(setup)
+        tap("学校アカウントで取得")
+        let authentication = requireWarning("認証を完了できませんでした。", screen: setup)
+        XCTAssertFalse(authentication.label.contains("保存済み"), app.debugDescription)
+        captureWarningEvidence("setup-initial-links-authentication-failed", anchor: authentication)
+        tapToolbar("あとで設定", bar: setup)
+        XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 10), app.debugDescription)
+    }
+}
+
+extension ApplicationChecks {
+    func testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate() {
+        let account = "リンク・名称・授業時刻", mapping = "名称データ"
+        let invalid = "名称データの形式または整合性を確認できませんでした。"
+        let write = "名称データを保存できませんでした。"
+        let read = "保存した名称データを読み込めません。"
+        let complete = "名称データを更新しました。"
+        func openAccount() {
+            tab("設定")
+            tap(account)
+            screen(account)
+        }
+        func launch(_ setup: String) {
+            app.launchArguments = ["--reset-fixture", setup, "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+            launchReady()
+            openAccount()
+        }
+        func openMapping() {
+            tap(mapping, searchEarlierRows: true)
+            screen(mapping)
+        }
+
+        openAccount()
+        tap("更新を確認")
+        _ = requireWarning(invalid, screen: account)
+        openMapping()
+        let invalidPackage = requireWarning(invalid, screen: mapping)
+        XCTAssertTrue(invalidPackage.label.contains("保存済みの対応表を使用します。"), app.debugDescription)
+        captureWarningEvidence("mapping-package-invalid", anchor: invalidPackage)
+
+        launch("--warning-mapping-save")
+        tap("更新を確認")
+        _ = requireWarning(write, screen: account)
+        openMapping()
+        let failedSave = requireWarning(write, screen: mapping)
+        XCTAssertTrue(failedSave.label.contains("保存済みの対応表を使用します。"), app.debugDescription)
+        captureWarningEvidence("mapping-save-failed", anchor: failedSave)
+
+        launch("--warning-mapping-cache-unreadable")
+        openMapping()
+        captureWarningEvidence("mapping-cache-unreadable", anchor: requireWarning(read, screen: mapping))
+
+        launch("--warning-mapping-repair")
+        tap("更新を確認")
+        let acquired = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", mapping, "取得済み")).firstMatch
+        XCTAssertTrue(acquired.waitForExistence(timeout: 15), app.debugDescription)
+        openMapping()
+        let adopted = requireWarning(complete, screen: mapping)
+        XCTAssertFalse(app.staticTexts[write].exists, app.debugDescription)
+        captureWarningEvidence("mapping-acquisition-recovered", anchor: adopted)
+    }
+}
+
+extension ApplicationChecks {
+    func testFileOperationShowsCancellationAndSaveFailure() {
+        let files = "時間割ファイル", ordinary = "通常時間割"
+        func openFiles() {
+            tab("設定")
+            tap(files)
+            screen(files)
+        }
+
+        openFiles()
+        tap("すべての更新を確認")
+        let cancel = visible(app.buttons["処理を中止"], navigation: files)
+        XCTAssertTrue(cancel.isEnabled && cancel.isHittable, app.debugDescription)
+        captureWarningEvidence("files-work-in-progress", anchor: cancel)
+        cancel.tap()
+        captureWarningEvidence("files-cancellation-awaiting-termination",
+                               anchor: requireWarning("中止しました・終了待ち", screen: files))
+        captureWarningEvidence("files-cancellation-completed",
+                               anchor: requireWarning("前回の処理を中止しました", screen: files, earlier: true))
+        let normal = visible(app.buttons["通常時間割の詳細を見る"], navigation: files)
+        XCTAssertTrue(normal.isEnabled && normal.isHittable, app.debugDescription)
+        normal.tap()
+        screen(ordinary)
+        _ = heading("件数")
+
+        app.launchArguments.removeAll { $0 == "--warning-file-waiting" }
+        app.launchArguments.append("--warning-file-save")
+        launchReady()
+        openFiles()
+        tap("通常時間割の詳細を見る")
+        screen(ordinary)
+        tap("更新を確認")
+        let failed = requireWarning("端末内の保存情報を読み取れません。既存データを保護するため更新を停止しました。", screen: ordinary,
+                                    earlier: true)
+        captureWarningEvidence("files-save-failed", anchor: failed)
+
+        app.launchArguments.removeAll { $0 == "--warning-file-save" }
+        app.launchArguments += ["--warning-cancelled-change", "--auxiliary-store-day"]
+        launchReady()
+        let home = "たくポケ"
+        let lesson = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch
+        let retained = visible(lesson, navigation: home)
+        XCTAssertTrue(retained.isHittable, app.debugDescription)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@",
+                                                           "時間割変更を取得できませんでした")).firstMatch.exists)
+        captureWarningEvidence("home-change-cancelled", anchor: retained)
+    }
+}
+
+extension ApplicationChecks {
+    func testSetupAndMaterialsCancelTheNativeFilePicker() {
+        let files = "時間割ファイル"
+        func openAndCancel(_ file: String, instruction: String, checkpoint: String) {
+            tap("\(file)のファイルを選ぶ")
+            let guide = app.staticTexts[instruction].firstMatch
+            XCTAssertTrue(guide.waitForExistence(timeout: 15), app.debugDescription)
+            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "キャンセル"])).firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(cancel.isEnabled && cancel.isHittable, app.debugDescription)
+            captureWarningEvidence(checkpoint, anchor: guide, viewport: app.frame, systemScreen: true)
+            cancel.tap()
+            XCTAssertTrue(guide.waitForNonExistence(timeout: 15), app.debugDescription)
+            screen(files)
+            XCTAssertFalse(app.buttons["\(file)の詳細を見る"].exists, app.debugDescription)
+        }
+
+        tab("設定")
+        tap(files)
+        screen(files)
+        openAndCancel("通常時間割", instruction: "通常時間割のPDFを選んでください", checkpoint: "files-native-picker-cancel")
+        back(to: "設定")
+        tap("初期設定")
+        screen("データを取得")
+        tapSetupNext(from: "データを取得")
+        screen(files)
+        openAndCancel("時間割変更", instruction: "時間割変更のExcelファイルを選んでください",
+                      checkpoint: "setup-file-picker-cancel")
+    }
+}
+
+extension ApplicationChecks {
+    func testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation() {
+        let readError = "保存期間の管理情報を読み込めませんでした。端末のロック状態と保存先を確認して再試行してください。"
+        let warning = app.staticTexts[readError]
+        XCTAssertTrue(warning.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertFalse(app.tabBars.buttons["ホーム"].exists, app.debugDescription)
+        captureWarningEvidence("retention-marker-unreadable", anchor: warning, viewport: app.frame)
+        let retry = app.buttons["再試行"]
+        XCTAssertTrue(retry.isEnabled && retry.isHittable, app.debugDescription)
+        retry.tap()
+        XCTAssertTrue(warning.waitForExistence(timeout: 30), app.debugDescription)
+
+        app.launchArguments.removeAll { $0 == "--warning-retention-unreadable" }
+        app.launchArguments.append("--warning-retention-prior-period")
+        launchReady(waitForReadyMarker: false)
+        let changed = app.alerts["保存データを削除しました"]
+        XCTAssertTrue(changed.waitForExistence(timeout: 45), app.debugDescription)
+        let later = changed.buttons["あとで"]
+        XCTAssertTrue(later.isEnabled && later.isHittable, app.debugDescription)
+        captureWarningEvidence("retention-period-changed-dialog", anchor: changed, viewport: app.frame)
+        later.tap()
+        XCTAssertTrue(changed.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.tabBars.buttons["ホーム"].waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertFalse(warning.exists, app.debugDescription)
+    }
+}
+
+extension ApplicationChecks {
+    func testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable() {
+        let files = "時間割ファイル", ordinary = "通常時間割", changes = "時間割変更"
+        let home = "たくポケ", week = "時間割"
+        let unavailable = "選択したクラスは現在の解析結果にありません。選択は保持しています。"
+        func openFiles() {
+            tab("設定")
+            tap(files)
+            screen(files)
+        }
+
+        captureWarningEvidence("home-normal-period-unconfirmed",
+                               anchor: requireWarning("通常時間割の学期を確認できません。", screen: home))
+        openFiles()
+        tap("通常時間割の詳細を見る")
+        screen(ordinary)
+        captureWarningEvidence("file-normal-old-parser-result",
+                               anchor: requireWarning("旧版の解析結果には文字順の誤りが含まれる場合があります。", screen: ordinary))
+
+        app.launchArguments.removeAll { $0 == "--warning-legacy-timetable" || $0 == "--normal-only" }
+        app.launchArguments.append("--warning-unavailable-class")
+        launchReady()
+        let missing = "このクラスの通常時間割がありません。"
+        captureWarningEvidence("home-selected-class-unavailable", anchor: requireWarning(missing, screen: home))
+        tab(week)
+        let saved = requireWarning("保存したクラス", screen: week)
+        captureWarningEvidence("week-selected-class-unavailable", anchor: saved)
+        openFiles()
+        tap("時間割変更の詳細を見る")
+        screen(changes)
+        captureWarningEvidence("file-changes-unavailable-class", anchor: requireWarning(unavailable, screen: changes))
+    }
+
+    func testFirstTimetableAcquisitionFailureExplainsReselection() {
+        let warning = "通常時間割を取得できませんでした。ファイルを選び直してください。"
+        captureWarningEvidence("home-timetable-acquisition-first-failed", anchor: requireWarning(warning, screen: "たくポケ"))
+        tab("設定")
+        tap("時間割ファイル")
+        screen("時間割ファイル")
+        let reselect = visible(app.buttons["通常時間割のファイルを選ぶ"])
+        XCTAssertTrue(reselect.isEnabled && reselect.isHittable, app.debugDescription)
+        XCTAssertTrue((reselect.value as? String)?.contains("取得できませんでした") == true, app.debugDescription)
+    }
+
+    func testIPadRunsTheProductWarningInPhoneCompatibilityMode() {
+        let home = "たくポケ"
+        let warning = "通常時間割を取得できませんでした。ファイルを選び直してください。"
+        let anchor = requireWarning(warning, screen: home)
+        let raster = XCUIScreen.main.screenshot().image.cgImage
+        let displayWidth = CGFloat(raster?.width ?? 0) / UIScreen.main.scale
+        XCTAssertGreaterThan(displayWidth, 700, "Require an actual iPad display")
+        let content = app.collectionViews.firstMatch
+        XCTAssertTrue(content.exists, app.debugDescription)
+        XCTAssertGreaterThan(content.frame.width, 0, "Require a measurable iPhone compatibility viewport")
+        XCTAssertLessThan(content.frame.width, displayWidth, "Require the iPhone compatibility viewport")
+        captureWarningEvidence("ipad-phone-compatibility-home-warning", anchor: anchor, systemScreen: true)
+    }
+}
+
+extension ApplicationChecks {
+    func testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument() {
+        let files = "時間割ファイル"
+        tab("設定")
+        tap(files)
+        screen(files)
+        let recovery = requireWarning("使える資料を復旧しました。読み取れなかった保存データは端末内に保全しています。", screen: files)
+        captureWarningEvidence("files-partial-retention-repair", anchor: recovery)
+        let exam = visible(app.buttons["試験時間割の詳細を見る"], navigation: files)
+        XCTAssertTrue(exam.isEnabled && exam.isHittable, app.debugDescription)
+        exam.tap()
+        screen("試験時間割")
+        _ = heading("件数")
+        back(to: files)
+        let reselect = visible(app.buttons["試験返却時間割のファイルを選ぶ"], navigation: files)
+        XCTAssertTrue(reselect.isEnabled && reselect.isHittable, app.debugDescription)
+    }
+}
+
+extension ApplicationChecks {
+    func testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails() {
+        let week = "時間割"
+        let unavailable = "保存した対象クラスの一部は現在の資料にありません。選択は保持しています。"
+        tab(week)
+        captureWarningEvidence("week-changes-missing-selected-class", anchor: requireWarning(unavailable, screen: week))
+        tap("時間割設定に戻す")
+        XCTAssertFalse(app.staticTexts[unavailable].exists, app.debugDescription)
+        let unresolved = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                         "架空時限要確認科目", "時間割・ホームに未反映")).firstMatch
+        let row = visible(unresolved, navigation: week)
+        XCTAssertTrue(row.isEnabled && row.isHittable, app.debugDescription)
+        row.tap()
+        screen("時間割変更")
+        captureWarningEvidence("week-invalid-change-period-detail",
+                               anchor: requireWarning("対象時限を特定できないため、時間割とホームには反映していません。",
+                                                      screen: "時間割変更"))
     }
 }

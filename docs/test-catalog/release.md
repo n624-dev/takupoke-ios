@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`e55b71086880ff8356f6ce6ec5e23ed0b73303969b8ef5ce21c8401637d931dc`
+`444c0dc1ef50a230004a352e4911d94afd6a20209856484ff64777685ecc983d`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -61,7 +61,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_prepare_rerun_during_download_preserves_caller_directory`
 - `test_completed_thirteen_prepare_and_finalize_same_owned_three_assets_with_public_readback`
 - `test_final_upload_failure_or_gate_change_deletes_only_owned_private_draft`
-- `test_workflow_has_no_artifacts_and_only_formal_release_can_write`
+- `test_workflow_retains_only_fictional_screenshots_and_only_formal_release_can_write`
 - `test_conditionally_skipped_nonfeature_build_has_distinct_name_not_duplicate_credit`
 
 ## [tests/test_distribution.py](../../tests/test_distribution.py)
@@ -81,6 +81,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_versions_increment_on_push_and_retry`
 - `test_previous_versions_cannot_replace_newer_release`
 - `test_publish_only_after_uploaded_bytes_match`
+- `test_failed_visual_review_stops_before_release_mutation`
 - `test_unpublished_draft_is_verified_by_id_not_tag`
 - `test_new_draft_is_not_rediscovered_through_stale_listing`
 - `test_missing_draft_stops_before_publication`

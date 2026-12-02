@@ -1,0 +1,208 @@
+"""Verify the reviewed fictional screenshot set for an exact iOS release commit."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import subprocess
+import tempfile
+import zipfile
+
+from ui_test_manifest import MANUAL_CASES
+from ui_warning_evidence import (CATALOG, FILE_NAME, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
+                                 png_dimensions, read_json)
+
+REPO = "n624-dev/takupoke-ios"
+ARTIFACTS = {
+    **{f"ios-{version}-app-{shard}": (version, "iPhone 16") for version in (26, 27) for shard in ("A", "B", "W")},
+    **{f"ios-{version}-manual-{case}": (version, "iPhone 16") for version in (26, 27) for case in MANUAL_CASES},
+    "small-dark": (26, "iPhone SE (3rd generation)"),
+    "small-dark-timetable": (26, "iPhone SE (3rd generation)"),
+    "large-light": (27, "iPhone 16 Pro Max"),
+    "ipad-compatibility": (27, "iPad (A16)"),
+    "permission-ios26": (26, "iPhone 16"),
+    "permission-ios27": (27, "iPhone 16"),
+}
+
+
+def gh(path, *, pages=False):
+    args = ["gh", "api", "--header", "Cache-Control: no-cache"]
+    if pages:
+        args += ["--paginate", "--slurp"]
+    return json.loads(subprocess.check_output(args + [path], text=True, timeout=45))
+
+
+def evidence_name(group, attempt):
+    return f"warning-evidence-{group}-attempt-{attempt}"
+
+
+def validate_run(run, commit, run_id, attempt):
+    if (run.get("id") != run_id or run.get("run_attempt") != attempt or run.get("head_sha") != commit
+            or run.get("path") != ".github/workflows/ios-release.yml"
+            or run.get("repository", {}).get("full_name") != REPO or run.get("head_branch") != "main"
+            or run.get("event") not in ("push", "workflow_dispatch")
+            or run.get("status") != "completed" or run.get("conclusion") != "success"):
+        raise ValueError("Review must reference a successful, completed publication-workflow attempt for this main commit")
+
+
+def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iPhone 16"):
+    registered = checkpoints()
+    images = []
+    digest = hashlib.sha256()
+    with zipfile.ZipFile(path) as bundle:
+        paths = {item.filename for item in bundle.infolist() if not item.is_dir()}
+        if len(paths) != sum(not item.is_dir() for item in bundle.infolist()) or not paths or len(paths) > 250:
+            raise ValueError("Invalid evidence artifact entries")
+        for member in paths:
+            segments = PurePosixPath(member).parts
+            if len(segments) != 2 or any(part in (".", "..") or not FILE_NAME.fullmatch(part) for part in segments):
+                raise ValueError("Unexpected member in fictional screenshot artifact")
+
+        accounted = set()
+        for name in sorted(paths):
+            if not name.endswith("/manifest.json"):
+                continue
+            if bundle.getinfo(name).file_size > MAX_BYTES:
+                raise ValueError("Screenshot manifest is unexpectedly large")
+            raw = bundle.read(name)
+            manifest = json.loads(raw)
+            if (manifest.get("schemaVersion") != 1 or manifest.get("commit") != commit
+                    or manifest.get("runID") != run_id or manifest.get("attempt") != attempt
+                    or manifest.get("phase") != str(PurePosixPath(name).parent)
+                    or manifest.get("result") != "passed" or manifest.get("exportFailed")
+                    or manifest.get("missing") != []
+                    or manifest.get("iOS") != {26: "26.5", 27: "27.0"}[major]
+                    or manifest.get("device") != expected_device or not manifest.get("runtimeBuild")
+                    or manifest.get("sdk") != "27.2" or manifest.get("appearance") not in ("light", "dark")
+                    or manifest.get("systemTextSize") not in TEXT_SIZES):
+                raise ValueError("An evidence manifest is incomplete or belongs to another commit, attempt or environment")
+            accounted.add(name)
+            digest.update(name.encode("utf-8") + b"\0" + hashlib.sha256(raw).digest())
+            seen = set()
+            for capture in manifest["screenshots"]:
+                identifier = capture["id"]
+                if identifier not in registered or identifier in seen:
+                    raise ValueError("Unexpected or repeated screenshot checkpoint")
+                test, catalog_record = registered[identifier]
+                if capture.get("test") != test or test not in manifest["tests"]:
+                    raise ValueError("Screenshot not bound to its selected XCTest")
+                if any(capture.get(key) != value for key, value in catalog_record.items()):
+                    raise ValueError("Screenshot does not match its route catalog entry")
+                size = capture["textSize"]
+                expected_size = TEXT_SIZE_OVERRIDES.get(identifier, manifest["systemTextSize"])
+                if size != expected_size or capture.get("file") != f"{test}--{identifier}--{size}.png":
+                    raise ValueError("Screenshot file does not match its checkpoint and size")
+                member = str(PurePosixPath(name).with_name(capture["file"]))
+                if member not in paths or member in accounted or bundle.getinfo(member).file_size > MAX_BYTES:
+                    raise ValueError("Required screenshot PNG missing or oversized")
+                data = bundle.read(member)
+                if (png_dimensions(data) != (capture.get("width"), capture.get("height"))
+                        or capture.get("sha256") != hashlib.sha256(data).hexdigest()):
+                    raise ValueError("Screenshot PNG and manifest disagree")
+                seen.add(identifier)
+                accounted.add(member)
+                images.append((identifier, major, manifest["appearance"], manifest["systemTextSize"], expected_device))
+        if accounted != paths:
+            raise ValueError("Screenshot artifact contains unexpected files or has no manifest")
+    return digest.hexdigest(), images
+
+
+def check_coverage(images):
+    required = set(read_json(CATALOG)["requiredCheckpoints"])
+    registered = checkpoints()
+    absent = required - registered.keys()
+    standard = required - absent - {"ipad-phone-compatibility-home-warning"}
+    missing = sorted(f"{identifier}/iOS {major}" for identifier in standard for major in (26, 27)
+                     if (identifier, major, "light", "large", "iPhone 16") not in images)
+    if ("ipad-phone-compatibility-home-warning", 27, "light", "large", "iPad (A16)") not in images:
+        missing.append("ipad-phone-compatibility-home-warning/iPad iPhone mode")
+    authentication = "testAuthenticationFailureIsVisibleInSettingsAndSetup"
+    timetable = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
+    for profile, appearance, size, case in (
+        ("small-dark", "dark", "accessibility-large", authentication),
+        ("large-light", "light", "extra-extra-extra-large", authentication),
+        ("small-dark-timetable", "dark", "large", timetable),
+    ):
+        os_version, device = ARTIFACTS[profile]
+        for identifier, (test, _) in registered.items():
+            if test == case and (identifier, os_version, appearance, size, device) not in images:
+                missing.append(f"{identifier}/{profile}")
+    if absent or missing:
+        raise ValueError("Screenshot verification is incomplete. Missing route or native capture: "
+                         + ", ".join(sorted(absent) + missing))
+
+
+def review_digest(commit, run_id, attempt, read=gh):
+    base = f"repos/{REPO}/actions"
+    validate_run(read(f"{base}/runs/{run_id}"), commit, run_id, attempt)
+    pages = read(f"{base}/runs/{run_id}/artifacts?per_page=100", pages=True)
+    by_name = {}
+    expected = {evidence_name(group, attempt): major for group, major in ARTIFACTS.items()}
+    for page in pages:
+        for item in page["artifacts"]:
+            name = item["name"]
+            if name not in expected:
+                continue
+            artifact_id = item["id"]
+            if (name in by_name or item.get("expired") is not False or type(artifact_id) is not int or artifact_id <= 0
+                    or not 0 < item.get("size_in_bytes", 0) <= 96 * 1024 * 1024):
+                raise ValueError("Duplicate, expired or oversized screenshot evidence: " + name)
+            by_name[name] = artifact_id
+    if by_name.keys() != expected.keys():
+        raise ValueError("Missing screenshot artifacts: " + ", ".join(sorted(expected.keys() - by_name.keys())))
+    evidence = {}
+    images = []
+    with tempfile.TemporaryDirectory(prefix="owned-ui-evidence-") as directory:
+        path = Path(directory) / "evidence.zip"
+        for name, artifact_id in sorted(by_name.items()):
+            with path.open("wb") as output:
+                subprocess.run(["gh", "api", f"{base}/artifacts/{artifact_id}/zip"], check=True,
+                               stdout=output, timeout=60)
+            major, device = expected[name]
+            digest, observed = inspect_archive(path, commit=commit, run_id=run_id, attempt=attempt,
+                                               major=major, expected_device=device)
+            evidence[name] = digest
+            images.extend(observed)
+            path.unlink()
+    check_coverage(images)
+    if duplicates := [entry[0] for entry, count in Counter(images).items() if count > 1]:
+        raise ValueError("Ambiguous screenshot evidence: " + ", ".join(sorted(duplicates)))
+    return hashlib.sha256(json.dumps(evidence, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def require_review_receipts(commit, run_id, attempt, digest, codex, user):
+    evidence = f"{commit} {run_id}.{attempt} {digest}"
+    if codex != "Codex approved " + evidence or user != "User approved " + evidence:
+        raise ValueError("Exact, separate Codex and user visual-review approvals are required for these screenshots")
+
+
+def require_release_review(commit, environment=os.environ):
+    if not environment.get("TKPK_CODEX_REVIEW") or not environment.get("TKPK_USER_REVIEW"):
+        raise ValueError("Both visual approval inputs must be filled explicitly")
+    run_id = int(environment["TKPK_REVIEW_RUN"])
+    attempt = int(environment["TKPK_REVIEW_ATTEMPT"])
+    if min(run_id, attempt) < 1:
+        raise ValueError("An exact review run and attempt are required")
+    digest = review_digest(commit, run_id, attempt)
+    require_review_receipts(commit, run_id, attempt, digest,
+                            environment["TKPK_CODEX_REVIEW"], environment["TKPK_USER_REVIEW"])
+    print("Verified both direct visual-review attestations for screenshot SHA-256 " + digest)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--commit", default=os.environ.get("GITHUB_SHA"))
+    parser.add_argument("--run", required=True, type=int)
+    parser.add_argument("--attempt", required=True, type=int)
+    args = parser.parse_args()
+    if not args.commit or len(args.commit) != 40 or any(c not in "0123456789abcdef" for c in args.commit):
+        parser.error("An exact source commit is required")
+    if min(args.run, args.attempt) < 1:
+        parser.error("An exact review run and attempt are required")
+    digest = review_digest(args.commit, args.run, args.attempt)
+    print("Verified screenshot evidence SHA-256 " + digest)
+
+
+if __name__ == "__main__":
+    main()

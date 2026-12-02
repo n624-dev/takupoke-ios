@@ -267,10 +267,11 @@ class PublicationTests(IPAFixture):
             "GITHUB_REPOSITORY": self.config["repository"],
             "GITHUB_REF": "refs/heads/main",
             "GITHUB_SHA": COMMIT,
-            "GITHUB_EVENT_NAME": "push",
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
         })
         self.patch_env.start()
         self.addCleanup(self.patch_env.stop)
+        self.review = self.enterContext(patch.object(publish, "require_release_review"))
 
     def fake_gh(self, *args, output=None):
         self.calls.append(args)
@@ -356,8 +357,16 @@ class PublicationTests(IPAFixture):
     def test_publish_only_after_uploaded_bytes_match(self):
         with patch.object(publish, "gh", side_effect=self.fake_gh):
             publish.publish(self.output)
+        self.review.assert_called_once_with(COMMIT)
         self.assertTrue(self.published())
         self.assertIn("PATCH", self.calls[-1])
+
+    def test_failed_visual_review_stops_before_release_mutation(self):
+        self.review.side_effect = ValueError("Visual evidence approval missing")
+        with patch.object(publish, "gh", side_effect=self.fake_gh), self.assertRaisesRegex(ValueError, "approval missing"):
+            publish.publish(self.output)
+        self.assertEqual(self.calls, [("api", "--header", "Cache-Control: no-cache",
+                                       f"repos/{self.config['repository']}/commits/main")])
 
     def test_unpublished_draft_is_verified_by_id_not_tag(self):
         with patch.object(publish, "gh", side_effect=self.fake_gh):

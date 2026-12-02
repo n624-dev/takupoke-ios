@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`ceb1ea03b406b78fb636993dce42576b90850a5dbf335ab265f038e6e030ae76`
+`a92f1788e241346816730b2d0f8689b15de97bca31ec8e573655d1fe4183f7e6`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -78,6 +78,10 @@ bash tools/test-app-ui.sh
 - [tools/select-ci-xcode.py](../../tools/select-ci-xcode.py)
 - [.github/workflows/week-appearance-probe.yml](../../.github/workflows/week-appearance-probe.yml)
 - [tests/ui/ApplicationFixture+WeekMotion.swift](../../tests/ui/ApplicationFixture+WeekMotion.swift)
+- [tests/ui/ApplicationFixture+MappingWarnings.swift](../../tests/ui/ApplicationFixture+MappingWarnings.swift)
+- [tests/ui/ApplicationFixture+MaterialWarnings.swift](../../tests/ui/ApplicationFixture+MaterialWarnings.swift)
+- [tests/ui/ApplicationFixture+ServiceWarnings.swift](../../tests/ui/ApplicationFixture+ServiceWarnings.swift)
+- [tools/recovery_warning_fixture.py](../../tools/recovery_warning_fixture.py)
 
 ## [tests/MainColorTests.swift](../../tests/MainColorTests.swift)
 
@@ -147,6 +151,9 @@ bash tools/test-app-ui.sh
 ## [tests/ui/ApplicationChecks+Changes.swift](../../tests/ui/ApplicationChecks+Changes.swift)
 
 - `testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook`
+- `testChangeReviewShowsInvalidItemAndPreviewFailure`
+- `testChangeReviewShowsUnusablePreviousEdit`
+- `testChangeReviewWriteFailureKeepsEditsAndCanRetry`
 - `testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups`
 - `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch`
 
@@ -160,6 +167,11 @@ bash tools/test-app-ui.sh
 
 ## [tests/ui/ApplicationChecks+Recovery.swift](../../tests/ui/ApplicationChecks+Recovery.swift)
 
+- `testRecoveryWarningsShowMissingSourceAndFailedOCR`
+- `testRecoveryWarningsShowCancellationAndRestart`
+- `testRecoveryModelAvailabilityAndReadFailureShowGuidance`
+- `testRecoveryModelRuntimeFailureCanRetry`
+- `testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry`
 - `testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption`
 - `testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption`
 - `testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis`
@@ -180,6 +192,23 @@ bash tools/test-app-ui.sh
 - `testLinkPreferencesSurviveRelaunch`
 - `testLegalDocumentsAndIndividualLicenses`
 - `testSetupCanBeSkippedAndOffersAllFiles`
+- `testDistributedFailuresKeepSavedDataAndClearAfterRetry`
+- `testAuthenticationFailureIsVisibleInSettingsAndSetup`
+- `testUnopenableSavedPDFShowsRecoveryGuidance`
+- `testLinksCacheAndPreferencesWarningsRemainDistinct`
+- `testUnhandledLinkAndBundleErrorsShowTheirOwnMessages`
+- `testFileDetailWarningsDistinguishParseAndAcquisitionFailures`
+- `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
+- `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
+- `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`
+- `testFileOperationShowsCancellationAndSaveFailure`
+- `testSetupAndMaterialsCancelTheNativeFilePicker`
+- `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`
+- `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable`
+- `testFirstTimetableAcquisitionFailureExplainsReselection`
+- `testIPadRunsTheProductWarningInPhoneCompatibilityMode`
+- `testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument`
+- `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails`
 
 ## [tests/ui/ApplicationChecks+Timetable.swift](../../tests/ui/ApplicationChecks+Timetable.swift)
 
@@ -311,6 +340,7 @@ bash tools/test-app-ui.sh
 
 - `testHomeKeepsLoadedLessonsWhenIndependentStoresAreUnavailable`
 - `testHomeWarningsUseTheRetainedResultForEachSelectedMaterial`
+- `testFirstAcquisitionFailureWithNoSelectionIsDistinctFromCancellation`
 - `testLoadingFailureAndUnselectedAreDistinctForBothKinds`
 - `testFirstFailedAnalysisAndPreviousSuccessUseDifferentWarnings`
 
@@ -368,3 +398,27 @@ bash tools/test-app-ui.sh
 - `testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch`
 - `testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating`
 - `testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable`
+
+## [tests/ui/ApplicationChecks+CountdownWarnings.swift](../../tests/ui/ApplicationChecks+CountdownWarnings.swift)
+
+- `testCountdownEditorWarningsMatchNativeInputsAndFailedWrite`
+- `testCountdownRecoveryFailuresKeepOriginalStorage`
+- `testCountdownLegacyMigrationFailurePreservesSavedOrigin`
+- `testCountdownSourceFetchAndOriginWarnings`
+- `testCountdownClassOriginReadFailure`
+- `testNotificationWarningAfterAuthorizationErrors`
+- `testNotificationPermissionPromptAndDenial`
+
+## [tests/ui/ApplicationChecks+ServiceWarnings.swift](../../tests/ui/ApplicationChecks+ServiceWarnings.swift)
+
+- `testTimetableTimesRevisionFailureKeepsSavedTimes`
+- `testSchoolEventsFirstFetchFailureAndRecovery`
+- `testSchoolEventsCachedFetchFailurePreservesResult`
+- `testSchoolEventsCancellationKeepsRetryAvailable`
+- `testSchoolEventsSaveFailureAllowsRetry`
+- `testSchoolEventsSourceUnverifiedPreservesResult`
+- `testStatusShowsDeviceNetworkAndStorageFailures`
+- `testStatusShowsExpiredFunctionWithFreshSibling`
+- `testStatusShowsActiveAndResolvedIncidents`
+- `testStatusMonitoringFailureRetainsPreviousResult`
+- `testStatusShowsPublisherUpdateWaiting`

@@ -12,7 +12,7 @@ final class CountdownModel: ObservableObject {
     @Published private(set) var library = CountdownLibrary()
     @Published private(set) var cards: [CountdownCard] = []
     @Published private(set) var day = SchoolDate.today()
-    @Published private(set) var message: String?
+    @Published private(set) var feedback: StatusPresentation?
     @Published private(set) var storageState = StorageState.unloaded
     @Published private(set) var storageActionInProgress = false
     @Published private(set) var notificationStatuses: [CountdownNoticeTarget: String] = [:]
@@ -83,7 +83,7 @@ final class CountdownModel: ObservableObject {
             store.discardUnusedClassProgress(keeping: library.classProgressFile)
             self.store = store
             storageState = .ready
-            message = nil
+            feedback = nil
         } catch {
             let state: StorageState
             if case CountdownStore.ReadError.corrupt = error { state = .corrupt }
@@ -91,7 +91,7 @@ final class CountdownModel: ObservableObject {
             let changed = storageState != state
             if changed { storageState = state }
             if changed || reportFailure {
-                message = "保存したカウントダウンを読み込めません。端末内の登録は保持しています。"
+                feedback = .init(title: "保存したカウントダウンを読み込めません。端末内の登録は保持しています。", tone: .attention)
             }
         }
     }
@@ -112,8 +112,9 @@ final class CountdownModel: ObservableObject {
             self.store = store
             library = CountdownLibrary()
             storageState = .ready
-            message = removed ? "元のファイルを保全して、カウントダウンを初期化しました。"
-                : "元のファイルを保全して初期化しました。以前の予約済み通知は確認できていません。"
+            feedback = removed
+                ? .init(title: "元のファイルを保全して、カウントダウンを初期化しました。", tone: .good)
+                : .init(title: "元のファイルを保全して初期化しました。以前の予約済み通知は確認できていません。", tone: .attention)
             storageActionInProgress = false
             _ = onChange?()
         } catch CountdownStore.ReadError.noLongerCorrupt {
@@ -123,7 +124,7 @@ final class CountdownModel: ObservableObject {
             storageActionInProgress = false
             load()
             if storageState == .ready { _ = onChange?() }
-            else { message = "初期化できませんでした。元のファイルを保持しています。" }
+            else { feedback = .init(title: "初期化できませんでした。元のファイルを保持しています。", tone: .attention) }
         }
     }
 
@@ -132,8 +133,9 @@ final class CountdownModel: ObservableObject {
         storageActionInProgress = true
         let removed = await removeUnavailableStorageNotices()
         storageActionInProgress = false
-        message = removed ? "予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。"
-            : "予約済みのカウントダウン通知を確認できません。もう一度お試しください。"
+        feedback = removed
+            ? .init(title: "予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。", tone: .good)
+            : .init(title: "予約済みのカウントダウン通知を確認できません。もう一度お試しください。", tone: .attention)
     }
 
     private func removeUnavailableStorageNotices() async -> Bool {
@@ -176,17 +178,17 @@ final class CountdownModel: ObservableObject {
         case .change(let key, let date, let useUnlinked):
             let app = ApplicationData.shared
             guard let current = previewAutomatic(automatic, using: app, at: Date()).progress, current.key == key else {
-                message = "対象の試験が変わりました。起点日を選び直してください。"
+                feedback = .init(title: "対象の試験が変わりました。起点日を選び直してください。", tone: .attention)
                 return false
             }
             guard date.map({ $0.isValidCalendarDay && $0 < current.goal }) != false else {
-                message = "進捗の起点日は、目標日より前に設定してください。"
+                feedback = .init(title: "進捗の起点日は、目標日より前に設定してください。", tone: .attention)
                 return false
             }
             if useUnlinked { next.automatic.unlinkedProgressStart = nil }
             if key.isPrivate {
                 guard let period = app.loadedPeriod, let store, var scoped = classProgress(in: store, period: period) else {
-                    message = "この試験の起点日の保存先を確認できません。しばらく待って再試行してください。"
+                    feedback = .init(title: "この試験の起点日の保存先を確認できません。しばらく待って再試行してください。", tone: .attention)
                     return false
                 }
                 // The fallback key describes just this one day. Remove it
@@ -225,14 +227,14 @@ final class CountdownModel: ObservableObject {
             }
             let previous = library
             library = next
-            message = nil
+            feedback = nil
             if notify {
                 removeDisabledNotices(from: previous)
                 _ = onChange?()
             }
             return true
         } catch {
-            message = "カウントダウンを保存できません。前の設定を保持しています。"
+            feedback = .init(title: "カウントダウンを保存できません。前の設定を保持しています。", tone: .attention)
             return false
         }
     }
@@ -346,11 +348,11 @@ final class CountdownModel: ObservableObject {
                 library = try store.saveMigratingProgress(updated, to: target, classProgress: privateProgress)
                 loadedClassProgress = nil
                 legacyProgressTarget = nil
-                message = nil
+                feedback = nil
                 update(using: app, at: now)
                 return
             } catch {
-                message = "カウントダウンを移行できません。前の設定を保持しています。"
+                feedback = .init(title: "カウントダウンを移行できません。前の設定を保持しています。", tone: .attention)
             }
         }
         let nextProgress = currentExam?.examProgress
@@ -531,7 +533,7 @@ final class CountdownModel: ObservableObject {
         // This runs after explicitly enabling notifications in an editor. The
         // system remembers its prior answer and presents only the first request.
         do { _ = try await ScheduleNotifications.requestAuthorization(from: center) }
-        catch { message = "通知の許可を確認できません。端末の通知設定を確認してください。" }
+        catch { feedback = .init(title: "通知の許可を確認できません。端末の通知設定を確認してください。", tone: .attention) }
     }
 
     func expirePrivateNotices(removeDelivered: Bool) async -> Bool {
