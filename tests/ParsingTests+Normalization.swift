@@ -755,6 +755,8 @@ extension ParsingTests {
 extension ParsingTests {
     func testWorkbookClassSeparatorsAndReadableMonthDayAcrossSavedEdits() throws {
         let header = ["学 年", "学科・クラス", "月日", "曜日", "科目", "備考"]
+        let english = Locale(identifier: "en_US")
+        let british = Locale(identifier: "en_GB")
         try temporary { root in
             for (index, classes) in ["ES・IT", "ES•IT", "ＥＳ ･ ＩＴ", "ES·IT", "ES,IT・ES"].enumerated() {
                 let url = root.appendingPathComponent("fictional-\(index).xlsx")
@@ -774,11 +776,18 @@ extension ParsingTests {
                 let edit = ChangeRowEdit(values: [2: "2026年11月18日"], deriveWeekday: true)
                 XCTAssertEqual(view.table.values(at: 2, edit: edit, defaultYear: 2026)[3], "水")
                 let saved = try XCTUnwrap(view.table.savedEdits(sourceIdentity: "fixture", digest: "v1", defaultYear: 2026, edits: [2: edit]))
+                let englishSummary = view.table.summary(row: 2, edit: edit, year: 2026, displayLocale: english)
+                XCTAssertTrue(englishSummary.contains("月日 Nov 18, 2026"))
+                XCTAssertTrue(englishSummary.contains("架空科目・A"))
+                XCTAssertEqual(view.table.displayCell(row: 2, column: 2, edit: edit, year: 2026, displayLocale: british), "18 Nov 2026")
                 let restored = try JSONDecoder().decode(ChangeEdits.self, from: JSONEncoder().encode(saved))
                 XCTAssertEqual(restored.entries.count, 1)
                 XCTAssertEqual(restored.readableOriginals()[records[0].raw_text], records[0].originalForDisplay)
                 XCTAssertEqual(restored.entries[0].displayValue(column: 2, edited: false), "2026年11月17日")
                 XCTAssertEqual(restored.entries[0].displayValue(column: 2, edited: true), "2026年11月18日")
+                XCTAssertEqual(restored.entries[0].displayValue(column: 2, edited: true, displayLocale: english), "Nov 18, 2026")
+                XCTAssertEqual(restored.entries[0].displayValue(column: 2, edited: false, displayLocale: english), "2026年11月17日")
+                XCTAssertEqual(restored.entries[0].edit.values[2], "2026年11月18日")
                 XCTAssertEqual(view.table.original(at: 2).values[2], "46343")
             }
             let historyTable = ChangeEditTable(sheet: "架空", headers: header,

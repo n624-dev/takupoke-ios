@@ -142,7 +142,9 @@ struct ChangeWorkbookEditorView: View {
                                 if entry.edit.excluded { Text("除外") }
                                 if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                                 ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                    LabeledContent(entry.valueLabels?[column] ?? String(localized: "列\(column + 1)"), value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認")))
+                                    LabeledContent(entry.valueLabels?[column] ?? String(localized: "列\(column + 1)"),
+                                                   value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
+                                                                             displayLocale: JapaneseDateDisplay.locale))
                                 }
                                 Button("この履歴を削除", role: .destructive) { view.previous.remove(at: index) }
                             }
@@ -271,7 +273,8 @@ struct ChangeWorkbookEditorView: View {
             case .field(let value):
                 guard view.table.headers.indices.contains(group.column), let row = group.rows.first else { return String(localized: "列") }
                 let shown = view.table.displayCell(row: row, column: group.column, edit: edits[row] ?? ChangeRowEdit(),
-                                                   year: preview.defaultYear ?? 0, dateFallback: String(localized: "月日を確認"))
+                                                   year: preview.defaultYear ?? 0, dateFallback: String(localized: "月日を確認"),
+                                                   displayLocale: JapaneseDateDisplay.locale)
                 return String(localized: "\(view.table.headers[group.column])　\(value.isEmpty ? String(localized: "空欄") : shown)")
             }
         }
@@ -312,7 +315,8 @@ struct ChangeWorkbookEditorView: View {
                             if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                             ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
                                 let title = entry.valueLabels?[column] ?? String(localized: "列\(column + 1)")
-                                LabeledContent(title, value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認")))
+                                LabeledContent(title, value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
+                                                                              displayLocale: JapaneseDateDisplay.locale))
                             }
                             Button("以前の\(entry.row)行目の修正を使う") {
                                 guard let edit = view.table.priorEdit(entry, on: row, defaultYear: preview.defaultYear ?? 0) else { return }

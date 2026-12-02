@@ -164,7 +164,9 @@ struct ChangeAnalysisView: View {
                             LabeledContent("資料", value: edition.sourceName)
                             LabeledContent("解析日時") { Text(edition.parsedAt, format: JapaneseDateDisplay.timestamp) }
                             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                                DisclosureGroup(row.displayDate + "・" + row.displayPeriod) {
+                                let title = String(localized: "\(TimetableDisplayText.changeDate(row))・\(TimetableDisplayText.changePeriod(row))",
+                                                   comment: "Timetable change review title with the date and lesson period.")
+                                DisclosureGroup(title) {
                                     ChangeRecordFields(record: row, names: mappings.names(for: row))
                                 }
                             }

@@ -193,6 +193,23 @@
         }
       }
     },
+    "%@ 〜 %@": {
+      "comment": "Inclusive date range of the service monitoring history. The date strings are the first and last observed dates.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ – %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 〜 %@"
+          }
+        }
+      }
+    },
     "%@ 保存済みの一覧を表示しています。": {
       "comment": "Error followed by confirmation that saved links remain visible. Argument is the error message. Update error followed by confirmation that the previously saved data is still in use.",
       "extractionState": "manual",
@@ -1168,6 +1185,23 @@
         }
       }
     },
+    "%@・%@": {
+      "comment": "Timetable change review title with the date and lesson period.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@・%@"
+          }
+        }
+      }
+    },
     "%@・カスタム": {
       "comment": "Field label in countdown. Manually selected countdown progress start date.",
       "localizations": {
@@ -1552,7 +1586,7 @@
       }
     },
     "%@：%@": {
-      "comment": "Status label and formatted last-check timestamp. A status label followed by the time of the most recent check.",
+      "comment": "Two display values in order: a status and its timestamp, or an observed date and its service status for VoiceOver.",
       "extractionState": "manual",
       "localizations": {
         "en": {

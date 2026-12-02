@@ -1,5 +1,7 @@
 ## 2026-12-02 日本語・英語のローカライズ基盤（#247）
 
+- `readableDate|月日|XLSX|ServiceStatusView` でN102の型付きXLSX日付と、日本語の週日付順の先行障害を照合した。訂正の行要約・適用済み訂正と保存済み変更の見出しで、英語の年月日を各地域のFoundation書式で表示する。原本の表示、日付入力欄の既存書式、保存する元データを維持する。サービス履歴の期間・日別内訳・VoiceOverも英語の年月日へ切り替わり、日本語のISO日付と期間区切りは従来どおり。架空の期間と内訳を既存の日英XCTestに追加した。日英String Catalog 1,304項目、Linuxのローカライズ10件、変更Viewの構文とテスト台帳が成功。Appleの画面とVoiceOverの結果は未確認。
+
 - iOS 27.0／SDK 27.2の[通常errors-Bと手動単項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/attempts/1)で、唯一のコンパイル診断だった復旧画面のcaseを `.return` に修正した。`RecoveryDocumentKind` の通常・試験・試験返却の3種と、試験資料側で `.examReturn` を使う別の型を照合した。Linux Swift 6.1.2で実際の列挙型とタイトルの分岐を通常／手動の生成コードから抽出し、修正後は両方成功、`76ed3d37` の旧式では同じ `no member 'examReturn'` を再現した。通常UIマニフェスト60件とカタログ検査が成功。Appleでの再ビルドは未実行。
 - 通知受入fixtureは、生成アプリのシーンで製品と同じapp-refresh登録と非同期呼出しを保持する。架空の背景遷移は製品の同じ更新メソッドを呼ぶ。Linuxの手動生成器22件と架空背景更新の変更範囲検査が成功した。
 

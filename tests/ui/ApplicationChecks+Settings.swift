@@ -409,13 +409,22 @@ extension ApplicationChecks {
         let api = app.buttons["status-service-9028864"]
         _ = visible(api, navigation: ui("ステータス", "Status"), searchEarlierRows: true)
         api.tap()
-        screen(ui("たくポケAPI", "Takupoke API"))
+        let service = ui("たくポケAPI", "Takupoke API")
+        screen(service)
         _ = heading(ui("取得した監視結果", "Downloaded Monitoring Results"))
         _ = heading(ui("公開ページの稼働率", "Public Page Uptime"))
+        let range = ui("2032-04-01 〜 2032-04-02", "Apr 1, 2032 – Apr 2, 2032")
+        let historyRange = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", range)).firstMatch
+        XCTAssertTrue(visible(historyRange, navigation: service).exists, app.debugDescription)
         _ = heading(ui("日別の稼働履歴", "Daily Uptime History"))
         XCTAssertFalse(app.staticTexts[ui("停止中", "Outage")].exists)
         captureWarningEvidence("status-monitored-service-normal",
-                               anchor: visible(app.staticTexts[ui("日別の稼働履歴", "Daily Uptime History")], navigation: ui("たくポケAPI", "Takupoke API")))
+                               anchor: visible(app.staticTexts[ui("日別の稼働履歴", "Daily Uptime History")], navigation: service))
+        let breakdown = visible(app.buttons[ui("日別の内訳", "Daily Breakdown")].firstMatch, navigation: service)
+        breakdown.tap()
+        let recentDate = ui("2032-04-02", "Apr 2, 2032")
+        let daily = app.descendants(matching: .any)["status-monitor-day-detail-2032-04-02"].firstMatch
+        XCTAssertTrue(visible(daily, navigation: service).label.contains(recentDate), app.debugDescription)
         back(to: ui("ステータス", "Status"))
         _ = heading(ui("この端末", "This Device"))
         _ = visible(app.descendants(matching: .any)["status-background-refresh"], navigation: ui("ステータス", "Status"))

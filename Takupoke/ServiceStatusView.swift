@@ -42,7 +42,9 @@ struct ServiceStatusView: View {
                         LabeledContent("公開ページの稼働率") { Text(availability, format: .percent.precision(.fractionLength(3))) }
                     }
                     if let first = resource.history.first, let last = resource.history.last {
-                        LabeledContent("履歴の対象期間", value: "\(first.date.iso8601) 〜 \(last.date.iso8601)")
+                        let range = String(localized: "\(JapaneseDateDisplay.full(first.date)) 〜 \(JapaneseDateDisplay.full(last.date))",
+                                           comment: "Inclusive date range of the service monitoring history.")
+                        LabeledContent("履歴の対象期間", value: range)
                     }
                 }
                 if !resource.history.isEmpty {
@@ -52,7 +54,7 @@ struct ServiceStatusView: View {
                                 RoundedRectangle(cornerRadius: 3)
                                     .fill(day.state.presentation.color)
                                     .frame(height: 20)
-                                    .accessibilityLabel("\(day.date.iso8601)：\(day.state.presentation.title)")
+                                    .accessibilityLabel(Text("\(JapaneseDateDisplay.full(day.date))：\(day.state.presentation.title)"))
                             }
                         }
                         .accessibilityElement(children: .contain)
@@ -61,7 +63,7 @@ struct ServiceStatusView: View {
                         DisclosureGroup("日別の内訳") {
                             ForEach(resource.history.reversed()) { day in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(day.date.iso8601).font(.subheadline)
+                                    Text(JapaneseDateDisplay.full(day.date)).font(.subheadline)
                                     StatusLabel(value: day.state.presentation).font(.caption)
                                     if let seconds = day.downtime, seconds > 0 {
                                         Text("停止時間：\(seconds.formatted(.number.precision(.fractionLength(0))))秒")
@@ -73,6 +75,7 @@ struct ServiceStatusView: View {
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("status-monitor-day-detail-\(day.id)")
                             }
                         }
                     }

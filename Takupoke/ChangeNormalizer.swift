@@ -641,16 +641,16 @@ struct ChangeWorkbookVerification {
 
 extension ChangeEditTable {
     func displayCell(row: Int, column: Int, edit: ChangeRowEdit = ChangeRowEdit(), year: Int,
-                     dateFallback: String = "月日を確認") -> String {
+                     dateFallback: String = "月日を確認", displayLocale: Locale? = nil) -> String {
         let rowValues = values(at: row, edit: edit, defaultYear: year)
         guard rowValues.indices.contains(column) else { return "" }
         guard ChangeNormalizer.text(headers[column]) == "月日" else { return rowValues[column] }
-        return displayDate(rowValues, row: row, edit: edit, year: year) ?? dateFallback
+        return displayDate(rowValues, row: row, edit: edit, year: year, displayLocale: displayLocale) ?? dateFallback
     }
 
-    func displayDate(_ values: [String], row: Int, edit: ChangeRowEdit, year: Int) -> String? {
+    func displayDate(_ values: [String], row: Int, edit: ChangeRowEdit, year: Int, displayLocale: Locale? = nil) -> String? {
         guard let date = normalizedDate(values, row: row, edit: edit, defaultYear: year) else { return nil }
-        return ChangeNormalizer.readableDate(date, defaultYear: year)
+        return ChangeNormalizer.readableDate(date, defaultYear: year, displayLocale: displayLocale)
     }
 
     func timestamp(row: Int, column: Int, edit: ChangeRowEdit) -> ChangeTimestamp? {
@@ -674,7 +674,7 @@ extension ChangeEditTable {
         return String.localizedStringWithFormat(NSLocalizedString("原本の曜日 %@ → 補完後 %@", comment: "Comparison of the weekday text from the workbook with the app’s calculated weekday."), printed.isEmpty ? blank : printed, calculatedDay)
     }
 
-    func summary(row: Int, edit: ChangeRowEdit, year: Int) -> String {
+    func summary(row: Int, edit: ChangeRowEdit, year: Int, displayLocale: Locale = JapaneseDateDisplay.locale) -> String {
         let values = values(at: row, edit: edit, defaultYear: year)
         return headers.indices.compactMap { column -> String? in
             let value = values[column]
@@ -684,7 +684,8 @@ extension ChangeEditTable {
             let displayed: String
             if ChangeNormalizer.text(field) == "月日" {
                 displayed = displayCell(row: row, column: column, edit: edit, year: year,
-                                        dateFallback: NSLocalizedString("月日を確認", comment: "Prompt shown when a date in the XLSX workbook cannot be read."))
+                                        dateFallback: NSLocalizedString("月日を確認", comment: "Prompt shown when a date in the XLSX workbook cannot be read."),
+                                        displayLocale: displayLocale)
             } else if value.isEmpty {
                 guard ["学年", "学科・クラス"].contains(field) else { return nil }
                 displayed = NSLocalizedString("空欄", comment: "An empty field in an XLSX workbook.")
