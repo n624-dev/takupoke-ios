@@ -169,8 +169,8 @@ extension ApplicationChecks {
         return usable(frame) ? frame : .null
     }
     private func observeVisibleTarget(matching: (any XCUIElementSnapshot) -> Bool,
-                                      navigation: String?, requiresKeyboard: Bool)
-        -> (app: CGRect, viewport: CGRect, target: CGRect)? {
+                                      navigation: String?, requiresKeyboard: Bool, includingFooter: Bool = true)
+        -> (app: CGRect, viewport: CGRect, target: (any XCUIElementSnapshot)?)? {
         guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root) else { return nil }
         let bars = nodes.filter { node in
             node.elementType == .navigationBar && (navigation.map { node.identifier == $0 || node.label == $0 } ?? true)
@@ -184,10 +184,10 @@ extension ApplicationChecks {
         let viewport = ObservedScreenGeometry.bodyViewport(
             app: root.frame, navigation: bar.frame, tab: nodes.first { $0.elementType == .tabBar }?.frame,
             keyboards: nodes.filter { $0.elementType == .keyboard }.map(\.frame),
-            footers: nodes.filter { $0.elementType == .button && $0.label == "次へ" }.map(\.frame),
+            footers: includingFooter ? nodes.filter { $0.elementType == .button && $0.label == "次へ" }.map(\.frame) : [],
             requiresKeyboard: requiresKeyboard
         )
-        return (root.frame, viewport, targets.first?.frame ?? .null)
+        return (root.frame, viewport, targets.first)
     }
     func visible(_ e: XCUIElement, navigation: String? = nil, searchEarlierRows: Bool = false,
                  scrollLabels: XCUIElementQuery? = nil, allowPartiallyVisibleScrollLabels: Bool = false,
@@ -202,7 +202,7 @@ extension ApplicationChecks {
                                                           requiresKeyboard: requiresKeyboard) else {
                     return (nil, .null, .null)
                 }
-                return (observed.app, observed.viewport, observed.target)
+                return (observed.app, observed.viewport, observed.target?.frame ?? .null)
             }
             return (nil, bodyViewport(navigation: navigation, requiresKeyboard: requiresKeyboard), nil)
         }
@@ -311,26 +311,47 @@ extension ApplicationChecks {
         // Revalidate every safety condition inside the original native deadline.
         var captured: (control: XCUIElement, outer: CGRect, frame: CGRect, state: String, rowState: String)?
         var ambiguous = false
+        let deadline = ProcessInfo.processInfo.systemUptime + 45
+        func withinSwitchDeadline() -> Bool {
+            matchingSnapshot == nil || ProcessInfo.processInfo.systemUptime <= deadline
+        }
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let page = self.app.frame
-            let outer = row.frame
-            guard self.usable(page), self.usable(outer), page.contains(outer),
-                  self.contentViewport(navigation: navigation).contains(outer),
-                  row.isEnabled, row.isHittable,
-                  let rowState = row.value as? String, ["0", "1"].contains(rowState) else { return false }
+            let outer: CGRect, rowState: String
+            if let matchingSnapshot {
+                guard withinSwitchDeadline(),
+                      let screen = self.observeVisibleTarget(matching: matchingSnapshot, navigation: navigation,
+                                                             requiresKeyboard: false, includingFooter: false),
+                      let target = screen.target,
+                      self.usable(screen.app), self.usable(target.frame), screen.app.contains(target.frame),
+                      screen.viewport.contains(target.frame), target.isEnabled,
+                      let value = target.value as? String, ["0", "1"].contains(value),
+                      withinSwitchDeadline(), row.isHittable else { return false }
+                outer = target.frame
+                rowState = value
+            } else {
+                let page = self.app.frame
+                outer = row.frame
+                guard self.usable(page), self.usable(outer), page.contains(outer),
+                      self.contentViewport(navigation: navigation).contains(outer),
+                      row.isEnabled, row.isHittable,
+                      let value = row.value as? String, ["0", "1"].contains(value) else { return false }
+                rowState = value
+            }
+            guard withinSwitchDeadline() else { return false }
             let current = row.descendants(matching: .switch).allElementsBoundByAccessibilityElement
             if current.count > 1 { ambiguous = true; return true }
             // Read this exact child's geometry, state and availability in one AX
             // snapshot. Keep hittability live on the same element used for input.
-            guard let control = current.first, let observed = try? control.snapshot(),
+            guard withinSwitchDeadline(), let control = current.first, let observed = try? control.snapshot(),
                   observed.elementType == .switch else { return false }
             let frame = observed.frame
-            guard self.usable(frame), outer.contains(frame), observed.isEnabled,
+            guard withinSwitchDeadline(), self.usable(frame), outer.contains(frame), observed.isEnabled,
                   let state = observed.value as? String, ["0", "1"].contains(state),
                   rowState == state, control.isHittable else { return false }
+            guard withinSwitchDeadline() else { return false }
             captured = (control, outer, frame, state, rowState)
             return true
-        }, object: app)
+        }, object: matchingSnapshot == nil ? app : nil)
         let outcome = XCTWaiter.wait(for: [ready], timeout: 45)
         guard outcome == .completed, !ambiguous, let proof = captured else {
             XCTFail("The row must expose one operable, fully visible native switch with matching state within 45 seconds")
