@@ -25,6 +25,17 @@ ARTIFACTS = {
     "permission-ios27": (27, "iPhone 16"),
 }
 
+BACKGROUND_NOTIFICATION_ARTIFACTS = {
+    f"localization-{version}-notification-background-{language}": (version, "iPhone 16", language)
+    for version in (26, 27) for language in ("ja", "en")
+}
+SWITCH_LANGUAGE_PROBES = ("localization-settings", "localization-notification-language-change")
+SWITCH_LANGUAGE_ARTIFACTS = {probe.replace("localization-", "localization-27-"): (27, "iPhone 16", "ja")
+                             for probe in SWITCH_LANGUAGE_PROBES}
+DEDICATED_NATIVE_PROBES = {
+    **dict.fromkeys(BACKGROUND_NOTIFICATION_ARTIFACTS, "localization-notification-background"),
+    **dict(zip(SWITCH_LANGUAGE_ARTIFACTS, SWITCH_LANGUAGE_PROBES)),
+}
 LOCALIZED_ARTIFACTS = {
     **{f"localization-{version}-screens-{language}": (version, "iPhone 16", language)
        for version in (26, 27) for language in ("ja", "en")},
@@ -37,6 +48,8 @@ LOCALIZED_ARTIFACTS = {
     "localization-27-pseudolanguage": (27, "iPhone SE (3rd generation)", "pseudo"),
     "localization-26-small-timetable": (26, "iPhone SE (3rd generation)", "en"),
     "localization-27-ipad-warning": (27, "iPad (A16)", "en"),
+    **BACKGROUND_NOTIFICATION_ARTIFACTS,
+    **SWITCH_LANGUAGE_ARTIFACTS,
 }
 
 
@@ -60,7 +73,7 @@ def validate_run(run, commit, run_id, attempt):
         raise ValueError("Review must reference a successful, completed publication-workflow attempt for this main commit")
 
 
-def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iPhone 16", profile="ja"):
+def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iPhone 16", profile="ja", expected_tests=None):
     registered = checkpoints()
     expected_language = language_settings(profile)
     images = []
@@ -92,6 +105,8 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                     or manifest.get("sdk") != "27.2" or manifest.get("appearance") not in ("light", "dark")
                     or manifest.get("systemTextSize") not in TEXT_SIZES):
                 raise ValueError("An evidence manifest is incomplete or belongs to another commit, attempt or environment")
+            if expected_tests is not None and manifest.get("tests") != sorted(expected_tests):
+                raise ValueError("A dedicated screenshot manifest belongs to another native probe")
             accounted.add(name)
             digest.update(name.encode("utf-8") + b"\0" + hashlib.sha256(raw).digest())
             seen = set()
@@ -102,7 +117,9 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                 test, catalog_record = registered[identifier]
                 if capture.get("test") != test or test not in manifest["tests"]:
                     raise ValueError("Screenshot not bound to its selected XCTest")
-                if (not bounded_label(capture.get("label")) or not valid_native_locale(profile, capture.get("nativeLocale"))
+                switched_language = catalog_record.get("nativeAppLanguage")
+                if (not bounded_label(capture.get("label"))
+                        or not valid_native_locale(profile, capture.get("nativeLocale"), switched_language)
                         or any(capture.get(key) != value for key, value in expected_language.items())):
                     raise ValueError("Screenshot lacks its observed label or belongs to another language environment")
                 if any(capture.get(key) != value for key, value in catalog_record.items()):
@@ -124,6 +141,10 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                 images.append((identifier, major, manifest["appearance"], manifest["systemTextSize"], expected_device, profile))
         if accounted != paths:
             raise ValueError("Screenshot artifact contains unexpected files or has no manifest")
+    if expected_tests is not None:
+        required = {identifier for identifier, (test, _) in registered.items() if test in expected_tests}
+        if {item[0] for item in images} != required:
+            raise ValueError("A dedicated screenshot artifact lacks a registered native checkpoint")
     return digest.hexdigest(), images
 
 
@@ -138,6 +159,8 @@ def check_coverage(images):
         for group, version, environment, size, device, language in (
             ("localization-fallback", 27, "light", "large", "iPhone 16", "fr"),
             ("localization-pseudolanguage", 27, "light", "accessibility-large", "iPhone SE (3rd generation)", "pseudo"),
+            ("localization-settings", 27, "light", "large", "iPhone 16", "ja"),
+            ("localization-notification-language-change", 27, "light", "large", "iPhone 16", "ja"),
         )
         for test in LOCALIZATION_PROBES[group]
     }
@@ -178,6 +201,8 @@ def review_digest(commit, run_id, attempt, read=gh):
     by_name = {}
     expected = {evidence_name(group, attempt): (*context, "ja") for group, context in ARTIFACTS.items()}
     expected.update({evidence_name(group, attempt): context for group, context in LOCALIZED_ARTIFACTS.items()})
+    dedicated_tests = {evidence_name(group, attempt): LOCALIZATION_PROBES[probe]
+                       for group, probe in DEDICATED_NATIVE_PROBES.items()}
     for page in pages:
         for item in page["artifacts"]:
             name = item["name"]
@@ -200,7 +225,8 @@ def review_digest(commit, run_id, attempt, read=gh):
                                stdout=output, timeout=60)
             major, device, profile = expected[name]
             digest, observed = inspect_archive(path, commit=commit, run_id=run_id, attempt=attempt,
-                                               major=major, expected_device=device, profile=profile)
+                                               major=major, expected_device=device, profile=profile,
+                                               expected_tests=dedicated_tests.get(name))
             evidence[name] = digest
             images.extend(observed)
             path.unlink()

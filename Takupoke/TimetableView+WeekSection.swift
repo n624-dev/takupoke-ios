@@ -85,10 +85,12 @@ extension TimetableView {
                 message: notice.message(for: MaterialKind.changes.title), warning: notice.showsWarning, action: .changes))
         }
         if !pending.isEmpty {
-            let scope = pending.map { day, targets in
+            let scopes: [String] = pending.map { day, targets -> String in
                 let classes = selectedClasses.filter { name in targets.contains { $0.scope.includes(name) } }
-                return String(localized: "\(JapaneseDateDisplay.monthDay(day))（\(TimetableDisplayText.classNames(classes))）", comment: "Warning scope with affected dates, followed by unchanged class names.")
-            }.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")
+                let format = NSLocalizedString("%@（%@）", comment: "Warning scope with affected dates, followed by unchanged class names.")
+                return String.localizedStringWithFormat(format, JapaneseDateDisplay.monthDay(day), TimetableDisplayText.classNames(classes))
+            }
+            let scope: String = scopes.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")
             notices.append(.init(id: "week-change-pending-targets", summary: String(localized: "時間割変更の対象は確認待ち", comment: "Weekly warning summary for changes with unconfirmed targets."),
                 message: ChangePendingWarning.message(for: pending.flatMap { $0.1 }), scope: scope, action: .changes))
         }

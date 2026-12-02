@@ -167,6 +167,20 @@ class LocalizationChecks(unittest.TestCase):
                              if test in required)
             self.assertEqual(counts, Counter(required))
 
+    def test_notification_and_language_switch_own_required_gui_artifacts(self):
+        matrix = {job["name"]: job for job in native_jobs.matrix()}
+        probes = review.DEDICATED_NATIVE_PROBES
+        self.assertEqual(len(probes), 6)
+        self.assertEqual({(matrix[key]["ios"], matrix[key]["language"]) for key in review.BACKGROUND_NOTIFICATION_ARTIFACTS},
+                         {(26, "ja"), (26, "en"), (27, "ja"), (27, "en")})
+        for artifact, probe in probes.items():
+            job = matrix[artifact]
+            self.assertEqual((job["probe"], job["frontend"], job["device"], job["case"]), (probe, "gui", "iPhone 16", ""))
+            checks = [record for test, record in checkpoints().values() if test in probe_groups()[probe]]
+            self.assertEqual(len(checks), 2)
+            if probe in review.SWITCH_LANGUAGE_PROBES:
+                self.assertEqual({entry["nativeAppLanguage"] for entry in checks}, {"ja", "en"})
+
 
 if __name__ == "__main__":
     unittest.main()

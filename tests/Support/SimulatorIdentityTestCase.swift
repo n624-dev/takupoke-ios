@@ -42,18 +42,14 @@ func simulatorExecutionIdentity(caseName: String) throws -> String {
 
 class SimulatorIdentityTestCase: XCTestCase {
     #if canImport(UIKit)
-    private var warningObservations: [(id: String, label: String, sha256: String)] = []
+    private var warningObservations: [(id: String, label: String, sha256: String, nativeLocale: String)] = []
     private var observedFixtureLocale: String?
 
     override func tearDownWithError() throws {
         try super.tearDownWithError()
         guard !warningObservations.isEmpty else { return }
-        guard let observedFixtureLocale else {
-            XCTFail("Screenshot checks require an observed native app language and locale")
-            return
-        }
         for observation in warningObservations {
-            let record = ["label": observation.label, "sha256": observation.sha256, "nativeLocale": observedFixtureLocale]
+            let record = ["label": observation.label, "sha256": observation.sha256, "nativeLocale": observation.nativeLocale]
             let description = try JSONSerialization.data(withJSONObject: record, options: .sortedKeys)
             let metadata = XCTAttachment(data: description, uniformTypeIdentifier: "public.json")
             metadata.name = "takupoke-label--" + observation.id
@@ -166,7 +162,29 @@ extension SimulatorIdentityTestCase {
         observedFixtureLocale = receipt
     }
 
+    func confirmSwitchedNativeLocale(in app: XCUIApplication, language: String) {
+        let ready = app.staticTexts["fixture-ready"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 45), app.debugDescription)
+        guard let receipt = ready.value as? String else {
+            return XCTFail("The app did not report its language after iOS Settings changed it")
+        }
+        let values = receipt.components(separatedBy: "|")
+        guard values.count == 4 else { return XCTFail("Invalid native locale observation after changing language") }
+        let locale = values[1].components(separatedBy: "@")[0].replacingOccurrences(of: "-", with: "_")
+        let allowedLocales = language == "ja" ? ["ja_US", "en_US"] : ["en_US"]
+        let allowedPreferences = language == "ja" ? ["ja", "en"] : ["en"]
+        XCTAssertEqual(values[0], language)
+        XCTAssertTrue(allowedLocales.contains(locale), "Unexpected active locale: \(values[1])")
+        XCTAssertEqual(values[2], "US")
+        XCTAssertTrue(allowedPreferences.contains(values[3]), "Unexpected preferred language: \(values[3])")
+        observedFixtureLocale = receipt
+    }
+
     func saveWarningEvidence(_ id: String, screenshot: XCUIScreenshot, label: String, textSize: String? = nil) {
+        guard let observedFixtureLocale else {
+            XCTFail("Screenshot checks require an observed native app language and locale")
+            return
+        }
         let image = screenshot.pngRepresentation
         guard (45...8 * 1024 * 1024).contains(image.count) else {
             XCTFail("The required warning screenshot has an invalid size: " + id)
@@ -177,7 +195,7 @@ extension SimulatorIdentityTestCase {
             return
         }
         let digest = SHA256.hash(data: image).map { String(format: "%02x", $0) }.joined()
-        warningObservations.append((id: id, label: label, sha256: digest))
+        warningObservations.append((id: id, label: label, sha256: digest, nativeLocale: observedFixtureLocale))
         let attachment = XCTAttachment(data: image, uniformTypeIdentifier: "public.png")
         attachment.name = "takupoke-warning--" + id + (textSize.map { "--" + $0 } ?? "")
         attachment.lifetime = .keepAlways

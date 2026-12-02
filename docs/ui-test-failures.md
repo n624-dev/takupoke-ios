@@ -1,3 +1,9 @@
+## #247と同じ週警告のスコープでSwiftがSQLを推論した（2026-12-02）
+
+- #243の[実行46881348958・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958/attempts/1)、iOS 27.0／SDK 27.2。13:29 UTC、通常UI生成アプリの `TimetableView+WeekSection.swift:93` で確認待ちの対象を結合した値が `SQL` と推論され、`String` を期待する通知行に渡せずビルドが停止した。実操作と撮影には未到達。
+- `scope|pending.map|SQL` で失敗した生成ソースと #247 の対応箇所を照合した。変換結果をSwiftの `String` として固定する。日付・クラス名・翻訳キーを維持し、GRDBが見えるコンパイル条件で確認する。
+- LinuxのGRDB型検査の初回呼出しはSQLiteのCヘッダーのパスを渡さず、`sqlite3.h` を見つけられなかった。リポジトリのSwift環境にあるヘッダーで型検査は成功したが、続く実行用リンクはSQLiteライブラリのパスが不足した。ヘッダーとライブラリの両方を同じ環境から指定して再検査する。
+
 ## #247のロケール領収に対応するテスト登録が古い（2026-12-02）
 
 - `49374c97`、Linux／Python 3.12、`tools/test_catalog.py check --base decebcc9`。ロケール証拠の17件は成功したが、追加ケースの宣言が生成済みの `docs/test-catalog/ui-warning-evidence.md` に含まれず一覧検査が停止した。実Simulatorへの接続前の検査。

@@ -30,7 +30,7 @@ def language_settings(profile):
     return dict(zip(LANGUAGE_FIELDS, LANGUAGE_PROFILES[profile]))
 
 
-def valid_native_locale(profile, receipt):
+def valid_native_locale(profile, receipt, switched_language=None):
     if not isinstance(receipt, str) or len(receipt) > 128:
         return False
     parts = receipt.split("|")
@@ -41,6 +41,14 @@ def valid_native_locale(profile, receipt):
     if not re.fullmatch(r"[A-Za-z0-9_-]+(?:@[A-Za-z0-9_=;-]+)?", observed):
         return False
     base_locale = observed.split("@", 1)[0].replace("-", "_")
+    if switched_language is not None:
+        # These cases leave the system in US English and change only the
+        # native per-app setting. Foundation may keep the device language
+        # in its locale identifier and preferred-language list.
+        locales = {"en_US", "ja_US"} if switched_language == "ja" else {"en_US"}
+        preferences = {"en", switched_language}
+        return (profile == "ja" and switched_language in {"ja", "en"} and app_language == switched_language
+                and base_locale in locales and region == "US" and preferred_language in preferences)
     allowed_locales = {"fr_FR", "ja_FR"} if profile == "fr" else {expected["locale"]}
     return (app_language == expected["appLanguage"] and base_locale in allowed_locales
             and region == expected["locale"].rsplit("_", 1)[1]
@@ -83,6 +91,8 @@ def checkpoints(catalog_path=CATALOG):
             identifier = entry["id"]
             if not re.fullmatch(CHECKPOINT_ID, identifier) or identifier in by_id:
                 raise ValueError("Invalid or duplicate evidence checkpoint: " + identifier)
+            if "nativeAppLanguage" in entry and entry["nativeAppLanguage"] not in {"en", "ja"}:
+                raise ValueError("Invalid switched app language for evidence checkpoint: " + identifier)
             by_id[identifier] = test, entry
     return by_id
 
@@ -172,11 +182,13 @@ def export_checkpoints(export_dir, output, selected, registered, text_size, prof
             contents = image_bytes(export_dir / exported)
             dimensions = png_dimensions(contents, element_crop=registered[identifier][1].get("captureKind") == "element-crop")
             description = labels.pop(identifier, None)
+            record_spec = registered[identifier][1]
             if (not isinstance(description, dict) or set(description) != {"label", "sha256", "nativeLocale"}
-                    or not bounded_label(description["label"]) or not valid_native_locale(profile, description["nativeLocale"])
+                    or not bounded_label(description["label"])
+                    or not valid_native_locale(profile, description["nativeLocale"], record_spec.get("nativeAppLanguage"))
                     or description["sha256"] != hashlib.sha256(contents).hexdigest()):
                 raise ValueError("Missing or invalid observed label for screenshot: " + identifier)
-            record = {**registered[identifier][1], **settings,
+            record = {**record_spec, **settings,
                       "textSize": override or text_size, "label": description["label"],
                       "nativeLocale": description["nativeLocale"]}
             screenshots.append(write_image(output, case_name, record, contents, dimensions=dimensions))

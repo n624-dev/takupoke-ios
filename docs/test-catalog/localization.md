@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`8f96092dfd62cc6d347fda939c401a063921b428d5b592de616577f8b023a0c6`
+`f88ff0bba1d0f635e5f2b88ed87ba566379b510e93bd4e89e581b1a58163bb75`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -32,6 +32,7 @@ bash tools/test-manual-ui.sh
 - `test_compiled_resources_require_native_fallback_identity_and_both_languages`
 - `test_empty_settings_and_live_loading_have_bilingual_release_checkpoints`
 - `test_native_matrix_selects_each_registered_evidence_owner_in_english`
+- `test_notification_and_language_switch_own_required_gui_artifacts`
 
 ## [tests/test_ui_warning_evidence.py](../../tests/test_ui_warning_evidence.py)
 
@@ -44,6 +45,7 @@ bash tools/test-manual-ui.sh
 - `test_bad_png_never_becomes_evidence`
 - `test_middle_corruption_is_rejected_even_with_an_intact_header_and_end`
 - `test_real_sized_notice_crop_passes_collection_and_archive_review`
+- `test_switched_notifications_bind_each_native_locale_png_and_exact_probe`
 - `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`

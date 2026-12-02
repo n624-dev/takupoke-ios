@@ -20,8 +20,8 @@ extension ApplicationChecks {
             assertNoticeObservation("fixture-localized-notice-state", equals: "armed=\(ordinal)")
             XCUIDevice.shared.press(.home)
             let system = showNativeNotificationCenter(homeAlreadySent: true)
-            observeNativeNotification(title: title, body: body, in: system, timeout: 40)
-            attachNativeNotification("localized-background-notification-\(ordinal)")
+            let delivered = observeNativeNotification(title: title, body: body, in: system, timeout: 40)
+            saveWarningEvidence("localized-background-notification-\(ordinal)", screenshot: delivered.image, label: delivered.label)
             app.activate()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
             assertNoticeObservation("fixture-localized-background-proof",
@@ -40,7 +40,7 @@ extension ApplicationChecks {
         selectSystemAppLanguage("English")
         app.launchArguments = ["--schedule-localized-countdown", "--observe-localized-countdown"]
         launchReady(waitForReadyMarker: false)
-        assertObservedAppLanguage("en")
+        confirmSwitchedNativeLocale(in: app, language: "en")
         let title = "架空の原文行事「夜間観測」"
         let observation = "fixture-localized-countdown-proof"
         let read = app.buttons["fixture-localized-countdown-read"]
@@ -48,6 +48,8 @@ extension ApplicationChecks {
         read.tap()
         assertNoticeObservation(observation, equals: "pending=1;delivered=0;id=true;planned=true;metadata=true;on-time=false")
         assertNoticeObservation("fixture-localized-notice-title", equals: title)
+        let pending = app.staticTexts[observation]
+        captureWarningEvidence("localized-countdown-pending-english", anchor: pending, viewport: app.frame)
         let fireText = app.staticTexts["fixture-localized-countdown-fire"].label
         guard let fireEpoch = TimeInterval(fireText) else {
             XCTFail("The fictional fire date was never recorded")
@@ -63,33 +65,26 @@ extension ApplicationChecks {
         XCTAssertEqual(app.state, .notRunning, "Leave the app stopped as iOS resolves the alert at delivery")
         let system = showNativeNotificationCenter()
         let body = "カウントダウンを確認してください。"
-        observeNativeNotification(title: title, body: body, in: system,
+        let delivered = observeNativeNotification(title: title, body: body, in: system,
             timeout: max(1, fire.timeIntervalSinceNow + 60))
         XCTAssertEqual(app.state, .notRunning)
         XCTAssertFalse(system.staticTexts["Check the countdown."].exists)
-        attachNativeNotification("countdown-delivered-after-iOS-app-language-change-en-to-ja")
 
         app.launchArguments = ["--observe-localized-countdown"]
         launchReady(waitForReadyMarker: false)
-        assertObservedAppLanguage("ja")
+        confirmSwitchedNativeLocale(in: app, language: "ja")
         waitForHittable(read, timeout: 15)
         read.tap()
         assertNoticeObservation(observation, equals: "pending=0;delivered=1;id=true;planned=false;metadata=true;on-time=true")
         assertNoticeObservation("fixture-localized-notice-title", equals: title)
         assertNoticeObservation("fixture-localized-notice-body", equals: body)
+        saveWarningEvidence("localized-countdown-delivered-japanese", screenshot: delivered.image, label: delivered.label)
     }
 
     private func assertNoticeObservation(_ id: String, equals value: String) {
         let element = app.staticTexts[id]
         let observed = expectation(for: NSPredicate(format: "exists == true AND label == %@", value), evaluatedWith: element)
         XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: 30), .completed, "Unexpected observation for \(id): \(element.label)")
-    }
-
-    private func assertObservedAppLanguage(_ language: String) {
-        let ready = app.staticTexts["fixture-ready"]
-        XCTAssertTrue(ready.waitForExistence(timeout: 45))
-        let receipt = ready.value as? String
-        XCTAssertTrue(receipt?.hasPrefix(language + "|") == true, "Observed locale: \(receipt ?? "missing")")
     }
 
     private var noticeSwitchDragDuration: TimeInterval? {
@@ -114,7 +109,8 @@ extension ApplicationChecks {
         return system
     }
 
-    private func observeNativeNotification(title: String, body: String, in system: XCUIApplication, timeout: TimeInterval) {
+    private func observeNativeNotification(title: String, body: String, in system: XCUIApplication,
+                                           timeout: TimeInterval) -> (image: XCUIScreenshot, label: String) {
         let bodyMatches = system.staticTexts.matching(NSPredicate(format: "label == %@", body))
         let titleMatches = system.staticTexts.matching(NSPredicate(format: "label == %@", title))
         let visible = expectation(for: NSPredicate { _, _ in
@@ -124,12 +120,6 @@ extension ApplicationChecks {
         }, evaluatedWith: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: timeout), .completed,
             "The expected native notification was not uniquely visible: " + system.debugDescription)
-    }
-
-    private func attachNativeNotification(_ name: String) {
-        let observed = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        observed.name = name
-        observed.lifetime = .keepAlways
-        add(observed)
+        return (XCUIScreen.main.screenshot(), [titleMatches.firstMatch.label, bodyMatches.firstMatch.label].joined(separator: "\n"))
     }
 }

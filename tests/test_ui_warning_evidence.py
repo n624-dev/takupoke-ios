@@ -173,6 +173,36 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid dimensions"):
             review.inspect_archive(result, commit=COMMIT, run_id=123, attempt=2, major=26)
 
+    def test_switched_notifications_bind_each_native_locale_png_and_exact_probe(self):
+        registered = evidence.checkpoints()
+        checkpoints = {"localized-countdown-pending-english": "en|en_US|US|en",
+                       "localized-countdown-delivered-japanese": "ja|en_US|US|en"}
+        test, _ = registered[next(iter(checkpoints))]
+        captures = []
+        for checkpoint, receipt in checkpoints.items():
+            attachment = self.attachment | {"suggestedHumanReadableName": f"takupoke-warning--{checkpoint}.png"}
+            for invalid in ("ja|ja_JP|JP|ja", ("ja" if receipt.startswith("en") else "en") + receipt[2:]):
+                self.export_fixture([attachment], test=test, receipt_override={"nativeLocale": invalid})
+                with self.assertRaisesRegex(ValueError, "invalid observed label"):
+                    evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+            self.export_fixture([attachment], test=test, receipt_override={"nativeLocale": receipt})
+            [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+            self.assertEqual(capture["nativeLocale"], receipt)
+            self.assertEqual(capture["nativeAppLanguage"], receipt[:2])
+            captures.append(capture)
+        requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=27, expected_tests=(test,))
+        path = self.make_archive(capture=captures[0], iOS="27.0", tests=[test], phase="ios-27-remaining")
+        with self.assertRaisesRegex(ValueError, "lacks a registered native checkpoint"):
+            review.inspect_archive(path, **requirements)
+        path = self.make_archive(capture=captures[0], iOS="27.0", tests=[test], phase="ios-27-remaining", screenshots=captures)
+        with zipfile.ZipFile(path, "a") as archive:
+            archive.writestr("ios-27-remaining/" + captures[1]["file"], PNG)
+        digest, observations = review.inspect_archive(path, **requirements)
+        self.assertEqual(len(digest), 64)
+        self.assertEqual({observation[0] for observation in observations}, checkpoints.keys())
+        with self.assertRaisesRegex(ValueError, "another native probe"):
+            review.inspect_archive(path, **(requirements | {"expected_tests": (TEST,)}))
+
     def test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit(self):
         registered = evidence.checkpoints()
         valid_tests = set(ui_test_manifest.selected_tests("all")) | set(ui_test_manifest.MANUAL_CASES) \
@@ -225,8 +255,8 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                     "missing": [], "exportFailed": False, "screenshots": [capture]} | changes
         path = self.root / "archive.zip"
         with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr("ios-26-remaining/manifest.json", json.dumps(manifest))
-            archive.writestr("ios-26-remaining/" + capture["file"], png)
+            archive.writestr(manifest["phase"] + "/manifest.json", json.dumps(manifest))
+            archive.writestr(manifest["phase"] + "/" + capture["file"], png)
         return path
 
     def test_review_checks_exact_commit_attempt_and_file_bytes(self):

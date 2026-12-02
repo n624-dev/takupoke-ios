@@ -2,7 +2,7 @@
 import argparse
 import json
 
-from review_ui_warning_evidence import LOCALIZED_ARTIFACTS
+from review_ui_warning_evidence import DEDICATED_NATIVE_PROBES, LOCALIZED_ARTIFACTS
 
 
 def matrix():
@@ -28,12 +28,13 @@ def matrix():
             probe, appearance = "warning-timetable-boundary", "dark"
         elif route == "ipad-warning":
             probe = "warning-ipad-compatibility"
+        elif artifact in DEDICATED_NATIVE_PROBES:
+            probe = DEDICATED_NATIVE_PROBES[artifact]
         else:
             probe = f"localization-{route}"
         jobs.append(dict(name=artifact, ios=ios, device=device, language=language, probe=probe, case=case,
-                         frontend="gui" if ios == 26 else "headless", appearance=appearance, textSize=size))
-    jobs.append(dict(name="localization-27-settings", ios=27, device="iPhone 16", language="ja",
-                     probe="localization-settings", case="", frontend="gui", appearance="light", textSize="large"))
+                         frontend="gui" if ios == 26 or artifact in DEDICATED_NATIVE_PROBES else "headless",
+                         appearance=appearance, textSize=size))
     return jobs
 
 

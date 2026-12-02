@@ -1896,6 +1896,52 @@
         "state": "department-options",
         "position": "current"
       }
+    ],
+    "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges": [
+      {
+        "id": "localized-background-notification-1",
+        "screen": "Notification Center",
+        "state": "singular-timetable-update",
+        "position": "system"
+      },
+      {
+        "id": "localized-background-notification-2",
+        "screen": "Notification Center",
+        "state": "plural-timetable-update",
+        "position": "system"
+      }
+    ],
+    "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce": [
+      {
+        "id": "localized-countdown-pending-english",
+        "screen": "Countdown",
+        "state": "pending-before-app-language-change",
+        "position": "current",
+        "nativeAppLanguage": "en"
+      },
+      {
+        "id": "localized-countdown-delivered-japanese",
+        "screen": "Notification Center",
+        "state": "delivered-after-app-language-change",
+        "position": "system",
+        "nativeAppLanguage": "ja"
+      }
+    ],
+    "testNativeSettingsLanguageChangeKeepsSavedClass": [
+      {
+        "id": "localized-settings-switched-english",
+        "screen": "Settings",
+        "state": "english-before-class-change",
+        "position": "current",
+        "nativeAppLanguage": "en"
+      },
+      {
+        "id": "localized-settings-switched-japanese",
+        "screen": "Settings",
+        "state": "japanese-after-class-change",
+        "position": "current",
+        "nativeAppLanguage": "ja"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -2187,6 +2233,12 @@
     "localized-main-color-saved",
     "localized-link-opening-saved",
     "events-fetch-in-progress",
-    "recovery-work-in-progress"
+    "recovery-work-in-progress",
+    "localized-background-notification-1",
+    "localized-background-notification-2",
+    "localized-countdown-pending-english",
+    "localized-countdown-delivered-japanese",
+    "localized-settings-switched-english",
+    "localized-settings-switched-japanese"
   ]
 }

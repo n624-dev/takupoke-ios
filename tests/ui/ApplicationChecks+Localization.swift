@@ -191,12 +191,14 @@ extension ApplicationChecks {
         ensureJapaneseIsAPreferredSystemLanguage()
         selectSystemAppLanguage("English")
         launchReady(waitForReadyMarker: false)
+        confirmSwitchedNativeLocale(in: app, language: "en")
         let english = app.tabBars.buttons["Settings"]
         XCTAssertTrue(english.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(pressNativeTabIcon("Settings", in: app, timeout: 45))
         let savedClass = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Class")).firstMatch
         let englishClass = visible(savedClass, navigation: "Settings", allowPartiallyVisibleScrollLabels: true)
         XCTAssertTrue(englishClass.label.contains("3-IT"), app.debugDescription)
+        captureWarningEvidence("localized-settings-switched-english", anchor: englishClass)
         englishClass.tap()
         tap("Class")
         tap("4-IT")
@@ -204,11 +206,13 @@ extension ApplicationChecks {
 
         selectSystemAppLanguage("Japanese")
         launchReady(waitForReadyMarker: false)
+        confirmSwitchedNativeLocale(in: app, language: "ja")
         XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(pressNativeTabIcon("設定", in: app, timeout: 45))
-        let japaneseClass = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "クラス")).firstMatch
-        XCTAssertTrue(visible(japaneseClass, navigation: "設定", allowPartiallyVisibleScrollLabels: true)
-            .label.contains("4-IT"), app.debugDescription)
+        let japaneseClass = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "クラス")).firstMatch,
+                                    navigation: "設定", allowPartiallyVisibleScrollLabels: true)
+        XCTAssertTrue(japaneseClass.label.contains("4-IT"), app.debugDescription)
+        captureWarningEvidence("localized-settings-switched-japanese", anchor: japaneseClass)
         XCTAssertFalse(app.tabBars.buttons["Settings"].exists)
     }
 
