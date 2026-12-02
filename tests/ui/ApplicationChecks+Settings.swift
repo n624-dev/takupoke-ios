@@ -778,31 +778,100 @@ extension ApplicationChecks {
         captureWarningEvidence("status-service-recovered", anchor: recovered)
     }
 
-    func testAuthenticationFailureIsVisibleInSettingsAndSetup() {
+    func testAuthenticationFailureIsVisibleInSettingsAndSetup() throws {
         let settings = "設定"
         let accountPage = "リンク・名称・授業時刻"
         let authenticationFailure = "認証を完了できませんでした。"
         let mappingWarning = authenticationFailure + "保存済みの対応表を使用します。"
+        let dataTitles = ["リンク一覧", "名称データ", "授業時刻"]
+        let needsAttention = "要確認"
+        let upToDate = "更新確認済み"
 
-        func tapRow(_ title: String, on page: String, searchEarlierRows: Bool = false) {
+        @discardableResult
+        func tapRow(_ title: String, on page: String, searchEarlierRows: Bool = false) -> CGFloat {
             let matches = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title))
             let row = visible(matches.element(boundBy: 0), navigation: page, searchEarlierRows: searchEarlierRows)
             guard row.waitForExistence(timeout: 5), matches.count == 1,
-                  contained(row, in: bodyViewport(navigation: page)), row.isEnabled, row.isHittable else {
+                  let observed = try? row.snapshot(), observed.elementType == .button, observed.isEnabled,
+                  ObservedScreenGeometry.contains(observed.frame, in: bodyViewport(navigation: page),
+                                                  scale: UIScreen.main.scale), row.isHittable else {
                 XCTFail("Expected one fully visible and operable \(title) button on \(page): " + app.debugDescription)
-                return
+                return 0
             }
-            row.tap()
+            let frame = observed.frame
+            if dataTitles.contains(title) {
+                // Activate the row in its trailing area, away from its title.
+                let window = app.frame
+                let offset = CGVector(dx: frame.minX + frame.width * 0.75 - window.minX, dy: frame.midY - window.minY)
+                app.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
+            } else {
+                row.tap()
+            }
+            return frame.height
+        }
+
+        func stateLabel(_ title: String, _ status: String) -> String { "\(title), \(status)" }
+
+        @discardableResult
+        func verifyDataRows(_ status: String, on page: String, regularHeight: CGFloat,
+                            searchEarlierRows: Bool = false) throws -> XCUIElement {
+            let labels = dataTitles.map { stateLabel($0, status) }
+            let middle = app.buttons.matching(NSPredicate(format: "label == %@", labels[1])).firstMatch
+            _ = visible(middle, navigation: page, searchEarlierRows: searchEarlierRows)
+            let buttons = app.buttons.matching(NSPredicate(format: "label IN %@", labels))
+            // The adjacent action uses the same List and body font. Allow for
+            // the scaled symbol and the disclosure indicator in a status row.
+            let heightLimit = regularHeight + 8
+            let scale = UIScreen.main.scale
+            for attempt in 0...3 {
+                let rows = try buttons.allElementsBoundByAccessibilityElement.map { try $0.snapshot() }
+                XCTAssertEqual(rows.map(\.label).sorted(), labels.sorted())
+                let frames = try labels.map { label in try XCTUnwrap(rows.first { $0.label == label }?.frame) }
+                let viewport = bodyViewport(navigation: page)
+                let bounds = frames.reduce(CGRect.null) { $0.union($1) }
+                print("ACQUISITION_ROWS regularHeight=\(regularHeight);frames=\(frames);viewport=\(viewport)")
+                for frame in frames {
+                    XCTAssertTrue(usable(frame))
+                    XCTAssertGreaterThanOrEqual(frame.height, 44)
+                    XCTAssertLessThanOrEqual(frame.height, heightLimit)
+                }
+                // The distance between centers also measures layout outside
+                // the accessibility label, including any empty row space.
+                for (upper, lower) in zip(frames, frames.dropFirst()) {
+                    XCTAssertEqual(lower.midY - upper.midY, regularHeight, accuracy: 8)
+                }
+                if ObservedScreenGeometry.contains(bounds, in: viewport, scale: scale) { return middle }
+                guard attempt < 3, let drag = ObservedScreenGeometry.scrollDrag(for: bounds, in: viewport) else { break }
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let window = app.frame
+                let start = origin.withOffset(CGVector(dx: drag.start.x - window.minX, dy: drag.start.y - window.minY))
+                let end = origin.withOffset(CGVector(dx: drag.end.x - window.minX, dy: drag.end.y - window.minY))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            }
+            XCTFail("The three status rows must fit together in the visible body on \(page)")
+            return middle
+        }
+
+        func verifyDetailRow(_ title: String, regularHeight: CGFloat) {
+            let rows = app.collectionViews.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@", stateLabel(title, needsAttention)))
+            let row = visible(rows.firstMatch, navigation: title, searchEarlierRows: true)
+            XCTAssertEqual(rows.count, 1)
+            let frame = row.frame
+            XCTAssertTrue(usable(frame))
+            XCTAssertLessThanOrEqual(frame.height, regularHeight + 8)
         }
 
         tab(settings)
         tapRow(accountPage, on: settings)
         screen(accountPage)
-        tapRow("更新を確認", on: accountPage)
+        let settingsRowHeight = tapRow("更新を確認", on: accountPage)
         captureWarningEvidence("settings-acquisition-authentication-failed",
                                anchor: requireWarning(mappingWarning, screen: accountPage))
+        try verifyDataRows(needsAttention, on: accountPage, regularHeight: settingsRowHeight, searchEarlierRows: true)
         tapRow("名称データ", on: accountPage, searchEarlierRows: true)
         screen("名称データ")
+        verifyDetailRow("名称データ", regularHeight: settingsRowHeight)
         captureWarningEvidence("mapping-authentication-failed-cached",
                                anchor: requireWarning(mappingWarning, screen: "名称データ"))
         back(to: accountPage)
@@ -810,6 +879,7 @@ extension ApplicationChecks {
                                     ("授業時刻", "data-times-authentication-failed")] {
             tapRow(title, on: accountPage, searchEarlierRows: title == "リンク一覧")
             screen(title)
+            verifyDetailRow(title, regularHeight: settingsRowHeight)
             let warning = requireWarning(authenticationFailure, screen: title)
             captureWarningEvidence(identifier, anchor: warning)
             back(to: accountPage)
@@ -824,9 +894,10 @@ extension ApplicationChecks {
         let setup = "データを取得"
         screen(setup)
         XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
-        tapRow("更新を確認", on: setup)
+        let setupRowHeight = tapRow("更新を確認", on: setup)
         captureWarningEvidence("setup-acquisition-authentication-failed",
                                anchor: requireWarning(mappingWarning, screen: setup))
+        try verifyDataRows(needsAttention, on: setup, regularHeight: setupRowHeight, searchEarlierRows: true)
         tapToolbar("あとで設定", bar: setup)
         XCTAssertTrue(app.navigationBars[setup].waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons[settings].waitForExistence(timeout: 10), app.debugDescription)
@@ -836,14 +907,14 @@ extension ApplicationChecks {
         tab(settings)
         tapRow(accountPage, on: settings)
         screen(accountPage)
-        tapRow("更新を確認", on: accountPage)
+        let recoveryRowHeight = tapRow("更新を確認", on: accountPage)
         let mapping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "名称データ")).firstMatch
         _ = visible(mapping, navigation: accountPage)
-        let confirmed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
-                                                        "名称データ", "更新確認済み")).firstMatch
+        let confirmed = app.buttons.matching(NSPredicate(format: "label == %@", stateLabel("名称データ", upToDate))).firstMatch
         XCTAssertTrue(confirmed.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
-        captureWarningEvidence("settings-authentication-revision-recovered", anchor: visible(confirmed))
+        let compact = try verifyDataRows(upToDate, on: accountPage, regularHeight: recoveryRowHeight)
+        captureWarningEvidence("settings-authentication-revision-recovered", anchor: compact)
     }
 }
 
