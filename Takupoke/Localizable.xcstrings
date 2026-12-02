@@ -1502,24 +1502,6 @@
         }
       }
     },
-    "　": {
-      "comment": "Separator between affected subjects in a timetable change summary.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " · "
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "　"
-          }
-        }
-      }
-    },
     "「%@」だけの行": {
       "comment": "Group heading in the manual editor. Argument is the raw text in the workbook.",
       "extractionState": "manual",

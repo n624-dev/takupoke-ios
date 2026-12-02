@@ -268,8 +268,9 @@ struct ChangeComparison {
         if change.isCancellation || change.isMakeup {
             let subjects = groups.compactMap { $0.pairs.first }.map { change.isCancellation ? $0.before : $0.after }
             var seen = Set<String>()
+            let separator = Bundle.main.preferredLocalizations.first == "en" ? " · " : "　"
             let names = subjects.filter { !$0.isEmpty && seen.insert($0).inserted }
-                .joined(separator: NSLocalizedString("　", comment: "Separator between names in the timetable change summary."))
+                .joined(separator: separator)
             guard !names.isEmpty else { return heading }
             let format = NSLocalizedString("%@　%@", comment: "Timetable change heading followed by affected subjects.")
             return String(format: format, heading, names)
