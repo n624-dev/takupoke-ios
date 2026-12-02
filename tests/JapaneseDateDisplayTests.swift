@@ -53,9 +53,11 @@ final class JapaneseDateDisplayTests: XCTestCase {
         let start = try XCTUnwrap(SchoolDate(iso8601: "2027-03-29"))
         let end = try XCTUnwrap(start.addingDays(6))
         let japanese = Locale(identifier: "ja_JP")
+        let japaneseFallback = JapaneseDateDisplay.locale(preferredLocalization: "fr", region: "FR")
         let english = Locale(identifier: "en_US")
 
         XCTAssertEqual(JapaneseDateDisplay.weekRange(start, ending: end, compact: true, in: japanese), "3/29〜4/4")
+        XCTAssertEqual(JapaneseDateDisplay.weekRange(start, ending: end, compact: true, in: japaneseFallback), "3/29〜4/4")
         XCTAssertEqual(JapaneseDateDisplay.weekRange(start, ending: end, compact: false, in: english), "Mar 29–Apr 4")
         XCTAssertEqual(JapaneseDateDisplay.weekRange(start, ending: end, compact: true, in: english), "3/29–4/4")
         XCTAssertEqual(start.schoolYear, 2026)

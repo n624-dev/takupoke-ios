@@ -1,3 +1,8 @@
+## #247の日本語時間割で端末の地域により月日順が変わった（2026-12-02）
+
+- `cebc1774`、Linux Swift 6.1.2／Foundation。実際の `SchoolDate` と `JapaneseDateDisplay` を使う照合で、11月23日の短い日付が `ja_JP` では既存の `11/23`、`ja_GB`、`ja_FR`では `23/11`、`ja_CA`では `11-23` になった。同じ日に日本語の年月日、曜日、学校年度の値は維持された。
+- `JapaneseDateDisplay.numeric|weekRange|ja_JP` と既存の週見出しを照合。日本語の短い日付の月・日順と区切りは既存の表示に固定し、英語の短い日付は各地域のFoundation書式を使用する。フランスの端末地域で日本語へフォールバックした場合も、元の月日順と週の両端を検査する。
+
 ## PR #244の通常Aで保存済みの変更行の再編集が止まる（2026-12-02）
 
 - `ab85c616`、[全体46845439230試行1のiOS 26.5 A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174811)、SDK 27.2。`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は初回の103行除外と再起動前後のC保持・B除外を確認した。3行目の再編集で除外OFFのAX値0を確認し、10:29:08 UTCから曜日補完へ実接触した。アプリへの開始・移動・終了の配送後も値1を観測できず、10:29:27 UTCに `ApplicationChecks+Changes.swift:281` の15秒待機が失敗した。ケース308.448秒。失敗PNGとAXには一段前の「除外した行」、選択可能102行、3行目の選択無効と要確認1項目が表示された。

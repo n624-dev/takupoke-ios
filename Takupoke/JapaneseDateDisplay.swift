@@ -29,7 +29,12 @@ enum JapaneseDateDisplay {
     }
 
     static func numeric(_ day: SchoolDate, in locale: Locale = locale) -> String {
-        formatted(day, using: style(in: locale).month(.defaultDigits).day())
+        if isEnglish(locale) {
+            return formatted(day, using: style(in: locale).month(.defaultDigits).day())
+        }
+        let format = Date.VerbatimFormatStyle(format: "\(month: .defaultDigits)/\(day: .defaultDigits)", locale: locale,
+                                              timeZone: timeZone, calendar: SchoolDate.japanCalendar)
+        return day.dateInJapan()?.formatted(format) ?? day.iso8601
     }
 
     static func monthDay(_ day: SchoolDate, in locale: Locale = locale) -> String {
