@@ -335,6 +335,10 @@ struct ChangeAnalysis: Codable {
     var pendingSelectableClasses: [String] { ChangeUnresolvedTargets.selectableClasses(in: pendingTargets) }
     var isPartial: Bool { !pendingTargets.isEmpty }
     var retainedRecords: [RetainedChangeEdition] { retainedEditions ?? [] }
+    var hasOnlyUnresolvedTargets: Bool {
+        isPartial && records.isEmpty && retainedRecords.allSatisfy { $0.records.isEmpty }
+    }
+
     var scheduleRecords: [ScheduleChange] {
         guard !retainedRecords.isEmpty else { return records }
         let coverage = PendingChangeCoverage(pendingTargets)

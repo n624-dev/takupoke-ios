@@ -6982,3 +6982,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、基点 `a8a1f490` の候補、Linuxの架空Simulatorランナー検査。起動時の終了コード43と所有端末の終了処理は保たれたが、PNGのmanifestが作成されなかった。撮影器のCLIがケース名を1件以上必須としており、XCTestへ未到達の失敗診断にはケース名がない。
 - `capture_failed_simulator_screen|failure-diagnostic|test_failed_frontend_launch` を照合。既存の失敗時撮影を使い、ケースのない失敗だけをRunner診断として保存する。成功扱いには実際に指定したXCTestとネイティブ結果を引き続き要求する。
+
+### #243 XCTest添付名に付く書き出し時の連番とUUID
+
+- 2026-12-02、基点 `5a48f205`、Linuxの架空 `xcresulttool export attachments` manifest検査2件中1件が失敗した。`suggestedHumanReadableName` の撮影名の後ろにApple形式の連番とUUIDがあると、従来のパターンはケースや文字サイズを照合する前に添付名を拒否した。Apple Simulatorの実出力はこの試行では未使用。
+- `xcresult|attachments|failure-diagnostic` でXCTest撮影と所有PNGの処理を照合。末尾の連番とUUIDだけを識別し、従来形式、ケース所有、文字サイズ、PNGの内容と同一チェックポイントの重複検査を維持する。

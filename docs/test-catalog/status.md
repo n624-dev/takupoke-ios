@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`ca8ada0cf8797e29bbdc49f62a7f8d2be2abfffc59b27ac57922da77b8936656`
+`7aea6205f62a042859f525413491513fcb4ff87124e4e910d851adf97faaa038`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -36,6 +36,7 @@ bash tools/test-app-ui.sh
 
 - `testSourceDifferenceIsPublisherUpdateWaitingEvenDuringRecheck`
 - `testCancellationIsNeutralAndKeepsTheSavedResult`
+- `testWorkbookStatusDistinguishesUnknownPreviousTargetsFromConfirmedZero`
 - `testUnknownAndUnselectedDoNotBecomeFailuresOrAllNormal`
 - `testUsingOnlyConfirmedDataReachesGreenAndNamesAffectedData`
 - `testSavedFileNeedsAnActualCheckAndKeepsItAcrossCancellation`

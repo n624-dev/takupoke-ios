@@ -59,6 +59,40 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(list(self.result.iterdir()), [self.result / capture["file"]])
         self.assertEqual((self.result / capture["file"]).read_bytes(), PNG)
 
+    def test_native_attachment_suffix_preserves_the_checkpoint_owner_and_text_size(self):
+        checkpoint = "week-narrow-header-accessibility"
+        text_size = "accessibility-extra-extra-extra-large"
+        registered = evidence.checkpoints()
+        test, _ = registered[checkpoint]
+        native_attachment = self.attachment | {
+            "suggestedHumanReadableName": f"takupoke-warning--{checkpoint}--{text_size}_42_"
+                                         "01234567-89AB-4CDE-8FAB-0123456789CD.png",
+        }
+        self.export_fixture([native_attachment], test=TEST)
+        with self.assertRaisesRegex(ValueError, "Unregistered evidence for a selected test"):
+            evidence.export_checkpoints(self.export, self.result, {test, TEST}, registered, "large")
+        self.export_fixture([native_attachment | {
+            "suggestedHumanReadableName": native_attachment["suggestedHumanReadableName"].replace(text_size, "large"),
+        }], test=test)
+        with self.assertRaisesRegex(ValueError, "Unexpected Dynamic Type override"):
+            evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+        self.export_fixture([native_attachment], test=test)
+        [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+        self.assertEqual((capture["id"], capture["test"], capture["textSize"]), (checkpoint, test, text_size))
+        self.assertEqual(capture["file"], f"{test}--{checkpoint}--{text_size}.png")
+        self.assertEqual((self.result / capture["file"]).read_bytes(), PNG)
+
+    def test_native_attachment_suffix_rejects_non_index_uuid_forms(self):
+        uuid = "01234567-89ab-4cde-8fab-0123456789cd"
+        for suffix in (f"_{uuid}.png", f"_-1_{uuid}.png", f"_four_{uuid}.png", f"_1_{uuid[:-1]}.png",
+                       f"_1_{uuid}.jpg", f"_1_{uuid}.png.bak", f".png_1_{uuid}.png", f"_1_../{uuid}.png"):
+            with self.subTest(suffix=suffix):
+                self.export_fixture([self.attachment | {
+                    "suggestedHumanReadableName": f"takupoke-warning--{CAPTURE}{suffix}",
+                }])
+                with self.assertRaisesRegex(ValueError, "Malformed named evidence attachment"):
+                    self.collect()
+
     def test_unknown_checkpoint_unselected_test_and_unsafe_paths_fail_closed(self):
         variations = ((self.attachment | {"suggestedHumanReadableName": "takupoke-warning--unregistered.png"}, TEST),
                       (self.attachment, "testWrongCase"),
@@ -70,7 +104,9 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                     self.collect()
 
     def test_duplicate_checkpoint_fails(self):
-        self.export_fixture([self.attachment, self.attachment])
+        self.export_fixture([self.attachment, self.attachment | {
+            "suggestedHumanReadableName": f"takupoke-warning--{CAPTURE}_0_01234567-89ab-4cde-8fab-0123456789cd.png",
+        }])
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             self.collect()
 

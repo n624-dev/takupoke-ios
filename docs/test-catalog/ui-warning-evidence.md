@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`09f4c1ef3d017cbcd2615cfd40d8b0e9eae761bb9c795e00c260f18f42ff293f`
+`912f8b79e78ae59da5f3b9ef8cc5dad43ec5d37fa5d91d0cf44c5619dd2800a0`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -20,6 +20,8 @@ bash tools/test-manual-ui.sh
 ## [tests/test_ui_warning_evidence.py](../../tests/test_ui_warning_evidence.py)
 
 - `test_only_the_registered_synthetic_png_is_exported`
+- `test_native_attachment_suffix_preserves_the_checkpoint_owner_and_text_size`
+- `test_native_attachment_suffix_rejects_non_index_uuid_forms`
 - `test_unknown_checkpoint_unselected_test_and_unsafe_paths_fail_closed`
 - `test_duplicate_checkpoint_fails`
 - `test_default_checkpoints_reject_an_unexpected_text_size_override`

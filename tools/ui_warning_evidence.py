@@ -12,7 +12,9 @@ from simulator_failure_screenshot import native_image, PNG_END, PNG_START
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tests/ui-warning-evidence.json"
-SCREENSHOT = re.compile(r"takupoke-warning--([a-z0-9]+(?:-[a-z0-9]+)*)(?:--([a-z0-9-]+))?(?:\.png)?")
+CHECKPOINT_ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+EXPORT_UUID = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
+SCREENSHOT = re.compile(rf"takupoke-warning--({CHECKPOINT_ID})(?:--([a-z0-9-]+))?(?:(?:_[0-9]+_{EXPORT_UUID})?\.png)?")
 IDENTIFIER = re.compile(r"(?:PickerTapChecks\.)?(?:ApplicationChecks|ManualAssistanceChecks)/(test[A-Za-z0-9_]+)(?:\(\))?")
 FAILED_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.(?:ApplicationChecks|ManualAssistanceChecks) (test\w+)\]' (?:failed|started)")
 FILE_NAME = re.compile(r"[\w.-]{1,200}", re.ASCII)
@@ -42,7 +44,7 @@ def checkpoints(catalog_path=CATALOG):
             raise ValueError("Invalid evidence test name")
         for entry in entries:
             identifier = entry["id"]
-            if not SCREENSHOT.fullmatch("takupoke-warning--" + identifier) or identifier in by_id:
+            if not re.fullmatch(CHECKPOINT_ID, identifier) or identifier in by_id:
                 raise ValueError("Invalid or duplicate evidence checkpoint: " + identifier)
             by_id[identifier] = test, entry
     return by_id

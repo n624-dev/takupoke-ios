@@ -461,7 +461,7 @@ extension TimetableDaySchedule {
             let analysisCancelled: Bool
             if kind == .changes {
                 let analysis = state.changeAnalysis
-                previousTargetsUnknown = analysis.map { $0.isPartial && $0.scheduleRecords.isEmpty } ?? false
+                previousTargetsUnknown = analysis?.hasOnlyUnresolvedTargets == true
                 saved = analysis != nil && !previousTargetsUnknown
                 current = source.map { analysis?.matches(record: $0, defaultYear: changeSchoolYear) == true } ?? false
                 let parsed = state.changeParseAttempt
