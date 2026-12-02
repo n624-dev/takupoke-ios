@@ -8,9 +8,9 @@ on:
       focus:
         type: choice
         default: week-motion
-        options: [week-motion, week-navigation-and-yellow, yellow-contrast]
+        options: [week-motion, week-navigation-and-yellow, yellow-contrast, week-landing]
       landing_cpu:
-        description: Time the first landed frame's layout and UIKit callbacks (week-motion)
+        description: Time layout and UIKit callbacks before the first landed frame (week-landing)
         type: boolean
         default: false
 
@@ -28,6 +28,7 @@ env:
 jobs:
   native:
     name: Week regression native logic
+    if: inputs.focus != 'week-landing'
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -42,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ios: [27, 26]
+        ios: ${{ fromJSON(inputs.focus == 'week-landing' && '[26]' || '[27,26]') }}
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -51,7 +52,7 @@ jobs:
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_UI_PROBE_CASE: ${{ inputs.focus || 'week-motion' }}
-      TKPK_UI_WEEK_LANDING_CPU: ${{ inputs.landing_cpu && (inputs.focus || 'week-motion') == 'week-motion' && '1' || '0' }}
+      TKPK_UI_WEEK_LANDING_CPU: ${{ inputs.focus == 'week-landing' && inputs.landing_cpu && '1' || '0' }}
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

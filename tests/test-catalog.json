@@ -493,7 +493,8 @@
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh",
-        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh"
+        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh",
+        "TKPK_TEST_IOS=26 TKPK_UI_WEEK_LANDING_CPU=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=week-landing bash tools/test-app-ui.sh"
       ],
       "sources": [
         ".github/workflows/application-relaunch-native-probe.yml",

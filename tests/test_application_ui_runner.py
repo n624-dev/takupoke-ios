@@ -233,7 +233,7 @@ else: print('Synthetic Xcode version')
                 "with open(os.environ['CALLS'], 'a') as output:\n"
                 "    output.write(json.dumps(['project', os.environ['TKPK_VOICEOVER_AUTOMATION']]) + '\\n')\n")
             fake = "#!" + sys.executable + "\n" + '''
-import json, os, sys
+import hashlib, json, os, sys
 from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as output:
@@ -254,6 +254,15 @@ if Path(sys.argv[0]).name == 'xcodebuild':
                   file=sys.stderr if os.environ['TKPK_TEST_IOS']=='26' else sys.stdout)
         print(f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' {status} (1.234 seconds).",
               file=sys.stderr if os.environ['TKPK_TEST_IOS'] == '26' else sys.stdout)
+    if tests and os.environ.get('TKPK_UI_PROBE_CASE') == 'week-landing':
+        temp = Path(os.environ['APP_CONTAINER']) / 'tmp'
+        temp.mkdir(parents=True)
+        records = []
+        for index in range(1 if os.environ.get('FAIL_CASE') in tests else 2):
+            data = f'fictional badge {index}'.encode()
+            (temp / f'takupoke-week-badge-{index}.png').write_bytes(data)
+            records.append({'badge': {'pngBytes': len(data), 'pngSHA256': hashlib.sha256(data).hexdigest()}})
+        print('TAKUPOKE_WEEK_MOTION ' + json.dumps(records))
     if 'test-without-building' in args and os.environ.get('FAIL_TESTS'): sys.exit(45)
     if os.environ.get('FAIL_CASE') in tests: sys.exit(49)
     if os.environ.get('FAIL_NOTIFICATION') and 'testNotificationControlsAndAppearance' in tests: sys.exit(46)
@@ -343,6 +352,20 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertEqual(len(batches), 1)
                 self.assertEqual([arg.rsplit("/",1)[1] for arg in batches[0] if arg.startswith("-only-testing:")],
                                  list(manifest.PROBE_GROUPS["rows-context"]))
+
+    def test_week_landing_probe_runs_one_case_and_retains_its_badge_evidence(self):
+        for failed in (None, manifest.WEEK_MOTION_TEST):
+            with self.subTest(failed=bool(failed)):
+                result, calls = self.run_synthetic_runner(26, "all", probe_case="week-landing", fail_case=failed)
+                self.assertEqual(result.returncode, int(bool(failed)), result.stdout + result.stderr)
+                test_batches = [call for call in calls if call[0] == "xcodebuild" and "test-without-building" in call]
+                self.assertEqual(len(test_batches), 1)
+                self.assertEqual([arg.rsplit("/", 1)[1] for arg in test_batches[0] if arg.startswith("-only-testing:")],
+                                 [manifest.WEEK_MOTION_TEST])
+                creates = [call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]
+                self.assertEqual([call[-1] for call in creates], ["com.apple.CoreSimulator.SimRuntime.iOS-26-5"])
+                self.assertIn("TAKUPOKE_UI_IMAGE BEGIN week-badge-0 ", result.stdout)
+                self.assertEqual("TAKUPOKE_UI_IMAGE BEGIN week-badge-1 " in result.stdout, not failed)
 
     def test_input_probe_runs_each_original_case_once_on_the_same_owned_device(self):
         cases = ("testSettingsAccountDataAndFileDetails", "testVoiceOverReadsTimetableCard")

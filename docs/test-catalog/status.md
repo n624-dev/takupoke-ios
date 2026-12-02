@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`e9de0613965b813a229accf294e23eaa1c56b632613fa2842f526b2d46e4af3e`
+`c25131a189e16252ffe7c666cfc12e56a8c4a00eda8a4795c41b24b8bfea5b32`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -74,6 +74,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
+- `test_week_landing_probe_runs_one_case_and_retains_its_badge_evidence`
 - `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`
 - `test_year_input_probe_keeps_preceding_case_and_reads_keyboard_settings_without_writes`
 - `test_successful_notification_probe_observes_os_before_deleting_simulator`

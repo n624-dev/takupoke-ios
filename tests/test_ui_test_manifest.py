@@ -255,8 +255,16 @@ OBSERVE
         self.assertIn("default: week-motion", workflow)
         self.assertIn("inputs.focus || 'week-motion'", workflow)
         self.assertIn("type: boolean\n        default: false", workflow)
-        self.assertIn("inputs.landing_cpu && (inputs.focus || 'week-motion') == 'week-motion'", workflow)
-        self.assertIn("testTimetableCommonClocksAndEventOnlyWeekScale", manifest.PROBE_GROUPS["week-motion"])
+        self.assertIn("options: [week-motion, week-navigation-and-yellow, yellow-contrast, week-landing]", workflow)
+        self.assertIn("if: inputs.focus != 'week-landing'", workflow)
+        self.assertIn("fromJSON(inputs.focus == 'week-landing' && '[26]' || '[27,26]')", workflow)
+        self.assertIn("inputs.focus == 'week-landing' && inputs.landing_cpu && '1' || '0'", workflow)
+        self.assertEqual(manifest.PROBE_GROUPS["week-motion"],
+                         (manifest.WEEK_MOTION_TEST, "testTimetableCommonClocksAndEventOnlyWeekScale"))
+        self.assertEqual(manifest.PROBE_GROUPS["week-landing"], (manifest.WEEK_MOTION_TEST,))
+        generator = (ROOT / "tools/app_test_project.py").read_text()
+        self.assertIn("if probe_case == 'week-landing' and os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1':",
+                      generator)
 
         contact_file = "NativeTestContacts.swift"
         for files in (manifest.CHECK_SOURCES, manifest.MANUAL_CHECK_SOURCES):

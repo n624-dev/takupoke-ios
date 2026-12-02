@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`f04b622f6e609e7744f63bdff5a8caba491516fa308d1e07b506b25e5b6a3244`
+`a3891d1e64563ac59d661a319dbfb7c148457e13fc4ee6cd348e90a538e81a4f`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -11,6 +11,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
 TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh
+TKPK_TEST_IOS=26 TKPK_UI_WEEK_LANDING_CPU=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=week-landing bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -285,6 +286,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
+- `test_week_landing_probe_runs_one_case_and_retains_its_badge_evidence`
 - `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`
 - `test_year_input_probe_keeps_preceding_case_and_reads_keyboard_settings_without_writes`
 - `test_successful_notification_probe_observes_os_before_deleting_simulator`

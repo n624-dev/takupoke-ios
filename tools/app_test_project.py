@@ -758,7 +758,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
 ''' + marker)
         if path.name == 'TimetableView+Grid.swift':
             text = instrument_week_motion(text)
-            if os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1':
+            if probe_case == 'week-landing' and os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1':
                 text = instrument_week_landing_cpu(text)
             marker = next(line for line in text.splitlines() if '.modifier(WeekGridAccessibility(' in line)
             assert marker in text, 'Timetable grid probe insertion point missing'
