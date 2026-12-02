@@ -52,7 +52,6 @@ struct PDFAnalysisView: View {
         (analysis?.lessons ?? []).filter { (selectedClass.isEmpty || $0.className == selectedClass) &&
             (selectedWeekday == 0 || $0.weekday == selectedWeekday) }
     }
-    private let weekdays = ["すべて", "月", "火", "水", "木", "金"]
     private var selectedPDF: URL? { model.pdfURLs[kind.rawValue] }
     private var analysisPDF: URL? { model.analysisPDFURLs[kind.rawValue] }
     private var separateAnalysisPDF: Bool {
@@ -160,7 +159,10 @@ struct PDFAnalysisView: View {
                             InlineWarning("選択したクラスは現在の解析結果にありません。選択は保持しています。")
                         }
                         Picker("曜日", selection: $selectedWeekday) {
-                            ForEach(0..<weekdays.count, id: \.self) { Text(weekdays[$0]).tag($0) }
+                            Text("すべて").tag(0)
+                            ForEach(1...5, id: \.self) { weekday in
+                                Text(JapaneseDateDisplay.pdfWeekday(weekday) ?? "").tag(weekday)
+                            }
                         }
                     }
                     ForEach(Array(visibleLessons.enumerated()), id: \.offset) { _, lesson in
@@ -169,7 +171,8 @@ struct PDFAnalysisView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(PDFDisplayText.continuous(lesson.names.cellSubject)).font(.headline)
-                                Text("\(TimetableDisplayText.className(lesson.className)) · \(weekdays[lesson.weekday])曜 · \(lesson.period)限")
+                                let weekday = JapaneseDateDisplay.pdfWeekday(lesson.weekday) ?? ""
+                                Text("\(TimetableDisplayText.className(lesson.className)) · \(weekday)曜 · \(lesson.period)限")
                                     .font(.subheadline).foregroundStyle(.secondary)
                                 let metadata = [lesson.names.cellTeacher, lesson.names.cellRoom].filter { !$0.isEmpty }
                                 if !metadata.isEmpty { Text(PDFDisplayText.continuous(metadata.joined(separator: " / "))).font(.caption) }
@@ -183,9 +186,9 @@ struct PDFAnalysisView: View {
                             LabeledContent("対象欄", value: event.scope)
                             if let classification = event.classification {
                                 if classification.needsReview {
-                                    InlineWarning(verbatim: classification.label)
+                                    InlineWarning(verbatim: classification.displayLabel)
                                 } else {
-                                    Label(classification.label, systemImage: classification.type == .noClass ? "calendar.badge.minus" : "tag")
+                                    Label(classification.displayLabel, systemImage: classification.type == .noClass ? "calendar.badge.minus" : "tag")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 if classification.type == .supplementary {
@@ -264,4 +267,32 @@ struct PDFAnalysisView: View {
         copiedDiagnostic = report
     }
 #endif
+}
+
+extension JapaneseDateDisplay {
+    /// PDF weekday numbers are Monday = 1 through Friday = 5.
+    static func pdfWeekday(_ weekday: Int, full: Bool = false) -> String? {
+        guard (1...5).contains(weekday) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: Bundle.main.preferredLocalizations.first == "en" ? "en_US" : "ja_JP")
+        let weekdays = full ? calendar.weekdaySymbols : calendar.shortWeekdaySymbols
+        return weekdays[weekday]
+    }
+}
+
+private extension PDFEventClassification {
+    var displayLabel: String {
+        switch type {
+        case .noClass: return String(localized: "授業なし")
+        case .supplementary: return String(localized: "補講日")
+        case .schoolEventNoClass: return String(localized: "校内行事（授業なし）")
+        case .weekdayOverride:
+            guard let scheduleDay, let day = JapaneseDateDisplay.pdfWeekday(scheduleDay) else {
+                return String(localized: "曜日振替（要確認）")
+            }
+            return String(localized: "曜日振替（\(day)曜日授業）")
+        case .special:
+            return needsReview ? String(localized: "分類を要確認") : String(localized: "行事（授業の有無は未判定）")
+        }
+    }
 }

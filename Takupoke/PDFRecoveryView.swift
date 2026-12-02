@@ -14,7 +14,13 @@ struct PDFRecoveryView: View {
     @State private var manualValues = [String:String]()
     @State private var manualAcknowledged = [String:Bool]()
     @FocusState private var editingManualField: String?
-    private var title: String { kind == .timetable ? "時間割の復旧" : kind == .exam ? "試験時間割の復旧" : "試験返却時間割の復旧" }
+    private var title: String {
+        switch kind {
+        case .timetable: return String(localized: "時間割の復旧")
+        case .exam: return String(localized: "試験時間割の復旧")
+        case .examReturn: return String(localized: "試験返却時間割の復旧")
+        }
+    }
     var body: some View {
         NavigationStack {
             List {
@@ -290,13 +296,30 @@ struct PDFRecoveryView: View {
             Text("\(TimetableDisplayText.className(slot.className)) · \(day(slot.day)) · \(cell.slots.map(\.period).sorted().map(String.init).joined(separator:"・"))限").font(.subheadline)
         }
     }
-    private func lessons(_ values:[RecoveryManualComparison.Lesson]) -> String {
-        values.isEmpty ? "空欄" : values.map {
-            "\($0.subject) / 教員: \($0.teacher.isEmpty ? "記載なし" : $0.teacher) / 教室: \($0.room.isEmpty ? "記載なし" : $0.room) / \($0.spanStart)-\($0.spanEnd)限" + ($0.time.map { " / " + $0 } ?? "")
-        }.joined(separator:"\n")
+    private func lessons(_ values: [RecoveryManualComparison.Lesson]) -> String {
+        guard !values.isEmpty else { return String(localized: "空欄") }
+        return values.map { lesson in
+            let teacher = lesson.teacher.isEmpty ? String(localized: "記載なし") : lesson.teacher
+            let room = lesson.room.isEmpty ? String(localized: "記載なし") : lesson.room
+            if let time = lesson.time {
+                return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(lesson.spanStart)-\(lesson.spanEnd)限 / \(time)")
+            }
+            return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(lesson.spanStart)-\(lesson.spanEnd)限")
+        }.joined(separator: "\n")
     }
-    private func role(_ value:RecoveryRole) -> String { switch value { case .subject: return "科目"; case .teacher: return "教員"; case .room: return "教室" } }
-    private func day(_ value: String) -> String { kind == .timetable ? ["1":"月曜日","2":"火曜日","3":"水曜日","4":"木曜日","5":"金曜日"][value] ?? value : value }
+
+    private func role(_ value: RecoveryRole) -> String {
+        switch value {
+        case .subject: return String(localized: "科目")
+        case .teacher: return String(localized: "教員")
+        case .room: return String(localized: "教室")
+        }
+    }
+
+    private func day(_ value: String) -> String {
+        guard kind == .timetable, let weekday = Int(value), String(weekday) == value else { return value }
+        return JapaneseDateDisplay.pdfWeekday(weekday, full: true) ?? value
+    }
 }
 
 struct RecoveryModelControls: View {

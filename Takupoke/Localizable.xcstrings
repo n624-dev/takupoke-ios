@@ -1,6 +1,42 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "%@ / 教員: %@ / 教室: %@ / %lld-%lld限": {
+      "comment": "Lesson in the recovery comparison without a time. Arguments are subject, teacher, room, and first and last periods.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / Teacher: %@ / Room: %@ / Periods %lld–%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 教員: %@ / 教室: %@ / %lld-%lld限"
+          }
+        }
+      }
+    },
+    "%@ / 教員: %@ / 教室: %@ / %lld-%lld限 / %@": {
+      "comment": "Lesson in the recovery comparison. Arguments are subject, teacher, room, first period, last period, and time.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / Teacher: %@ / Room: %@ / Periods %lld–%lld / %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 教員: %@ / 教室: %@ / %lld-%lld限 / %@"
+          }
+        }
+      }
+    },
     "%@ · %@ · %@限": {
       "comment": "Text in PDF recovery.",
       "localizations": {
@@ -6485,6 +6521,24 @@
         }
       }
     },
+    "分類を要確認": {
+      "comment": "Generated classification for an event that still needs review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classification Needs Attention"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分類を要確認"
+          }
+        }
+      }
+    },
     "列": {
       "comment": "Fallback heading in the manual editor.",
       "extractionState": "manual",
@@ -9062,6 +9116,24 @@
         }
       }
     },
+    "授業なし": {
+      "comment": "Generated classification for an event when there are no lessons.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Lessons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授業なし"
+          }
+        }
+      }
+    },
     "授業はありません。": {
       "comment": "Text in today’s timetable on Home.",
       "localizations": {
@@ -9628,6 +9700,24 @@
         }
       }
     },
+    "時間割の復旧": {
+      "comment": "Title of the regular timetable recovery screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timetable Recovery"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割の復旧"
+          }
+        }
+      }
+    },
     "時間割の解析結果がありません。": {
       "comment": "Label in Timetable.",
       "localizations": {
@@ -10141,6 +10231,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "曜日振替の学校行事を確認"
+          }
+        }
+      }
+    },
+    "曜日振替（%@曜日授業）": {
+      "comment": "Generated classification of a weekday override. Argument is the weekday to follow.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday Change (%@ Lessons)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曜日振替（%@曜日授業）"
+          }
+        }
+      }
+    },
+    "曜日振替（要確認）": {
+      "comment": "Generated classification of a weekday override that needs confirmation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday Change (Needs Attention)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曜日振替（要確認）"
           }
         }
       }
@@ -10699,6 +10825,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "本文の変更: %lld箇所"
+          }
+        }
+      }
+    },
+    "校内行事（授業なし）": {
+      "comment": "Generated classification, separate from the event’s original name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Event (No Lessons)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "校内行事（授業なし）"
           }
         }
       }
@@ -12288,6 +12432,24 @@
         }
       }
     },
+    "行事（授業の有無は未判定）": {
+      "comment": "Generated classification when the presence of lessons is unknown.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event (Lessons Unconfirmed)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行事（授業の有無は未判定）"
+          }
+        }
+      }
+    },
     "表示できるリンクがありません。": {
       "comment": "Text in Links.",
       "localizations": {
@@ -12421,6 +12583,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "補講"
+          }
+        }
+      }
+    },
+    "補講日": {
+      "comment": "Generated classification of a make-up lesson day.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make-up Lesson Day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "補講日"
           }
         }
       }
@@ -13037,6 +13217,24 @@
         }
       }
     },
+    "試験時間割の復旧": {
+      "comment": "Title of the exam timetable recovery screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam Timetable Recovery"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験時間割の復旧"
+          }
+        }
+      }
+    },
     "試験時間割・試験返却時間割のPDFは、手元にある場合に選んでください。": {
       "comment": "Text in timetable files. Text in Help.",
       "localizations": {
@@ -13120,6 +13318,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exam Return Timetable Updated"
+          }
+        }
+      }
+    },
+    "試験返却時間割の復旧": {
+      "comment": "Title of the exam return timetable recovery screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam Return Timetable Recovery"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験返却時間割の復旧"
           }
         }
       }
