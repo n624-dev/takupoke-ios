@@ -1,3 +1,9 @@
+## #232 全体CI試行2でカウントダウンの入力直後に末尾が返らない（2026-12-02）
+
+- `ab85c616`、[全体46845439230・試行2のiOS 27.0通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143439267620)、SDK 27.2。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は破損時の操作制限、通知取消、初期化の取消と確定、新規の実編集画面まで通過。12:28:05 UTC、`ApplicationChecks+Notifications.swift:219` の直後のAX値は `Fictional Recover`、期待は `Fictional Recovery`。ケース239.564秒。実欄への18件の編集通知が記録され、最後の通知はAX照会の開始後。失敗PNG（104367バイト、SHA-256 `2d7842c22b3abb82a398fc781c6c7ddc5f8f42abde167d22823546f05984d388`）には末尾の `y` とその直後のカーソルが表示された。保存の実操作と再起動後の照合は未到達。
+- `countdown-name|field-edit-changed|Fictional progress` で46099518301の進捗ラベルと試行1の通知日数欄を照合。今回は新規予定の名称で、同様に実表示と直後のAX値が食い違った。試行1の同名ケースはiOS 27.0で132.932秒、26.5で104.902秒で完了。既存の進捗ラベルと同じ10秒の完全一致の照会を、同じ `countdown-name` 欄へ使う。実入力と保存は各一回。照会が失敗した場合は保存へ進まず、保存直後と再起動後の完全一致も検査する。
+- 同じ試行2のiOS 27通常Aは他23件が成功し、試行1で止まった時間割変更の再編集は515.974秒で完了した。試行1で起動前に停止した[iOS 27手動1項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143439268175)も成功した。
+
 ## #232 全体CI試行1で既存UIと手動訂正が失敗（2026-12-02）
 
 - `ab85c616`、[全体46845439230・試行1のiOS 27.0通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174565)、SDK 27.2。09:31:30 UTC、`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` が `ApplicationChecks+Navigation.swift:138` のアプリ表示枠の照会で `Timed out while evaluating UI query`。初回反映・再起動後の保持検査、3行目の再編集、4行目への実入力と値照会を通過した。失敗PNG（76735バイト、SHA-256照合済み）は「4行目」と入力済みの科目欄を表示。4行目の除外解除以降の保存と二度目の再起動は未到達。701.625秒、スタック診断は `owned-app-unavailable`、残る23件は成功。

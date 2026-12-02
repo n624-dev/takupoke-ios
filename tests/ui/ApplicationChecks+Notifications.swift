@@ -212,19 +212,24 @@ extension ApplicationChecks {
 
         tapToolbar("countdown-add",bar:management)
         tapDialog(app.buttons["自分で入力"])
+        let enteredName = "Fictional Recovery"
         let name = app.textFields["countdown-name"]
         XCTAssertTrue(name.waitForExistence(timeout:10), app.debugDescription)
         name.tap()
-        name.typeText("Fictional Recovery")
-        XCTAssertEqual(name.value as? String,"Fictional Recovery")
+        name.typeText(enteredName)
+        let entered = expectation(for: NSPredicate(format: "value == %@", enteredName), evaluatedWith: name)
+        guard XCTWaiter.wait(for: [entered], timeout: 10) == .completed else {
+            XCTFail("The countdown name field must show the complete entered text before saving.")
+            return
+        }
         tapToolbar("countdown-save",bar:"カウントダウンを設定")
-        XCTAssertTrue(app.staticTexts["Fictional Recovery"].waitForExistence(timeout:10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[enteredName].waitForExistence(timeout:10), app.debugDescription)
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--countdown-storage-corrupt" }
         launchReady()
         openCountdown()
-        XCTAssertTrue(app.staticTexts["Fictional Recovery"].waitForExistence(timeout:10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[enteredName].waitForExistence(timeout:10), app.debugDescription)
         XCTAssertFalse(app.staticTexts[warning].exists)
     }
 
