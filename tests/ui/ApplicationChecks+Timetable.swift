@@ -929,11 +929,18 @@ extension ApplicationChecks {
         let control = try summary.snapshot()
         let initialViewport = bodyViewport(navigation: "時間割")
         // Preserve the untouched viewport even if a subsequent geometry assertion fails.
+        guard app.state == .runningForeground else {
+            return XCTFail("The timetable app is not in the foreground for the initial screenshot")
+        }
         saveWarningEvidence("week-warning-collapsed", screenshot: app.screenshot())
         print("TAKUPOKE_SE_WEEK_INITIAL summary=\(control.frame);viewport=\(initialViewport);grid=\(grid.frame)")
         XCTAssertTrue(ObservedScreenGeometry.contains(control.frame, in: initialViewport, scale: UIScreen.main.scale))
         XCTAssertLessThanOrEqual(control.frame.height, 52)
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        let cropViewport = bodyViewport(navigation: "時間割")
+        guard contained(summary, in: cropViewport), app.state == .runningForeground else {
+            return XCTFail("The live summary is not visible in the foreground timetable for the crop")
+        }
         saveWarningEvidence("week-warning-collapsed-crop", screenshot: summary.screenshot())
         // Require the real contents of a single-period lesson below the collapsed row without scrolling.
         let subject = "架空一限"

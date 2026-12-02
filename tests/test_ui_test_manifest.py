@@ -336,8 +336,15 @@ OBSERVE
         self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', initial)
         self.assertNotIn('visible(', initial)
         self.assertNotIn('swipe', initial)
-        self.assertLess(initial.index('saveWarningEvidence("week-warning-collapsed", screenshot: app.screenshot())'),
-                        initial.index('ObservedScreenGeometry.contains(control.frame'))
+        full_capture = initial.index('saveWarningEvidence("week-warning-collapsed", screenshot: app.screenshot())')
+        geometry = initial.index('ObservedScreenGeometry.contains(control.frame')
+        self.assertLess(initial.index('guard app.state == .runningForeground'), full_capture)
+        self.assertLess(full_capture, geometry)
+        crop = initial.index('saveWarningEvidence("week-warning-collapsed-crop", screenshot: summary.screenshot())')
+        self.assertLess(geometry, crop)
+        self.assertIn('let cropViewport = bodyViewport(navigation: "時間割")', initial[geometry:crop])
+        self.assertIn('guard contained(summary, in: cropViewport), app.state == .runningForeground',
+                      initial[geometry:crop])
         self.assertIn('let fullLesson = visible(firstLesson.element', warning)
 
     def test_focused_se_week_diagnosis_uses_the_existing_release_profile(self):
