@@ -73,7 +73,8 @@
 | Source は見えるがインストールできない | 表示されたエラー、AltServerとの接続、署名期限、対応iOSを確認する |
 | 更新が表示されない | Source を読み込み直し、インストール済みと公開版のバージョン／ビルドを比べる |
 | Source URL が 404 になる | URLを確認し、最新のReleaseに `altstore-source.json` があるか確認してから再取得してください |
-| 署名が切れて起動できない | PCでAltServerを起動し、接続後にClassicの「My Apps → Refresh All」を実行してください |
+| たくポケの署名が切れて起動できない | PCでAltServerを起動し、iPhoneを接続して、Classicの「My Apps → Refresh All」を実行してください |
+| AltStore Classicも署名切れで開けない | 既存のClassicを残したまま、WindowsのAltServerから同じApple AccountでClassicを上書きインストールします。その後に「My Apps → Refresh All」を実行してください |
 
 ---
 
