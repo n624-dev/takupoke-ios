@@ -1,3 +1,10 @@
+## PR #244の通常Aで保存済みの変更行の再編集が止まる（2026-12-02）
+
+- `ab85c616`、[全体46845439230試行1のiOS 26.5 A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174811)、SDK 27.2。`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は初回の103行除外と再起動前後のC保持・B除外を確認した。3行目の再編集で除外OFFのAX値0を確認し、10:29:08 UTCから曜日補完へ実接触した。アプリへの開始・移動・終了の配送後も値1を観測できず、10:29:27 UTCに `ApplicationChecks+Changes.swift:281` の15秒待機が失敗した。ケース308.448秒。失敗PNGとAXには一段前の「除外した行」、選択可能102行、3行目の選択無効と要確認1項目が表示された。
+- [iOS 27.0 A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174565)、同じSDK・ケース。初回の保存・再起動後の保持と3行目の両Switchを通過。4行目の `BLANK-GRADE` の実入力後、次のSwitchを探す `ApplicationChecks+Navigation.swift:138` のアプリ枠照会が戻らず09:31:30 UTCに失敗した。701.625秒。PNGでは入力済みの4行目に留まっており、4行目Switchの接触には未到達。
+- `change-editor-row-3|change-editor-form|NATIVE_SWITCH|Timed out while evaluating UI query` でN153、N183-CI10と [138665483283](https://github.com/n624-dev/takupoke-ios/actions/runs/45456001287/job/138665483283) を照合した。26.5の今回は除外解除後に保存済みグループの行集合が変わるため、一覧で差し替えられたグループの値と開いている経路に同じ値を使う構成が候補。編集画面が持つ経路を明示的に保持し、一覧と確認結果は従来どおり更新する。27.0は現在の画面を取得する別の段階で、停止の下位原因は未確定。実Switch、保存、再起動を確認する既存ケースを維持し、両OSの実行は別途確認する。
+- Linux Swift 6.1.2で製品Viewと既存変更行ケースの構文検査に成功。変更プレビューの9件とテスト一覧497登録の照合も成功した。これらの検査はApple SDK上のナビゲーションと実Switchを実行していない。
+
 ## PR #244のiOS 27通常Bで通知日の削除直後に古い値が返る（2026-12-02）
 
 - `ab85c616`、[全体46845439230試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174845)、iOS 27.0／SDK 27.2。`testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors` は標準文字サイズの横並びと初期値7を確認した後、10:20:43 UTCに `ApplicationChecks+Notifications.swift:470` で削除後の期待値が空、実TextFieldの照会値が7となって失敗した。126.950秒。アプリは `field-edit-changed` を記録し、失敗時のPNGにはカーソルのある空欄と無効な「保存」が表示された。後続の入力上限・保存・再起動の検査は未到達。

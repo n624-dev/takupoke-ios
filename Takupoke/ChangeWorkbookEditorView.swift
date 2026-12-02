@@ -9,6 +9,8 @@ struct ChangeWorkbookEditorView: View {
     @State private var issues: [Int: [ChangeParseError]] = [:]
     @State private var groups: [ChangeIssueGroup] = []
     private enum Page: Hashable { case edited, all, preview }
+    // A verification result can update the group links while a row is open.
+    @State private var path = NavigationPath()
     @State private var suggestions: ChangeIssueGroup?
     @State private var savedGroups: [ChangeIssueGroup] = []
     @State private var confirming = false
@@ -48,7 +50,7 @@ struct ChangeWorkbookEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 let pending = Set(issues.keys).union(view.conflicts)
                 Section {
