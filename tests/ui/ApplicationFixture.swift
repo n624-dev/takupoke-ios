@@ -426,7 +426,8 @@ struct SimulatorApplication: App {
                 }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
-            await FixtureNotificationAcceptance.refresh()
+            await BackgroundRefresh.schedule()
+            await ApplicationData.shared.refreshInBackground()
         }
     }
     private static func seed() throws {

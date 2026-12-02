@@ -8,6 +8,7 @@
 
 - `76ed3d37` と同じ生成器・fixture、Linux／Python 3.12。`test_generated_host_preserves_production_background_task_registration` は、実app-refresh登録の本体が製品と同じ2呼出しから `FixtureNotificationAcceptance.refresh()` に変更されているため停止した。手動生成器の残る21件は成功した。
 - `backgroundTask|app-refresh|FixtureNotificationAcceptance.refresh` で通知の先行検査と製品・生成コードを照合した。実OSが実行する登録とその2呼出しを製品と一致させる。架空の背景遷移からも同じ製品の更新メソッドを呼び、既存の配信・期限・採証の条件を維持する。
+- 2呼出しを戻した最初の再検査では、製品側の `await BackgroundRefresh.schedule()` と生成側で同じ `await` を保持していない差が残った。SwiftUIが保持するクロージャでのactor境界も含めて製品と一致させる。MainActor内の架空背景遷移は、同じスケジュール方法を直接呼ぶ。
 
 ## #247と同じ週警告のスコープでSwiftがSQLを推論した（2026-12-02）
 

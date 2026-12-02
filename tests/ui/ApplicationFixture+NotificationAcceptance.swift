@@ -26,11 +26,6 @@ final class FixtureNotificationAcceptance: ObservableObject {
     private var work: Task<Void,Never>?
     private var allowance = UIBackgroundTaskIdentifier.invalid
 
-    static func refresh() async {
-        BackgroundRefresh.schedule()
-        await ApplicationData.shared.refreshInBackground()
-    }
-
     func arm() async {
         guard armed == nil, work == nil else { return }
         let center = UNUserNotificationCenter.current()
@@ -63,7 +58,8 @@ final class FixtureNotificationAcceptance: ObservableObject {
             }
             let startedAt = Date()
             Self.workbookRevision = count
-            await Self.refresh()
+            BackgroundRefresh.schedule()
+            await ApplicationData.shared.refreshInBackground()
             let remainedInBackground = UIApplication.shared.applicationState == .background
             let executed = BackgroundRefresh.diagnostics().lastExecutionAt.map { $0 >= startedAt } == true
             var matches: [UNNotification] = []
