@@ -467,7 +467,11 @@ extension ApplicationChecks {
         func enterDay(_ value: String, replacingDigitCount count: Int) {
             digits.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
             digits.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + value)
-            XCTAssertEqual(digits.value as? String ?? "", value, "Native editor must contain the complete input before saving")
+            let input = expectation(for: NSPredicate { _, _ in
+                digits.exists && (digits.value as? String) == value
+            }, evaluatedWith: digits)
+            XCTAssertEqual(XCTWaiter.wait(for: [input], timeout: 10), .completed,
+                           "Native editor must contain the complete input before saving")
         }
 
         func expectInvalidReminder() {

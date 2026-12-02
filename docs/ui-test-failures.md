@@ -6931,3 +6931,19 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - `9bece458`、Linux x86_64／Swift 6.1.2のSwift 6型検査。通常、`all`、従来の `status-settings` は共通fixtureをコンパイルするが、元のデコーダーに `probeAtEntry` がない。共有fixtureと実デコーダー、生成したワーカーを組み合わせた最初の型検査で3構成が `extra argument 'probeAtEntry' in call`。限定4構成は成功。Apple SDKのビルド・画面操作は未実行。
 - `型検査`、`ServiceStatus`、N143を照合した。同じく構文検査を通った後の型不整合で、今回は隔離ではなく限定ソースと共有fixtureの呼び出し規約が原因。計測用デコーダーを限定の生成箇所から渡し、共有fixtureが両方のデコーダーの構成で型検査を通ることを確認する。Mainキューへの通知箇所、取消と結果採用の検査を維持する。
+
+### PR #245の手動訂正で教室の確認を探す向きと準備時間を確認（2026-12-02）
+
+- `123ceef3`、46852366520試行1、iOS 26.5／SDK 27.2。教室入力直後は科目の実確認まで下方に1回移動した。その後、教員確認と送信無効を照合した11:55:33 UTCから、上方にある教室を下方へ2回探し、反転後3回で実確認した。教室確認の直前は11:56:41 UTC（約68秒）。3項目の確認・プレビュー・4項目目の拒否まで通過。採用ボタンを探す途中の12:01:22 UTCで準備込み2400秒に達し、終了124。起動だけで451.9秒。採用接触と再起動は未到達。 [iOS 26.5手動訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122611)
+- 同試行のiOS 27.0手動訂正、同SDK。教室入力後の科目と続く教員の実確認・送信無効まで通過。教室を下方へ2回探してから反転し、さらに上方へ2回移動した。12:43:55 UTCに `ManualAssistanceChecks+Navigation.swift:45` の現在のList列挙が `Timed out while evaluating UI query`。904.632秒、終了65。教室の確認ボタンには未接触。XCTest照会が停止した下位原因は未確定。 [iOS 27.0手動訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122310)
+- `manual-ack-cell`、`Could not observe the current native Button`、`Timed out while evaluating UI query` で正式45448844241の教室照会と、`c51b8b70` のiOS 26.5限定46848833790を照合した。#245は教室から科目へすでに下方を探す。限定成功のソースでは教員から教室へ上方を起点とし、反転なしの3回で実教室ボタンに到達した。限定ケース1073.824秒、準備と清掃込み2049.8秒、Simulatorの起動157.1秒。限定成功には同ブランチのほかのテスト差分と異なるRunner時間もある。#245には教室の確認だけに上方の開始ヒントを渡し、16回上限、可視性と有効性、実接触と各確認、採用・再起動の判定、Runner上限を維持する。 [iOS 26.5限定実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46848833790)
+
+### PR #245のiOS 26.5通常BはRuntime準備で停止、通常Aの保存再編集は完走（2026-12-02）
+
+- `123ceef3`、全体46852366520試行1、iOS 26.5通常B／SDK 27.2。11:14:44 UTCに既存Runtimeの削除が `CoreSimulator.simdiskimaged.SimDiskImageError` code 30（MobileAsset未回収）を返し、実行は11:15:18 UTCに終了1。既存Runtimeの交換段階で、XCTestと通常Bの操作は未開始。 [iOS 26.5通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122214)
+- 同じソースの保存済み変更行ケースはiOS 26.5で424.539秒、iOS 27.0で683.926秒で完走した。両OSで反映直後と再起動後にCの保持とBの除外を確認した。 [iOS 26.5通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122268) · [iOS 27.0通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122211)
+
+### PR #244のiOS 27通常Bで通知日の削除直後に古い値が返る（2026-12-02）
+
+- `ab85c616`、全体46845439230試行1、iOS 27.0／SDK 27.2。`testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors` は標準文字サイズの横並びと初期値7を確認した後、10:20:43 UTCに `ApplicationChecks+Notifications.swift:470` で削除後の期待値が空、実TextFieldの照会値が7となって失敗した。126.950秒。アプリは `field-edit-changed` を記録し、失敗時のPNGにはカーソルのある空欄と無効な「保存」が表示された。後続の入力上限・保存・エディタの再表示の検査は未到達。 [iOS 27.0通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174845)
+- `Native editor must contain the complete input|field-edit-changed|typeText` で140839794585の試験名入力を照合した。前回は空から入力全文、今回は7から空への更新で、両方とも入力直後に画面とAXの値が一致しなかった。既存の入力照会と同じ10秒内に同じ実TextFieldから期待する値を確認する。空欄はAXの実空文字列と照合する。一度の実入力、保存の無効／有効、両エディタを開き直したときの保存値の検査を維持する。Linux Swift 6.1.2の構文検査とテスト一覧の照合は成功。iOSの確認は未実行。 [先行の試験名入力](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585)
