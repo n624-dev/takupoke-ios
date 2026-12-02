@@ -7209,3 +7209,26 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `8e1077def8d627cde0f8e3ac22ef32b9fcb8a2a9`、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク、標準文字サイズ `large`。`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は週画面と警告の折りたたみ行に到達し、初期の実枠を記録した。警告行は `(16, 412, 343, 52.5)`、本文領域は `(0, 126, 375, 458)`、週グリッドは `(16, 472.5, 343, 728.5)`。16:12:35 UTCに `ApplicationChecks+Timetable.swift:941` で高さ52.5ptが上限52ptを超え、43.188秒で終了。初期の授業枠、展開、詳細、復旧後の確認は未到達。原因の判断前に観測を記録した。[実行46895276881・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895276881/job/143509867886)
 - `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery|52\.5|TimetableView+WeekSection|No visible list label` で、折りたたみ導入前の `c80fa438` と限定46850975487の記録、導入時の `4dfbc3d6` および今回の実装を照合した。以前の停止は最大文字のドラッグ始点だった。今回は標準文字の初期行。元の750×1334のPNG（SHA-256 `6c16ca89b8b5e4f36b4572f0b1ec744ef88d5ecd17cd3e84ca3b846ba6b092dc`）では、警告が1行に収まり、区切り線の間隔は隣の表示モード行とほぼ同じ。標準のList行の最小高さが候補のため、警告ボタンの操作領域とその行の最小値に同じ44ptを指定する。最大文字では本文の高さに応じて伸びる。[AppleのList行の最小高さ](https://developer.apple.com/documentation/swiftui/environmentvalues/defaultminlistrowheight)
 - 初期PNGでは火曜1限の文字がタブバーに重なっている。警告行の高さを修正した候補で、スクロール前に授業の文字全体が見える条件は別に実測する。既存ケースは標準の44〜52pt、初期の授業文字の包含と最大文字での行の拡大を実枠で検査するため、そのまま使う。
+
+### #243 小型画面の初期設定で認証失敗後のデータ行のAX枠と失敗画像が異なる（2026-12-02）
+
+- `67998d3e4f01464f72094b1c0ee0fbb578ed3f92`、[実行46933139446・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46933139446/attempts/1) の `small-dark`、iPhone SE（第3世代）／iOS 26.5（23F77）／SDK 27.2、ダーク、`accessibility-large`。`testAuthenticationFailureIsVisibleInSettingsAndSetup` は設定での実更新・3詳細への操作と初期設定での実更新・警告本文の撮影に到達。18:35:15 UTC、`ApplicationChecks+Settings.swift:905` の初期設定の3行確認で失敗した。最終のList観測は一意、全3行が期待の「要確認」で有効、各76.5pt、先頭順にy=46、122.5、199pt、本文枠はy=74〜584pt、エラー文に記録されたドラッグは2回。初期設定からの離脱と復旧時の撮影は未到達。
+- 失敗時のPNG（375×667、SHA-256 `659f4a20447e74769514646b1d2590882059ed570dbc27b67a464e24c714de44`）では3行が実際に約y=205〜434の範囲に収まっていた。初期設定の警告PNGでは3種の認証失敗本文が読め、manifest上の確認済み撮影は計5枚。同じ実行の `large-light` は復旧時を含む6枚の撮影を完了した。AXログと失敗画像は別時点の観測であり、ずれの発生要因は未確定。
+- 保存済みの完了ログを照合。ケースは377.340秒。警告撮影後のXCTest時刻359.29、363.73、371.90秒に、それぞれ+127.5、+170、+168.2ptの縦ドラッグを発行した。3回目はテストアプリがy=497.5ptで指を離すイベントまで受信した（`touch=10; phase=3; delivered=154`）。直前のAX観測では先頭がy=46ptだった。3回目から戻った後は15秒の観測期限を過ぎており、次のAX照会がなく、エラー文は3回目の前の観測を表示していた。失敗画像は3回目の後で、行の実移動約159ptと一致する。実ドラッグの不達や行の恒常的なクリップは確認されなかった。
+- `verifyDataRows|ACQUISITION_ROWS|testAuthenticationFailureIsVisibleInSettingsAndSetup|scrollDrag|Identity Binding` でN47・N96・N97、実行46861139154の設定入口、`bd620582` のList観測を照合した。以前の設定入口は大きいスワイプで対象を行き過ぎた。今回は3回とも同じ方向に移動し、最後の移動後の観測に到達しなかった。初期設定の更新操作から状態行、警告本文の順へ移動する。各反復のアプリsnapshotを1回にしてバー・キーボード・フッター・List・行を同時に採取し、表示後に実ボタンの照会を行う。
+
+### #243 iPhone 16の限定プレビューで折りたたんだ週警告が高さ52ptを超える（2026-12-02）
+
+- `b39b60beba3822ba2c00eada2d07f6d60da90cf9`、[限定46906232508・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46906232508/attempts/1)、iPhone 16／iOS 27.0 (24A434)／SDK 27.2、ライト、文字サイズ `large`。`testCompactWeekWarningPreview` は初期状態の実ボタン取得後、`ApplicationChecks+Timetable.swift:1169` の折りたたみ行の高さ検査で、実測52.3333ptが上限52ptを超えて停止した。折りたたみPNGの成功撮影、実タップ、展開PNGには未到達。
+- 直接確認した失敗時の393×852 PNG（SHA-256 `399724622440a8b824be73a4d3a93d3c80755cac8f8fe8c31298bc4479c677a5`）では、1行の警告、週の範囲、火曜1限の科目・教員・教室が見えた。試行のmanifestでは折りたたみと展開の両PNGが欠落。重複授業の直接撮影は同試行で成立した。
+
+### #243 44ptの最小高さを指定した後もiPhone 16の週警告が52ptを超える（2026-12-02）
+
+- `bb94c27c0d1c6bf5430af0a32c5ad3d8ef8996d9`、iPhone 16／iOS 27.0／SDK 27.2、ライト、標準文字サイズ `large`。`testCompactWeekWarningPreview` は折りたたまれた1行の警告ボタンを取得し、`ApplicationChecks+Timetable.swift:1169` の高さ検査で終了した。実測は52.333333333333314ptで、上限52ptを超えた。直前の試行46906232508と同じ実測値。折りたたみPNGの成功撮影、警告の実タップ、展開PNGには未到達。下位原因の判断前に観測を記録した。[限定46942100269・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46942100269/attempts/1)
+- 実ログでは18:46:33 UTCに停止し、ケースは48.919秒で終了した。失敗時の393×852 PNG（SHA-256 `427cbeed4cddb0eb6f3d4a05be097ccef67e6fe0e649d0c02be85cb0ed315a8a`）には一行の警告、週範囲、火曜一限の科目・教員・教室が見える。試行のmanifestでは両成功PNGが欠落した。重複授業の直接撮影は同じ試行で成立した。
+- `testCompactWeekWarningPreview|52\.5|52\.3333|TimetableView\+WeekSection|defaultMinListRowHeight|listRowInsets` で46895276881・46895277148・46906232508と、`e1b187f7`・`b39b60be`・`bb94c27c` の実装と計測を照合した。46895277148では後段の範囲取得で止まり、高さの上限はまだ検査していなかった。46906232508と46942100269の失敗PNGでは、警告を囲む区切り線の中心がどちらも同じ行にあり、画像上の行高も縮んでいない。最小値を44ptにしても、リストの行高はラベルの高さと上下insetの影響を受ける。iOS 26以降のAppleの案内に従い、上下と左右の行insetをそれぞれ明示する。ボタンラベルは44pt以上の必要高で配置し、利用できる横幅で折り返す。SwiftUI側の上下insetとコンテナの最小高それぞれの寄与は実測していないため、候補の行高は次のSimulator実行で確認する。[AppleのiOS 26リリースノート](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-26-release-notes)
+
+### #248 Linuxの通常UIプロジェクト生成がOpenStep変換で停止（2026-12-02）
+
+- 基点 `ce9be5c9` の統合差分、Debian 13／Swift 6.1.2／Python 3.12.14。`tools/app_test_project.py:538` で、PATH上の `plutil -convert json` が、架空のPickerプロジェクトのOpenStep変換を終了コード1で停止した。日本語プロファイルのSwift生成・構文検査、Xcodeの型検査、実操作・撮影は未到達。
+- `plutil|OpenStep|PropertyListSerialization` でN190、#243の通常UI生成、基点 `8af76461` の日英統合での同じ変換を照合した。生成器は同じApple形式を要求し、今回の製品・テスト差分は変換に関与しない。一時ディレクトリ内でFoundationによるOpenStep変換を使用し、実生成器で日英両プロファイルのSwiftソースを確認する。

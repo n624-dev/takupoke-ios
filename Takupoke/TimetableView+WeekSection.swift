@@ -378,15 +378,18 @@ private struct TimetableWeekNoticeRows: View {
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: Self.disclosureMinHeight)
+                .fixedSize(horizontal: false, vertical: true)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             .environment(\.defaultMinListRowHeight, Self.disclosureMinHeight)
             .accessibilityIdentifier("timetable-week-notice-disclosure")
             .accessibilityLabel(summary)
             .accessibilityValue(isExpanded ? String(localized: "展開済み", comment: "VoiceOver disclosure state.") : String(localized: "折りたたみ", comment: "VoiceOver disclosure state."))
             .accessibilityHint(isExpanded ? String(localized: "警告の詳細を閉じます", comment: "VoiceOver hint when the weekly warning disclosure is expanded.") : String(localized: "対象の日とクラス、確認や復旧の方法を表示します", comment: "VoiceOver hint when the weekly warning disclosure is collapsed."))
+            // The label supplies the touch height. Set the List's vertical insets separately.
+            .listRowInsets(.horizontal, 20)
+            .listRowInsets(.vertical, 0)
         }
         if summaries.isEmpty || isExpanded {
             ForEach(notices) { notice in
