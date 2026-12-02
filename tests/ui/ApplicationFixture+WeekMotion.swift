@@ -12,6 +12,11 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         weak var view: UIView?
         init(_ view: UIView) { self.view = view }
     }
+    private struct LandingStage {
+        let name: String
+        let startedCPU: TimeInterval
+        var childCPU: TimeInterval = 0
+    }
     @Published private(set) var report = "[]"
     @Published private(set) var isRecording = false
     private var bodies: [String: Reference] = [:]
@@ -29,6 +34,9 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
     private var weekContentBuildsAfterArrival = 0
     private var checkpoints: [[String: Any]] = []
     private var missingFrames: [Double] = []
+    private var firstLandingFrameSeen = false
+    private var landingStages: [LandingStage] = []
+    private var landingRenderCPU: [String: [String: Double]]?
     private var records: [[String: Any]] = []
     private var fingerDown = false
     private var badge: [String: Any] = [:]
@@ -73,6 +81,9 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         guard enabled else { return }
         self.source = bodies[source]?.view; self.target = bodies[target]?.view
         samples = []; missingFrames = []; checkpoints = []; arrivedAt = nil; finishedAt = nil
+        firstLandingFrameSeen = false
+        landingStages.removeAll()
+        landingRenderCPU = nil
         gridMetricReadsDuringMotion = 0
         gridGeometryWritesDuringMotion = 0
         weekContentBuildsAfterArrival = 0
@@ -108,6 +119,39 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         guard clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0 else { return -1 }
         return Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000
     }
+    // The opt-in generator brackets actual calls. SwiftUI may call a layout
+    // off the main thread, which cannot explain a gap in main-thread CPU.
+    func beginLandingCPUObservation() {
+        if isRecording { landingRenderCPU = [:] }
+    }
+    nonisolated static func beginLandingStage(_ name: String) -> Bool {
+        guard Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated {
+            let recorder = shared
+            guard recorder.landingRenderCPU != nil, recorder.finishedAt == nil,
+                  !recorder.firstLandingFrameSeen else { return false }
+            let cpu = recorder.threadCPUTime()
+            guard cpu >= 0 else { return false }
+            recorder.landingStages.append(LandingStage(name: name, startedCPU: cpu))
+            return true
+        }
+    }
+    nonisolated static func endLandingStage(_ began: Bool) {
+        guard began else { return }
+        MainActor.assumeIsolated {
+            let recorder = shared
+            guard let stage = recorder.landingStages.popLast() else { return }
+            let cpu = recorder.threadCPUTime()
+            guard cpu >= stage.startedCPU else { return }
+            let elapsed = cpu - stage.startedCPU
+            if let parent = recorder.landingStages.indices.last {
+                recorder.landingStages[parent].childCPU += elapsed
+            }
+            let ownCPU = max(0, elapsed - stage.childCPU)
+            recorder.landingRenderCPU?[stage.name, default: [:]]["calls", default: 0] += 1
+            recorder.landingRenderCPU?[stage.name, default: [:]]["exclusiveCPU", default: 0] += ownCPU
+        }
+    }
     func checkpoint(_ name: String) {
         guard enabled, link != nil else { return }
         if checkpoints.count < 32 {
@@ -130,6 +174,7 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         let now = CACurrentMediaTime()
         let cpu = threadCPUTime()
         if let a = point(source), let b = point(target), let row {
+            if arrivedAt != nil { firstLandingFrameSeen = true }
             let height = (row.layer.presentation() ?? row.layer).bounds.height
             samples.append(["t": now - releasedAt, "sourceX": a.x, "sourceY": a.y,
                             "targetX": b.x, "targetY": b.y, "rowHeight": height,
@@ -160,6 +205,7 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
                 "gridMetricReadsDuringMotion": gridMetricReadsDuringMotion,
                 "gridGeometryWritesDuringMotion": gridGeometryWritesDuringMotion,
                 "weekContentBuildsAfterArrival": weekContentBuildsAfterArrival]
+            if let landingRenderCPU { record["landingRenderCPU"] = landingRenderCPU }
             if let releasePoint {
                 record["releaseX"] = Double(releasePoint.x)
                 record["releaseY"] = Double(releasePoint.y)

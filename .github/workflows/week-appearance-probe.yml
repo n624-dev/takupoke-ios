@@ -9,6 +9,10 @@ on:
         type: choice
         default: week-motion
         options: [week-motion, week-navigation-and-yellow, yellow-contrast]
+      landing_cpu:
+        description: Time the first landed frame's layout and UIKit callbacks (week-motion)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,6 +51,7 @@ jobs:
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_UI_PROBE_CASE: ${{ inputs.focus || 'week-motion' }}
+      TKPK_UI_WEEK_LANDING_CPU: ${{ inputs.landing_cpu && (inputs.focus || 'week-motion') == 'week-motion' && '1' || '0' }}
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

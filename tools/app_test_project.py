@@ -58,6 +58,38 @@ def instrument_week_motion(text):
     return text
 
 
+WEEK_LANDING_CPU_STAGES = (
+    ('    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {',
+     'week-columns-size'),
+    ('    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {',
+     'week-columns-place'),
+    ('    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {\n'
+     '        guard subviews.indices.contains(currentIndex) else { return .zero }',
+     'week-pages-size'),
+    ('    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {\n'
+     '        let pageProposal = ProposedViewSize(width: bounds.width, height: nil)',
+     'week-pages-place'),
+    ('    private func adjustHeight(_ link: CADisplayLink) {', 'height-callback'),
+    ('        func attach() {', 'scroll-attach'),
+    ('            if let scroll, scroll.accessibilityElementsHidden == isDisplayed {', 'native-accessibility'),
+)
+
+
+def instrument_week_landing_cpu(text):
+    arrival = '        FixtureWeekMotionRecorder.shared.arrived()'
+    assert text.count(arrival) == 1, 'Week landing CPU observation has no arrival marker'
+    text = text.replace(arrival, arrival + '\n        FixtureWeekMotionRecorder.shared.beginLandingCPUObservation()')
+    for marker, stage in WEEK_LANDING_CPU_STAGES:
+        assert text.count(marker) == 1, 'Week landing CPU observation insertion point missing: ' + marker
+        indent = ' ' * (len(marker) - len(marker.lstrip()) + 4)
+        line, separator, following = marker.partition('\n')
+        text = text.replace(marker, line + (
+            f'\n{indent}let observingCPU = FixtureWeekMotionRecorder.beginLandingStage("{stage}")'
+            f'\n{indent}defer {{ FixtureWeekMotionRecorder.endLandingStage(observingCPU) }}'
+        ) + separator + following)
+    return text
+
+
 def add_swift_sources(project, target, paths, prefix):
     objects = project['objects']
     phases = [objects[key] for key in objects[target]['buildPhases']
@@ -726,6 +758,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
 ''' + marker)
         if path.name == 'TimetableView+Grid.swift':
             text = instrument_week_motion(text)
+            if os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1':
+                text = instrument_week_landing_cpu(text)
             marker = next(line for line in text.splitlines() if '.modifier(WeekGridAccessibility(' in line)
             assert marker in text, 'Timetable grid probe insertion point missing'
             text = text.replace(marker, marker + '''

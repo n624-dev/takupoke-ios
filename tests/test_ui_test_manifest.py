@@ -254,6 +254,8 @@ OBSERVE
         self.assertIn("week-navigation-and-yellow, yellow-contrast", workflow)
         self.assertIn("default: week-motion", workflow)
         self.assertIn("inputs.focus || 'week-motion'", workflow)
+        self.assertIn("type: boolean\n        default: false", workflow)
+        self.assertIn("inputs.landing_cpu && (inputs.focus || 'week-motion') == 'week-motion'", workflow)
         self.assertIn("testTimetableCommonClocksAndEventOnlyWeekScale", manifest.PROBE_GROUPS["week-motion"])
 
         contact_file = "NativeTestContacts.swift"
@@ -265,6 +267,15 @@ OBSERVE
         self.assertIn('"liftUpAtOffset:"', contacts)
         self.assertEqual(contacts.count("try deliver(record)"), 1)
         generated_grid = app_test_project.instrument_week_motion(source)
+        measured_grid = app_test_project.instrument_week_landing_cpu(generated_grid)
+        for marker, stage in app_test_project.WEEK_LANDING_CPU_STAGES:
+            self.assertEqual(measured_grid.count(f'beginLandingStage("{stage}")'), 1)
+            with self.assertRaises(AssertionError):
+                app_test_project.instrument_week_landing_cpu(generated_grid.replace(marker, "", 1))
+        self.assertEqual(re.sub(r'^ +(?:FixtureWeekMotionRecorder.shared.beginLandingCPUObservation\(\)|'
+                                r'let observingCPU = .*|'
+                                r'defer \{ FixtureWeekMotionRecorder.endLandingStage\(observingCPU\) \})\n',
+                                "", measured_grid, flags=re.MULTILINE), generated_grid)
         promotion = generated_grid.split("private func promote(", 1)[1].split("private func finishHeight(", 1)[0]
         self.assertLess(promotion.index("releaseHeldScroll()"), promotion.index('checkpoint("scroll-restored")'))
         self.assertLess(promotion.index("transition = nil"), promotion.index("signalHeightWindow()"))
