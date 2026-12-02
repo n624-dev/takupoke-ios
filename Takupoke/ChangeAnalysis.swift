@@ -292,11 +292,22 @@ struct ChangeEditionProvenance: Codable, Hashable {
 }
 
 struct ChangeManualNoticeEvidence: Codable, Equatable {
+    struct Subjects: Codable, Equatable {
+        let before: String
+        let after: String
+
+        init(_ record: ScheduleChange) {
+            before = ScheduleUpdateNotice.digest(record.before_subject)
+            after = ScheduleUpdateNotice.digest(record.after_subject)
+        }
+    }
+
     var personalResults: [String]
     var protectedPreviousResults: [String]
     // Independently verified source values for applied corrections and exclusions.
     var verifiedOriginals: [String: String]
     var verifiedExclusions: [String]
+    var verifiedOriginalSubjects: [String: Subjects]? = nil
 }
 
 struct ChangeAnalysis: Codable {

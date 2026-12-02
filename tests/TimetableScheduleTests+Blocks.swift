@@ -90,6 +90,50 @@ extension TimetableScheduleTests {
             .normal(subject: "架空科目A", teacher: "架空教員A", room: "架空教室A"))
     }
 
+    func testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2032-06-04"))
+        let home = "1_1", department = "1_IT"
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更内容", "変更前", "変更後"]
+        let old = try ChangeNormalizer.resolve([header, ["1", "1", day.iso8601, "1", "休講", "架空科目A", ""]], defaultYear: 2032)
+        let current = try ChangeNormalizer.resolve([header, ["1", "全", day.iso8601, "1", "変更", "", "架空科目B"],
+            ["1", "IT", day.iso8601, "1", "変更", "架空科目A", "架空科目C"]], defaultYear: 2032)
+        let previous = ChangeAnalysis(sourceDigest: "fictional-previous", sourceName: "架空前回.xlsx",
+            defaultYear: 2032, parsedAt: Date(), resolution: old)
+        var accepted = ChangeAnalysis(sourceDigest: "fictional-current", sourceName: "架空今回.xlsx",
+            defaultYear: 2032, parsedAt: Date(), resolution: current)
+        try accepted.retainLastKnown(from: previous, check: {})
+        func lesson(_ name: String, teacher: String) -> PDFLesson {
+            .init(className: name, weekday: day.schoolWeekday, period: 1,
+                names: .init(subject: "架空科目A", teacher: teacher, room: "架空教室A"), sourceText: "架空科目A", page: 1)
+        }
+        let matching = lesson(home, teacher: "架空教員A")
+        let parallel = lesson(home, teacher: "架空教員B")
+        let counterpart = lesson(department, teacher: "架空教員A")
+        func agenda(_ lessons: [PDFLesson]) -> TimetableDaySchedule {
+            let timetable = PDFAnalysis(kind: .timetable, sourceDigest: "fictional-pdf", sourceName: "架空資料.pdf",
+                parsedAt: Date(), schoolYear: 2032, term: "前期", lessons: lessons, events: [], notices: [])
+            return TimetableDaySchedule(timetable: timetable, changes: accepted, events: nil, specials: [], includesChanges: true)
+        }
+        let single = agenda([matching, counterpart])
+        let plan = single.changePlan(on: day, classes: [home, department], international: false)
+        XCTAssertEqual(plan.applications.count, 1)
+        XCTAssertEqual(plan.applications.first?.memberships[department]?.after_subject, "架空科目C")
+        XCTAssertNil(plan.applications.first?.memberships[home])
+        let confirmed = try XCTUnwrap(plan.applications.first?.memberships[department])
+        XCTAssertEqual(single.relatedChanges(for: confirmed, on: day).map(\.displayClassName), [home])
+        XCTAssertEqual(single.sourceIndex.slot(on: day, period: 1, className: home, includesChanges: true)
+            .changes.first?.retainedFrom?.sourceDigest, previous.sourceDigest)
+
+        let simultaneous = agenda([matching, parallel, counterpart]).changePlan(on: day,
+            classes: [department, home], international: false)
+        XCTAssertEqual(simultaneous.applications.count, 2)
+        let retained = simultaneous.applications.filter { $0.memberships[home]?.retainedFrom != nil }
+        XCTAssertEqual(retained.map(\.affectedLesson), [.normal(subject: "架空科目A", teacher: "架空教員B", room: "架空教室A")])
+        let homeBlocks = simultaneous.blocks(for: home, isInternationalStudent: false)
+        XCTAssertTrue(homeBlocks.contains { $0.content == .normal(matching) })
+        XCTAssertTrue(homeBlocks.contains { if case .change(let change) = $0.content { return change.isCancellation }; return false })
+    }
+
     func testMatchingAdjacentNormalAndExamLessonsBecomeSpanningCards() throws {
         let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
         var normal = timetable(term: "前期")
