@@ -1,3 +1,8 @@
+## PR #244の全体CI試行1で両OSの通常UI Bが失敗（2026-12-02）
+
+- ソース `87cf80bf`、[全体46891711658・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/attempts/1)、SDK 27.2。[iOS 27.0の通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567394) は16:26:21 UTC、[iOS 26.5の通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567561) は16:53:06 UTCに、どちらもステップ5 `Exercise app screens with synthetic data` が終了コード1で失敗した。
+- GitHubの注記で終了コードを確認した。ジョブログ取得は接続終了、ダウンロード先は環境のプロキシで拒否され、照会時点では試行全体のログも未取得。`通常UI B|通常B|合成データ|Exercise app screens with synthetic data|終了1` でPR #238の同じログ取得制限を照合した。今回の失敗ケース、ケース内の到達点、原因は未確定。
+
 ## #232 全体CI試行2でカウントダウンの入力直後に末尾が返らない（2026-12-02）
 
 - `ab85c616`、[全体46845439230・試行2のiOS 27.0通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143439267620)、SDK 27.2。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は破損時の操作制限、通知取消、初期化の取消と確定、新規の実編集画面まで通過。12:28:05 UTC、`ApplicationChecks+Notifications.swift:219` の直後のAX値は `Fictional Recover`、期待は `Fictional Recovery`。ケース239.564秒。実欄への18件の編集通知が記録され、最後の通知はAX照会の開始後。失敗PNG（104367バイト、SHA-256 `2d7842c22b3abb82a398fc781c6c7ddc5f8f42abde167d22823546f05984d388`）には末尾の `y` とその直後のカーソルが表示された。保存の実操作と再起動後の照合は未到達。
