@@ -986,6 +986,22 @@ precondition(!absent)
             with self.assertRaises(AssertionError):
                 app_test_project.instrument_notification_switch(changed)
 
+    def test_notification_background_fixture_only_changes_the_worker_input(self):
+        source = (ROOT / "Takupoke/MaterialsModel.swift").read_text(encoding="utf-8")
+        generated = app_test_project.instrument_notification_background_workbook(source)
+        callback = "    func refreshInBackground() async -> Bool {"
+        self.assertEqual(source.split(callback)[0], generated.split(callback)[0])
+        capture = "        let fixtureRevision = FixtureNotificationAcceptance.workbookRevision\n"
+        input = ("                    if let fixtureRevision {\n"
+                 "                        try FixtureNotificationAcceptance.adoptWorkbook(worker.library, revision: fixtureRevision)\n"
+                 "                    }\n")
+        self.assertEqual(generated.count(capture), 1)
+        self.assertEqual(generated.count(input), 1)
+        self.assertEqual(generated.replace(capture, "").replace(input, ""), source)
+        background = generated.split(callback)[1].split("    func perform(")[0]
+        self.assertLess(background.index(capture), background.index("try worker.open()"))
+        self.assertLess(background.index(input), background.index("try Self.refreshSelectedFiles"))
+
     def test_notification_readiness_probe_observes_os_without_granting_or_saving(self):
         launch = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
         self.assertIn('"testNotificationControlsAndAppearance": ["--theme-probe", "--notification-permission-probe", "--fixture-input-trace"]', launch)
@@ -1036,6 +1052,7 @@ precondition(!absent)
         self.assertNotIn("TKPK_NOTIFICATION_SETTINGS_READ", workflow)
         checks = (ROOT / "tests/ui/ApplicationChecks+Notifications.swift").read_text(encoding="utf-8")
         self.assertIn('"notRequested"', checks)
+
         self.assertIn('changes=false;saved=false;specials=false;savedSpecials=false;', checks)
         activate_switch = 'tapNativeSwitch(toggle, thumbDragDuration: thumbDragDuration)'
         self.assertEqual(len(re.findall(r"\btapNativeSwitch\s*\(\s*toggle\b", checks)), 1)

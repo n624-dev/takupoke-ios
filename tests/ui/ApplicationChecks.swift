@@ -98,6 +98,12 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testVoiceOverReadsTimetableCard": ["--mapped-names"],
             "testNotificationControlsAndAppearance": ["--theme-probe", "--notification-permission-probe", "--fixture-input-trace"],
             "testChangedDataProducesOneLocalNotification": ["--notification-permission-probe", "--fixture-input-trace"],
+            "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges": [
+                "--localized-background-notifications", "--notification-permission-probe", "--fixture-input-trace",
+            ],
+            "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce": [
+                "--notification-permission-probe", "--fixture-input-trace",
+            ],
             "testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption": ["--recovery-preview"],
             "testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis": [
                 "--recovery-preview", "--recovery-parallel",

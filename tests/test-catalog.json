@@ -980,12 +980,14 @@
         "tools/check_localization.py",
         "tools/localization_source_checks.py",
         "tools/localization_source_exclusions.json",
-        "tools/localization_test_matrix.py"
+        "tools/localization_test_matrix.py",
+        "tests/ui/ApplicationFixture+NotificationAcceptance.swift"
       ],
       "checks": [
         "tests/test_localization.py",
         "tests/test_ui_warning_evidence.py",
         "tests/ui/ApplicationChecks+Localization.swift",
+        "tests/ui/ApplicationChecks+NotificationAcceptance.swift",
         "tests/ui/ApplicationChecks+Notifications.swift",
         "tests/ui/ApplicationChecks+Recovery.swift",
         "tests/ui/ApplicationChecks+ServiceWarnings.swift",

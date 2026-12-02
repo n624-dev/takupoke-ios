@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`50caa79d2dccef35a074818fff745ae4deaa3fca5b23b992e5153a649dd9c559`
+`d44784b5dcf152f0b38163d9387b368d930cedc80183d0b8ff92c3d6ca95ff51`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -127,6 +127,7 @@ bash tools/test-app-ui.sh
 - `test_status_launch_does_not_inherit_a_previous_events_fixture`
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
+- `test_notification_background_fixture_only_changes_the_worker_input`
 - `test_notification_readiness_probe_observes_os_without_granting_or_saving`
 - `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
 - `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`

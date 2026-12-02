@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`8653e660755498182d596dbf56b8f2d26474d9de19ad0cc9591bf0c28ff840b9`
+`8f96092dfd62cc6d347fda939c401a063921b428d5b592de616577f8b023a0c6`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -19,6 +19,7 @@ bash tools/test-manual-ui.sh
 - [tools/localization_source_checks.py](../../tools/localization_source_checks.py)
 - [tools/localization_source_exclusions.json](../../tools/localization_source_exclusions.json)
 - [tools/localization_test_matrix.py](../../tools/localization_test_matrix.py)
+- [tests/ui/ApplicationFixture+NotificationAcceptance.swift](../../tests/ui/ApplicationFixture+NotificationAcceptance.swift)
 
 ## [tests/test_localization.py](../../tests/test_localization.py)
 
@@ -62,6 +63,11 @@ bash tools/test-manual-ui.sh
 - `testNativePseudolanguageExpandsRealTabLabels`
 - `testNativeSettingsLanguageChangeKeepsSavedClass`
 - `testNativeIPadCompatibilityInBothOrientations`
+
+## [tests/ui/ApplicationChecks+NotificationAcceptance.swift](../../tests/ui/ApplicationChecks+NotificationAcceptance.swift)
+
+- `testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges`
+- `testNativeSettingsLanguageChangeDeliversExistingCountdownOnce`
 
 ## [tests/ui/ApplicationChecks+Notifications.swift](../../tests/ui/ApplicationChecks+Notifications.swift)
 

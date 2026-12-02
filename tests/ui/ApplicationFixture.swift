@@ -121,6 +121,7 @@ struct SimulatorApplication: App {
     @State private var notificationProbe = "待機中"
     @State private var notificationTitle = ""
     @State private var notificationDeliveryProof = "待機中"
+    @StateObject private var notificationAcceptance = FixtureNotificationAcceptance()
     @State private var recoveryOCRProbe = "OCR実行中"
     @State private var recoveryTableProbe = ""
     @State private var recoveryOffProbe = "未実行"
@@ -293,6 +294,17 @@ struct SimulatorApplication: App {
                     if ProcessInfo.processInfo.arguments.contains("--retention-corrupt") {
                         SimulatorRetentionProofView()
                     }
+                    if applicationReady {
+                        let arguments = ProcessInfo.processInfo.arguments
+                        let background = arguments.contains(FixtureNotificationAcceptance.backgroundFlag)
+                        if background || arguments.contains(FixtureNotificationAcceptance.countdownFlag) {
+                            FixtureNotificationAcceptanceControls(proof: notificationAcceptance, background: background)
+                                .padding(.bottom, 60)
+                        }
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                    notificationAcceptance.didEnterBackground()
                 }
                 .overlay(alignment: .topLeading) {
                     if applicationReady {
@@ -414,8 +426,7 @@ struct SimulatorApplication: App {
                 }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
-            await BackgroundRefresh.schedule()
-            await ApplicationData.shared.refreshInBackground()
+            await FixtureNotificationAcceptance.refresh()
         }
     }
     private static func seed() throws {
@@ -607,6 +618,9 @@ struct SimulatorApplication: App {
             try Data().write(to: base.appendingPathComponent("fixture-seeded"))
         }
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--schedule-localized-countdown") {
+            try FixtureNotificationAcceptance.seedSchoolCountdown(in: base)
+        }
         if arguments.contains("--warning-links-preferences-unreadable") {
             defaults.set(Data("{".utf8), forKey: "linkPreferences.v1")
         }

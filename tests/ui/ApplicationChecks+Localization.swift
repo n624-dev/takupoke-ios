@@ -188,62 +188,9 @@ extension ApplicationChecks {
         // Every launch after this point leaves language and region selection to
         // iOS Settings. Keep this test's synthetic stores across the changes.
         app.launchArguments.removeAll()
-        let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        func setting(_ title: String) -> XCUIElement {
-            let row = preferences.staticTexts[title].firstMatch
-            for _ in 0..<6 where !row.isHittable { preferences.swipeUp() }
-            XCTAssertTrue(row.isHittable, preferences.debugDescription)
-            return row
-        }
-        func ensureJapaneseIsAPreferredSystemLanguage() {
-            preferences.launch()
-            setting("General").tap()
-            setting("Language & Region").tap()
-            let japanese = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
-                                                                      "Japanese", "日本語")).firstMatch
-            if !japanese.exists {
-                let add = preferences.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Add Language")).firstMatch
-                XCTAssertTrue(add.isHittable, preferences.debugDescription)
-                add.tap()
-                let search = preferences.searchFields.firstMatch
-                XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
-                search.tap()
-                search.typeText("Japanese")
-                XCTAssertTrue(japanese.waitForExistence(timeout: 10), preferences.debugDescription)
-                japanese.tap()
-                let keepEnglish = preferences.buttons["Use English"].firstMatch
-                XCTAssertTrue(keepEnglish.waitForExistence(timeout: 10), preferences.debugDescription)
-                keepEnglish.tap()
-                XCTAssertTrue(japanese.waitForExistence(timeout: 15), preferences.debugDescription)
-            }
-            preferences.terminate()
-        }
-        func selectLanguage(_ name: String) {
-            preferences.launch()
-            let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
-            for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
-            XCTAssertTrue(apps.isHittable, preferences.debugDescription)
-            apps.tap()
-            let search = preferences.searchFields.firstMatch
-            XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
-            search.tap()
-            search.typeText("Takupoke")
-            let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
-            XCTAssertTrue(entry.waitForExistence(timeout: 10), preferences.debugDescription)
-            entry.tap()
-            let language = preferences.cells.containing(.staticText, identifier: "Language").firstMatch
-            XCTAssertTrue(language.waitForExistence(timeout: 10), preferences.debugDescription)
-            language.tap()
-            let choice = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
-                name, name == "Japanese" ? "日本語" : name)).firstMatch
-            for _ in 0..<4 where !choice.isHittable { preferences.swipeUp() }
-            XCTAssertTrue(choice.isHittable, preferences.debugDescription)
-            choice.tap()
-            preferences.terminate()
-            launchReady(waitForReadyMarker: false)
-        }
         ensureJapaneseIsAPreferredSystemLanguage()
-        selectLanguage("English")
+        selectSystemAppLanguage("English")
+        launchReady(waitForReadyMarker: false)
         let english = app.tabBars.buttons["Settings"]
         XCTAssertTrue(english.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(pressNativeTabIcon("Settings", in: app, timeout: 45))
@@ -255,7 +202,8 @@ extension ApplicationChecks {
         tap("4-IT")
         XCTAssertTrue(app.switches["Also Show Lessons for International Students"].exists, app.debugDescription)
 
-        selectLanguage("Japanese")
+        selectSystemAppLanguage("Japanese")
+        launchReady(waitForReadyMarker: false)
         XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(pressNativeTabIcon("設定", in: app, timeout: 45))
         let japaneseClass = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "クラス")).firstMatch
@@ -284,6 +232,62 @@ extension ApplicationChecks {
             XCTAssertGreaterThan(content.frame.height, content.frame.width, "Require a portrait app viewport")
             captureWarningEvidence("localized-ipad-" + name, anchor: home, viewport: app.frame, systemScreen: true)
         }
+    }
+
+    func ensureJapaneseIsAPreferredSystemLanguage() {
+        let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        func setting(_ title: String) -> XCUIElement {
+            let row = preferences.staticTexts[title].firstMatch
+            for _ in 0..<6 where !row.isHittable { preferences.swipeUp() }
+            XCTAssertTrue(row.isHittable, preferences.debugDescription)
+            return row
+        }
+        preferences.launch()
+        setting("General").tap()
+        setting("Language & Region").tap()
+        let japanese = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
+                                                                  "Japanese", "日本語")).firstMatch
+        if !japanese.exists {
+            let add = preferences.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Add Language")).firstMatch
+            XCTAssertTrue(add.isHittable, preferences.debugDescription)
+            add.tap()
+            let search = preferences.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
+            search.tap()
+            search.typeText("Japanese")
+            XCTAssertTrue(japanese.waitForExistence(timeout: 10), preferences.debugDescription)
+            japanese.tap()
+            let keepEnglish = preferences.buttons["Use English"].firstMatch
+            XCTAssertTrue(keepEnglish.waitForExistence(timeout: 10), preferences.debugDescription)
+            keepEnglish.tap()
+            XCTAssertTrue(japanese.waitForExistence(timeout: 15), preferences.debugDescription)
+        }
+        preferences.terminate()
+    }
+
+    func selectSystemAppLanguage(_ name: String) {
+        let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        preferences.launch()
+        let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
+        for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
+        XCTAssertTrue(apps.isHittable, preferences.debugDescription)
+        apps.tap()
+        let search = preferences.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
+        search.tap()
+        search.typeText("Takupoke")
+        let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), preferences.debugDescription)
+        entry.tap()
+        let language = preferences.cells.containing(.staticText, identifier: "Language").firstMatch
+        XCTAssertTrue(language.waitForExistence(timeout: 10), preferences.debugDescription)
+        language.tap()
+        let choice = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
+            name, name == "Japanese" ? "日本語" : name)).firstMatch
+        for _ in 0..<4 where !choice.isHittable { preferences.swipeUp() }
+        XCTAssertTrue(choice.isHittable, preferences.debugDescription)
+        choice.tap()
+        preferences.terminate()
     }
 
     private func enterLocalizedSettings(_ title: String, capture: String) {

@@ -429,6 +429,20 @@ def instrument_countdown_notification_draft(text):
     assert text.count(COUNTDOWN_TOGGLE) == 1, 'Countdown notification toggle insertion point missing'
     return text.replace(COUNTDOWN_TOGGLE, COUNTDOWN_TOGGLE + COUNTDOWN_TOGGLE_TRACE)
 
+
+def instrument_notification_background_workbook(text):
+    head, callback = text.split('    func refreshInBackground() async -> Bool {')
+    start = '        let year = automaticChangeSchoolYear\n'
+    assert start in callback, 'Background workbook stimulus capture point missing'
+    callback = callback.replace(start, start + '        let fixtureRevision = FixtureNotificationAcceptance.workbookRevision\n', 1)
+    observation = '                    try worker.open()\n'
+    assert observation in callback, 'Background workbook stimulus worker point missing'
+    callback = callback.replace(observation, observation + '''                    if let fixtureRevision {
+                        try FixtureNotificationAcceptance.adoptWorkbook(worker.library, revision: fixtureRevision)
+                    }
+''', 1)
+    return head + '    func refreshInBackground() async -> Bool {' + callback
+
 def instrument_recovery_fixture(text):
     failure = '    var failure: String? { failureReason?.message }'
     cancel = '    func cancel() {'
@@ -549,6 +563,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
             text = instrument_retention_notifications(text)
         if path.name == 'CountdownModel.swift':
             text = instrument_countdown_notification_center(text)
+        if path.name == 'MaterialsModel.swift':
+            text = instrument_notification_background_workbook(text)
         if path.name == 'Countdown.swift':
             marker = '        try Self.write(bytes, to:backup)'
             assert text.count(marker) == 1, 'Synthetic countdown storage failure insertion point missing'

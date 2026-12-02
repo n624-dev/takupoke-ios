@@ -11,6 +11,7 @@ CHECK_SOURCES = (
     "ApplicationChecks.swift",
     "ApplicationChecks+Navigation.swift",
     "ApplicationChecks+Localization.swift",
+    "ApplicationChecks+NotificationAcceptance.swift",
     "NativeTabActivation.swift",
     "NativeTestContacts.swift",
     "ApplicationChecks+Changes.swift",
@@ -37,6 +38,7 @@ FIXTURE_SOURCES = (
     "ApplicationFixture+Recovery.swift",
     "ApplicationFixture+OCR.swift",
     "ApplicationFixture+NotificationPermission.swift",
+    "ApplicationFixture+NotificationAcceptance.swift",
     "ApplicationFixture+WeekMotion.swift",
     "ApplicationFixture+WeekHandoff.swift",
 )
@@ -159,6 +161,8 @@ LOCALIZATION_PROBES = {
     "localization-fallback": ("testNativeUnsupportedLanguageFallsBackToJapanese",),
     "localization-pseudolanguage": ("testNativePseudolanguageExpandsRealTabLabels",),
     "localization-settings": ("testNativeSettingsLanguageChangeKeepsSavedClass",),
+    "localization-notification-background": ("testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",),
+    "localization-notification-language-change": ("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce",),
     "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
 }
 PROBE_GROUPS = {

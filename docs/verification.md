@@ -9803,3 +9803,10 @@ Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース
 - `testChangedDataProducesOneLocalNotification|testNotificationControlsAndAppearance|CountdownModel|expirePrivateNotices` で、N183-CI16〜17、N183-CI24と、学内資料の切替と同時に完了した公開通知の取り消し記録を照合した。今回は通知操作・許可・更新判定を維持し、既存の予約の文言だけを同じIDと日本時間の日時で置き換える。
 - Linux Swift 6.1.2で通知のライフサイクル16件とUIマニフェスト54件が成功した。通知センターのテストダブルで、旧予約の通知文の置換、利用者の予定名・同じトリガーと付属情報の維持、置換失敗後の再試行、再照合時の重複なし、無効化と同時に受け付けた置換の取り消しを確認した。Swift構文、テスト台帳507ファイル、差分の空白も確認した。
 - Appleの通知センターでの言語選択、日英の複数形、バックグラウンドと実配信はiOS Simulator・実機で確認する。
+
+### #247 バックグラウンドの通知とアプリ言語変更後の予約通知
+
+- `testChangedDataProducesOneLocalNotification|testNotificationControlsAndAppearance|SpringBoard|expirePrivateNotices` で、N183-CI16〜17と学内資料の切替後に完了した旧予約の回帰を照合した。以前の通知試験は前景での1件と保留予約の照合が中心だった。今回の予約置換は同じ所有者が有効でも時刻・クラス範囲が異なれば取り消す。Linux Swift 6.1.2の実メソッド検査で、遅延受付と通知設定オフ・時刻変更・クラス変更・処理取り消し・保管期限の変更を照合した。
+- `localization-notification-background` は日本語・英語の起動ごとに、架空のXLSX結果をバックグラウンド更新の資料取得境界で渡す。Home操作後の実アプリ状態、製品の更新実行時刻、iOSの配信件数、実通知センターの1件と複数件の本文を確認する。iOSによる自動起動の時刻は試験から指定しない。この検査の開始はSimulatorの背景遷移を使う。
+- `localization-notification-language-change` は端末の優先言語を英語に保ち、英語で架空学校行事の通知を予約してから、アプリを終了し、iOSのアプリ別言語を日本語に切り替える。通知センターで原文の行事名と日本語本文を確認する。その後の一度の起動で通知ID・タイムゾーンを含む予約日時の記録・実配信時刻・件数を照合する。両ケースは実OS画面を成功したXCTestからPNG添付として記録する。
+- Linuxで変更Swiftの構文、通知の置換とキャンセル、XCTestの登録と生成器、ローカライズ・画像台帳を確認した。Xcodeビルド・実iOS通知画面の撮影・配信は候補のApple Simulatorで確認する。

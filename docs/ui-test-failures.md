@@ -7129,3 +7129,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `963ea073`、Linux／Python 3.12.14／Swift 6.1.2。追加の言語別画面を統合した後のUIマニフェスト検査56件のうち4件は、最大文字の週警告アンカー、通知準備の待機位置、保存した変更と確認ダイアログのソース照合で失敗した。Simulatorの実操作・撮影は未到達。
 - `test_enlarged_week_warning|test_retained_row_checks|test_row_apply|test_notification_readiness_probe` で旧ケースと同じ観測・保存順を照合。日本語固定の照会と、ネストした `ui(...)` の閉じ括弧で早く終わるSwitch呼び出し検査を修正する。週警告と対象日、元科目と除外科目、実確認の各タップ、3つのSwitchと0.33秒の物理操作を同じ条件で要求する。
+
+### #247 新しい通知XCTestのLinux台帳検査
+
+- 2026-12-02、基点 `decebcc9` に予約置換修正 `44004d72` を加えた作業差分、Linux Swift 6.1.2／Python 3.12。通知XCTestの構文検査は成功。テスト台帳は架空入力のSwiftファイルをXCTest宣言側へ登録して拒否した。画像台帳は新しい通知画像が既存の必須公開チェックポイント一覧にないため拒否した。Appleビルド・通知配信は未実行。
+- `No test declarations|known_cases_and_keeps_pending|画像台帳` で台帳の分担と検証を照合した。架空入力のSwiftは関連ソースとして登録する。通知の実画像は各新規XCTestの成功添付として出力する。既存の必須公開画像の条件や台帳は変えない。
