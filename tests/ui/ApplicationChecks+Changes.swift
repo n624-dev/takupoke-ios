@@ -14,7 +14,10 @@ extension ApplicationChecks {
         XCTAssertTrue(oldHomeRow.label.contains("前回結果"))
         oldHomeRow.tap()
         screen("時間割変更")
-        XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(contains("前回結果の解析日時")).element,
+        // Both iOS versions expose a title-only node alongside the combined label and date.
+        let analysedAt = NSPredicate(format: "label MATCHES %@",
+                                     #"前回結果の解析日時、[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}"#)
+        XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(analysedAt).element,
                               navigation: "時間割変更").exists)
         dismissLesson(title: "時間割変更")
 
