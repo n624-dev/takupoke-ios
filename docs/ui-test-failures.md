@@ -7107,3 +7107,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 候補 `9e763c0f`、Debian 13／Python 3.12.14／Swift 6.1.2、SDKとSimulatorなし。`test_all_source_tests_are_assigned_once_and_both_os_checks_are_required` と `test_both_suites_use_the_same_native_tab_contact` が静的なマニフェスト・操作コードの照合で失敗した。iOSの操作・撮影は未到達。
 - 同一候補の56件のUIマニフェスト照合で、公開ゲートの旧24件・依存先一覧、手動タブの日本語リテラル、復旧後のready直接照会で合計4失敗・1エラー。手動runnerの架空実行は、検証時にimportする `ui_test_manifest.py` が証跡台帳を見つけられず、完了・実行識別の判定前に停止した。先行の全件固定数、共通タブ操作、手動撮影の記録と照合した。旧90 UIケース、両OSの手動5ケース、全ての既存ゲートを保持し、追加の言語ゲートと実ロケール確認を固定値・順序の検査に含める。手動runnerの架空作業先には実台帳をコピーする。
+
+### #247 アプリのリソースを持たないSwiftホストの表示が英語書式になる（2026-12-02）
+
+- 統合候補 `1641b7eb` の Debian 13／Swift 6.1.2／SQLite 3.53.4。`tools/test-parsing.sh` は849件を実行し、`TimetableNameTests` の2ケースと `TimetableScheduleTests` の2ケースで12アサーション失敗。時限範囲とVoiceOverに英語の記号が入り、週と警告範囲に英語の月名が入った。日本語文言の内容、試験・変更の判定、保存には同じ失敗が出ていない。Appleのアプリバンドルによる表示は未到達。
+- 比較用のLinux Swiftインタープリターで `Bundle.main.developmentLocalization` を単独表示すると、Foundationのgetter内でsignal 4になった。先の849件ではこのgetterを呼んでおらず、異なる停止段階。Appleアプリ内の選択言語を尊重しつつ、アプリの言語を持たないホストのフォールバックをこのgetterに依存せず確認する。
+- `時間割文言プローブ|Linux.*Foundation|WeekRangeRetainsBothDates` で、以前はFoundation API不足で止まった検査と今回の実出力を照合した。このホストの `Bundle.main.localizations` は空だが `preferredLocalizations` は `en` を返し、現在地域は `001`。日本語でも地域 `001` の数値日付は日・月の順になった。日本語カタログを持つアプリだけOSの選択言語と地域を使用し、アプリの言語リソースがないホストでは日本語・日本を既定にする。既存の日本語期待値と英語・地域別の書式検査を維持する。

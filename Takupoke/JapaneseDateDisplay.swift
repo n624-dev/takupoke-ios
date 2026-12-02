@@ -5,8 +5,15 @@ import Foundation
 enum JapaneseDateDisplay {
     static let timeZone = SchoolDate.japanCalendar.timeZone
 
-    static let locale = locale(preferredLocalization: Bundle.main.preferredLocalizations.first,
-                               region: Locale.current.regionCode)
+    static let locale: Locale = {
+        let bundle = Bundle.main
+        // Shared parsing tests have no app localization resources. Foundation
+        // may still report an English preference in that executable's bundle.
+        guard bundle.localizations.contains("ja") else {
+            return locale(preferredLocalization: nil, region: nil)
+        }
+        return locale(preferredLocalization: bundle.preferredLocalizations.first, region: Locale.current.regionCode)
+    }()
 
     static func locale(preferredLocalization: String?, region: String?) -> Locale {
         if preferredLocalization == "en" {
