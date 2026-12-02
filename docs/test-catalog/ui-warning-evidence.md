@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`c6a8deb9ad79f0b88580d88083ec11fd723a33dc41af238b2300dbf2bbe730c7`
+`cebf19434af64162eaab0846e94f0a6f3fd5bfe93641cf4ddd46400b6af0336b`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -33,6 +33,8 @@ bash tools/test-manual-ui.sh
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
 - `test_missing_required_route_prevents_review`
 - `test_passing_xctest_without_its_required_capture_fails_collection`
+- `test_compact_week_preview_reuses_native_export_outside_release_coverage`
+- `test_overlap_preview_requires_the_launched_process_and_logs_only_metadata`
 - `test_required_both_explicit_distinct_receipts`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)

@@ -36,6 +36,7 @@ on:
           - event-cache-input
           - timetable-clocks
           - week-layout
+          - week-compact-preview
           - week-change-details
           - merged-lesson-cards
           - system-text-size
@@ -66,7 +67,7 @@ on:
         default: '26.6'
         options: ['26.6', '27.0', '27.1', '27.2']
       capture_synthetic_screens:
-        description: Retain the week-layout probe screenshots and manifest for 3 days
+        description: Retain the week-layout or week-compact-preview screenshots and manifest for 3 days
         type: boolean
         default: false
 
@@ -99,7 +100,7 @@ jobs:
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
-      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
+      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && (matrix.probe_case == 'week-layout' || matrix.probe_case == 'week-compact-preview') && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -109,9 +110,9 @@ jobs:
       - name: Require exact diagnostic source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Require the focused capture environment
-        if: inputs.capture_synthetic_screens
+        if: inputs.capture_synthetic_screens || matrix.probe_case == 'week-compact-preview'
         run: |
-          test "$TKPK_UI_PROBE_CASE" = week-layout
+          test "$TKPK_UI_EVIDENCE" = 1
           test "$TKPK_TEST_IOS" = 27
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
       - name: Select the active Xcode for CLI and GUI services
@@ -160,13 +161,29 @@ jobs:
         if: always() && env.TKPK_UI_EVIDENCE == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: focused-week-layout-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          name: focused-${{ matrix.probe_case }}-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the direct overlap preview for 3 days
+        if: always() && env.TKPK_UI_EVIDENCE == '1' && matrix.probe_case == 'week-compact-preview'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: direct-week-compact-preview-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-week-live-owned/
           if-no-files-found: error
           retention-days: 3
       - name: Remove the owned focused screenshot staging directory
         if: always() && env.TKPK_UI_EVIDENCE == '1'
-        run: python3 -B -c 'import os,shutil; from pathlib import Path; path=Path(os.environ["RUNNER_TEMP"])/"takupoke-warning-evidence-owned"; shutil.rmtree(path) if path.is_dir() else None'
+        run: |
+          python3 -B - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          for name in ("takupoke-warning-evidence-owned", "takupoke-week-live-owned"):
+              path = Path(os.environ["RUNNER_TEMP"]) / name
+              if path.is_dir():
+                  shutil.rmtree(path)
+          PY
       - name: Remove the owned relaunch runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-relaunch-runner-owned.log").unlink(missing_ok=True)'

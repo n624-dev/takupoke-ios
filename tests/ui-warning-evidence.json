@@ -1,4 +1,20 @@
 {
+  "compactWeekPreview": {
+    "testCompactWeekWarningPreview": [
+      {
+        "id": "week-warning-preview-collapsed",
+        "screen": "Weekly timetable",
+        "state": "default-collapsed-warning",
+        "position": "warning-day-header-and-lesson"
+      },
+      {
+        "id": "week-warning-preview-expanded",
+        "screen": "Weekly timetable",
+        "state": "warning-expanded-by-native-tap",
+        "position": "exam-warning-and-affected-dates"
+      }
+    ]
+  },
   "captures": {
     "testChangeReviewShowsInvalidItemAndPreviewFailure": [
       {

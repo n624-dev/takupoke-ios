@@ -1,10 +1,13 @@
 """Contracts for owned XCTest captures and the release review gate."""
 import argparse
+from contextlib import redirect_stdout
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
 import struct
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -247,6 +250,98 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(manifest["result"], "passed")
         self.assertEqual(set(manifest["missing"]), {"retention-recovered-dialog", "retention-recovered-home"})
         self.assertEqual(manifest["screenshots"], [])
+
+    def test_compact_week_preview_reuses_native_export_outside_release_coverage(self):
+        registered = evidence.checkpoints(compact_preview=True)
+        test = evidence.COMPACT_PREVIEW_TEST
+        expected = {"week-warning-preview-collapsed", "week-warning-preview-expanded"}
+        self.assertEqual(registered.keys(), expected)
+        self.assertEqual({case for case, _ in registered.values()}, {test})
+        self.assertTrue(expected.isdisjoint(evidence.checkpoints()))
+        self.assertTrue(expected.isdisjoint(evidence.read_json(evidence.CATALOG)["requiredCheckpoints"]))
+        self.assertEqual(ui_test_manifest.PROBE_GROUPS["week-compact-preview"], (test,))
+        self.assertNotIn(test, ui_test_manifest.selected_tests("all"))
+        xcresult = self.root / "owned.xcresult"
+        xcresult.mkdir()
+        args = argparse.Namespace(commit=COMMIT, run_id=123, attempt=2, phase="ios-27-remaining",
+                                  result="passed", device="iPhone 16", runtime="27.0", build="24A123",
+                                  sdk="27.2", appearance="light", text_size="large", xcresult=xcresult,
+                                  log=self.root / "native.log", fallback_log=self.root / "fallback.log",
+                                  output=self.root / "preview", tests=[test], compact_week_preview=True)
+
+        def export(argv, **kwargs):
+            folder = Path(argv[argv.index("--output-path") + 1])
+            entries = []
+            for index, checkpoint in enumerate(sorted(expected)):
+                path = folder / f"{index}.png"
+                path.write_bytes(PNG)
+                entries.append({"exportedFileName": path.name,
+                                "suggestedHumanReadableName": f"takupoke-warning--{checkpoint}.png"})
+            (folder / "manifest.json").write_text(json.dumps([{"testIdentifier": f"ApplicationChecks/{test}()",
+                                                              "attachments": entries}]))
+
+        with patch.object(evidence.subprocess, "run", side_effect=export):
+            evidence.collect(args)
+        manifest = evidence.read_json(args.output / args.phase / "manifest.json")
+        self.assertEqual(manifest["result"], "capture-only")
+        self.assertEqual(manifest["missing"], [])
+        self.assertEqual({record["id"] for record in manifest["screenshots"]}, expected)
+        for record in manifest["screenshots"]:
+            self.assertEqual(record["sha256"], hashlib.sha256(PNG).hexdigest())
+
+    def test_overlap_preview_requires_the_launched_process_and_logs_only_metadata(self):
+        simulator = "00000000-0000-0000-0000-000000000001"
+        temp = self.root / "tmp"
+        temp.mkdir()
+        marker = temp / "takupoke-week-live-overlap"
+        commands = []
+
+        def simctl(argv, **kwargs):
+            self.assertEqual(argv[:2], ["xcrun", "simctl"])
+            self.assertIn(simulator, argv)
+            command = argv[2]
+            commands.append(command)
+            stdout = ""
+            if command == "get_app_container":
+                stdout = str(self.root)
+            elif command == "launch":
+                self.assertFalse(marker.exists())
+                self.assertIn("--week-overlap-layout", argv)
+                marker.write_text("123\n")
+                stdout = f"{evidence.APP}: 123"
+            elif command == "io":
+                Path(argv[-1]).write_bytes(PNG)
+            return subprocess.CompletedProcess(argv, 0, stdout=stdout)
+
+        args = argparse.Namespace(direct_overlap_simulator=simulator, capture_scratch=self.root, commit=COMMIT,
+                                  run_id=123, attempt=2, phase="ios-27-direct-overlap", device="iPhone 16",
+                                  runtime="27.0", build="24A111", sdk="27.2", appearance="light", text_size="large",
+                                  output=self.root / "direct")
+        output = io.StringIO()
+        with patch.object(evidence.subprocess, "run", side_effect=simctl), redirect_stdout(output):
+            evidence.collect_direct_overlap(args)
+        self.assertEqual(commands, ["get_app_container", "launch", "io", "terminate"])
+        manifest = evidence.read_json(args.output / "manifest.json")
+        self.assertEqual(manifest["result"], "capture-only")
+        [line] = output.getvalue().splitlines()
+        self.assertTrue(line.startswith("TAKUPOKE_WEEK_LIVE "))
+        self.assertEqual(json.loads(line.removeprefix("TAKUPOKE_WEEK_LIVE ")), manifest)
+        [record] = manifest["screenshots"]
+        self.assertEqual((args.output / record["file"]).read_bytes(), PNG)
+        self.assertEqual(record["sha256"], hashlib.sha256(PNG).hexdigest())
+
+        def wrong_process(argv, **kwargs):
+            result = simctl(argv, **kwargs)
+            if argv[2] == "launch":
+                result.stdout = f"{evidence.APP}: 456"
+            return result
+
+        commands.clear()
+        with patch.object(evidence.subprocess, "run", side_effect=wrong_process), \
+                patch.object(evidence.time, "monotonic", side_effect=[0, 0, 46]), patch.object(evidence.time, "sleep"):
+            with self.assertRaisesRegex(ValueError, "did not appear"):
+                evidence.capture_direct_overlap(simulator, self.root)
+        self.assertEqual(commands, ["get_app_container", "launch", "terminate"])
 
     def test_required_both_explicit_distinct_receipts(self):
         digest = "c" * 64

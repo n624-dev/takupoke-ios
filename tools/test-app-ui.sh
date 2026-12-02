@@ -7,9 +7,14 @@ runtime=""
 hang_watch_pid=""
 hang_stop_path=""
 host_failure_collected=0
+direct_preview_status=0
 evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
+compact_preview_args=()
 if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
     evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
+    if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-compact-preview" ]]; then
+        compact_preview_args=(--compact-week-preview)
+    fi
 fi
 stage() { printf 'TAKUPOKE_RUNNER stage=%s\n' "$1" >&2; }
 stop_hang_watch() {
@@ -70,7 +75,8 @@ collect_app_warning_evidence() {
         --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
         --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
         --device "$device_name" --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
-        --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" "$@"
+        --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" \
+        ${compact_preview_args[@]+"${compact_preview_args[@]}"} "$@"
 }
 cleanup() {
     local task_exit_status=$?
@@ -201,6 +207,23 @@ while read -r device_type runtime runtime_version runtime_build; do
     python3 -B tools/timed_command.py "App UI build iOS $ios_major" \
         xcodebuild "${xcode_args[@]}" build-for-testing
     boot_simulator
+    if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" && "${TKPK_UI_PROBE_CASE:-}" == "week-compact-preview" ]]; then
+        stage direct-overlap-preview-enter
+        if [[ "$runtime_version" == "27.0" && "$evidence_sdk" == "27.2" ]] &&
+            python3 -B tools/timed_command.py --timeout 45 --cleanup-grace 10 "Install the overlap preview fixture" \
+                xcrun simctl install "$simulator_id" "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app" &&
+            python3 -B tools/ui_warning_evidence.py --direct-overlap-simulator "$simulator_id" --capture-scratch "$scratch_dir" \
+                --output "$RUNNER_TEMP/takupoke-week-live-owned" --phase ios-27-direct-overlap --commit "$GITHUB_SHA" \
+                --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "$device_name" \
+                --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
+                --appearance "$appearance" --text-size "$content_size"; then
+            stage direct-overlap-preview-complete
+        else
+            direct_preview_status=$?
+            stage direct-overlap-preview-failed
+            printf 'Direct overlap preview exited %s. Continuing with the native warning preview.\n' "$direct_preview_status" >&2
+        fi
+    fi
     capture_week_badges() {
         local container
         container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)" || return 1
@@ -363,3 +386,4 @@ PY_OWNED_UI
     stage simulator-delete-complete
     simulator_id=""
 done < "$scratch_dir/destinations"
+exit "$direct_preview_status"

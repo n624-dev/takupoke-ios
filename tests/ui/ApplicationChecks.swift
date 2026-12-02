@@ -87,6 +87,9 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery": [
                 "--grid-probe", "--first-failed-special", "--week-warning-layout", "--fixture-input-trace",
             ],
+            "testCompactWeekWarningPreview": [
+                "--first-failed-special", "--week-warning-layout", "--week-compact-warning-preview",
+            ],
             "testTimetableDynamicTypeScalesAndRestoresStandardLayout": ["--grid-probe"],
             "testTimetableUsesSystemTextSize": ["--grid-probe", "--system-text-size", "--fixture-input-trace"],
             "testMergedCardsFromAllSources": ["--fixture-input-trace", "--grid-probe", "--multi-source-week-evidence"],

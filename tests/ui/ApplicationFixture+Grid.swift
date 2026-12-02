@@ -167,6 +167,31 @@ enum SimulatorWeekLayoutFixture {
         return arguments.contains("--week-overlap-layout") || arguments.contains("--week-warning-layout")
     }
 
+    static var directOverlapPreview: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("--week-overlap-layout") && arguments.contains("--week-direct-overlap-preview")
+    }
+
+    static var compactWarningPreview: Bool {
+        ProcessInfo.processInfo.arguments.contains("--week-compact-warning-preview")
+    }
+
+    @MainActor fileprivate static func markOverlapVisible() async {
+        let activeScene = { UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive } }
+        // The generated observer is attached to the actual grid List row.
+        for _ in 0..<30 {
+            if Task.isCancelled { return }
+            if activeScene() {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, activeScene() else { return }
+                let marker = FileManager.default.temporaryDirectory.appendingPathComponent("takupoke-week-live-overlap")
+                try? Data("\(ProcessInfo.processInfo.processIdentifier)\n".utf8).write(to: marker, options: .atomic)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
     static var monday: SchoolDate {
         let period = SchoolDataPeriod.current()
         return SchoolDate(year: period.schoolYear, month: period.half == 1 ? 5 : 11, day: 15)!.monday
@@ -269,6 +294,16 @@ enum SimulatorWeekLayoutFixture {
                 dedicatedTimeDate: kind == .examReturn ? dates[1] : nil,
                 scopes: [SpecialScheduleScope(page: 1, classes: classes, dates: dates)])
             try store.save(staged: file, analysis: analysis, originalName: name, byteCount: data.count, digest: digest)
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func fixtureDirectOverlapPreview(ready: Bool) -> some View {
+        if SimulatorWeekLayoutFixture.directOverlapPreview && ready {
+            task { await SimulatorWeekLayoutFixture.markOverlapVisible() }
+        } else {
+            self
         }
     }
 }

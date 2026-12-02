@@ -1083,4 +1083,39 @@ extension ApplicationChecks {
         XCTAssertEqual(returned.label, "曜日振替は未反映")
         XCTAssertEqual(returned.value as? String, "折りたたみ")
     }
+
+    func testCompactWeekWarningPreview() throws {
+        tab("時間割")
+        let summary = weekNoticeDisclosure
+        let collapsed = expectation(for: NSPredicate(format: "label == %@ AND value == %@", "時間割の警告 3件", "折りたたみ"),
+                                    evaluatedWith: summary)
+        XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 10), .completed)
+
+        let exam = app.collectionViews.staticTexts["試験時間割の資料を解析できませんでした。正常な解析結果がありません。"]
+        let scope = app.collectionViews.staticTexts.matching(NSPredicate(format: "label MATCHES %@",
+            #"[0-9]+月[0-9]+日、[0-9]+月[0-9]+日（1-1）"#)).firstMatch
+        XCTAssertFalse(exam.exists)
+        XCTAssertFalse(scope.exists)
+
+        let grid = app.scrollViews["timetable-week-grid"]
+        XCTAssertTrue(card(for: "架空通常科目").waitForExistence(timeout: 10))
+        let viewport = bodyViewport(navigation: "時間割")
+        let gridViewport = viewport.intersection(grid.frame)
+        let dayHeaders = grid.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "timetable-day-"))
+        let header = try XCTUnwrap(dayHeaders.allElementsBoundByIndex.first { contained($0, in: gridViewport) })
+        let lessons = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空通常科目"))
+        _ = try XCTUnwrap(lessons.allElementsBoundByIndex.first { contained($0, in: gridViewport) })
+        XCTAssertLessThanOrEqual(summary.frame.maxY, header.frame.minY)
+        captureWarningEvidence("week-warning-preview-collapsed", anchor: summary, viewport: viewport)
+
+        XCTAssertTrue(summary.isEnabled && summary.isHittable)
+        summary.tap()
+        let expanded = expectation(for: NSPredicate(format: "value == %@", "展開済み"), evaluatedWith: summary)
+        XCTAssertEqual(XCTWaiter.wait(for: [expanded], timeout: 10), .completed)
+        XCTAssertTrue(exam.waitForExistence(timeout: 10))
+        let dates = visible(scope, navigation: "時間割", preserveNearbyRows: true)
+        let expandedViewport = bodyViewport(navigation: "時間割")
+        XCTAssertTrue(contained(exam, in: expandedViewport), "The expanded capture must also show the warning text")
+        captureWarningEvidence("week-warning-preview-expanded", anchor: dates, viewport: expandedViewport)
+    }
 }

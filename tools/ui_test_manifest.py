@@ -118,6 +118,7 @@ WARNING_NETWORK_TESTS = (
 IPAD_WARNING_TEST = "testIPadRunsTheProductWarningInPhoneCompatibilityMode"
 NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
 ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, NOTIFICATION_DENIAL_TEST)
+COMPACT_WEEK_PREVIEW_TEST = "testCompactWeekWarningPreview"
 COUNTDOWN_WARNING_TESTS = (
     "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite",
     "testCountdownRecoveryFailuresKeepOriginalStorage",
@@ -206,6 +207,7 @@ PROBE_GROUPS = {
     "merged-lesson-cards": ("testMergedCardsFromAllSources",),
     "week-layout": ("testSharedTimetableRectanglesFollowVisibleOverlap",
                     "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"),
+    "week-compact-preview": (COMPACT_WEEK_PREVIEW_TEST,),
     "rows-context": ("testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",
                      "testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch"),
     "input-delivery": ("testSettingsAccountDataAndFileDetails", VOICEOVER_TEST),
@@ -339,7 +341,7 @@ def validate_source(source):
     declared = Counter(re.findall(r"\bfunc\s+(test\w+)\s*\(", source))
     if unknown := sorted(fixture_keys.keys() - declared.keys()):
         raise ValueError(f"Unknown UI launch fixture keys: {unknown}")
-    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS) for test in tests)
+    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS, (COMPACT_WEEK_PREVIEW_TEST,)) for test in tests)
     if any(count != 1 for count in selected.values()):
         raise ValueError("UI manifest contains duplicate tests")
     # VoiceOver has one implementation per conditional compilation branch.

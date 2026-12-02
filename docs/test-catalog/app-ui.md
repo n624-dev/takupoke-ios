@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`d6106091c335b04f305c4bcd153c7041df07addc2c81c1381edce7562ac4c8b1`
+`c4822408a4836343261740d0efa861f5bfda588cfd2995a85c39729810b1a8f7`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -229,6 +229,7 @@ bash tools/test-app-ui.sh
 - `testVoiceOverReadsTimetableCard`
 - `testSharedTimetableRectanglesFollowVisibleOverlap`
 - `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`
+- `testCompactWeekWarningPreview`
 
 ## [tests/ui/ApplicationChecks+Notifications.swift](../../tests/ui/ApplicationChecks+Notifications.swift)
 

@@ -286,9 +286,10 @@ struct SimulatorApplication: App {
                     }
                 }
                 .overlay(alignment: .topLeading) {
-                    if applicationReady {
+                    if applicationReady && !SimulatorWeekLayoutFixture.directOverlapPreview {
                         VStack {
                             Text("準備完了").font(.caption2)
+                                .foregroundStyle(SimulatorWeekLayoutFixture.compactWarningPreview ? Color.clear : Color.primary)
                                 .accessibilityIdentifier("fixture-ready")
                                 .allowsHitTesting(false)
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe") {

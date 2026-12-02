@@ -89,6 +89,17 @@ def instrument_retention_recovery(text):
     return text.replace(observer, RETENTION_RECOVERY_TRACE + observer)
 
 
+def instrument_overlap_preview(filename, text):
+    if filename == 'ContentView.swift':
+        marker = '@State private var selectedTab: Tab = .home'
+        assert text.count(marker) == 1, 'Initial tab insertion point missing'
+        return text.replace(marker, '@State private var selectedTab: Tab = SimulatorWeekLayoutFixture.directOverlapPreview ? .timetable : .home')
+    marker = '                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))'
+    assert text.count(marker) == 1, 'Direct overlap preview grid row insertion point missing'
+    return text.replace(marker, marker + '''
+                    .fixtureDirectOverlapPreview(ready: schoolEvents.ready && specialSchedules.ready)''')
+
+
 def instrument_events_cache(text):
     marker = '    func refreshAtStartup() {'
     assert text.count(marker) == 1, 'Events cache fixture insertion point missing'
@@ -541,6 +552,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
             text = instrument_browser_cover(text)
         if path.name == 'ContentView.swift':
             text = instrument_retention_recovery(text)
+        if path.name in ('ContentView.swift', 'TimetableView+WeekSection.swift'):
+            text = instrument_overlap_preview(path.name, text)
         if path.name == 'NotificationSettingsView.swift':
             text = instrument_notification_switch(text)
         if path.name == 'ScheduleNotifications.swift':

@@ -6,12 +6,15 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import zlib
 
-from simulator_failure_screenshot import native_image, PNG_END, PNG_START
+from simulator_failure_screenshot import DEVICE_ID, native_image, PNG_END, PNG_START
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tests/ui-warning-evidence.json"
+COMPACT_PREVIEW_TEST = "testCompactWeekWarningPreview"
+APP = "jp.n624.takupoke.app-checks"
 CHECKPOINT_ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 EXPORT_UUID = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
 SCREENSHOT = re.compile(rf"takupoke-warning--({CHECKPOINT_ID})(?:--([a-z0-9-]+))?(?:(?:_[0-9]+_{EXPORT_UUID})?\.png)?")
@@ -41,8 +44,8 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def checkpoints(catalog_path=CATALOG):
-    captures = read_json(catalog_path)["captures"]
+def checkpoints(catalog_path=CATALOG, *, compact_preview=False):
+    captures = read_json(catalog_path)["compactWeekPreview" if compact_preview else "captures"]
     by_id = {}
     for test, entries in captures.items():
         if not IDENTIFIER.fullmatch("ApplicationChecks/" + test):
@@ -140,7 +143,12 @@ def collect(args):
     if not (args.run_id > 0 and args.attempt > 0 and args.device and args.build and args.runtime and args.sdk):
         raise ValueError("Screenshot evidence requires an actual Simulator and CI identity")
     selected = set(args.tests)
-    registered = checkpoints()
+    compact_preview = getattr(args, "compact_week_preview", False)
+    if compact_preview and (not selected <= {COMPACT_PREVIEW_TEST} or args.runtime != "27.0" or args.sdk != "27.2"):
+        raise ValueError("The compact timetable preview requires its owned iOS 27.0 XCTest selection")
+    if compact_preview and args.result == "passed" and not selected:
+        raise ValueError("The compact timetable preview requires the native XCTest completion")
+    registered = checkpoints(compact_preview=compact_preview)
     expected = {identifier for identifier, (case_name, _) in registered.items() if case_name in selected}
     output = args.output / args.phase
     output.mkdir(parents=True)
@@ -174,7 +182,8 @@ def collect(args):
             }, data))
     manifest = {
         "schemaVersion": 1, "commit": args.commit, "runID": args.run_id, "attempt": args.attempt,
-        "phase": args.phase, "result": args.result, "device": args.device, "iOS": args.runtime,
+        "phase": args.phase, "result": "capture-only" if compact_preview and args.result == "passed" else args.result,
+        "device": args.device, "iOS": args.runtime,
         "runtimeBuild": args.build, "sdk": args.sdk, "appearance": args.appearance,
         "systemTextSize": args.text_size, "tests": sorted(selected), "missing": missing,
         "exportFailed": export_error is not None,
@@ -190,11 +199,63 @@ def collect(args):
         raise ValueError("Failure screenshot was unavailable")
 
 
+def capture_direct_overlap(simulator, scratch):
+    def simctl(*command, timeout=30, check=True):
+        return subprocess.run(["xcrun", "simctl", *command], capture_output=True, text=True,
+                              check=check, timeout=timeout).stdout.strip()
+
+    container = Path(simctl("get_app_container", simulator, APP, "data"))
+    marker = container / "tmp" / "takupoke-week-live-overlap"
+    marker.unlink(missing_ok=True)
+    try:
+        receipt = simctl("launch", "--terminate-running-process", simulator, APP, "--reset-fixture",
+                         "--week-direct-overlap-preview", "--normal-only", "--week-overlap-layout", timeout=45)
+        process = re.fullmatch(re.escape(APP) + r": ([1-9][0-9]*)", receipt)
+        if process is None:
+            raise ValueError("Invalid Simulator launch receipt")
+        expected = (process[1] + "\n").encode("ascii")
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            if not marker.is_symlink() and marker.is_file() and marker.stat().st_size == len(expected):
+                if marker.read_bytes() == expected:
+                    break
+            time.sleep(0.25)
+        else:
+            raise ValueError("The timetable grid did not appear in the launched foreground scene")
+        with tempfile.TemporaryDirectory(prefix="week-live-", dir=scratch) as directory:
+            path = Path(directory) / "screen.png"
+            simctl("io", simulator, "screenshot", str(path), timeout=15)
+            return image_bytes(path)
+    finally:
+        simctl("terminate", simulator, APP, check=False)
+
+
+def collect_direct_overlap(args):
+    if (not DEVICE_ID.fullmatch(args.direct_overlap_simulator) or not re.fullmatch(r"[0-9a-f]{40}", args.commit)
+            or args.phase != "ios-27-direct-overlap" or args.runtime != "27.0" or args.sdk != "27.2"
+            or not (args.run_id > 0 and args.attempt > 0 and args.device and args.build)):
+        raise ValueError("The overlap preview requires the owned iOS 27.0 Simulator and exact CI source")
+    args.output.mkdir()
+    data = capture_direct_overlap(args.direct_overlap_simulator, args.capture_scratch)
+    width, height = png_dimensions(data)
+    name = "week-live-overlap.png"
+    (args.output / name).write_bytes(data)
+    manifest = {"schemaVersion": 1, "result": "capture-only", "phase": args.phase, "commit": args.commit,
+                "runID": args.run_id, "attempt": args.attempt, "device": args.device, "iOS": args.runtime,
+                "runtimeBuild": args.build, "sdk": args.sdk, "appearance": args.appearance,
+                "systemTextSize": args.text_size, "missing": [],
+                "screenshots": [{"id": "week-live-overlap", "file": name, "width": width, "height": height,
+                                 "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}]}
+    metadata = json.dumps(manifest, ensure_ascii=False, sort_keys=True)
+    (args.output / "manifest.json").write_text(metadata + "\n", encoding="utf-8")
+    print("TAKUPOKE_WEEK_LIVE " + metadata, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--xcresult", type=Path, required=True)
-    parser.add_argument("--log", type=Path, required=True)
-    parser.add_argument("--fallback-log", type=Path, required=True)
+    parser.add_argument("--xcresult", type=Path)
+    parser.add_argument("--log", type=Path)
+    parser.add_argument("--fallback-log", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--phase", required=True)
     parser.add_argument("--commit", required=True)
@@ -206,9 +267,21 @@ def main():
     parser.add_argument("--sdk", required=True)
     parser.add_argument("--appearance", choices=("light", "dark"), required=True)
     parser.add_argument("--text-size", choices=sorted(TEXT_SIZES), required=True)
-    parser.add_argument("--result", choices=("passed", "failed"), required=True)
+    parser.add_argument("--result", choices=("passed", "failed"))
+    parser.add_argument("--compact-week-preview", action="store_true")
+    parser.add_argument("--direct-overlap-simulator")
+    parser.add_argument("--capture-scratch", type=Path)
     parser.add_argument("tests", nargs="*")
-    collect(parser.parse_args())
+    args = parser.parse_args()
+    xctest = (args.xcresult, args.log, args.fallback_log, args.result)
+    if args.direct_overlap_simulator:
+        if not args.capture_scratch or any(xctest) or args.tests or args.compact_week_preview:
+            parser.error("Direct overlap preview requires a scratch directory and no XCTest inputs")
+        collect_direct_overlap(args)
+    else:
+        if args.capture_scratch or not all(xctest):
+            parser.error("XCTest evidence requires result and logs")
+        collect(args)
 
 
 if __name__ == "__main__":

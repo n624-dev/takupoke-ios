@@ -7069,3 +7069,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `4b34cf78` 前後の差分、Linux／Swift 6.1.2。架空アプリのXcodeプロジェクト生成には成功した。追加の構文検査で生成先を再帰的に一括指定し、Vendored Swift Packageの3つの `Package.swift` を同じモジュールに渡したため、同名ファイル診断で停止した。Apple SDKでのビルドや操作はこの試行の対象外。
 - `testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190と限定46850975487の記録を照合した。N190のOpenStep変換はFoundationを使う一時変換で完了した。Swiftの構文検査をアプリのSourcesとUIテストのSourcesに分け、独立する依存パッケージのmanifestをアプリへ混ぜない。最大文字の縦移動では実表示の警告・対象範囲・日付を始点候補にし、日付見出し全体の可視条件を維持した。
+
+### #243 折りたたんだ週警告の限定プレビュー
+
+- `week-live|seed-enter|ObservedScreenGeometry|週の時間割` で限定46842790358と46850975487を照合した。前者のfixture書き込み停止は統合版で初回保存に移して解消済み。後者では直接撮影が成功し、XCTestの画面幾何と復旧は別の検査で停止した。今回の撮影は `week-compact-preview` の明示選択とし、長い `week-layout` の対象、幾何・復旧・採否の判定を維持する。
+- 同じ所有iPhone 16／iOS 27.0／SDK 27.2で、短い架空の「留架空C」を含む重複時間割を `simctl` で撮る。起動PIDと前景の実週グリッドを照合する。警告の2枚は一つの短いXCTestで撮る。初期状態の集約ボタン・日付見出し・授業の包含を確認し、日付と詳細本文が開いていない画面を保存する。実ボタンを一度タップし、別の状態値と実際の試験警告・対象日を確認して次を撮る。
+- 3枚と環境・ソース・SHA-256を含むmanifestはプレビュー専用artifactに3日間保存する。成功画像の内容はログへ書かない。撮影側の失敗は終了値に保持し、同じビルドを使うXCTestも独立に実行する。両manifestは配布時の画面承認に使わない。統合ソースf01048e5に適用し、Linuxでは画像収集の契約検査17件、workflowの参照6件、生成Swiftの構文、Bash構文、テストカタログを確認した。Apple Simulatorの撮影は未実行。
