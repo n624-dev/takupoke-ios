@@ -9,7 +9,7 @@ import tempfile
 import time
 import zlib
 
-from simulator_failure_screenshot import DEVICE_ID, emit_image, MAX_IMAGE_BYTES, native_image, PNG_END, PNG_START
+from simulator_failure_screenshot import DEVICE_ID, native_image, PNG_END, PNG_START
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tests/ui-warning-evidence.json"
@@ -225,13 +225,10 @@ def collect_direct(args):
         try:
             data = capture_direct_screen(args.direct_simulator, args.capture_scratch, screen, fixture)
             width, height = png_dimensions(data)
-            if len(data) > MAX_IMAGE_BYTES:
-                raise ValueError("The timetable PNG is too large for verified log transport")
             file = name + ".png"
             (args.output / file).write_bytes(data)
             records.append({"id": name, "file": file, "width": width, "height": height,
-                            "sha256": hashlib.sha256(data).hexdigest()})
-            emit_image(name, data)
+                            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             missing.append(name)
             print(f"Direct timetable capture failed for {screen}: {error}", flush=True)

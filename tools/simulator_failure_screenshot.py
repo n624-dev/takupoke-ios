@@ -74,16 +74,6 @@ def has_native_image(log):
     return native_image(log) is not None
 
 
-def emit_image(name, data):
-    digest = hashlib.sha256(data).hexdigest()
-    encoded = base64.b64encode(data).decode("ascii")
-    chunk_size = 6000
-    print(f"TAKUPOKE_UI_IMAGE BEGIN {name} {digest} {len(data)}", flush=True)
-    for index, offset in enumerate(range(0, len(encoded), chunk_size)):
-        print(f"TAKUPOKE_UI_IMAGE DATA {name} {index} {encoded[offset:offset + chunk_size]}", flush=True)
-    print(f"TAKUPOKE_UI_IMAGE END {name} {(len(encoded) + chunk_size - 1) // chunk_size}", flush=True)
-
-
 def capture(simulator, scratch):
     if not DEVICE_ID.fullmatch(simulator):
         return
@@ -116,7 +106,14 @@ def capture(simulator, scratch):
         print("TAKUPOKE_SIMULATOR_FAILURE_SCREEN invalid-or-too-large", flush=True)
         return
 
-    emit_image("simulator-failure", data)
+    name = "simulator-failure"
+    digest = hashlib.sha256(data).hexdigest()
+    encoded = base64.b64encode(data).decode("ascii")
+    chunk_size = 6000
+    print(f"TAKUPOKE_UI_IMAGE BEGIN {name} {digest} {len(data)}", flush=True)
+    for index, offset in enumerate(range(0, len(encoded), chunk_size)):
+        print(f"TAKUPOKE_UI_IMAGE DATA {name} {index} {encoded[offset:offset + chunk_size]}", flush=True)
+    print(f"TAKUPOKE_UI_IMAGE END {name} {(len(encoded) + chunk_size - 1) // chunk_size}", flush=True)
 
 
 if __name__ == "__main__":

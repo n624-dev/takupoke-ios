@@ -1,6 +1,5 @@
 """Contracts for owned XCTest captures and the release review gate."""
 import argparse
-import base64
 from contextlib import redirect_stdout
 import hashlib
 import io
@@ -155,7 +154,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(set(manifest["missing"]), {"retention-recovered-dialog", "retention-recovered-home"})
         self.assertEqual(manifest["screenshots"], [])
 
-    def test_direct_timetable_requires_the_launched_process_and_emits_the_same_native_png(self):
+    def test_direct_timetable_requires_the_launched_process_and_logs_only_metadata(self):
         simulator = "00000000-0000-0000-0000-000000000001"
         temp = self.root / "tmp"
         temp.mkdir()
@@ -189,11 +188,14 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         manifest = evidence.read_json(args.output / "manifest.json")
         self.assertEqual(manifest["result"], "capture-only")
         self.assertEqual(manifest["missing"], [])
+        self.assertEqual(len(manifest["screenshots"]), 2)
+        [line] = output.getvalue().splitlines()
+        self.assertTrue(line.startswith("TAKUPOKE_WEEK_LIVE "))
+        self.assertEqual(json.loads(line.removeprefix("TAKUPOKE_WEEK_LIVE ")), manifest)
         for record in manifest["screenshots"]:
-            name = record["id"]
+            self.assertEqual(record, {"id": record["id"], "file": record["id"] + ".png", "width": 300,
+                                      "height": 600, "bytes": len(PNG), "sha256": hashlib.sha256(PNG).hexdigest()})
             self.assertEqual((args.output / record["file"]).read_bytes(), PNG)
-            self.assertIn(f"TAKUPOKE_UI_IMAGE BEGIN {name} {record['sha256']} {len(PNG)}", output.getvalue())
-            self.assertIn(f"TAKUPOKE_UI_IMAGE DATA {name} 0 {base64.b64encode(PNG).decode('ascii')}", output.getvalue())
 
         def wrong_process(argv, **kwargs):
             result = fake_run(argv, **kwargs)
