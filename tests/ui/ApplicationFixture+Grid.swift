@@ -27,6 +27,18 @@ final class FixtureGridMeasurements: ObservableObject {
     @Published var cardFrames: [String: CGRect] = [:]
     @Published var cardTextFrames: [String: CGRect] = [:]
     @Published var emptyFrames: [String: CGRect] = [:]
+    @Published var warningFrames: [String: CGRect] = [:]
+}
+
+extension View {
+    @MainActor func fixtureWeekWarningFrame(_ part: String, measurements: FixtureGridMeasurements) -> some View {
+        onGeometryChange(for: CGRect?.self) { proxy in
+            SimulatorWeekLayoutFixture.compactWarningPreview ? proxy.frame(in: .global) : nil
+        } action: { frame in
+            guard let frame, measurements.warningFrames[part] != frame else { return }
+            measurements.warningFrames[part] = frame
+        }
+    }
 }
 
 struct FixtureActiveGridMetrics: View {
@@ -49,6 +61,30 @@ struct FixtureActiveGridMetrics: View {
 }
 
 extension TimetableView {
+    @MainActor private func fixtureWeekWarningNativeLists() -> [[CGRect]] {
+        let activeScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+        let windows = activeScenes.flatMap(\.windows).filter(\.isKeyWindow)
+        guard windows.count == 1, let window = windows.first else { return [] }
+        var pending = window.subviews
+        var groups: [[CGRect]] = []
+        while let view = pending.popLast() {
+            guard !view.isHidden, view.alpha > 0 else { continue }
+            if view.bounds.width >= window.bounds.width / 2 {
+                let cells: [UIView]
+                if let list = view as? UICollectionView { cells = list.visibleCells }
+                else if let table = view as? UITableView { cells = table.visibleCells }
+                else { cells = [] }
+                let frames = cells.map { $0.convert($0.bounds, to: window) }
+                    .filter { !$0.isEmpty && $0.intersects(window.bounds) }
+                    .sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }
+                if !frames.isEmpty { groups.append(frames) }
+            }
+            pending.append(contentsOf: view.subviews)
+        }
+        return groups
+    }
+
     func fixtureCardKey(on day: SchoolDate, entry: TimetableSchedule.DayPlacement) -> String {
         "\(day.iso8601)|\(entry.lane)|\(entry.card.block.startPeriod)|\(entry.card.block.endPeriod)"
     }
@@ -133,7 +169,7 @@ extension TimetableView {
             "extra-extra-extra-large": .extraExtraExtraLarge,
             "accessibility-extra-extra-extra-large": .accessibilityExtraExtraExtraLarge,
         ]
-        let value: [String: Any] = [
+        var value: [String: Any] = [
             "week": weekStart.iso8601, "firstWeek": weekBounds.lowerBound.iso8601, "lastWeek": weekBounds.upperBound.iso8601,
             "scale": gridScale, "width": dayColumnWidth,
             "systemSize": UIApplication.shared.preferredContentSizeCategory.rawValue,
@@ -149,6 +185,11 @@ extension TimetableView {
             "days": days.map(\.iso8601), "eventsOnly": columns.allSatisfy { $0.fullDayEventTitle != nil },
             "commonClocks": (1...8).compactMap { commonPeriodTime($0, days: days) },
         ]
+        if SimulatorWeekLayoutFixture.compactWarningPreview {
+            func observedFrame(_ frame: CGRect) -> [String: Double] { frameValues(frame).mapValues { Double($0) } }
+            value["warningSwiftUIFrames"] = fixtureGridMeasurements.warningFrames.mapValues(observedFrame)
+            value["warningUIKitLists"] = fixtureWeekWarningNativeLists().map { $0.map(observedFrame) }
+        }
         return String(
             data: try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), encoding: .utf8)!
     }

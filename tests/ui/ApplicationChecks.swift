@@ -249,16 +249,18 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    @discardableResult
     func captureWarningEvidence(_ id: String, anchor: XCUIElement, viewport: CGRect? = nil,
-                                textSize: String? = nil, systemScreen: Bool = false) {
+                                textSize: String? = nil, systemScreen: Bool = false) -> XCUIScreenshot? {
         let target = viewport ?? bodyViewport()
         let foreground = app.state == .runningForeground ||
             (systemScreen && XCUIApplication(bundleIdentifier: "com.apple.springboard").state == .runningForeground)
         guard foreground, contained(anchor, in: target) else {
             XCTFail("The required warning screenshot anchor is not visible: " + id)
-            return
+            return nil
         }
         let screenshot = systemScreen ? XCUIScreen.main.screenshot() : app.screenshot()
         saveWarningEvidence(id, screenshot: screenshot, textSize: textSize)
+        return screenshot
     }
 }

@@ -1100,6 +1100,69 @@ extension ApplicationChecks {
         XCTAssertEqual(returned.value as? String, "折りたたみ")
     }
 
+    private func observeCompactWeekWarningGeometry(in list: XCUIElement, initialFrame: CGRect) -> Bool {
+        guard let collection = try? list.snapshot(), let nodes = snapshotNodes(in: collection) else {
+            print("TAKUPOKE_WEEK_WARNING_GEOMETRY snapshot-unavailable")
+            return false
+        }
+        func values(_ frame: CGRect) -> [String: Double] {
+            ["x": Double(frame.minX), "y": Double(frame.minY), "width": Double(frame.width), "height": Double(frame.height)]
+        }
+        let identifier = "timetable-week-notice-disclosure"
+        let buttons = nodes.filter { $0.elementType == .button && $0.identifier == identifier }
+        let cells = nodes.filter { $0.elementType == .cell && $0.frame.intersects(collection.frame) }
+        let warningCells = cells.filter { cell in
+            snapshotNodes(in: cell)?.contains { $0.elementType == .button && $0.identifier == identifier } == true
+        }
+        let probes = nodes.filter { $0.elementType == .staticText && $0.identifier == "fixture-grid-metrics" }
+        let rendered = (probes.count == 1 ? probes.first?.value as? String : nil).flatMap { json in
+            (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
+        }
+        let swiftUI = rendered?["warningSwiftUIFrames"] as? [String: [String: Double]] ?? [:]
+        let uiKit = rendered?["warningUIKitLists"] as? [[[String: Double]]] ?? []
+        let result: [String: Any] = [
+            "checkedButton": values(initialFrame), "axButtons": buttons.map { values($0.frame) },
+            "axCellsContainingWarning": warningCells.map { values($0.frame) },
+            "axVisibleCells": cells.map { values($0.frame) }, "axList": values(collection.frame),
+            "swiftUI": swiftUI, "uiKitVisibleLists": uiKit, "pixelScale": Double(UIScreen.main.scale),
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) {
+            print("TAKUPOKE_WEEK_WARNING_GEOMETRY " + String(decoding: data, as: UTF8.self))
+        }
+        return buttons.count == 1 && buttons.first?.frame == initialFrame
+            && ["label", "button", "displayMode", "weekControls"].allSatisfy { key in (swiftUI[key]?["height"] ?? 0) > 0 }
+            && (!warningCells.isEmpty || !uiKit.isEmpty)
+    }
+
+    private func observeCompactWeekWarningSeparators(in screenshot: XCUIScreenshot, around frame: CGRect) -> Bool {
+        let screen = app.frame
+        guard let image = screenshot.image.cgImage, screen.width > 0, screen.height > 0 else { return false }
+        let scaleX = CGFloat(image.width) / screen.width
+        let scaleY = CGFloat(image.height) / screen.height
+        let x = Int(((frame.minX + frame.width * 0.55 - screen.minX) * scaleX).rounded())
+        let width = Int((frame.width * 0.25 * scaleX).rounded())
+        guard x >= 0, width > 0, x + width <= image.width else { return false }
+        let radius = Int((4 * scaleY).rounded(.up))
+        for (boundary, edge) in [("top", frame.minY), ("bottom", frame.maxY)] {
+            let center = Int(((edge - screen.minY) * scaleY).rounded())
+            guard center >= radius, center + radius < image.height else { return false }
+            var profiles: [String] = []
+            for y in (center - radius)...(center + radius) {
+                let region = CGRect(x: x, y: y, width: width, height: 1)
+                guard let crop = image.cropping(to: region),
+                      let pixels = try? sRGBPixels(UIImage(cgImage: crop)).bytes,
+                      pixels.count == width * 4 else { return false }
+                let average = (0..<3).map { channel in
+                    stride(from: channel, to: pixels.count, by: 4).reduce(0) { $0 + Int(pixels[$1]) } / width
+                }
+                profiles.append("\(y):\(average[0]),\(average[1]),\(average[2])")
+            }
+            print("TAKUPOKE_WEEK_WARNING_SEPARATOR edge=\(boundary) scaleY=\(scaleY) x=\(x) width=\(width) "
+                + profiles.joined(separator: " "))
+        }
+        return true
+    }
+
     func testCompactWeekWarningPreview() throws {
         tab("時間割")
         let summary = weekNoticeDisclosure
@@ -1165,15 +1228,22 @@ extension ApplicationChecks {
         XCTAssertTrue(contained(calendar, in: viewport))
         XCTAssertTrue(calendarLabel.hasPrefix(monday + "から"))
         XCTAssertLessThanOrEqual(calendar.frame.maxY, summaryFrame.minY)
-        XCTAssertGreaterThanOrEqual(summaryFrame.height, 44)
-        XCTAssertLessThanOrEqual(summaryFrame.height, 52)
+        let geometryObserved = observeCompactWeekWarningGeometry(in: list.element, initialFrame: summaryFrame)
+        do {
+            let original = continueAfterFailure
+            continueAfterFailure = true
+            defer { continueAfterFailure = original }
+            XCTAssertGreaterThanOrEqual(summaryFrame.height, 44)
+            XCTAssertLessThanOrEqual(summaryFrame.height, 52)
+        }
         let header = grid.descendants(matching: .any)["timetable-day-" + tuesday].firstMatch
         XCTAssertTrue(contained(header, in: gridViewport))
         XCTAssertLessThanOrEqual(summaryFrame.maxY, header.frame.minY)
         XCTAssertTrue(ObservedScreenGeometry.containsCardContent(renderedContent, measuredCard: renderedCard,
             nativeCard: nativeCard.frame, in: gridViewport, scale: UIScreen.main.scale),
             "The initial capture must also show the rendered one-period lesson content")
-        captureWarningEvidence("week-warning-preview-collapsed", anchor: summary, viewport: viewport)
+        let collapsedScreenshot = captureWarningEvidence("week-warning-preview-collapsed", anchor: summary, viewport: viewport)
+        let separatorPixelsObserved = collapsedScreenshot.map { observeCompactWeekWarningSeparators(in: $0, around: summaryFrame) } ?? false
 
         XCTAssertTrue(summary.isEnabled && summary.isHittable)
         summary.tap()
@@ -1195,5 +1265,7 @@ extension ApplicationChecks {
         XCTAssertLessThanOrEqual(scope.frame.maxY, route.frame.minY)
         XCTAssertTrue(route.isEnabled && route.isHittable)
         captureWarningEvidence("week-warning-preview-expanded", anchor: route, viewport: expandedViewport)
+        XCTAssertTrue(geometryObserved, "The compact preview must capture the SwiftUI, AX and native list geometry")
+        XCTAssertTrue(separatorPixelsObserved, "The collapsed screenshot must expose the separator pixel profiles")
     }
 }

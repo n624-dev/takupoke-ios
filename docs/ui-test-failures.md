@@ -7136,3 +7136,6 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #243 Listの上下insetを明示しても週警告の実ボタンが52.3333pt（2026-12-02）
 
 - `50552a67fc41549d502fa50e8d164af5390efbd4`、iPhone 16／iOS 27.0 (24A434)／SDK 27.2、ライト、文字サイズ `large`。`testCompactWeekWarningPreview` は折りたたまれた警告の実ボタンを取得し、高さ52.333333333333314ptで上限52ptを超え、`ApplicationChecks+Timetable.swift:1169` で停止した。`bb94c27c` の直前試行と同じ値。収集結果には393×852の失敗PNG（SHA-256 `d5136e339e90fa0f9c8889d02a66ffd2b305017e0eab0862939f76c88b92def3`）が1枚あり、成功時の折りたたみ・展開の両PNGは欠落。実タップには未到達。要素ごとの寄与は未確定。[限定46946417263・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46946417263/attempts/1)
+- 実ログでは19:25:34 UTCに停止し、ケースは38.966秒で終了した。`testCompactWeekWarningPreview|52\.3333|defaultMinListRowHeight|listRowInsets` で46906232508・46942100269と今回を照合した。`4dfbc3d6` は52ptの上限を折りたたみボタンのAX枠に初めて導入し、`b39b60be` が短いプレビューにも追加した。製品の表示仕様は折りたたみ中の1行・実操作・展開の内容を記載している。52ptをSwiftUIラベルの必要高・ネイティブCell枠・区切り線で個別に観測した記録はなかった。
+- Debian 13／Swift 6.1.2の診断準備で、実座標型 `CGFloat` をそのまま含む候補JSONのローカル往復が `JSONSerialization` の `Invalid object cannot be serialized` で停止した。生成アプリや既存iOS実装の実行ではない。診断の数値は明示的に `Double` に変換してから照合する。
+- 46906232508・46942100269・46946417263の失敗PNGを同じ区間x=214〜303pxで比較した。393×852の各診断画像で、警告の上下区切りに対応する最も暗い横帯はy=450／502pxで一致した。これらは縮小済み画像の画素位置で、SwiftUIラベルとネイティブ枠の内訳は分からない。診断ブランチでは同じ折りたたみ状態で実枠と元解像度の区切りを測り、仮説に基づく追加の寸法変更は入れない。

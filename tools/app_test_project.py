@@ -96,8 +96,21 @@ def instrument_overlap_preview(filename, text):
         return text.replace(marker, '@State private var selectedTab: Tab = SimulatorWeekLayoutFixture.directOverlapPreview ? .timetable : .home')
     marker = '                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))'
     assert text.count(marker) == 1, 'Direct overlap preview grid row insertion point missing'
-    return text.replace(marker, marker + '''
+    text = text.replace(marker, marker + '''
                     .fixtureDirectOverlapPreview(ready: schoolEvents.ready && specialSchedules.ready)''')
+    markers = {
+        '            TimetableWeekControls(timetable: self, bounds: bounds)': ('weekControls', 'fixtureGridMeasurements', 16),
+        '            .pickerStyle(.segmented)': ('displayMode', 'fixtureGridMeasurements', 12),
+        '                .contentShape(.rect)\n            }\n            .buttonStyle(.plain)': (
+            'label', 'timetable.fixtureGridMeasurements', 16),
+        '            .listRowInsets(.vertical, 0)': ('button', 'timetable.fixtureGridMeasurements', 12),
+    }
+    for marker, (part, measurements, indent) in markers.items():
+        assert text.count(marker) == 1, 'Week warning geometry insertion point missing or ambiguous: ' + part
+        first, separator, remaining = marker.partition('\n')
+        observation = f'\n{" " * indent}.fixtureWeekWarningFrame("{part}", measurements: {measurements})'
+        text = text.replace(marker, first + observation + separator + remaining)
+    return text
 
 
 def instrument_events_cache(text):

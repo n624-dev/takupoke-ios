@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 
 extension ApplicationChecks {
-    private func sRGBPixels(_ image: UIImage) throws -> (width: Int, bytes: [UInt8]) {
+    func sRGBPixels(_ image: UIImage) throws -> (width: Int, bytes: [UInt8]) {
         let cg = try XCTUnwrap(image.cgImage)
         let width = cg.width, height = cg.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
