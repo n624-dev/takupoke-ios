@@ -6953,3 +6953,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、`4a1fd32d`、Linux Swift 6.1.2。追加の変更対象シナリオを含むUIマニフェスト52件のうち、`test_generated_week_selection_initialization_respects_actor_isolation` のSwiftプローブで `SimulatorChangeRowSkipFixture` が未宣言。生成済みコードは初期化・再読込の両箇所で新fixtureの日付を参照する。Apple UI未実行。
 - `week-selection-isolation|actor.*week|timetable_date` から時刻差し替えの契約と生成スクリプトを照合。Linux用型検査ダブルに既存fixtureと同じ静的な型を加え、新しい画面用日付が全生成箇所に存在することも確認する。厳格なActor型検査と全操作の条件を維持する。
+
+## #206 任意OCR訂正の解除操作を追加し、旧呼び出し回数の検査が不一致（2026-12-02）
+
+- 基点 `3236cc33` の作業差分、Linux／Swift 6.1.2、`python3 -B -m unittest discover -s tests -p 'test_manual*.py'`。52件中2件が失敗。`test_raster_ab_preserves_old_rendering_and_uses_same_physical_predicate` は `fieldIDs(expectedCount:2)` が旧1回・実2回、`test_view_identifiers_do_not_precheck_or_bypass_existing_disabled_gate` は `openReviewPreview()` が旧6回・実8回。いずれもXCTestソースの集計段階。Apple SDK・Simulatorは使用していない。
+- `固定件数|件数.*不一致` でN40・N106を確認し、`3236cc33` のXCTestと生成後のソースを比較した。今回はファイルやケースの総数ではなく、既存ケース内に追加した解除・別項目選択の機能を通る呼び出しの回数が変わった。従来部分の件数を維持し、追加部分は解除前・解除後・別項目選択後の3回の項目取得、2回のプレビュー、実解除ボタンから製品の解除処理への呼び出しを確かめる。従来の操作期限を維持する。

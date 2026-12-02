@@ -201,7 +201,12 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertIn('"--fixture-year-input-trace"',checks)
         self.assertEqual(checks.count('tap("訂正と変更を確認して資料全体へ"'),1)
         self.assertIn('tap("訂正と変更を確認して資料全体へ",knownID:"manual-review-submit")',checks)
-        self.assertEqual(checks.count('openReviewPreview()')-1,6)
+        withdrawal=checks.split('measuredStep("withdraw-and-replace-optional-correction") {',1)[1].split('    func persistAndRequireProof(',1)[0]
+        self.assertEqual(withdrawal.count('openReviewPreview()'),2)
+        self.assertEqual(checks.count('openReviewPreview()')-withdrawal.count('openReviewPreview()')-1,6)
+        self.assertIn('tap("訂正対象から外す",knownID:removeID)',withdrawal)
+        self.assertIn('coordinator.removeOptionalCorrection(field, values: manualValues,',changed)
+        self.assertIn('.accessibilityIdentifier("manual-remove-" + field.id)',changed)
         self.assertIn('visible(button,knownID:knownID,buttonLabel:title,ownerID:ownerID,barTitle:barTitle).tap()',checks)
         self.assertIn('requireLastGood(in:rootObservation)',checks)
         self.assertIn('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)',checks)
@@ -532,11 +537,14 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('"--manual-integral-rails"',checks)
         self.assertNotIn('fromRGBA',checks)
         self.assertIn('emitDiagnostic()',checks)
-        # Four original guards, a fresh selected-field source, and both actual
-        # high-score selections must all wait for real editor inventory.
+        # Preserve the previous inventory checks and observe each transition in
+        # the native withdrawal and replacement flow before using the editor.
         self.assertEqual(checks.count('fieldIDs(expectedCount:1)'),4)
-        self.assertEqual(checks.count('fieldIDs(expectedCount:2)'),1)
-        self.assertEqual(checks.count('fieldIDs(expectedCount:3)'),2)
+        withdrawal=checks.split('measuredStep("withdraw-and-replace-optional-correction") {',1)[1].split('    func persistAndRequireProof(',1)[0]
+        self.assertEqual(withdrawal.count('fieldIDs(expectedCount:2)'),1)
+        self.assertEqual(withdrawal.count('fieldIDs(expectedCount:3)'),2)
+        self.assertEqual(checks.count('fieldIDs(expectedCount:2)')-withdrawal.count('fieldIDs(expectedCount:2)'),1)
+        self.assertEqual(checks.count('fieldIDs(expectedCount:3)')-withdrawal.count('fieldIDs(expectedCount:3)'),2)
         self.assertIn('Set(ids).count==ids.count',checks)
         self.assertIn('TAKUPOKE-MANUAL-QA ',checks)
         self.assertIn('input(integralRails:Bool? = nil)',source)
