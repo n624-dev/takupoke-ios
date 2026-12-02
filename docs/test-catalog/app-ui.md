@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`aec3ef17886ef7a5fa4ffe311d1f2edd630758baf2b7af2bb1b9e39640e7d5d1`
+`9df92a0a34389d25a3656f605b219c6626d6182bca71266314c303ecc1c27e0b`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -78,6 +78,7 @@ bash tools/test-app-ui.sh
 - [tools/select-ci-xcode.py](../../tools/select-ci-xcode.py)
 - [.github/workflows/week-appearance-probe.yml](../../.github/workflows/week-appearance-probe.yml)
 - [tests/ui/ApplicationFixture+WeekMotion.swift](../../tests/ui/ApplicationFixture+WeekMotion.swift)
+- [tests/ui/ApplicationFixture+Performance.swift](../../tests/ui/ApplicationFixture+Performance.swift)
 
 ## [tests/MainColorTests.swift](../../tests/MainColorTests.swift)
 
@@ -117,6 +118,8 @@ bash tools/test-app-ui.sh
 - `test_manual_split_registers_all_helpers_and_refuses_unknown_files`
 - `test_network_rewrite_preserves_standard_xlsx_identifiers_only`
 - `test_service_status_fixture_changes_only_the_network_endpoint`
+- `test_only_focused_diagnostics_select_performance_probes`
+- `test_generated_performance_probes_preserve_worker_and_acceptance_boundaries`
 - `test_status_launch_does_not_inherit_a_previous_events_fixture`
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
@@ -365,3 +368,9 @@ bash tools/test-app-ui.sh
 - `testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch`
 - `testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating`
 - `testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`

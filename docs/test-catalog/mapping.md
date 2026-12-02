@@ -1,13 +1,14 @@
 # 名称対応・パッケージ・認証取得
 
 対応関係・宣言名・実行方法のSHA-256：
-`c125733a1df9e4ffb673c6e08103aec496ac3e02cb9b938cb61757f118075ac8`
+`9f9c26e61bf18efdfa07664f13314d50ea65f6288d05f4778646ea97a80e025d`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
 ```bash
 bash tools/test-parsing.sh
 python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v
+bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -109,3 +110,9 @@ python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v
 - `test_browser_cancellation_authentication_and_transport_are_distinct`
 - `test_browser_timeout_and_cancel_reject_delayed_callbacks_from_previous_sessions`
 - `test_exchange_preserves_opaque_code_in_form_body`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`

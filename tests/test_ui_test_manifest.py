@@ -853,6 +853,41 @@ enum SimulatorEventsYearFixture {
                 app_test_project.instrument_service_status_endpoint(invalid)
         self.assertEqual(len(re.findall(r'\b(?:let|var) \w+ = URLSessionConfiguration\.(?:ephemeral|default)', generated)), 1)
 
+    def test_only_focused_diagnostics_select_performance_probes(self):
+        workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
+        expected = {
+            "workbook-performance": "testLargeWorkbookAcceptsInputAndClosesDuringVerification",
+            "status-performance": "testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload",
+            "mapping-performance": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+            "mapping-performance-baseline": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+        }
+        for selector, case in expected.items():
+            with self.subTest(selector=selector):
+                self.assertIn(f"          - {selector}\n", workflow)
+                self.assertEqual(manifest.PROBE_GROUPS[selector], (case,))
+                self.assertNotIn(case, manifest.selected_tests("all"))
+                self.assertNotIn(case, manifest.RELAUNCH_PROBE_TESTS)
+        self.assertIn("matrix.probe_case == 'mapping-performance-baseline' && '1' || '0'", workflow)
+
+    def test_generated_performance_probes_preserve_worker_and_acceptance_boundaries(self):
+        def generated(name):
+            source = (ROOT / "Takupoke" / name).read_text()
+            return app_test_project.instrument_performance_probe(name, source)
+
+        status = generated("ServiceStatusModel.swift")
+        worker = "let worker = Task.detached { try FixtureServiceStatusPerformance.decode(bytes) }"
+        check = status.index("try Task.checkCancellation()", status.index(worker))
+        self.assertLess(check, status.index("guard self.requestID == id else", check))
+        self.assertLess(status.index("self.cache.accept(snapshot", check),
+                        status.index("FixtureServiceStatusPerformance.applied(snapshot)"))
+
+        workbook = generated("ChangeWorkbookEditorView.swift")
+        self.assertIn("try ChangeWorkbookVerification.evaluate(snapshot", workbook)
+        self.assertIn("try Task.checkCancellation()\n                    try probe.checkpoint()", workbook)
+        self.assertLess(workbook.index("verificationInput == requested else"),
+                        workbook.index("FixtureWorkbookPerformance.applied("))
+        self.assertIn(".onDisappear { verificationTask?.cancel(); verificationTask = nil }", workbook)
+
     def test_status_launch_does_not_inherit_a_previous_events_fixture(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:

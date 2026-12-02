@@ -17,7 +17,8 @@
       "title": "時間割変更・曜日・行除外・原文保持",
       "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）",
       "commands": [
-        "bash tools/test-parsing.sh"
+        "bash tools/test-parsing.sh",
+        "bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/BoundedXML.swift",
@@ -39,7 +40,8 @@
         "tests/ParsingTests+Persistence.swift",
         "tests/ParsingTests+Preview.swift",
         "tests/ParsingTests+RowSkips.swift",
-        "tests/ParsingTests+Workbook.swift"
+        "tests/ParsingTests+Workbook.swift",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -159,7 +161,8 @@
       "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）",
       "commands": [
         "bash tools/test-parsing.sh",
-        "python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v"
+        "python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v",
+        "bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/MappingIDTokenVerification.swift",
@@ -179,7 +182,8 @@
         "tests/MappingRulesTests.swift",
         "tests/MappingServiceTests.swift",
         "tests/LinksTests.swift",
-        "tests/test_mapping_oidc_form.py"
+        "tests/test_mapping_oidc_form.py",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -229,7 +233,8 @@
       "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）",
       "commands": [
         "bash tools/test-parsing.sh",
-        "python3 -B -m unittest discover -s tests -p test_timetable_change_names.py"
+        "python3 -B -m unittest discover -s tests -p test_timetable_change_names.py",
+        "bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/TimetableDaySchedule.swift",
@@ -258,7 +263,8 @@
         "tests/test_timetable_change_names.py",
         "tests/TimetableModelTests.swift",
         "tests/MappingRulesTests.swift",
-        "tests/TimetableClockEvidenceTests.swift"
+        "tests/TimetableClockEvidenceTests.swift",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -551,7 +557,8 @@
         "tests/Support/SimulatorIdentityTestCase.swift",
         "tools/select-ci-xcode.py",
         ".github/workflows/week-appearance-probe.yml",
-        "tests/ui/ApplicationFixture+WeekMotion.swift"
+        "tests/ui/ApplicationFixture+WeekMotion.swift",
+        "tests/ui/ApplicationFixture+Performance.swift"
       ],
       "checks": [
         "tests/MainColorTests.swift",
@@ -577,7 +584,8 @@
         "tests/test_manual_ui_runner.py",
         "tests/test_picker_ui_runner.py",
         "tests/test_xcode_selection.py",
-        "tests/ui/ApplicationChecks+WeekAppearance.swift"
+        "tests/ui/ApplicationChecks+WeekAppearance.swift",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -932,6 +940,7 @@
       "checks": [
         "tests/ServiceStatusTests.swift",
         "tests/StatusPresentationTests.swift",
+        "tests/ui/ApplicationChecks+Performance.swift",
         "tests/ui/ApplicationChecks+Settings.swift",
         "tests/test_application_ui_runner.py"
       ]

@@ -1,13 +1,14 @@
 # 時間割・今日の予定・授業時刻・授業名
 
 対応関係・宣言名・実行方法のSHA-256：
-`81c3ef3f48831c3fcf70ad354cc16f3012d8cce9e902d7637853a003d7b3d24a`
+`572e62b7e7ed7fc8924a71a93bc07f37ed9030680b25740bba8dfcb7d60cb7e1`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
 ```bash
 bash tools/test-parsing.sh
 python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
+bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -170,3 +171,9 @@ python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
 - `testPartialReplacementAndUnrecordedWholeRangeUseOnlyVerifiedPeriodClocks`
 - `testWholeReplacementRequiresEveryApplicableDocumentToAgree`
 - `testNormalVisualMergesRespectBreaksAndLunchWithDefaultAndDateSpecificClocks`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`

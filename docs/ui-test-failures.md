@@ -6911,3 +6911,8 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - 基点 `3236cc33` の作業差分、Linux／Swift 6.1.2、`python3 -B -m unittest discover -s tests -p 'test_manual*.py'`。52件中2件が失敗。`test_raster_ab_preserves_old_rendering_and_uses_same_physical_predicate` は `fieldIDs(expectedCount:2)` が旧1回・実2回、`test_view_identifiers_do_not_precheck_or_bypass_existing_disabled_gate` は `openReviewPreview()` が旧6回・実8回。いずれもXCTestソースの集計段階。Apple SDK・Simulatorは使用していない。
 - `固定件数|件数.*不一致` でN40・N106を確認し、`3236cc33` のXCTestと生成後のソースを比較した。今回はファイルやケースの総数ではなく、既存ケース内に追加した解除・別項目選択の機能を通る呼び出しの回数が変わった。従来部分の件数を維持し、追加部分は解除前・解除後・別項目選択後の3回の項目取得、2回のプレビュー、実解除ボタンから製品の解除処理への呼び出しを確かめる。従来の操作期限を維持する。
+
+### #209 Linuxの比較準備で補助ソースが不足
+
+- main `3236cc33`／旧索引前 `b4dbd647`、Linux x86_64／Swift 6.1.2、2026-12-02 06:57 UTC。架空の名称検索比較用の一時コンパイルで、`MappingRules.shortSubject` が参照する `ScheduleChange`、`PDFLesson`、`SchoolDate` と変更欄の拡張を入力一覧へ含めておらず、型検査で停止した。計測・iOSのビルドと実操作には未到達。既存の製品コードにエラーは確認されていない。
+- `MappingRules`／`shortSubject` の前後の定義とN103の名称判定を照合した。今回は通常授業名の `applying(to:className:)` と辞書の読込みを比較するため、この測定に到達しない `shortSubject` だけを一時コピーの両版から同じ範囲で外す。CIのiOS比較は該当しない。両版とも補助メソッドを含む完全なソースを同じ画面・fixtureとビルドする。

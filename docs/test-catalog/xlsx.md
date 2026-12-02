@@ -1,12 +1,13 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`3985e68d4eaaa3fef4647d2fdedf82a6b18720b6f6f348bd6ca03dd4246bfe6c`
+`75f33224acd1babf0ef4576a22bcbd0838acebd7406180813999f9d5b577f20d`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
 ```bash
 bash tools/test-parsing.sh
+bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -124,3 +125,9 @@ bash tools/test-parsing.sh
 - `testWorkbookChangeKindsRemainIndependentOfRemarksAndPersist`
 - `testOoxmlEscapesDecodeOnceAcrossSharedInlineAndRichStrings`
 - `testUnconfirmedTimestampKeepsOriginalAndDoesNotBlockLessonInEitherReadPath`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`
