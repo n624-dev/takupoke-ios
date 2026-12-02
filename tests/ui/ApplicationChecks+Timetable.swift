@@ -1112,8 +1112,21 @@ extension ApplicationChecks {
         let examRoute = "試験時間割の資料を確認"
         let exam = list.staticTexts[examMessage]
         let route = list.buttons[examRoute]
-        XCTAssertFalse(exam.exists)
-        XCTAssertFalse(route.exists)
+        let warningMessages: Set<String> = [
+            examMessage,
+            "試験返却時間割の資料を解析できませんでした。正常な解析結果がありません。",
+            "曜日振替を確定できません。曜日振替を反映していません。",
+        ]
+        let warningRoutes: Set<String> = [examRoute, "試験返却時間割の資料を確認", "曜日振替の学校行事を確認"]
+        // Check the observed labels in Swift so a failed AX regex query cannot look like hidden details.
+        let scopePattern = #"^[0-9]+月[0-9]+日(?:（[^）]+）)?(?:、[0-9]+月[0-9]+日(?:（[^）]+）)?)*$"#
+        let collapsedNodes = try XCTUnwrap(snapshotNodes(in: list.element.snapshot()))
+        let leakedDetails = collapsedNodes.filter { node in
+            if node.elementType == .button { return warningRoutes.contains(node.label) }
+            return node.elementType == .staticText &&
+                (warningMessages.contains(node.label) || node.label.range(of: scopePattern, options: .regularExpression) != nil)
+        }
+        XCTAssertEqual(leakedDetails.map(\.label), [], "The collapsed summary must hide every warning's details")
 
         let grid = app.scrollViews["timetable-week-grid"]
         let subject = "架空一限"
@@ -1133,7 +1146,6 @@ extension ApplicationChecks {
         let wednesday = try monthDay(days[2])
         let scopeText = "\(monday)、\(wednesday)（1-1）"
         let scope = list.staticTexts[scopeText]
-        XCTAssertFalse(scope.exists)
         let cards = try XCTUnwrap(metrics["cards"] as? [[String: Any]])
         let matching = cards.filter { $0["subject"] as? String == subject }
         XCTAssertEqual(matching.count, 1)
@@ -1148,12 +1160,16 @@ extension ApplicationChecks {
         let viewport = bodyViewport(navigation: "時間割")
         let gridViewport = viewport.intersection(grid.frame)
         let calendar = list.buttons["timetable-week-calendar"]
+        let calendarLabel = calendar.label
+        let summaryFrame = summary.frame
         XCTAssertTrue(contained(calendar, in: viewport))
-        XCTAssertTrue(calendar.label.hasPrefix(monday + "から"))
-        XCTAssertLessThanOrEqual(calendar.frame.maxY, summary.frame.minY)
+        XCTAssertTrue(calendarLabel.hasPrefix(monday + "から"))
+        XCTAssertLessThanOrEqual(calendar.frame.maxY, summaryFrame.minY)
+        XCTAssertGreaterThanOrEqual(summaryFrame.height, 44)
+        XCTAssertLessThanOrEqual(summaryFrame.height, 52)
         let header = grid.descendants(matching: .any)["timetable-day-" + tuesday].firstMatch
         XCTAssertTrue(contained(header, in: gridViewport))
-        XCTAssertLessThanOrEqual(summary.frame.maxY, header.frame.minY)
+        XCTAssertLessThanOrEqual(summaryFrame.maxY, header.frame.minY)
         XCTAssertTrue(ObservedScreenGeometry.containsCardContent(renderedContent, measuredCard: renderedCard,
             nativeCard: nativeCard.frame, in: gridViewport, scale: UIScreen.main.scale),
             "The initial capture must also show the rendered one-period lesson content")
@@ -1163,6 +1179,7 @@ extension ApplicationChecks {
         summary.tap()
         let expanded = expectation(for: NSPredicate(format: "value == %@", "展開済み"), evaluatedWith: summary)
         XCTAssertEqual(XCTWaiter.wait(for: [expanded], timeout: 10), .completed)
+        XCTAssertEqual(calendar.label, calendarLabel)
         XCTAssertTrue(exam.waitForExistence(timeout: 10))
         XCTAssertTrue(scope.waitForExistence(timeout: 10), "The expanded exam notice must show \(scopeText)")
         XCTAssertTrue(route.waitForExistence(timeout: 10), "The expanded exam notice must offer its material link")

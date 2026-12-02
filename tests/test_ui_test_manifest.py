@@ -357,6 +357,9 @@ OBSERVE
         self.assertIn('XCTAssertEqual(lesson["end"] as? Int, 1)', initial)
         self.assertIn('XCTAssertTrue(contained(header, in: gridViewport))', initial)
         self.assertIn('XCTAssertTrue(contained(calendar, in: viewport))', initial)
+        self.assertIn('let calendarLabel = calendar.label', initial)
+        self.assertIn('XCTAssertGreaterThanOrEqual(summaryFrame.height, 44)', initial)
+        self.assertIn('XCTAssertLessThanOrEqual(summaryFrame.height, 52)', initial)
         self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', initial)
         self.assertNotIn("visible(", initial)
         self.assertNotIn("swipe", initial)
@@ -364,9 +367,13 @@ OBSERVE
         expanded = preview.split("summary.tap()", 1)[1].split(
             'captureWarningEvidence("week-warning-preview-expanded"', 1)[0]
         self.assertIn('let scope = list.staticTexts[scopeText]', initial)
-        self.assertIn('XCTAssertFalse(scope.exists)', initial)
-        self.assertIn('XCTAssertFalse(route.exists)', initial)
+        self.assertIn('snapshotNodes(in: list.element.snapshot())', initial)
+        self.assertIn('node.label.range(of: scopePattern, options: .regularExpression)', initial)
+        self.assertIn('warningMessages.contains(node.label)', initial)
+        self.assertIn('warningRoutes.contains(node.label)', initial)
+        self.assertIn('XCTAssertEqual(leakedDetails.map(\\.label), []', initial)
         self.assertNotIn('label MATCHES', preview)
+        self.assertIn('XCTAssertEqual(calendar.label, calendarLabel)', expanded.split('visible(', 1)[0])
         for element in ('summary', 'exam', 'scope'):
             self.assertIn(f'XCTAssertTrue(contained({element}, in: expandedViewport))', expanded)
         self.assertIn('XCTAssertEqual(scope.label, scopeText)', expanded)
