@@ -66,11 +66,12 @@ extension TimetableSchedule {
         let applications: [Application]
         fileprivate let slotsByClass: [String: [Slot]]
         fileprivate let applicationIndicesByClass: [String: [Int: [Int]]]
+        fileprivate let confirmedCounterpartLessons: [String: [Int: Set<Lesson>]]
 
         func blocks(for className: String, isInternationalStudent: Bool,
                     matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [GridBlock] {
             TimetableSchedule.blocks(slots: slotsByClass[className] ?? [], className: className, isInternationalStudent: isInternationalStudent,
-                matchedByRule: matchedByRule) { period in
+                matchedByRule: matchedByRule, confirmedCounterpartLessons: confirmedCounterpartLessons[className] ?? [:]) { period in
                     applicationIndicesByClass[className]?[period, default: []].map { applications[$0] } ?? []
                 }
         }
@@ -114,10 +115,14 @@ extension TimetableSchedule {
         var applications: [DayChangePlan.Application] = []
         var shared = [SharedEffect: Int]()
         var indices = [String: [Int: [Int]]]()
+        var confirmedCounterpartLessons = [String: [Int: Set<DayChangePlan.Lesson>]]()
         for (className, slot, change) in candidates {
             if change.retainedFrom != nil, confirmed[slot, default: []].contains(where: {
                 compatibleAdditionalClass($0, with: className)
-            }) { continue }
+            }) {
+                confirmedCounterpartLessons[className, default: [:]][slot.period, default: []].insert(slot.lesson)
+                continue
+            }
             let key = change.hasMultipleTargets ? change.sourceRow.map { row in
                 SharedEffect(row: row, previous: change.retainedFrom, period: slot.period, lesson: slot.lesson)
             } : nil
@@ -132,7 +137,8 @@ extension TimetableSchedule {
             }
             indices[className, default: [:]][slot.period, default: []].append(index)
         }
-        return DayChangePlan(applications: applications, slotsByClass: slotsByClass, applicationIndicesByClass: indices)
+        return DayChangePlan(applications: applications, slotsByClass: slotsByClass, applicationIndicesByClass: indices,
+                             confirmedCounterpartLessons: confirmedCounterpartLessons)
     }
 
     struct DayCard: Equatable {
@@ -170,6 +176,7 @@ extension TimetableSchedule {
     }
 
     private static func blocks(slots: [Slot], className: String, isInternationalStudent: Bool, matchedByRule: ((String, String, Int?) -> Bool)?,
+                               confirmedCounterpartLessons: [Int: Set<DayChangePlan.Lesson>],
                                applications: (Int) -> [DayChangePlan.Application]) -> [GridBlock] {
         var result = [GridBlock]()
         for (offset, item) in slots.enumerated() {
@@ -177,7 +184,7 @@ extension TimetableSchedule {
             let applied = applications(period)
             let change = applied.first?.memberships[className]
             typealias Lesson = DayChangePlan.Lesson
-            let affected = Set(applied.map(\.affectedLesson))
+            let affected = confirmedCounterpartLessons[period, default: []].union(applied.map(\.affectedLesson))
             let displayedLessons = item.baseLessons.filter { !affected.contains(Lesson($0)) }
             for lesson in displayedLessons where shouldDisplay(lesson, isInternationalStudent: isInternationalStudent,
                                                                     matchedByRule: matchedByRule) {

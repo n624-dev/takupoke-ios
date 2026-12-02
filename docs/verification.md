@@ -9707,6 +9707,8 @@ Linux Swift 6.1.2で、修正コミット `4a1fd32d` と一致する製品ソー
 
 基点 `fe27129e` で2件の追加回帰を再現した。`testInvalidWeekdayRescueDoesNotWithdrawThePreviousPersonalSubject` は原本の科目が変わらない行を曜日訂正して採用し、個人訂正後の以前の科目を撤回通知せず、同時に届いた別の確定変更だけを通知することを検査する。`testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson` は両所属にある同一授業について確定変更を一度適用し、別の並行授業への前回結果と、新しい変更の詳細に載る旧原本の参照を検査する。Linux Swift 6.1.2の対象222件、名称のPython検査2件、Swift構文、テストカタログ497ファイルと空白検査が成功した。`fe27129e` に対する `Takupoke` と `tests` の差分SHA-256は `39c0cd0dd77eca7cad7aee2b0cdb7ac8b8fda30be4d512ca0bd55bb8179dbe3c`。
 
+`1d1a6ed6` のLinux全829件では失敗0。後続のレビューでは、ホームルーム側の前回休講を抑止した後に、同じ授業を変更前の通常授業としてホーム・週へ再表示する経路を確認した。両画面で使うブロック生成に、学科側の確定変更が適用される同一授業を渡し、並行する別授業の前回変更を維持する。同じ回帰で、両所属の表示ブロックが今の変更1件だけになる場合と、別授業への前回変更も残る場合を確認した。詳細の前回結果はホーム・週・変更一覧の各選択範囲に絞り、未選択の別ホームルームと学科単独の場合を検査した。Linux Swift 6.1.2の対象222件、Swift構文、テストカタログ497ファイルと空白検査が成功した。`1d1a6ed6` に対する `Takupoke` と `tests` の差分SHA-256は `2dc4ec6d484b8a9f70ef6ea702eaa727456658f1938fa62cbab3bc72700db4f4`。
+
 ## 2026-12-02 任意OCR訂正を外して別の項目を選ぶ操作（#206）
 
 - 既存の `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` に、3項目を確認して4件目の拒否を確認した後、任意の教室訂正を画面の「訂正対象から外す」で解除する操作を追加した。科目・教員の入力と確認状態の保持、プレビューでの教室原文の復元、別の教室を同じ試行で選べることを照合する。採用時と再起動後に3件の訂正値と検証結果を読み戻し、解除した訂正が採用記録に含まれないことを確かめる。

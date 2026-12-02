@@ -262,13 +262,13 @@ extension TimetableDaySchedule {
             isInternationalStudent: international, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
     }
 
-    func relatedChanges(for change: ScheduleChange, on day: SchoolDate) -> [ScheduleChange] {
+    func relatedChanges(for change: ScheduleChange, on day: SchoolDate, classes: [String]) -> [ScheduleChange] {
         let className = change.displayClassName
         let periods = change.detailPeriods ?? []
         var related = TimetableSchedule.changes(on: day, className: className, analysis: changes)
             .filter { $0 != change && !Set($0.detailPeriods ?? []).isDisjoint(with: periods) }
         guard change.retainedFrom == nil, changes?.isPartial == true else { return related }
-        let counterpartClasses = TimetableSchedule.selectableClasses.filter {
+        let counterpartClasses = classes.filter {
             TimetableSchedule.compatibleAdditionalClass($0, with: className)
         }
         for period in periods {

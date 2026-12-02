@@ -17,7 +17,7 @@ struct TimetablePresentation {
         schedule.normalTime(from: start, to: end)
     }
 
-    func changeSelection(for change: ScheduleChange) -> ChangeSelection {
+    func changeSelection(for change: ScheduleChange, classes: [String]) -> ChangeSelection {
         let names = mappings.names(for: change)
         guard let day = SchoolDate(iso8601: change.change_date) else {
             return ChangeSelection(change: change, baseLessons: [], baseSpecialLessons: [], relatedChanges: [],
@@ -36,7 +36,7 @@ struct TimetablePresentation {
                     return ChangeBaseCandidate(names: mapped, source: item.kind.title)
                 }
         }
-        let related = schedule.relatedChanges(for: change, on: day)
+        let related = schedule.relatedChanges(for: change, on: day, classes: classes)
         return ChangeSelection(change: change, baseLessons: originals.flatMap(\.baseLessons),
                                baseSpecialLessons: originals.flatMap(\.specialLessons), relatedChanges: related,
                                comparison: ChangeComparison(change: change, names: names, candidates: candidates))
