@@ -32,6 +32,7 @@ final class CountdownModel: ObservableObject {
     private var request: NoticePlan?
     private var worker: NotificationWork?
     private var applyingPlan: NoticePlan?
+    private var cancelledPlan: (plan: NoticePlan, invalidation: UUID)?
     private var revision = UUID()
     private lazy var initialClassScope = classSelection().scope
     var onChange: (() -> Bool)?
@@ -614,7 +615,10 @@ final class CountdownModel: ObservableObject {
 
     private func cancelNotificationReconciliation(_ token: UUID) {
         guard revision == token else { return }
+        let interrupted = request ?? applyingPlan.flatMap { $0.revision == token ? $0 : nil }
+            ?? (cancelledPlan?.invalidation == token ? cancelledPlan?.plan : nil)
         revision = UUID()
+        cancelledPlan = interrupted.map { ($0, revision) }
         request = nil
         worker?.cancel()
     }
@@ -629,6 +633,7 @@ final class CountdownModel: ObservableObject {
                 await self.reconcile(plan)
                 self.applyingPlan = nil
             }
+            self.cancelledPlan = nil
             self.worker = nil
             if self.request != nil { self.startNotificationWorker() }
         }
@@ -662,16 +667,7 @@ final class CountdownModel: ObservableObject {
         center.removePendingNotificationRequests(withIdentifiers: obsolete.map(\.identifier))
         let outdated = delivered?.map(\.request).filter { existing in
             guard existing.identifier.hasPrefix(CountdownNotice.prefix) else { return false }
-            if holdsWhileLoading(existing) { return false }
-            guard let uuid = existing.content.userInfo["countdownID"] as? String, let id = UUID(uuidString: uuid),
-                  let key = existing.content.userInfo["targetKey"] as? String,
-                  let card = plan.cards[.init(id: id, key: key)], let start = card.dates?.start else { return true }
-            return !allowed || !card.preferences.notifications || !card.availability.allowsNotification ||
-                !CountdownNotificationText.matchesTitle(existing.content, original: card.title, selectedClass: card.classScope != nil) ||
-                !card.preferences.reminders.contains { reminder in
-                    existing.identifier.hasSuffix("." + reminder.key) &&
-                        existing.content.userInfo["fireAt"] as? Double == reminder.fireDate(start: start)?.timeIntervalSince1970
-                }
+            return !allowed || !keepsDelivered(existing, for: plan)
         }
         if let outdated {
             center.removeDeliveredNotifications(withIdentifiers: outdated.map(\.identifier))
@@ -825,6 +821,7 @@ final class CountdownModel: ObservableObject {
     }
 
     private func finishReservationWrite(identifier: String, owner: UUID, for plan: NoticePlan,
+                                        matchesDelivered: ((NoticePlan) -> Bool)? = nil,
                                         matchesNext: (NoticePlan) -> Bool) async -> Bool {
         let exactRetainedWrite = retentionPreservedWrite?.write == notificationWriter.latestCompletion?.write
             && retentionPreservedWrite?.write.identifier == identifier
@@ -833,25 +830,32 @@ final class CountdownModel: ObservableObject {
         if exactRetainedWrite {
             retentionPreservedWrite = nil
         }
-        if revision != plan.revision {
-            let stillDesired = request.map(matchesNext) ?? (preservingDuringRetention && !Task.isCancelled)
-            if !stillDesired || !notificationEnabled(for: owner) {
-                await undoReservation(identifier, includeDelivered: true)
-            }
-            return false
-        }
         if !notificationEnabled(for: owner) {
             await undoReservation(identifier, includeDelivered: true)
             return false
         }
+        if revision != plan.revision {
+            // Cancellation of a worker does not revoke its already accepted
+            // reservations. Replacements can use the superseding plan even
+            // when the canceled worker will no longer reconcile that plan.
+            let interrupted = matchesDelivered != nil && cancelledPlan?.invalidation == revision ? cancelledPlan?.plan : nil
+            let current = request ?? interrupted
+            let stillDesired = current.map(matchesNext) ?? (preservingDuringRetention && !Task.isCancelled)
+            if !stillDesired {
+                let keepHistory = current.map { matchesDelivered?($0) == true } == true
+                await undoReservation(identifier, includeDelivered: !keepHistory)
+            }
+            return false
+        }
         if Task.isCancelled {
-            await undoReservation(identifier, includeDelivered: false)
+            if matchesDelivered == nil { await undoReservation(identifier, includeDelivered: false) }
             return false
         }
         return true
     }
 
-    private func localizePending(_ request: UNNotificationRequest, classScope: String?, for plan: NoticePlan) async {
+    private func localizePending(_ request: UNNotificationRequest, classScope: String?, for plan: NoticePlan,
+                                 now: () -> Date = Date.init) async {
         guard let trigger = request.trigger as? UNCalendarNotificationTrigger, !trigger.repeats,
               let rawFireAt = request.content.userInfo["fireAt"] as? Double, rawFireAt.isFinite,
               let owner = (request.content.userInfo["countdownID"] as? String).flatMap(UUID.init(uuidString:)),
@@ -863,7 +867,7 @@ final class CountdownModel: ObservableObject {
             try await notificationWriter.add(identifier: request.identifier, revision: plan.revision) {
                 // A pending request can be replaced in place. Never convert it
                 // into an immediate alert or replace one whose fire time passed.
-                guard revision == plan.revision, fireAt > Date(), trigger.nextTriggerDate() == fireAt else {
+                guard revision == plan.revision, fireAt > now(), trigger.nextTriggerDate() == fireAt else {
                     throw CancellationError()
                 }
                 enteredCenter = true
@@ -873,14 +877,33 @@ final class CountdownModel: ObservableObject {
             // The old pending request is still usable if the replacement fails.
         }
         guard enteredCenter else { return }
-        _ = await finishReservationWrite(identifier: request.identifier, owner: owner, for: plan) { next in
-            let now = Date()
-            if fireAt > now, let classScope, next.loadingClassScope == classScope,
+        _ = await finishReservationWrite(identifier: request.identifier, owner: owner, for: plan, matchesDelivered: { next in
+            self.keepsDelivered(request, for: next) { $0 == classScope }
+        }) { next in
+            let currentTime = now()
+            if fireAt > currentTime, let classScope, next.loadingClassScope == classScope,
                holdsPendingWhileLoading(request, for: next) { return true }
             return next.desired.contains { proposed in
                 proposed.targetID == owner && proposed.classScope == classScope &&
-                    proposed.canReserve(at: now) && matches(request, proposed)
+                    proposed.canReserve(at: currentTime) && matches(request, proposed)
             }
+        }
+    }
+
+    private func keepsDelivered(_ existing: UNNotificationRequest, for plan: NoticePlan,
+                                matchesClassScope: ((String?) -> Bool)? = nil) -> Bool {
+        if holdsPendingWhileLoading(existing, for: plan) { return matchesClassScope?(plan.loadingClassScope) != false }
+        guard let uuid = existing.content.userInfo["countdownID"] as? String, let id = UUID(uuidString: uuid),
+              let key = existing.content.userInfo["targetKey"] as? String,
+              let card = plan.cards[.init(id: id, key: key)], let start = card.dates?.start,
+              card.preferences.notifications, card.availability.allowsNotification, matchesClassScope?(card.classScope) != false,
+              CountdownNotificationText.matchesTitle(existing.content, original: card.title, selectedClass: card.classScope != nil)
+        else { return false }
+        // A valid delivery remains in history when its fire date passes. Match
+        // the current card and reminder rather than the future-only plan.
+        return card.preferences.reminders.contains { reminder in
+            existing.identifier.hasSuffix("." + reminder.key) &&
+                existing.content.userInfo["fireAt"] as? Double == reminder.fireDate(start: start)?.timeIntervalSince1970
         }
     }
 

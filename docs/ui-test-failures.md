@@ -7140,3 +7140,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、基点 `decebcc9` に予約置換修正 `44004d72` を加えた作業差分、Linux Swift 6.1.2／Python 3.12。通知XCTestの構文検査は成功。テスト台帳は架空入力のSwiftファイルをXCTest宣言側へ登録して拒否した。画像台帳は新しい通知画像が既存の必須公開チェックポイント一覧にないため拒否した。Appleビルド・通知配信は未実行。
 - `No test declarations|known_cases_and_keeps_pending|画像台帳` で台帳の分担と検証を照合した。架空入力のSwiftは関連ソースとして登録する。通知の実画像は各新規XCTestの成功添付として出力する。既存の必須公開画像の条件や台帳は変えない。
+
+### #247 発火時刻を跨いだ旧通知の置換検査
+
+- 2026-12-02、基点 `acdfd9ab` の作業差分、Linux Swift 6.1.2。通知の実メソッドを切り出した検査は、既定クロージャの中括弧を関数本体と見なして `keepsDelivered` の宣言途中で停止した。バックグラウンドのキャンセル検査は同一試行で成功。通知履歴の照合とiOSでの配信には未到達。
+- `keepsDelivered|expected.*body|test_countdown_retries_missing` で生成Swiftを照合した。スコープの照合器は既定値nilで渡し、省略した場合は従来の履歴判定を使う。通知日時を跨ぐ条件と確認項目は維持する。
