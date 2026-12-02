@@ -591,6 +591,7 @@ precondition(landed != rendered(using: WeekPageMotion()))
             sites = app_test_project.TIMETABLE_DATE_SITES[path.name]
             generated[path.name] = app_test_project.instrument_timetable_date(original, path.name)
             self.assertEqual(generated[path.name].count("SimulatorSelectionFixture.day"), len(sites))
+            self.assertEqual(generated[path.name].count("SimulatorChangeRowSkipFixture.targetUpgradeDay"), len(sites))
             with self.assertRaisesRegex(AssertionError, "Unexpected timetable date sites"):
                 app_test_project.instrument_timetable_date(original + "let unreviewed = SchoolDate.today()\n", path.name)
             for site in sites:

@@ -6943,3 +6943,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #243 — 古いローカル検査用の型と運用の前提
 
 統合前のLinux検査ではカウントダウンの実機能を抽出する3件が、検査用モデルに従来の文字列プロパティしかなく、実際の型の `feedback` を参照できずコンパイルで止まった。検査用データを新しい表示状態に合わせ、元の保存・通知要求／取消・前回結果の条件と、注意・成功の区別を測る。架空の撮影とmanifestだけを保管する利用者指定の例外に合わせ、従来のartifact一律禁止検査はファイル範囲と3日の期限を照合する。従来の保護、早期停止、回収、公開権限の条件は検査に残す。
+
+### #242 Apple向け時間割fixture生成の型検査ダブル
+
+- 2026-12-02、`4a1fd32d`、Linux Swift 6.1.2。追加の変更対象シナリオを含むUIマニフェスト52件のうち、`test_generated_week_selection_initialization_respects_actor_isolation` のSwiftプローブで `SimulatorChangeRowSkipFixture` が未宣言。生成済みコードは初期化・再読込の両箇所で新fixtureの日付を参照する。Apple UI未実行。
+- `week-selection-isolation|actor.*week|timetable_date` から時刻差し替えの契約と生成スクリプトを照合。Linux用型検査ダブルに既存fixtureと同じ静的な型を加え、新しい画面用日付が全生成箇所に存在することも確認する。厳格なActor型検査と全操作の条件を維持する。

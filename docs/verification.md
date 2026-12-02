@@ -9683,13 +9683,19 @@ Linux Swift 6.1.2では810件すべて成功した。移行後の通知対象と
 | 1〜5年・AI・複数学年、境界、表外の範囲、逆順、区切り、明示指定 | `testCatalogTargetsThroughWorkbookAndPersonalReview` は共通JSONの26ケースを実XLSXで通常読取・個人修正の両方に通す |
 | 部分定義・独立性・未定義年度・不正資料の拒否 | `testInjectedPartialCatalogUsesSameResolverInBothWorkbookPaths`、`testConfirmedAllIgnoresOtherRowsAndRemovalOfPersonalOverrideRestoresCatalog`、`testUnconfirmedSchoolYearRequiresAnExplicitAnswerRegardlessOfOtherChangeRows`、既存の同義列・曜日・型・ヘッダー・制限検査 |
 | 更新・起動時の移行、同じ保存原本、通常PDFとProviderなし | `testSQLiteReparsesRetainedWorkbookAfterVersion15And16UnknownAll` は版15/16の失敗を実SQLiteに用意し、再起動後に自動復旧の対象判定と端末コピーの再解析を検査する |
-| SQLiteの部分採用、取消・保存失敗・競合、再起動後の前回結果と今回結果、初回確認待ち、プレビュー | `testSQLiteAdoptsPartialWorkbookAndKeepsOnlyAffectedPreviousResults` は原本、展開、確認待ち、元版、該当時限への適用、確定した変更の優先、通知用の採用を一緒に検査する |
+| SQLiteの部分採用、取消・保存失敗・競合、再起動後の前回結果と今回結果、初回確認待ち、プレビュー | `testSQLiteAdoptsPartialWorkbookAndKeepsOnlyAffectedPreviousResults` は原本、展開、確認待ち、元版、該当時限への適用、確定した変更の優先、通知用の採用を一緒に検査する。`testRetainedPeriodsFollowUnknownTimesAndCannotReturnAfterWithdrawal` は時限不明の前回結果の保持、版の重複、連続した部分採用での撤回済み時限の扱いを検査する |
 | 両所属の適用段階、同一時限の別授業、同内容の別原本行、休講・補講・変更・教室変更、連続時限 | `testSharedXLSXRowIsAppliedOnceToTheSameLogicalLessonPerPeriod`、`testDifferentLessonsAndDifferentOriginalRowsRetainSeparateApplications`、`testSharedLessonInParallelSlotsStillLeavesEachDistinctEffect` が共通の変更適用計画の件数と各所属の適用内容を確認する |
-| 保留範囲の誤撤回、確定範囲の通知、再起動・再解決・個人修正 | `testPartialComparisonDefersUnconfirmedNoticeAndContinuesOtherUpdates` は通知比較基準・送信待ちを別の状態で保存し、解決時の従来の通知ID、実際の撤回、同じ原本の個人修正と次回比較基準を検査する。`testUndoOfPersonalTargetLeavesUnknownOriginalPending` は解除した個人指定が表示・通知比較に残らず、原本は確認待ちへ戻ることを確認する。`testSpanningWithdrawalIsIssuedOnlyForConfirmedPeriods` は1・3限の旧変更と1限だけの確認待ちで、3限の撤回、再起動後に重複なし、1限解決時の比較と同一通知IDを検査する。既存の版移行・移動・重複・対象変更検査も使う |
+| 保留範囲の誤撤回、確定範囲の通知、再起動・再解決・個人修正 | `testPartialComparisonDefersUnconfirmedNoticeAndContinuesOtherUpdates` は通知比較基準・送信待ちを別の状態で保存し、解決時の従来の通知ID、実際の撤回、同じ原本の個人修正と次回比較基準を検査する。`testUndoOfPersonalTargetLeavesUnknownOriginalPending` は解除した個人指定が表示・通知比較に残らず、原本は確認待ちへ戻ることを確認する。`testUndoFollowsARestoredPersonalTargetAcrossWorkbookDigests` と `testExplicitExclusionDoesNotReturnFromTheSamePendingSlot` は移動行の修正解除と明示除外を検査する。`testHeldNoticeResumesEvenWithAnotherConfirmedChangeInTheSameSlot` は別変更の送信後も保留通知を再開する。`testSpanningWithdrawalIsIssuedOnlyForConfirmedPeriods` は1・3限の旧変更と1限だけの確認待ちで、3限の撤回、再起動後に重複なし、1限解決時の比較と同一通知IDを検査する。既存の版移行・移動・重複・対象変更検査も使う |
 | Apple UI、実機、公開、Windows | 下記の未検証事項 |
 
-UI失敗索引の検索語は `WorkbookEditor|change-editor-row|内容を確認・修正|時間割変更|再起動`。N183-CI10の再起動後の操作行の方向と、通常Aの `change-editor-row-4` の接触取消を照合した。今回の追加シミュレーターケースは行訂正に依存しない保存済みXLSXの自動復旧で、無関係なクラスのホーム・週、時間割変更の状態と再起動後の保持を実画面から検査する。既存の訂正入力・除外・確認・取消の判定を維持する。
+UI失敗索引の検索語は `WorkbookEditor|change-editor-row|内容を確認・修正|時間割変更|再起動`。N183-CI10の再起動後の操作行の方向と、通常Aの `change-editor-row-4` の接触取消を照合した。今回の追加シミュレーターケースは行訂正に依存しない保存済みXLSXの自動復旧で、該当クラスのホーム・週・一覧・詳細の前回結果と確定変更、無関係なクラスのホーム・週、再起動後の状態、次の資料での対象確定を実画面から検査する。既存の訂正入力・除外・確認・取消の判定を維持する。
 
 - Linuxで対象SwiftUI・XCTestの構文とテスト登録を検査する。Apple SDK 27.2でのビルド、iOS 26/27の実UI確認、通知センターでの実配信は未実行。追加ケースは Apple 限定 `change-target-upgrade` に登録した。
 - 563.2 からの物理iPhoneでの更新・復旧、AltStore用IPA/Sourceのビルド・公開とコミット・版の照合は未実行。学校の記号の詳しい意味は未確認。確定済みのアプリ側の解釈を使用する。
 - Windows #54 は #242 を参照している。Windows の `3e1b0fc6af06dd799b0575b881c5c719c971614b` では同学年の他行を対象推定に使用し、未解決で停止する。対応する grade-targets fixture は未登録。#242 を正本とする [共通ケース](../tests/fixtures/grade-targets.json) とのC#結果照合・完了判定は未実施。[Windows #54](https://github.com/n624-dev/takupoke-win/issues/54)
+
+Linux Swift 6.1.2の直前スナップショットは全818件成功。最終の `4a1fd32d` と一致する製品・テストソースで、XLSX・時間割・通知比較・ステータスの対象165件がすべて成功した。最終版全体の実行は別途開始した。差分のSwift構文、空白検査、テストカタログ497ファイルの照合は成功した。
+
+Pythonの全体382件では、通知状態のテストダブル不足2件、iOS 26ランタイム準備の架空子プロセスの15秒超過2条件、環境によるスキップ2件を観測した。通知のダブルを製品の保留状態に合わせた再実行は16件すべて成功した。ランタイム準備の別起動と、新しい日付fixtureを反映したUIマニフェストの再実行を開始した。
+
+Linux Swift 6.1.2で、修正コミット `4a1fd32d` と一致する製品ソース・テストの全824件が成功した。テスト用の日時固定スタブを追加した後、UIマニフェスト52件も成功した。Runtime準備の先行タイムアウトを個別条件で再検証し、検査の完了を確認した。これらにApple環境での画面検証と実機アップデートは含めない。
