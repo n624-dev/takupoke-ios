@@ -6906,3 +6906,8 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 - 同ケースの過去ログ44025045066と44700448423は別の要素のAX照会で停止し、44700448423の次の試行では実操作まで成功。今回の試行3は同ケースを通過。スクリーン上に実ボタンが存在し、非表示・誤配色・キャンセル後の動作不良を示す記録はない。同じソース・操作・判定でこのジョブ単独を再実行する。
 
 - #241、試行4後の通知修正、Linux Swift 6.1.2、ScheduleNotificationTests の初回は24件中1件失敗。旧通知IDの引継ぎ検査でテスト入力がSetの列挙順のまま旧通知IDを作っていた。製品の validTargets と changeTargets は保存前にキーでソートする。同じ旧版の保存順でIDを生成し、移行前後の完全一致を比較する。通知の選別を検査する新規ケースは初回から成功。
+
+## #206 任意OCR訂正の解除操作を追加し、旧呼び出し回数の検査が不一致（2026-12-02）
+
+- 基点 `3236cc33` の作業差分、Linux／Swift 6.1.2、`python3 -B -m unittest discover -s tests -p 'test_manual*.py'`。52件中2件が失敗。`test_raster_ab_preserves_old_rendering_and_uses_same_physical_predicate` は `fieldIDs(expectedCount:2)` が旧1回・実2回、`test_view_identifiers_do_not_precheck_or_bypass_existing_disabled_gate` は `openReviewPreview()` が旧6回・実8回。いずれもXCTestソースの集計段階。Apple SDK・Simulatorは使用していない。
+- `固定件数|件数.*不一致` でN40・N106を確認し、`3236cc33` のXCTestと生成後のソースを比較した。今回はファイルやケースの総数ではなく、既存ケース内に追加した解除・別項目選択の機能を通る呼び出しの回数が変わった。従来部分の件数を維持し、追加部分は解除前・解除後・別項目選択後の3回の項目取得、2回のプレビュー、実解除ボタンから製品の解除処理への呼び出しを確かめる。従来の操作期限を維持する。

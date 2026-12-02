@@ -133,6 +133,7 @@ struct PDFRecoveryView: View {
                                     coordinator.removeOptionalCorrection(field, values: manualValues,
                                         acknowledged: Set(manualAcknowledged.filter(\.value).keys))
                                 }
+                                .accessibilityIdentifier("manual-remove-" + field.id)
                                 .disabled(!useAiFeatures || coordinator.running)
                             }
                         }
@@ -255,6 +256,7 @@ struct PDFRecoveryView: View {
                             }
                             Text("教員: \(lesson.teacher.state == .empty ? "記載なし" : lesson.teacher.value) / 教室: \(lesson.room.state == .empty ? "記載なし" : lesson.room.value)")
                                 .font(.caption).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("recovery-preview-details-"+cell.id+"-\(lessonIndex)")
                         }
                         let periods = cell.slots.map(\.period).sorted()
                         let key = periods.count > 1 ? "\(slot.day):\(periods.first!)-\(periods.last!)" : "\(slot.day):\(slot.period)"
