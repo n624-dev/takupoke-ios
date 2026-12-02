@@ -223,7 +223,8 @@ extension ApplicationChecks {
             device.orientation = orientation
             let observed = expectation(for: NSPredicate { _, _ in device.orientation == orientation }, evaluatedWith: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: 15), .completed)
-            let home = app.tabBars.buttons[ui("ホーム", "Home")]
+            let tab = app.tabBars.firstMatch
+            let home = tab.buttons[ui("ホーム", "Home")]
             XCTAssertTrue(home.waitForExistence(timeout: 15))
             XCTAssertTrue(home.isHittable)
             let raster = XCUIScreen.main.screenshot().image.cgImage
@@ -234,7 +235,9 @@ extension ApplicationChecks {
             XCTAssertGreaterThan(content.frame.width, 0, "Require a measurable iPhone compatibility viewport")
             XCTAssertLessThan(content.frame.width, displayWidth, "Require the iPhone compatibility viewport")
             XCTAssertGreaterThan(content.frame.height, content.frame.width, "Require a portrait app viewport")
-            captureWarningEvidence("localized-ipad-" + name, anchor: home, viewport: app.frame, systemScreen: true)
+            let window = ObservedScreenGeometry.windowFrame(containing: tab.frame, app: app.frame,
+                windows: app.windows.allElementsBoundByAccessibilityElement.map(\.frame), scale: UIScreen.main.scale)
+            captureWarningEvidence("localized-ipad-" + name, anchor: home, viewport: window, systemScreen: true)
         }
     }
 

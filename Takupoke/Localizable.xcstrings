@@ -211,6 +211,23 @@
         }
       }
     },
+    "%@, %@": {
+      "comment": "VoiceOver label for a compact acquisition row. The placeholders are the data type and its acquisition status.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        }
+      }
+    },
     "%@　%@": {
       "comment": "Manual editor context preceding a message or original value.",
       "extractionState": "manual",

@@ -11,6 +11,15 @@ enum ObservedScreenGeometry {
             && [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
     }
 
+    static func windowFrame(containing bar: CGRect, app: CGRect,
+                            windows: @autoclosure () -> [CGRect], scale: CGFloat) -> CGRect {
+        if contains(bar, in: app, scale: scale) { return app }
+        // An iPhone compatibility app can report a local application frame while
+        // its actual window and controls use iPad display coordinates.
+        let matches = windows().filter { contains(bar, in: $0, scale: scale) }
+        return matches.count == 1 ? matches[0] : .null
+    }
+
     // Project the original body bounds from one coherent AX observation.
     // Multiple/invalid occluders remain unknown rather than granting visibility.
     static func bodyViewport(app: CGRect, navigation: CGRect, tab: CGRect?,

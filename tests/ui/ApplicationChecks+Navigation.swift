@@ -136,9 +136,10 @@ extension ApplicationChecks {
         return [frame]
     }
     func contentViewport(navigation: String?, requiresKeyboard: Bool = false) -> CGRect {
-        let frame = app.frame
         let bar = navigation.map { app.navigationBars[$0] } ?? app.navigationBars.firstMatch
         let navigationFrame = bar.frame
+        let frame = ObservedScreenGeometry.windowFrame(containing: navigationFrame, app: app.frame,
+            windows: app.windows.allElementsBoundByAccessibilityElement.map(\.frame), scale: UIScreen.main.scale)
         let tab = app.tabBars.firstMatch
         let tabFrame = tab.exists ? tab.frame : nil
         return ObservedScreenGeometry.bodyViewport(app: frame, navigation: navigationFrame, tab: tabFrame,

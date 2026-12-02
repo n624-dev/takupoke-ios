@@ -97,6 +97,7 @@ for fields in ["running=false;revalidation=false;revalidations=4", "running=fals
         geometry_names=re.findall(r'    func (test\w+)\(',geometry)
         required_geometry = {
             'testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold',
+            'testIPadCompatibilityUsesTheWindowInTheSameCoordinatesAsItsBarsAndWarning',
             'testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry',
             'testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic',
             'testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset',
