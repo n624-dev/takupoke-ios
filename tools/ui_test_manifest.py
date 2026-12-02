@@ -335,6 +335,13 @@ RESULT = re.compile(
 
 
 def validate_source(source):
+    fixtures = re.search(r"(?ms)^ +let initialConditions: \[String: \[String\]\] = \[\n(.*?)^ +\]$", source)
+    if fixtures is None:
+        raise ValueError("UI launch fixture declarations are missing")
+    fixture_keys = Counter(re.findall(r'(?m)^ +"(test\w+)":\s*\[', fixtures[1]))
+    duplicates = sorted(key for key, count in fixture_keys.items() if count > 1)
+    if duplicates:
+        raise ValueError(f"Duplicate UI launch fixture keys: {duplicates}")
     declared = Counter(re.findall(r"\bfunc\s+(test\w+)\s*\(", source))
     selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS) for test in tests)
     if any(count != 1 for count in selected.values()):

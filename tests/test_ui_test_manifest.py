@@ -1652,6 +1652,10 @@ METHOD
                         source + "\nfunc testMergedCardsFromAllSources() {}"):
             with self.subTest(source=altered[-45:]), self.assertRaises(ValueError):
                 manifest.validate_source(altered)
+        fixture = '            "testMergedCardsFromAllSources": ["--fixture-input-trace"],\n'
+        self.assertEqual(source.count(fixture), 1)
+        with self.assertRaisesRegex(ValueError, "Duplicate UI launch fixture keys: .*testMergedCardsFromAllSources"):
+            manifest.validate_source(source.replace(fixture, fixture * 2))
 
     def test_overlapping_manifest_is_rejected(self):
         with patch.dict(manifest.SHARDS, {"B": manifest.SHARDS["B"] + manifest.SHARDS["A"][:1]}):
