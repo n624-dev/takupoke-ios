@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "ja",
   "strings": {
+    "%@ %@（日本時間）": {
+      "comment": "Countdown reminder summary. Arguments are days before the event and 24-hour local clock time.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ at %2$@ (Japan Time)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@（日本時間）"
+          }
+        }
+      }
+    },
     "%@ / 教員: %@ / 教室: %@ / %lld-%lld限": {
       "comment": "Lesson in the recovery comparison without a time. Arguments are subject, teacher, room, and first and last periods.",
       "extractionState": "manual",
@@ -33,6 +50,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ / 教員: %@ / 教室: %@ / %lld-%lld限 / %@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@": {
+      "comment": "Timetable change row metadata. Arguments are the date, class names, and period label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ · %@"
           }
         }
       }
@@ -232,19 +266,69 @@
       }
     },
     "%@、%@": {
-      "comment": "VoiceOver format for an unchanged field and its value.",
-      "extractionState": "manual",
+      "comment": "VoiceOver format for an unchanged field and its value. VoiceOver for a field and its value, or a date with its full weekday.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: %@"
+            "value": "%1$@, %2$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%@、%@"
+          }
+        }
+      }
+    },
+    "%@、%@、%@、%@": {
+      "comment": "VoiceOver for a grid card. Arguments are date, classes, periods, and lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, %3$@, %4$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@、%@、%@、%@"
+          }
+        }
+      }
+    },
+    "%@、%@、今日": {
+      "comment": "VoiceOver for the timetable column of today. Arguments are the date and full weekday.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, Today"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@、%@、今日"
+          }
+        }
+      }
+    },
+    "%@、%@、資料の確認が必要です": {
+      "comment": "VoiceOver for a grid cell whose source document needs review. Arguments are the date and period label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, document needs attention"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@、%@、資料の確認が必要です"
           }
         }
       }
@@ -266,6 +350,40 @@
         }
       }
     },
+    "%@〜%@": {
+      "comment": "Inclusive range of dates for a countdown event.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@–%2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@〜%@"
+          }
+        }
+      }
+    },
+    "%@から%@": {
+      "comment": "VoiceOver for the week selector date range. Arguments are start and end dates.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ through %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@から%@"
+          }
+        }
+      }
+    },
     "%@から補完": {
       "comment": "Source for an inferred field in timetable change details.",
       "extractionState": "manual",
@@ -280,6 +398,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@から補完"
+          }
+        }
+      }
+    },
+    "%@が反映されていません。": {
+      "comment": "A special timetable expected for this day has not been applied.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has not been applied."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@が反映されていません。"
           }
         }
       }
@@ -336,6 +471,23 @@
         }
       }
     },
+    "%@の一部は未反映": {
+      "comment": "Weekly warning summary for an analysis with uncovered scope.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Partially Applied"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の一部は未反映"
+          }
+        }
+      }
+    },
     "%@の修正値": {
       "comment": "Spreadsheet editor input prompt. Argument is the original workbook column title.",
       "extractionState": "manual",
@@ -350,6 +502,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@の修正値"
+          }
+        }
+      }
+    },
+    "%@の共通の変更": {
+      "comment": "Opens a timetable change shared by multiple classes. Argument is the affected period label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared Change for %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の共通の変更"
+          }
+        }
+      }
+    },
+    "%@の共通の変更（前回結果）": {
+      "comment": "Opens a retained timetable change shared by multiple classes. Argument is the affected period label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared Change for %@ (Previous Result)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の共通の変更（前回結果）"
+          }
+        }
+      }
+    },
+    "%@の対象は確認待ち": {
+      "comment": "Weekly warning summary for an unresolved target scope.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Scope Pending Review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の対象は確認待ち"
+          }
+        }
+      }
+    },
+    "%@の新しい資料はまだ反映されていません。": {
+      "comment": "A newer document for this timetable has not been applied.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new document for %@ has not been applied yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の新しい資料はまだ反映されていません。"
           }
         }
       }
@@ -388,19 +608,121 @@
         }
       }
     },
-    "%@の資料を確認": {
-      "comment": "Navigation action in today’s timetable on Home. Navigation action in weekly timetable.",
+    "%@の資料の処理を中止しました。": {
+      "comment": "Processing was canceled for this timetable document.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check %@ File"
+            "value": "Processing the document for %@ was canceled."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の資料の処理を中止しました。"
+          }
+        }
+      }
+    },
+    "%@の資料は未選択": {
+      "comment": "Weekly warning summary for an unselected timetable document.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Document Selected for %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の資料は未選択"
+          }
+        }
+      }
+    },
+    "%@の資料は未選択です。": {
+      "comment": "No source document is selected for this timetable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No document is selected for %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の資料は未選択です。"
+          }
+        }
+      }
+    },
+    "%@の資料を取得できませんでした。": {
+      "comment": "Downloading the named timetable document failed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to download the document for %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の資料を取得できませんでした。"
+          }
+        }
+      }
+    },
+    "%@の資料を確認": {
+      "comment": "Navigation action in today’s timetable on Home. Navigation action in weekly timetable. Opens the source document settings for the named special timetable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check %@ Document"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%@の資料を確認"
+          }
+        }
+      }
+    },
+    "%@の資料を解析できませんでした。": {
+      "comment": "Analysis failed for the named timetable document.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to analyze the document for %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の資料を解析できませんでした。"
+          }
+        }
+      }
+    },
+    "%@の週の時間割": {
+      "comment": "VoiceOver label for the weekly timetable. Argument is the selected class names.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly Timetable for %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の週の時間割"
           }
         }
       }
@@ -419,6 +741,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@の適用内容"
+          }
+        }
+      }
+    },
+    "%@の選択した資料はまだ反映されていません。": {
+      "comment": "Selected timetable document awaits application.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected document for %@ has not been applied yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の選択した資料はまだ反映されていません。"
           }
         }
       }
@@ -453,6 +792,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@の選択を解除しますか？"
+          }
+        }
+      }
+    },
+    "%@は前回の結果を保持": {
+      "comment": "Weekly warning summary for a timetable with a previous successful result.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous %@ Result Retained"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@は前回の結果を保持"
+          }
+        }
+      }
+    },
+    "%@は未反映": {
+      "comment": "Weekly warning summary for a timetable analysis waiting to be applied.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Not Applied"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@は未反映"
           }
         }
       }
@@ -508,6 +881,23 @@
         }
       }
     },
+    "%@を取得できません": {
+      "comment": "Weekly warning summary for a timetable download failure.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Download %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を取得できません"
+          }
+        }
+      }
+    },
     "%@を解析して保存しました。": {
       "comment": "Completion message in exam analysis results.",
       "localizations": {
@@ -542,6 +932,23 @@
         }
       }
     },
+    "%@を解析できません": {
+      "comment": "Weekly warning summary for a timetable analysis failure.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Analyze %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を解析できません"
+          }
+        }
+      }
+    },
     "%@を訂正": {
       "comment": "Button in PDF recovery.",
       "localizations": {
@@ -560,7 +967,7 @@
       }
     },
     "%@・カスタム": {
-      "comment": "Field label in countdown.",
+      "comment": "Field label in countdown. Manually selected countdown progress start date.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -577,7 +984,7 @@
       }
     },
     "%@・自動": {
-      "comment": "Field label in countdown.",
+      "comment": "Field label in countdown. Automatically selected countdown progress start date.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -610,6 +1017,142 @@
         }
       }
     },
+    "%@前回の結果にも対象クラスの確認が残っています。利用できる変更を確認できません。": {
+      "comment": "Warning explaining that the previous result has unresolved class coverage. Argument is the preceding status sentence.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ The target classes in the previous result also need review. Unable to confirm which changes apply."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@前回の結果にも対象クラスの確認が残っています。利用できる変更を確認できません。"
+          }
+        }
+      }
+    },
+    "%@年度": {
+      "comment": "Academic year that begins in April in Japan.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Year %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年度"
+          }
+        }
+      }
+    },
+    "%@年度の学 年 %@ の対象定義なし": {
+      "comment": "Timetable change review scope when target classes are undefined for certain year groups.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No target classes are defined for year groups %2$@ in school year %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年度の学 年 %@ の対象定義なし"
+          }
+        }
+      }
+    },
+    "%@年度の対象定義なし（学 年 %@）": {
+      "comment": "Timetable change review scope when there is no target class definition for the school year.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No target classes are defined for school year %1$@ (year groups %2$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年度の対象定義なし（学 年 %@）"
+          }
+        }
+      }
+    },
+    "%@年度：%@": {
+      "comment": "A School Events warning tagged with its school year.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Year %1$@: %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年度：%@"
+          }
+        }
+      }
+    },
+    "%@正常な解析結果がありません。": {
+      "comment": "Warning explaining that no usable analysis exists. Argument is the preceding status sentence.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ No successful analysis result is available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@正常な解析結果がありません。"
+          }
+        }
+      }
+    },
+    "%@適用できる範囲には保存済みの正常な解析結果を表示しています。": {
+      "comment": "Warning explaining that a previous successful analysis remains active. Argument is the preceding document status sentence.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ The previous successful result is displayed where it applies."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@適用できる範囲には保存済みの正常な解析結果を表示しています。"
+          }
+        }
+      }
+    },
+    "%@限": {
+      "comment": "Nonconsecutive timetable periods. Argument is a list of period numbers.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periods %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@限"
+          }
+        }
+      }
+    },
     "%@限　%@": {
       "comment": "Heading in timetable change details for a given set of periods.",
       "extractionState": "manual",
@@ -624,6 +1167,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@限　%@"
+          }
+        }
+      }
+    },
+    "%@（%@）": {
+      "comment": "A date followed by the weekday on Home, or a warning's date scope followed by class names.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（%@）"
           }
         }
       }
@@ -681,12 +1241,12 @@
       }
     },
     "%lld〜%lld限": {
-      "comment": "Field label in timetable lesson and change details.",
+      "comment": "Field label in timetable lesson and change details. Inclusive range of timetable periods. Arguments are first and last period.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Periods %lld–%lld"
+            "value": "Periods %1$lld–%2$lld"
           }
         },
         "ja": {
@@ -757,7 +1317,7 @@
       }
     },
     "%lldクラス選択中（上限30クラス）": {
-      "comment": "Text in timetable class selection.",
+      "comment": "Text in timetable class selection. Selection count and maximum in the timetable changes class selector.",
       "localizations": {
         "en": {
           "variations": {
@@ -765,22 +1325,28 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld class selected (up to 30)"
+                  "value": "%lld class selected (limit 30)"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld classes selected (up to 30)"
+                  "value": "%lld classes selected (limit 30)"
                 }
               }
             }
           }
         },
         "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lldクラス選択中（上限30クラス）"
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lldクラス選択中（上限30クラス）"
+                }
+              }
+            }
           }
         }
       }
@@ -904,6 +1470,23 @@
         }
       }
     },
+    "%lld年": {
+      "comment": "Year group in a class selector. Argument is the year of study.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld年"
+          }
+        }
+      }
+    },
     "%lld年4月1日〜%lld年3月31日": {
       "comment": "Field label in school events.",
       "localizations": {
@@ -951,6 +1534,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld年度の学校行事の詳細を見る"
+          }
+        }
+      }
+    },
+    "%lld日前": {
+      "comment": "Number of days before a countdown event to begin showing it or send a reminder.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Day Before"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Days Before"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld日前"
+                }
+              }
+            }
           }
         }
       }
@@ -1059,6 +1677,23 @@
         }
       }
     },
+    "%lld行目の「全」・%@": {
+      "comment": "Preview summary for a timetable change with an unresolved meaning of “all”.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“All” in Row %1$lld · %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld行目の「全」・%@"
+          }
+        }
+      }
+    },
     "%lld行目を編集": {
       "comment": "Text in timetable change preview.",
       "localizations": {
@@ -1112,7 +1747,7 @@
       }
     },
     "%lld限": {
-      "comment": "Field label in school account data settings. Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details.",
+      "comment": "Field label in school account data settings. Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details. A single numbered timetable period.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1124,6 +1759,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld限"
+          }
+        }
+      }
+    },
+    "%lld限から%lld限": {
+      "comment": "VoiceOver for an inclusive period range.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periods %1$lld to %2$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld限から%lld限"
           }
         }
       }
@@ -1521,7 +2173,7 @@
       }
     },
     "iPhoneの設定を開く": {
-      "comment": "Button in notification settings. Notification settings button to open device settings",
+      "comment": "Button in notification settings. Notification settings button to open device settings Notification settings button to open device settings",
       "extractionState": "manual",
       "localizations": {
         "ja": {
@@ -1977,6 +2629,23 @@
         }
       }
     },
+    "このクラスの通常時間割がありません。": {
+      "comment": "This class is missing from the saved Regular Timetable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Regular Timetable is available for this class."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクラスの通常時間割がありません。"
+          }
+        }
+      }
+    },
     "このサービスの取得・確認": {
       "comment": "Status label in service status.",
       "localizations": {
@@ -2194,6 +2863,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "この授業の見出し・クラス欄・罫線・採用行の位置だけを取得します。本文・教員名・教室名・画像は含みません。自動送信はしません。"
+          }
+        }
+      }
+    },
+    "この日に適用できる通常時間割がありません。": {
+      "comment": "This day falls outside the saved Regular Timetable term.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Regular Timetable applies to this date."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日に適用できる通常時間割がありません。"
           }
         }
       }
@@ -2451,6 +3137,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "この通知条件を削除"
+          }
+        }
+      }
+    },
+    "この週": {
+      "comment": "Timetable changes filter for the currently displayed week.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Week"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この週"
           }
         }
       }
@@ -2804,6 +3507,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "まだ正常な解析結果はありません。"
+          }
+        }
+      }
+    },
+    "まで あと%lld日": {
+      "comment": "Number of days before a countdown event begins.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days left"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "まで あと%lld日"
+                }
+              }
+            }
           }
         }
       }
@@ -3220,12 +3958,12 @@
       }
     },
     "カレンダーで表示する週を選びます": {
-      "comment": "VoiceOver hint in weekly timetable.",
+      "comment": "VoiceOver hint in weekly timetable. VoiceOver hint for the timetable calendar button.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selects the week to display from the calendar"
+            "value": "Select the week to display using the calendar"
           }
         },
         "ja": {
@@ -3271,12 +4009,12 @@
       }
     },
     "クラスを設定すると時間割を表示します。": {
-      "comment": "Text in weekly timetable.",
+      "comment": "Text in weekly timetable. No timetable class has been selected.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select a class to display the timetable."
+            "value": "Choose a class to see its timetable."
           }
         },
         "ja": {
@@ -5090,7 +5828,7 @@
       }
     },
     "今日": {
-      "comment": "Text in timetable grid headers.",
+      "comment": "Text in timetable grid headers. A countdown event occurs today.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5102,6 +5840,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "今日"
+          }
+        }
+      }
+    },
+    "今日から": {
+      "comment": "The first day of a multi-day countdown event.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts Today"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日から"
           }
         }
       }
@@ -5119,6 +5874,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "今日の予定"
+          }
+        }
+      }
+    },
+    "今日以降": {
+      "comment": "Timetable changes filter starting on the current day.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today Onward"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日以降"
           }
         }
       }
@@ -5311,8 +6083,7 @@
       }
     },
     "休講": {
-      "comment": "Heading and badge for a canceled lesson.",
-      "extractionState": "manual",
+      "comment": "Heading and badge for a canceled lesson. Badge and detail heading for a canceled lesson.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5534,12 +6305,12 @@
       }
     },
     "保存したクラスは現在の資料に見つかりません。資料を再解析するか、クラスを選び直してください。": {
-      "comment": "Warning in weekly timetable.",
+      "comment": "Warning in weekly timetable. Warning for a saved class missing from the currently available documents.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved classes are missing from the current document. Reanalyze the document or select classes again."
+            "value": "The saved class is missing from the current documents. Reanalyze them or select a class again."
           }
         },
         "ja": {
@@ -5734,6 +6505,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存済みの一覧を読み込めませんでした。更新を試してください。"
+          }
+        }
+      }
+    },
+    "保存済みの学校行事を読み込めません": {
+      "comment": "Weekly warning summary for unreadable stored School Events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Load Saved School Events"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みの学校行事を読み込めません"
+          }
+        }
+      }
+    },
+    "保存済みの版と元PDFに差異があります。通知は保留しています。": {
+      "comment": "Countdown status for sourceDifference.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved version differs from the original PDF. Notifications are on hold."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みの版と元PDFに差異があります。通知は保留しています。"
+          }
+        }
+      }
+    },
+    "保存済みの版は元PDFとの一致が未確認です。通知は保留しています。": {
+      "comment": "Countdown status for sourcePending.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved version has not been checked against the original PDF. Notifications are on hold."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みの版は元PDFとの一致が未確認です。通知は保留しています。"
+          }
+        }
+      }
+    },
+    "保存済みの資料に該当する試験がありません。": {
+      "comment": "Countdown status for noExam.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching exam was found in the saved documents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みの資料に該当する試験がありません。"
           }
         }
       }
@@ -5971,6 +6810,40 @@
         }
       }
     },
+    "元PDFとの一致を確認できませんでした。通知は保留しています。": {
+      "comment": "Countdown status for sourceCheckFailed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to confirm that the saved version matches the original PDF. Notifications are on hold."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元PDFとの一致を確認できませんでした。通知は保留しています。"
+          }
+        }
+      }
+    },
+    "元PDFとの一致を確認中です。通知は保留しています。": {
+      "comment": "Countdown status for sourceChecking.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the saved version against the original PDF. Notifications are on hold."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元PDFとの一致を確認中です。通知は保留しています。"
+          }
+        }
+      }
+    },
     "元PDFとの照合、配信元のレビュー、端末保存版の確認結果をそれぞれ表示します。": {
       "comment": "Text in app status.",
       "localizations": {
@@ -6123,6 +6996,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "元のファイルを端末内に保全し、空の一覧から再開します。予約済みのカウントダウン通知を確認し、確認できた予約を取り消します。"
+          }
+        }
+      }
+    },
+    "元の行事を確認できません。対象を選び直してください。": {
+      "comment": "Countdown status for missingEvent.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to find the original event. Select an event again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の行事を確認できません。対象を選び直してください。"
           }
         }
       }
@@ -6312,6 +7202,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "入力を見直す"
+          }
+        }
+      }
+    },
+    "全件": {
+      "comment": "Timetable changes filter with no date restriction.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全件"
           }
         }
       }
@@ -6883,18 +7790,35 @@
       }
     },
     "前回結果": {
-      "comment": "Text in lesson on Home. Text in timetable cards.",
+      "comment": "Text in lesson on Home. Text in timetable cards. Badge or VoiceOver description indicating a retained prior timetable change.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Previous Results"
+            "value": "Previous Result"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "前回結果"
+          }
+        }
+      }
+    },
+    "前回結果の%@": {
+      "comment": "VoiceOver for a retained timetable change. Argument is the change kind.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Previous Result)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回結果の%@"
           }
         }
       }
@@ -6985,7 +7909,7 @@
       }
     },
     "前週": {
-      "comment": "Text in timetable grid. Text in weekly timetable.",
+      "comment": "Text in timetable grid. Text in weekly timetable. Button moving to the previous timetable week.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7612,6 +8536,23 @@
         }
       }
     },
+    "変更": {
+      "comment": "Badge and detail heading for a changed lesson.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更"
+          }
+        }
+      }
+    },
     "変更した項目": {
       "comment": "Section heading in timetable lesson and change details.",
       "localizations": {
@@ -7630,12 +8571,12 @@
       }
     },
     "変更を確認": {
-      "comment": "Card label in timetable cards.",
+      "comment": "Card label in timetable cards. Fallback description for a change with no subject name.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review Changes"
+            "value": "Check Change"
           }
         },
         "ja": {
@@ -7922,7 +8863,7 @@
       }
     },
     "変更込み": {
-      "comment": "Text in weekly timetable.",
+      "comment": "Text in weekly timetable. Timetable mode that applies changes.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8162,7 +9103,7 @@
       }
     },
     "学校行事": {
-      "comment": "Data summary label in app status. Status label in app status. Field label in countdown.",
+      "comment": "Data summary label in app status. Status label in app status. Field label in countdown. Title of the school events data source.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8196,12 +9137,12 @@
       }
     },
     "学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。": {
-      "comment": "Warning in school events.",
+      "comment": "Warning in school events. Failure loading stored School Events.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load saved school events information. The regular timetable is shown for reference."
+            "value": "Unable to load saved School Events. The Regular Timetable is shown for reference."
           }
         },
         "ja": {
@@ -8212,13 +9153,47 @@
         }
       }
     },
-    "学校行事は未取得です。": {
-      "comment": "Status message in today’s timetable on Home. Weekly timetable warning in weekly timetable.",
+    "学校行事の更新は未確認": {
+      "comment": "Weekly warning summary for an unconfirmed underlying update.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "School events haven’t been downloaded."
+            "value": "School Events Update Not Checked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事の更新は未確認"
+          }
+        }
+      }
+    },
+    "学校行事は未取得": {
+      "comment": "Weekly warning summary for missing School Events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Events Not Downloaded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事は未取得"
+          }
+        }
+      }
+    },
+    "学校行事は未取得です。": {
+      "comment": "Status message in today’s timetable on Home. Weekly timetable warning in weekly timetable. No School Events have been downloaded for these dates.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Events have not been downloaded."
           }
         },
         "ja": {
@@ -8230,18 +9205,35 @@
       }
     },
     "学校行事は未確認です。通常時間割は参考表示です。": {
-      "comment": "Text in school events.",
+      "comment": "Text in school events. Pending load of saved School Events.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "School events are unchecked. The regular timetable is shown for reference."
+            "value": "School Events have not been checked. The Regular Timetable is shown for reference."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "学校行事は未確認です。通常時間割は参考表示です。"
+          }
+        }
+      }
+    },
+    "学校行事は配信元の更新待ち": {
+      "comment": "Weekly warning summary for a published change awaiting a supplied update.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Events Awaiting Source Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事は配信元の更新待ち"
           }
         }
       }
@@ -8264,7 +9256,7 @@
       }
     },
     "学校行事を再読み込み": {
-      "comment": "Button in school events.",
+      "comment": "Button in school events. Attempts to reload saved School Events.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8349,7 +9341,7 @@
       }
     },
     "学校行事を確認": {
-      "comment": "Navigation action in weekly timetable.",
+      "comment": "Navigation action in weekly timetable. Opens School Events settings.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8366,7 +9358,7 @@
       }
     },
     "学校行事を確認中": {
-      "comment": "Field label in countdown. Text in school events.",
+      "comment": "Field label in countdown. Text in school events. Checking availability of School Events data.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8383,7 +9375,7 @@
       }
     },
     "学校行事を読み込み中⋯": {
-      "comment": "Progress label in school events.",
+      "comment": "Progress label in school events. Reading the saved School Events.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8395,6 +9387,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校行事を読み込み中⋯"
+          }
+        }
+      }
+    },
+    "学校行事を読み込めません": {
+      "comment": "Weekly warning summary for stored School Events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Load School Events"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事を読み込めません"
           }
         }
       }
@@ -8521,12 +9530,12 @@
       }
     },
     "実施区間 %lld": {
-      "comment": "Field label in countdown.",
+      "comment": "Field label in countdown. Indexed date range of a countdown event which takes place on several separate days.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event Period %lld"
+            "value": "Date Range %lld"
           }
         },
         "ja": {
@@ -8588,6 +9597,23 @@
         }
       }
     },
+    "対象の日とクラス、確認や復旧の方法を表示します": {
+      "comment": "VoiceOver hint when the weekly warning disclosure is collapsed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show affected dates and classes, and options to check or recover them"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対象の日とクラス、確認や復旧の方法を表示します"
+          }
+        }
+      }
+    },
     "対象の行": {
       "comment": "Section heading in timetable change preview.",
       "localizations": {
@@ -8606,7 +9632,7 @@
       }
     },
     "対象の試験が変わりました。起点日を選び直してください。": {
-      "comment": "Warning in countdown. The target exam changed while a countdown progress date was being edited",
+      "comment": "Warning in countdown. The target exam changed while a countdown progress date was being edited The target exam changed while a countdown progress date was being edited",
       "extractionState": "manual",
       "localizations": {
         "ja": {
@@ -8827,6 +9853,40 @@
         }
       }
     },
+    "専攻科": {
+      "comment": "Class selection group for advanced course students.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced Course"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "専攻科"
+          }
+        }
+      }
+    },
+    "展開済み": {
+      "comment": "VoiceOver disclosure state.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expanded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展開済み"
+          }
+        }
+      }
+    },
     "履歴の対象期間": {
       "comment": "Field label in service status.",
       "localizations": {
@@ -8840,6 +9900,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "履歴の対象期間"
+          }
+        }
+      }
+    },
+    "常時": {
+      "comment": "Always display an active countdown on Home.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常時"
           }
         }
       }
@@ -8908,6 +9985,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "年度を変更したら「解析する」を押します。"
+          }
+        }
+      }
+    },
+    "当日": {
+      "comment": "A countdown reminder scheduled for the date of the event.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the Day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当日"
           }
         }
       }
@@ -9082,6 +10176,23 @@
         }
       }
     },
+    "折りたたみ": {
+      "comment": "VoiceOver disclosure state.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapsed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折りたたみ"
+          }
+        }
+      }
+    },
     "指定した行を見出しにする": {
       "comment": "Button in timetable change editor.",
       "localizations": {
@@ -9186,12 +10297,12 @@
       }
     },
     "授業中": {
-      "comment": "Text in lesson on Home.",
+      "comment": "Text in lesson on Home. Badge or VoiceOver description indicating the lesson is active now.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Progress"
+            "value": "Lesson in Progress"
           }
         },
         "ja": {
@@ -9306,7 +10417,7 @@
       }
     },
     "教員": {
-      "comment": "Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details.",
+      "comment": "Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details. Teacher field for a lesson or timetable change.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9335,6 +10446,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "教員: %@ / 教室: %@"
+          }
+        }
+      }
+    },
+    "教員、%@": {
+      "comment": "VoiceOver for a teacher field. Argument is the original name.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teacher, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教員、%@"
           }
         }
       }
@@ -9376,7 +10504,7 @@
       }
     },
     "教室": {
-      "comment": "Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details.",
+      "comment": "Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details. Room field for a lesson or timetable change.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9388,6 +10516,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "教室"
+          }
+        }
+      }
+    },
+    "教室、%@": {
+      "comment": "VoiceOver for a room field. Argument is the original room name.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教室、%@"
           }
         }
       }
@@ -9614,13 +10759,30 @@
         }
       }
     },
-    "時刻未確認": {
-      "comment": "Text in lesson on Home. Field label in timetable lesson and change details.",
+    "時刻、%@": {
+      "comment": "VoiceOver for 24-hour lesson times.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lesson Time Unconfirmed"
+            "value": "Time, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時刻、%@"
+          }
+        }
+      }
+    },
+    "時刻未確認": {
+      "comment": "Text in lesson on Home. Field label in timetable lesson and change details. Unverified lesson time in timetable and Home.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time Not Checked"
           }
         },
         "ja": {
@@ -9644,6 +10806,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "時間割"
+          }
+        }
+      }
+    },
+    "時間割でクラスを選択してください。": {
+      "comment": "Countdown status for noClass.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a class in Timetable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割でクラスを選択してください。"
           }
         }
       }
@@ -9735,6 +10914,41 @@
         }
       }
     },
+    "時間割の警告 %lld件": {
+      "comment": "Collapsed summary of multiple warnings in the weekly timetable.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Timetable Warning"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Timetable Warnings"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "時間割の警告 %lld件"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "時間割を見る": {
       "comment": "Text in today’s timetable on Home.",
       "localizations": {
@@ -9821,19 +11035,18 @@
       }
     },
     "時間割変更": {
-      "comment": "Screen title in timetable change analysis. Toggle label in notification settings. Screen title in timetable lesson and change details. Notification settings switch for changes to the timetable",
-      "extractionState": "manual",
+      "comment": "Screen title in timetable change analysis. Toggle label in notification settings. Screen title in timetable lesson and change details. Notification settings switch for changes to the timetable Notification settings switch for changes to the timetable Title of the timetable changes document.",
       "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "時間割変更"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Timetable Changes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割変更"
           }
         }
       }
@@ -9891,13 +11104,30 @@
         }
       }
     },
-    "時間割変更の対象を確認中です。%@。": {
-      "comment": "Warning in timetable change preview.",
+    "時間割変更の対象は確認待ち": {
+      "comment": "Weekly warning summary for changes with unconfirmed targets.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Target classes for timetable changes are still being checked. %@."
+            "value": "Timetable Changes Scope Pending Review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割変更の対象は確認待ち"
+          }
+        }
+      }
+    },
+    "時間割変更の対象を確認中です。%@。": {
+      "comment": "Warning in timetable change preview. Warning shown while the classes affected by timetable changes need review.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The target classes for these timetable changes need review. %@."
           }
         },
         "ja": {
@@ -9925,6 +11155,23 @@
         }
       }
     },
+    "時間割変更の結果を確認中です。試験の通知は保留しています。": {
+      "comment": "Countdown status for changesUnconfirmed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the Timetable Changes result. Exam notifications are on hold."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割変更の結果を確認中です。試験の通知は保留しています。"
+          }
+        }
+      }
+    },
     "時間割変更の解析結果がありません。": {
       "comment": "Status message in today’s timetable on Home.",
       "localizations": {
@@ -9943,12 +11190,12 @@
       }
     },
     "時間割変更の資料を確認": {
-      "comment": "Navigation action in timetable changes list. Navigation action in weekly timetable.",
+      "comment": "Navigation action in timetable changes list. Navigation action in weekly timetable. Opens the Timetable Changes source document settings.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Timetable Changes File"
+            "value": "Check Timetable Changes Document"
           }
         },
         "ja": {
@@ -9989,6 +11236,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "時間割変更を解析しました。"
+          }
+        }
+      }
+    },
+    "時間割変更を読み込めません。試験の通知は保留しています。": {
+      "comment": "Countdown status for changesUnavailable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to load Timetable Changes. Exam notifications are on hold."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割変更を読み込めません。試験の通知は保留しています。"
           }
         }
       }
@@ -10062,7 +11326,7 @@
       }
     },
     "時限未記載": {
-      "comment": "Text in timetable changes list.",
+      "comment": "Text in timetable changes list. Missing period in the timetable changes list.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10219,18 +11483,69 @@
       }
     },
     "曜日振替の学校行事を確認": {
-      "comment": "Navigation action in weekly timetable.",
+      "comment": "Navigation action in weekly timetable. Opens School Events settings from a weekday substitution warning.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check School Events for Weekday Changes"
+            "value": "Check School Events for Weekday Substitution"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "曜日振替の学校行事を確認"
+          }
+        }
+      }
+    },
+    "曜日振替は未反映": {
+      "comment": "Weekly warning summary for an unresolved weekday substitution.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday Substitution Not Applied"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曜日振替は未反映"
+          }
+        }
+      }
+    },
+    "曜日振替を確定できません": {
+      "comment": "The school announced a weekday substitution whose effective weekday is unresolved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to confirm the weekday substitution"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曜日振替を確定できません"
+          }
+        }
+      }
+    },
+    "曜日振替を確定できません。曜日振替を反映していません。": {
+      "comment": "Weekly warning when a published weekday substitution cannot be confirmed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to confirm the weekday substitution. It has not been applied."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曜日振替を確定できません。曜日振替を反映していません。"
           }
         }
       }
@@ -10629,6 +11944,23 @@
         }
       }
     },
+    "最終日": {
+      "comment": "The final day of a multi-day countdown event.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終日"
+          }
+        }
+      }
+    },
     "最終確認": {
       "comment": "Field label in timetable change analysis. Field label in PDF analysis. Status label in service status.",
       "localizations": {
@@ -10698,13 +12030,12 @@
       }
     },
     "月日を確認": {
-      "comment": "Manual editor prompt to verify an unresolved date.",
-      "extractionState": "manual",
+      "comment": "Manual editor prompt to verify an unresolved date. Prompt to check the date when a saved timetable change has no recognized day.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Month and Day"
+            "value": "Check Date"
           }
         },
         "ja": {
@@ -10728,6 +12059,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "期間"
+          }
+        }
+      }
+    },
+    "期間中": {
+      "comment": "A multi-day countdown event is in progress.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Progress"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期間中"
           }
         }
       }
@@ -10915,6 +12263,23 @@
         }
       }
     },
+    "次の試験期間": {
+      "comment": "Title of the automatic countdown to the next school-wide exam period.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Exam Period"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次の試験期間"
+          }
+        }
+      }
+    },
     "次へ": {
       "comment": "Button in initial setup.",
       "localizations": {
@@ -11065,6 +12430,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notification comparison data will be recovered once the current documents are ready."
+          }
+        }
+      }
+    },
+    "現在保存している時間割を表示しています。": {
+      "comment": "The timetable shown uses the current saved edition instead of the edition from a notification.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The currently saved timetable is displayed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在保存している時間割を表示しています。"
           }
         }
       }
@@ -11412,7 +12794,7 @@
       }
     },
     "科目": {
-      "comment": "Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details.",
+      "comment": "Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details. Subject field for a lesson or timetable change.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11424,6 +12806,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "科目"
+          }
+        }
+      }
+    },
+    "科目、%@": {
+      "comment": "VoiceOver for a lesson subject. Argument is the original subject name.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目、%@"
           }
         }
       }
@@ -11904,6 +13303,23 @@
         }
       }
     },
+    "終了": {
+      "comment": "A countdown event has ended.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了"
+          }
+        }
+      }
+    },
     "終了日": {
       "comment": "Field label in countdown. Date picker label in countdown.",
       "localizations": {
@@ -12076,7 +13492,7 @@
       }
     },
     "翌週": {
-      "comment": "Text in timetable grid. Text in weekly timetable.",
+      "comment": "Text in timetable grid. Text in weekly timetable. Button moving to the next timetable week.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12364,6 +13780,23 @@
         }
       }
     },
+    "行事ID付きの学校行事を取得してください。": {
+      "comment": "Countdown status for missingYear.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download School Events with event IDs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行事ID付きの学校行事を取得してください。"
+          }
+        }
+      }
+    },
     "行事の内容レビュー": {
       "comment": "Status label in app status.",
       "localizations": {
@@ -12485,7 +13918,7 @@
       }
     },
     "表示モード": {
-      "comment": "Picker label in weekly timetable.",
+      "comment": "Picker label in weekly timetable. Segmented control for the weekly timetable mode.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12570,8 +14003,7 @@
       }
     },
     "補講": {
-      "comment": "Heading and badge for a make-up lesson.",
-      "extractionState": "manual",
+      "comment": "Heading and badge for a make-up lesson. Badge and detail heading for a make-up lesson.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12924,7 +14356,7 @@
       }
     },
     "記載なし": {
-      "comment": "Field label in lesson detail from PDF. Text in PDF recovery. Field label in exam and exam return analysis.",
+      "comment": "Field label in lesson detail from PDF. Text in PDF recovery. Field label in exam and exam return analysis. A field was left blank in the original timetable document.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13009,6 +14441,23 @@
         }
       }
     },
+    "設定期間の経過率": {
+      "comment": "Default label for the fraction of the selected countdown period that has elapsed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elapsed Time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定期間の経過率"
+          }
+        }
+      }
+    },
     "試験の自動表示": {
       "comment": "Field label in countdown. Section heading in countdown. Screen title in countdown.",
       "localizations": {
@@ -13044,7 +14493,7 @@
       }
     },
     "試験・返却": {
-      "comment": "Toggle label in notification settings. Notification settings switch for exams and exam returns",
+      "comment": "Toggle label in notification settings. Notification settings switch for exams and exam returns Notification settings switch for exams and exam returns",
       "extractionState": "manual",
       "localizations": {
         "ja": {
@@ -13097,12 +14546,12 @@
       }
     },
     "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。": {
-      "comment": "Warning in today’s timetable on Home. Warning in weekly timetable.",
+      "comment": "Warning in today’s timetable on Home. Warning in weekly timetable. Failure loading saved information about the special timetables.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load saved exam and exam return file information. The regular timetable is shown for reference."
+            "value": "Unable to load the saved Exam and Exam Return documents. The Regular Timetable is shown for reference."
           }
         },
         "ja": {
@@ -13114,12 +14563,12 @@
       }
     },
     "試験・返却資料は未確認です。通常時間割は参考表示です。": {
-      "comment": "Text in today’s timetable on Home. Text in weekly timetable.",
+      "comment": "Text in today’s timetable on Home. Text in weekly timetable. Pending load of saved information about the special timetables.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exam and exam return files are unchecked. The regular timetable is shown for reference."
+            "value": "Exam and Exam Return documents have not been checked. The Regular Timetable is shown for reference."
           }
         },
         "ja": {
@@ -13131,12 +14580,12 @@
       }
     },
     "試験・返却資料を再読み込み": {
-      "comment": "Button in today’s timetable on Home. Button in weekly timetable.",
+      "comment": "Button in today’s timetable on Home. Button in weekly timetable. Attempts to reload exam and exam return information.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reload Exam and Exam Return Files"
+            "value": "Reload Exam and Exam Return Documents"
           }
         },
         "ja": {
@@ -13148,18 +14597,35 @@
       }
     },
     "試験・返却資料を読み込み中⋯": {
-      "comment": "Progress label in today’s timetable on Home. Progress label in weekly timetable.",
+      "comment": "Progress label in today’s timetable on Home. Progress label in weekly timetable. Reading previously saved information about the special timetables.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading Exam and Exam Return Files…"
+            "value": "Loading Exam and Exam Return Documents…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "試験・返却資料を読み込み中⋯"
+          }
+        }
+      }
+    },
+    "試験・返却資料を読み込めません": {
+      "comment": "Weekly warning summary for stored special timetable documents.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Load Exam and Exam Return Documents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験・返却資料を読み込めません"
           }
         }
       }
@@ -13182,8 +14648,7 @@
       }
     },
     "試験時間割": {
-      "comment": "File type displayed in file checks.",
-      "extractionState": "manual",
+      "comment": "File type displayed in file checks. Title of the exam timetable document.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13217,6 +14682,23 @@
         }
       }
     },
+    "試験時間割の保存期間が終了しました。": {
+      "comment": "Countdown status for expired.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved Exam Timetable has expired."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験時間割の保存期間が終了しました。"
+          }
+        }
+      }
+    },
     "試験時間割の復旧": {
       "comment": "Title of the exam timetable recovery screen.",
       "extractionState": "manual",
@@ -13231,6 +14713,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "試験時間割の復旧"
+          }
+        }
+      }
+    },
+    "試験時間割は前回の正常な解析結果です。": {
+      "comment": "Countdown status for previousResult.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Exam Timetable shows the previous successful analysis."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験時間割は前回の正常な解析結果です。"
+          }
+        }
+      }
+    },
+    "試験時間割は未取得です。": {
+      "comment": "Countdown status for noDocument.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Exam Timetable has not been downloaded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験時間割は未取得です。"
+          }
+        }
+      }
+    },
+    "試験時間割は未解析です。": {
+      "comment": "Countdown status for notAnalysed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Exam Timetable has not been analyzed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験時間割は未解析です。"
+          }
+        }
+      }
+    },
+    "試験時間割を解析できませんでした。": {
+      "comment": "Countdown status for analysisFailed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to analyze the Exam Timetable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験時間割を解析できませんでした。"
           }
         }
       }
@@ -13287,8 +14837,7 @@
       }
     },
     "試験返却時間割": {
-      "comment": "File type displayed in file checks.",
-      "extractionState": "manual",
+      "comment": "File type displayed in file checks. Title of the exam return timetable document.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13529,6 +15078,23 @@
         }
       }
     },
+    "警告の詳細を閉じます": {
+      "comment": "VoiceOver hint when the weekly warning disclosure is expanded.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide warning details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "警告の詳細を閉じます"
+          }
+        }
+      }
+    },
     "資料": {
       "comment": "Field label in timetable change analysis.",
       "localizations": {
@@ -13560,6 +15126,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "The app will check scheduled notifications after the documents load."
+          }
+        }
+      }
+    },
+    "資料を確認中": {
+      "comment": "Countdown status for loading.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking Documents…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料を確認中"
           }
         }
       }
@@ -13735,7 +15318,7 @@
       }
     },
     "通常": {
-      "comment": "Text in weekly timetable.",
+      "comment": "Text in weekly timetable. Regular timetable mode without changes.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13769,8 +15352,7 @@
       }
     },
     "通常時間割": {
-      "comment": "File type displayed in file checks.",
-      "extractionState": "manual",
+      "comment": "File type displayed in file checks. Title of the regular timetable document.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13821,19 +15403,104 @@
         }
       }
     },
-    "通常時間割の資料を確認": {
-      "comment": "Navigation action in weekly timetable.",
+    "通常時間割の学期は未確認": {
+      "comment": "Weekly warning summary for an unknown placement of an academic term.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Regular Timetable File"
+            "value": "Regular Timetable Term Not Checked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常時間割の学期は未確認"
+          }
+        }
+      }
+    },
+    "通常時間割の学期を確認できません。元PDFを再解析してください。": {
+      "comment": "The Regular Timetable analysis does not confirm its applicable term.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to confirm the term for the Regular Timetable. Reanalyze the original PDF."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常時間割の学期を確認できません。元PDFを再解析してください。"
+          }
+        }
+      }
+    },
+    "通常時間割の対象外の日があります": {
+      "comment": "Weekly warning summary for dates outside the Regular Timetable term.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regular Timetable Does Not Cover All Dates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常時間割の対象外の日があります"
+          }
+        }
+      }
+    },
+    "通常時間割の解析結果がありません。": {
+      "comment": "The selected day has no saved analysis from the Regular Timetable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Regular Timetable analysis is available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常時間割の解析結果がありません。"
+          }
+        }
+      }
+    },
+    "通常時間割の資料を確認": {
+      "comment": "Navigation action in weekly timetable. Opens the Regular Timetable source document settings.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Regular Timetable Document"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "通常時間割の資料を確認"
+          }
+        }
+      }
+    },
+    "通常時間割は未反映": {
+      "comment": "Weekly warning summary for the Regular Timetable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regular Timetable Not Applied"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常時間割は未反映"
           }
         }
       }
@@ -13874,7 +15541,7 @@
       }
     },
     "通知": {
-      "comment": "Screen title in notification settings. Navigation action in Settings. Screen title in initial setup. Title of notification settings",
+      "comment": "Screen title in notification settings. Navigation action in Settings. Screen title in initial setup. Title of notification settings Title of notification settings",
       "extractionState": "manual",
       "localizations": {
         "ja": {
@@ -13892,7 +15559,7 @@
       }
     },
     "通知から表示した日": {
-      "comment": "Field label in weekly timetable.",
+      "comment": "Field label in weekly timetable. Identification of the timetable date opened by a notification.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13956,6 +15623,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "通知の対象は変更または削除されています。現在の予定を表示しています。"
+          }
+        }
+      }
+    },
+    "通知の対象を現在の時間割で確認できません。": {
+      "comment": "Timetable notification target was not found in saved data.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item from the notification is unavailable in the current timetable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知の対象を現在の時間割で確認できません。"
           }
         }
       }
@@ -14188,7 +15872,7 @@
       }
     },
     "週の時間割": {
-      "comment": "Text in weekly timetable. Section heading in Help.",
+      "comment": "Text in weekly timetable. Section heading in Help. Heading for the timetable of the current week.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14273,7 +15957,7 @@
       }
     },
     "進捗の起点日は、目標日より前に設定してください。": {
-      "comment": "Warning in countdown. Validation of the countdown progress start date",
+      "comment": "Warning in countdown. Validation of the countdown progress start date Validation of the countdown progress start date",
       "extractionState": "manual",
       "localizations": {
         "ja": {
@@ -14472,6 +16156,23 @@
         }
       }
     },
+    "選択したクラスの通常時間割がありません": {
+      "comment": "Weekly warning summary for selected classes missing from the Regular Timetable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Regular Timetable for Selected Classes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクラスの通常時間割がありません"
+          }
+        }
+      }
+    },
     "選択したクラスは現在の解析結果にありません。選択は保持しています。": {
       "comment": "Warning in timetable change analysis. Warning in PDF analysis.",
       "localizations": {
@@ -14524,19 +16225,18 @@
       }
     },
     "選択クラスの次の試験日": {
-      "comment": "The app-generated title of a Countdown notification for an upcoming exam in the selected classes",
-      "extractionState": "manual",
+      "comment": "The app-generated title of a Countdown notification for an upcoming exam in the selected classes Title of the automatic countdown to the next exam date for the selected class.",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Exam Date for Selected Class"
+          }
+        },
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "選択クラスの次の試験日"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next Exam Date for Selected Classes"
           }
         }
       }
