@@ -1,3 +1,9 @@
+## #244・#245 限定iOS 27の破損カウントダウンで保留一覧の照会が期限に到達（2026-12-02）
+
+- `e6a603b1`、[限定46944934030・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46944934030)のiOS 27.0／XcodeとSDK 27.2、`countdown-storage`。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` でアプリPID 9013が19:13:05 UTCに実保留一覧の準備開始を記録した。設定画面、破損警告、追加不可、再読込を通過し、19:13:26から90秒間「応答あり」を照会した。アプリは19:14:39に `countdown-storage-preparation-pending-unavailable` を記録し、19:14:59の失敗時AXには同じ表示の「応答なし」が存在した。ケースは135.004秒。通知取消・初期化・新規登録・再起動は未到達。清掃時のSpringBoard・runningboardd・lsd・usernotificationsdは稼働し、通知サービスのログ取得は時間切れだった。実コールバックが期限後に返ったか、サービスが照会を受信したかは未確認。
+- `countdown-storage-preparation-pending|pendingStorageRecoveryIdentifiers|countdown-storage-context|fixture-countdown-pending` で #157、N544-CI14・CI15、45068137098を照合。前回46913195868は「確認中」の存在で早期終了し、今回はアプリとAXで期限切れが一致した。N544-CI15では同じ端末で実配信を先に置いたが、許可が成立せず、後続の復旧も停止した。今回は未許可と許可済みを同一視せず、専用の比較で破損復旧と学校カウントダウンの実予約を別々の新規端末で計測する。
+- `countdown-storage-service` の明示指定時に限って、生成アプリで同じ実 `getPendingNotificationRequests` の要求、一度の同期復帰、生コールバックを固定名と照会IDで記録する。破損復旧では準備の開始と結果、学校カウントダウンでは実許可と4予約、両者のネイティブ境界を照合する。元の期限・実要求・取消条件を維持し、成功見込みのない同一条件の再試行を避ける。製品コードと配布フローは同じ。
+
 ## #244・#245 限定iOS 27で破損カウントダウンの実保留一覧を待つ準備が停止（2026-12-02）
 
 - `467c862d`、[限定46913195868・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46913195868)のiOS 27.0／XcodeとSDK 27.2、`countdown-storage`。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は設定画面、破損警告、追加不可、再読込を通過した。18:23:13 UTCに同じ所有アプリの `countdown-storage-preparation-pending-start` を記録した。18:23:34 UTCの90秒指定の存在照会は最初の存在確認で終了し、18:23:38 UTCに `ApplicationChecks+Notifications.swift:195` で失敗した。ケース45.998秒。失敗時のAXに準備表示 `確認中` が存在し、破損警告と無効の追加ボタンが残った。準備完了のイベントはなく、通知取消の操作、初期化、新規登録、再起動は未到達。テスト後の通知サービス照会・ログ収集はいずれもタイムアウトした。

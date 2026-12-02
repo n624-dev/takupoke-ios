@@ -20,6 +20,7 @@ on:
           - countdown-notifications
           - countdown-school-notices
           - countdown-storage
+          - countdown-storage-service
           - countdown-delete
           - countdown-notification-route
           - countdown-and-yellow
@@ -72,13 +73,17 @@ env:
 
 jobs:
   focus:
-    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation') && format(' ({0})', matrix.probe_case) || '' }}
+    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'countdown-storage-service') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
       matrix:
         ios: ${{ fromJSON(inputs.ios == 'both' && '[27,26]' || inputs.ios == '26' && '[26]' || '[27]') }}
-        # Keep the longer account/details and the new status screen in their own runner budgets.
-        probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || format('[{0}]', toJSON(inputs.case))) }}
+        # Run each comparison on an owned fresh Simulator with its own budget.
+        probe_case: >-
+          ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]'
+            || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]'
+            || inputs.case == 'countdown-storage-service' && '["countdown-storage","countdown-school-notices"]'
+            || format('[{0}]', toJSON(inputs.case))) }}
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
     # The iOS 26 color case includes a simulator relaunch after installing the runtime.
     timeout-minutes: ${{ (matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
@@ -92,6 +97,7 @@ jobs:
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
+      TKPK_UI_COUNTDOWN_PENDING_TRACE: ${{ inputs.case == 'countdown-storage-service' && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'

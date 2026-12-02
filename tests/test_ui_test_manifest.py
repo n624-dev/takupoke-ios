@@ -1414,6 +1414,29 @@ METHOD
                             "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 
+    def test_countdown_pending_diagnosis_observes_the_real_callback_once(self):
+        source = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text(encoding="utf-8")
+        instrumented = app_test_project.instrument_countdown_pending_read(source)
+        native_call = 'center.getPendingNotificationRequests'
+        self.assertEqual(instrumented.count(native_call), source.count(native_call))
+        traced = app_test_project.COUNTDOWN_PENDING_TRACE
+        self.assertEqual(instrumented.count(traced), 1)
+        self.assertEqual(instrumented.replace(traced, app_test_project.COUNTDOWN_PENDING_READ, 1), source)
+        self.assertLess(traced.index('pending-request-'), traced.index(native_call))
+        self.assertLess(traced.index(native_call), traced.index('pending-callback-'))
+        self.assertLess(traced.index('pending-callback-'), traced.index('callback(requests)'))
+        self.assertLess(traced.index('callback(requests)'), traced.index('pending-returned-'))
+        for changed in (source.replace(app_test_project.COUNTDOWN_PENDING_READ, ''), source + source):
+            with self.assertRaises(AssertionError):
+                app_test_project.instrument_countdown_pending_read(changed)
+
+        workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
+        self.assertIn("inputs.case == 'countdown-storage-service' && '[\"countdown-storage\",\"countdown-school-notices\"]'", workflow)
+        self.assertIn("TKPK_UI_COUNTDOWN_PENDING_TRACE: ${{ inputs.case == 'countdown-storage-service' && '1' || '0' }}", workflow)
+        for case in ("countdown-storage", "countdown-school-notices"):
+            self.assertEqual(len(manifest.PROBE_GROUPS[case]), 1)
+        self.assertNotIn("countdown-storage-service", manifest.PROBE_GROUPS)
+
     def test_retention_observation_preserves_the_real_automatic_recovery(self):
         source = (ROOT / "Takupoke/ContentView.swift").read_text(encoding="utf-8")
         self.assertNotIn("FixtureLaunchDiagnostics", source)

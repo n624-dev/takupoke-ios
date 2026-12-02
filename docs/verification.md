@@ -1,3 +1,10 @@
+## 2026-12-02 実保留一覧のネイティブ境界を比較する（#244・#245）
+
+- `e6a603b1` の[限定46944934030・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46944934030)はiOS 27.0／SDK 27.2で、最初の準備照会が期限内に成立せず、アプリとAXの両方が応答なしを記録した。`countdown-storage-preparation-pending|pendingStorageRecoveryIdentifiers|countdown-storage-context|fixture-countdown-pending` を検索し、#157、N544-CI14・CI15、45068137098と同じ要求・復旧処理を比較した。既往の同一端末の事前配信は許可で停止した。今回のOSサービスの照会受信と期限後の応答は判別できない。全体564の旧ジョブログはGitHubのログ保存先が403を返し、既存記録と当時のコードで比較した。
+- 既存の[正式529・試行2のiOS 27.0通常UI A／SDK 27.2](https://github.com/n624-dev/takupoke-ios/actions/runs/45154215506/job/137685186450)では `86866fd8` の学校カウントダウンが54.334秒で完了した。このケースは実許可の後で実保留一覧から4件の対象と日時を照合する。今回の専用入力 `countdown-storage-service` は、`ios=27`・`sdk27=27.2` の同条件で `countdown-storage` と `countdown-school-notices` をそれぞれ通知許可未操作の新規シミュレーターから比較する。学校側は既存どおりアプリの実操作で許可する。端末・ケース・許可状態の違いがあり、一回の比較で因果関係は確定しない。
+- 生成アプリの固定イベント `countdown-native-pending-request`・`returned`・`callback` を同じ照会IDと時刻で照合する。通常終了までに生コールバックが観測されなければ、アプリ橋の応答受領前で停止した範囲まで確認できる。生コールバックが期限前にある場合は、アプリ橋の完了、AXの表示と照合する。実OSへの要求や期限、実取消、学校の4件照合は既存のまま。製品と通常の生成アプリは変更せず、限定結果を配布の判定に使わない。
+- Linux／Swift 6.1.2で、通常と専用の両プロジェクト生成、専用にだけ現れる追加の観測とSwift構文、生成した実ブリッジによる即時応答と期限後応答の制御対照を確認した。UI契約53件、UIランナー18件、ログ中継4件、ワークフロー参照6件、テスト一覧497ファイル、ワークフローYAMLの読み取りが成功した。Apple SDKでのビルドと実シミュレーターでの比較は未実行。
+
 ## 2026-12-02 破損カウントダウンで実保留一覧の応答を待つ（#244・#245）
 
 - `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration|countdown-storage-preparation-pending|pendingStorageRecoveryIdentifiers|ApplicationChecks+Notifications.swift:195` で失敗索引を検索し、#134・#157・N183-CI3・N544-CI7・N544-CI14 と比較した。`467c862d` の[限定46913195868・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46913195868)では、実保留一覧の要求から約24秒後に「確認中」を検出してテストが停止した。`3d7ca74c` の[両OSの成功例](https://github.com/n624-dev/takupoke-ios/actions/runs/45053281398)および `ab85c616` の[全体564・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/attempts/1)では、通知取消確定と初期化後に新規登録・再起動まで進んだ。今回は通知取消の前にある準備表示の待機で停止した。
