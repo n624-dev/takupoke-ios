@@ -7232,3 +7232,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 基点 `ce9be5c9` の統合差分、Debian 13／Swift 6.1.2／Python 3.12.14。`tools/app_test_project.py:538` で、PATH上の `plutil -convert json` が、架空のPickerプロジェクトのOpenStep変換を終了コード1で停止した。日本語プロファイルのSwift生成・構文検査、Xcodeの型検査、実操作・撮影は未到達。
 - `plutil|OpenStep|PropertyListSerialization` でN190、#243の通常UI生成、基点 `8af76461` の日英統合での同じ変換を照合した。生成器は同じApple形式を要求し、今回の製品・テスト差分は変換に関与しない。一時ディレクトリ内でFoundationによるOpenStep変換を使用し、実生成器で日英両プロファイルのSwiftソースを確認する。
+
+### #243 小型画面で認証復旧のチェック記号の行が高さ上限を超える（2026-12-02）
+
+- `79fea557bb3fffae4c7624968f0bac5ad03b026a`、[実行46945263569・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945263569/attempts/1) の `small-dark`、iPhone SE（第3世代）／iOS 26.5（23F77）／SDK 27.2、ダーク、`accessibility-large`。設定と初期設定の「要確認」は、通常の実更新ボタン69.5ptに対し各76.5ptで、3行の観測と警告本文、各設定詳細、初期設定からの離脱が成立した。アプリを再起動して設定に戻り、実際に更新を確認すると「更新確認済み」の全3行が有効で操作可能になり、本文y=74〜584pt内に収まった。高さは先頭y=327、406、485ptから各79.0pt。19:34:20 UTCに `ApplicationChecks+Settings.swift:936` の上限77.5ptで失敗（226.935秒）。
+- 失敗PNG（375×667、SHA-256 `6cd75494d326fa7b4fc6f078c8daebef57e0a6110e9ba2dd9d72db2569d788d0`）には、設定の「更新を確認」と、データ3行の緑のチェック記号が見える。成功側の復旧撮影は欠落。iPhone 16 Pro Max／iOS 27.0の `large-light` は同じ実行で303.376秒、通常行59.33pt、要確認63.0pt、更新確認済み64.67ptと観測し、6枚の撮影を完了した。
+- `AcquisitionStatusRow|testAuthenticationFailureIsVisibleInSettingsAndSetup|imageScale|チェック記号|scrollDrag` で `c49d9dae`、実行46933139446とN47・N96・N97を比較した。以前は対象が画面に入った後の観測に届かなかった。今回は実枠と操作可能性を確認した上で高さが超過した。同じListの標準Buttonと、状態の違いで文字・リンクの実装が共通の3行を比較したところ、状態記号にだけ `.imageScale(.large)` がある。SF Symbolの外形が異なる状態間の2.5pt差とも整合するため、記号の指定だけを標準の `.medium` にして比較する。具体的な行高の変化は実Simulatorで測る。
+- Debian 13／Swift 6.1.2の初回確認は実際の架空プロジェクト生成と製品ファイルの同一性確認に成功後、生成ディレクトリ中にテストソースのコピーを探す一時検査で停止。生成器は設定テストを元の作業ツリーへの参照で登録する。次の一時検査は中間の `PickerChecks.xcodeproj` を参照したため停止した。生成された最終の `AppChecks.xcodeproj` で登録を確認する。
