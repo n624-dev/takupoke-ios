@@ -1033,7 +1033,8 @@ precondition(!absent)
         self.assertIn('selectRows("change-select-row-', rows)
         expected_controls = ["excluded", "derive", "blankRowExcluded"]
         self.assertCountEqual(re.findall(
-            r"tapNativeSwitch\(\s*(\w+)\s*,[^)]*?thumbDragDuration:\s*0\.33\s*\)", rows), expected_controls)
+            r"tapNativeSwitch\(\s*(\w+)\s*,[^)]*?thumbDragDuration:\s*0\.33"
+            r"(?:, matchingSnapshot: exclusionSwitch)?\s*\)", rows), expected_controls)
         self.assertEqual(rows.count("tapNativeSwitch("), len(expected_controls))
         self.assertNotIn(".press(forDuration: 0.1)", switch)
         self.assertNotIn(".doubleTap(", switch)

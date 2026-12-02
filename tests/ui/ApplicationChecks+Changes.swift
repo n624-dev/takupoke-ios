@@ -280,10 +280,11 @@ extension ApplicationChecks {
             let updated = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: control)
             XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 15), .completed, app.debugDescription)
         }
-        func rowControl(_ element: XCUIElement, row: Int) -> XCUIElement {
+        func rowControl(_ element: XCUIElement, row: Int,
+                        matchingSnapshot: ((any XCUIElementSnapshot) -> Bool)? = nil) -> XCUIElement {
             let form = app.collectionViews["change-editor-form-\(row)"]
             let labels = form.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "原本は空欄", "原本　"))
-            return visible(element, navigation: "\(row)行目", scrollLabels: labels)
+            return visible(element, navigation: "\(row)行目", scrollLabels: labels, matchingSnapshot: matchingSnapshot)
         }
         let originalDate = app.collectionViews.staticTexts["原本　2026年11月17日"]
         XCTAssertTrue(rowControl(originalDate, row: 3).exists)
@@ -323,8 +324,11 @@ extension ApplicationChecks {
         enter("2032/7/13", in: 2)
         enter("BLANK-GRADE", in: 6)
         let blankRowExcluded = app.switches["この行を除外"]
-        XCTAssertEqual(rowControl(blankRowExcluded, row: 4).value as? String, "1")
-        tapNativeSwitch(blankRowExcluded, navigation: "4行目", thumbDragDuration: 0.33)
+        let exclusionSwitch: (any XCUIElementSnapshot) -> Bool = {
+            $0.elementType == .switch && ($0.identifier == "この行を除外" || $0.label == "この行を除外")
+        }
+        XCTAssertEqual(rowControl(blankRowExcluded, row: 4, matchingSnapshot: exclusionSwitch).value as? String, "1")
+        tapNativeSwitch(blankRowExcluded, navigation: "4行目", thumbDragDuration: 0.33, matchingSnapshot: exclusionSwitch)
         assertSwitch(blankRowExcluded, now: "0")
         back(to: "除外した行")
         back(to: "修正済み")
