@@ -1618,12 +1618,7 @@ METHOD
         self.assertIn("return try await acquire(url, only: only, check: check).strictLayouts(check: check)", recognition)
 
     def test_all_source_tests_are_assigned_once_and_both_os_checks_are_required(self):
-        source = manifest.check_source()
-        manifest.validate_source(source)
-        scenarios = source.split("let initialConditions: [String: [String]] = [", 1)[1].split("for (method, arguments)", 1)[0]
-        fixture_cases = re.findall(r'^\s+"(test\w+)":', scenarios, re.MULTILINE)
-        self.assertEqual(len(fixture_cases), len(set(fixture_cases)))
-        self.assertTrue(set(fixture_cases) <= set(manifest.selected_tests("all")) | set(manifest.ISOLATED_WARNING_TESTS))
+        manifest.validate_source(manifest.check_source())
         self.assertEqual(len(manifest.selected_tests("all")), 90)
         self.assertIn("testStatusScreenUsesPublicResourcesAndDataRoutes", manifest.SHARDS["A"])
         self.assertIn(manifest.SCHOOL_COUNTDOWN_NOTIFICATION_TEST, manifest.SHARDS["A"])
@@ -1657,6 +1652,12 @@ METHOD
                         source + "\nfunc testMergedCardsFromAllSources() {}"):
             with self.subTest(source=altered[-45:]), self.assertRaises(ValueError):
                 manifest.validate_source(altered)
+        fixture = '            "testMergedCardsFromAllSources": ["--fixture-input-trace"],\n'
+        self.assertEqual(source.count(fixture), 1)
+        with self.assertRaisesRegex(ValueError, "Duplicate UI launch fixture keys: .*testMergedCardsFromAllSources"):
+            manifest.validate_source(source.replace(fixture, fixture * 2))
+        with self.assertRaisesRegex(ValueError, "Unknown UI launch fixture keys: .*testUndeclaredFixture"):
+            manifest.validate_source(source.replace(fixture, fixture.replace("testMergedCardsFromAllSources", "testUndeclaredFixture")))
 
     def test_overlapping_manifest_is_rejected(self):
         with patch.dict(manifest.SHARDS, {"B": manifest.SHARDS["B"] + manifest.SHARDS["A"][:1]}):
