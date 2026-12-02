@@ -9823,3 +9823,14 @@ Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース
 - [実行46945263569・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945263569/attempts/1) の `79fea557`／SDK 27.2。iPhone SE（第3世代）／iOS 26.5の `small-dark` は、設定と初期設定の「要確認」各76.5ptおよび警告本文・詳細・離脱を確認した。復旧後の「更新確認済み」3行は操作可能で本文内に収まったが、各79.0ptで、通常行69.5pt＋8ptの上限を超えた。iPhone 16 Pro Max／iOS 27.0の `large-light` は要確認63.0pt、復旧64.67ptで全6枚。小型端末の画像のSHA-256をmanifestと照合した。
 - `AcquisitionStatusRow|testAuthenticationFailureIsVisibleInSettingsAndSetup|imageScale|チェック記号|scrollDrag` で `c49d9dae` と実行46933139446の記録、N47・N96・N97を照合した。今回は実ドラッグ後に表示・操作を確認済みで、測定した行の高さが上限を超えた。通常の更新ボタンと各行は同じListの標準部品を使い、個々の記号を表示するImageにだけ `.imageScale(.large)` がある。共有行のSF Symbolを標準の `.medium` に設定する。項目名の文字サイズ・折り返し、状態に対応する既存の記号と色、VoiceOver用の項目名と状態名を含むラベルは同じ。
 - 既存の `testAuthenticationFailureIsVisibleInSettingsAndSetup` がこの高さ超過を検出したため、テストを追加せず、同じ44pt以上・通常行との差8pt以下、間隔、全行の表示・操作、警告本文、復旧の必須撮影を再検証に使う。Debian 13／Swift 6.1.2で架空アプリの生成、最終AppChecksプロジェクトの参照、アプリ213ファイルと設定テストの構文、撮影台帳・収集15件とテスト台帳507ファイルを確認した。修正後のApple SDKビルド、実測の行高、撮影、VoiceOverの実読み上げは未確認。
+
+### #243 設定の状態行と標準行の高さを2端末で照合
+
+[限定実行46954833109・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46954833109/attempts/1) は `4396a3cf09b4942a9144da1105e24cd38e1b05fd` の日本語の設定・初期設定・認証復旧を検証した。実データは使わず、警告と復旧の6枚ずつを記録した。各画面で3行の表示・操作可能性、各詳細への実タップと保存済みデータの説明を確認した。
+
+| Simulatorと設定 | 比較した通常行 | 設定の警告・初期設定の警告・復旧後の各行 | 結果 |
+| --- | ---: | ---: | --- |
+| iPhone SE（第3世代）、iOS 26.5、ダーク、アクセシビリティの大きな文字 | 69.5pt | 69.5pt | 6枚、259.775秒で成功 |
+| iPhone 16 Pro Max、iOS 27.0、ライト、XXXL | 59.33pt | 59.33pt | 6枚、196.981秒で成功 |
+
+Codexは両端末の画像を直接確認した。SEの設定で3種類のエラーを並べた撮影位置では、最後の本文が画面下に続く。各詳細・初期設定では本文を最後まで確認できる。項目名と状態名はアクセシビリティツリーで照合した。VoiceOverの実発話、他言語、および正式な公開対象画像の承認は、この限定実行の対象外。
