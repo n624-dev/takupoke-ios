@@ -7173,3 +7173,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、基点 `a00e4d21`、Linux Swift 6.1.2。実際の予約置換の応答を止め、キャンセルと学内資料の期限判定を行う回帰を追加すると、`Probe.swift:1042` の `cancel → expire`、変更なし・個人または公開・未配信で停止した。遅い応答後に有効な予約が取り消された。Appleの配信は未実行。
 - `expirePrivateNotices|cancelNotificationReconciliation|NotificationWriteOwner` で、11月27日の学内資料切替の回帰と、発火日時を跨いだ置換試験を照合した。今回は取り消しと学内期限処理が別々に計画の世代を更新する。期限処理が作用しない個人・公開用の置換に、最新の照合計画を両方の処理にわたって引き継ぐ。時刻が変わった予約、解除済みの予約、期限処理対象の学内通知は引き継がない。
+
+### #247 一時的な学内データ不可のあとに消える配信済み通知
+
+- 2026-12-02、基点 `8af76461`、Linux Swift 6.1.2。実際のアプリ準備と期限処理を接続した通知検査の初回は、抽出したテスト用の名称変更により `expirePrivateNotices` から `invalidatePrivateNotificationPlan` を参照できずコンパイルで停止した。配信の判定には未到達。
+- `expirePrivateNotices|invalidatePrivateNotificationPlan|通知のキャンセルと学内データ期限処理` で抽出元を照合した。従来の単独検査用の呼出しをテスト側で包み、実際の期限処理とその内部呼出しは元の名前で接続する。
+- 基点の再試行は `Probe.swift:1278` の `full=false delivered=true write=true reads=true` で停止した。準備の例外処理と学内通知の停止を通り、正時に既配信の通知を遅い置換の完了処理が消した。iOS通知サービスは未検証。

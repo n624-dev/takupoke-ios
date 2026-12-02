@@ -29,6 +29,7 @@ final class CountdownModel: ObservableObject {
     private let retentionRemovals = NotificationRemovalOwner()
     private let notificationWriter = NotificationWriteOwner()
     private var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    private var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
     private var request: NoticePlan?
     private var worker: NotificationWork?
     private var applyingPlan: NoticePlan?
@@ -272,9 +273,11 @@ final class CountdownModel: ObservableObject {
         }
         guard !owners.isEmpty else { return }
         let activePlan = applyingPlan.flatMap { $0.revision == revision ? $0 : nil }
+        let suspended = interruptedPlan?.invalidation == revision ? interruptedPlan?.plan : nil
         let nextRevision = UUID()
         revision = nextRevision
         request = (request ?? activePlan)?.excluding(owners, revision: nextRevision)
+        interruptedPlan = suspended.map { ($0.excluding(owners, revision: nextRevision), nextRevision) }
         if let applyingPlan {
             identifiers.formUnion(applyingPlan.desired.lazy.filter { owners.contains($0.targetID) }.map(\.identifier))
         }
@@ -557,7 +560,7 @@ final class CountdownModel: ObservableObject {
         notificationCards = notificationCards?.filter { !$0.value.isPrivate }
         // Invalidate the old plan without cancelling an in-flight add. It may
         // be a personal or public reminder that must survive private expiry.
-        invalidatePrivateNotificationPlan()
+        invalidatePrivateNotificationPlan(removeDelivered: removeDelivered)
         guard await worker?.waitForCompletion() != false, !Task.isCancelled else { return false }
         guard await retentionRemovals.waitForCompletion() else { return false }
         let queued = await ScheduleNotifications.readPending(from:center)
@@ -577,12 +580,19 @@ final class CountdownModel: ObservableObject {
         return queued != nil && !Task.isCancelled
     }
 
-    private func invalidatePrivateNotificationPlan() {
+    private func invalidatePrivateNotificationPlan(removeDelivered: Bool) {
         let nextRevision = UUID()
-        let publicWrite = notificationWriter.active.flatMap {
+        let write = notificationWriter.active
+        if let write, write.identifier.hasPrefix(CountdownNotice.privatePrefix) {
+            // The expiry applies to this OS write across later cancellations
+            // and plans. A temporary outage must not downgrade a full expiry.
+            let removesHistory = privateExpiryWrite?.write == write && privateExpiryWrite?.removeDelivered == true
+            privateExpiryWrite = (write, removeDelivered || removesHistory)
+        }
+        let publicWrite = write.flatMap {
             $0.identifier.hasPrefix(CountdownNotice.privatePrefix) ? nil : $0
         }
-        interruptedPlan = publicWrite.flatMap { _ in planBeforeInterruption() }.map { ($0, nextRevision) }
+        interruptedPlan = write.flatMap { _ in planBeforeInterruption() }.map { ($0, nextRevision) }
         if let active = publicWrite,
            active.revision == revision || (retentionPreservedWrite?.write == active && retentionPreservedWrite?.invalidation == revision) {
             retentionPreservedWrite = (active, nextRevision)
@@ -642,6 +652,7 @@ final class CountdownModel: ObservableObject {
                 self.applyingPlan = nil
             }
             self.interruptedPlan = nil
+            self.privateExpiryWrite = nil
             self.worker = nil
             if self.request != nil { self.startNotificationWorker() }
         }
@@ -831,13 +842,16 @@ final class CountdownModel: ObservableObject {
     private func finishReservationWrite(identifier: String, owner: UUID, for plan: NoticePlan,
                                         matchesDelivered: ((NoticePlan) -> Bool)? = nil,
                                         matchesNext: (NoticePlan) -> Bool) async -> Bool {
-        let exactRetainedWrite = retentionPreservedWrite?.write == notificationWriter.latestCompletion?.write
-            && retentionPreservedWrite?.write.identifier == identifier
-            && retentionPreservedWrite?.write.revision == plan.revision
+        let write = (notificationWriter.latestCompletion?.write).flatMap { write in
+            write.identifier == identifier && write.revision == plan.revision ? write : nil
+        }
+        let exactRetainedWrite = write != nil && retentionPreservedWrite?.write == write
         let preservingDuringRetention = exactRetainedWrite && retentionPreservedWrite?.invalidation == revision
         if exactRetainedWrite {
             retentionPreservedWrite = nil
         }
+        let expiry = privateExpiryWrite?.write == write ? privateExpiryWrite : nil
+        if expiry != nil { privateExpiryWrite = nil }
         if !notificationEnabled(for: owner) {
             await undoReservation(identifier, includeDelivered: true)
             return false
@@ -847,9 +861,14 @@ final class CountdownModel: ObservableObject {
             // cancellation or private retention invalidated its worker.
             let interrupted = matchesDelivered != nil && interruptedPlan?.invalidation == revision ? interruptedPlan?.plan : nil
             let current = request ?? interrupted
-            let stillDesired = current.map(matchesNext) ?? (preservingDuringRetention && !Task.isCancelled)
+            // A localizing replacement owns a reservation that was already
+            // accepted. A private-data suspension clears its pending slot but
+            // keeps a still-valid delivery unless it is a full expiry.
+            let replacesExpiredReservation = expiry != nil && matchesDelivered != nil
+            let stillDesired = !replacesExpiredReservation &&
+                (current.map(matchesNext) ?? (preservingDuringRetention && !Task.isCancelled))
             if !stillDesired {
-                let keepHistory = current.map { matchesDelivered?($0) == true } == true
+                let keepHistory = expiry?.removeDelivered != true && current.map { matchesDelivered?($0) == true } == true
                 await undoReservation(identifier, includeDelivered: !keepHistory)
             }
             return false

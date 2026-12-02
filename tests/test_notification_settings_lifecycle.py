@@ -421,10 +421,12 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
     var notificationCards: [CountdownNoticeTarget:CountdownCard]?
     var notificationStatuses = [CountdownNoticeTarget:String]()
     private var request: NoticePlan?, applyingPlan: NoticePlan?
+    private var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var revision = UUID()
     var queuedIdentifiers: Set<String> { Set(request?.desired.map(\.identifier) ?? []) }
     var loadingScope: String? { request?.loadingClassScope }
     var acceptsLegacy: Bool? { request?.acceptsLegacyClassNotice }
+    var interruptedIdentifiers: Set<String> { Set(interruptedPlan?.plan.desired.map(\.identifier) ?? []) }
     init(_ initial: CountdownLibrary) { library = initial }
     func queue(_ pending: [CountdownNotice], applying: [CountdownNotice]) {
         request = .init(revision: revision, desired: pending, cards: notificationCards ?? [:],
@@ -433,6 +435,11 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
                              loadingClassScope: nil, activeReminderKeys: [], acceptsLegacyClassNotice: false)
     }
     func clearQueuedPlan() { request = nil }
+    func suspendPlanForTest() {
+        revision = UUID()
+        interruptedPlan = request.map { ($0, revision) }
+        request = nil
+    }
 METHODS
 }
 @main struct Probe {
@@ -496,6 +503,12 @@ METHODS
             precondition(interrupted.save(stopped) && interrupted.center.pending == [secondKey])
             precondition(interrupted.queuedIdentifiers == (invalidated ? [] : [secondKey]))
         }
+        let suspended = Harness(.init(registrations:[first,second]))
+        suspended.queue([.init(identifier:firstKey,targetID:first.id), .init(identifier:secondKey,targetID:second.id)], applying:[])
+        suspended.suspendPlanForTest()
+        suspended.center.pending = [firstKey,secondKey]
+        precondition(suspended.save(stopped) && suspended.center.pending == [secondKey])
+        precondition(suspended.queuedIdentifiers.isEmpty && suspended.interruptedIdentifiers == [secondKey])
     }
 }
 '''.replace("IDENTIFIER", block(planning, "static func identifier(for target:")) \
@@ -510,6 +523,11 @@ METHODS
             self.skipTest("Swift required to execute the production reservation loop")
         source = (ROOT / "Takupoke/CountdownModel.swift").read_text(encoding="utf-8")
         notice_plan = (ROOT / "Takupoke/Countdown.swift").read_text(encoding="utf-8")
+        application = (ROOT / "Takupoke/ApplicationData.swift").read_text(encoding="utf-8")
+        prepare = block(application, "    func prepare(")
+        original_root = ('try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,\n'
+                         '                                                  appropriateFor: nil, create: true)')
+        self.assertEqual(prepare.count(original_root), 1)
         notifications = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text()
         owners = "\n@MainActor\n".join(block(notifications, f"final class {name} {{") for name in (
             "NotificationWriteOwner", "NotificationWork", "NotificationRemovalOwner"))
@@ -531,6 +549,7 @@ struct FixtureCard {
     struct Dates { let start: Date }
     let title = "架空通知"
     let classScope: String?
+    var isPrivate: Bool { classScope != nil }
     let preferences: Preferences
     let availability = Availability.available
     let dates: Dates?
@@ -650,10 +669,10 @@ struct Settings {
         if let measuredLimit, requests[id] == nil, requests.count >= measuredLimit { return }
         requests[id] = request
     }
-    func deliverWaitingRequest() {
-        let request = waitingRequest!
-        precondition(requests.removeValue(forKey: request.identifier) != nil)
-        delivered.append(.init(request: request))
+    func deliverWaitingRequest(useOriginal: Bool = false) {
+        let replacement = waitingRequest!
+        let original = requests.removeValue(forKey: replacement.identifier)!
+        delivered.append(.init(request: useOriginal ? original : replacement))
         deliveredWhileWaiting = true
     }
 }
@@ -681,10 +700,14 @@ struct Settings {
     var disabledTargets = Set<UUID>()
     var waits = [Duration]()
     var notificationStatuses = [CountdownNoticeTarget:String]()
+    var cards = [FixtureCard]()
+    var notificationCards: [CountdownNoticeTarget:FixtureCard]?
+EXPIRY_STATE
     let center = Center()
     let notificationWriter: NotificationWriteOwner
     let retentionRemovals = NotificationRemovalOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
     init(writer: NotificationWriteOwner? = nil) { notificationWriter = writer ?? NotificationWriteOwner() }
     func notificationEnabled(for id: UUID) -> Bool { !disabledTargets.contains(id) }
     func apply(_ desired: [CountdownNotice], allowed: Bool = true) async -> [String]? {
@@ -706,7 +729,15 @@ struct Settings {
         worker = work
         return work
     }
+    func startFreshReservation(_ notice: CountdownNotice) -> NotificationWork {
+        let plan = NoticePlan(revision:revision,desired:[notice],cards:[notice.target:FixtureCard(notice)])
+        applyingPlan = plan
+        let work = NotificationWork { _ = await self.reserve(notice, for:plan) }
+        worker = work
+        return work
+    }
     func interrupt() { cancelNotificationReconciliation(revision) }
+    func invalidateForTest() { invalidatePrivateNotificationPlan(removeDelivered: true) }
 RECONCILE
 REPORT
 RESERVE
@@ -720,8 +751,70 @@ PLAN_BEFORE_INTERRUPTION
 HOLDS_PENDING_WHILE_LOADING
 UNDO_RESERVATION
 RETENTION_INVALIDATE
+EXPIRE_PRIVATE_NOTICES
 }
 COUNTDOWN_NOTIFICATION_TEXT
+@MainActor enum UIApplication {
+    static let shared = UIApplicationState()
+    struct UIApplicationState { let isProtectedDataAvailable = true }
+}
+struct SchoolDataPeriod: Equatable {
+    static let currentPeriod = Self(half: 2)
+    static func current() -> Self { currentPeriod }
+    let half: Int
+}
+@MainActor struct SchoolDataRetention {
+    let root: URL
+    enum Failure: Error, Equatable { case invalidMarker, notificationCleanup(recoveringInvalidMarker: Bool) }
+    static let privatePaths = [String]()
+    static var temporaryFailure = false
+    static var replaced = false
+    func installedPeriod() throws -> SchoolDataPeriod? {
+        .init(half: Self.temporaryFailure ? 2 : 1)
+    }
+    func finalizeUnverifiedArchive() throws {
+        if Self.temporaryFailure { throw CocoaError(.fileReadNoPermission) }
+    }
+    func saveProofForInstalledPeriod(_ period: SchoolDataPeriod) throws {}
+    func restoreInvalidPeriod(_ period: SchoolDataPeriod) throws -> Bool { false }
+    func replace(with period: SchoolDataPeriod) throws { Self.replaced = true }
+    func finishRecovery() throws {}
+}
+@MainActor final class FileRefreshDiagnostics {
+    static let shared = FileRefreshDiagnostics()
+    func clear() {}
+}
+@MainActor final class RetentionDependency {
+    func suspend() {}
+    func resume() {}
+    func allow() {}
+    func cancel() {}
+    func resumeAfterRetention() {}
+    func closeForRetention() async {}
+    func stopForRetention() async {}
+    func resetForRetention() {}
+}
+@MainActor final class RetentionUpdateNotifications {
+    var calls = [String]()
+    func suspendForUnavailableData() async -> Bool { calls.append("suspend"); return true }
+    func resetForRetention() async -> Bool { calls.append("reset"); return true }
+}
+@MainActor final class RetentionApplication {
+    let testRoot = FileManager.default.temporaryDirectory
+    let countdown: Harness
+    init(countdown: Harness) { self.countdown = countdown }
+    let notifications = RetentionUpdateNotifications()
+    let projections = RetentionDependency(), textMeasurements = RetentionDependency(), homeClock = RetentionDependency()
+    let recovery = RetentionDependency(), account = RetentionDependency(), materials = RetentionDependency()
+    let specialSchedules = RetentionDependency(), mappings = RetentionDependency(), links = RetentionDependency(), times = RetentionDependency()
+    var ready = true, preparing = false, retentionFailure = false, retentionNotice = false
+    var retentionFailureReason: SchoolDataRetention.Failure?
+    var loadedPeriod: SchoolDataPeriod?
+    var recoveredRetention: String?
+    func setFileMonitoring(_ enabled: Bool) { precondition(!enabled) }
+APPLICATION_PREPARE
+APPLICATION_STOP_PRIVATE_WORK
+}
 @main struct Probe {
     @MainActor static func waitForRead(_ center: Center) async {
         let deadline = ContinuousClock.now.advanced(by:.seconds(3))
@@ -1094,12 +1187,127 @@ COUNTDOWN_NOTIFICATION_TEXT
                     }
                 }
             }
+
+            if selectedClass {
+                for removeDelivered in [false, true] {
+                    for delivered in [true, false] {
+                        for writeSucceeds in [true, false] {
+                            for readsSucceed in [true, false] {
+                                let late = Harness()
+                                late.center.requests[id] = existing
+                                late.center.pausesAdd = true
+                                late.center.failsAfterPause = !writeSucceeds
+                                late.center.withheldRead = readsSucceed ? nil : 1
+                                late.center.canReadDelivered = readsSucceed
+                                var clock = reminder.fireAt.addingTimeInterval(-1)
+                                let replacement = late.startMigration(existing, notice:reminder, now:{ clock })
+                                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                                while late.center.unfinishedAdd == nil {
+                                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                                }
+                                if delivered {
+                                    clock = reminder.fireAt
+                                    late.center.deliverWaitingRequest(useOriginal: !writeSucceeds)
+                                }
+                                SchoolDataRetention.replaced = false
+                                SchoolDataRetention.temporaryFailure = !removeDelivered
+                                let app = RetentionApplication(countdown: late)
+                                let previous = late.revision
+                                let preparation = Task { await app.prepare() }
+                                while late.revision == previous {
+                                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                                }
+                                precondition(!replacement.task.isCancelled && app.preparing)
+                                late.center.unfinishedAdd?.resume()
+                                let prepared = await preparation.value
+                                await replacement.value
+                                let details = "full=\(removeDelivered) delivered=\(delivered) write=\(writeSucceeds) reads=\(readsSucceed)"
+                                let kept = delivered && !removeDelivered
+                                precondition(late.center.requests.isEmpty, details)
+                                precondition(late.center.delivered.map(\.request.identifier) == (kept ? [id] : []), details)
+                                precondition(late.center.deliveredRemovals == (removeDelivered ? [id] : []), details)
+                                precondition(late.center.called == [id], details)
+                                precondition(app.notifications.calls == (removeDelivered ? ["reset"] : ["suspend"]), details)
+                                precondition(prepared == (removeDelivered && readsSucceed) && SchoolDataRetention.replaced == prepared, details)
+                                precondition(app.ready == prepared && app.retentionFailure != prepared, details)
+                            }
+                        }
+                    }
+                }
+
+                for (firstFull, secondFull) in [(false,false), (true,false), (false,true), (true,true)] {
+                    for cancellation in ["before", "between", "after"] {
+                        for changeTime in [false, true] {
+                            let late = Harness()
+                            late.center.requests[id] = existing
+                            late.center.pausesAdd = true
+                            var clock = reminder.fireAt.addingTimeInterval(-1)
+                            let replacement = late.startMigration(existing, notice:reminder, now:{ clock })
+                            let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                            while late.center.unfinishedAdd == nil {
+                                precondition(ContinuousClock.now < deadline); await Task.yield()
+                            }
+                            clock = reminder.fireAt
+                            late.center.deliverWaitingRequest()
+                            if cancellation == "before" { late.interrupt() }
+                            let beforeFirst = late.revision
+                            let first = Task { await late.expirePrivateNotices(removeDelivered:firstFull) }
+                            while late.revision == beforeFirst {
+                                precondition(ContinuousClock.now < deadline); await Task.yield()
+                            }
+                            first.cancel()
+                            let firstFinished = await first.value
+                            precondition(!firstFinished && late.center.delivered.count == 1)
+                            if cancellation == "between" { late.interrupt() }
+                            let beforeSecond = late.revision
+                            let second = Task { await late.expirePrivateNotices(removeDelivered:secondFull) }
+                            while late.revision == beforeSecond {
+                                precondition(ContinuousClock.now < deadline); await Task.yield()
+                            }
+                            if cancellation == "after" { late.interrupt() }
+                            if changeTime {
+                                let later = CountdownNotice(id, classScope:reminder.classScope, targetID:reminder.targetID,
+                                    fireAt:reminder.fireAt.addingTimeInterval(3600), targetKey:reminder.targetKey)
+                                late.revision = UUID()
+                                late.request = .init(revision:late.revision,desired:[later],cards:[later.target:FixtureCard(later)])
+                            }
+                            late.center.unfinishedAdd?.resume()
+                            let secondFinished = await second.value
+                            await replacement.value
+                            let removeHistory = firstFull || secondFull || changeTime
+                            let details = "\(firstFull) → \(secondFull), cancel=\(cancellation), moved=\(changeTime)"
+                            precondition(secondFinished && late.center.requests.isEmpty && late.center.called == [id], details)
+                            precondition(late.center.delivered.map(\.request.identifier) == (removeHistory ? [] : [id]), details)
+                            precondition(late.center.deliveredRemovals == (removeHistory ? [id] : []), details)
+                        }
+                    }
+                }
+
+                // An in-flight fresh write has no existing reservation to preserve.
+                let fresh = Harness()
+                fresh.center.pausesAdd = true
+                let writing = fresh.startFreshReservation(reminder)
+                let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                while fresh.center.unfinishedAdd == nil {
+                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                }
+                fresh.center.delivered.append(.init(request: fresh.center.waitingRequest!))
+                fresh.center.deliveredWhileWaiting = true
+                let before = fresh.revision
+                let suspension = Task { await fresh.expirePrivateNotices(removeDelivered:false) }
+                while fresh.revision == before {
+                    precondition(ContinuousClock.now < deadline); await Task.yield()
+                }
+                fresh.center.unfinishedAdd?.resume()
+                let suspended = await suspension.value
+                await writing.value
+                precondition(suspended && fresh.center.delivered.isEmpty && fresh.center.deliveredRemovals == [id])
+            }
         }
     }
 }
 '''.replace("NOTIFICATION_OWNERS", owners).replace("RESERVE_ONE", block(source, "private func reserve(_ notice:")).replace(
-    "RETENTION_INVALIDATE", block(source, "private func invalidatePrivateNotificationPlan(").replace("private func", "func").replace(
-        "invalidatePrivateNotificationPlan", "invalidateForTest")).replace(
+    "RETENTION_INVALIDATE", block(source, "private func invalidatePrivateNotificationPlan(")).replace(
     "CAN_RESERVE", block(notice_plan, "func canReserve(at")).replace(
     "DISPLACED", block(notice_plan, "static func displacedReservations(")).replace(
     "RESERVE", block(source, "private func reserveNotifications(")).replace(
@@ -1112,6 +1320,10 @@ COUNTDOWN_NOTIFICATION_TEXT
     "COUNTDOWN_NOTIFICATION_TEXT", block(source, "private enum CountdownNotificationText {")).replace(
     "MATCH", block(source, "private func matches(")).replace("UNDO_RESERVATION", block(source, "private func undoReservation(")).replace(
     "RECONCILE", block(source, "private func reconcile(_ plan:")).replace(
+    "EXPIRE_PRIVATE_NOTICES", block(source, "func expirePrivateNotices(")).replace(
+    "EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE).replace(
+    "APPLICATION_PREPARE", prepare.replace(original_root, "testRoot")).replace(
+    "APPLICATION_STOP_PRIVATE_WORK", block(application, "private func stopPrivateWork(")).replace(
     "REPORT", block(source, "private func reportUnconfirmedNotices("))
         self.run_probe(compiler, program)
 
@@ -1942,6 +2154,7 @@ struct Card { let isPrivate: Bool }
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
     struct NoticePlan { let revision: UUID }
     var applyingPlan: NoticePlan?
     var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
@@ -2137,6 +2350,7 @@ RESET_UPDATES
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
     struct NoticePlan { let revision: UUID }
     var applyingPlan: NoticePlan?
     var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
@@ -2280,6 +2494,7 @@ UPDATE_DRAIN
     var request: NoticePlan?, worker: NotificationWork?
     var applyingPlan: NoticePlan?
     var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
+    var privateExpiryWrite: Int?
     var revision = UUID()
     var waiting: CheckedContinuation<Void, Never>?
     var applied: [UUID] = []
