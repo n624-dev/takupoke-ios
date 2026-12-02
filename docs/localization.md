@@ -34,6 +34,8 @@
 | 通知 | Notifications |
 | アカウント | Account |
 | データ | Data |
+| 名称データ | Name Data |
+| 名称対応表 | Name Mappings |
 | ステータス | Status |
 | 学校行事 | School Events |
 | カウントダウン | Countdown |
