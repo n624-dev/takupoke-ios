@@ -104,7 +104,8 @@ extension ManualAssistanceChecks {
         XCTAssertEqual(visibleAcknowledgement(teacherKey)?.isSelected,false)
         XCTAssertEqual(visibleAcknowledgement(roomKey,towardTop:true)?.isSelected,false)
         inspectSource(roomKey);edit(input(roomKey),room,id:roomKey)
-        acknowledge(subjectKey,towardTop:true);assertSubmitEnabled(false)
+        // Draft fields are ordered by ID, so the subject follows the room.
+        acknowledge(subjectKey);assertSubmitEnabled(false)
         acknowledge(teacherKey,towardTop:true);assertSubmitEnabled(false)
         acknowledge(roomKey,towardTop:true);assertSubmitEnabled(true)
         tapSubmit();requireReview([room,subject,teacher],comparable:false)
