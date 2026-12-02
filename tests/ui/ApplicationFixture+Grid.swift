@@ -158,6 +158,10 @@ enum SimulatorWeekLayoutFixture {
     private static let homeroom = "1_1"
     private static let department = "1_IT"
 
+    static var multiSourceEvidence: Bool {
+        ProcessInfo.processInfo.arguments.contains("--multi-source-week-evidence")
+    }
+
     static var enabled: Bool {
         let arguments = ProcessInfo.processInfo.arguments
         return arguments.contains("--week-overlap-layout") || arguments.contains("--week-warning-layout")

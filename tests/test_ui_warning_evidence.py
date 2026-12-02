@@ -138,6 +138,28 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertTrue(registered.keys() <= set(expected))
         self.assertTrue(all(entry["screen"] and entry["state"] and entry["position"] for _, entry in registered.values()))
 
+    def test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes(self):
+        registered = evidence.checkpoints()
+        required = set(evidence.read_json(evidence.CATALOG)["requiredCheckpoints"])
+        merged = "testMergedCardsFromAllSources"
+        recovery = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
+        variants = [
+            ("week-multi-source-standard", merged, "large", "leading-three-days-first-periods"),
+            ("week-multi-source-enlarged", merged, "extra-extra-extra-large", "leading-three-days-first-periods"),
+            ("week-weekend-makeup-and-event", merged, "large", "far-right-weekend-columns"),
+            ("week-overlapping-exam-and-return", recovery, "large", "wednesday-first-period"),
+        ]
+        for checkpoint, test, size, position in variants:
+            with self.subTest(checkpoint=checkpoint):
+                self.assertIn(checkpoint, required)
+                self.assertIn(test, ui_test_manifest.selected_tests("all"))
+                tag = f"--{size}" if size != "large" else ""
+                self.export_fixture([self.attachment | {
+                    "suggestedHumanReadableName": f"takupoke-warning--{checkpoint}{tag}.png",
+                }], test=test)
+                [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
+                self.assertEqual((capture["test"], capture["textSize"], capture["position"]), (test, size, position))
+
     def make_archive(self, **changes):
         self.export_fixture()
         capture = self.collect()[0]

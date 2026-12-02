@@ -76,28 +76,26 @@ struct TimetableDaySchedule {
                           international: Bool, matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> String? {
         var times: Set<String> = []
         for day in days {
-            let plan = sourceIndex.plan(on:day)
-            if plan.isNoClass && !plan.apiNoClass { continue }
+            let dayPlan = sourceIndex.plan(on: day)
+            if dayPlan.isNoClass && !dayPlan.apiNoClass { continue }
+            let changes = changePlan(on: day, classes: classes, international: international,
+                                     matchedByRule: matchedByRule, periods: period...period)
             for className in classes {
-                let slot = TimetableSchedule.slot(on: day, period: period, className: className,
-                                                  timetable: timetable, changes: changes,
-                                                  includesChanges: includesChanges, events: events,
-                                                  specials: specials,sourceIndex:sourceIndex)
-                    .filteringChanges(isInternationalStudent: international,
-                                      matchedByRule: matchedByRule)
-                let visible = slot.displayedLessons.contains { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                                                matchedByRule: matchedByRule) } ||
-                    slot.displayedSpecialLessons.contains { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                                               matchedByRule: matchedByRule) } ||
-                    slot.changes.contains { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                              matchedByRule: matchedByRule) }
-                guard visible else { continue }
-                let visibleSpecials = slot.changes.isEmpty ? slot.displayedSpecialLessons.filter {
+                guard let slot = changes.projectedSlot(for: className, period: period) else { continue }
+                let visibleSpecials = slot.specialLessons.filter {
                     TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
-                } : nil
-                guard let time = slotTime(slot, on: day, className: className, period: period,
-                                          visibleSpecialLessons: visibleSpecials) else { return nil }
-                times.insert(time)
+                }
+                if !slot.changes.isEmpty || slot.baseLessons.contains(where: {
+                    TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
+                }) {
+                    guard let time = slotTime(slot, on: day, className: className, period: period,
+                                              visibleSpecialLessons: []) else { return nil }
+                    times.insert(time)
+                }
+                if !visibleSpecials.isEmpty {
+                    guard let time = specialSlotTime(visibleSpecials, period: period) else { return nil }
+                    times.insert(time)
+                }
                 if times.count > 1 { return nil }
             }
         }
@@ -114,16 +112,7 @@ struct TimetableDaySchedule {
             }
         }
         let specialItems = visibleSpecialLessons ?? slot.specialLessons
-        if !specialItems.isEmpty {
-            let clocks = specialItems.map { item -> String? in
-                let sources = specials.filter { $0.kind == item.kind && $0.lessons.contains(item.lesson) }
-                let values = sources.map { $0.displayTime(for: item.lesson, in: period...period) }
-                let confirmed = values.compactMap { $0 }
-                return !values.isEmpty && values.count == confirmed.count && Set(confirmed).count == 1 ? confirmed.first : nil
-            }
-            let times = clocks.compactMap { $0 }
-            return times.count == clocks.count && Set(times).count == 1 ? times.first : nil
-        }
+        if !specialItems.isEmpty { return specialSlotTime(specialItems, period: period) }
         let sourceTimes = Set(specials.flatMap { analysis in
             analysis.lessons.filter { $0.date == day.iso8601 && $0.className == className &&
                 $0.period == period }.compactMap { analysis.displayTime(for: $0, in: period...period) }
@@ -138,6 +127,17 @@ struct TimetableDaySchedule {
         let times = Set(applicable.compactMap { $0.periodTime(on: day.iso8601, period: period) })
         return times.count == 1 && applicable.allSatisfy({ $0.periodTime(on: day.iso8601, period: period) != nil })
             ? times.first : nil
+    }
+
+    private func specialSlotTime(_ items: [TimetableSchedule.SpecialItem], period: Int) -> String? {
+        let clocks = items.map { item -> String? in
+            let sources = specials.filter { $0.kind == item.kind && $0.lessons.contains(item.lesson) }
+            let values = sources.map { $0.displayTime(for: item.lesson, in: period...period) }
+            let confirmed = values.compactMap { $0 }
+            return !values.isEmpty && values.count == confirmed.count && Set(confirmed).count == 1 ? confirmed.first : nil
+        }
+        let times = clocks.compactMap { $0 }
+        return times.count == clocks.count && Set(times).count == 1 ? times.first : nil
     }
 
     private func hasRequiredSpecialSources(on day: SchoolDate, className: String) -> Bool {
@@ -256,10 +256,11 @@ extension TimetableDaySchedule {
     }
 
     func changePlan(on day: SchoolDate, classes: [String], international: Bool,
-                    matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> TimetableSchedule.DayChangePlan {
+                    matchedByRule: ((String, String, Int?) -> Bool)? = nil,
+                    periods: ClosedRange<Int> = 1...8) -> TimetableSchedule.DayChangePlan {
         TimetableSchedule.dayChangePlan(on: day, classes: classes, timetable: timetable, changes: changes,
-            includesChanges: includesChanges, events: events, specials: specials,
-            isInternationalStudent: international, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
+            includesChanges: includesChanges, events: events, specials: specials, isInternationalStudent: international,
+            matchedByRule: matchedByRule, sourceIndex: sourceIndex, periods: periods)
     }
 
     func relatedChanges(for change: ScheduleChange, on day: SchoolDate, classes: [String]) -> [ScheduleChange] {
@@ -286,30 +287,29 @@ extension TimetableDaySchedule {
         return related
     }
 
-    /// Use the same slots, visible changes and special lessons as the timetable.
+    /// Use the same lesson and change decisions as the timetable.
     func examSubjects(on day: SchoolDate, classes: [String], international: Bool,
                       matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [String] {
+        let plan = changePlan(on: day, classes: classes, international: international, matchedByRule: matchedByRule)
         var subjects: [String] = []
         var seen = Set<String>()
         for name in classes {
             for period in 1...8 {
-                let slot = sourceIndex.slot(on: day, period: period, className: name, includesChanges: includesChanges)
-                    .filteringChanges(isInternationalStudent: international, matchedByRule: matchedByRule)
-                let exams = slot.specialLessons.filter {
-                    $0.kind == .exam && TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                      matchedByRule: matchedByRule)
-                }
-                guard !exams.isEmpty else { continue }
-                let visibleChanges = slot.changes.filter {
-                    TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
-                }
-                if let change = TimetableSchedule.effectiveChange(visibleChanges) {
-                    guard !change.isCancellation else { continue }
+                for application in plan.applications(for: name, period: period) {
+                    guard case .special(.exam, let original, _, _) = application.affectedLesson,
+                          let change = application.memberships[name], !change.isCancellation,
+                          international || !TimetableSchedule.isInternationalStudentSubject(original, className: name,
+                                                                                              matchedByRule: matchedByRule)
+                    else { continue }
                     let after = change.after_subject.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let changed = after.isEmpty ? exams.map(\.lesson.subject) : [after]
-                    for subject in changed where seen.insert(subject).inserted { subjects.append(subject) }
-                } else if slot.changes.isEmpty {
-                    for exam in exams where seen.insert(exam.lesson.subject).inserted { subjects.append(exam.lesson.subject) }
+                    let subject = after.isEmpty ? original : after
+                    if seen.insert(subject).inserted { subjects.append(subject) }
+                }
+                for exam in plan.projectedSlot(for: name, period: period)?.specialLessons ?? [] where
+                    exam.kind == .exam && TimetableSchedule.shouldDisplay(exam, isInternationalStudent: international,
+                                                                         matchedByRule: matchedByRule) {
+                    let subject = exam.lesson.subject
+                    if seen.insert(subject).inserted { subjects.append(subject) }
                 }
             }
         }

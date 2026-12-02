@@ -610,6 +610,7 @@ precondition(landed != rendered(using: WeekPageMotion()))
             generated[path.name] = app_test_project.instrument_timetable_date(original, path.name)
             self.assertEqual(generated[path.name].count("SimulatorSelectionFixture.day"), len(sites))
             self.assertEqual(generated[path.name].count("SimulatorChangeRowSkipFixture.targetUpgradeDay"), len(sites))
+            self.assertEqual(generated[path.name].count("SimulatorWeekLayoutFixture.multiSourceEvidence"), len(sites))
             with self.assertRaisesRegex(AssertionError, "Unexpected timetable date sites"):
                 app_test_project.instrument_timetable_date(original + "let unreviewed = SchoolDate.today()\n", path.name)
             for site in sites:
@@ -629,6 +630,7 @@ import Observation
 
 enum SimulatorWeekLayoutFixture {
     static let enabled = false
+    static let multiSourceEvidence = false
     static let monday = SchoolDate(iso8601: "2032-04-05")!
 }
 enum SimulatorChangeRowSkipFixture {
@@ -1670,7 +1672,7 @@ METHOD
                         source + "\nfunc testMergedCardsFromAllSources() {}"):
             with self.subTest(source=altered[-45:]), self.assertRaises(ValueError):
                 manifest.validate_source(altered)
-        fixture = '            "testMergedCardsFromAllSources": ["--fixture-input-trace"],\n'
+        fixture = '            "testMergedCardsFromAllSources": ["--fixture-input-trace", "--grid-probe", "--multi-source-week-evidence"],\n'
         self.assertEqual(source.count(fixture), 1)
         with self.assertRaisesRegex(ValueError, "Duplicate UI launch fixture keys: .*testMergedCardsFromAllSources"):
             manifest.validate_source(source.replace(fixture, fixture * 2))

@@ -142,9 +142,8 @@ enum TimetableSchedule {
             .hasPrefix("留")
     }
 
-    private static func isInternationalStudentSubject(_ value: String, className: String,
-                                                       schoolYear: Int? = nil,
-                                                       matchedByRule: ((String, String, Int?) -> Bool)?) -> Bool {
+    static func isInternationalStudentSubject(_ value: String, className: String, schoolYear: Int? = nil,
+                                              matchedByRule: ((String, String, Int?) -> Bool)?) -> Bool {
         isInternationalStudentSubject(value) ||
             (matchedByRule?(value, className, schoolYear) == true)
     }

@@ -458,7 +458,8 @@ struct SimulatorApplication: App {
             } else if !onlyDistributedData {
                 try library.savePDFAnalysis(analysis)
             }
-            let monday = day.displayWeekStart
+            let multiSourceEvidence = SimulatorWeekLayoutFixture.multiSourceEvidence
+            let monday = multiSourceEvidence ? SimulatorWeekLayoutFixture.monday : day.displayWeekStart
             let changeDay = monday.addingDays(3)!
             let changeStaged = library.newStagingURL()
             if !onlyDistributedData {
@@ -471,6 +472,15 @@ struct SimulatorApplication: App {
             var changeRecords = [change,
                     ScheduleChange(change_date: day.iso8601, class_name: "3_IT", period: "6", before_subject: "",
                         after_subject: "架空変更通知A", teacher: "", room: "", note: "変更", raw_text: "", canonical_text: "")]
+            if multiSourceEvidence {
+                changeRecords.append(ScheduleChange(change_date: monday.iso8601, class_name: "3_IT", period: "3",
+                    before_subject: "架空科目B", after_subject: "架空月曜変更", teacher: "架空教員B", room: "架空教室B",
+                    note: "変更", raw_text: "架空月曜変更", canonical_text: ""))
+                let saturday = monday.addingDays(5)!.iso8601
+                changeRecords.append(ScheduleChange(change_date: saturday, class_name: "3_IT", period: "1",
+                    before_subject: "", after_subject: "架空土曜補講", teacher: "架空教員B", room: "架空教室B", note: "補講",
+                    raw_text: "架空土曜補講", canonical_text: ""))
+            }
             if ProcessInfo.processInfo.arguments.contains("--warning-unresolved-change-time") {
                 changeRecords.append(ScheduleChange(change_date: day.iso8601, class_name: "3_IT", period: "",
                     before_subject: "", after_subject: "架空時限要確認科目", teacher: "", room: "", note: "補講",
@@ -533,9 +543,16 @@ struct SimulatorApplication: App {
             } else {
                 // The API requires at least one event. A teaching-day event
                 // keeps all normal lessons and exercises unequal header text.
-                eventRows = [.init(startDate: eventDay, endDate: eventDay, title: "架空行事A",
+                let fridayEvent = SchoolEventsPayload.Event(startDate: eventDay, endDate: eventDay, title: "架空行事A",
                     tag: (ProcessInfo.processInfo.arguments.contains("--normal-only") || ProcessInfo.processInfo.arguments.contains("--first-failed-special")) ?
-                        "行事（授業あり）" : "行事（授業なし）")]
+                        "行事（授業あり）" : "行事（授業なし）")
+                if multiSourceEvidence {
+                    let sunday = monday.addingDays(6)!.iso8601
+                    eventRows = [fridayEvent, .init(startDate: sunday, endDate: sunday,
+                        title: "架空日曜行事", tag: "行事（授業なし）")]
+                } else {
+                    eventRows = [fridayEvent]
+                }
             }
             let events = SchoolEventsPayload(version: "v1", schoolYear: period.schoolYear, sourcePdfSha256: digest,
                 sourcePdfETag: "\"fictional\"", events: eventRows)

@@ -137,7 +137,7 @@ TIMETABLE_DATE_SITES = {
 
 def instrument_timetable_date(text, filename):
     fixture = (
-        '(SimulatorWeekLayoutFixture.enabled ? SimulatorWeekLayoutFixture.monday : '
+        '((SimulatorWeekLayoutFixture.enabled || SimulatorWeekLayoutFixture.multiSourceEvidence) ? SimulatorWeekLayoutFixture.monday : '
         'SimulatorChangeRowSkipFixture.targetUpgradeEnabled ? SimulatorChangeRowSkipFixture.targetUpgradeDay : '
         'SimulatorAuxiliaryStoreFixture.fixedDayEnabled ? SimulatorAuxiliaryStoreFixture.day : '
         'SimulatorEventsYearFixture.enabled ? SimulatorEventsYearFixture.day : '

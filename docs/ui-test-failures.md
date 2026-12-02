@@ -7005,3 +7005,13 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `SimulatorWeekLayoutFixture|savePDFAnalysis|analysis.*UNIQUE|week-warning-layout` で初期データと保存経路を照合した。汎用の通常授業を保存した後、週fixtureが同じ解析結果をコピーして授業だけを変更していた。原本・種類・Parser版・条件・解析日時が同じまま再挿入を試みていた。授業データを初回保存前に選び、復旧で再起動するときは通常時間割を保存済みの版から読み続け、試験・返却の資料だけを追加する。
 - Linuxで追加した初回のソース回帰は、壊れた架空JSONを含む起動関数全体を括弧で抽出しようとして停止した。通常時間割の初期化と保存を含む区間に対象を絞り、実際の保存境界の検査を続ける。
 - 抽出範囲を修正した検査は旧fixtureで、週レイアウトの授業が初回の解析結果に渡されていないことを検出した。
+
+### #243 試験科目の投影統合時のコンパイル（2026-12-02）
+
+- `b765d6b5` に試験科目と共通時刻の参照先を統合したローカル候補で、Linux Swift 6.1.2の限定 `test-parsing.sh` は製品モジュールのコンパイル中に終了1（238.0秒）。テストは未到達。出力は切り詰められた。差分を確認すると、試験科目から呼び出した所属別留学生判定は同じファイル内だけに見える定義だった。
+- `isInternationalStudentSubject|examSubjects|commonPeriodTime|N104` で製品の判定と過去の時計の期待結果を照合。科目そのものの所属別判定を投影から共有し、次のビルドは所有する一時ファイルに全診断を記録する。
+
+### #243 複数資料の架空週の生成プローブ（2026-12-02）
+
+- `b765d6b5` の撮影追加候補、Linux Swift 6.1.2。UIマニフェスト53件中 `test_generated_week_selection_initialization_respects_actor_isolation` 1件が失敗。型検査用の架空型に、日時の生成式が追加で読む `SimulatorWeekLayoutFixture.multiSourceEvidence` がなかった。実アプリ生成とSwift構文検査には成功し、Appleの操作・撮影は未実施。
+- `generated_week_selection|SimulatorWeekLayoutFixture|N112|testMergedCardsFromAllSources` で、生成式と架空型、および以前の平日入力制約と実授業の詳細検査を照合した。型検査用の定義を揃え、曜日は通常PDFの平日制約を維持して週末の補講を変更資料、行事を学校行事資料から表示する。

@@ -9,7 +9,7 @@
 | 入口と主な実装 | 写真で確認する状態 | 撮影を組み込んだ既存・追加ケース |
 | --- | --- | --- |
 | ホームの今日の予定・更新情報、`HomeTodayView`・`MaterialLibraryState.scheduleWarning`・`CountdownHomeSection` | 通常／変更／試験／返却と行事の未反映・取得失敗・解析失敗・前回結果、通常だけの参考表示、読込中・読込失敗・再読込、保存済みクラスが候補外、元PDF更新待ち、複数警告、詳細への遷移 | `testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`、`testFileFailuresKeepResultsAndStayInTheirOwnDetails`、`testChangedAccountDataNoticeOpensSharedAcquisition`、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` |
-| 週時間割・日付見出し・変更一覧と詳細、`TimetableView`・`TimetableView+WeekSection`・`TimetableView+GridHeaders`・`TimetableView+Changes`・`TimetablePresentation+Details` | 読込失敗、学期不明、前回結果、曜日振替競合、試験・返却未反映、正常に確認済みの空欄、行事による通常授業抑制、保存済みクラス欠落、変更の対象時限未確定、詳細からの復帰 | `testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`、`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`、`testSharedTimetableRectanglesFollowVisibleOverlap` |
+| 週時間割・日付見出し・変更一覧と詳細、`TimetableView`・`TimetableView+WeekSection`・`TimetableView+GridHeaders`・`TimetableView+Changes`・`TimetablePresentation+Details` | 読込失敗、学期不明、前回結果、曜日振替競合、試験・返却未反映、正常に確認済みの空欄、行事による通常授業抑制、保存済みクラス欠落、変更の対象時限未確定、詳細からの復帰。復旧後の試験・返却の重複、土曜の補講と日曜の全日行事、通常・変更・試験・返却が並ぶ週の標準と拡大表示 | `testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`、`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`、`testSharedTimetableRectanglesFollowVisibleOverlap`、`testMergedCardsFromAllSources` |
 | 一覧・リンク操作、`LinksView`・`LinksPreferencesWarning`・`LinkRow`・`LinksDataDetailView` | 初回通信・認証失敗、保存済み一覧を表示中の更新失敗、保存読込・個人設定の失敗と再読込・復旧、外部アプリで開けない標準アラート、設定への遷移、成功時 | `testDistributedFailuresKeepSavedDataAndClearAfterRetry`、`testStatusScreenUsesPublicResourcesAndDataRoutes` |
 | カウントダウン管理・詳細・編集・行事選択、`CountdownView`・`CountdownModel` | 登録や自動表示の入力不正、日付・起点日・通知日数などの検証、行事を取得できない状態、登録元の変更、保存／移行／削除失敗、設定保持、通知対象なし、保存読込不能、通知の取消・初期化の確認と結果、再登録 | `testCountdownDeleteWriteFailureKeepsDetailAndCanRetry`、`testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList`、`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` |
 | 設定トップと配信データ詳細、`SettingsView`・`AccountDataSettingsView`・`LinksDataDetailView`・`TimetableTimesDetailView` | 未取得、複数の更新・確認エラー、認証中・中止、前回結果、読込・保存失敗、実際の更新確認後 | `testEmptyDataCanBeConfigured`、`testDistributedFailuresKeepSavedDataAndClearAfterRetry`、`testAuthenticationFailureIsVisibleInSettingsAndSetup` |
@@ -38,13 +38,13 @@
 ## 公開判定
 
 1. 公開候補の `main` コミットで全検査を実行する。実行・試行の組合せごとに撮影を揃える。保存画像の不足がある場合は候補を公開しない。
-2. Codexと利用者がそれぞれ全対象PNGを直接開き、折り返し、見切れ、重なり、余白、罫線、色、操作と状態、復旧後の整合を確認する。追加のスクロール位置・サイズ違いも同じ一覧内で確認する。要修正の場合は修正した新しいコミットで再検証する。
-3. `python3 -B tools/review_ui_warning_evidence.py --commit <SHA> --run <RUN> --attempt <ATTEMPT>` で画像とmanifestを一致確認し、レビュー対象集合のSHA-256を得る。完備した同一試行のartifactが必要。画像期限を過ぎた場合は再撮影して両者が再確認する。
-4. それぞれが実際に確認して合格と判断した時点で `Codex approved <SHA> <RUN>.<ATTEMPT> <SHA256>` と `User approved <SHA> <RUN>.<ATTEMPT> <SHA256>` を明示する。公開権限を持つ利用者が両者の文面を、公開ワークフローの手動実行入力へ渡す。入力は直接確認済みであることの申告である。アプリのテストやGitHubの実行成功から承認を生成しない。
-5. 公開ジョブは新しい実行でも既存必須検査と追加8ジョブの成功を確認し、両者が確認した同一コミットの画像と申告を照合する。確認結果は実行入力とmanifestのSHA-256を記録したログで追える。未登録の必須経路、欠落画像、異なるコミット・試行・画像集合、承認不足、失効した画像を受理しない。
+2. `python3 -B tools/review_ui_warning_evidence.py --commit <SHA> --run <RUN> --attempt <ATTEMPT>` で、完備した同一試行のartifact、画像、manifestを照合して画像集合のSHA-256を得る。画像の保存期限を過ぎた場合は再撮影し、両者が新しい集合を確認する。
+3. Codexは対象PNGをすべて直接開き、画像のチェックポイント・端末・OS・文字サイズを区別して画像ごとに所見と判定を記録する。折り返し、見切れ、重なり、余白、罫線、色、操作と状態、復旧後の整合を確認する。追加のスクロール位置とサイズ違いも毎回確認する。利用者には同じ画像集合と、コミットSHA・実行ID・試行番号・画像集合のSHA-256を提示する。利用者は同一の対象PNGを直接開き、合格と判断した時点でこのチャットで明示的に承認する。要修正の場合は修正したコミットで撮影から確認し直す。
+4. 公開操作を行う担当者が、Codexの画像別レビュー記録とこのチャットの利用者の承認を、同一のコミットSHA・実行ID・試行番号・画像集合のSHA-256に結び付ける。元の記録に基づき、公開ワークフローの実行入力に `Codex approved <SHA> <RUN>.<ATTEMPT> <SHA256>` と `User approved <SHA> <RUN>.<ATTEMPT> <SHA256>` を指定する。同じGitHubアカウントから運用できる。アプリのテストやGitHubの実行成功から承認を生成しない。
+5. 公開ジョブは新しい実行でも既存必須検査と追加8ジョブの成功を確認し、両者の元記録に対応する2つの承認入力を、承認された画像集合と照合する。両者の承認がそろったコミットだけを公開する。検査結果は実行入力とmanifestのSHA-256を記録したログで追える。未登録の必須経路、欠落画像、異なるコミット・試行・画像集合、承認不足、失効した画像を受理しない。
 
 ## 現時点の検証
 
-この変更の作業環境はLinux。Simulatorでの対象画像の撮影、Apple SDKでのUIのビルド・実操作、直接レビュー、配布、実機確認は未実施。撮影台帳の必須チェックポイント209件を製品画面のXCTestに接続した。#206の独立した任意訂正ケースは、解除後に残した確認、元のOCR値に戻ったプレビュー、差し替えた訂正の採用を撮り、採用記録を再起動前後に照合する。
+この変更の作業環境はLinux。最新候補のSimulator画像、Apple SDKでのUIのビルド・実操作、直接レビュー、配布、実機確認は未実施。撮影台帳の必須チェックポイント213件を製品画面のXCTestに接続した。#206の独立した任意訂正ケースは、解除後に残した確認、元のOCR値に戻ったプレビュー、差し替えた訂正の採用を撮り、採用記録を再起動前後に照合する。
 
 事前に失敗索引を `ApplicationChecks`、`simulator-failure`、`N187`、`N183-CI26`、`イベントキャッシュ`、`通知`、`iOS 26`・`iOS 27`、`#241` で確認した。N183-CI26のカウントダウン初期化ダイアログは操作期限と実確定を維持する。N187のネイティブ撮影とsimctlフォールバックを維持し、成功画面の登録、画像の保存、直接確認を追加する。#241のSimulator停止・画面非到達や選択タップ未配送は成功に数えない。

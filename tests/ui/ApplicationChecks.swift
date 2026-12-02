@@ -89,7 +89,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testTimetableDynamicTypeScalesAndRestoresStandardLayout": ["--grid-probe"],
             "testTimetableUsesSystemTextSize": ["--grid-probe", "--system-text-size", "--fixture-input-trace"],
-            "testMergedCardsFromAllSources": ["--fixture-input-trace"],
+            "testMergedCardsFromAllSources": ["--fixture-input-trace", "--grid-probe", "--multi-source-week-evidence"],
             "testTimetableCommonClocksAndEventOnlyWeekScale": ["--grid-probe", "--normal-only"],
             "testEmptyDataCanBeConfigured": ["--empty-fixture"],
             "testChangedAccountDataNoticeOpensSharedAcquisition": ["--updated-revisions"],

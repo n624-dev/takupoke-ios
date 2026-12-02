@@ -27,6 +27,7 @@ TEXT_SIZES = {
 TEXT_SIZE_OVERRIDES = {
     "home-file-change-previous-enlarged": "accessibility-large",
     "home-file-exam-previous-enlarged": "accessibility-large",
+    "week-multi-source-enlarged": "extra-extra-extra-large",
     "week-narrow-header-accessibility": "accessibility-extra-extra-extra-large",
 }
 MAX_BYTES = 8 * 1024 * 1024

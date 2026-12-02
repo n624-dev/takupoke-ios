@@ -1146,6 +1146,26 @@
         "position": "current"
       }
     ],
+    "testMergedCardsFromAllSources": [
+      {
+        "id": "week-multi-source-standard",
+        "screen": "Timetable week",
+        "state": "normal-change-exam-and-return-at-standard-size",
+        "position": "leading-three-days-first-periods"
+      },
+      {
+        "id": "week-multi-source-enlarged",
+        "screen": "Timetable week",
+        "state": "normal-change-exam-and-return-at-enlarged-size",
+        "position": "leading-three-days-first-periods"
+      },
+      {
+        "id": "week-weekend-makeup-and-event",
+        "screen": "Timetable week",
+        "state": "saturday-makeup-and-sunday-full-day-event",
+        "position": "far-right-weekend-columns"
+      }
+    ],
     "testTimetableCommonClocksAndEventOnlyWeekScale": [
       {
         "id": "week-event-normal-suppressed",
@@ -1198,6 +1218,12 @@
         "screen": "Timetable week",
         "state": "confirmed-special-empty",
         "position": "current"
+      },
+      {
+        "id": "week-overlapping-exam-and-return",
+        "screen": "Timetable week",
+        "state": "recovered-exam-and-return-side-by-side",
+        "position": "wednesday-first-period"
       },
       {
         "id": "week-aggregated-exam-days",
@@ -1601,11 +1627,15 @@
     "week-header-markers",
     "week-invalid-change-period-detail",
     "week-material-load-failed",
+    "week-multi-source-enlarged",
+    "week-multi-source-standard",
     "week-narrow-header-accessibility",
+    "week-overlapping-exam-and-return",
     "week-rectangles-balanced",
     "week-rectangles-collapsed",
     "week-rectangles-overlap",
     "week-selected-class-unavailable",
-    "week-shared-change-detail"
+    "week-shared-change-detail",
+    "week-weekend-makeup-and-event"
   ]
 }
