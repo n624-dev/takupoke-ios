@@ -446,6 +446,32 @@
         "position": "current"
       }
     ],
+    "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption": [
+      {
+        "id": "recovery-exam-preview-merged",
+        "screen": "Exam Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "first-day-merged-periods"
+      },
+      {
+        "id": "recovery-exam-preview-next-day",
+        "screen": "Exam Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "second-day-first-period"
+      },
+      {
+        "id": "recovery-return-preview-merged",
+        "screen": "Exam Return Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "first-day-merged-periods"
+      },
+      {
+        "id": "recovery-return-preview-next-day",
+        "screen": "Exam Return Timetable Recovery",
+        "state": "preview-awaits-adoption",
+        "position": "second-day-first-period"
+      }
+    ],
     "testTimetableTimesRevisionFailureKeepsSavedTimes": [
       {
         "id": "data-times-revision-failure",
@@ -2084,6 +2110,8 @@
     "mapping-package-invalid",
     "mapping-save-failed",
     "recovery-adoption-write-failed",
+    "recovery-exam-preview-merged",
+    "recovery-exam-preview-next-day",
     "recovery-manual-adopted",
     "recovery-manual-explicit-limit",
     "recovery-manual-replacement-adopted",
@@ -2102,6 +2130,8 @@
     "recovery-preview-adopted",
     "recovery-preview-awaits-adoption",
     "recovery-restart-succeeded",
+    "recovery-return-preview-merged",
+    "recovery-return-preview-next-day",
     "recovery-source-missing",
     "retention-marker-unreadable",
     "retention-period-changed-dialog",

@@ -110,7 +110,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testRecoveryClosingKeepsFormalAndModelManagementIsAccessible": ["--recovery-preview"],
             "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption": [
-                "--recovery-preview", "--recovery-exam",
+                "--recovery-preview", "--recovery-exam", "--fixture-input-trace",
             ],
             "testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster": ["--recovery-ocr-probe"],
             "testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork": [

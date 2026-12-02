@@ -299,34 +299,72 @@ extension ApplicationChecks {
         XCTAssertEqual(
             app.staticTexts["fixture-recovery-formal"].firstMatch.label, "確認後に正式採用済み", app.debugDescription)
     }
-    func testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption() {
-        for (index, item) in [
-            ("試験時間割", "試験時間割の復旧", "--recovery-exam", "08:05〜08:30"),
-            ("試験返却時間割", "試験返却時間割の復旧", "--recovery-return", "08:50〜09:35"),
-        ].enumerated() {
+    private func captureSpecialRecoveryRow(_ id: String, title: String, heading: String,
+                                           details: [String], clock: String) throws {
+        let rows = recoveryList.cells.containing(.staticText, identifier: heading)
+        let row = recoveryVisible(rows.firstMatch)
+        XCTAssertEqual(rows.count, 1, "Expected one recovery row for \(heading)")
+        let viewport = recoveryViewport
+        let nodes = try XCTUnwrap(snapshotNodes(in: row.snapshot()))
+        var previousBottom = viewport.minY
+        for label in [heading] + details + [clock] {
+            let matches = nodes.filter { $0.elementType == .staticText && $0.label == label }
+            XCTAssertEqual(matches.count, 1, "Expected one exact label in this recovery row: \(label)")
+            let frame = try XCTUnwrap(matches.first).frame
+            XCTAssertTrue(usable(frame) && ObservedScreenGeometry.contains(frame, in: viewport, scale: UIScreen.main.scale),
+                          "Recovery row label is clipped: \(label)")
+            XCTAssertGreaterThanOrEqual(frame.minY, previousBottom - 1 / UIScreen.main.scale)
+            previousBottom = frame.maxY
+        }
+        let bar = app.navigationBars[title]
+        XCTAssertTrue(contained(bar, in: app.frame) && bar.frame.maxY <= viewport.minY,
+                      "The document's localized recovery title must be visible with the row")
+        captureWarningEvidence(id, anchor: row.staticTexts[heading], viewport: viewport)
+    }
+    func testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption() throws {
+        let documents = [
+            (material: ui("試験時間割", "Exam Timetable"), title: ui("試験時間割の復旧", "Exam Timetable Recovery"),
+             fixture: "--recovery-exam", kind: "exam", nextDayClock: "08:05〜08:30"),
+            (material: ui("試験返却時間割", "Exam Return Timetable"),
+             title: ui("試験返却時間割の復旧", "Exam Return Timetable Recovery"),
+             fixture: "--recovery-return", kind: "return", nextDayClock: "08:50〜09:35"),
+        ]
+        for (index, document) in documents.enumerated() {
             if index > 0 {
                 app.terminate()
-                app.launchArguments = [
-                    "--reset-fixture", "--recovery-preview", item.2, "-AppleLanguages", "(ja)",
-                    "-AppleLocale", "ja_JP",
-                ]
+                app.launchArguments = ["--reset-fixture", "--recovery-preview", document.fixture, "--fixture-input-trace"]
+                    + NativeUILanguage.launchArguments
                 launchReady()
             }
-            openRecoveryPreview(material: item.0, recovery: item.1)
-            _ = recoveryVisible(app.staticTexts["08:00〜09:00"].firstMatch)
-            _ = recoveryVisible(app.staticTexts[item.3].firstMatch)
-            recoveryScreenshot(index == 0 ? "ios-recovery-exam-preview" : "ios-recovery-return-preview")
+            // The fictional PDFs start on the first two dates of the current
+            // school half so the app's normal retention policy can run.
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+            let parts = calendar.dateComponents([.year, .month], from: Date())
+            let year = try XCTUnwrap(parts.year)
+            let month = try XCTUnwrap(parts.month)
+            let schoolMonth = "\(month < 4 ? year - 1 : year)-\((4...9).contains(month) ? "04" : "10")"
+            openRecoveryPreview(material: document.material, recovery: document.title)
+            try captureSpecialRecoveryRow(
+                "recovery-\(document.kind)-preview-merged", title: document.title,
+                heading: ui("\(schoolMonth)-01 · 1・2限", "\(schoolMonth)-01 · Periods 1・2"),
+                details: ["架空科目A", ui("教員: 架空教員A / 教室: 架空教室A", "Teacher: 架空教員A / Room: 架空教室A")],
+                clock: "08:00〜09:00")
+            try captureSpecialRecoveryRow(
+                "recovery-\(document.kind)-preview-next-day", title: document.title,
+                heading: ui("\(schoolMonth)-02 · 1限", "\(schoolMonth)-02 · Periods 1"),
+                details: [ui("空欄", "Blank")], clock: document.nextDayClock)
             XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
-            let adoption = app.buttons["この資料全体の結果を使用"]
+            let adoption = recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")]
             _ = recoveryVisible(adoption)
             XCTAssertTrue(adoption.isHittable, app.debugDescription)
             adoption.tap()
-            XCTAssertTrue(app.staticTexts["復旧結果を採用しました。"].waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertTrue(
+                recoveryList.staticTexts[ui("復旧結果を採用しました。", "The recovery result was applied.")]
+                    .waitForExistence(timeout: 20), app.debugDescription)
             XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "確認後に正式採用済み")
             app.terminate()
-            app.launchArguments = [
-                "--recovery-probe", item.2, "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP",
-            ]
+            app.launchArguments = ["--recovery-probe", document.fixture] + NativeUILanguage.launchArguments
             launchReady()
             XCTAssertEqual(
                 app.staticTexts["fixture-recovery-formal"].firstMatch.label, "確認後に正式採用済み",

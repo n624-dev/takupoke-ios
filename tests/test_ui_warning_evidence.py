@@ -245,6 +245,57 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
                 self.assertEqual((capture["test"], capture["textSize"], capture["position"]), (test, size, position))
 
+    def test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions(self):
+        test = "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption"
+        positions = {"merged": "first-day-merged-periods", "next-day": "second-day-first-period"}
+        screens = {"exam": "Exam Timetable Recovery", "return": "Exam Return Timetable Recovery"}
+        expected = {f"recovery-{kind}-preview-{row}": (screen, position)
+                    for kind, screen in screens.items() for row, position in positions.items()}
+        registered = evidence.checkpoints()
+        required = evidence.read_json(evidence.CATALOG)["requiredCheckpoints"]
+        self.assertTrue(expected.keys() <= set(required))
+        self.assertIn(test, ui_test_manifest.selected_tests("B"))
+        self.assertIn(test, ui_test_manifest.probe_groups()["localization-errors-B"])
+        for identifier, (screen, position) in expected.items():
+            self.assertEqual(registered[identifier], (test, {
+                "id": identifier, "screen": screen, "state": "preview-awaits-adoption", "position": position,
+            }))
+
+        images = []
+        for language, merged_label, next_day_label in (
+            ("ja", "2026-10-01 · 1・2限", "2026-10-02 · 1限"),
+            ("en", "2026-10-01 · Periods 1・2", "2026-10-02 · Periods 1"),
+        ):
+            output = self.result / language
+            output.mkdir()
+            captures = []
+            for identifier in expected:
+                label = next_day_label if identifier.endswith("-next-day") else merged_label
+                self.export_fixture([self.attachment | {
+                    "suggestedHumanReadableName": f"takupoke-warning--{identifier}.png",
+                }], test=test, profile=language, label=label)
+                [capture] = evidence.export_checkpoints(self.export, output, {test}, registered, "large", language)
+                self.assertEqual(capture["label"], label)
+                captures.append(capture)
+            for major, version in ((26, "26.5"), (27, "27.0")):
+                phase = f"ios-{major}-remaining"
+                path = self.make_archive(capture=captures[0], iOS=version, tests=[test], phase=phase, profile=language,
+                                         screenshots=captures)
+                with zipfile.ZipFile(path, "a") as archive:
+                    for capture in captures[1:]:
+                        archive.write(output / capture["file"], f"{phase}/{capture['file']}")
+                _, observed = review.inspect_archive(path, commit=COMMIT, run_id=123, attempt=2, major=major,
+                                                     profile=language, expected_tests=(test,))
+                self.assertEqual(set(observed), {(key, major, "light", "large", "iPhone 16", language) for key in expected})
+                images.extend(observed)
+        with patch.object(review, "read_json", return_value={"requiredCheckpoints": list(expected)}), \
+                patch.object(review, "checkpoints", return_value={key: registered[key] for key in expected}):
+            review.check_coverage(images)
+            for capture in images:
+                identifier, major, _, _, _, language = capture
+                with self.subTest(capture=capture), self.assertRaisesRegex(ValueError, f"{identifier}/{language}/iOS {major}"):
+                    review.check_coverage(set(images) - {capture})
+
     def make_archive(self, *, capture=None, png=PNG, profile="ja", **changes):
         if capture is None:
             self.export_fixture()
