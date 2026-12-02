@@ -1107,11 +1107,13 @@ extension ApplicationChecks {
                                     evaluatedWith: summary)
         XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 10), .completed)
 
-        let exam = app.collectionViews.staticTexts["試験時間割の資料を解析できませんでした。正常な解析結果がありません。"]
-        let scope = app.collectionViews.staticTexts.matching(NSPredicate(format: "label MATCHES %@",
-            #"[0-9]+月[0-9]+日、[0-9]+月[0-9]+日（1-1）"#)).firstMatch
+        let list = app.collectionViews
+        let examMessage = "試験時間割の資料を解析できませんでした。正常な解析結果がありません。"
+        let examRoute = "試験時間割の資料を確認"
+        let exam = list.staticTexts[examMessage]
+        let route = list.buttons[examRoute]
         XCTAssertFalse(exam.exists)
-        XCTAssertFalse(scope.exists)
+        XCTAssertFalse(route.exists)
 
         let grid = app.scrollViews["timetable-week-grid"]
         let subject = "架空一限"
@@ -1122,6 +1124,16 @@ extension ApplicationChecks {
         let days = try XCTUnwrap(metrics["days"] as? [String])
         XCTAssertEqual(days.count, 5)
         let tuesday = days[1]
+        func monthDay(_ iso: String) throws -> String {
+            let parts = iso.split(separator: "-")
+            XCTAssertEqual(parts.count, 3)
+            return "\(try XCTUnwrap(Int(parts[1])))月\(try XCTUnwrap(Int(parts[2])))日"
+        }
+        let monday = try monthDay(days[0])
+        let wednesday = try monthDay(days[2])
+        let scopeText = "\(monday)、\(wednesday)（1-1）"
+        let scope = list.staticTexts[scopeText]
+        XCTAssertFalse(scope.exists)
         let cards = try XCTUnwrap(metrics["cards"] as? [[String: Any]])
         let matching = cards.filter { $0["subject"] as? String == subject }
         XCTAssertEqual(matching.count, 1)
@@ -1135,6 +1147,10 @@ extension ApplicationChecks {
         let nativeCard = try lessons.element.snapshot()
         let viewport = bodyViewport(navigation: "時間割")
         let gridViewport = viewport.intersection(grid.frame)
+        let calendar = list.buttons["timetable-week-calendar"]
+        XCTAssertTrue(contained(calendar, in: viewport))
+        XCTAssertTrue(calendar.label.hasPrefix(monday + "から"))
+        XCTAssertLessThanOrEqual(calendar.frame.maxY, summary.frame.minY)
         let header = grid.descendants(matching: .any)["timetable-day-" + tuesday].firstMatch
         XCTAssertTrue(contained(header, in: gridViewport))
         XCTAssertLessThanOrEqual(summary.frame.maxY, header.frame.minY)
@@ -1148,9 +1164,19 @@ extension ApplicationChecks {
         let expanded = expectation(for: NSPredicate(format: "value == %@", "展開済み"), evaluatedWith: summary)
         XCTAssertEqual(XCTWaiter.wait(for: [expanded], timeout: 10), .completed)
         XCTAssertTrue(exam.waitForExistence(timeout: 10))
-        let dates = visible(scope, navigation: "時間割", preserveNearbyRows: true)
+        XCTAssertTrue(scope.waitForExistence(timeout: 10), "The expanded exam notice must show \(scopeText)")
+        XCTAssertTrue(route.waitForExistence(timeout: 10), "The expanded exam notice must offer its material link")
+        let examDetails = list.staticTexts.matching(NSPredicate(format: "label IN %@", [examMessage, scopeText]))
+        _ = visible(route, navigation: "時間割", scrollLabels: examDetails, allowPartiallyVisibleScrollLabels: true)
         let expandedViewport = bodyViewport(navigation: "時間割")
-        XCTAssertTrue(contained(exam, in: expandedViewport), "The expanded capture must also show the warning text")
-        captureWarningEvidence("week-warning-preview-expanded", anchor: dates, viewport: expandedViewport)
+        XCTAssertEqual(summary.value as? String, "展開済み")
+        XCTAssertTrue(contained(summary, in: expandedViewport))
+        XCTAssertTrue(contained(exam, in: expandedViewport))
+        XCTAssertTrue(contained(scope, in: expandedViewport))
+        XCTAssertEqual(scope.label, scopeText)
+        XCTAssertLessThanOrEqual(exam.frame.maxY, scope.frame.minY)
+        XCTAssertLessThanOrEqual(scope.frame.maxY, route.frame.minY)
+        XCTAssertTrue(route.isEnabled && route.isHittable)
+        captureWarningEvidence("week-warning-preview-expanded", anchor: route, viewport: expandedViewport)
     }
 }

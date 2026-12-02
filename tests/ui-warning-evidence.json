@@ -11,7 +11,7 @@
         "id": "week-warning-preview-expanded",
         "screen": "Weekly timetable",
         "state": "warning-expanded-by-native-tap",
-        "position": "exam-warning-and-affected-dates"
+        "position": "exam-warning-affected-dates-class-and-material-link"
       }
     ]
   },

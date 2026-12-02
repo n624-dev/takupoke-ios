@@ -356,10 +356,22 @@ OBSERVE
         self.assertIn('XCTAssertEqual(lesson["start"] as? Int, 1)', initial)
         self.assertIn('XCTAssertEqual(lesson["end"] as? Int, 1)', initial)
         self.assertIn('XCTAssertTrue(contained(header, in: gridViewport))', initial)
+        self.assertIn('XCTAssertTrue(contained(calendar, in: viewport))', initial)
         self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', initial)
         self.assertNotIn("visible(", initial)
         self.assertNotIn("swipe", initial)
         self.assertEqual(preview.count("summary.tap()"), 1)
+        expanded = preview.split("summary.tap()", 1)[1].split(
+            'captureWarningEvidence("week-warning-preview-expanded"', 1)[0]
+        self.assertIn('let scope = list.staticTexts[scopeText]', initial)
+        self.assertIn('XCTAssertFalse(scope.exists)', initial)
+        self.assertIn('XCTAssertFalse(route.exists)', initial)
+        self.assertNotIn('label MATCHES', preview)
+        for element in ('summary', 'exam', 'scope'):
+            self.assertIn(f'XCTAssertTrue(contained({element}, in: expandedViewport))', expanded)
+        self.assertIn('XCTAssertEqual(scope.label, scopeText)', expanded)
+        self.assertIn('XCTAssertTrue(route.isEnabled && route.isHittable)', expanded)
+        self.assertIn('anchor: route, viewport: expandedViewport', preview)
         setup = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
         self.assertRegex(setup, r'"testCompactWeekWarningPreview":\s*\[\s*"--grid-probe"')
         fixture = (ROOT / "tests/ui/ApplicationFixture.swift").read_text()
