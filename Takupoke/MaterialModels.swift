@@ -6,9 +6,9 @@ enum MaterialKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .timetable: return "通常時間割"
-        case .events: return "学校行事"
-        case .changes: return "時間割変更"
+        case .timetable: return NSLocalizedString("通常時間割", comment: "Title of the regular timetable document.")
+        case .events: return NSLocalizedString("学校行事", comment: "Title of the school events data source.")
+        case .changes: return NSLocalizedString("時間割変更", comment: "Title of the timetable changes document.")
         }
     }
     var fileExtension: String { self == .changes ? "xlsx" : "pdf" }

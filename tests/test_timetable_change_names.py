@@ -42,7 +42,8 @@ SUBJECT
             path = Path(scratch)
             (path / "probe.swift").write_text(program)
             subprocess.run([compiler, "-swift-version", "5", "-parse-as-library", "-module-cache-path", str(path / "modules"),
-                            str(ROOT / "Takupoke/TimetableLessonNames.swift"), str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
+                            str(ROOT / "Takupoke/TimetableLessonNames.swift"),
+                            str(ROOT / "Takupoke/JapaneseDateDisplay.swift"), str(ROOT / "Takupoke/SchoolDate.swift"), str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 
     def test_list_uses_formal_names_for_explicit_and_inferred_subjects_with_source_fallback(self):
@@ -82,6 +83,7 @@ MODELS
             subprocess.run([compiler, "-swift-version", "5", "-parse-as-library",
                             "-module-cache-path", str(path / "modules"),
                             str(ROOT / "Takupoke/TimetableLessonNames.swift"),
+                            str(ROOT / "Takupoke/JapaneseDateDisplay.swift"), str(ROOT / "Takupoke/SchoolDate.swift"),
                             str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 

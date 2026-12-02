@@ -69,10 +69,11 @@ extension TimetableView {
                     let names = mappings.names(for: change).after
                     HStack(spacing: 1) {
                         Image(systemName: "arrow.triangle.2.circlepath").font(gridFont(8))
-                        Text(change.cardKindLabel)
+                        Text(TimetableDisplayText.changeKind(change))
                             .font(gridFont(11, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    if change.retainedFrom != nil { Text("前回結果").font(gridFont(9)).lineLimit(1) }
+                    if change.retainedFrom != nil { Text("前回結果").font(gridFont(9)).fixedSize(horizontal: false, vertical: true) }
                     if !isCancellation {
                         Text(changeCardSubject(change, names: names, width: width))
                             .font(gridFont(11, weight: .semibold))
@@ -117,12 +118,13 @@ extension TimetableView {
             kind = nil
         case .change(let change):
             names = mappings.names(for: change).after
-            kind = change.retainedFrom == nil ? change.cardKindLabel : "前回結果の" + change.cardKindLabel
+            let changeKind = TimetableDisplayText.changeKind(change)
+            kind = change.retainedFrom == nil ? changeKind : String(localized: "前回結果の\(changeKind)", comment: "VoiceOver for a retained timetable change. Argument is the change kind.")
         }
-        let periods = block.startPeriod == block.endPeriod ? "\(block.startPeriod)限" :
-            "\(block.startPeriod)限から\(block.endPeriod)限"
-        return "\(day.month)月\(day.day)日、\(TimetableDisplayText.classNames(classNames))、\(periods)、" +
-            TimetableDisplayText.lessonAccessibilityLabel(names: names, time: time, kind: kind)
+        let periods = block.startPeriod == block.endPeriod ? TimetableDisplayText.periodLabel(block.startPeriod) :
+            String(localized: "\(block.startPeriod)限から\(block.endPeriod)限", comment: "VoiceOver for an inclusive period range.")
+        let lesson = TimetableDisplayText.lessonAccessibilityLabel(names: names, time: time, kind: kind)
+        return String(localized: "\(JapaneseDateDisplay.monthDay(day))、\(TimetableDisplayText.classNames(classNames))、\(periods)、\(lesson)", comment: "VoiceOver for a grid card. Arguments are date, classes, periods, and lesson details.")
     }
 
     // These transformations belong to grid labels, not persisted names or matching rules.
@@ -153,7 +155,7 @@ extension TimetableView {
 
     func changeCardSubject(_ change: ScheduleChange, names: TimetableLessonNames, width: CGFloat) -> String {
         let source = TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(names.cellSubject))
-        guard !source.isEmpty else { return cardText("変更を確認", fontSize: 11, weight: .semibold, lines: 2, width: width) }
+        guard !source.isEmpty else { return cardText(String(localized: "変更を確認", comment: "Fallback description for a change with no subject name."), fontSize: 11, weight: .semibold, lines: 2, width: width) }
         let short: String?
         if let rules = mappings.current?.rules, let lessons = timetable?.lessons {
             short = rules.shortSubject(for: change, in: lessons).map { TimetableDisplayText.cellSubject(TimetableDisplayText.kana($0)) }

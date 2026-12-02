@@ -228,9 +228,7 @@ struct WeekDeferredPulls {
 
 extension SchoolDate {
     func weekRangeLabel(ending end: SchoolDate, compact: Bool) -> String {
-        let omitMonth = compact && year == end.year && month == end.month
-        let last = omitMonth ? "\(end.day)" : "\(end.month)/\(end.day)"
-        return "\(month)/\(day)〜\(last)"
+        JapaneseDateDisplay.weekRange(self, ending: end, compact: compact)
     }
 }
 

@@ -1,7 +1,7 @@
 # 日本時間・学校年度・日付表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`f92c0df0b0fe51e65236b9a7b104f7ae063eb43e8f4d54f1d7dfea344bb1b8b5`
+`23820ff49d05ff90ce7859e4e6ce49adb91d6571ba254ae9786d63174926ec6e`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -18,6 +18,9 @@ bash tools/test-parsing.sh
 
 - `testTimestampUsesJapaneseDateAcrossMidnightWithForeignDeviceZone`
 - `testTimestampUsesNextSchoolYearDateWithForeignDeviceZone`
+- `testSchoolDatesUseAppLanguageAndRegionWithJapaneseFallback`
+- `testWeekRangeUsesBothMonthsAcrossSchoolYearBoundary`
+- `testClocksUseTwentyFourHoursInJapaneseAndEnglish`
 
 ## [tests/SchoolDateTests.swift](../../tests/SchoolDateTests.swift)
 

@@ -138,8 +138,8 @@ private struct CountdownRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(card.title).font(.headline)
             if let dates = card.dates {
-                Text(dates.phase(on: day).label).font(.subheadline.weight(.semibold))
-                Text(dates.ranges.map(\.label).joined(separator: "、"))
+                Text(CountdownDisplayText.phase(dates.phase(on: day))).font(.subheadline.weight(.semibold))
+                Text(CountdownDisplayText.ranges(dates.ranges))
                     .font(.caption).foregroundStyle(.secondary)
                 if case .value(let progress) = card.progress(on: day) {
                     let label = card.preferences.displayedProgressLabel
@@ -202,11 +202,11 @@ private struct CountdownDetail: View {
                 Section("予定") {
                     CountdownRow(card: card, day: model.day)
                     if let dates = card.dates {
-                        LabeledContent("開始日", value: dates.start.iso8601)
-                        LabeledContent("終了日", value: dates.end.iso8601)
+                        LabeledContent("開始日", value: JapaneseDateDisplay.full(dates.start))
+                        LabeledContent("終了日", value: JapaneseDateDisplay.full(dates.end))
                         if dates.ranges.count > 1 {
                             ForEach(dates.ranges.indices, id: \.self) { index in
-                                LabeledContent("実施区間 \(index + 1)", value: dates.ranges[index].label)
+                                LabeledContent(String(localized: "実施区間 \(index + 1)", comment: "Indexed date range of a countdown event which takes place on several separate days."), value: CountdownDisplayText.range(dates.ranges[index]))
                             }
                         }
                         if card.progress(on: model.day) == .invalid {
@@ -219,7 +219,7 @@ private struct CountdownDetail: View {
                 }
                 Section("出典") {
                     if let reference = card.reference {
-                        LabeledContent("学校行事", value: String(localized: "\(reference.year)年度"))
+                        LabeledContent("学校行事", value: CountdownDisplayText.schoolYear(reference.year))
                         if let original = card.dates?.title { LabeledContent("学校公表の名称", value: original) }
                         if card.dates?.title != card.title { LabeledContent("自分用の名称", value: card.title) }
                         if let saved = events.saved[reference.year] {
@@ -241,13 +241,13 @@ private struct CountdownDetail: View {
                 }
                 Section("表示・通知") {
                     LabeledContent("ホーム表示", value: card.preferences.showsOnHome ? String(localized: "オン") : String(localized: "オフ"))
-                    LabeledContent("表示開始", value: card.preferences.lookahead.label)
+                    LabeledContent("表示開始", value: CountdownDisplayText.lookahead(card.preferences.lookahead))
                     LabeledContent("通知設定", value: card.preferences.notifications ? String(localized: "オン") : String(localized: "オフ"))
                     if let notice = model.notificationStatuses[card.noticeTarget] {
                         Text(notice).foregroundStyle(.secondary)
                     }
                     if card.preferences.notifications {
-                        ForEach(card.preferences.reminders, id: \.self) { Text($0.label + "（日本時間）") }
+                        ForEach(card.preferences.reminders, id: \.self) { Text(CountdownDisplayText.reminder($0)) }
                         Button("端末の通知設定を開く") {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                         }
@@ -286,7 +286,7 @@ private struct CountdownDetail: View {
                             ForEach(otherExams) { event in
                                 VStack(alignment: .leading) {
                                     Text(event.dates.title)
-                                    Text(event.dates.ranges.map(\.label).joined(separator: "、"))
+                                    Text(CountdownDisplayText.ranges(event.dates.ranges))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
@@ -320,7 +320,7 @@ private struct CountdownEventPicker: View {
         List {
             Section {
                 Picker("学校年度", selection: $selectedYear) {
-                    ForEach(years, id: \.self) { Text("\($0)年度").tag($0) }
+                    ForEach(years, id: \.self) { Text(CountdownDisplayText.schoolYear($0)).tag($0) }
                 }
                 TextField("別の学校年度を入力", text: $yearText).keyboardType(.numberPad)
                     .onChange(of: yearText) { value in
@@ -365,7 +365,7 @@ private struct CountdownEventPicker: View {
     private func eventRow(_ event: CountdownModel.PublicEvent, status: String?) -> some View {
         VStack(alignment: .leading) {
             Text(event.dates.title)
-            Text(event.dates.ranges.map(\.label).joined(separator: "、"))
+            Text(CountdownDisplayText.ranges(event.dates.ranges))
                 .font(.caption).foregroundStyle(.secondary)
             if let status { Text(status).font(.caption).foregroundStyle(.secondary) }
         }
@@ -435,7 +435,7 @@ private struct CountdownEditor: View {
             Section("予定") {
                 if let sourceDates {
                     LabeledContent("学校公表の名称", value: sourceDates.title)
-                    Text(sourceDates.ranges.map(\.label).joined(separator: "、"))
+                    Text(CountdownDisplayText.ranges(sourceDates.ranges))
                     TextField("自分用の名称（任意）", text: $title).accessibilityIdentifier("countdown-name")
                 } else {
                     TextField("予定の名前", text: $title).accessibilityIdentifier("countdown-name")
@@ -560,7 +560,7 @@ private struct CountdownAutomaticEditor: View {
                 .font(.footnote).foregroundStyle(.secondary)
         }
         if let legacy = model.library.automatic.unlinkedProgressStart, originEdit == nil {
-            LabeledContent("以前の起点日（未紐付け）", value: legacy.iso8601)
+            LabeledContent("以前の起点日（未紐付け）", value: JapaneseDateDisplay.full(legacy))
             if let context, !(context.key.isPrivate && preview.classProgressUnavailable) {
                 Button("以前の起点日をこの試験に適用") {
                     originEdit = .change(context.key, date: legacy, useUnlinked: true)
@@ -630,13 +630,13 @@ private struct CountdownOriginSummary: View {
     var body: some View {
         switch origin {
         case .announcement(let date, _):
-            LabeledContent("進捗の起点日", value: String(localized: "\(date.iso8601)・自動"))
+            LabeledContent("進捗の起点日", value: String(localized: "\(JapaneseDateDisplay.full(date))・自動", comment: "Automatically selected countdown progress start date."))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("countdown-origin")
             LabeledContent("起点日の出典", value: String(localized: "試験発表"))
             Text("試験開始前1か月以内の「試験発表」を使用しています。").font(.footnote).foregroundStyle(.secondary)
         case .custom(let date):
-            LabeledContent("進捗の起点日", value: String(localized: "\(date.iso8601)・カスタム"))
+            LabeledContent("進捗の起点日", value: String(localized: "\(JapaneseDateDisplay.full(date))・カスタム", comment: "Manually selected countdown progress start date."))
             Text("この試験に適用").font(.footnote).foregroundStyle(.secondary)
         case .pending:
             LabeledContent("進捗の起点日", value: String(localized: "未確定"))
@@ -667,7 +667,7 @@ private struct CountdownPreferencesFields<OriginFields: View>: View {
         Section("ホーム・進捗") {
             Toggle("ホームに表示", isOn: $value.showsOnHome)
             Picker("表示開始", selection: $value.lookahead) {
-                ForEach(CountdownLookahead.allCases) { Text($0.label).tag($0) }
+                ForEach(CountdownLookahead.allCases) { Text(CountdownDisplayText.lookahead($0)).tag($0) }
             }
             Toggle("進捗を表示", isOn: Binding(get: { value.showsProgress }, set: { enabled in
                 value.progressEnabled = enabled
@@ -787,5 +787,49 @@ private struct CountdownReminderDayField: View {
             .monospacedDigit()
             .frame(maxWidth: .infinity, alignment: textSize.isAccessibilitySize ? .leading : .trailing)
         }
+    }
+}
+
+private enum CountdownDisplayText {
+    static func phase(_ phase: CountdownPhase) -> String {
+        switch phase {
+        case .upcoming(let days): return String(localized: "まで あと\(days)日", comment: "Number of days before a countdown event begins.")
+        case .today: return String(localized: "今日", comment: "A countdown event occurs today.")
+        case .firstDay: return String(localized: "今日から", comment: "The first day of a multi-day countdown event.")
+        case .inProgress: return String(localized: "期間中", comment: "A multi-day countdown event is in progress.")
+        case .lastDay: return String(localized: "最終日", comment: "The final day of a multi-day countdown event.")
+        case .finished: return String(localized: "終了", comment: "A countdown event has ended.")
+        }
+    }
+
+    static func range(_ range: CountdownRange) -> String {
+        let start = JapaneseDateDisplay.full(range.start)
+        guard range.start != range.end else { return start }
+        let end = JapaneseDateDisplay.full(range.end)
+        return String(localized: "\(start)〜\(end)", comment: "Inclusive range of dates for a countdown event.")
+    }
+
+    static func ranges(_ ranges: [CountdownRange]) -> String {
+        ranges.map(range).joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")
+    }
+
+    static func schoolYear(_ year: Int) -> String {
+        let formatted = year.formatted(.number.grouping(.never).locale(JapaneseDateDisplay.locale))
+        return String(localized: "\(formatted)年度", comment: "Academic year that begins in April in Japan.")
+    }
+
+    static func lookahead(_ lookahead: CountdownLookahead) -> String {
+        lookahead == .always ? String(localized: "常時", comment: "Always display an active countdown on Home.")
+            : daysBefore(lookahead.rawValue)
+    }
+
+    static func reminder(_ reminder: CountdownReminder) -> String {
+        let timing = reminder.daysBefore == 0 ? String(localized: "当日", comment: "A countdown reminder scheduled for the date of the event.") : daysBefore(reminder.daysBefore)
+        let time = JapaneseDateDisplay.clock(hour: reminder.hour, minute: reminder.minute)
+        return String(localized: "\(timing) \(time)（日本時間）", comment: "Countdown reminder summary. Arguments are days before the event and 24-hour local clock time.")
+    }
+
+    private static func daysBefore(_ count: Int) -> String {
+        String(localized: "\(count)日前", comment: "Number of days before a countdown event to begin showing it or send a reminder.")
     }
 }

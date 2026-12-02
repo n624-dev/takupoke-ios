@@ -4,7 +4,10 @@ enum SpecialScheduleKind: String, Codable, CaseIterable, Identifiable {
     case exam, examReturn
 
     var id: String { rawValue }
-    var title: String { self == .exam ? "試験時間割" : "試験返却時間割" }
+    var title: String {
+        self == .exam ? NSLocalizedString("試験時間割", comment: "Title of the exam timetable document.")
+            : NSLocalizedString("試験返却時間割", comment: "Title of the exam return timetable document.")
+    }
 }
 
 struct SpecialScheduleLesson: Codable, Equatable {

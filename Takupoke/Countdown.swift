@@ -5,7 +5,6 @@ struct CountdownRange: Codable, Equatable {
     let end: SchoolDate
 
     var valid: Bool { start.isValidCalendarDay && end.isValidCalendarDay && start <= end }
-    var label: String { start == end ? start.iso8601 : "\(start.iso8601)〜\(end.iso8601)" }
 }
 
 struct CountdownDates: Codable, Equatable {
@@ -58,17 +57,6 @@ struct CountdownDates: Codable, Equatable {
 enum CountdownPhase: Equatable {
     case upcoming(Int), today, firstDay, inProgress, lastDay, finished
 
-    var label: String {
-        switch self {
-        case .upcoming(let days): return "まで あと\(days)日"
-        case .today: return "今日"
-        case .firstDay: return "今日から"
-        case .inProgress: return "期間中"
-        case .lastDay: return "最終日"
-        case .finished: return "終了"
-        }
-    }
-
     var active: Bool {
         switch self {
         case .upcoming, .finished: return false
@@ -82,7 +70,6 @@ enum CountdownProgress: Equatable { case hidden, invalid, value(Double) }
 enum CountdownLookahead: Int, Codable, CaseIterable, Identifiable {
     case always = 0, month = 30, fortnight = 14, week = 7
     var id: Int { rawValue }
-    var label: String { self == .always ? "常時" : "\(rawValue)日前" }
 
     func includes(_ phase: CountdownPhase) -> Bool {
         switch phase {
@@ -103,7 +90,6 @@ struct CountdownReminder: Codable, Equatable, Hashable {
 
     var valid: Bool { (0...Self.maximumDaysBefore).contains(daysBefore) && (0..<24).contains(hour) && (0..<60).contains(minute) }
     var key: String { "\(daysBefore)-\(hour)-\(minute)" }
-    var label: String { "\(daysBefore == 0 ? "当日" : "\(daysBefore)日前") \(String(format: "%02d:%02d", hour, minute))" }
 
     func fireDate(start: SchoolDate) -> Date? {
         guard valid, let day = start.addingDays(-daysBefore) else { return nil }
@@ -152,7 +138,7 @@ struct CountdownReminderDayEdits {
 }
 
 struct CountdownPreferences: Codable, Equatable {
-    static let defaultProgressLabel = "設定期間の経過率"
+    static var defaultProgressLabel: String { NSLocalizedString("設定期間の経過率", comment: "Default label for the fraction of the selected countdown period that has elapsed.") }
 
     var showsOnHome = true
     var lookahead: CountdownLookahead = .always

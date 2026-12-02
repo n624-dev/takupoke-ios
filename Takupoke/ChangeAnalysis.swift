@@ -155,6 +155,33 @@ struct ScheduleChange: Codable, Equatable {
     }
 }
 
+extension TimetableDisplayText {
+    static func changeKind(_ change: ScheduleChange) -> String {
+        if change.isCancellation { return NSLocalizedString("休講", comment: "Badge and detail heading for a canceled lesson.") }
+        if change.isMakeup { return NSLocalizedString("補講", comment: "Badge and detail heading for a make-up lesson.") }
+        return NSLocalizedString("変更", comment: "Badge and detail heading for a changed lesson.")
+    }
+
+    static func changeDate(_ change: ScheduleChange) -> String {
+        let day = SchoolDate(iso8601: change.change_date) ??
+            (try? ChangeNormalizer.date(change.change_date, defaultYear: nil)).flatMap(SchoolDate.init(iso8601:))
+        guard let day else {
+            return NSLocalizedString("月日を確認", comment: "Prompt to check the date when a saved timetable change has no recognized day.")
+        }
+        return JapaneseDateDisplay.dated(day)
+    }
+
+    static func changePeriod(_ change: ScheduleChange) -> String {
+        if change.period.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && change.retainedPeriods?.isEmpty != false {
+            return NSLocalizedString("記載なし", comment: "A field was left blank in the original timetable document.")
+        }
+        if let periods = change.detailPeriods, JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) {
+            return periodListLabel(periods)
+        }
+        return change.displayPeriod
+    }
+}
+
 struct ChangeWeekdayConsent: Codable, Equatable {
     var digest: String
     var defaultYear: Int?
@@ -172,10 +199,12 @@ struct ChangeUnresolvedTargets: Codable, Equatable, Identifiable {
         let reason: Reason
 
         var label: String {
-            let gradeList = grades.joined(separator: "、")
+            let locale = JapaneseDateDisplay.locale
+            let gradeList = grades.joined(separator: JapaneseDateDisplay.isEnglish(locale) ? ", " : "、")
+            let year = schoolYear.formatted(.number.grouping(.never).locale(locale))
             switch reason {
-            case .undefinedSchoolYear: return "\(schoolYear)年度の対象定義なし（学 年 \(gradeList)）"
-            case .undefinedGrade: return "\(schoolYear)年度の学 年 \(gradeList) の対象定義なし"
+            case .undefinedSchoolYear: return String(format: NSLocalizedString("%@年度の対象定義なし（学 年 %@）", comment: "Timetable change review scope when there is no target class definition for the school year."), year, gradeList)
+            case .undefinedGrade: return String(format: NSLocalizedString("%@年度の学 年 %@ の対象定義なし", comment: "Timetable change review scope when target classes are undefined for certain year groups."), year, gradeList)
             }
         }
 
@@ -194,7 +223,9 @@ struct ChangeUnresolvedTargets: Codable, Equatable, Identifiable {
     let original: String
     let readableOriginal: String
     var id: Int { sourceRow }
-    var summary: String { "\(sourceRow)行目の「全」・" + scope.label }
+    var summary: String {
+        String(format: NSLocalizedString("%lld行目の「全」・%@", comment: "Preview summary for a timetable change with an unresolved meaning of “all”."), sourceRow, scope.label)
+    }
 
 }
 

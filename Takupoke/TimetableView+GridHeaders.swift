@@ -18,7 +18,7 @@ extension TimetableView {
         return VStack(spacing: 0) {
             Text("時限").font(periodHeadingFont)
             ForEach(1...8, id: \.self) { period in
-                Text("\(period)").font(.system(size: 15 * (standard ? 1 : gridScale), weight: .semibold))
+                Text(period, format: .number.locale(JapaneseDateDisplay.locale)).font(.system(size: 15 * (standard ? 1 : gridScale), weight: .semibold))
             }
             ForEach(times, id: \.self) { time in
                 Text(time).font(.system(size: 9 * (standard ? 1 : gridScale)))
@@ -53,13 +53,15 @@ extension TimetableView {
         let plan = daySchedule.sourceIndex.plan(on:day)
         return VStack(alignment: .center, spacing: 2) {
             VStack(spacing: 0) {
-                Text("\(day.month)/\(day.day)").font(.subheadline.bold().monospacedDigit())
-                Text("(\(weekdayNames[day.schoolWeekday - 1]))").font(.caption)
+                Text(JapaneseDateDisplay.numeric(day)).font(.subheadline.bold().monospacedDigit())
+                Text(JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
+                     ? JapaneseDateDisplay.weekday(day) : "(\(JapaneseDateDisplay.weekday(day)))").font(.caption)
                 if day == today { Text("今日").font(.caption2.bold()) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(day.month)月\(day.day)日、\(weekdayNames[day.schoolWeekday - 1])曜日" +
-                                (day == today ? "、今日" : ""))
+            .accessibilityLabel(day == today
+                ? String(localized: "\(JapaneseDateDisplay.monthDay(day))、\(JapaneseDateDisplay.fullWeekday(day))、今日", comment: "VoiceOver for the timetable column of today. Arguments are the date and full weekday.")
+                : String(localized: "\(JapaneseDateDisplay.monthDay(day))、\(JapaneseDateDisplay.fullWeekday(day))", comment: "VoiceOver for a timetable column. Arguments are the date and full weekday."))
             if hasIssue {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.caption2)

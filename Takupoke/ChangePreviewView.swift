@@ -13,7 +13,8 @@ struct ChangePendingWarning: View {
 
     static func message(for targets: [ChangeUnresolvedTargets]) -> String {
         let scopes = Set(targets.map(\.scope.label)).sorted()
-        return "時間割変更の対象を確認中です。\(scopes.joined(separator: "、"))。"
+        let separator = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? " · " : "、"
+        return String(localized: "時間割変更の対象を確認中です。\(scopes.joined(separator: separator))。", comment: "Warning shown while the classes affected by timetable changes need review.")
     }
 }
 
@@ -34,14 +35,14 @@ struct ChangeRecordFields: View {
     let names: ChangePresentation
 
     var body: some View {
-        LabeledContent("日付", value: record.displayDate)
+        LabeledContent("日付", value: TimetableDisplayText.changeDate(record))
         LabeledContent("クラス", value: TimetableDisplayText.className(record.displayClassName))
         if let targets = record.allTargets {
             ChangeAllTargetFields(targets: targets)
         } else if let targets = record.explicitTargets {
             LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
         }
-        field(String(localized: "時限"), record.period.isEmpty ? "" : record.displayPeriod)
+        field(String(localized: "時限"), record.period.isEmpty ? "" : TimetableDisplayText.changePeriod(record))
         field(String(localized: "変更前"), names.before.detailSubject)
         field(String(localized: "変更前の教員"), names.before.detailTeacher)
         field(String(localized: "変更前の教室"), names.before.detailRoom)

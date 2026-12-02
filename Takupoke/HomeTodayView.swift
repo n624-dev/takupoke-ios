@@ -110,7 +110,7 @@ struct HomeTodayView: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(day.month)月\(day.day)日（\(["月", "火", "水", "木", "金", "土", "日"][day.schoolWeekday - 1])）")
+                Text(String(localized: "\(JapaneseDateDisplay.monthDay(day))（\(JapaneseDateDisplay.weekday(day))）", comment: "Date and short weekday at the top of Home. Arguments are the date and weekday."))
                     .font(.headline)
                 let titles = TimetableSchedule.events(on: day, analysis: schedule.events).map(\.title)
                 if !titles.isEmpty {
@@ -220,7 +220,9 @@ struct HomeTodayView: View {
         ForEach(missing, id: \.self) { InlineWarning(verbatim: $0) }
         ChangePendingWarning(targets: pending, accessibilityID: "home-change-pending-targets")
         ForEach(Array(sharedChanges.enumerated()), id: \.offset) { _, change in
-            Button(change.displayPeriod + (change.retainedFrom == nil ? "の共通の変更" : "の共通の変更（前回結果）")) {
+            Button(change.retainedFrom == nil
+                ? String(localized: "\(TimetableDisplayText.changePeriod(change))の共通の変更", comment: "Opens a timetable change shared by multiple classes. Argument is the affected period label.")
+                : String(localized: "\(TimetableDisplayText.changePeriod(change))の共通の変更（前回結果）", comment: "Opens a retained timetable change shared by multiple classes. Argument is the affected period label.")) {
                 selectedChange = presentation.changeSelection(for: change, classes: classes)
             }
             .font(.caption)

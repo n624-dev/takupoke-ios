@@ -6,11 +6,10 @@ extension TimetablePresentation {
         let names = mappings.names(for: lesson)
         return List {
             Section("通常の授業") {
-                LabeledContent("日付", value: selection.date.iso8601)
+                LabeledContent("日付", value: JapaneseDateDisplay.full(selection.date))
                 LabeledContent("クラス", value: TimetableDisplayText.classNames(
                     selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
-                LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
-                               ? String(localized: "\(selection.startPeriod)限") : String(localized: "\(selection.startPeriod)〜\(selection.endPeriod)限"))
+                LabeledContent("時限", value: TimetableDisplayText.periodLabel(selection.startPeriod, selection.endPeriod))
                 LabeledContent("時刻", value: schedule.normalTime(from: selection.startPeriod, to: selection.endPeriod, on: selection.date))
                 LabeledContent("科目", value: TimetableDisplayText.continuous(names.detailSubject))
                 LabeledContent("教員", value: names.detailTeacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(names.detailTeacher))
@@ -31,11 +30,10 @@ extension TimetablePresentation {
         let lesson = item.lesson
         return List {
             Section(item.kind.title) {
-                LabeledContent("日付", value: lesson.date)
+                LabeledContent("日付", value: SchoolDate(iso8601: lesson.date).map { JapaneseDateDisplay.full($0) } ?? lesson.date)
                 LabeledContent("クラス", value: TimetableDisplayText.classNames(
                     selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
-                LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
-                               ? String(localized: "\(selection.startPeriod)限") : String(localized: "\(selection.startPeriod)〜\(selection.endPeriod)限"))
+                LabeledContent("時限", value: TimetableDisplayText.periodLabel(selection.startPeriod, selection.endPeriod))
                 if let time = selection.timeRange { LabeledContent("時刻", value: time) }
                 LabeledContent("科目", value: TimetableDisplayText.continuous(lesson.subject))
                 LabeledContent("教員", value: lesson.teacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(lesson.teacher))
@@ -58,14 +56,14 @@ extension TimetablePresentation {
                 if change.retainedFrom != nil {
                     InlineWarning("現在の変更表で対象を確認中です。この変更は前回の確定済み結果です。")
                 }
-                LabeledContent("日付", value: change.displayDate)
+                LabeledContent("日付", value: TimetableDisplayText.changeDate(change))
                 LabeledContent("クラス", value: TimetableDisplayText.className(change.displayClassName))
                 if let targets = change.allTargets {
                     ChangeAllTargetFields(targets: targets)
                 } else if let targets = change.explicitTargets {
                     LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
                 }
-                LabeledContent("時限", value: change.displayPeriod)
+                LabeledContent("時限", value: TimetableDisplayText.changePeriod(change))
                 if change.detailPeriods == nil {
                     InlineWarning("対象時限を特定できないため、時間割とホームには反映していません。")
                 }

@@ -416,7 +416,7 @@ extension TimetableDaySchedule {
 
     /// Missing input must not be presented as a confirmed day without lessons.
     func missingMessages(on day: SchoolDate, className: String) -> [String] {
-        let warning = sourceIndex.plan(on: day).weekdayOverrideWarning.map { [$0] } ?? []
+        let warning = sourceIndex.plan(on: day).weekdayOverrideConflict ? [DayIssue.weekdayOverride.message] : []
         return warning + missingDocuments(on: day, className: className).map(\.message)
     }
 
@@ -438,31 +438,31 @@ extension TimetableDaySchedule {
         func message(for title: String) -> String {
             let message: String
             switch cause {
-            case .unselected: message = "\(title)の資料は未選択です。"
-            case .pending: message = "\(title)の選択した資料はまだ反映されていません。"
-            case .acquisitionFailure: message = "\(title)の資料を取得できませんでした。"
-            case .analysisFailure: message = "\(title)の資料を解析できませんでした。"
-            case .cancelled: message = "\(title)の資料の処理を中止しました。"
-            case .previous: message = "\(title)の新しい資料はまだ反映されていません。"
+            case .unselected: message = String(format: NSLocalizedString("%@の資料は未選択です。", comment: "No source document is selected for this timetable."), title)
+            case .pending: message = String(format: NSLocalizedString("%@の選択した資料はまだ反映されていません。", comment: "Selected timetable document awaits application."), title)
+            case .acquisitionFailure: message = String(format: NSLocalizedString("%@の資料を取得できませんでした。", comment: "Downloading the named timetable document failed."), title)
+            case .analysisFailure: message = String(format: NSLocalizedString("%@の資料を解析できませんでした。", comment: "Analysis failed for the named timetable document."), title)
+            case .cancelled: message = String(format: NSLocalizedString("%@の資料の処理を中止しました。", comment: "Processing was canceled for this timetable document."), title)
+            case .previous: message = String(format: NSLocalizedString("%@の新しい資料はまだ反映されていません。", comment: "A newer document for this timetable has not been applied."), title)
             }
-            if hasPrevious { return message + "適用できる範囲には保存済みの正常な解析結果を表示しています。" }
-            if previousTargetsUnknown { return message + "前回の結果にも対象クラスの確認が残っています。利用できる変更を確認できません。" }
+            if hasPrevious { return String(format: NSLocalizedString("%@適用できる範囲には保存済みの正常な解析結果を表示しています。", comment: "Warning explaining that a previous successful analysis remains active. Argument is the preceding document status sentence."), message) }
+            if previousTargetsUnknown { return String(format: NSLocalizedString("%@前回の結果にも対象クラスの確認が残っています。利用できる変更を確認できません。", comment: "Warning explaining that the previous result has unresolved class coverage. Argument is the preceding status sentence."), message) }
             if cause == .unselected { return message }
-            return message + "正常な解析結果がありません。"
+            return String(format: NSLocalizedString("%@正常な解析結果がありません。", comment: "Warning explaining that no usable analysis exists. Argument is the preceding status sentence."), message)
         }
 
         func weekSummary(for title: String, busy: Bool, hasUncoveredScope: Bool = false) -> String? {
             switch cause {
             case .cancelled: return nil
-            case .unselected: return "\(title)の資料は未選択"
-            case .pending: return busy ? nil : "\(title)は未反映"
+            case .unselected: return String(format: NSLocalizedString("%@の資料は未選択", comment: "Weekly warning summary for an unselected timetable document."), title)
+            case .pending: return busy ? nil : String(format: NSLocalizedString("%@は未反映", comment: "Weekly warning summary for a timetable analysis waiting to be applied."), title)
             case .acquisitionFailure, .analysisFailure, .previous:
-                if hasUncoveredScope { return "\(title)の一部は未反映" }
-                if hasPrevious { return "\(title)は前回の結果を保持" }
-                if previousTargetsUnknown { return "\(title)の対象は確認待ち" }
-                if cause == .acquisitionFailure { return "\(title)を取得できません" }
-                if cause == .analysisFailure { return "\(title)を解析できません" }
-                return "\(title)は未反映"
+                if hasUncoveredScope { return String(format: NSLocalizedString("%@の一部は未反映", comment: "Weekly warning summary for an analysis with uncovered scope."), title) }
+                if hasPrevious { return String(format: NSLocalizedString("%@は前回の結果を保持", comment: "Weekly warning summary for a timetable with a previous successful result."), title) }
+                if previousTargetsUnknown { return String(format: NSLocalizedString("%@の対象は確認待ち", comment: "Weekly warning summary for an unresolved target scope."), title) }
+                if cause == .acquisitionFailure { return String(format: NSLocalizedString("%@を取得できません", comment: "Weekly warning summary for a timetable download failure."), title) }
+                if cause == .analysisFailure { return String(format: NSLocalizedString("%@を解析できません", comment: "Weekly warning summary for a timetable analysis failure."), title) }
+                return String(format: NSLocalizedString("%@は未反映", comment: "Weekly warning summary for a timetable analysis waiting to be applied."), title)
             }
         }
 
@@ -539,12 +539,12 @@ extension TimetableDaySchedule {
 
         var message: String {
             switch self {
-            case .weekdayOverride: return "曜日振替を確定できません"
-            case .timetableMissing: return "通常時間割の解析結果がありません。"
-            case .termUnknown: return "通常時間割の学期を確認できません。元PDFを再解析してください。"
-            case .outsideTerm: return "この日に適用できる通常時間割がありません。"
-            case .classMissing: return "このクラスの通常時間割がありません。"
-            case .special(let kind): return "\(kind.title)が反映されていません。"
+            case .weekdayOverride: return NSLocalizedString("曜日振替を確定できません", comment: "The school announced a weekday substitution whose effective weekday is unresolved.")
+            case .timetableMissing: return NSLocalizedString("通常時間割の解析結果がありません。", comment: "The selected day has no saved analysis from the Regular Timetable.")
+            case .termUnknown: return NSLocalizedString("通常時間割の学期を確認できません。元PDFを再解析してください。", comment: "The Regular Timetable analysis does not confirm its applicable term.")
+            case .outsideTerm: return NSLocalizedString("この日に適用できる通常時間割がありません。", comment: "This day falls outside the saved Regular Timetable term.")
+            case .classMissing: return NSLocalizedString("このクラスの通常時間割がありません。", comment: "This class is missing from the saved Regular Timetable.")
+            case .special(let kind): return String(format: NSLocalizedString("%@が反映されていません。", comment: "A special timetable expected for this day has not been applied."), kind.title)
             }
         }
     }
@@ -561,10 +561,10 @@ extension TimetableDaySchedule {
 
         var scopeLabel: String {
             scopes.map { scope in
-                let dates = scope.dates.map { "\($0.month)月\($0.day)日" }.joined(separator: "、")
+                let dates = JapaneseDateDisplay.dateList(scope.dates)
                 guard !scope.classes.isEmpty else { return dates }
-                return dates + "（" + TimetableDisplayText.classNames(scope.classes) + "）"
-            }.joined(separator: "、")
+                return String(format: NSLocalizedString("%@（%@）", comment: "Warning scope with affected dates, followed by unchanged class names."), dates, TimetableDisplayText.classNames(scope.classes))
+            }.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")
         }
     }
 

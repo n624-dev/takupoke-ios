@@ -62,7 +62,7 @@ extension TimetableView {
                             ForEach(1...8, id: \.self) { period in
                                 let commonTime = commonPeriodTime(period, days: days)
                                 VStack(spacing: 2) {
-                                    Text("\(period)").font(periodNumberFont)
+                                    Text(period, format: .number.locale(JapaneseDateDisplay.locale)).font(periodNumberFont)
                                     if let commonTime {
                                         Text(TimetableDisplayText.periodTime(commonTime))
                                             .font(periodClockFont).foregroundStyle(.secondary)
@@ -90,7 +90,7 @@ extension TimetableView {
         .scrollBounceBehavior(.always, axes: .horizontal)
         .fixedSize(horizontal: false, vertical: true)
         .dynamicTypeSize(.large...)
-        .modifier(WeekGridAccessibility(week: week, selection: weekSelection, label: "\(selectedClasses.map(TimetableDisplayText.className).joined(separator: "・"))の週の時間割"))
+        .modifier(WeekGridAccessibility(week: week, selection: weekSelection, label: String(localized: "\(TimetableDisplayText.classNames(selectedClasses))の週の時間割", comment: "VoiceOver label for the weekly timetable. Argument is the selected class names.")))
         return VStack(spacing: 0) {
             if let updateFocus, days.contains(updateFocus) {
                 ScrollViewReader { scroll in
@@ -114,7 +114,7 @@ extension TimetableView {
                 VStack(alignment: .leading, spacing: 6) {
                     if embedded { Divider().padding(.bottom, 8) }
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, entry in
-                        Text(TimetableDisplayText.kana("\(entry.0.month)/\(entry.0.day) " + entry.1.joined(separator: "・")))
+                        Text(JapaneseDateDisplay.numeric(entry.0) + " " + TimetableDisplayText.kana(entry.1.joined(separator: "・")))
                             .font(.caption).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }

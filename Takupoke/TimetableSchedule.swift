@@ -288,4 +288,12 @@ enum ChangeRange: String, CaseIterable {
     case today = "今日以降"
     case week = "この週"
     case all = "全件"
+
+    var title: String {
+        switch self {
+        case .today: return NSLocalizedString("今日以降", comment: "Timetable changes filter starting on the current day.")
+        case .week: return NSLocalizedString("この週", comment: "Timetable changes filter for the currently displayed week.")
+        case .all: return NSLocalizedString("全件", comment: "Timetable changes filter with no date restriction.")
+        }
+    }
 }

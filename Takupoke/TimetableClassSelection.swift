@@ -50,22 +50,29 @@ struct TimetableChangeClassSelection: View {
 
     private var selected: Set<String> { Set(draft.split(separator: "|").map(String.init)) }
     private var unavailable: [String] { selected.subtracting(classes).sorted() }
-    private var groups: [(String, [String])] {
-        let grouped = Dictionary(grouping: classes) { className -> String in
-            guard let year = className.split(separator: "_").first, Int(year) != nil else { return "専攻科" }
-            return "\(year)年"
+    private var groups: [(year: Int?, classes: [String])] {
+        let grouped = Dictionary(grouping: classes) { className in
+            className.split(separator: "_").first.flatMap { Int($0) }
         }
-        return grouped.keys.sorted().map { ($0, grouped[$0]!.sorted()) }
+        return grouped.sorted { ($0.key ?? Int.max) < ($1.key ?? Int.max) }
+            .map { ($0.key, $0.value.sorted()) }
+    }
+
+    private func title(for year: Int?) -> String {
+        guard let year else {
+            return String(localized: "専攻科", comment: "Class selection group for advanced course students.")
+        }
+        return String(localized: "\(year)年", comment: "Year group in a class selector. Argument is the year of study.")
     }
 
     var body: some View {
         List {
-            Text("\(selected.count)クラス選択中（上限30クラス）")
+            Text(String(localized: "\(selected.count)クラス選択中（上限30クラス）", comment: "Selection count and maximum in the timetable changes class selector."))
                 .foregroundStyle(.secondary)
             ForEach(groups.indices, id: \.self) { index in
                 let group = groups[index]
                 Section {
-                    ForEach(group.1, id: \.self) { className in
+                    ForEach(group.classes, id: \.self) { className in
                         Toggle(TimetableDisplayText.className(className), isOn: Binding(
                             get: { selected.contains(className) },
                             set: { update(className, selected: $0) }))
@@ -73,10 +80,10 @@ struct TimetableChangeClassSelection: View {
                     }
                 } header: {
                     HStack {
-                        Text(TimetableDisplayText.kana(group.0))
+                        Text(title(for: group.year))
                         Spacer()
-                        Button(group.1.allSatisfy(selected.contains) ? "すべて解除" : "すべて選択") {
-                            toggleGroup(group.1)
+                        Button(group.classes.allSatisfy(selected.contains) ? "すべて解除" : "すべて選択") {
+                            toggleGroup(group.classes)
                         }
                     }
                 }

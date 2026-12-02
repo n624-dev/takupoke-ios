@@ -7079,3 +7079,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、基点 `481f4518` の作業差分、Linux Swift 6.1.2。実製品の通知メソッドを抜き出した `test_countdown_retries_missing_reservations_and_prioritizes_confirmed_capacity` の初回は `Probe.swift:791` の事前条件で停止した。Apple通知センターと実表示は未検証。停止条件は生成Swiftと照合する。
 - `Probe.swift:791|countdown_retries_missing_reservations|expirePrivateNotices` で旧通知の取り消し競合記録と照合した。今回は旧予約が残った状態で、架空の予約時刻が製品の分単位と異なっていた。製品の予約が使う日本時間の年月日時分をテストにも使う。元の通知ID・トリガーと発火時刻の一致、OS受付失敗後の予約保持、再試行後に重複しない条件を維持する。
+
+### #247 Linuxの時間割文言プローブで追加の型を参照できない（2026-12-02）
+
+- 基点 `693bce93` の表示文言の作業差分、Debian 13／Swift 6.1.2（Xcodeなし）。`test_timetable_change_names.py` の2件は、`TimetableLessonNames.swift` に追加した表示処理が参照する `ScheduleChange`、`ChangeNormalizer`、`JapaneseDateDisplay` がプローブのコンパイル入力になく停止した。画面表示・解析結果の条件は未実行。
+- `test_timetable_change_names|SchoolDate|TimetableLessonNames|型検査ダブル` で #242 の `SimulatorChangeRowSkipFixture` 未宣言と照合した。変更の表示だけが利用するAPIは `ChangeAnalysis.swift` に置く。元の試行に日付書式の実装と `SchoolDate` を加え、科目名・原文保持の既存の判定を維持する。
+- 依存追加後の同じ2件は、`periodTime` の入力範囲と表示区切りが同じ変数名で宣言されたため、Swift型検査の再宣言エラーで停止した。上記の型不足とは異なる。表示側の変数名を分け、既存の科目名と原文保持の判定を変えずに再実行する。

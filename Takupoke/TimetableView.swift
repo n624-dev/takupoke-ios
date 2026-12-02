@@ -66,7 +66,6 @@ struct TimetableView: View {
         guard let rules = mappings.current?.rules else { return false }
         return rules.isInternationalStudentChangeField(subject, className: className, schoolYear: schoolYear)
     }
-    let weekdayNames = ["月", "火", "水", "木", "金", "土", "日"]
     var standardDayColumnWidth: CGFloat {
         guard gridViewportWidth > 0 else { return 58 }
         // Five inter-column gaps plus one trailing gap inside the scroll content.

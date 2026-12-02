@@ -29,4 +29,46 @@ final class JapaneseDateDisplayTests: XCTestCase {
         XCTAssertTrue(rendered.contains("01/04/2027"), rendered)
         XCTAssertTrue(rendered.contains("00:05"), rendered)
     }
+
+    func testSchoolDatesUseAppLanguageAndRegionWithJapaneseFallback() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2027-04-01"))
+        let fallback = JapaneseDateDisplay.locale(preferredLocalization: "fr", region: "US")
+        let english = JapaneseDateDisplay.locale(preferredLocalization: "en", region: "US")
+        let british = JapaneseDateDisplay.locale(preferredLocalization: "en", region: "GB")
+
+        XCTAssertEqual(JapaneseDateDisplay.monthDay(day, in: fallback), "4月1日")
+        XCTAssertEqual(JapaneseDateDisplay.full(day, in: fallback), "2027-04-01")
+        XCTAssertEqual(JapaneseDateDisplay.weekday(day, in: fallback), "木")
+        XCTAssertEqual(JapaneseDateDisplay.fullWeekday(day, in: fallback), "木曜日")
+        XCTAssertEqual(JapaneseDateDisplay.monthDay(day, in: english), "Apr 1")
+        XCTAssertEqual(JapaneseDateDisplay.full(day, in: english), "Apr 1, 2027")
+        XCTAssertEqual(JapaneseDateDisplay.weekday(day, in: english), "Thu")
+        XCTAssertEqual(JapaneseDateDisplay.fullWeekday(day, in: english), "Thursday")
+        XCTAssertEqual(JapaneseDateDisplay.numeric(day, in: british), "1/4")
+        XCTAssertEqual(day.schoolYear, 2027)
+        XCTAssertEqual(day.iso8601, "2027-04-01")
+    }
+
+    func testWeekRangeUsesBothMonthsAcrossSchoolYearBoundary() throws {
+        let start = try XCTUnwrap(SchoolDate(iso8601: "2027-03-29"))
+        let end = try XCTUnwrap(start.addingDays(6))
+        let japanese = Locale(identifier: "ja_JP")
+        let english = Locale(identifier: "en_US")
+
+        XCTAssertEqual(JapaneseDateDisplay.weekRange(start, ending: end, compact: true, in: japanese), "3/29〜4/4")
+        XCTAssertEqual(JapaneseDateDisplay.weekRange(start, ending: end, compact: false, in: english), "Mar 29–Apr 4")
+        XCTAssertEqual(JapaneseDateDisplay.weekRange(start, ending: end, compact: true, in: english), "3/29–4/4")
+        XCTAssertEqual(start.schoolYear, 2026)
+        XCTAssertEqual(end.schoolYear, 2027)
+        XCTAssertEqual(end.monday, start)
+    }
+
+    func testClocksUseTwentyFourHoursInJapaneseAndEnglish() {
+        for identifier in ["ja_JP", "en_US", "en_GB"] {
+            let locale = Locale(identifier: identifier)
+            XCTAssertEqual(JapaneseDateDisplay.clock(hour: 0, minute: 5, in: locale), "00:05")
+            XCTAssertEqual(JapaneseDateDisplay.clock(hour: 12, minute: 5, in: locale), "12:05")
+            XCTAssertEqual(JapaneseDateDisplay.clock(hour: 20, minute: 5, in: locale), "20:05")
+        }
+    }
 }
