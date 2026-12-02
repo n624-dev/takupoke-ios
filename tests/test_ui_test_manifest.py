@@ -591,6 +591,7 @@ precondition(landed != rendered(using: WeekPageMotion()))
             sites = app_test_project.TIMETABLE_DATE_SITES[path.name]
             generated[path.name] = app_test_project.instrument_timetable_date(original, path.name)
             self.assertEqual(generated[path.name].count("SimulatorSelectionFixture.day"), len(sites))
+            self.assertEqual(generated[path.name].count("SimulatorChangeRowSkipFixture.targetUpgradeDay"), len(sites))
             with self.assertRaisesRegex(AssertionError, "Unexpected timetable date sites"):
                 app_test_project.instrument_timetable_date(original + "let unreviewed = SchoolDate.today()\n", path.name)
             for site in sites:
@@ -608,6 +609,10 @@ precondition(landed != rendered(using: WeekPageMotion()))
         probe = """import Foundation
 import Observation
 
+enum SimulatorChangeRowSkipFixture {
+    static let targetUpgradeEnabled = false
+    static let targetUpgradeDay = SchoolDate(iso8601: "2032-04-05")!
+}
 enum SimulatorAuxiliaryStoreFixture {
     static let fixedDayEnabled = false
     static let day = SchoolDate(iso8601: "2032-04-05")!

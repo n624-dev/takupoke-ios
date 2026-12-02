@@ -6922,3 +6922,8 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - 2026-12-02、LinuxのPython全体検査中、`test_prepare_ios27_runtime` のiOS 26 exportケースで `partial-verifying-stuck` と `partial-verifying-expired-ready` が、架空Runtime状態を扱う子プロセスの15秒上限で停止した。同時にSwiftビルドが進行中。実Apple Runtimeは未実行。
 - `partial-verifying-stuck|partial-verifying-expired-ready` を検索し、`prepare-ios26-runtime.py` とテスト本体の方式を照合した。今回はファイル取得機能の差分から独立した準備プローブ。下位原因は未確定。元の時間条件と検査を保って単独で比較する。
+
+### #242 Apple向け時間割fixture生成の型検査ダブル
+
+- 2026-12-02、`4a1fd32d`、Linux Swift 6.1.2。追加の変更対象シナリオを含むUIマニフェスト52件のうち、`test_generated_week_selection_initialization_respects_actor_isolation` のSwiftプローブで `SimulatorChangeRowSkipFixture` が未宣言。生成済みコードは初期化・再読込の両箇所で新fixtureの日付を参照する。Apple UI未実行。
+- `week-selection-isolation|actor.*week|timetable_date` から時刻差し替えの契約と生成スクリプトを照合。Linux用型検査ダブルに既存fixtureと同じ静的な型を加え、新しい画面用日付が全生成箇所に存在することも確認する。厳格なActor型検査と全操作の条件を維持する。
