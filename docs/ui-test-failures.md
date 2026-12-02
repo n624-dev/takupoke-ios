@@ -7093,3 +7093,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `large-light` の撮影manifestに記録されたソース `e673d4b6fab4361ea5ed65b73430bb7dc5f68d48`、実行46861139154・試行1、iPhone 16 Pro Max／iOS 27.0（24A434）／SDK 27.2、ライト、標準文字サイズの最大 `extra-extra-extra-large`。`testAuthenticationFailureIsVisibleInSettingsAndSetup` のmanifestは `passed` で欠落0件。6枚のPNGを直接確認すると、リンク一覧・授業時刻・名称データ・配信データの認証失敗時と更新確認復旧時の5枚で、左上の「準備完了」が戻る矢印に重なっていた。初期設定の1枚には表示されなかった。6枚のSHA-256はmanifestと一致した。[撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15612268759)
 - Debian 13で新しい生成元の契約検査を実行すると、`9da52729` のマーカーの前景が透明でないため1件失敗した。`fixture-ready|準備完了|testAuthenticationFailureIsVisibleInSettingsAndSetup|large-light` で照合した。N159は起動中のAX照会、同じ実行の `small-dark` は設定行の操作前で停止した。今回は起動判定・操作・撮影が成立した後の画素の問題。PR #248の `b7413937` の生成元と同じく、`fixture-ready` のTextだけに `.foregroundStyle(.clear)` を指定し、AXからの照会と入力を通す設定を保つ。[PR #248](https://github.com/n624-dev/takupoke-ios/pull/248)
+
+### #246 ローカルの模擬iOS 26ランタイム準備が15秒で停止（2026-12-02）
+
+- Debian 13／Python 3.12のローカル配布契約検査（統合ソース `6164d371`、全407件、448.691秒）で、`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` が `prepare-ios26-runtime.py --hold-export` の復帰前に15秒で `TimeoutExpired`。エラー1、環境によるskip 2。模擬状態の検査で、Apple SDKと実Simulatorは使っていない。下位原因は未確定。
+- `partial-verifying-stuck|test_ios26_export_lives|TimeoutExpired` でL20261113-runtime-mock、`0bbb0249`／`4e2852f1`、#242の記録および現行の模擬テストと準備スクリプトを照合した。同じ条件は単独で成功した記録と15秒停止が再発した記録がある。基点 `cb79e3ee` から該当2ファイルに差分はない。ホストの並行Swiftビルドを終えてから、元の期限と期待値で当該テストのみを比較する。
+- 並行のSwift検査が終わったあと、Debian 13／Python 3.12.14で同じケースを単独で実行し、全模擬条件が129.925秒で成功した。初回の全体検査と単独結果は区別する。
