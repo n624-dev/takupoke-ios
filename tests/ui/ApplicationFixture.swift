@@ -119,6 +119,7 @@ struct SimulatorApplication: App {
     private static let secondCountdownNoticeID = UUID(uuidString: "bbff9741-f38f-4336-893f-623753ffd9ac")!
     @AppStorage(MainColor.storageKey) private var storedMainColor = MainColor.systemDefault.rawValue
     @State private var notificationProbe = "待機中"
+    @State private var notificationTitle = ""
     @State private var notificationDeliveryProof = "待機中"
     @State private var recoveryOCRProbe = "OCR実行中"
     @State private var recoveryTableProbe = ""
@@ -334,6 +335,9 @@ struct SimulatorApplication: App {
                     if ProcessInfo.processInfo.arguments.contains("--notification-probe") {
                         VStack {
                             Text(notificationProbe).accessibilityIdentifier("fixture-notification-result")
+                            Text(verbatim: notificationTitle).foregroundStyle(.clear)
+                                .accessibilityIdentifier("fixture-notification-title")
+                                .allowsHitTesting(false)
                             Text(notificationDeliveryProof).accessibilityIdentifier("fixture-notification-delivery-proof")
                         }.allowsHitTesting(false)
                     }
@@ -391,6 +395,7 @@ struct SimulatorApplication: App {
                         if let received = fresh.first {
                             let revision = received.request.content.userInfo["revision"] as? String ?? ""
                             notificationDeliveryProof = "delivered=\(delivered.count);fresh=\(fresh.count);revision=\(!revision.isEmpty)"
+                            notificationTitle = received.request.content.title
                             notificationProbe = received.request.content.body
                             return
                         }

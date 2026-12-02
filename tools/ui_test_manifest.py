@@ -326,7 +326,9 @@ def probe_groups():
     partitions = {shard: tests for shard, tests in SHARDS.items() if shard != "W"}
     split = SHARDS["W"].index("testRecoveryWarningsShowMissingSourceAndFailedOCR")
     partitions.update(W1=SHARDS["W"][:split], W2=SHARDS["W"][split:])
-    return PROBE_GROUPS | {f"localization-errors-{shard}": tuple(test for test in tests if test in owners)
+    native_delivery = {"testChangedDataProducesOneLocalNotification", COUNTDOWN_NOTIFICATION_TEST,
+                       SCHOOL_COUNTDOWN_NOTIFICATION_TEST}
+    return PROBE_GROUPS | {f"localization-errors-{shard}": tuple(test for test in tests if test in owners or test in native_delivery)
                            for shard, tests in partitions.items()}
 
 
