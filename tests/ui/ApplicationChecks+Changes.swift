@@ -9,23 +9,28 @@ extension ApplicationChecks {
         let stale = contains("架空前回変更A")
         let warning = app.collectionViews.descendants(matching: .any).matching(identifier: "change-pending-targets").firstMatch
         XCTAssertTrue(visible(warning).exists)
+        captureWarningEvidence("change-targets-home-pending", anchor: warning)
         XCTAssertTrue(visible(app.collectionViews.buttons.matching(confirmed).element).exists)
         let oldHomeRow = visible(app.collectionViews.buttons.matching(stale).element)
         XCTAssertTrue(oldHomeRow.label.contains("前回結果"))
         oldHomeRow.tap()
         screen("時間割変更")
-        XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(contains("前回結果の解析日時")).element,
-                              navigation: "時間割変更").exists)
+        let retainedDate = app.collectionViews.staticTexts.matching(contains("前回結果の解析日時")).element
+        XCTAssertTrue(visible(retainedDate, navigation: "時間割変更").exists)
+        captureWarningEvidence("change-targets-retained-detail", anchor: retainedDate)
         dismissLesson(title: "時間割変更")
 
         tab("時間割")
         let grid = app.scrollViews["timetable-week-grid"]
         XCTAssertTrue(visible(warning).exists)
+        captureWarningEvidence("change-targets-week-pending", anchor: warning)
         XCTAssertTrue(visible(grid.buttons.matching(confirmed).element).exists)
         XCTAssertTrue(visible(grid.buttons.matching(stale).element).label.contains("前回結果"))
-        XCTAssertTrue(visible(app.collectionViews.buttons.matching(contains("前回結果・対象クラス確認待ち")).element).exists)
+        let retainedChange = app.collectionViews.buttons.matching(contains("前回結果・対象クラス確認待ち")).element
+        XCTAssertTrue(visible(retainedChange).exists)
+        captureWarningEvidence("change-targets-list-retained", anchor: retainedChange)
 
-        func verifySourceStatus() {
+        func verifySourceStatus(capture: Bool = false) {
             tab("設定")
             visible(app.buttons["時間割ファイル"], navigation: "設定").tap()
             screen("時間割ファイル")
@@ -33,10 +38,12 @@ extension ApplicationChecks {
             screen("時間割変更")
             let status = app.collectionViews.descendants(matching: .any).matching(identifier: "change-analysis-status").element
             XCTAssertEqual(visible(status, navigation: "時間割変更").value as? String, "一部確認待ち")
+            if capture { captureWarningEvidence("change-targets-source-partial", anchor: status) }
         }
-        verifySourceStatus()
+        verifySourceStatus(capture: true)
         let section = app.collectionViews.staticTexts["対象クラスの確認待ち"]
         XCTAssertTrue(visible(section, navigation: "時間割変更").exists)
+        captureWarningEvidence("change-targets-source-pending", anchor: section)
         let all = contains("「全」の対象")
         XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(all).firstMatch, navigation: "時間割変更").exists)
         app.terminate()
@@ -49,8 +56,10 @@ extension ApplicationChecks {
         launchReady()
         tab("ホーム")
         let unaffected = contains("架空別クラス変更E")
-        XCTAssertTrue(visible(app.collectionViews.buttons.matching(unaffected).element).exists)
+        let unaffectedHomeChange = app.collectionViews.buttons.matching(unaffected).element
+        XCTAssertTrue(visible(unaffectedHomeChange).exists)
         XCTAssertFalse(warning.exists)
+        captureWarningEvidence("change-targets-home-unaffected", anchor: unaffectedHomeChange)
         tab("時間割")
         XCTAssertTrue(visible(grid.buttons.matching(unaffected).element).exists)
         XCTAssertFalse(warning.exists)
@@ -60,9 +69,11 @@ extension ApplicationChecks {
         app.launchArguments.append("--change-target-resolved")
         launchReady()
         tab("ホーム")
-        XCTAssertTrue(visible(app.collectionViews.buttons.matching(contains("架空解決変更C")).element).exists)
+        let resolved = app.collectionViews.buttons.matching(contains("架空解決変更C")).element
+        XCTAssertTrue(visible(resolved).exists)
         XCTAssertFalse(app.collectionViews.buttons.matching(stale).element.exists)
         XCTAssertFalse(warning.exists)
+        captureWarningEvidence("change-targets-home-resolved", anchor: resolved)
     }
 
     private var changeReviewTitle: String { "内容を確認・修正" }

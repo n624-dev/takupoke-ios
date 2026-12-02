@@ -18,6 +18,7 @@
 | 時間割ファイルの詳細と原本、`PDFAnalysisView`・`ChangeAnalysisView`・`SpecialScheduleAnalysisView`・`SavedPDFView` | 4種の資料別エラー、長文、コードと説明、旧版・保存済み・現在の解析の区別、年度入力、再選択、選択解除アラート、原本を開けない／表示できる | `testFileFailuresKeepResultsAndStayInTheirOwnDetails`、`testUnopenableSavedPDFShowsRecoveryGuidance` |
 | PDF復旧と端末内モデル、`PDFRecoveryView`・`PDFRecoveryCoordinator`・`LocalAIModelManagementView` | OCR失敗・中止、復旧再試行、端末能力とモデル利用不可、元PDFの変更、要確認入力・検証拒否・件数制限、未採用比較、採用と保存失敗、復旧後 | `testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption`、`testChangedOriginalCannotSubmitOrReplaceLastGood`、`testThreeFieldsRequireEachAcknowledgementAndFourRefuses`、`testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground` |
 | 個人修正、`ChangePreviewView`・`ChangeWorkbookEditorView` | 未解決の行・項目と入力不正、以前の個人修正との競合、列を確認できない案内、読込・保存／反映失敗、確認アラートと取消、反映後 | `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch`、`testChangeReviewShowsInvalidItemAndPreviewFailure`、`testChangeReviewShowsUnusablePreviousEdit`、`testChangeReviewWriteFailureKeepsEditsAndCanRetry` |
+| 時間割変更の対象確認、`HomeTodayView`・`TimetableView+WeekSection`・`TimetableView+Changes`・`TimetablePresentation+Details`・`ChangeAnalysisView` | 対象クラス確認待ちと前回結果、資料の一部確認待ち、無関係なクラスの通常利用、対象確定後のホーム | `testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook` |
 | 学校行事、`SchoolEventsSettingsSection`・`SchoolEventsResultView`・`SchoolEventsWarnings` | 年度入力不正、初回取得失敗・更新失敗・中止と再取得、年度別の保存エラー、他年度正常保持、配信元の更新待ち・未確認と実際に取得した新しい結果 | `testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair`、`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`、`testSchoolEventsFirstFetchFailureAndRecovery`、`testSchoolEventsCachedFetchFailurePreservesResult`、`testSchoolEventsCancellationKeepsRetryAvailable`、`testSchoolEventsSaveFailureAllowsRetry`、`testSchoolEventsSourceUnverifiedPreservesResult` |
 | 名称対応表、`MappingSettingsView`・`AccountDataModel` | 初回と前回結果、認証・通信・検証・保存・読込の失敗、配信確認済み、正常な取得・更新 | `testAuthenticationFailureIsVisibleInSettingsAndSetup`、`testDistributedFailuresKeepSavedDataAndClearAfterRetry` |
 | 初期設定、`SetupView`・`AccountDataSettingsView`・`MaterialsView` | 初回取得、認証の開始・失敗・取消、4種のファイル選択、行事の取得、通知の許可・拒否、途中からの再設定 | `testSetupCanBeSkippedAndOffersAllFiles`、`testAuthenticationFailureIsVisibleInSettingsAndSetup`、`testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`、`testSetupAndMaterialsCancelTheNativeFilePicker` |
@@ -44,6 +45,6 @@
 
 ## 現時点の検証
 
-この変更の作業環境はLinux。Simulatorでの対象画像の撮影、Apple SDKでのUIのビルド・実操作、直接レビュー、配布、実機確認は未実施。撮影台帳の必須チェックポイント182件を製品画面のXCTestに接続した。
+この変更の作業環境はLinux。Simulatorでの対象画像の撮影、Apple SDKでのUIのビルド・実操作、直接レビュー、配布、実機確認は未実施。#242の対象クラス確認待ちと復旧の8件を含め、撮影台帳の必須チェックポイント190件を製品画面のXCTestに接続した。
 
 事前に失敗索引を `ApplicationChecks`、`simulator-failure`、`N187`、`N183-CI26`、`イベントキャッシュ`、`通知`、`iOS 26`・`iOS 27`、`#241` で確認した。N183-CI26のカウントダウン初期化ダイアログは操作期限と実確定を維持する。N187のネイティブ撮影とsimctlフォールバックを維持し、成功画面の登録、画像の保存、直接確認を追加する。#241のSimulator停止・画面非到達や選択タップ未配送は成功に数えない。

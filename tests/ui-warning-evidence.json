@@ -1227,6 +1227,56 @@
         "state": "file-picker-cancel",
         "position": "dialog"
       }
+    ],
+    "testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook": [
+      {
+        "id": "change-targets-home-pending",
+        "screen": "Home",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-retained-detail",
+        "screen": "Timetable change detail",
+        "state": "retained-result",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-week-pending",
+        "screen": "Week timetable",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-list-retained",
+        "screen": "Timetable changes list",
+        "state": "retained-result",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-source-partial",
+        "screen": "Workbook source status",
+        "state": "partial-result",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-source-pending",
+        "screen": "Workbook analysis detail",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-home-unaffected",
+        "screen": "Home",
+        "state": "partial-workbook-unaffected-class",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-home-resolved",
+        "screen": "Home",
+        "state": "resolved-targets",
+        "position": "current"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -1238,6 +1288,14 @@
     "change-review-save-failed",
     "change-review-saved",
     "change-review-weekday-unresolved",
+    "change-targets-home-pending",
+    "change-targets-home-resolved",
+    "change-targets-home-unaffected",
+    "change-targets-list-retained",
+    "change-targets-retained-detail",
+    "change-targets-source-partial",
+    "change-targets-source-pending",
+    "change-targets-week-pending",
     "countdown-delete-confirmation",
     "countdown-delete-recovered",
     "countdown-delete-recovered-after-relaunch",
