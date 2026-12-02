@@ -7075,3 +7075,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `week-live|seed-enter|ObservedScreenGeometry|週の時間割` で限定46842790358と46850975487を照合した。前者のfixture書き込み停止は統合版で初回保存に移して解消済み。後者では直接撮影が成功し、XCTestの画面幾何と復旧は別の検査で停止した。今回の撮影は `week-compact-preview` の明示選択とし、長い `week-layout` の対象、幾何・復旧・採否の判定を維持する。
 - 同じ所有iPhone 16／iOS 27.0／SDK 27.2で、短い架空の「留架空C」を含む重複時間割を `simctl` で撮る。起動PIDと前景の実週グリッドを照合する。警告の2枚は一つの短いXCTestで撮る。初期状態の集約ボタン・日付見出し・授業の包含を確認し、日付と詳細本文が開いていない画面を保存する。実ボタンを一度タップし、別の状態値と実際の試験警告・対象日を確認して次を撮る。
 - 3枚と環境・ソース・SHA-256を含むmanifestはプレビュー専用artifactに3日間保存する。成功画像の内容はログへ書かない。撮影側の失敗は終了値に保持し、同じビルドを使うXCTestも独立に実行する。両manifestは配布時の画面承認に使わない。統合ソースf01048e5に適用し、Linuxでは画像収集の契約検査17件、workflowの参照6件、生成Swiftの構文、Bash構文、テストカタログを確認した。Apple Simulatorの撮影は未実行。
+
+## #243 週の変更対象範囲を `SQL` と推論してビルド停止（2026-12-02）
+
+- `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
+- `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
+- Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。
+- iPhone 16の限定プレビューには、この修正と統合版の火曜1限「架空一限」の入力を取り込む。週警告の初期状態では月曜と水曜の通常授業が試験予定により除外され、従来の通常授業は1〜2限を結合した枠だった。初期画面の検査は火曜の実見出しと、別科目に分けた1限の実表示を使い、2限の既存授業を保持する。スクロールせずにカード内の実文字枠をネイティブ位置へ変換し、実本文と週グリッドの交差内への包含を確認する。文字サイズの検査用メニューはこのプレビューだけ表示しない。

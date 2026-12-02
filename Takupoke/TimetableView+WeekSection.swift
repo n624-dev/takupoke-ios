@@ -84,7 +84,7 @@ extension TimetableView {
                 message: notice.message(for: MaterialKind.changes.title), warning: notice.showsWarning, action: .changes))
         }
         if !pending.isEmpty {
-            let scope = pending.map { day, targets in
+            let scope: String = pending.map { day, targets -> String in
                 let classes = selectedClasses.filter { name in targets.contains { $0.scope.includes(name) } }
                 return "\(day.month)月\(day.day)日（\(TimetableDisplayText.classNames(classes))）"
             }.joined(separator: "、")

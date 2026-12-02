@@ -88,7 +88,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
                 "--grid-probe", "--first-failed-special", "--week-warning-layout", "--fixture-input-trace",
             ],
             "testCompactWeekWarningPreview": [
-                "--first-failed-special", "--week-warning-layout", "--week-compact-warning-preview",
+                "--grid-probe", "--first-failed-special", "--week-warning-layout", "--week-compact-warning-preview",
             ],
             "testTimetableDynamicTypeScalesAndRestoresStandardLayout": ["--grid-probe"],
             "testTimetableUsesSystemTextSize": ["--grid-probe", "--system-text-size", "--fixture-input-trace"],

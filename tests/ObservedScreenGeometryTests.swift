@@ -53,6 +53,22 @@ final class ObservedScreenGeometryTests: XCTestCase {
         }
     }
 
+    func testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset() {
+        let measuredCard = CGRect(x: 106, y: 89, width: 58, height: 72)
+        let content = CGRect(x: 109, y: 106, width: 52, height: 38)
+        let nativeCard = CGRect(x: 131, y: 519, width: 58, height: 72)
+        let viewport = CGRect(x: 0, y: 165, width: 375, height: 414)
+        XCTAssertFalse(ObservedScreenGeometry.contains(nativeCard, in: viewport, scale: 2))
+        XCTAssertTrue(ObservedScreenGeometry.containsCardContent(content, measuredCard: measuredCard,
+            nativeCard: nativeCard, in: viewport, scale: 2))
+        XCTAssertFalse(ObservedScreenGeometry.containsCardContent(content, measuredCard: measuredCard,
+            nativeCard: nativeCard.offsetBy(dx: 0, dy: 6), in: viewport, scale: 2))
+        XCTAssertFalse(ObservedScreenGeometry.containsCardContent(content.offsetBy(dx: -4, dy: 0),
+            measuredCard: measuredCard, nativeCard: nativeCard, in: viewport, scale: 2))
+        XCTAssertFalse(ObservedScreenGeometry.containsCardContent(content, measuredCard: measuredCard,
+            nativeCard: nativeCard, in: .null, scale: 2))
+    }
+
     func testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge() {
         let viewport = CGRect(x: 0, y: 113, width: 393, height: 656)
         for scale: CGFloat in [1, 2, 3] {

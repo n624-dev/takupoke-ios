@@ -129,7 +129,8 @@ struct SimulatorApplication: App {
     @State private var fixtureTypeSize: DynamicTypeSize = .large
     private var showsTypeSizeControl: Bool {
         let arguments = ProcessInfo.processInfo.arguments
-        return arguments.contains("--grid-probe") || arguments.contains("--failed-refresh") || arguments.contains("--countdown-reminder-layout")
+        return (arguments.contains("--grid-probe") && !SimulatorWeekLayoutFixture.compactWarningPreview) ||
+            arguments.contains("--failed-refresh") || arguments.contains("--countdown-reminder-layout")
     }
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
     init() {

@@ -325,6 +325,46 @@ OBSERVE
         self.assertIn('bodyViewport(navigation: "時間割").intersection(grid.frame)', recovery)
         self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
 
+    def test_pending_notice_scope_cannot_infer_a_sql_literal(self):
+        source = (ROOT / "Takupoke/TimetableView+WeekSection.swift").read_text()
+        review = block(source, "private func changeNotices(")
+        pending = block(review, "if !pending.isEmpty")
+        self.assertIn("let scope: String = pending.map { day, targets -> String in", pending)
+        self.assertIn('}.joined(separator: "、")', pending)
+        self.assertIn("scope: scope, action: .changes", pending)
+
+    def test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling(self):
+        fixture = (ROOT / "tests/ui/ApplicationFixture+Grid.swift").read_text()
+        lectures = block(fixture, 'if ProcessInfo.processInfo.arguments.contains("--week-warning-layout")')
+        self.assertIn('(2, [1], homeroom, "架空一限")', lectures)
+        source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
+        warning = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
+        before_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[0]
+        self.assertIn('gridMetrics(requiringTextFrames: true, allowScrolling: false)', before_capture)
+        self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', before_capture)
+        self.assertNotIn('visible(', before_capture)
+        self.assertNotIn('swipe', before_capture)
+        self.assertIn('let fullLesson = visible(firstLesson.element', warning)
+
+    def test_preview_proves_rendered_tuesday_subject_and_header_before_capturing(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
+        preview = block(source, "func testCompactWeekWarningPreview()")
+        initial = preview.split('captureWarningEvidence("week-warning-preview-collapsed"', 1)[0]
+        self.assertIn('let subject = "架空一限"', initial)
+        self.assertIn('let tuesday = days[1]', initial)
+        self.assertIn('let metrics = try gridMetrics(requiringTextFrames: true, allowScrolling: false)', initial)
+        self.assertIn('XCTAssertEqual(lesson["start"] as? Int, 1)', initial)
+        self.assertIn('XCTAssertEqual(lesson["end"] as? Int, 1)', initial)
+        self.assertIn('XCTAssertTrue(contained(header, in: gridViewport))', initial)
+        self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', initial)
+        self.assertNotIn("visible(", initial)
+        self.assertNotIn("swipe", initial)
+        self.assertEqual(preview.count("summary.tap()"), 1)
+        setup = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
+        self.assertRegex(setup, r'"testCompactWeekWarningPreview":\s*\[\s*"--grid-probe"')
+        fixture = (ROOT / "tests/ui/ApplicationFixture.swift").read_text()
+        self.assertIn('arguments.contains("--grid-probe") && !SimulatorWeekLayoutFixture.compactWarningPreview', fixture)
+
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:

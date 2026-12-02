@@ -183,6 +183,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             ("week-weekend-makeup-and-event", merged, "large", "far-right-weekend-columns"),
             ("week-overlapping-exam-and-return", recovery, "large", "wednesday-first-period"),
             ("week-warning-collapsed", recovery, "large", "initial-viewport"),
+            ("week-warning-expanded", recovery, "large", "weekday-conflict-detail-viewport"),
             ("week-warning-expanded-crop", recovery, "large", "weekday-conflict-detail"),
             ("week-warning-collapsed-accessibility-crop", recovery, "accessibility-extra-extra-extra-large", "disclosure-row"),
             ("week-warning-expanded-accessibility", recovery, "accessibility-extra-extra-extra-large", "notice-viewport"),
