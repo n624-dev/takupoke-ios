@@ -1,3 +1,8 @@
+## 時間割変更の前回解析日時の照会が同じ行の2要素に一致（2026-12-02）
+
+- `0f040dbd`、[iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/46843868227/job/143331077689) と [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/46843868227/job/143331077211)、SDK 27.2。`testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook` はホームの前回結果をタップし「時間割変更」の詳細に到達した。08:53:25／09:02:54 UTCに `ApplicationChecks+Navigation.swift:149` で `Multiple matching elements found`。同じ `LabeledContent` の行にある `前回結果の解析日時` と、日時を含む `前回結果の解析日時、2026/12/02 …` の2つの `StaticText` が一致し、順序は両OSで逆だった。週・一覧・再起動・新しい資料による解決の検査は未到達。
+- `Multiple matching|change-target-upgrade|前回結果の解析日時` から複数週グリッドが一致した先行ケースと比較した。今回は詳細の単一行にタイトルと値を含む要素がある。ラベルと日時の両方を持つ `StaticText` だけを同じ詳細Listから照会する。画面内の一意の実要素を取得する条件、開閉操作、後続の週・一覧・再起動・解決の検査を維持する。
+
 ## 新版XLSXを手動採用した通知検査で再起動用のDBが開けなかった（2026-12-02）
 
 - `f96d67e2` からの作業差分、Linux Swift 6.1.2・SQLite 3.53.4。08:08 UTCに `testChangedWorkbookManualRescueNotifiesOnlyVerifiedSchoolUpdates` が `invalidState` で停止し、再起動後の通知比較に到達しなかった。
