@@ -140,7 +140,7 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
         for option in ("-project", "-destination", "-derivedDataPath"):
             values = [call[call.index(option) + 1] for call in calls[1:]]
             self.assertEqual(values[0], values[1])
-        self.assertIn("Verified four manual UI XCTest completions.", result.stdout)
+        self.assertIn("Verified 5 manual UI XCTest completions.", result.stdout)
 
     def test_selected_case_uses_the_same_build_without_retesting_others(self):
         for name in MANUAL_CASES:

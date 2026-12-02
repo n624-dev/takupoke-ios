@@ -27,7 +27,7 @@ extension ManualAssistanceChecks {
         XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:owner),"lastgood-preserved")
     }
     func openReviewPreview() {
-        tap("訂正と変更を確認して資料全体へ",knownID:"manual-review-submit")
+        contactRecoveryButton("訂正と変更を確認して資料全体へ",id:"manual-review-submit")
     }
     private func coordinatorState(ambiguous:inout Bool)->String? {
         guard let root=try? app.snapshot(),let nodes=snapshotNodes(in:root) else { return nil }
