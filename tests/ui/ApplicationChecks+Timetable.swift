@@ -22,12 +22,15 @@ extension ApplicationChecks {
 
     @discardableResult
     func setWeekNoticeExpanded(_ expanded: Bool) -> XCUIElement {
-        let control = visible(weekNoticeDisclosure, navigation: "時間割", searchEarlierRows: true)
-        let target = expanded ? "展開済み" : "折りたたみ"
-        let initial = expanded ? "折りたたみ" : "展開済み"
+        let timetable = ui("時間割", "Timetable")
+        let control = visible(weekNoticeDisclosure, navigation: timetable, searchEarlierRows: true)
+        let expandedValue = ui("展開済み", "Expanded")
+        let collapsedValue = ui("折りたたみ", "Collapsed")
+        let target = expanded ? expandedValue : collapsedValue
+        let initial = expanded ? collapsedValue : expandedValue
         if control.value as? String != target {
             guard control.value as? String == initial, control.isEnabled,
-                  control.isHittable, contained(control, in: bodyViewport(navigation: "時間割")) else {
+                  control.isHittable, contained(control, in: bodyViewport(navigation: timetable)) else {
                 XCTFail("The native week notice disclosure has no operable control in the expected state")
                 return control
             }

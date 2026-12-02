@@ -72,9 +72,9 @@ extension ApplicationChecks {
         visible(app.buttons["countdown-automatic"], navigation: countdown).tap()
         captureLocalizedScreen("localized-countdown-automatic", title: automatic)
         back(to: countdown)
-        tapToolbar("countdown-add", bar: countdown)
-        tap(ui("自分で入力", "Enter Manually"))
-        captureLocalizedScreen("localized-countdown-editor", title: ui("カウントダウンを設定", "Set Up Countdown"))
+        let editor = ui("カウントダウンを設定", "Set Up Countdown")
+        openCountdownAddOption(ui("自分で入力", "Enter Manually"), opens: editor)
+        captureLocalizedScreen("localized-countdown-editor", title: editor)
     }
 
     func testNativeLocalizedSupportAndSetupRoutes() {
