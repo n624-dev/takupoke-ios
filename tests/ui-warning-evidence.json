@@ -1260,7 +1260,7 @@
         "id": "week-warning-expanded",
         "screen": "Timetable week",
         "state": "warning-expanded",
-        "position": "initial-viewport"
+        "position": "weekday-conflict-detail-viewport"
       },
       {
         "id": "week-warning-expanded-crop",
