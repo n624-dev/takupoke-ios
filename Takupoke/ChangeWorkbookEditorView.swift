@@ -197,7 +197,7 @@ struct ChangeWorkbookEditorView: View {
                 Text(pendingTargetRows > 0 ? "確認できた範囲を時間割に反映します。\(pendingTargetRows)行に対象クラスの確認が残ります。" :
                      recordCount == 0 ? "すべての行を除外し、時間割変更を0件として反映します。" :
                      skipped.isEmpty ? "確認した内容で時間割を更新します。" :
-                       "除外する行：" + ChangeReviewGroup.rangeLabel(skipped))
+                       "除外する行：\(ChangeReviewGroup.rangeLabel(skipped))")
             }
             .onChange(of: view.table.headers) { _, _ in verify() }
             .onAppear { verify() }

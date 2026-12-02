@@ -105,6 +105,114 @@
         }
       }
     },
+    "%@　%@ %@": {
+      "comment": "Timetable change summary. Arguments are the headline, field name, and unchanged value.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@　%@ %@"
+          }
+        }
+      }
+    },
+    "%@　%@ → %@": {
+      "comment": "Timetable change summary. Arguments are the headline and the original and new values.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@ → %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@　%@ → %@"
+          }
+        }
+      }
+    },
+    "%@　%@限　%@ → %@": {
+      "comment": "Timetable change summary. Arguments are the headline, period numbers, and original and new values.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Periods %@, %@ → %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@　%@限　%@ → %@"
+          }
+        }
+      }
+    },
+    "%@　変更前の%@ %@": {
+      "comment": "Timetable change summary. Arguments are the headline, field name, and original value.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Previous %@: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@　変更前の%@ %@"
+          }
+        }
+      }
+    },
+    "%@　変更後の%@ %@": {
+      "comment": "Timetable change summary. Arguments are the headline, field name, and new value.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: New %@: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@　変更後の%@ %@"
+          }
+        }
+      }
+    },
+    "%@、%@": {
+      "comment": "VoiceOver format for an unchanged field and its value.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@、%@"
+          }
+        }
+      }
+    },
     "%@、変更前、%@、変更後、%@": {
       "comment": "VoiceOver label in timetable lesson and change details.",
       "localizations": {
@@ -118,6 +226,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@、変更前、%@、変更後、%@"
+          }
+        }
+      }
+    },
+    "%@から補完": {
+      "comment": "Source for an inferred field in timetable change details.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filled in from %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@から補完"
           }
         }
       }
@@ -239,6 +365,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@の資料を確認"
+          }
+        }
+      }
+    },
+    "%@の適用内容": {
+      "comment": "Action that opens the effect of a timetable change on an additional class.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes Applied to %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の適用内容"
           }
         }
       }
@@ -426,6 +570,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@倍"
+          }
+        }
+      }
+    },
+    "%@限　%@": {
+      "comment": "Heading in timetable change details for a given set of periods.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periods %@: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@限　%@"
           }
         }
       }
@@ -1336,6 +1498,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open iOS Settings"
+          }
+        }
+      }
+    },
+    "　": {
+      "comment": "Separator between affected subjects in a timetable change summary.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · "
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "　"
           }
         }
       }
@@ -4245,6 +4425,24 @@
         }
       }
     },
+    "・": {
+      "comment": "Separator between nonconsecutive period numbers.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・"
+          }
+        }
+      }
+    },
     "一覧": {
       "comment": "Label in main navigation and setup. Screen title in Links.",
       "localizations": {
@@ -5090,6 +5288,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "件数"
+          }
+        }
+      }
+    },
+    "休講": {
+      "comment": "Heading and badge for a canceled lesson.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "休講"
           }
         }
       }
@@ -5944,6 +6160,24 @@
         }
       }
     },
+    "元の記載：%@": {
+      "comment": "Original source entry in a related timetable change.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original entry: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の記載：%@"
+          }
+        }
+      }
+    },
     "元の資料": {
       "comment": "Text in timetable lesson and change details.",
       "localizations": {
@@ -5957,6 +6191,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "元の資料"
+          }
+        }
+      }
+    },
+    "元の資料の「%@」": {
+      "comment": "Indicates a source document field name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” in the source document"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の資料の「%@」"
           }
         }
       }
@@ -7460,6 +7712,24 @@
         }
       }
     },
+    "変更前は%@から補完": {
+      "comment": "Indicates the source of an inferred original field value.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original value filled in from %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更前は%@から補完"
+          }
+        }
+      }
+    },
     "変更前：": {
       "comment": "Text in timetable lesson and change details.",
       "localizations": {
@@ -7473,6 +7743,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "変更前："
+          }
+        }
+      }
+    },
+    "変更前：%@": {
+      "comment": "Original value in a related timetable change.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更前：%@"
           }
         }
       }
@@ -7541,6 +7829,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "変更後："
+          }
+        }
+      }
+    },
+    "変更後：%@": {
+      "comment": "New value in a related timetable change.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更後：%@"
           }
         }
       }
@@ -8979,6 +9285,42 @@
         }
       }
     },
+    "教員・教室変更": {
+      "comment": "Timetable change summary heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teacher and Room Changes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教員・教室変更"
+          }
+        }
+      }
+    },
+    "教員変更": {
+      "comment": "Timetable change summary heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teacher Change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教員変更"
+          }
+        }
+      }
+    },
     "教室": {
       "comment": "Field label in lesson detail from PDF. Field label in exam and exam return analysis. Field label in timetable lesson and change details.",
       "localizations": {
@@ -8992,6 +9334,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "教室"
+          }
+        }
+      }
+    },
+    "教室変更": {
+      "comment": "Timetable change summary heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room Change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教室変更"
           }
         }
       }
@@ -9659,6 +10019,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "時限："
+          }
+        }
+      }
+    },
+    "時限：%@": {
+      "comment": "Period value in a related timetable change.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periods: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時限：%@"
           }
         }
       }
@@ -10924,6 +11302,78 @@
         }
       }
     },
+    "科目・教員・教室変更": {
+      "comment": "Timetable change summary heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject, Teacher, and Room Changes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目・教員・教室変更"
+          }
+        }
+      }
+    },
+    "科目・教員変更": {
+      "comment": "Timetable change summary heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject and Teacher Changes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目・教員変更"
+          }
+        }
+      }
+    },
+    "科目・教室変更": {
+      "comment": "Timetable change summary heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject and Room Changes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目・教室変更"
+          }
+        }
+      }
+    },
+    "科目変更": {
+      "comment": "Timetable change summary heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject Change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目変更"
+          }
+        }
+      }
+    },
     "移動する日付": {
       "comment": "Date picker label in Timetable.",
       "localizations": {
@@ -11971,6 +12421,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "補完年度（自動：%lld年度）"
+          }
+        }
+      }
+    },
+    "補講": {
+      "comment": "Heading and badge for a make-up lesson.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make-up Lesson"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "補講"
           }
         }
       }
@@ -14097,6 +14565,24 @@
         }
       }
     },
+    "除外した行：%@": {
+      "comment": "Notice listing excluded spreadsheet rows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluded rows: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外した行：%@"
+          }
+        }
+      }
+    },
     "除外する行：": {
       "comment": "Text in timetable change editor.",
       "localizations": {
@@ -14110,6 +14596,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "除外する行："
+          }
+        }
+      }
+    },
+    "除外する行：%@": {
+      "comment": "Confirmation listing spreadsheet rows to be excluded.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rows to exclude: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外する行：%@"
           }
         }
       }

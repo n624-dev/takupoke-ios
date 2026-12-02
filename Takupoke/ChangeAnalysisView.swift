@@ -69,7 +69,7 @@ struct ChangeAnalysisView: View {
                 Section {
                     Text("\(skipped.count)行を除外して読み込んでいます。更新後も元の行の内容が同じ場合は引き継ぎます。")
                         .accessibilityIdentifier("change-skipped-count")
-                    Text("除外した行：" + ChangeReviewGroup.rangeLabel(skipped))
+                    Text("除外した行：\(ChangeReviewGroup.rangeLabel(skipped))")
                         .accessibilityIdentifier("change-skipped-rows")
                 }
             }

@@ -81,35 +81,35 @@ extension TimetablePresentation {
                     Text(TimetableDisplayText.classNames([change.displayClassName] +
                         selection.additionalAffiliations.map(\.change.displayClassName)))
                     ForEach(selection.additionalAffiliations) { affiliation in
-                        NavigationLink(TimetableDisplayText.className(affiliation.change.displayClassName) + "の適用内容") {
+                        NavigationLink("\(TimetableDisplayText.className(affiliation.change.displayClassName))の適用内容") {
                             AnyView(changeDetail(affiliation))
                         }
                     }
                 }
             }
             ForEach(Array(comparison.groups.enumerated()), id: \.offset) { _, group in
-                let prefix = comparison.groups.count > 1 ? group.periods.map(String.init).joined(separator: "・") + "限　" : ""
+                let numbers = group.periods.map(String.init).joined(separator: String(localized: "・"))
                 if change.isCancellation || change.isMakeup {
-                    Section(prefix + change.cardKindLabel) {
+                    Section(changeGroupTitle(comparison.heading, numbers: numbers, needsPeriods: comparison.groups.count > 1)) {
                         ForEach(group.pairs, id: \.field) { pair in
                             let value = change.isMakeup ? pair.after :
                                 (pair.before.isEmpty && pair.field != .subject ? pair.after : pair.before)
                             if !value.isEmpty {
-                                LabeledContent(pair.field.rawValue, value: TimetableDisplayText.kana(value))
-                                if change.isCancellation, let source = pair.source { Text(source + "から補完").font(.caption) }
+                                LabeledContent(pair.field.title, value: TimetableDisplayText.kana(value))
+                                if change.isCancellation, let source = pair.source { Text("\(source.title)から補完").font(.caption) }
                             }
                         }
                     }
                 } else {
                     let changed = group.pairs.filter(\.changed)
                     if !changed.isEmpty {
-                        Section(prefix + "変更した項目") {
+                        Section(changeGroupTitle(String(localized: "変更した項目"), numbers: numbers, needsPeriods: comparison.groups.count > 1)) {
                             ForEach(changed, id: \.field) { pair in ChangeFieldRow(pair: pair) }
                         }
                     }
                     let remaining = group.pairs.filter { !$0.changed }
                     if !remaining.isEmpty {
-                        Section(prefix + "その他の授業情報") {
+                        Section(changeGroupTitle(String(localized: "その他の授業情報"), numbers: numbers, needsPeriods: comparison.groups.count > 1)) {
                             ForEach(remaining, id: \.field) { pair in ChangeFieldRow(pair: pair) }
                         }
                     }
@@ -118,7 +118,7 @@ extension TimetablePresentation {
                     Section("変更前の候補") {
                         ForEach(Array(group.unresolved.enumerated()), id: \.offset) { _, base in
                             VStack(alignment: .leading) {
-                                Text(group.periods.map(String.init).joined(separator: "・") + "限　" + base.source).font(.caption)
+                                Text("\(numbers)限　\(base.source.title)").font(.caption)
                                 Text([base.names.detailSubject, base.names.detailTeacher, base.names.detailRoom]
                                     .filter { !$0.isEmpty }.joined(separator: "　"))
                             }
@@ -129,7 +129,8 @@ extension TimetablePresentation {
             Section("変更理由・備考") {
                 LabeledContent("変更理由", value: change.reason ?? String(localized: "記載なし"))
                 if change.reason != nil {
-                    Text(change.personalReason == true ? "個人修正" : (change.reasonSource.map { "元の資料の「" + $0 + "」" } ?? "元の資料")).font(.caption)
+                    Text(change.personalReason == true ? String(localized: "個人修正") :
+                        (change.reasonSource.map { String(localized: "元の資料の「\($0)」") } ?? String(localized: "元の資料"))).font(.caption)
                 }
                 let note = change.remainingNote ?? change.note
                 if !note.isEmpty {
@@ -166,7 +167,7 @@ extension TimetablePresentation {
                     ForEach(Array(selection.relatedChanges.enumerated()), id: \.offset) { _, related in
                         let relatedNames = mappings.names(for: related)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(TimetableDisplayText.kana(related.note.isEmpty ? "時間割変更" : related.note))
+                            Text(related.note.isEmpty ? String(localized: "時間割変更") : TimetableDisplayText.kana(related.note))
                                 .font(.headline)
                             if let previous = related.retainedFrom {
                                 Text("前回結果・参考").font(.caption).foregroundStyle(.secondary)
@@ -176,15 +177,15 @@ extension TimetablePresentation {
                             if related.displayClassName != change.displayClassName {
                                 Text(TimetableDisplayText.className(related.displayClassName)).font(.caption)
                             }
-                            Text("時限：" + related.displayPeriod)
+                            Text("時限：\(related.displayPeriod)")
                             if !relatedNames.before.detailSubject.isEmpty {
-                                Text("変更前：" + TimetableDisplayText.kana(relatedNames.before.detailSubject))
+                                Text("変更前：\(TimetableDisplayText.kana(relatedNames.before.detailSubject))")
                             }
                             if !relatedNames.after.detailSubject.isEmpty {
-                                Text("変更後：" + TimetableDisplayText.kana(relatedNames.after.detailSubject))
+                                Text("変更後：\(TimetableDisplayText.kana(relatedNames.after.detailSubject))")
                             }
                             if !related.raw_text.isEmpty {
-                                Text("元の記載：" + related.originalForDisplay).font(.caption)
+                                Text("元の記載：\(related.originalForDisplay)").font(.caption)
                                     .foregroundStyle(.secondary).textSelection(.enabled)
                             }
                         }
@@ -195,33 +196,37 @@ extension TimetablePresentation {
         .navigationTitle("時間割変更")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private func changeGroupTitle(_ heading: String, numbers: String, needsPeriods: Bool) -> String {
+        needsPeriods ? String(localized: "\(numbers)限　\(heading)") : heading
+    }
 }
 
 private struct ChangeFieldRow: View {
     let pair: ChangeComparison.Pair
     @Environment(\.dynamicTypeSize) private var size
-    private var before: String { pair.before.isEmpty ? "記載なし" : TimetableDisplayText.kana(pair.before) }
-    private var after: String { pair.after.isEmpty ? "記載なし" : TimetableDisplayText.kana(pair.after) }
+    private var before: String { pair.before.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.kana(pair.before) }
+    private var after: String { pair.after.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.kana(pair.after) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if pair.before == pair.after {
-                LabeledContent(pair.field.rawValue, value: before)
+                LabeledContent(pair.field.title, value: before)
             } else {
-                Text(pair.field.rawValue).font(.headline)
+                Text(pair.field.title).font(.headline)
                 let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top))
                 layout {
                     VStack(alignment: .leading) { Text("変更前").font(.caption); Text(before) }
                     VStack(alignment: .leading) { Text("変更後").font(.caption); Text(after).fontWeight(pair.changed ? .bold : .regular) }
                 }
             }
-            if let source = pair.source { Text("変更前は" + source + "から補完").font(.caption).foregroundStyle(.secondary) }
+            if let source = pair.source { Text("変更前は\(source.title)から補完").font(.caption).foregroundStyle(.secondary) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(pair.before == pair.after ? "\(pair.field.rawValue)、\(before)" :
-            "\(pair.field.rawValue)、変更前、\(before)、変更後、\(after)")
+        .accessibilityLabel(pair.before == pair.after ? "\(pair.field.title)、\(before)" :
+            "\(pair.field.title)、変更前、\(before)、変更後、\(after)")
         .accessibilityIdentifier("change-detail-" + (pair.field == .room ? "room" : pair.field == .teacher ? "teacher" : "subject"))
-        .accessibilityValue(pair.source.map { "変更前は" + $0 + "から補完" } ?? "")
+        .accessibilityValue(pair.source.map { String(localized: "変更前は\($0.title)から補完") } ?? "")
     }
 }
