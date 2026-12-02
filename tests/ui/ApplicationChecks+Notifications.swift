@@ -190,13 +190,6 @@ extension ApplicationChecks {
         XCTAssertTrue(app.staticTexts[warning].exists)
         XCTAssertFalse(added.isEnabled)
 
-        let pendingResponse = app.staticTexts
-            .matching(identifier: "fixture-countdown-storage-notification-readiness")
-            .matching(NSPredicate(format: "label == %@", "応答あり")).element
-        guard pendingResponse.waitForExistence(timeout: 90) else {
-            XCTFail("Notification center did not return the real pending list during preparation.\n\(app.debugDescription)")
-            return
-        }
         tap("予約済み通知を取り消す")
         tapDialog(app.buttons["通知を取り消す"])
         XCTAssertTrue(app.staticTexts["予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。"]

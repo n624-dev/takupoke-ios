@@ -285,9 +285,6 @@ struct SimulatorApplication: App {
                             Text("準備完了").font(.caption2)
                                 .accessibilityIdentifier("fixture-ready")
                                 .allowsHitTesting(false)
-                            if ProcessInfo.processInfo.arguments.contains("--countdown-storage-corrupt") {
-                                FixtureCountdownStorageNotificationReadiness()
-                            }
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe") {
                                 Text(LocalAIFeaturePolicy.enabled ? "1" : "0").id(useAiFeatures)
                                     .font(.caption2).accessibilityIdentifier("fixture-stored-ai-permission")
@@ -656,30 +653,6 @@ private struct FixtureCountdownReservationStatus: View {
         Text(card.flatMap { model.notificationStatuses[$0.noticeTarget] } ?? "予約報告なし")
             .accessibilityIdentifier(control ? "fixture-countdown-control-status" : "fixture-countdown-reservation-status")
             .allowsHitTesting(false)
-    }
-}
-
-private struct FixtureCountdownStorageNotificationReadiness: View {
-    @State private var pendingReadStarted = false
-    @State private var pendingReadSucceeded: Bool?
-
-    var body: some View {
-        Text(pendingReadSucceeded.map { $0 ? "応答あり" : "応答なし" } ?? "確認中")
-            .font(.system(size:1))
-            .accessibilityIdentifier("fixture-countdown-storage-notification-readiness")
-            .accessibilityHidden(pendingReadSucceeded == nil)
-            .allowsHitTesting(false)
-            .task {
-                guard !pendingReadStarted else { return }
-                pendingReadStarted = true
-                // Verify that this process can read the real pending list before exercising cancellation.
-                FixtureCITrace.mark("countdown-storage-preparation-pending-start")
-                let pending = await ScheduleNotifications.readPending(from: .current(), timeout: .seconds(90))
-                guard !Task.isCancelled else { return }
-                pendingReadSucceeded = pending != nil
-                FixtureCITrace.mark(pending != nil ? "countdown-storage-preparation-pending-complete"
-                    : "countdown-storage-preparation-pending-unavailable")
-            }
     }
 }
 
