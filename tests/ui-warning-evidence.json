@@ -1,0 +1,1730 @@
+{
+  "captures": {
+    "testChangeReviewShowsInvalidItemAndPreviewFailure": [
+      {
+        "id": "change-review-item-invalid",
+        "screen": "Personal workbook correction",
+        "state": "review-item-invalid",
+        "position": "current"
+      },
+      {
+        "id": "change-preview-load-failed",
+        "screen": "Personal workbook correction",
+        "state": "preview-load-failed",
+        "position": "current"
+      }
+    ],
+    "testChangeReviewShowsUnusablePreviousEdit": [
+      {
+        "id": "change-review-previous-edit-conflict",
+        "screen": "Personal workbook correction",
+        "state": "review-previous-edit-conflict",
+        "position": "current"
+      },
+      {
+        "id": "change-review-column-unavailable",
+        "screen": "Personal workbook correction",
+        "state": "review-column-unavailable",
+        "position": "current"
+      }
+    ],
+    "testChangeReviewWriteFailureKeepsEditsAndCanRetry": [
+      {
+        "id": "change-review-save-failed",
+        "screen": "Personal workbook correction",
+        "state": "review-save-failed",
+        "position": "current"
+      }
+    ],
+    "testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch": [
+      {
+        "id": "change-review-weekday-unresolved",
+        "screen": "Personal workbook correction",
+        "state": "review-weekday-unresolved",
+        "position": "current"
+      },
+      {
+        "id": "change-review-confirmation",
+        "screen": "Personal workbook correction",
+        "state": "review-confirmation",
+        "position": "dialog"
+      },
+      {
+        "id": "change-review-saved",
+        "screen": "Personal workbook correction",
+        "state": "review-saved",
+        "position": "current"
+      }
+    ],
+    "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite": [
+      {
+        "id": "countdown-input-end-before-start",
+        "screen": "Countdown",
+        "state": "input-end-before-start",
+        "position": "current"
+      },
+      {
+        "id": "countdown-registration-write-failed",
+        "screen": "Countdown",
+        "state": "registration-write-failed",
+        "position": "current"
+      },
+      {
+        "id": "countdown-input-progress-origin-invalid",
+        "screen": "Countdown",
+        "state": "input-progress-origin-invalid",
+        "position": "current"
+      },
+      {
+        "id": "countdown-permission-check-failed",
+        "screen": "Countdown",
+        "state": "permission-check-failed",
+        "position": "current"
+      }
+    ],
+    "testCountdownRecoveryFailuresKeepOriginalStorage": [
+      {
+        "id": "countdown-stop-notices-failed",
+        "screen": "Countdown",
+        "state": "stop-notices-failed",
+        "position": "current"
+      },
+      {
+        "id": "countdown-reset-failed",
+        "screen": "Countdown",
+        "state": "reset-failed",
+        "position": "current"
+      }
+    ],
+    "testCountdownLegacyMigrationFailurePreservesSavedOrigin": [
+      {
+        "id": "countdown-migration-failed",
+        "screen": "Countdown",
+        "state": "migration-failed",
+        "position": "current"
+      }
+    ],
+    "testCountdownSourceFetchAndOriginWarnings": [
+      {
+        "id": "countdown-source-required-year-unavailable",
+        "screen": "Countdown",
+        "state": "source-required-year-unavailable",
+        "position": "current"
+      },
+      {
+        "id": "countdown-target-changed",
+        "screen": "Countdown",
+        "state": "target-changed",
+        "position": "current"
+      },
+      {
+        "id": "countdown-source-fetch-failed",
+        "screen": "Countdown",
+        "state": "source-fetch-failed",
+        "position": "current"
+      }
+    ],
+    "testCountdownClassOriginReadFailure": [
+      {
+        "id": "countdown-origin-unreadable",
+        "screen": "Countdown",
+        "state": "origin-unreadable",
+        "position": "current"
+      }
+    ],
+    "testNotificationWarningAfterAuthorizationErrors": [
+      {
+        "id": "schedule-notification-permission-check-failed",
+        "screen": "Notifications",
+        "state": "notification-permission-check-failed",
+        "position": "current"
+      },
+      {
+        "id": "schedule-notification-registration-failed",
+        "screen": "Notifications",
+        "state": "notification-registration-failed",
+        "position": "current"
+      }
+    ],
+    "testNotificationPermissionPromptAndDenial": [
+      {
+        "id": "schedule-notification-system-prompt",
+        "screen": "Notifications",
+        "state": "notification-system-prompt",
+        "position": "current"
+      },
+      {
+        "id": "schedule-notification-settings-denied",
+        "screen": "Notifications",
+        "state": "notification-settings-denied",
+        "position": "current"
+      }
+    ],
+    "testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover": [
+      {
+        "id": "home-auxiliary-special-load-failed",
+        "screen": "Home",
+        "state": "auxiliary-special-load-failed",
+        "position": "current"
+      },
+      {
+        "id": "home-auxiliary-events-load-failed",
+        "screen": "Home",
+        "state": "auxiliary-events-load-failed",
+        "position": "current"
+      },
+      {
+        "id": "week-auxiliary-special-load-failed",
+        "screen": "Timetable week",
+        "state": "auxiliary-special-load-failed",
+        "position": "current"
+      },
+      {
+        "id": "week-auxiliary-events-load-failed",
+        "screen": "Timetable week",
+        "state": "auxiliary-events-load-failed",
+        "position": "current"
+      },
+      {
+        "id": "files-exam-database-unreadable",
+        "screen": "Timetable files",
+        "state": "exam-database-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "home-auxiliary-load-recovered",
+        "screen": "Home",
+        "state": "auxiliary-load-recovered",
+        "position": "current"
+      }
+    ],
+    "testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair": [
+      {
+        "id": "events-year-cache-recovered",
+        "screen": "School events",
+        "state": "year-cache-recovered",
+        "position": "current"
+      },
+      {
+        "id": "events-invalid-year",
+        "screen": "School events",
+        "state": "invalid-year",
+        "position": "current"
+      },
+      {
+        "id": "events-year-cache-corrupt",
+        "screen": "School events",
+        "state": "year-cache-corrupt",
+        "position": "current"
+      }
+    ],
+    "testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent": [
+      {
+        "id": "events-source-publication-waiting",
+        "screen": "School events",
+        "state": "source-publication-waiting",
+        "position": "current"
+      },
+      {
+        "id": "home-events-source-publication-waiting",
+        "screen": "Home",
+        "state": "events-source-publication-waiting",
+        "position": "current"
+      },
+      {
+        "id": "week-events-source-publication-waiting",
+        "screen": "Timetable week",
+        "state": "events-source-publication-waiting",
+        "position": "current"
+      }
+    ],
+    "testCountdownDeleteWriteFailureKeepsDetailAndCanRetry": [
+      {
+        "id": "countdown-delete-confirmation",
+        "screen": "Countdown",
+        "state": "delete-confirmation",
+        "position": "dialog"
+      },
+      {
+        "id": "countdown-delete-write-failed",
+        "screen": "Countdown",
+        "state": "delete-write-failed",
+        "position": "current"
+      },
+      {
+        "id": "countdown-delete-recovered",
+        "screen": "Countdown",
+        "state": "delete-recovered",
+        "position": "current"
+      },
+      {
+        "id": "countdown-delete-recovered-after-relaunch",
+        "screen": "Countdown",
+        "state": "delete-recovered-after-relaunch",
+        "position": "current"
+      }
+    ],
+    "testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList": [
+      {
+        "id": "countdown-notification-target-missing",
+        "screen": "Countdown",
+        "state": "notification-target-missing",
+        "position": "current"
+      },
+      {
+        "id": "countdown-notification-storage-unreadable",
+        "screen": "Countdown",
+        "state": "notification-storage-unreadable",
+        "position": "current"
+      }
+    ],
+    "testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration": [
+      {
+        "id": "countdown-storage-corrupt",
+        "screen": "Countdown",
+        "state": "storage-corrupt",
+        "position": "current"
+      },
+      {
+        "id": "countdown-storage-stop-notices-confirmation",
+        "screen": "Countdown",
+        "state": "storage-stop-notices-confirmation",
+        "position": "dialog"
+      },
+      {
+        "id": "countdown-storage-notices-stopped",
+        "screen": "Countdown",
+        "state": "storage-notices-stopped",
+        "position": "current"
+      },
+      {
+        "id": "countdown-storage-reset-confirmation",
+        "screen": "Countdown",
+        "state": "storage-reset-confirmation",
+        "position": "dialog"
+      },
+      {
+        "id": "countdown-storage-reset-completed",
+        "screen": "Countdown",
+        "state": "storage-reset-completed",
+        "position": "current"
+      },
+      {
+        "id": "countdown-storage-recovered",
+        "screen": "Countdown",
+        "state": "storage-recovered",
+        "position": "current"
+      }
+    ],
+    "testNotificationControlsAndAppearance": [
+      {
+        "id": "schedule-notification-settings-enabled",
+        "screen": "Notifications",
+        "state": "notification-settings-enabled",
+        "position": "current"
+      }
+    ],
+    "testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors": [
+      {
+        "id": "countdown-reminder-duplicates",
+        "screen": "Countdown",
+        "state": "reminder-duplicates",
+        "position": "current"
+      }
+    ],
+    "testRecoveryWarningsShowMissingSourceAndFailedOCR": [
+      {
+        "id": "recovery-source-missing",
+        "screen": "PDF recovery",
+        "state": "source-missing",
+        "position": "current"
+      },
+      {
+        "id": "recovery-ocr-failed",
+        "screen": "PDF recovery",
+        "state": "ocr-failed",
+        "position": "current"
+      }
+    ],
+    "testRecoveryWarningsShowCancellationAndRestart": [
+      {
+        "id": "recovery-ocr-user-cancelled",
+        "screen": "PDF recovery",
+        "state": "ocr-user-cancelled",
+        "position": "current"
+      },
+      {
+        "id": "recovery-ocr-cancelled",
+        "screen": "PDF recovery",
+        "state": "ocr-cancelled",
+        "position": "current"
+      },
+      {
+        "id": "recovery-restart-succeeded",
+        "screen": "PDF recovery",
+        "state": "restart-succeeded",
+        "position": "current"
+      }
+    ],
+    "testRecoveryModelAvailabilityAndReadFailureShowGuidance": [
+      {
+        "id": "recovery-model-failed",
+        "screen": "PDF recovery",
+        "state": "model-failed",
+        "position": "current"
+      },
+      {
+        "id": "recovery-model-unavailable",
+        "screen": "PDF recovery",
+        "state": "model-unavailable",
+        "position": "current"
+      }
+    ],
+    "testRecoveryModelRuntimeFailureCanRetry": [
+      {
+        "id": "recovery-model-runtime-failed",
+        "screen": "PDF recovery",
+        "state": "model-runtime-failed",
+        "position": "current"
+      },
+      {
+        "id": "recovery-model-runtime-retry",
+        "screen": "PDF recovery",
+        "state": "model-runtime-retry",
+        "position": "current"
+      }
+    ],
+    "testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry": [
+      {
+        "id": "recovery-adoption-write-failed",
+        "screen": "PDF recovery",
+        "state": "adoption-write-failed",
+        "position": "current"
+      }
+    ],
+    "testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption": [
+      {
+        "id": "recovery-preview-awaits-adoption",
+        "screen": "PDF recovery",
+        "state": "preview-awaits-adoption",
+        "position": "current"
+      },
+      {
+        "id": "recovery-preview-adopted",
+        "screen": "PDF recovery",
+        "state": "preview-adopted",
+        "position": "current"
+      }
+    ],
+    "testTimetableTimesRevisionFailureKeepsSavedTimes": [
+      {
+        "id": "data-times-revision-failure",
+        "screen": "Distributed data details",
+        "state": "times-revision-failure",
+        "position": "current"
+      },
+      {
+        "id": "data-times-revision-failure-retains-saved-time",
+        "screen": "Distributed data details",
+        "state": "times-revision-failure-retains-saved-time",
+        "position": "current"
+      }
+    ],
+    "testSchoolEventsFirstFetchFailureAndRecovery": [
+      {
+        "id": "events-fetch-first-failed",
+        "screen": "School events",
+        "state": "fetch-first-failed",
+        "position": "current"
+      },
+      {
+        "id": "events-first-fetch-recovered",
+        "screen": "School events",
+        "state": "first-fetch-recovered",
+        "position": "current"
+      }
+    ],
+    "testSchoolEventsCachedFetchFailurePreservesResult": [
+      {
+        "id": "events-fetch-failed-cached",
+        "screen": "School events",
+        "state": "fetch-failed-cached",
+        "position": "current"
+      },
+      {
+        "id": "events-failed-refresh-retains-saved-result",
+        "screen": "School events",
+        "state": "failed-refresh-retains-saved-result",
+        "position": "current"
+      }
+    ],
+    "testSchoolEventsCancellationKeepsRetryAvailable": [
+      {
+        "id": "events-fetch-cancelled",
+        "screen": "School events",
+        "state": "fetch-cancelled",
+        "position": "current"
+      },
+      {
+        "id": "events-cancelled-fetch-recovered",
+        "screen": "School events",
+        "state": "cancelled-fetch-recovered",
+        "position": "current"
+      }
+    ],
+    "testSchoolEventsSaveFailureAllowsRetry": [
+      {
+        "id": "events-cache-save-failed",
+        "screen": "School events",
+        "state": "cache-save-failed",
+        "position": "current"
+      },
+      {
+        "id": "events-cache-save-recovered",
+        "screen": "School events",
+        "state": "cache-save-recovered",
+        "position": "current"
+      }
+    ],
+    "testSchoolEventsSourceUnverifiedPreservesResult": [
+      {
+        "id": "events-source-unverified",
+        "screen": "School events",
+        "state": "source-unverified",
+        "position": "current"
+      },
+      {
+        "id": "events-settings-source-unverified",
+        "screen": "School events",
+        "state": "settings-source-unverified",
+        "position": "current"
+      }
+    ],
+    "testStatusShowsDeviceNetworkAndStorageFailures": [
+      {
+        "id": "status-device-network-unavailable",
+        "screen": "Status",
+        "state": "device-network-unavailable",
+        "position": "current"
+      },
+      {
+        "id": "status-device-storage-unavailable",
+        "screen": "Status",
+        "state": "device-storage-unavailable",
+        "position": "current"
+      }
+    ],
+    "testStatusShowsExpiredFunctionWithFreshSibling": [
+      {
+        "id": "status-functional-stale",
+        "screen": "Status",
+        "state": "functional-stale",
+        "position": "current"
+      }
+    ],
+    "testStatusShowsActiveAndResolvedIncidents": [
+      {
+        "id": "status-incidents-active-and-resolved",
+        "screen": "Status",
+        "state": "incidents-active-and-resolved",
+        "position": "current"
+      },
+      {
+        "id": "status-resolved-incident-details",
+        "screen": "Status",
+        "state": "resolved-incident-details",
+        "position": "current"
+      }
+    ],
+    "testStatusMonitoringFailureRetainsPreviousResult": [
+      {
+        "id": "status-monitoring-failed-previous",
+        "screen": "Status",
+        "state": "monitoring-failed-previous",
+        "position": "current"
+      },
+      {
+        "id": "status-monitoring-revalidated",
+        "screen": "Status",
+        "state": "monitoring-revalidated",
+        "position": "current"
+      }
+    ],
+    "testStatusShowsPublisherUpdateWaiting": [
+      {
+        "id": "status-publisher-update-waiting",
+        "screen": "Status",
+        "state": "publisher-update-waiting",
+        "position": "current"
+      },
+      {
+        "id": "events-publisher-update-waiting",
+        "screen": "School events",
+        "state": "publisher-update-waiting",
+        "position": "current"
+      }
+    ],
+    "testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals": [
+      {
+        "id": "retention-recovered-dialog",
+        "screen": "Data retention",
+        "state": "recovered-dialog",
+        "position": "dialog"
+      },
+      {
+        "id": "retention-recovered-home",
+        "screen": "Data retention",
+        "state": "recovered-home",
+        "position": "current"
+      }
+    ],
+    "testSettingsGroupsAndCompactDataOverviews": [
+      {
+        "id": "files-automatic-refresh-paused",
+        "screen": "Timetable files",
+        "state": "automatic-refresh-paused",
+        "position": "current"
+      },
+      {
+        "id": "files-automatic-refresh-resumed",
+        "screen": "Timetable files",
+        "state": "automatic-refresh-resumed",
+        "position": "current"
+      }
+    ],
+    "testStatusScreenUsesPublicResourcesAndDataRoutes": [
+      {
+        "id": "status-data-confirmed",
+        "screen": "Status",
+        "state": "data-confirmed",
+        "position": "current"
+      },
+      {
+        "id": "data-links-confirmed",
+        "screen": "Distributed data details",
+        "state": "links-confirmed",
+        "position": "current"
+      },
+      {
+        "id": "status-monitored-service-normal",
+        "screen": "Status",
+        "state": "monitored-service-normal",
+        "position": "current"
+      }
+    ],
+    "testEmptyDataCanBeConfigured": [
+      {
+        "id": "settings-data-unacquired",
+        "screen": "Settings",
+        "state": "data-unacquired",
+        "position": "current"
+      },
+      {
+        "id": "files-unselected",
+        "screen": "Timetable files",
+        "state": "unselected",
+        "position": "current"
+      }
+    ],
+    "testChangedAccountDataNoticeOpensSharedAcquisition": [
+      {
+        "id": "home-data-update-available",
+        "screen": "Home",
+        "state": "data-update-available",
+        "position": "current"
+      }
+    ],
+    "testFileFailuresKeepResultsAndStayInTheirOwnDetails": [
+      {
+        "id": "file-normal-parsed",
+        "screen": "File detail and original",
+        "state": "normal-parsed",
+        "position": "current"
+      },
+      {
+        "id": "file-changes-acquisition-failed-previous",
+        "screen": "File detail and original",
+        "state": "changes-acquisition-failed-previous",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-parse-failed-previous",
+        "screen": "File detail and original",
+        "state": "exam-parse-failed-previous",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-parse-failed-code",
+        "screen": "File detail and original",
+        "state": "exam-parse-failed-code",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-awaits-application",
+        "screen": "File detail and original",
+        "state": "exam-awaits-application",
+        "position": "current"
+      },
+      {
+        "id": "home-file-change-previous",
+        "screen": "Home",
+        "state": "file-change-previous",
+        "position": "scrolled-warning"
+      },
+      {
+        "id": "home-file-change-previous-enlarged",
+        "screen": "Home",
+        "state": "file-change-previous-enlarged",
+        "position": "scrolled-warning"
+      },
+      {
+        "id": "home-file-exam-previous",
+        "screen": "Home",
+        "state": "file-exam-previous",
+        "position": "scrolled-warning"
+      },
+      {
+        "id": "home-file-exam-previous-enlarged",
+        "screen": "Home",
+        "state": "file-exam-previous-enlarged",
+        "position": "scrolled-warning"
+      }
+    ],
+    "testSetupCanBeSkippedAndOffersAllFiles": [
+      {
+        "id": "setup-acquisition-normal",
+        "screen": "Initial setup",
+        "state": "acquisition-normal",
+        "position": "current"
+      },
+      {
+        "id": "setup-files-normal",
+        "screen": "Initial setup",
+        "state": "files-normal",
+        "position": "current"
+      }
+    ],
+    "testDistributedFailuresKeepSavedDataAndClearAfterRetry": [
+      {
+        "id": "links-network-failed-cached",
+        "screen": "Links tab",
+        "state": "network-failed-cached",
+        "position": "current"
+      },
+      {
+        "id": "settings-distributed-revision-failed",
+        "screen": "Settings",
+        "state": "distributed-revision-failed",
+        "position": "current"
+      },
+      {
+        "id": "data-times-network-revision-failure",
+        "screen": "Distributed data details",
+        "state": "times-network-revision-failure",
+        "position": "current"
+      },
+      {
+        "id": "status-monitoring-offline",
+        "screen": "Status",
+        "state": "monitoring-offline",
+        "position": "current"
+      },
+      {
+        "id": "status-service-unconfirmed",
+        "screen": "Status",
+        "state": "service-unconfirmed",
+        "position": "current"
+      },
+      {
+        "id": "links-network-recovered",
+        "screen": "Links tab",
+        "state": "network-recovered",
+        "position": "current"
+      },
+      {
+        "id": "status-service-recovered",
+        "screen": "Status",
+        "state": "service-recovered",
+        "position": "current"
+      }
+    ],
+    "testAuthenticationFailureIsVisibleInSettingsAndSetup": [
+      {
+        "id": "settings-acquisition-authentication-failed",
+        "screen": "Settings",
+        "state": "acquisition-authentication-failed",
+        "position": "current"
+      },
+      {
+        "id": "mapping-authentication-failed-cached",
+        "screen": "Name mapping",
+        "state": "authentication-failed-cached",
+        "position": "current"
+      },
+      {
+        "id": "setup-acquisition-authentication-failed",
+        "screen": "Initial setup",
+        "state": "acquisition-authentication-failed",
+        "position": "current"
+      },
+      {
+        "id": "settings-authentication-revision-recovered",
+        "screen": "Settings",
+        "state": "authentication-revision-recovered",
+        "position": "current"
+      },
+      {
+        "id": "data-links-authentication-failed",
+        "screen": "Distributed data details",
+        "state": "links-authentication-failed",
+        "position": "current"
+      },
+      {
+        "id": "data-times-authentication-failed",
+        "screen": "Distributed data details",
+        "state": "times-authentication-failed",
+        "position": "current"
+      }
+    ],
+    "testUnopenableSavedPDFShowsRecoveryGuidance": [
+      {
+        "id": "file-original-pdf-unreadable",
+        "screen": "File detail and original",
+        "state": "original-pdf-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "file-original-lease-unavailable",
+        "screen": "File detail and original",
+        "state": "original-lease-unavailable",
+        "position": "current"
+      },
+      {
+        "id": "file-original-pdf-opened",
+        "screen": "File detail and original",
+        "state": "original-pdf-opened",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-original-pdf-unreadable",
+        "screen": "Exam saved PDF",
+        "state": "unreadable-document",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-original-lease-unavailable",
+        "screen": "Exam analysis detail",
+        "state": "original-lease-unavailable",
+        "position": "dialog"
+      },
+      {
+        "id": "file-return-original-pdf-unreadable",
+        "screen": "Exam-return saved PDF",
+        "state": "unreadable-document",
+        "position": "current"
+      },
+      {
+        "id": "file-return-original-lease-unavailable",
+        "screen": "Exam-return analysis detail",
+        "state": "original-lease-unavailable",
+        "position": "dialog"
+      },
+      {
+        "id": "file-return-diagnostic-retrieval-failed",
+        "screen": "Exam-return lesson detail",
+        "state": "position-diagnostic-retrieval-failed",
+        "position": "current"
+      }
+    ],
+    "testLinksCacheAndPreferencesWarningsRemainDistinct": [
+      {
+        "id": "links-preferences-unreadable",
+        "screen": "Links tab",
+        "state": "preferences-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "links-cache-unreadable",
+        "screen": "Links tab",
+        "state": "cache-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "links-preferences-partially-recovered",
+        "screen": "Links tab",
+        "state": "preferences-partially-recovered",
+        "position": "current"
+      },
+      {
+        "id": "links-preferences-recovered",
+        "screen": "Links tab",
+        "state": "preferences-recovered",
+        "position": "current"
+      }
+    ],
+    "testUnhandledLinkAndBundleErrorsShowTheirOwnMessages": [
+      {
+        "id": "links-open-app-failed",
+        "screen": "Links tab",
+        "state": "open-app-failed",
+        "position": "current"
+      },
+      {
+        "id": "support-legal-document-unreadable",
+        "screen": "Support",
+        "state": "legal-document-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "support-license-unreadable",
+        "screen": "Support",
+        "state": "license-unreadable",
+        "position": "current"
+      }
+    ],
+    "testFileDetailWarningsDistinguishParseAndAcquisitionFailures": [
+      {
+        "id": "file-changes-parse-failed",
+        "screen": "File detail and original",
+        "state": "changes-parse-failed",
+        "position": "current"
+      },
+      {
+        "id": "file-changes-invalid-year",
+        "screen": "File detail and original",
+        "state": "changes-invalid-year",
+        "position": "current"
+      },
+      {
+        "id": "files-access-expired-reselection",
+        "screen": "Timetable files",
+        "state": "access-expired-reselection",
+        "position": "current"
+      },
+      {
+        "id": "file-normal-parse-failed-code",
+        "screen": "File detail and original",
+        "state": "normal-parse-failed-code",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-return-parse-failed-code",
+        "screen": "File detail and original",
+        "state": "exam-return-parse-failed-code",
+        "position": "current"
+      },
+      {
+        "id": "file-normal-acquisition-failed",
+        "screen": "File detail and original",
+        "state": "normal-acquisition-failed",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-acquisition-failed",
+        "screen": "File detail and original",
+        "state": "exam-acquisition-failed",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-return-acquisition-failed",
+        "screen": "File detail and original",
+        "state": "exam-return-acquisition-failed",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-confirm-removal",
+        "screen": "File detail and original",
+        "state": "exam-confirm-removal",
+        "position": "dialog"
+      },
+      {
+        "id": "file-exam-return-confirm-removal",
+        "screen": "File detail and original",
+        "state": "exam-return-confirm-removal",
+        "position": "dialog"
+      }
+    ],
+    "testMaterialsStoreReadFailureDoesNotBecomeUnselected": [
+      {
+        "id": "home-primary-store-unreadable",
+        "screen": "Home",
+        "state": "primary-store-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "week-material-load-failed",
+        "screen": "Timetable week",
+        "state": "material-load-failed",
+        "position": "current"
+      },
+      {
+        "id": "files-materials-database-unreadable",
+        "screen": "Timetable files",
+        "state": "materials-database-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "files-materials-database-recovered",
+        "screen": "Timetable files",
+        "state": "materials-database-recovered",
+        "position": "current"
+      }
+    ],
+    "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup": [
+      {
+        "id": "links-network-first-failed",
+        "screen": "Links tab",
+        "state": "network-first-failed",
+        "position": "current"
+      },
+      {
+        "id": "setup-initial-links-authentication-failed",
+        "screen": "Initial setup",
+        "state": "initial-links-authentication-failed",
+        "position": "current"
+      }
+    ],
+    "testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate": [
+      {
+        "id": "mapping-package-invalid",
+        "screen": "Name mapping",
+        "state": "package-invalid",
+        "position": "current"
+      },
+      {
+        "id": "mapping-save-failed",
+        "screen": "Name mapping",
+        "state": "save-failed",
+        "position": "current"
+      },
+      {
+        "id": "mapping-cache-unreadable",
+        "screen": "Name mapping",
+        "state": "cache-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "mapping-acquisition-recovered",
+        "screen": "Name mapping",
+        "state": "acquisition-recovered",
+        "position": "current"
+      }
+    ],
+    "testFileOperationShowsCancellationAndSaveFailure": [
+      {
+        "id": "files-work-in-progress",
+        "screen": "Timetable files",
+        "state": "work-in-progress",
+        "position": "current"
+      },
+      {
+        "id": "files-cancellation-awaiting-termination",
+        "screen": "Timetable files",
+        "state": "cancellation-awaiting-termination",
+        "position": "current"
+      },
+      {
+        "id": "files-cancellation-completed",
+        "screen": "Timetable files",
+        "state": "cancellation-completed",
+        "position": "current"
+      },
+      {
+        "id": "files-save-failed",
+        "screen": "Timetable files",
+        "state": "save-failed",
+        "position": "current"
+      },
+      {
+        "id": "home-change-cancelled",
+        "screen": "Home",
+        "state": "change-cancelled",
+        "position": "current"
+      }
+    ],
+    "testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation": [
+      {
+        "id": "retention-marker-unreadable",
+        "screen": "Data retention",
+        "state": "marker-unreadable",
+        "position": "current"
+      },
+      {
+        "id": "retention-period-changed-dialog",
+        "screen": "Data retention",
+        "state": "period-changed-dialog",
+        "position": "dialog"
+      }
+    ],
+    "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable": [
+      {
+        "id": "home-normal-period-unconfirmed",
+        "screen": "Home",
+        "state": "normal-period-unconfirmed",
+        "position": "current"
+      },
+      {
+        "id": "file-normal-old-parser-result",
+        "screen": "File detail and original",
+        "state": "normal-old-parser-result",
+        "position": "current"
+      },
+      {
+        "id": "home-selected-class-unavailable",
+        "screen": "Home",
+        "state": "selected-class-unavailable",
+        "position": "current"
+      },
+      {
+        "id": "week-selected-class-unavailable",
+        "screen": "Timetable week",
+        "state": "selected-class-unavailable",
+        "position": "current"
+      },
+      {
+        "id": "file-changes-unavailable-class",
+        "screen": "File detail and original",
+        "state": "changes-unavailable-class",
+        "position": "current"
+      }
+    ],
+    "testFirstTimetableAcquisitionFailureExplainsReselection": [
+      {
+        "id": "home-timetable-acquisition-first-failed",
+        "screen": "Home",
+        "state": "timetable-acquisition-first-failed",
+        "position": "current"
+      }
+    ],
+    "testIPadRunsTheProductWarningInPhoneCompatibilityMode": [
+      {
+        "id": "ipad-phone-compatibility-home-warning",
+        "screen": "iPad compatibility mode",
+        "state": "phone-compatibility-home-warning",
+        "position": "current"
+      },
+      {
+        "id": "ipad-phone-compatibility-week-warning",
+        "screen": "Week timetable",
+        "state": "compatibility-warning",
+        "position": "current"
+      },
+      {
+        "id": "ipad-phone-compatibility-week-grid",
+        "screen": "Week timetable",
+        "state": "compatibility-compact-header",
+        "position": "current"
+      }
+    ],
+    "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument": [
+      {
+        "id": "files-partial-retention-repair",
+        "screen": "Timetable files",
+        "state": "partial-retention-repair",
+        "position": "current"
+      }
+    ],
+    "testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails": [
+      {
+        "id": "week-changes-missing-selected-class",
+        "screen": "Timetable week",
+        "state": "changes-missing-selected-class",
+        "position": "current"
+      },
+      {
+        "id": "week-invalid-change-period-detail",
+        "screen": "Timetable week",
+        "state": "invalid-change-period-detail",
+        "position": "current"
+      }
+    ],
+    "testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails": [
+      {
+        "id": "home-first-special-parse-failure",
+        "screen": "Home",
+        "state": "first-special-parse-failure",
+        "position": "current"
+      }
+    ],
+    "testMergedCardsFromAllSources": [
+      {
+        "id": "week-multi-source-standard",
+        "screen": "Timetable week",
+        "state": "normal-change-exam-and-return-at-standard-size",
+        "position": "leading-three-days-first-periods"
+      },
+      {
+        "id": "week-multi-source-enlarged",
+        "screen": "Timetable week",
+        "state": "normal-change-exam-and-return-at-enlarged-size",
+        "position": "leading-three-days-first-periods"
+      },
+      {
+        "id": "week-weekend-makeup-and-event",
+        "screen": "Timetable week",
+        "state": "saturday-makeup-and-sunday-full-day-event",
+        "position": "far-right-weekend-columns"
+      }
+    ],
+    "testTimetableCommonClocksAndEventOnlyWeekScale": [
+      {
+        "id": "week-event-normal-suppressed",
+        "screen": "Timetable week",
+        "state": "event-normal-suppressed",
+        "position": "current"
+      }
+    ],
+    "testSharedTimetableRectanglesFollowVisibleOverlap": [
+      {
+        "id": "week-rectangles-overlap",
+        "screen": "Timetable week",
+        "state": "overlapping-general-and-short-and-long-international-subjects",
+        "position": "monday-periods-three-and-four"
+      },
+      {
+        "id": "week-rectangles-balanced",
+        "screen": "Timetable week",
+        "state": "rectangles-balanced",
+        "position": "current"
+      },
+      {
+        "id": "week-rectangles-collapsed",
+        "screen": "Timetable week",
+        "state": "rectangles-collapsed",
+        "position": "current"
+      },
+      {
+        "id": "week-shared-change-detail",
+        "screen": "Timetable week",
+        "state": "shared-change-detail",
+        "position": "current"
+      }
+    ],
+    "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery": [
+      {
+        "id": "week-header-markers",
+        "screen": "Timetable week",
+        "state": "header-markers",
+        "position": "current"
+      },
+      {
+        "id": "week-narrow-header-accessibility",
+        "screen": "Timetable week",
+        "state": "narrow-header-accessibility",
+        "position": "current"
+      },
+      {
+        "id": "week-confirmed-special-empty",
+        "screen": "Timetable week",
+        "state": "confirmed-special-empty",
+        "position": "current"
+      },
+      {
+        "id": "week-overlapping-exam-and-return",
+        "screen": "Timetable week",
+        "state": "recovered-exam-and-return-side-by-side",
+        "position": "wednesday-first-period"
+      },
+      {
+        "id": "week-aggregated-exam-days",
+        "screen": "Timetable week",
+        "state": "aggregated-exam-days",
+        "position": "current"
+      },
+      {
+        "id": "week-aggregated-return-days",
+        "screen": "Timetable week",
+        "state": "aggregated-return-days",
+        "position": "current"
+      },
+      {
+        "id": "week-aggregated-weekday-conflict",
+        "screen": "Timetable week",
+        "state": "aggregated-weekday-conflict",
+        "position": "current"
+      },
+      {
+        "id": "week-warning-collapsed",
+        "screen": "Timetable week",
+        "state": "warning-collapsed",
+        "position": "initial-viewport"
+      },
+      {
+        "id": "week-warning-collapsed-crop",
+        "screen": "Timetable week",
+        "state": "warning-collapsed-crop",
+        "captureKind": "element-crop",
+        "position": "disclosure-row"
+      },
+      {
+        "id": "week-warning-expanded",
+        "screen": "Timetable week",
+        "state": "warning-expanded",
+        "position": "weekday-conflict-detail-viewport"
+      },
+      {
+        "id": "week-warning-expanded-crop",
+        "screen": "Timetable week",
+        "state": "warning-expanded-crop",
+        "captureKind": "element-crop",
+        "position": "weekday-conflict-detail"
+      },
+      {
+        "id": "week-warning-collapsed-accessibility",
+        "screen": "Timetable week",
+        "state": "warning-collapsed-accessibility",
+        "position": "notice-viewport"
+      },
+      {
+        "id": "week-warning-collapsed-accessibility-crop",
+        "screen": "Timetable week",
+        "state": "warning-collapsed-accessibility-crop",
+        "captureKind": "element-crop",
+        "position": "disclosure-row"
+      },
+      {
+        "id": "week-warning-expanded-accessibility",
+        "screen": "Timetable week",
+        "state": "warning-expanded-accessibility",
+        "position": "notice-viewport"
+      },
+      {
+        "id": "week-warning-expanded-accessibility-crop",
+        "screen": "Timetable week",
+        "state": "warning-expanded-accessibility-crop",
+        "captureKind": "element-crop",
+        "position": "weekday-conflict-detail"
+      },
+      {
+        "id": "week-warning-material-recovery",
+        "screen": "Exam timetable material",
+        "state": "warning-recovery-route",
+        "position": "error-code"
+      },
+      {
+        "id": "week-warning-recovered-single",
+        "screen": "Timetable week",
+        "state": "recovered-single-weekday-warning",
+        "position": "disclosure-row-in-context"
+      },
+      {
+        "id": "week-warning-recovered-single-crop",
+        "screen": "Timetable week",
+        "state": "recovered-single-weekday-warning-crop",
+        "captureKind": "element-crop",
+        "position": "disclosure-row"
+      },
+      {
+        "id": "week-warning-free",
+        "screen": "Timetable week",
+        "state": "no-actionable-warning",
+        "position": "following-week-first-day"
+      }
+    ],
+    "testChangedOriginalCannotSubmitOrReplaceLastGood": [
+      {
+        "id": "recovery-manual-source-changed-before-submit",
+        "screen": "PDF recovery",
+        "state": "manual-source-changed-before-submit",
+        "position": "current"
+      },
+      {
+        "id": "recovery-manual-source-changed-before-preview",
+        "screen": "PDF recovery",
+        "state": "manual-source-changed-before-preview",
+        "position": "current"
+      }
+    ],
+    "testThreeFieldsRequireEachAcknowledgementAndFourRefuses": [
+      {
+        "id": "recovery-manual-too-many-fields",
+        "screen": "PDF recovery",
+        "state": "manual-too-many-fields",
+        "position": "current"
+      }
+    ],
+    "testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch": [
+      {
+        "id": "recovery-manual-explicit-limit",
+        "screen": "PDF recovery",
+        "state": "manual-explicit-limit",
+        "position": "current"
+      }
+    ],
+    "testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground": [
+      {
+        "id": "recovery-manual-adopted",
+        "screen": "PDF recovery",
+        "state": "manual-adopted",
+        "position": "current"
+      }
+    ],
+    "testSetupAndMaterialsCancelTheNativeFilePicker": [
+      {
+        "id": "files-native-picker-cancel",
+        "screen": "Timetable files",
+        "state": "native-picker-cancel",
+        "position": "dialog"
+      },
+      {
+        "id": "setup-file-picker-cancel",
+        "screen": "Initial setup",
+        "state": "file-picker-cancel",
+        "position": "dialog"
+      }
+    ],
+    "testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook": [
+      {
+        "id": "change-targets-home-pending",
+        "screen": "Home",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-retained-detail",
+        "screen": "Timetable change detail",
+        "state": "retained-result",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-week-pending",
+        "screen": "Week timetable",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-list-retained",
+        "screen": "Timetable changes list",
+        "state": "retained-result",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-source-partial",
+        "screen": "Workbook source status",
+        "state": "partial-result",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-source-pending",
+        "screen": "Workbook analysis detail",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-home-unaffected",
+        "screen": "Home",
+        "state": "partial-workbook-unaffected-class",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-home-resolved",
+        "screen": "Home",
+        "state": "resolved-targets",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-week-affected-scope",
+        "screen": "Week timetable",
+        "state": "partial-targets-date-and-class",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-list-pending",
+        "screen": "Timetable changes list",
+        "state": "partial-targets-pending",
+        "position": "current"
+      }
+    ],
+    "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope": [
+      {
+        "id": "change-targets-review-pending",
+        "screen": "Personal workbook correction",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-review-group",
+        "screen": "Personal workbook correction group",
+        "state": "unresolved-target-row",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-review-row-scope",
+        "screen": "Personal workbook correction row",
+        "state": "unresolved-target-reason",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-review-partial-confirmation",
+        "screen": "Personal workbook correction",
+        "state": "partial-confirmation",
+        "position": "dialog"
+      },
+      {
+        "id": "change-targets-preview-pending",
+        "screen": "Personal workbook correction preview",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-preview-affected-class",
+        "screen": "Personal workbook correction preview",
+        "state": "partial-targets-affected-class",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-preview-unaffected-class",
+        "screen": "Personal workbook correction preview",
+        "state": "partial-targets-unaffected-class",
+        "position": "current"
+      }
+    ],
+    "testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption": [
+      {
+        "id": "recovery-manual-withdrawn-slot",
+        "screen": "PDF recovery manual correction",
+        "state": "withdrawn-slot-and-retained-acknowledgments",
+        "position": "current"
+      },
+      {
+        "id": "recovery-manual-withdrawn-original-preview",
+        "screen": "PDF recovery preview",
+        "state": "original-ocr-value-restored",
+        "position": "current"
+      },
+      {
+        "id": "recovery-manual-replacement-adopted",
+        "screen": "PDF recovery",
+        "state": "optional-replacement-adopted",
+        "position": "current"
+      }
+    ]
+  },
+  "requiredCheckpoints": [
+    "change-preview-load-failed",
+    "change-review-column-unavailable",
+    "change-review-confirmation",
+    "change-review-item-invalid",
+    "change-review-previous-edit-conflict",
+    "change-review-save-failed",
+    "change-review-saved",
+    "change-review-weekday-unresolved",
+    "change-targets-home-pending",
+    "change-targets-home-resolved",
+    "change-targets-home-unaffected",
+    "change-targets-list-pending",
+    "change-targets-list-retained",
+    "change-targets-preview-affected-class",
+    "change-targets-preview-pending",
+    "change-targets-preview-unaffected-class",
+    "change-targets-retained-detail",
+    "change-targets-review-group",
+    "change-targets-review-partial-confirmation",
+    "change-targets-review-pending",
+    "change-targets-review-row-scope",
+    "change-targets-source-partial",
+    "change-targets-source-pending",
+    "change-targets-week-affected-scope",
+    "change-targets-week-pending",
+    "countdown-delete-confirmation",
+    "countdown-delete-recovered",
+    "countdown-delete-recovered-after-relaunch",
+    "countdown-delete-write-failed",
+    "countdown-input-end-before-start",
+    "countdown-input-progress-origin-invalid",
+    "countdown-migration-failed",
+    "countdown-notification-storage-unreadable",
+    "countdown-notification-target-missing",
+    "countdown-origin-unreadable",
+    "countdown-permission-check-failed",
+    "countdown-registration-write-failed",
+    "countdown-reminder-duplicates",
+    "countdown-reset-failed",
+    "countdown-source-fetch-failed",
+    "countdown-source-required-year-unavailable",
+    "countdown-stop-notices-failed",
+    "countdown-storage-corrupt",
+    "countdown-storage-notices-stopped",
+    "countdown-storage-recovered",
+    "countdown-storage-reset-completed",
+    "countdown-storage-reset-confirmation",
+    "countdown-storage-stop-notices-confirmation",
+    "countdown-target-changed",
+    "data-links-authentication-failed",
+    "data-links-confirmed",
+    "data-times-authentication-failed",
+    "data-times-network-revision-failure",
+    "data-times-revision-failure",
+    "data-times-revision-failure-retains-saved-time",
+    "events-cache-save-failed",
+    "events-cache-save-recovered",
+    "events-cancelled-fetch-recovered",
+    "events-failed-refresh-retains-saved-result",
+    "events-fetch-cancelled",
+    "events-fetch-failed-cached",
+    "events-fetch-first-failed",
+    "events-first-fetch-recovered",
+    "events-invalid-year",
+    "events-publisher-update-waiting",
+    "events-settings-source-unverified",
+    "events-source-publication-waiting",
+    "events-source-unverified",
+    "events-year-cache-corrupt",
+    "events-year-cache-recovered",
+    "file-changes-acquisition-failed-previous",
+    "file-changes-invalid-year",
+    "file-changes-parse-failed",
+    "file-changes-unavailable-class",
+    "file-exam-acquisition-failed",
+    "file-exam-awaits-application",
+    "file-exam-confirm-removal",
+    "file-exam-original-lease-unavailable",
+    "file-exam-original-pdf-unreadable",
+    "file-exam-parse-failed-code",
+    "file-exam-parse-failed-previous",
+    "file-exam-return-acquisition-failed",
+    "file-exam-return-confirm-removal",
+    "file-exam-return-parse-failed-code",
+    "file-normal-acquisition-failed",
+    "file-normal-old-parser-result",
+    "file-normal-parse-failed-code",
+    "file-normal-parsed",
+    "file-original-lease-unavailable",
+    "file-original-pdf-opened",
+    "file-original-pdf-unreadable",
+    "file-return-diagnostic-retrieval-failed",
+    "file-return-original-lease-unavailable",
+    "file-return-original-pdf-unreadable",
+    "files-access-expired-reselection",
+    "files-automatic-refresh-paused",
+    "files-automatic-refresh-resumed",
+    "files-cancellation-awaiting-termination",
+    "files-cancellation-completed",
+    "files-exam-database-unreadable",
+    "files-materials-database-recovered",
+    "files-materials-database-unreadable",
+    "files-native-picker-cancel",
+    "files-partial-retention-repair",
+    "files-save-failed",
+    "files-unselected",
+    "files-work-in-progress",
+    "home-auxiliary-events-load-failed",
+    "home-auxiliary-load-recovered",
+    "home-auxiliary-special-load-failed",
+    "home-change-cancelled",
+    "home-data-update-available",
+    "home-events-source-publication-waiting",
+    "home-file-change-previous",
+    "home-file-change-previous-enlarged",
+    "home-file-exam-previous",
+    "home-file-exam-previous-enlarged",
+    "home-first-special-parse-failure",
+    "home-normal-period-unconfirmed",
+    "home-primary-store-unreadable",
+    "home-selected-class-unavailable",
+    "home-timetable-acquisition-first-failed",
+    "ipad-phone-compatibility-home-warning",
+    "ipad-phone-compatibility-week-grid",
+    "ipad-phone-compatibility-week-warning",
+    "links-cache-unreadable",
+    "links-network-failed-cached",
+    "links-network-first-failed",
+    "links-network-recovered",
+    "links-open-app-failed",
+    "links-preferences-partially-recovered",
+    "links-preferences-recovered",
+    "links-preferences-unreadable",
+    "mapping-acquisition-recovered",
+    "mapping-authentication-failed-cached",
+    "mapping-cache-unreadable",
+    "mapping-package-invalid",
+    "mapping-save-failed",
+    "recovery-adoption-write-failed",
+    "recovery-manual-adopted",
+    "recovery-manual-explicit-limit",
+    "recovery-manual-replacement-adopted",
+    "recovery-manual-source-changed-before-preview",
+    "recovery-manual-source-changed-before-submit",
+    "recovery-manual-too-many-fields",
+    "recovery-manual-withdrawn-original-preview",
+    "recovery-manual-withdrawn-slot",
+    "recovery-model-failed",
+    "recovery-model-runtime-failed",
+    "recovery-model-runtime-retry",
+    "recovery-model-unavailable",
+    "recovery-ocr-cancelled",
+    "recovery-ocr-failed",
+    "recovery-ocr-user-cancelled",
+    "recovery-preview-adopted",
+    "recovery-preview-awaits-adoption",
+    "recovery-restart-succeeded",
+    "recovery-source-missing",
+    "retention-marker-unreadable",
+    "retention-period-changed-dialog",
+    "retention-recovered-dialog",
+    "retention-recovered-home",
+    "schedule-notification-permission-check-failed",
+    "schedule-notification-registration-failed",
+    "schedule-notification-settings-denied",
+    "schedule-notification-settings-enabled",
+    "schedule-notification-system-prompt",
+    "settings-acquisition-authentication-failed",
+    "settings-authentication-revision-recovered",
+    "settings-data-unacquired",
+    "settings-distributed-revision-failed",
+    "setup-acquisition-authentication-failed",
+    "setup-acquisition-normal",
+    "setup-file-picker-cancel",
+    "setup-files-normal",
+    "setup-initial-links-authentication-failed",
+    "status-data-confirmed",
+    "status-device-network-unavailable",
+    "status-device-storage-unavailable",
+    "status-functional-stale",
+    "status-incidents-active-and-resolved",
+    "status-monitored-service-normal",
+    "status-monitoring-failed-previous",
+    "status-monitoring-offline",
+    "status-monitoring-revalidated",
+    "status-publisher-update-waiting",
+    "status-resolved-incident-details",
+    "status-service-recovered",
+    "status-service-unconfirmed",
+    "support-legal-document-unreadable",
+    "support-license-unreadable",
+    "week-aggregated-exam-days",
+    "week-aggregated-return-days",
+    "week-aggregated-weekday-conflict",
+    "week-auxiliary-events-load-failed",
+    "week-auxiliary-special-load-failed",
+    "week-changes-missing-selected-class",
+    "week-confirmed-special-empty",
+    "week-event-normal-suppressed",
+    "week-events-source-publication-waiting",
+    "week-header-markers",
+    "week-invalid-change-period-detail",
+    "week-material-load-failed",
+    "week-multi-source-enlarged",
+    "week-multi-source-standard",
+    "week-narrow-header-accessibility",
+    "week-overlapping-exam-and-return",
+    "week-rectangles-balanced",
+    "week-rectangles-collapsed",
+    "week-rectangles-overlap",
+    "week-selected-class-unavailable",
+    "week-shared-change-detail",
+    "week-warning-collapsed",
+    "week-warning-collapsed-accessibility",
+    "week-warning-collapsed-accessibility-crop",
+    "week-warning-collapsed-crop",
+    "week-warning-expanded",
+    "week-warning-expanded-accessibility",
+    "week-warning-expanded-accessibility-crop",
+    "week-warning-expanded-crop",
+    "week-warning-free",
+    "week-warning-material-recovery",
+    "week-warning-recovered-single",
+    "week-warning-recovered-single-crop",
+    "week-weekend-makeup-and-event"
+  ]
+}

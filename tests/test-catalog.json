@@ -551,7 +551,11 @@
         "tests/Support/SimulatorIdentityTestCase.swift",
         "tools/select-ci-xcode.py",
         ".github/workflows/week-appearance-probe.yml",
-        "tests/ui/ApplicationFixture+WeekMotion.swift"
+        "tests/ui/ApplicationFixture+WeekMotion.swift",
+        "tests/ui/ApplicationFixture+MappingWarnings.swift",
+        "tests/ui/ApplicationFixture+MaterialWarnings.swift",
+        "tests/ui/ApplicationFixture+ServiceWarnings.swift",
+        "tools/recovery_warning_fixture.py"
       ],
       "checks": [
         "tests/MainColorTests.swift",
@@ -577,7 +581,9 @@
         "tests/test_manual_ui_runner.py",
         "tests/test_picker_ui_runner.py",
         "tests/test_xcode_selection.py",
-        "tests/ui/ApplicationChecks+WeekAppearance.swift"
+        "tests/ui/ApplicationChecks+WeekAppearance.swift",
+        "tests/ui/ApplicationChecks+CountdownWarnings.swift",
+        "tests/ui/ApplicationChecks+ServiceWarnings.swift"
       ]
     },
     {
@@ -621,6 +627,28 @@
         "tests/test_manual_ui_runner.py",
         "tests/test_picker_ui_runner.py",
         "tests/test_ocr_simulator_cancellation.py"
+      ]
+    },
+    {
+      "id": "ui-warning-evidence",
+      "title": "警告・エラーの実画面・撮影・直接レビュー",
+      "environment": "Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。",
+      "commands": [
+        "python3 -B -m unittest discover -s tests -p test_ui_warning_evidence.py",
+        "bash tools/test-app-ui.sh",
+        "bash tools/test-manual-ui.sh"
+      ],
+      "sources": [
+        "tools/ui_warning_evidence.py",
+        "tools/review_ui_warning_evidence.py",
+        "tests/ui-warning-evidence.json"
+      ],
+      "checks": [
+        "tests/test_ui_warning_evidence.py",
+        "tests/test_application_ui_runner.py",
+        "tests/test_manual_ui_runner.py",
+        "tests/test_distribution.py",
+        "tests/test_ui_test_manifest.py"
       ]
     },
     {
@@ -932,6 +960,7 @@
       "checks": [
         "tests/ServiceStatusTests.swift",
         "tests/StatusPresentationTests.swift",
+        "tests/ui/ApplicationChecks+ServiceWarnings.swift",
         "tests/ui/ApplicationChecks+Settings.swift",
         "tests/test_application_ui_runner.py"
       ]

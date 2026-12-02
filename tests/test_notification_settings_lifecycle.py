@@ -226,7 +226,7 @@ enum FictionalServerError: Error { case unexpected }
     var values = [String:Bool]()
     func set(_ value: Bool, forKey key: String) { values[key] = value }
 }
-struct Snapshot { var pending = ["changes":1,"exam":2,"examReturn":3] }
+struct Snapshot { var pending = ["changes":1,"exam":2,"examReturn":3]; var heldChangeTargets: [String]? = ["fictional held slot"] }
 @MainActor final class Center {
     let initial = ["takupoke.changes","takupoke.exam","takupoke.examReturn","fictional.unrelated"]
     lazy var pending = initial
@@ -249,6 +249,7 @@ DECLARATIONS
     let center = Center()
     var changesEnabled = true, specialsEnabled = true, requestingPermission = false
     var message: String?, permissionMessage: String?
+    private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     var baseline: Snapshot? = Snapshot(), pending: String?
     var reconcileTask: NotificationWork?
@@ -289,6 +290,7 @@ METHODS
         precondition(reenabled.specialsEnabled && reenabled.center.pending.contains("takupoke.exam"))
         precondition(reenabled.center.delivered.contains("takupoke.exam") && reenabled.center.removals.count == 1)
         precondition(reenabled.baseline?.pending == Snapshot().pending)
+        precondition(reenabled.baseline?.heldChangeTargets == Snapshot().heldChangeTargets)
 
         await offChanges.value
         precondition(!slow.changesEnabled && slow.specialsEnabled && slow.center.waiting != nil && slow.message != nil)
@@ -298,12 +300,14 @@ METHODS
         precondition(slow.center.pending == otherNotifications && slow.center.delivered == otherNotifications)
         precondition(slow.center.removals == [["takupoke.changes"],["takupoke.changes"]])
         precondition(slow.baseline?.pending == ["exam":2,"examReturn":3] && slow.message == nil)
+        precondition(slow.baseline?.heldChangeTargets == nil)
         precondition(slow.reconcileTask == nil && slow.disabledNotificationsAwaitingWrite.isEmpty)
 
         let idle = Schedule()
         await idle.setEnabled(changes:false,value:false)
         precondition(idle.center.pending == ["takupoke.changes","fictional.unrelated"] && idle.center.pending == idle.center.delivered)
         precondition(idle.baseline?.pending == ["changes":1] && idle.message == nil)
+        precondition(idle.baseline?.heldChangeTargets == Snapshot().heldChangeTargets)
 
         let last = Schedule()
         last.specialsEnabled = false
@@ -332,6 +336,11 @@ METHODS
             "private struct NoticePlan", "func save(_ registration:", "func save(_ automatic:", "func delete(_ id:", "private func commit(",
             "private func removeDisabledNotices(", "private func notificationEnabled(", "private func removeNotices("))
         program = r'''import Foundation
+struct StatusPresentation: Equatable {
+    enum Tone: Equatable { case good, attention }
+    let title: String
+    let tone: Tone
+}
 struct CountdownReminder { let key: String }
 struct Preferences { var notifications = true; var reminders = [CountdownReminder(key:"7-20-0")] }
 struct Reference { let key: String }
@@ -400,7 +409,7 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
     let center = Center()
     var store: Store? = Store()
     var library: CountdownLibrary
-    var message: String?, onChange: (() -> Bool)?
+    var feedback: StatusPresentation?, onChange: (() -> Bool)?
     var automaticProgress: CountdownExamProgress?
     var previewReady = true
     func previewAutomatic(_ draft: CountdownAutomatic, using app: ApplicationData, at now: Date) -> (progress: CountdownExamProgress?, available: Bool) {
@@ -860,6 +869,7 @@ RETENTION_INVALIDATE
     let center = Center()
     var changesEnabled = false, specialsEnabled = false, requestingPermission = false
     var message: String?, permissionMessage: String?
+    private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     final class Center {
         var requests = 0
@@ -921,6 +931,11 @@ METHODS
         source = (ROOT / "Takupoke/CountdownModel.swift").read_text(encoding="utf-8")
         action = block(source, "func notificationPermission()")
         program = r'''import Foundation
+struct StatusPresentation: Equatable {
+    enum Tone: Equatable { case good, attention }
+    let title: String
+    let tone: Tone
+}
 final class Center {
     enum Authorization { case notDetermined }
     let authorizationStatus = Authorization.notDetermined
@@ -939,7 +954,7 @@ final class Center {
 }
 @MainActor final class CountdownProbe {
     let center = Center()
-    var message: String?
+    var feedback: StatusPresentation?
 ACTION
 }
 @main struct Probe {
@@ -948,12 +963,12 @@ ACTION
             let model = CountdownProbe()
             model.center.response = .success(granted)
             await model.notificationPermission()
-            precondition(model.center.requests == 1 && model.center.settingsReads == 0 && model.message == nil)
+            precondition(model.center.requests == 1 && model.center.settingsReads == 0 && model.feedback == nil)
         }
         let failure = CountdownProbe()
         failure.center.response = .failure(CocoaError(.fileReadUnknown))
         await failure.notificationPermission()
-        precondition(failure.center.requests == 1 && failure.center.settingsReads == 0 && failure.message != nil)
+        precondition(failure.center.requests == 1 && failure.center.settingsReads == 0 && failure.feedback?.tone == .attention)
     }
 }
 '''.replace("ACTION", action)
@@ -968,6 +983,11 @@ ACTION
         prefix = next(line for line in (ROOT / "Takupoke/Countdown.swift").read_text(encoding="utf-8").splitlines()
                       if line.startswith('    static let prefix = "takupoke.countdown.'))
         program = r'''import Foundation
+struct StatusPresentation: Equatable {
+    enum Tone: Equatable { case good, attention }
+    let title: String
+    let tone: Tone
+}
 enum CountdownNotice {
 PREFIX
 }
@@ -1013,7 +1033,7 @@ typealias UNNotificationRequest = FakeCenter.Request
 @MainActor final class Harness {
     STATE
     let center = FakeCenter(), availableStore = CountdownStore()
-    var store: CountdownStore?, library = CountdownLibrary(), message: String?
+    var store: CountdownStore?, library = CountdownLibrary(), feedback: StatusPresentation?
     var storageState = StorageState.unavailable, storageActionInProgress = false
     var onChange: (() -> Bool)?, revision = UUID(), request: Int? = 1, worker: Task<Void, Never>?
     func openStore() throws -> CountdownStore { availableStore }
@@ -1030,10 +1050,10 @@ typealias UNNotificationRequest = FakeCenter.Request
         await stop.stopNoticesWhileStorageIsUnavailable()
         precondition(stop.center.state == unchanged && stop.center.reads == 1)
         precondition(stop.request == nil && !stop.storageActionInProgress && stop.storageState == .unavailable)
-        precondition(stop.availableStore.writes == 0)
+        precondition(stop.availableStore.writes == 0 && stop.feedback?.tone == .good)
         stop.availableStore.readError = .unsafeFile
         stop.retryStorageLoad()
-        precondition(stop.message?.contains("読み込めません") == true)
+        precondition(stop.feedback?.title.contains("読み込めません") == true)
 
         let reset = Harness()
         await reset.recoverCorruptStorage()
@@ -1058,7 +1078,7 @@ typealias UNNotificationRequest = FakeCenter.Request
         }
         await reset.recoverCorruptStorage()
         precondition(callbacks == 1 && reset.availableStore.writes == 1 && reset.center.reads == 1)
-        precondition(reset.availableStore.clearedSnapshots == [nil])
+        precondition(reset.availableStore.clearedSnapshots == [nil] && reset.feedback?.tone == .good)
         await reset.stopNoticesWhileStorageIsUnavailable()
         precondition(reset.center.reads == 1)
 
@@ -1080,16 +1100,16 @@ typealias UNNotificationRequest = FakeCenter.Request
         async let stopping: Void = stalledStop.stopNoticesWhileStorageIsUnavailable()
         async let resetting: Void = stalledReset.recoverCorruptStorage()
         _ = await (stopping, resetting)
-        precondition(stalledStop.storageState == .unavailable && stalledStop.message?.contains("確認できません") == true)
+        precondition(stalledStop.storageState == .unavailable && stalledStop.feedback?.title.contains("確認できません") == true)
         precondition(stalledReset.availableStore.writes == 1 && stalledReset.storageState == .ready)
-        precondition(stalledReset.message?.contains("確認できていません") == true)
+        precondition(stalledReset.feedback?.title.contains("確認できていません") == true && stalledReset.feedback?.tone == .attention)
         for model in [stalledStop, stalledReset] {
             precondition(model.center.reads == 1 && model.center.held != nil)
-            let message = model.message
+            let feedback = model.feedback
             model.center.held?(model.center.state.map { .init(identifier:$0) })
             await Task.yield()
             precondition(model.center.removals.isEmpty && model.center.state.count == 4)
-            precondition(!model.storageActionInProgress && model.message == message)
+            precondition(!model.storageActionInProgress && model.feedback == feedback)
         }
     }
 }
@@ -1279,9 +1299,16 @@ BRIDGE
             "notificationSettings(", "notificationQuery"))
         observed = block(source, "    private func readCurrentNotificationSettings(")
         permission = block(source, "    func checkPermission() async")
+        enable = "\n".join(block(source, name) for name in (
+            "func setEnabled(", "func applyPreference(", "func confirmAuthorization()"))
         gate_start = source.index("    private func deliveryAllowed() async -> Bool? {")
         gate_end = source.index("    private func apply(", gate_start)
         program = r'''import Foundation
+@MainActor final class UserDefaults {
+    static let standard = UserDefaults()
+    var values = [String: Bool]()
+    func set(_ value: Bool, forKey key: String) { values[key] = value }
+}
 enum Authorization: Int {
     case notDetermined = 0, denied = 1, authorized = 2, provisional = 3, ephemeral = 4, unknown = 99
 }
@@ -1290,16 +1317,21 @@ final class UNNotificationSettings: @unchecked Sendable {
     init(_ value: Authorization) { authorizationStatus = value }
 }
 final class UNUserNotificationCenter: @unchecked Sendable {
-    let response: UNNotificationSettings?
     private let lock = NSLock()
+    private var response: UNNotificationSettings?
     private var reads = [@Sendable (UNNotificationSettings) -> Void]()
+    @MainActor var requests = 0
     init(_ response: UNNotificationSettings?) { self.response = response }
     var count: Int { lock.lock(); defer { lock.unlock() }; return reads.count }
+    func respond(with status: Authorization?) {
+        lock.lock(); defer { lock.unlock() }
+        response = status.map(UNNotificationSettings.init)
+    }
     func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) {
-        lock.lock(); reads.append(completionHandler); lock.unlock()
+        lock.lock(); reads.append(completionHandler); let current = response; lock.unlock()
         // nil models an OS service that never responds. The disabled branch
         // must complete without touching it, not wait for a synthesized reply.
-        if let response { completionHandler(response) }
+        if let current { completionHandler(current) }
     }
     func complete(_ index: Int, authorization: Authorization) {
         lock.lock(); let callback = reads[index]; lock.unlock()
@@ -1307,11 +1339,13 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     }
 }
 @MainActor final class Harness {
-    let changesEnabled: Bool
-    let specialsEnabled: Bool
+    var changesEnabled: Bool
+    var specialsEnabled: Bool
+    var requestingPermission = false
     let center: UNUserNotificationCenter
     var message: String?
     var permissionMessage: String?
+    private var deniedEnableRequest = false
     private var permissionReadSequence = 0, lastAppliedPermissionSequence = 0
     init(_ changes: Bool, _ specials: Bool, _ center: UNUserNotificationCenter) {
         changesEnabled = changes; specialsEnabled = specials; self.center = center
@@ -1320,6 +1354,12 @@ BRIDGE
 OBSERVED
 GATE
 PERMISSION
+ENABLE
+    static func requestAuthorization(from center: UNUserNotificationCenter) async throws -> Bool {
+        center.requests += 1
+        return false
+    }
+    func disableNotifications(changes: Bool) async { preconditionFailure("Expected no disable operation") }
     func evaluate() async -> Bool? { await deliveryAllowed() }
 }
 @main struct Probe {
@@ -1367,6 +1407,33 @@ PERMISSION
         disabled.message = "unrelated failure"
         await disabled.checkPermission()
         precondition(disabled.message == "unrelated failure" && unavailable.count == 0)
+
+        let denialCenter = UNUserNotificationCenter(UNNotificationSettings(.denied))
+        let denied = Harness(false, false, denialCenter)
+        let warning = "iPhoneの設定で通知を許可してください。"
+        await denied.setEnabled(changes: true, value: true)
+        precondition(denied.permissionMessage == warning && denialCenter.requests == 1 && denialCenter.count == 0)
+        await denied.checkPermission()
+        precondition(denied.permissionMessage == warning, "Foreground refresh must retain the user's actual denial")
+        let deniedDelivery = await denied.evaluate()
+        precondition(deniedDelivery == false && denialCenter.count == 1 && denied.permissionMessage == warning)
+        precondition(!denied.changesEnabled && !denied.specialsEnabled && UserDefaults.standard.values.isEmpty)
+
+        denialCenter.respond(with: nil)
+        let interrupted = Task { await denied.checkPermission() }
+        await waitForReads(2, denialCenter)
+        interrupted.cancel(); await interrupted.value
+        precondition(denied.permissionMessage == warning)
+        denialCenter.complete(1, authorization: .authorized)
+        precondition(denied.permissionMessage == warning, "A cancelled OS read is unconfirmed")
+
+        denialCenter.respond(with: .authorized)
+        await denied.checkPermission()
+        precondition(denied.permissionMessage == nil, "A confirmed grant clears the guidance")
+        await denied.checkPermission()
+        precondition(denialCenter.count == 3 && denialCenter.requests == 1)
+        precondition(!denied.changesEnabled && !denied.specialsEnabled && UserDefaults.standard.values.isEmpty)
+
         for status in [Authorization.notDetermined, .denied, .authorized, .provisional, .ephemeral, .unknown] {
             for (changes, specials) in [(false, false), (true, false), (false, true), (true, true)] {
                 let center = UNUserNotificationCenter(UNNotificationSettings(status))
@@ -1393,11 +1460,11 @@ PERMISSION
             await verifyReadOrder(newerDelivery:newerDelivery,earlierStatus:.denied,currentStatus:.authorized)
             await verifyReadOrder(newerDelivery:newerDelivery,earlierStatus:.authorized,currentStatus:.denied)
         }
-        print("Verified production gate: disabled uses no OS request; older callbacks cannot overwrite confirmed permission.")
+        print("Verified production gate: disabled delivery skips OS reads, explicit denial survives foreground refresh, and stale reads cannot overwrite permission.")
     }
 }
 '''.replace("BRIDGE", bridge).replace("OBSERVED", observed).replace("GATE", source[gate_start:gate_end]).replace(
-    "PERMISSION", permission)
+    "PERMISSION", permission).replace("ENABLE", enable)
         self.run_probe(compiler, program)
 
     def test_actual_apply_keeps_denial_storage_and_independent_delivery_results_separate(self):
@@ -1436,6 +1503,7 @@ struct ScheduleUpdateNotice { let kind: SpecialScheduleKind }
 struct SchoolDataPeriod:Equatable { static func current()->Self{Self()} }
 struct ChangeNormalizer { static func canonicalClassName(_ value:String)->String{value} }
 final class UIApplication { static let shared=UIApplication();var isProtectedDataAvailable=true }
+struct PendingChangeCoverage {}
 struct ScheduleNotificationSnapshot:Codable,Equatable {
  struct Change:Codable,Hashable{};struct ChangeTarget:Codable,Equatable{};struct ChangeScope{}
  struct Pending:Codable,Equatable { var fingerprint="fictional";var changeTargets:[ChangeTarget]? }
@@ -1449,12 +1517,15 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  var revision=0;var pending=[String:Pending]()
  static func restoreKnownStructure(at file:URL,with baseline:Self)throws{}
  static func load(from file:URL)throws->Self{preconditionFailure("This permission probe starts with an already loaded baseline")}
- func reconciling(changes:Set<Change>?,specials:[String:String],availability:Availability,today:SchoolDate,classes:Set<String>,changesEnabled:Bool,specialsEnabled:Bool,changeDocument:String?,personalEdit:Bool,scope:ChangeScope?)throws->Self{var next=self;next.revision+=1;return next}
+ func reconciling(changes:Set<Change>?,specials:[String:String],availability:Availability,today:SchoolDate,classes:Set<String>,changesEnabled:Bool,specialsEnabled:Bool,changeDocument:String?,personalEdit:Bool,scope:ChangeScope?,unresolved:PendingChangeCoverage?,undonePersonalRows:Set<String>)throws->Self{var next=self;next.revision+=1;return next}
  func validTargets(_ targets:[ChangeTarget],in changes:Set<Change>,today:SchoolDate,classes:Set<String>,scope:ChangeScope?)->[ChangeTarget]{targets}
+ func undeliveredTargets(_ targets:[ChangeTarget],acceptedRevisions:Set<String>)->[ChangeTarget]{targets}
+ mutating func acknowledgeHeldChanges(acceptedRevisions:Set<String>){}
  mutating func removeSpecialSchedule(_ kind:SpecialScheduleKind){pending.removeValue(forKey:kind.rawValue)}
 }
 @MainActor final class Harness {
  var changesEnabled=true,specialsEnabled=true,message:String?,permissionMessage:String?
+ private var deniedEnableRequest=false
  private var permissionReadSequence=0,lastAppliedPermissionSequence=0
  let center=UNUserNotificationCenter();var generation=UUID(),latestRevision=UUID(),loaded=true
  var baseline:ScheduleNotificationSnapshot?=ScheduleNotificationSnapshot();var failSave=false,saves=0
@@ -1463,7 +1534,7 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  var attempted=[String](), removed=[String](), rejected:String?, duringSend:((String)->Void)?
  let root:URL
  init(_ root:URL){self.root=root}
- struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var changeScope:()->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability()}
+ struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var unresolvedChanges:PendingChangeCoverage?;var undonePersonalRows:Set<String>=[];var changeScope:()->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability()}
  func storageFile()throws->URL{root.appendingPathComponent("fictional-baseline.json")}
  func save(_ value:ScheduleNotificationSnapshot,to file:URL)throws{saves+=1;if failSave{throw CocoaError(.fileWriteNoPermission)};baseline=value}
  func send(kind:String,notice:ScheduleNotificationSnapshot.Pending,revision:UUID)async throws{

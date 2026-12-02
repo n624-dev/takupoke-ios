@@ -37,6 +37,66 @@ final class StatusPresentationTests: XCTestCase {
         XCTAssertFalse(missing.hasSavedAnalysis)
     }
 
+    func testWorkbookStatusDistinguishesUnknownPreviousTargetsFromConfirmedZero() throws {
+        let now = Date(timeIntervalSince1970: 200)
+        let year = 2032
+        let name = "fictional.xlsx"
+        let headers = ["学 年", "学科・クラス", "月日", "時限", "変更内容", "変更後"]
+        let resolution = try ChangeNormalizer.resolve([
+            headers, ["3", "全", "2032/4/5", "1", "補講", "架空科目A"],
+        ], defaultYear: year)
+        XCTAssertEqual(resolution.unresolved.count, 1)
+        XCTAssertTrue(resolution.records.isEmpty)
+        var state = MaterialLibraryState()
+        state.records = [MaterialRecord(kind: .changes, source: .init(), originalName: name, storedName: name,
+                                        byteCount: 1, digest: "current", acquiredAt: now)]
+        state.changeAnalysis = .init(sourceDigest: "previous", sourceName: name, defaultYear: year, parsedAt: now,
+                                     resolution: resolution)
+        func status() -> FileStatusPresentation {
+            FileStatusPresentation.material(state, kind: .changes, year: year)
+        }
+        func checkUnresolvedPrevious(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+            let value = status()
+            XCTAssertEqual(value.status.title, title, file: file, line: line)
+            XCTAssertFalse(value.hasSavedAnalysis, file: file, line: line)
+            XCTAssertEqual(value.updateState, .unavailable, file: file, line: line)
+            let notice = TimetableDaySchedule.DocumentNotice.material(state, kind: .changes, changeSchoolYear: year)
+            XCTAssertEqual(notice?.previousTargetsUnknown, true, file: file, line: line)
+            XCTAssertEqual(notice?.hasPrevious, false, file: file, line: line)
+        }
+        checkUnresolvedPrevious("未解析（前回も対象クラス確認待ち）")
+        state.attempts["changes"] = .init(date: now, failure: MaterialError.accessExpired.localizedDescription)
+        checkUnresolvedPrevious("取得失敗（前回も対象クラス確認待ち）")
+        XCTAssertEqual(status().status.detail, MaterialError.accessExpired.localizedDescription)
+        state.attempts.removeAll()
+        state.changeParseAttempt = .init(date: now, sourceDigest: "current", defaultYear: year,
+                                         failure: ChangeParseError(code: .invalidArchive), parserVersion: ChangeAnalysis.parserVersion)
+        checkUnresolvedPrevious("解析失敗（前回も対象クラス確認待ち）")
+        state.changeParseAttempt = nil
+
+        state.changeAnalysis?.sourceDigest = "current"
+        XCTAssertEqual(status().status.title, "一部確認待ち")
+        XCTAssertFalse(status().hasSavedAnalysis)
+        XCTAssertEqual(status().updateState, .unconfirmed)
+
+        state.records[0].source.personalChanges = .init(year: year,
+            layout: .init(sheet: "架空シート", headerRow: 1, original: headers, headers: headers), rows: nil, history: [])
+        var confirmedEmpty = ChangeAnalysis(sourceDigest: "current", sourceName: name, defaultYear: year,
+                                            parsedAt: now, records: [])
+        confirmedEmpty.personalSourceIdentity = state.records[0].personalChangeIdentity(for: year)
+        confirmedEmpty.excludedSourceRowCount = 1
+        XCTAssertTrue(confirmedEmpty.hasValidRecordCount)
+        state.changeAnalysis = confirmedEmpty
+        state.records[0].lastCheckedAt = now
+        XCTAssertEqual(status().status.title, "解析済み")
+        XCTAssertEqual(status().updateState, .confirmed)
+        XCTAssertTrue(status().hasSavedAnalysis)
+        state.records[0].digest = "replacement"
+        XCTAssertEqual(status().status.title, "未解析（前回結果あり）")
+        XCTAssertEqual(status().updateState, .failed)
+        XCTAssertTrue(status().hasSavedAnalysis)
+    }
+
     func testUnknownAndUnselectedDoNotBecomeFailuresOrAllNormal() {
         let empty = MaterialLibraryState()
         XCTAssertEqual(FileStatusPresentation.material(empty, kind: .changes, year: 2032).status.tone, .neutral)

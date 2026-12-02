@@ -97,6 +97,7 @@ extension ParsingTests {
         struct Example: Decodable {
             let grade, scope, date: String
             let targets: [String]?
+            let unresolved: ChangeUnresolvedTargets.Scope?
             let error: ChangeParseError.Code?
         }
         let fixture = try XCTUnwrap(Bundle.module.url(forResource: "grade-targets", withExtension: "json", subdirectory: "fixtures"))
@@ -113,14 +114,19 @@ extension ParsingTests {
                     XCTAssertEqual(issues[2]?.map(\.code), [error])
                     assertCode(error) { _ = try ChangeNormalizer.parse(rows, defaultYear: 2026) }
                 } else {
-                    XCTAssertTrue(issues.isEmpty)
-                    let changes = try ChangeNormalizer.parse(rows, defaultYear: 2026)
-                    XCTAssertEqual(changes.map(\.class_name), example.targets)
-                    XCTAssertEqual(try book.table.records(edits: [:], defaultYear: 2026).map(\.class_name), example.targets)
-                    if example.scope == "全" {
-                        XCTAssertEqual(changes.first?.sourceRow, 2)
-                        XCTAssertEqual(changes.first?.allTargets?.classes, example.targets)
-                        XCTAssertEqual(changes.first?.allTargets?.catalogVersion, ChangeAnalysis.parserVersion)
+                    let result = try ChangeNormalizer.resolve(rows, defaultYear: 2026)
+                    XCTAssertEqual(result.records.map(\.class_name), example.targets)
+                    let editor = try book.table.resolution(edits: [:], defaultYear: 2026)
+                    XCTAssertEqual(editor.records.map(\.class_name), example.targets)
+                    XCTAssertEqual(result.unresolved.map(\.scope), example.unresolved.map { [$0] } ?? [])
+                    XCTAssertEqual(editor.unresolved.map(\.scope), result.unresolved.map(\.scope))
+                    XCTAssertEqual(issues[2]?.first?.unresolvedScope, example.unresolved)
+                    if example.unresolved == nil { XCTAssertTrue(issues.isEmpty) }
+                    if example.scope == "全", let first = result.records.first {
+                        XCTAssertEqual(first.sourceRow, 2)
+                        XCTAssertEqual(first.allTargets?.classes, example.targets)
+                        XCTAssertEqual(first.allTargets?.catalogVersion, 17)
+                        XCTAssertEqual(first.allTargets?.pending, example.unresolved)
                     }
                 }
             }
@@ -148,6 +154,32 @@ extension ParsingTests {
         }
     }
 
+    func testInjectedPartialCatalogUsesSameResolverInBothWorkbookPaths() throws {
+        try temporary { root in
+            let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            let rows = [header, ["4〜2", "全", "2032/4/1", "1", "架空科目A"],
+                        ["3", "IT", "2032/4/1", "2", "架空科目B"]]
+            let edition = SchoolClassCatalog.Edition(version: 83, targetsByGrade: ["2": ["2_CN"], "4": ["4_IT"]])
+            let url = root.appendingPathComponent("fictional-partial.xlsx")
+            try write(workbook(rows), to: url)
+            let strict = try ChangeNormalizer.resolve(XLSXReader.read(url), defaultYear: 2032, editions: [2032: edition])
+            let book = try XLSXReader.editableWorkbook(url, layout: nil, check: {})
+            let personal = try book.table.resolution(edits: [:], defaultYear: 2032, editions: [2032: edition])
+            XCTAssertEqual(strict.records.map(\.class_name), ["4_IT", "2_CN", "3_IT"])
+            XCTAssertEqual(personal.records.map(\.class_name), strict.records.map(\.class_name))
+            XCTAssertEqual(strict.unresolved.map(\.scope.grades), [["3"]])
+            XCTAssertEqual(personal.unresolved.map(\.scope), strict.unresolved.map(\.scope))
+            XCTAssertEqual(strict.unresolved.first?.catalogVersion, 83)
+            XCTAssertEqual(strict.records.first?.allTargets?.catalogVersion, 83)
+            let correction = [2: ChangeRowEdit(values: [1: "IT"])]
+            let corrected = try book.table.resolution(edits: correction, defaultYear: 2032, editions: [2032: edition])
+            XCTAssertTrue(corrected.unresolved.isEmpty)
+            XCTAssertEqual(corrected.records.map(\.class_name), ["4_IT", "3_IT", "2_IT", "3_IT"])
+            let malformed = [header + ["月日"]] + Array(rows.dropFirst())
+            assertCode(.headers) { _ = try ChangeNormalizer.resolve(malformed, defaultYear: 2032, editions: [2032: edition]) }
+        }
+    }
+
     func testUnconfirmedSchoolYearRequiresAnExplicitAnswerRegardlessOfOtherChangeRows() throws {
         try temporary { root in
             let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
@@ -157,9 +189,10 @@ extension ParsingTests {
             for (index, rows) in [[header, all], [header, all, one], [header, all, one, other]].enumerated() {
                 let url = root.appendingPathComponent("fictional-all-\(index).xlsx")
                 try write(workbook(rows), to: url)
-                assertCode(.unknownAll) {
-                    _ = try ChangeNormalizer.parse(XLSXReader.read(url, defaultYear: 2032), defaultYear: 2032)
-                }
+                let parsed = try ChangeNormalizer.resolve(XLSXReader.read(url, defaultYear: 2032), defaultYear: 2032)
+                XCTAssertEqual(parsed.records.map(\.class_name), Array(["3_CN", "3_ES"].prefix(index)))
+                XCTAssertEqual(parsed.unresolved.map(\.sourceRow), [2])
+                XCTAssertEqual(parsed.unresolved.first?.scope, .init(schoolYear: 2032, grades: ["3"], reason: .undefinedSchoolYear))
                 let book = try XLSXReader.editableWorkbook(url, layout: nil, check: {})
                 let before = try book.table.review(edits: [:], defaultYear: 2032)
                 XCTAssertEqual(before[2]?.map(\.code), [.unknownAll])

@@ -8,13 +8,7 @@ extension TimetableView {
             if let title = column.fullDayEventTitle {
                 fullDayEventCard(title, width: column.width, height: totalHeight)
             } else {
-                HStack(alignment: .top, spacing: gridSpacing) {
-                    ForEach(selectedClasses.indices, id: \.self) { index in
-                        let previous = column.positioned.prefix(index).flatMap { $0 }.compactMap { TimetableSchedule.ExpandedBlock($0.block) }
-                        classLane(on: column.day, className: selectedClasses[index], days: days,
-                                  positioned: column.positioned[index], shared: Set(previous), rowHeights: rowHeights)
-                    }
-                }
+                dayCards(column, days: days, rowHeights: rowHeights)
             }
         }
         .frame(width: column.width, height: totalHeight, alignment: .topLeading)
@@ -33,49 +27,40 @@ extension TimetableView {
             .accessibilityLabel(title)
             .accessibilityIdentifier("timetable-event-\(title)")
     }
-    private func classLane(on day: SchoolDate, className: String, days: [SchoolDate],
-                           positioned: [TimetableSchedule.PositionedBlock], shared: Set<TimetableSchedule.ExpandedBlock>, rowHeights: [CGFloat]) -> some View {
-        let width = laneWidth(positioned)
-        let plan = daySchedule.sourceIndex.plan(on:day)
+    private func dayCards(_ column: DayGridLayout, days: [SchoolDate], rowHeights: [CGFloat]) -> some View {
+        let day = column.day
+        let plan = daySchedule.sourceIndex.plan(on: day)
+        let origins = rowHeights.reduce(into: [CGFloat(0)]) { offsets, height in
+            offsets.append(offsets[offsets.count - 1] + height + gridSpacing)
+        }
         return ZStack(alignment: .topLeading) {
-            VStack(spacing: gridSpacing) {
-                ForEach(1...8, id: \.self) { period in
-                    let occupied = positioned.contains { $0.block.startPeriod <= period && period <= $0.block.endPeriod }
-                    Group {
-                        if occupied || plan.isNoClass { Color.clear }
-                        else { Text("—").foregroundStyle(.tertiary).frame(maxWidth: .infinity, alignment: .center) }
-                    }
-                    .padding(6)
-                    .frame(width: width, height: rowHeights[period - 1], alignment: .center)
-                    .background(plan.isNoClass ? Color.orange.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
-                }
-            }
-            ForEach(positioned.indices, id: \.self) { index in
-                let entry = positioned[index]
-                let span = entry.block.endPeriod - entry.block.startPeriod + 1
-                let height = rowHeights[(entry.block.startPeriod - 1)..<entry.block.endPeriod].reduce(0, +) +
-                    CGFloat(span - 1) * gridSpacing
+            ForEach(column.layout.emptyPeriods, id: \.self) { period in
                 Group {
-                    if let key = TimetableSchedule.ExpandedBlock(entry.block), shared.contains(key),
-                       case .change(let change) = entry.block.content {
-                        Button { selectedChange = changeSelection(for: change) } label: {
-                            Text("← 共通の変更").font(gridFont(9)).foregroundStyle(.secondary)
-                                .frame(width: dayColumnWidth, height: height)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(TimetableDisplayText.className(className) + "の共通の変更")
+                    if column.unconfirmedPeriods.contains(period) {
+                        Image(systemName: "questionmark").foregroundStyle(.secondary)
+                            .accessibilityLabel("\(day.month)月\(day.day)日、\(period)限、資料の確認が必要です")
+                    } else if plan.isNoClass {
+                        Color.clear
                     } else {
-                        gridCard(entry.block, on: day, className: className, days: days, height: height)
+                        Text("—").foregroundStyle(.tertiary)
                     }
                 }
-                    .offset(x: CGFloat(entry.lane) * (dayColumnWidth + gridSpacing),
-                            y: rowHeights.prefix(entry.block.startPeriod - 1).reduce(0, +) +
-                                CGFloat(entry.block.startPeriod - 1) * gridSpacing)
+                .frame(width: column.width, height: rowHeights[period - 1])
+                .background(plan.isNoClass ? Color.orange.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground),
+                            in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+                .accessibilityIdentifier("timetable-empty-\(day.iso8601)-\(period)")
+                .offset(y: origins[period - 1])
+            }
+            ForEach(column.layout.placements.indices, id: \.self) { index in
+                let entry = column.layout.placements[index]
+                let block = entry.card.block
+                let y = origins[block.startPeriod - 1]
+                let height = origins[block.endPeriod] - y - gridSpacing
+                gridCard(entry.card, on: day, days: days, width: laneWidth(entry.laneSpan), height: height)
+                    .offset(x: CGFloat(entry.startLane) * (dayColumnWidth + gridSpacing), y: y)
             }
         }
-        .frame(width: width, height: rowHeights.reduce(0, +) + 7 * gridSpacing, alignment: .topLeading)
+        .frame(width: column.width, height: origins[8] - gridSpacing, alignment: .topLeading)
     }
-
 }

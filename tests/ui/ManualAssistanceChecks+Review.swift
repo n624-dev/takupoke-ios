@@ -27,7 +27,7 @@ extension ManualAssistanceChecks {
         XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:owner),"lastgood-preserved")
     }
     func openReviewPreview() {
-        tap("訂正と変更を確認して資料全体へ",knownID:"manual-review-submit")
+        contactRecoveryButton("訂正と変更を確認して資料全体へ",id:"manual-review-submit")
     }
     private func coordinatorState(ambiguous:inout Bool)->String? {
         guard let root=try? app.snapshot(),let nodes=snapshotNodes(in:root) else { return nil }
@@ -160,7 +160,7 @@ extension ManualAssistanceChecks {
             guard let current=matches.first else { return false }
             let ids=current.label.split(separator:"|",omittingEmptySubsequences:false).map(String.init)
             observed=ids
-            return true
+            return ids.count==expectedCount
         },object:app)
         let result=XCTWaiter.wait(for:[ready],timeout:15)
         guard !ambiguous,result == .completed,let ids=observed,ids.count==expectedCount,

@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`e55b71086880ff8356f6ce6ec5e23ed0b73303969b8ef5ce21c8401637d931dc`
+`3509a6e69ece7690540072109eee3d3eb1f1e1912f34cc99e3357b7dda8a8947`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -45,7 +45,7 @@ python3 -B -m unittest discover -s tests -v
 ## [tests/test_development_release.py](../../tests/test_development_release.py)
 
 - `test_exact_successful_run_including_device_build_is_required`
-- `test_all_fifteen_checks_preserve_thirteen_and_require_both_selected_cases`
+- `test_all_seventeen_checks_preserve_original_jobs_and_require_every_manual_case`
 - `test_wrong_identity_attempt_or_skipped_failure_never_qualifies`
 - `test_queued_aggregate_with_executing_exact_build_can_stage_but_never_publish`
 - `test_staging_rejects_nonexecuting_foreign_or_duplicate_build_job`
@@ -61,7 +61,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_prepare_rerun_during_download_preserves_caller_directory`
 - `test_completed_thirteen_prepare_and_finalize_same_owned_three_assets_with_public_readback`
 - `test_final_upload_failure_or_gate_change_deletes_only_owned_private_draft`
-- `test_workflow_has_no_artifacts_and_only_formal_release_can_write`
+- `test_workflow_retains_only_fictional_screenshots_and_only_formal_release_can_write`
 - `test_conditionally_skipped_nonfeature_build_has_distinct_name_not_duplicate_credit`
 
 ## [tests/test_distribution.py](../../tests/test_distribution.py)
@@ -81,6 +81,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_versions_increment_on_push_and_retry`
 - `test_previous_versions_cannot_replace_newer_release`
 - `test_publish_only_after_uploaded_bytes_match`
+- `test_failed_visual_review_stops_before_release_mutation`
 - `test_unpublished_draft_is_verified_by_id_not_tag`
 - `test_new_draft_is_not_rediscovered_through_stale_listing`
 - `test_missing_draft_stops_before_publication`
@@ -114,7 +115,7 @@ python3 -B -m unittest discover -s tests -v
 ## [tests/test_release_gate.py](../../tests/test_release_gate.py)
 
 - `test_all_required_jobs_succeed_while_release_itself_is_running`
-- `test_all_eight_manual_checks_reject_borrowed_source_or_attempt`
+- `test_all_ten_manual_checks_reject_borrowed_source_or_attempt`
 - `test_missing_and_running_jobs_wait`
 - `test_each_required_job_is_individually_required`
 - `test_unsuccessful_completion_is_never_accepted`
@@ -143,12 +144,15 @@ python3 -B -m unittest discover -s tests -v
 
 ## [tests/ObservedScreenGeometryTests.swift](../../tests/ObservedScreenGeometryTests.swift)
 
+- `testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold`
 - `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
 - `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
+- `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
 - `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
 - `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`
 - `testObservedClippedRowsUseBoundedDragTowardBodyCenter`
 - `testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry`
 - `testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible`
+- `testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea`
 - `testUnresolvedPresentFooterNeverMakesBodyVisible`
 - `testAbsentResolvedAndCoveringFooterHaveDifferentVisibleBounds`

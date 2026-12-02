@@ -632,4 +632,54 @@ extension CountdownTests {
                        ["架空変更後", "架空限定科目"])
         XCTAssertTrue(schedule.examSubjects(on: schoolDay, classes: ["2_IT"], international: false).isEmpty)
     }
+
+    func testClassExamSubjectsAndCommonClockUseTheConfirmedSharedLessonProjection() {
+        let schoolDay = day("2032-05-24")
+        let date = schoolDay.iso8601
+        let selection = ["1_1", "1_IT"]
+        let currentTime = "09:00〜09:40"
+        let previousTime = "10:00〜10:40"
+        func exam(_ className: String, _ period: Int, _ subject: String, _ clock: String) -> SpecialScheduleLesson {
+            .init(date: date, className: className, period: period, spanStart: period, spanEnd: period,
+                  timeRange: clock, lines: [subject, "架空教員A", "架空教室A"], page: 1)
+        }
+        func change(_ className: String, _ before: String, _ after: String, _ note: String) -> ScheduleChange {
+            .init(change_date: date, class_name: className, period: "1", before_subject: before,
+                  after_subject: after, teacher: "", room: "", note: note, raw_text: "", canonical_text: "")
+        }
+        let scope = ChangeUnresolvedTargets.Scope(schoolYear: 2032, grades: ["1"], reason: .undefinedSchoolYear)
+        let pending = ChangeUnresolvedTargets(sourceRow: 3, date: date, period: "1", scope: scope,
+            confirmed: [], catalogVersion: nil, original: "架空要確認", readableOriginal: "架空要確認")
+
+        for isShared in [true, false] {
+            let other = isShared ? "架空共有試験" : "架空別試験"
+            let exams = SpecialScheduleAnalysis(kind: .exam, sourceDigest: "fictional-exam", sourceName: "fictional.pdf",
+                parsedAt: Date(timeIntervalSince1970: 0), schoolYear: 2032, coveredDates: [date],
+                coveredClasses: selection, periodTimes: [:], lessons: [
+                    exam("1_1", 1, "架空共有試験", currentTime), exam("1_IT", 1, other, previousTime),
+                    exam("1_IT", 2, "架空別時限試験", "11:00〜11:40"),
+                ])
+            let retained = change("1_IT", other, "架空前回変更", "変更")
+            for isCancelled in [false, true] {
+                let confirmed = change("1_1", "架空共有試験", isCancelled ? "" : "架空確定変更", isCancelled ? "休講" : "変更")
+                let changes = ChangeAnalysis(sourceDigest: "fictional-new", sourceName: "current.xlsx", defaultYear: 2032,
+                    parsedAt: Date(timeIntervalSince1970: 1), records: [confirmed], unresolvedTargets: [pending],
+                    retainedEditions: [.init(sourceDigest: "fictional-old", sourceName: "previous.xlsx",
+                        parserVersion: ChangeAnalysis.parserVersion, defaultYear: 2032,
+                        parsedAt: Date(timeIntervalSince1970: 0), sourceModifiedAt: nil, records: [retained])])
+                let schedule = TimetableDaySchedule(timetable: nil, changes: changes, events: nil, specials: [exams],
+                                                    includesChanges: true)
+                var expected = isCancelled ? [] : ["架空確定変更"]
+                if !isShared { expected.append("架空前回変更") }
+                expected.append("架空別時限試験")
+                XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: selection, international: false), expected)
+                XCTAssertEqual(schedule.commonPeriodTime(1, days: [schoolDay], classes: selection, international: false),
+                               isShared ? currentTime : nil)
+                XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: ["1_IT"], international: false),
+                               ["架空前回変更", "架空別時限試験"])
+                XCTAssertEqual(schedule.commonPeriodTime(1, days: [schoolDay], classes: ["1_IT"], international: false),
+                               previousTime)
+            }
+        }
+    }
 }

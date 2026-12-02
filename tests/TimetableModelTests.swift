@@ -336,12 +336,14 @@ final class TimetableModelTests: XCTestCase {
         let changes = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2032, parsedAt: Date(), records: rows)
         let schedule = TimetableDaySchedule(timetable: timetable, changes: changes, events: nil, specials: [], includesChanges: true)
         let presentation = TimetablePresentation(schedule: schedule, mappings: MappingModel())
-        let selection = presentation.changeSelection(for: target)
+        let classes = [target.displayClassName]
+        let selection = presentation.changeSelection(for: target, classes: classes)
         XCTAssertEqual(selection.baseLessons.map(\.period), [1, 3])
         XCTAssertEqual(selection.comparison.groups.compactMap { $0.pairs.first?.before }, ["架空科目1", "架空科目3"])
         XCTAssertEqual(selection.comparison.groups.map(\.periods), [[1], [3]])
         XCTAssertEqual(selection.relatedChanges, [overlap, disjointOverlap])
-        XCTAssertEqual(presentation.changeSelection(for: change("1,3", before: "架空明記科目A")).comparison.groups.first?.pairs.first?.before, "架空明記科目A")
+        let explicit = presentation.changeSelection(for: change("1,3", before: "架空明記科目A"), classes: classes)
+        XCTAssertEqual(explicit.comparison.groups.first?.pairs.first?.before, "架空明記科目A")
         for notation in ["1,3", "3,1", "1・3限", "確認が必要"] {
             let row = change(notation)
             let changes = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx",
@@ -374,12 +376,12 @@ final class TimetableModelTests: XCTestCase {
                         timeRange: nil, lines: ["架空試験科目\($0)"], page: 1)
                 })
             let source = TimetableDaySchedule(timetable: timetable, changes: changes, events: nil, specials: [special], includesChanges: true)
-            let result = TimetablePresentation(schedule: source, mappings: MappingModel()).changeSelection(for: target)
+            let result = TimetablePresentation(schedule: source, mappings: MappingModel()).changeSelection(for: target, classes: classes)
             XCTAssertTrue(result.baseLessons.isEmpty)
             XCTAssertEqual(result.baseSpecialLessons.map { $0.lesson.period }, [1, 3])
             XCTAssertEqual(result.comparison.groups.compactMap { $0.pairs.first?.source }, [kind.title, kind.title])
         }
-        XCTAssertTrue(presentation.changeSelection(for: change("invalid")).baseLessons.isEmpty)
-        XCTAssertTrue(presentation.changeSelection(for: change("1", date: "invalid")).relatedChanges.isEmpty)
+        XCTAssertTrue(presentation.changeSelection(for: change("invalid"), classes: classes).baseLessons.isEmpty)
+        XCTAssertTrue(presentation.changeSelection(for: change("1", date: "invalid"), classes: classes).relatedChanges.isEmpty)
     }
 }

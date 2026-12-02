@@ -38,7 +38,9 @@ struct CountdownManagementView: View {
 
     var body: some View {
         List {
-            if let message = model.message { InlineWarning(message) }
+            if let feedback = model.feedback {
+                StatusLabel(value: feedback).font(.callout)
+            }
             if model.storageState == .ready {
                 Section {
                     NavigationLink {
@@ -438,6 +440,7 @@ private struct CountdownEditor: View {
                 } else {
                     TextField("予定の名前", text: $title).accessibilityIdentifier("countdown-name")
                     DatePicker("開始日", selection: $start, displayedComponents: .date)
+                        .accessibilityIdentifier("countdown-start-date")
                     Toggle("終了日を設定", isOn: $hasEnd)
                     if hasEnd {
                         DatePicker("終了日", selection: $end, displayedComponents: .date)
@@ -457,7 +460,9 @@ private struct CountdownEditor: View {
                     InlineWarning("進捗の起点日は、開始日より前に設定してください。")
                 }
             }
-            if let message = model.message { InlineWarning(message) }
+            if let feedback = model.feedback {
+                StatusLabel(value: feedback).font(.callout)
+            }
         }
         .environment(\.calendar, SchoolDate.japanCalendar)
         .environment(\.timeZone, SchoolDate.japanCalendar.timeZone)
@@ -586,7 +591,9 @@ private struct CountdownAutomaticEditor: View {
                 }
             }
             if changedTarget { InlineWarning("対象の試験が変わりました。起点日を選び直してください。他の編集中の設定は保持しています。") }
-            if let message = model.message { InlineWarning(message) }
+            if let feedback = model.feedback {
+                StatusLabel(value: feedback).font(.callout)
+            }
         }
         .onChange(of: context?.key) { _, key in
             if case .change(let previous, _, _) = originEdit, previous != key {

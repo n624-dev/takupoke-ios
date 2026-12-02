@@ -1,6 +1,11 @@
 import Foundation
 
 enum ObservedScreenGeometry {
+    static func meetsMinimum(_ measured: CGFloat, minimum: CGFloat) -> Bool {
+        // A difference of one representable point can come from subtracting two measured edges.
+        measured.isFinite && minimum.isFinite && measured >= minimum.nextDown
+    }
+
     static func usable(_ rect: CGRect) -> Bool {
         !rect.isNull && !rect.isInfinite && rect.width > 0 && rect.height > 0
             && [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
@@ -72,5 +77,13 @@ enum ObservedScreenGeometry {
             && edge(frame.minY, scale: scale) >= edge(viewport.minY, scale: scale)
             && edge(frame.maxX, scale: scale) <= edge(viewport.maxX, scale: scale)
             && edge(frame.maxY, scale: scale) <= edge(viewport.maxY, scale: scale)
+    }
+
+    static func containsCardContent(_ content: CGRect, measuredCard: CGRect, nativeCard: CGRect,
+                                    in viewport: CGRect, scale: CGFloat) -> Bool {
+        guard contains(content, in: measuredCard, scale: scale), usable(nativeCard) else { return false }
+        let onScreen = content.offsetBy(dx: nativeCard.minX - measuredCard.minX,
+                                        dy: nativeCard.minY - measuredCard.minY)
+        return contains(onScreen, in: viewport.intersection(nativeCard), scale: scale)
     }
 }

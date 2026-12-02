@@ -180,9 +180,12 @@ struct FileStatusPresentation {
         let isCurrent: Bool
         let parseFailed: Bool
         let parseCancelled: Bool
+        let changeAnalysis = kind == .changes ? state.changeAnalysis : nil
+        let isPartial = changeAnalysis?.isPartial == true
+        let previousTargetsUnknown = changeAnalysis?.hasOnlyUnresolvedTargets == true
         if kind == .changes {
-            hasAnalysis = state.changeAnalysis != nil
-            isCurrent = state.changeAnalysis?.matches(record: record, defaultYear: year) == true
+            hasAnalysis = changeAnalysis != nil && !previousTargetsUnknown
+            isCurrent = changeAnalysis?.matches(record: record, defaultYear: year) == true
             let attempt = state.changeParseAttempt
             let matching = attempt?.matches(digest: record.digest, defaultYear: year) == true
             parseCancelled = matching && attempt?.failure?.code == .cancelled
@@ -195,28 +198,35 @@ struct FileStatusPresentation {
             parseCancelled = failure?.code == .cancelled
             parseFailed = failure != nil && !parseCancelled
         }
+        let previousResultSuffix = hasAnalysis ? "（前回結果あり）" : (previousTargetsUnknown ? "（前回も対象クラス確認待ち）" : "")
         let result: StatusPresentation
         let updateState: DataUpdateState
         if recoveryRejected {
             result = .init(title: "保存済み復旧結果を再検証できません", tone: .attention)
             updateState = .unavailable
         } else if let attempt = state.attempts[kind.rawValue], attempt.failedToAcquire {
-            result = .init(title: hasAnalysis ? "取得失敗（前回結果あり）" : "取得失敗", tone: .attention,
+            result = .init(title: "取得失敗" + previousResultSuffix, tone: .attention,
                            detail: attempt.problem?.message ?? attempt.failure)
             updateState = hasAnalysis ? .failed : .unavailable
         } else if parseFailed {
-            result = .init(title: kind == .changes && isCurrent ? "解析済み（再解析は失敗）" :
-                            hasAnalysis ? "解析失敗（前回結果あり）" : "解析失敗", tone: .attention)
+            result = .init(title: kind == .changes && isCurrent ? (isPartial ? "一部確認待ち（再解析は失敗）" : "解析済み（再解析は失敗）") :
+                            "解析失敗" + previousResultSuffix, tone: .attention)
             updateState = hasAnalysis ? .failed : .unavailable
         } else if state.attempts[kind.rawValue]?.wasCancelled == true || parseCancelled {
-            result = .init(title: "確認・解析を中止しました", tone: .neutral,
-                           detail: hasAnalysis ? "保存済みの解析結果は保持しています。" : "まだ正常な解析結果はありません。")
-            updateState = !hasAnalysis ? .unavailable : (isCurrent && record.lastCheckedAt != nil ? .confirmed : .unconfirmed)
+            let detail = previousTargetsUnknown ? "保存済みの結果では対象クラスの確認が残っています。" :
+                (hasAnalysis ? "保存済みの解析結果は保持しています。" : "まだ正常な解析結果はありません。")
+            result = .init(title: "確認・解析を中止しました", tone: .neutral, detail: detail)
+            updateState = !hasAnalysis ? .unavailable : (isCurrent && !isPartial && record.lastCheckedAt != nil ? .confirmed : .unconfirmed)
+        } else if isCurrent && isPartial {
+            result = .init(title: "一部確認待ち", tone: .attention,
+                           detail: changeAnalysis?.records.isEmpty == true ?
+                            "現在の資料の対象クラスを確認中です。" : "確定済みの時間割変更を使用できます。")
+            updateState = .unconfirmed
         } else if isCurrent {
             result = .init(title: "解析済み", tone: .good)
             updateState = record.lastCheckedAt == nil ? .unconfirmed : .confirmed
         } else {
-            result = .init(title: hasAnalysis ? "未解析（前回結果あり）" : "未解析", tone: .attention)
+            result = .init(title: "未解析" + previousResultSuffix, tone: .attention)
             updateState = hasAnalysis ? .failed : .unavailable
         }
         return .init(status: result, hasSavedAnalysis: hasAnalysis, updateState: updateState)

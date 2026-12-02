@@ -1,14 +1,20 @@
 import Foundation
 
 enum SchoolEventsError: LocalizedError {
-    case invalidResponse, unavailable, unsupportedYear, cancelled
+    case invalidResponse, unavailable, unsupportedYear, storage, cancelled
 
     var errorDescription: String? {
+        message(hasSavedEvents: true)
+    }
+
+    func message(hasSavedEvents: Bool) -> String {
+        let retained = hasSavedEvents ? "保存済みの結果は保持しています。" : ""
         switch self {
-        case .invalidResponse: return "学校行事APIの内容を確認できません。保存済みの結果は保持しています。"
-        case .unavailable: return "学校行事APIに接続できません。通信状態を確認して再試行してください。保存済みの結果は保持しています。"
+        case .invalidResponse: return "学校行事APIの内容を確認できません。" + retained
+        case .unavailable: return "学校行事を取得できませんでした。通信状態を確認して再試行してください。" + retained
         case .unsupportedYear: return "この年度の学校行事はAPIでまだ公開されていません。"
-        case .cancelled: return "学校行事の取得を中止しました。保存済みの結果は保持しています。"
+        case .storage: return "学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。" + retained
+        case .cancelled: return "学校行事の取得を中止しました。" + retained
         }
     }
 }

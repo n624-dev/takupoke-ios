@@ -137,17 +137,49 @@ extension MaterialLibrary {
               (record.source.selectionID ?? record.storedName) == expectedIdentity,
               !view.requiresLayoutConfirmation, view.conflicts.isEmpty,
               !manual || view.baseline == ChangeEditBaseline(source: record.source) else { throw ChangeParseError(code: .staleConfirmation) }
-        let records = try view.table.records(edits: edits, defaultYear: year, check: check)
-        if records.isEmpty, !manual, record.source.personalChanges?.reviewedDigest != expectedDigest {
+        let resolution = try view.table.resolution(edits: edits, defaultYear: year, check: check)
+        if resolution.isEmpty, !manual, record.source.personalChanges?.reviewedDigest != expectedDigest {
             throw ChangeParseError(code: .staleConfirmation)
         }
         let rows = try view.table.savedEdits(sourceIdentity: expectedIdentity, digest: expectedDigest, defaultYear: year, edits: edits, check: check)
         let personal = PersonalChangeSettings(year: year, layout: view.layout, rows: rows, history: view.previous, reviewedDigest: record.digest)
-        var analysis = ChangeAnalysis(sourceDigest: record.digest, sourceName: record.originalName, defaultYear: year, parsedAt: Date(), records: records)
+        var analysis = ChangeAnalysis(sourceDigest: record.digest, sourceName: record.originalName,
+                                      defaultYear: year, parsedAt: Date(), resolution: resolution)
         analysis.sourceModifiedAt = record.sourceModifiedAt
         analysis.personalEdit = manual
         analysis.personalSourceIdentity = expectedIdentity
-        if records.isEmpty {
+        analysis.sourceSelectionIdentity = expectedIdentity
+        if manual || !edits.isEmpty || !view.edits.isEmpty || state.changeAnalysis?.manualNoticeEvidence != nil {
+            analysis.manualNoticeEvidence = try view.table.manualNoticeEvidence(
+                edits: edits, previousEdits: view.edits, accepted: resolution.records,
+                previous: state.changeAnalysis, year: year, check: check)
+        }
+        let targetColumns = view.table.headers.indices.filter { ["学 年", "学科・クラス"].contains(ChangeNormalizer.text(view.table.headers[$0])) }
+        let undo = manual ? Set(view.edits.compactMap { row, prior in
+            targetColumns.contains { prior.values[$0] != nil && edits[row]?.values[$0] == nil } ? row : nil
+        }) : []
+        let exclusions = Set(edits.compactMap { row, edit in edit.excluded ? row : nil })
+        let undonePending = resolution.unresolved.filter { undo.contains($0.sourceRow) }
+        var originals = Set<String>()
+        var excludedOriginals = Set<String>()
+        if !resolution.unresolved.isEmpty, !undonePending.isEmpty || !exclusions.isEmpty {
+            var counts = [ChangeEdits.Original: Int]()
+            for row in view.table.rowIDs {
+                try check()
+                counts[view.table.original(at: row), default: 0] += 1
+            }
+            for pending in undonePending where counts[view.table.original(at: pending.sourceRow)] == 1 {
+                originals.insert(pending.original)
+            }
+            let headers = view.table.originalHeaders ?? view.table.headers
+            for row in exclusions where counts[view.table.original(at: row)] == 1 {
+                try check()
+                excludedOriginals.insert(ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers))
+            }
+        }
+        try analysis.retainLastKnown(from: state.changeAnalysis, undoneTargetRows: undo,
+                                     undoneOriginals: originals, excludedRows: exclusions, excludedOriginals: excludedOriginals, check: check)
+        if resolution.isEmpty {
             let originalRows = view.table.rowIDs
             guard let rows, rows.entries.count == originalRows.count,
                   rows.entries.allSatisfy({ $0.edit.excluded }) else { throw ChangeParseError(code: .storage) }
@@ -204,5 +236,139 @@ extension MaterialLibrary {
         var next = state
         next.records[i].source.personalChanges = settings
         try persist(next)
+    }
+}
+
+private extension ChangeEditTable {
+    typealias NoticeChange = ScheduleNotificationSnapshot.Change
+
+    func manualNoticeEvidence(edits: [Int: ChangeRowEdit], previousEdits: [Int: ChangeRowEdit], accepted: [ScheduleChange],
+                              previous: ChangeAnalysis?, year: Int, check: () throws -> Void) throws -> ChangeManualNoticeEvidence {
+        let affected = Set(edits.filter { !$0.value.isEmpty }.keys).union(previousEdits.filter { !$0.value.isEmpty }.keys)
+        let previousRecords = previous?.scheduleRecords ?? []
+        guard let originals = try schoolNoticeRecords(defaultYear: year, check: check) else {
+            return .init(personalResults: accepted.map { NoticeChange.from($0).fingerprint }.sorted(),
+                         protectedPreviousResults: previousRecords.map { NoticeChange.from($0).fingerprint }.sorted(),
+                         verifiedOriginals: [:], verifiedExclusions: [])
+        }
+        let rawByRow = Dictionary(grouping: originals, by: \.sourceRow).mapValues { records in
+            records.map { (record: $0, identity: NoticeChange.from($0)) }
+        }
+        let currentSchool = Set(rawByRow.values.flatMap { $0.map(\.identity.fingerprint) })
+        let priorEvidence = previous?.manualNoticeEvidence
+        var priorSchool = Set(priorEvidence?.verifiedExclusions ?? [])
+        let unverifiedPrior = Set(priorEvidence?.personalResults ?? [])
+        var priorApplied = Set<NoticeChange>()
+        var priorResults = [(record: ScheduleChange, applied: NoticeChange, original: String?)]()
+        for record in previousRecords {
+            try check()
+            let applied = NoticeChange.from(record)
+            let original = priorEvidence?.verifiedOriginals[applied.fingerprint] ??
+                (record.personallyEdited == true || unverifiedPrior.contains(applied.fingerprint) ? nil : applied.fingerprint)
+            if let original { priorSchool.insert(original) }
+            priorApplied.insert(applied)
+            priorResults.append((record, applied, original))
+        }
+
+        var personal = Set<String>()
+        var verified = [String: String]()
+        var verifiedSubjects = [String: ChangeManualNoticeEvidence.Subjects]()
+        var currentApplied = Set<NoticeChange>()
+        for record in accepted {
+            try check()
+            let actual = NoticeChange.from(record)
+            currentApplied.insert(actual)
+            let source = rawByRow[record.sourceRow, default: []].first { row in
+                row.identity.date == actual.date && row.identity.className == actual.className && row.identity.period == actual.period
+            }
+            if let source {
+                let original = source.identity
+                let local = priorSchool.contains(original.fingerprint) && !priorApplied.contains(actual)
+                if original != actual || record.personallyEdited == true || local {
+                    verified[actual.fingerprint] = original.fingerprint
+                    verifiedSubjects[actual.fingerprint] = .init(source.record)
+                }
+                if local { personal.insert(actual.fingerprint) }
+            } else {
+                personal.insert(actual.fingerprint)
+            }
+        }
+
+        let invalid = try affected.filter { rawByRow[$0] == nil }.map { row in
+            try check()
+            return UnverifiedNoticeRow(table: self, row: row, year: year)
+        }
+        let byDate = Dictionary(grouping: invalid, by: \.date)
+        let unknownDates = byDate[nil, default: []]
+        var protected = Set<String>()
+        for result in priorResults where !currentApplied.contains(result.applied) {
+            try check()
+            if result.original.map(currentSchool.contains) != false {
+                protected.insert(result.applied.fingerprint)
+                continue
+            }
+            // Compare printed values with the previous source, even if the previous display was corrected.
+            let subjects = priorEvidence?.verifiedOriginalSubjects?[result.applied.fingerprint] ??
+                (result.original == result.applied.fingerprint ? .init(result.record) : nil)
+            let uncertain = byDate[result.record.change_date, default: []].contains { $0.mayDescribe(result.record, subjects: subjects) } ||
+                unknownDates.contains { $0.mayDescribe(result.record, subjects: subjects) }
+            if uncertain { protected.insert(result.applied.fingerprint) }
+        }
+        let exclusions = originals.filter { $0.sourceRow.flatMap { edits[$0]?.excluded } == true }
+        return .init(personalResults: personal.sorted(), protectedPreviousResults: protected.sorted(),
+                     verifiedOriginals: verified, verifiedExclusions: exclusions.map { NoticeChange.from($0).fingerprint }.sorted(),
+                     verifiedOriginalSubjects: verifiedSubjects.isEmpty ? nil : verifiedSubjects)
+    }
+
+    struct UnverifiedNoticeRow {
+        let date: String?
+        let grades: Set<String>?
+        let classes: ChangeNormalizer.ClassScope?
+        let periods: Set<Int>?
+        let before: String?
+        let after: String?
+        let subject: String?
+
+        init(table: ChangeEditTable, row: Int, year: Int) {
+            let values = table.values(at: row, defaultYear: year)
+            let names = table.headers.map(ChangeNormalizer.text)
+            let aliases = ChangeNormalizer.OptionalColumn.columns(in: names)
+            func value(_ column: Int) -> String? {
+                guard table.cellIssues[row]?[column] == nil else { return nil }
+                let text = ChangeNormalizer.number(values[column])
+                return text.isEmpty ? nil : text
+            }
+            func optional(_ field: ChangeNormalizer.OptionalColumn) -> String? {
+                let fields = Set(aliases[field, default: []].compactMap(value))
+                return fields.count == 1 ? fields.first : nil
+            }
+            date = table.normalizedDate(values, row: row, edit: .init(), defaultYear: year)
+            grades = names.firstIndex(of: "学 年").flatMap(value).flatMap { try? Set(ChangeNormalizer.years($0)) }
+            classes = names.firstIndex(of: "学科・クラス").flatMap(value).flatMap { try? ChangeNormalizer.classScope($0) }
+            periods = optional(.period).flatMap { ScheduleChange.periods(in: $0).map(Set.init) }
+            before = optional(.before).map(ScheduleUpdateNotice.digest)
+            after = optional(.after).map(ScheduleUpdateNotice.digest)
+            subject = optional(.subject).map(ScheduleUpdateNotice.digest)
+        }
+
+        func mayDescribe(_ record: ScheduleChange, subjects: ChangeManualNoticeEvidence.Subjects?) -> Bool {
+            if let periods, let recordPeriods = record.detailPeriods, periods.isDisjoint(with: recordPeriods) { return false }
+            if let subjects {
+                if let before, before != subjects.before { return false }
+                if let after, after != subjects.after { return false }
+                if before == nil, after == nil, let subject, subject != subjects.after, subject != subjects.before { return false }
+            }
+            let id = record.displayClassName
+            let parts = id.split(separator: "_").map(String.init)
+            guard parts.count == 2 else { return true }
+            if case .explicit(let targets) = classes, let grades {
+                return grades.contains { grade in targets.contains { ChangeNormalizer.canonicalClassName(grade + "_" + $0) == id } }
+            }
+            if let grades, !grades.contains(parts[0]) { return false }
+            if case .explicit(let targets) = classes {
+                return targets.contains(parts[1]) || (parts[0] == "AI" && targets.contains("AI"))
+            }
+            return true
+        }
     }
 }

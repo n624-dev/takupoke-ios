@@ -38,8 +38,11 @@ extension TimetableSchedule {
     }
 
     static func fullDayEventTitle(plan: DayPlan, layouts: [[PositionedBlock]]) -> String? {
-        guard plan.isNoClass || !plan.fullDayLabels.isEmpty,
-              layouts.allSatisfy(\.isEmpty) else { return nil }
+        fullDayEventTitle(plan: plan, hasCards: !layouts.allSatisfy(\.isEmpty))
+    }
+
+    static func fullDayEventTitle(plan: DayPlan, hasCards: Bool) -> String? {
+        guard plan.isNoClass || !plan.fullDayLabels.isEmpty, !hasCards else { return nil }
         let labels = plan.fullDayLabels
         return labels.isEmpty ? "授業なし" : labels.joined(separator: "・")
     }

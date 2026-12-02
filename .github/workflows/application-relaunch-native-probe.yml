@@ -12,6 +12,7 @@ on:
           - notifications
           - controls
           - rows
+          - change-target-upgrade
           - material-detail-navigation
           - rows-context
           - weekday-carryover
@@ -34,6 +35,7 @@ on:
           - auxiliary-store
           - event-cache-input
           - timetable-clocks
+          - week-layout
           - week-change-details
           - merged-lesson-cards
           - system-text-size
@@ -63,6 +65,10 @@ on:
         type: choice
         default: '26.6'
         options: ['26.6', '27.0', '27.1', '27.2']
+      capture_synthetic_screens:
+        description: Retain the week-layout probe screenshots and manifest for 3 days
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -93,6 +99,7 @@ jobs:
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
+      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -101,6 +108,12 @@ jobs:
           persist-credentials: false
       - name: Require exact diagnostic source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Require the focused capture environment
+        if: inputs.capture_synthetic_screens
+        run: |
+          test "$TKPK_UI_PROBE_CASE" = week-layout
+          test "$TKPK_TEST_IOS" = 27
+          test "$TKPK_EXPECTED_IOS_SDK" = 27.2
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
       - name: Prepare shipping iOS 27.0 for the focused comparison
@@ -143,6 +156,17 @@ jobs:
             selection+=(--probe-case "$TKPK_UI_PROBE_CASE")
           fi
           python3 -B tools/ui_test_manifest.py "${selection[@]}" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-relaunch-runner-owned.log"
+      - name: Retain the focused fictional screen captures for 3 days
+        if: always() && env.TKPK_UI_EVIDENCE == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: focused-week-layout-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned focused screenshot staging directory
+        if: always() && env.TKPK_UI_EVIDENCE == '1'
+        run: python3 -B -c 'import os,shutil; from pathlib import Path; path=Path(os.environ["RUNNER_TEMP"])/"takupoke-warning-evidence-owned"; shutil.rmtree(path) if path.is_dir() else None'
       - name: Remove the owned relaunch runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-relaunch-runner-owned.log").unlink(missing_ok=True)'

@@ -92,9 +92,18 @@ struct AcquisitionStatusRow: View {
     let status: StatusPresentation
 
     var body: some View {
-        LabeledContent(title) {
-            Text(status.title).foregroundStyle(status.color)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text(title).fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                StatusLabel(value: status).fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                StatusLabel(value: status).font(.subheadline)
+            }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

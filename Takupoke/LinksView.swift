@@ -35,12 +35,18 @@ struct LinksView: View {
         NavigationStack {
             List {
                 LinksPreferencesWarning(model: model)
+                if model.saved != nil, model.failed, let message = model.message {
+                    Section {
+                        InlineWarning(message)
+                        NavigationLink("リンク一覧の更新を確認") { AccountDataSettingsView() }
+                    }
+                }
                 if model.saved == nil {
                     Section {
                         if model.busy || account.busy { LoadingRow(title: "一覧を取得中⋯") }
                         else {
                             if model.failed {
-                                InlineWarning("一覧を取得できませんでした。")
+                                InlineWarning(model.message ?? "一覧を取得できませんでした。")
                             } else {
                                 Text("一覧はまだ取得されていません。").foregroundStyle(.secondary)
                             }

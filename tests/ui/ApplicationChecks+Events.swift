@@ -28,6 +28,8 @@ extension ApplicationChecks {
             XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 10), app.debugDescription)
         }
         checkFailureWarnings()
+        captureWarningEvidence("home-auxiliary-special-load-failed", anchor: app.staticTexts[warnings[0]])
+        captureWarningEvidence("home-auxiliary-events-load-failed", anchor: app.staticTexts[warnings[1]])
         retry("試験・返却資料を再読み込み", warning: warnings[0])
         retry("学校行事を再読み込み", warning: warnings[1])
         let card = lesson()
@@ -42,15 +44,29 @@ extension ApplicationChecks {
         XCTAssertTrue(app.navigationBars["授業詳細"].waitForNonExistence(timeout: 10), app.debugDescription)
         screen("たくポケ")
         tab("時間割")
+        setWeekNoticeExpanded(true)
         checkFailureWarnings()
+        captureWarningEvidence("week-auxiliary-special-load-failed", anchor: visible(app.staticTexts[warnings[0]], searchEarlierRows: true))
+        captureWarningEvidence("week-auxiliary-events-load-failed", anchor: visible(app.staticTexts[warnings[1]]))
         XCTAssertTrue(lesson().exists, app.debugDescription)
+        tab("設定")
+        tap("時間割ファイル")
+        screen("時間割ファイル")
+        let failedFiles = visible(app.buttons["保存情報を再読み込み"].firstMatch)
+        XCTAssertTrue(failedFiles.isEnabled && failedFiles.isHittable, app.debugDescription)
+        captureWarningEvidence("files-exam-database-unreadable", anchor: failedFiles)
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--auxiliary-store-failures" }
         launchReady()
         // Only the owned obstructions were restored; use the original stores.
         for warning in warnings { XCTAssertFalse(app.staticTexts[warning].exists, app.debugDescription) }
-        XCTAssertTrue(lesson().exists, app.debugDescription)
+        let recoveredLesson = lesson()
+        XCTAssertTrue(recoveredLesson.exists, app.debugDescription)
+        captureWarningEvidence("home-auxiliary-load-recovered", anchor: recoveredLesson)
         tab("時間割")
+        if app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count != 0 {
+            setWeekNoticeExpanded(true)
+        }
         for warning in warnings { XCTAssertFalse(app.staticTexts[warning].exists, app.debugDescription) }
         XCTAssertTrue(lesson().exists, app.debugDescription)
     }
@@ -101,17 +117,28 @@ extension ApplicationChecks {
                 detail.label.replacingOccurrences(of: ",", with: ""), "\(year)年度の学校行事の詳細を見る",
                 app.debugDescription)
             tap(detail.label)
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), app.debugDescription)
+            let event = app.staticTexts[title]
+            XCTAssertTrue(event.waitForExistence(timeout: 10), app.debugDescription)
+            if title == "架空行事更新2033", !app.launchArguments.contains("--events-cache-probe") {
+                captureWarningEvidence("events-year-cache-recovered", anchor: visible(event))
+            }
             back(to: "学校行事")
         }
         tab("設定")
         tap("学校行事")
         screen("学校行事")
-        selectYear("2032", replacing: false)
+        selectYear("1899", replacing: false)
+        let invalidYear = app.staticTexts["西暦1900〜9998の学校年度を入力してください。"]
+        let invalidYearRow = visible(invalidYear, navigation: "学校行事")
+        XCTAssertTrue(invalidYearRow.exists, app.debugDescription)
+        XCTAssertFalse(app.buttons["学校行事を更新"].exists, app.debugDescription)
+        captureWarningEvidence("events-invalid-year", anchor: invalidYearRow)
+        selectYear("2032", replacing: true)
         let warning = app.staticTexts[warningText].firstMatch
         _ = visible(warning)
         XCTAssertTrue(app.buttons["学校行事を更新"].isEnabled, app.debugDescription)
         recoveryScreenshot("ios-events-cache-warning")
+        captureWarningEvidence("events-year-cache-corrupt", anchor: warning)
         openSavedEvent(2032, title: "架空正常行事2032")
         tap("学校行事を更新")
         let healthyUpdated = expectation(
@@ -179,6 +206,9 @@ extension ApplicationChecks {
         func boundaryWeek(hasNotice: Bool) {
             tab("時間割")
             XCTAssertTrue(app.buttons["3月28日から4月3日"].waitForExistence(timeout: 10), app.debugDescription)
+            if hasNotice || app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count != 0 {
+                setWeekNoticeExpanded(true)
+            }
             assertPresence(notice, expected: hasNotice)
         }
         func assertPresence(_ label: String, expected: Bool) {
@@ -356,6 +386,7 @@ extension ApplicationChecks {
         fetchCurrentEvents(initial: false)
         let current = visible(matchingWarning())
         XCTAssertTrue(current.waitForExistence(timeout: 25), app.debugDescription)
+        captureWarningEvidence("events-source-publication-waiting", anchor: current)
         let sourceStatus = app.staticTexts["元PDFの確認、更新待ち"]
         XCTAssertTrue(visible(sourceStatus, navigation: "学校行事", searchEarlierRows: true).exists, app.debugDescription)
         back(to: "設定")
@@ -366,8 +397,13 @@ extension ApplicationChecks {
         screen("予定の詳細")
         verifyExam(named: "架空訂正試験B")
         tab("ホーム")
-        XCTAssertTrue(visible(matchingWarning()).exists, app.debugDescription)
+        let homeWarning = visible(matchingWarning())
+        XCTAssertTrue(homeWarning.exists, app.debugDescription)
+        captureWarningEvidence("home-events-source-publication-waiting", anchor: homeWarning)
         tab("時間割")
-        XCTAssertTrue(visible(matchingWarning()).exists, app.debugDescription)
+        setWeekNoticeExpanded(true)
+        let weekWarning = visible(matchingWarning())
+        XCTAssertTrue(weekWarning.exists, app.debugDescription)
+        captureWarningEvidence("week-events-source-publication-waiting", anchor: weekWarning)
     }
 }

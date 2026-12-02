@@ -4,18 +4,19 @@ import UIKit
 extension ManualAssistanceChecks {
     var submit:XCUIElement { recoveryList.buttons["manual-submit"] }
     func input(_ id:String)->XCUIElement { recoveryList.descendants(matching:.any)["manual-value-"+id].firstMatch }
-    func visibleAcknowledgement(_ id: String) -> ManualButtonObservation? {
+    func visibleAcknowledgement(_ id: String, towardTop: Bool = false) -> ManualButtonObservation? {
         let identifier = "manual-ack-" + id
         var observation: ManualButtonObservation?
-        _ = visible(recoveryList.buttons[identifier], knownID: identifier, buttonLabel: "原本と一致することを確認") {
+        _ = visible(recoveryList.buttons[identifier], towardTop: towardTop,
+                    knownID: identifier, buttonLabel: "原本と一致することを確認") {
             observation = $0
         }
         return observation
     }
-    func acknowledge(_ id:String) {
+    func acknowledge(_ id: String, towardTop: Bool = false) {
         let identifier = "manual-ack-" + id
         let appFrame=app.frame
-        guard let observed = visibleAcknowledgement(id), ManualScrollNavigation.usable(appFrame),
+        guard let observed = visibleAcknowledgement(id, towardTop: towardTop), ManualScrollNavigation.usable(appFrame),
               appFrame.contains(observed.frame), !observed.isSelected, app.state == .runningForeground else {
             XCTFail("The unique native acknowledgement must be contained, operable and unchecked: " + id);return
         }

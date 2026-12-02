@@ -35,7 +35,7 @@
 
 ## アップデート確認
 
-1. `main` に次の変更を push します。コードを変更せず配布経路だけ再確認する場合は、`main` を対象に Actions の `workflow_dispatch` を新規実行できます。
+1. `main` に次の変更をpushし、対象コミットの検査・撮影後にCodexが画像別に所見を記録します。利用者が同じ画像を直接開き、このチャットで承認します。公開担当者は両方の記録をコミットSHA・実行ID・試行番号・画像集合のSHA-256に結び付け、同じコミットの`workflow_dispatch`で公開します。 [公開判定](ui-warning-evidence.md#公開判定)
 2. メンテナーが新しい Release と Source の生成を確認します。
 3. AltStore Classic で Source / 更新一覧を更新し、新しいバージョンをインストールします。
 4. 「設定」→「サポート」→「このアプリについて」でバージョン・ビルドが新しくなったことを確認します。クラス・お気に入り・メインカラーなどの個人設定は保持します。学校由来の保存データには [半期ごとの削除](private-data-lifecycle.md) が適用されます。確認中にアプリを削除しないでください。
@@ -46,11 +46,11 @@
 ワークフローは [ios-release.yml](../.github/workflows/ios-release.yml) です。
 
 1. **checks**：架空データで配布スクリプトをテスト。
-2. **Native・simulator・manual**：Native PDF／復旧検査、iOS 26・27の通常UI各2組、手動訂正各4ケースを専用Runnerで実行。
-3. **release ジョブ内のビルド**：公開前の全14検査が成功してから、ホストテスト・ファイル選択UI検証・iPhone向けReleaseビルドを実行し、`Payload/Takupoke.app` をIPA化。署名用Secretsは不要。
+2. **Native・simulator・manual**：Native PDF／復旧検査、iOS 26・27の通常UI各2組、手動訂正各5ケースと、警告経路の追加8件を専用Runnerで実行。
+3. **release ジョブ内のビルド**：公開前の全24検査が成功してから、ホストテスト・ファイル選択UI検証・iPhone向けReleaseビルドを実行し、`Payload/Takupoke.app` をIPA化。署名用Secretsは不要。
 4. **Source 生成**：IPA の Info.plist、対象 OS、実行ファイル、サイズを検査して Source を生成。不一致があれば停止。
-5. **公開前の検証確認**：`tools/release_gate.py`が同じ実行ID・再実行回・コミットの配布検査・Native・通常UI・手動訂正の全14検査の成功を確認します。未完了なら60秒間隔で待機し、失敗・中止・想定外のスキップ・APIエラー・時間切れでは公開を停止します。
-6. **同じ release ジョブ内の公開**：Releaseをdraftとして作成して4個の成果物をアップロード。再ダウンロードした内容のSHA-256が一致した後に公開し、Latestを切り替え。
+5. **公開前の検証確認**：`tools/release_gate.py`が同じ実行ID・再実行回・コミットの配布検査・Native・通常UI・手動訂正・警告経路の追加検査を含む全24検査の成功を確認します。未完了なら60秒間隔で待機し、失敗・中止・想定外のスキップ・APIエラー・時間切れでは公開を停止します。
+6. **同じ release ジョブ内の公開**：撮影台帳、対象コミットと画像集合、Codex・利用者の両方の承認を検証した後、Releaseをdraftとして作成して4個の成果物をアップロード。再ダウンロードした内容のSHA-256が一致した後に公開し、Latestを切り替え。
 
 PR と配布対象外のブランチは、読み取り権限だけの `build-check` ジョブでビルドします。ジョブ間の IPA 受け渡し用 artifact は作成しません。
 
@@ -98,7 +98,7 @@ Sourceは最新の1版を掲載します。過去の IPA と各時点の Source 
 
 ## キャッシュと一時保存
 
-Actions のビルド・依存関係キャッシュと保存用 artifact は使用しません。`actions/cache`、`upload-artifact`、`download-artifact` は導入せず、Python セットアップの依存キャッシュも有効にしません。正式配布のIPAは同じ macOS ジョブ内でビルドから公開まで完結し、終了時に runner 内の成果物を削除します。
+Actions のビルド・依存関係キャッシュと受け渡し用artifactは使用しません。架空の警告画面と撮影manifestだけは、直接レビューのため3日間GitHub Actions artifactへ保存します。正式配布のIPAは同じ macOS ジョブ内でビルドから公開まで完結し、終了時に runner 内の成果物を削除します。
 
 GitHub Releases の添付は Actions のキャッシュ・artifact と別の配布用保存です。正式な Release を件数制限で自動削除することはしません。不要な失敗 draft は公開されず、正常な Source からも参照されません。保存の区分は [Actions のストレージ](https://docs.github.com/en/billing/concepts/product-billing/github-actions) と [Releases の説明](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) を参照してください。
 

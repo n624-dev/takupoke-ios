@@ -9673,3 +9673,117 @@ Linux Swift 6.1.2では810件すべて成功した。移行後の通知対象と
 統合前の#240限定は [Apple NativeとSDK 27.2ビルド](https://github.com/n624-dev/takupoke-ios/actions/runs/46372525538) の2ジョブ成功。統合時に旧比較データと新版の変更表が同時に届く場合の誤通知を修正し、同内容の複数所属の行が1件増えた場合は1件を通知することも検証した。Linux Swift全811件が成功し、最後の件数アサーションを加えた変更通知23件も再実行して成功した。
 
 #241 の追加検証では、同じ時限に全クラス共通の変更と留学生だけの変更がある架空の変更表を用いた。保存、表示対象変更、取り下げの後にも対象者が見られる原本行だけを通知件数に含め、旧版で予約・配信した通知IDを移行後も保持する。変更一覧は共通行から対象クラスごとの詳細を開けるようにし、ホームの共通行からもそのクラスの詳細に移動できる。原本行の区別と所属順を検査する。Linux Swift 6.1.2で通知24件成功、通知設定のPython検査16件成功。week-change-details は単一クラスでホーム・週・変更一覧の実操作を検査する。複数クラスのメニュー操作はこの既存ケースの対象外。
+
+## #242 時間割変更表の自動展開・部分採用
+
+基点は公開版 0.1.563 (563.2) の `3236cc333455a220719f09a07165ff2c7a867d34`。未変更の公開ソースを Linux Swift 6.1.2 でビルドし、架空XLSXで再発を確認した。回帰検査 `testIssue242FailureIn563_2` は、学 年「1」・学科・クラス「全」の7行、「1〜3」・「全」の1行、「2〜5」・「全」の1行、学 年「3」・学科・クラス「IT」の1行を独立に生成した。公開版の確認事項は8行で、通常解析と個人修正の採用は最初の `unknownAll` で停止した。既知の行だけの対照は13レコードを得た。1件成功。資料は架空入力のみ。
+
+| 受入項目 | ローカルで照合する根拠 |
+| --- | --- |
+| 1〜5年・AI・複数学年、境界、表外の範囲、逆順、区切り、明示指定 | `testCatalogTargetsThroughWorkbookAndPersonalReview` は共通JSONの26ケースを実XLSXで通常読取・個人修正の両方に通す |
+| 部分定義・独立性・未定義年度・不正資料の拒否 | `testInjectedPartialCatalogUsesSameResolverInBothWorkbookPaths`、`testConfirmedAllIgnoresOtherRowsAndRemovalOfPersonalOverrideRestoresCatalog`、`testUnconfirmedSchoolYearRequiresAnExplicitAnswerRegardlessOfOtherChangeRows`、既存の同義列・曜日・型・ヘッダー・制限検査 |
+| 更新・起動時の移行、同じ保存原本、通常PDFとProviderなし | `testSQLiteReparsesRetainedWorkbookAfterVersion15And16UnknownAll` は版15/16の失敗を実SQLiteに用意し、再起動後に自動復旧の対象判定と端末コピーの再解析を検査する |
+| SQLiteの部分採用、取消・保存失敗・競合、再起動後の前回結果と今回結果、初回確認待ち、プレビュー | `testSQLiteAdoptsPartialWorkbookAndKeepsOnlyAffectedPreviousResults` は原本、展開、確認待ち、元版、該当時限への適用、確定した変更の優先、通知用の採用を一緒に検査する。`testRetainedPeriodsFollowUnknownTimesAndCannotReturnAfterWithdrawal` は時限不明の前回結果の保持、版の重複、連続した部分採用での撤回済み時限の扱いを検査する。`testFirstPendingOnlyImportExposesOnlyExistingSelectableClasses` は通常PDFと前回結果を持たない初回の確認待ちを、設定済みのクラスIDだけで時間割とプレビューの対象にできることを検査する |
+| 両所属の適用段階、同一時限の別授業、同内容の別原本行、休講・補講・変更・教室変更、連続時限 | `testSharedXLSXRowIsAppliedOnceToTheSameLogicalLessonPerPeriod`、`testDifferentLessonsAndDifferentOriginalRowsRetainSeparateApplications`、`testSharedLessonInParallelSlotsStillLeavesEachDistinctEffect` が共通の変更適用計画の件数と各所属の適用内容を確認する |
+| 保留範囲の誤撤回、確定範囲の通知、再起動・再解決・個人修正 | `testPartialComparisonDefersUnconfirmedNoticeAndContinuesOtherUpdates` は通知比較基準・送信待ちを別の状態で保存し、解決時の従来の通知ID、実際の撤回、同じ原本の個人修正と次回比較基準を検査する。`testUndoOfPersonalTargetLeavesUnknownOriginalPending` は解除した個人指定が表示・通知比較に残らず、原本は確認待ちへ戻ることを確認する。`testUndoFollowsARestoredPersonalTargetAcrossWorkbookDigests` と `testExplicitExclusionDoesNotReturnFromTheSamePendingSlot` は移動行の修正解除と明示除外を検査する。`testMovedExplicitExclusionDoesNotRestorePreviousConfirmedRowAcrossDigests` は別の版で行が移動しても、選択元と変更前の原本行を一意に照合できる除外が旧結果や通知比較へ戻らないことを検査する。`testHeldNoticeResumesEvenWithAnotherConfirmedChangeInTheSameSlot` は同じ時限の別変更が送信前でも保留通知を再開し、通知センターで受け付け済みの比較IDを外して残る変更だけを送れることを検査する。`testSpanningWithdrawalIsIssuedOnlyForConfirmedPeriods` は1・3限の旧変更と1限だけの確認待ちで、3限の撤回、再起動後に重複なし、1限解決時の比較と同一通知IDを検査する。既存の版移行・移動・重複・対象変更検査も使う |
+| 原本更新と個人修正が同時に採用される場合 | `testChangedWorkbookManualRescueNotifiesOnlyVerifiedSchoolUpdates` は架空XLSXの新版で学校が追加・変更・撤回した行、教室の個人訂正、欠落学年の個人補完、行の除外と解除を同時に保存する。内容が同じ別原本行の除外を解除しても通知を増やさず、再起動後も訂正した内容を次回比較の基準にする |
+| Apple UI、実機、公開、Windows | 下記の未検証事項 |
+
+UI失敗索引の検索語は `WorkbookEditor|change-editor-row|内容を確認・修正|時間割変更|再起動`。N183-CI10の再起動後の操作行の方向と、通常Aの `change-editor-row-4` の接触取消を照合した。今回の追加シミュレーターケースは行訂正に依存しない保存済みXLSXの自動復旧で、該当クラスのホーム・週・一覧・詳細の前回結果と確定変更、無関係なクラスのホーム・週、再起動後の状態、次の資料での対象確定を実画面から検査する。既存の訂正入力・除外・確認・取消の判定を維持する。
+
+- Linuxで対象SwiftUI・XCTestの構文とテスト登録を検査する。Apple SDK 27.2でのビルド、iOS 26/27の実UI確認、通知センターでの実配信は未実行。追加ケースは Apple 限定 `change-target-upgrade` に登録した。
+- 563.2 からの物理iPhoneでの更新・復旧、AltStore用IPA/Sourceのビルド・公開とコミット・版の照合は未実行。学校の記号の詳しい意味は未確認。確定済みのアプリ側の解釈を使用する。
+- Windows #54 は #242 を参照している。Windows の `3e1b0fc6af06dd799b0575b881c5c719c971614b` では同学年の他行を対象推定に使用し、未解決で停止する。対応する grade-targets fixture は未登録。#242 を正本とする [共通ケース](../tests/fixtures/grade-targets.json) とのC#結果照合・完了判定は未実施。[Windows #54](https://github.com/n624-dev/takupoke-win/issues/54)
+
+Linux Swift 6.1.2の直前スナップショットは全818件成功。最終の `4a1fd32d` と一致する製品・テストソースで、XLSX・時間割・通知比較・ステータスの対象165件がすべて成功した。最終版全体の実行は別途開始した。差分のSwift構文、空白検査、テストカタログ497ファイルの照合は成功した。
+
+Pythonの全体382件では、通知状態のテストダブル不足2件、iOS 26ランタイム準備の架空子プロセスの15秒超過2条件、環境によるスキップ2件を観測した。通知のダブルを製品の保留状態に合わせた再実行は16件すべて成功した。ランタイム準備の別起動と、新しい日付fixtureを反映したUIマニフェストの再実行を開始した。
+
+Linux Swift 6.1.2で、修正コミット `4a1fd32d` と一致する製品ソース・テストの全824件が成功した。テスト用の日時固定スタブを追加した後、UIマニフェスト52件も成功した。Runtime準備の先行タイムアウトを個別条件で再検証し、検査の完了を確認した。これらにApple環境での画面検証と実機アップデートは含めない。
+
+追加レビュー後は、Linux Swift 6.1.2で全826件が成功した。同じ時限で未送信の2通知が重なり、一方のOS受付を確認済みの場合も残る通知を再開する。通知の実メソッドを抽出したLinuxテストも成功した。今回のSwiftUIは構文を確認した。
+
+新版の個人修正を含む最終コードは Linux Swift 6.1.2・SQLite 3.53.4 で全827件、対象205件ともに成功した。通知ライフサイクル、変更プレビュー操作、UIマニフェストのPython検査77件も成功した。Swiftの構文、テストカタログ497ファイル、差分の空白を照合した。基点 `f96d67e2` に対する `Takupoke` と `tests` のバイナリ差分SHA-256は `a2c66460c43b1d86de5794ff981c481cdfae06420d3976b8cf0896c0b4c2add8`。
+
+基点 `fe27129e` で2件の追加回帰を再現した。`testInvalidWeekdayRescueDoesNotWithdrawThePreviousPersonalSubject` は原本の科目が変わらない行を曜日訂正して採用し、個人訂正後の以前の科目を撤回通知せず、同時に届いた別の確定変更だけを通知することを検査する。`testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson` は両所属にある同一授業について確定変更を一度適用し、別の並行授業への前回結果と、新しい変更の詳細に載る旧原本の参照を検査する。Linux Swift 6.1.2の対象222件、名称のPython検査2件、Swift構文、テストカタログ497ファイルと空白検査が成功した。`fe27129e` に対する `Takupoke` と `tests` の差分SHA-256は `39c0cd0dd77eca7cad7aee2b0cdb7ac8b8fda30be4d512ca0bd55bb8179dbe3c`。
+
+`1d1a6ed6` のLinux全829件では失敗0。後続のレビューでは、ホームルーム側の前回休講を抑止した後に、同じ授業を変更前の通常授業としてホーム・週へ再表示する経路を確認した。両画面で使うブロック生成に、学科側の確定変更が適用される同一授業を渡し、並行する別授業の前回変更を維持する。同じ回帰で、両所属の表示ブロックが今の変更1件だけになる場合と、別授業への前回変更も残る場合を確認した。詳細の前回結果はホーム・週・変更一覧の各選択範囲に絞り、未選択の別ホームルームと学科単独の場合を検査した。Linux Swift 6.1.2の対象222件、Swift構文、テストカタログ497ファイルと空白検査が成功した。`1d1a6ed6` に対する `Takupoke` と `tests` の差分SHA-256は `2dc4ec6d484b8a9f70ef6ea702eaa727456658f1938fa62cbab3bc72700db4f4`。
+
+## 2026-12-02 任意OCR訂正を外して別の項目を選ぶ操作（#206）
+
+- 既存の `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` に、3項目を確認して4件目の拒否を確認した後、任意の教室訂正を画面の「訂正対象から外す」で解除する操作を追加した。科目・教員の入力と確認状態の保持、プレビューでの教室原文の復元、別の教室を同じ試行で選べることを照合する。採用時と再起動後に3件の訂正値と検証結果を読み戻し、解除した訂正が採用記録に含まれないことを確かめる。
+- 失敗索引で `#206 |ManualAssistanceChecks|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch|高信頼` を検索した。#206の3件成功はSwiftの証拠・件数制約の検証で、この実ボタンを操作していない。PR #238のジョブ140453704349・140453704352は選択候補の画面照会と送信後の確認待機で停止した。今回は既存の実ボタン探索、確認画面の状態照会、保存証拠を使用し、画面から消えかけている旧3項目を解除後の2項目として扱わない。
+- Linux／Swift 6.1.2でUIソースの構文検査、手動訂正関連のPython 52件、テスト一覧の `check --base 3236cc33` が成功した。iOS 26.5・27.0の画面操作は、SDK 27.2の `manual-input-native-probe.yml` で同名ケースを実行して確認する。
+
+限定CI [46827927631・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46827927631/attempts/1) の `c890621c` は両OSの実操作を完走しなかった。iOS 27.0／SDK 27.2は3回目の訂正確認ボタンのヒット点をXCTestが再取得できず停止した。iOS 26.5／同SDKは4項目目の拒否と解除の準備まで進み、準備込みのRunner上限2400秒で停止した。両方とも解除ボタンは未操作。画面・時刻・先行実行との比較は[失敗索引](ui-test-failures.md)に記録した。
+
+候補では従来ケースを両OSの必須に保持し、解除・交換を `testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` へ分けた。架空OCRで必須2項目を実編集し、プレビューで任意項目の実メニューを開いて3項目にする。4項目目は一度拒否され、解除後に同じ項目を選び直せることを確かめる。必須の入力・確認状態、除外した教室の原文、採用時と再起動後の検証済み訂正の完全一致を要求する。既に観測した実ボタンの中央へ一度だけ接触し、プレビューや項目の変化を別に検査する。両OSのケースは公開前の16検査と開発版の17検査に含めた。
+
+Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース関連32件、配布31件、ワークフロー対象6件に失敗・スキップなし。XCTestのソースと実生成関数の出力を構文検査した。Bash構文、既存のRunnerラベルを指定した両ワークフローのactionlint、カタログ497件の `check --base c890621c`、差分の空白検査が成功した。Appleのプロジェクト全生成・ビルドと実接触は、SDK 27.2でiOS 26.5・27.0の新旧ケースを個別に実行して確認する。
+分割版 `c9fccfb7` の解除ケースはSDK 27.2の両OSで成功した。実解除ボタンを押し、元の教室の文字、残した2項目の入力と確認、同じ第4候補の選択、採用結果と再起動後の訂正記録を検査した。[iOS 26.5・1428.058秒、準備と清掃込み2393.9秒](https://github.com/n624-dev/takupoke-ios/actions/runs/46837730320/job/143310241087) · [iOS 27.0・1449.442秒、準備と清掃込み2085.7秒](https://github.com/n624-dev/takupoke-ios/actions/runs/46837730320/job/143310240687)
+
+同じコミットの従来ケースはiOS 27.0で1223.689秒で成功した。iOS 26.5は4項目目の拒否と実採用、保存直後の記録まで通過し、再起動後の照合前に準備込み2400秒の上限へ達した。両OSとも教室編集の直後に、下方の科目確認ボタンを上方へ探して一覧の先頭まで戻っていた。次の候補では従来ケースのその操作だけを、製品の項目順に従って下方から始める。iOS 26.5／SDK 27.2で、同じ手順・上限のまま再起動後の照合とXCTestの完了まで届くか確認する。[iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/46837735534/job/143310258559) · [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/46837735534/job/143310259157)
+
+方向だけを変更した候補は、Linux／Swift 6.1.2でXCTestソースの構文、手動訂正関連52件、カタログ497件の `check --base c9fccfb7` と差分の空白検査に成功した。候補の実機能の結果は上記の `c9fccfb7` と区別する。
+
+## 2026-12-02 時間割と警告の統合検証（#242・#243・#206）
+
+- 基点 `3236cc33`。初回の統合候補 `36488cdf` はLinux Swift 6.1.2・SQLite 3.53.4の全836件が成功した。Python全394件は失敗0、環境によるスキップ2件だった。
+- 追補 `212ce033` のSwift対象9件は全件成功した。新版原本の確認済み変更と個人補正を分けた通知、両所属の共有授業で確定した変更を一度だけ適用して別授業と旧結果の参照を残す投影、重なる連続授業の一般枠と留学生枠の配置、保存済み資料とSHAが一致していても失敗を案内する表示状態を確認した。未確定の前回結果と確定0件も区別した。
+- `255c5533` までのPython検査はUIマニフェスト52件、アプリのランナー19件、手動訂正生成21件とランナー7件、配布32件と公開ゲート13件、失敗時撮影7件、画像と承認の照合11件に成功した。リポジトリのカタログ507ファイル、Bash構文、全コミットの空白も確認した。
+- Linux標準の `plutil` で未対応のOpenStep形式変換だけを一時的なFoundationの変換で補い、実際のアプリと手動訂正の生成器で両方のXcodeプロジェクトを生成した。生成されたSwiftソースを全件構文検査した。対象環境での型検査・操作・画像撮影はAppleの実行で確認する。
+- 実行時の領域・状態・復旧を確認する209件を撮影台帳に登録した。検索語 `FirstFailedSpecial|change-pending-targets|persistAndRequireProof|capture_failed_simulator_screen|plutil` で既存のN96・N190、#242の日時fixture、#206の採用証明と失敗索引を照合した。Linuxの画像照合は架空のコマンド出力を使う。対象コミットのApple Simulator画像、両者の直接レビュー、実機更新、AltStore公開はこの記録に含めない。
+
+### #243 週レイアウトの初期データ修正
+
+- iOS 27.0／SDK 27.2の `567fbaff` は週レイアウトの架空データ作成中、SQLiteの解析版の一意制約で停止した。授業カードの測定と成功時撮影は未到達。[限定46842790358](https://github.com/n624-dev/takupoke-ios/actions/runs/46842790358)
+- `SimulatorWeekLayoutFixture|savePDFAnalysis|analysis.*UNIQUE|week-warning-layout` で失敗索引と実保存を照合した。重複配置と警告の各ケースは、選んだ授業を初回の解析結果として一度だけ保存する。警告の復旧再起動では通常時間割と行事を読み戻し、試験・返却資料だけを採用する。同じ原本を再解析する別fixtureでは新しい解析日時を使い、旧Parser版を再現するfixtureでは版番号が変わる。授業を置き換えた状態で同じ解析版を再保存する経路は週レイアウトにあった。製品の解析版の制約を使う。
+- Linux Swift 6.1.2・SQLite 3.53.4で `testRuntimeRejectsChangedLessonsUnderTheSameAnalysisEditionKey`、`testRuntimeBindsReparseToExactAcquisitionEvenWhenBytesMatch`、`testRuntimeAnalysisRollbackPreservesLastGoodRows` の3件が成功した。同じ解析版で授業を入れ替えると一意制約で拒否され、保存済みデータとメモリ内の前回結果が残ることを確認した。
+- c51b8b70の訂正対象探索と6d97f629の前回解析日時の照会を統合した。後者は日時を含む一意の要素を採用し、その要素を撮影に使う。LinuxのUIマニフェスト53件、手動訂正生成21件、画像収集・照合13件が成功した。通常・重複・警告・復旧の各起動条件で実際のfixtureの授業生成を確認した。アプリと手動訂正の生成後のSwift構文も確認した。修正後の実画面と成功時撮影はApple側で確認が必要。
+
+### #243 確定した試験科目・共通時刻と追加撮影
+
+- `examSubjects|commonPeriodTime|N104` で、週・ホームの所属別の適用結果と、カウントダウン・週の共通時刻が使う情報を照合した。同じ試験への確定変更または休講があるとき、選択した別所属の重複した前回結果を、科目名と共通時刻の両方から除く。別の試験、別時限、単独選択で利用できる前回結果は表示する。周辺の資料に必要な時計根拠も照合する。
+- `testMergedCardsFromAllSources|N112|SimulatorWeekLayoutFixture` で、週末の入力制約と既存の通常・試験・返却・補講の操作を照合した。通常・変更・試験・返却のカードが同時に表示された標準／拡大、横移動後の土曜補講と日曜行事、復旧後に水曜の同じ時限へ並んだ試験と返却の4件を成功時の必須撮影へ追加した。新しい台帳は213件。既存の授業詳細・復旧経路も通る。
+- 公開手順に、Codexによる全PNGの画像別所見、同じPNGを開いた利用者のチャット内での明示承認、公開担当者による両方の元記録と同一SHA・実行ID・試行番号・画像集合の照合を記載した。最新候補のApple Simulatorでの実画面と撮影は未確認。
+- Linux Swift 6.1.2で、カウントダウン・ホーム・時間割・共通時刻の111件が成功した。新規回帰では前回の解析版を持つ一部確認待ちの時間割変更を使い、共有試験の変更・取消、別試験と別時限の保持、各クラスの時計が異なる場合を確認した。PythonはUIマニフェスト53件、画像照合14件、公開判定13件、配布32件、アプリランナー19件、手動訂正の生成21件、ワークフロー参照6件が成功した。実際に生成した両XcodeプロジェクトのSwiftソース各218件を構文検査した。
+
+### #246 配布検査の手動採用契約
+
+- `test_assertions_completion_guard_and_result_bundle_remain|persistAndRequireProof|captureAdoption` で過去のN18と `136974cc` の [実行46857443828](https://github.com/n624-dev/takupoke-ios/actions/runs/46857443828) を照合した。旧撮影引数の確認を外し、単項目の再確認値、前回正常結果、正式採用直後と再起動後の完全一致を順に確かめる。2つの採用写真の識別子と、保存の照合後かつ再起動前に撮る順序は生成器の既存検査で確認する。値を変える、前回結果の照合を外す、直後の照合を外す、再起動を外す、再起動後の照合を外す5通りの一時変形はすべて拒否された。
+- Debian 13／Python 3.12.14／Swift 6.1.2で配布CIと同じ `python3 -B -m unittest discover -s tests -v` は400件、失敗・エラー0、439.385秒。専用フォント入力を必要とする `CompleteSourceDesignTests` と `FullDocumentSourceTests` の2クラスはスキップした。他に環境起因の失敗はなかった。共有指示の固定バイト・境界、iOSアダプタ、配布CIが指定する9本のBash構文、テスト台帳507ファイル、差分の空白検査にも成功した。実Apple Simulatorの操作は今回のローカル配布検査の対象外。
+
+### #243 iOS 27の直接撮影と後続XCTestの結果
+
+- `c80fa438`、iOS 27.0／SDK 27.2、iPhone 16／ライト／標準文字。直接撮影は架空データの重複カードと週警告をPNG各1枚（1179×2556）記録した。その後のXCTestは高さ測定の浮動小数点差と、最大文字で縦スクロールの始点を得られなかった箇所でそれぞれ停止。標準文字の警告4添付を出力し、最大文字の撮影と復旧には未到達。[実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487) · [直接撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487/artifacts/15592339915)
+- `No visible list label|UI_VISIBLE|ObservedScreenGeometry|testSharedTimetableRectangles` で過去の最大文字の操作を照合。Linux Swift 6.1.2の画面幾何11件で、146pt直下の表現可能な1段だけを許容し、次の値、0.001pt不足、1画素不足を拒否することを確認した。実行ログの見出し枠と本文枠から、架空の可視警告本文と途中まで見えた日付見出しを始点にして移動した場合の端点と最終包含も確認した。修正後の実iOS操作、画像集合の直接レビュー、公開は未確認。
+- LinuxでUIマニフェスト54件、画像照合14件、テスト台帳507ファイル、変更したSwiftの構文と差分の空白検査が成功した。
+
+### #243 留学生向けの短い科目表記と長い科目名の撮影
+
+- `testSharedTimetableRectangles|留学生向け|week-rectangles-overlap` で撮影台帳、実カード、過去の重複配置の記録を照合した。月曜3〜4限に短い架空の「留架空C」、4限に折り返しを確認する長い架空名を置く。両方の科目名と一般向けカードが同時に見える実枠で撮影し、留学生表示をオフにしたあと「留」で始まる科目が見えないことを確認する。
+- Linux Swift 6.1.2で実際のfixtureの授業生成と既存の「留」判定を実行し、短い表記の値、長い表記、3〜4限の構造を確認した。UIマニフェスト54件、画像照合14件、変更したSwiftの構文、テスト台帳507ファイルが成功した。新しい架空入力での実画面はSimulatorで確認する。
+### #246 手動訂正の実画面を撮影する対象
+
+- `manual navigation target|ManualAssistanceChecks+Navigation|captureWarningEvidence|persistAndRequireProof` で失敗索引の #205 と #243、[実行46861139154・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/attempts/1) を照合。今回の失敗は製品の警告表示・保存直後の採用証明を確認した後で、撮影用の探索に論理対象を渡さなかったことが原因だった。
+- 7箇所の呼び出しから8つの撮影名を付ける。6箇所の本文照会には実ListのStaticTextと正確なラベルを使い、専用IDがある場合はそのIDも指定する。単項目と差し替えの採用は共通の呼び出しで別名を付ける。解除後の確認行には実Buttonのラベルと専用IDを指定する。現在の一意な対象が操作可能で、観測した表示領域に全体が収まる場合だけ前景のアプリを撮影する。原本変更、上限、実解除、原文復元、採用前後と再起動後の確認は同じ手順で実行する。
+- Debian 13／Python 3.12.14／Swift 6.1.2で `test_manual*.py` の53件、テスト台帳507ファイル、生成器が出力した手動Xcodeプロジェクトの218 Swiftファイルの構文検査が成功した。追加した撮影契約は基点 `8fea9834` の未指定の探索を拒否した。実iOS 26.5／27.0・SDK 27.2での撮影と再起動後の確認、および画像の直接レビューは候補のCIで確認する。
+- 手動訂正単独候補では同じ環境で配布CIと同じPython全体401件を468.527秒で実行し、失敗・エラーは0件だった。専用フォントが必要な2クラスはスキップした。実際の探索と撮影関数を抽出した一時Swift検査では、正確なラベルまたはIDを持つ3種類の可視対象を受理し、別の型・ラベル・ID、重複、表示領域外、操作できない状態、背景状態では画像を保存しなかった。
+
+### #243 通知の許可を拒否した後の案内
+
+- `notification-auth-denied|notification-settings-not-requested|checkPermission|permissionMessage` でN118と [iOS 26.5の許可検査](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475798) を照合した。OSの拒否後に前景へ復帰しても案内を保持し、両方OFFの配信判定はOSの照会や送信を行わない。許可が確認できた時点で案内が消え、スイッチは利用者の選択を待つ。実OSダイアログ、許可しない操作、拒否後のOFF・案内・設定ボタンを確認する既存XCTestを維持した。
+- `Native editor must contain the complete input|field-edit-changed` で通知日欄の削除直後に古い値を返した先行例を照合した。カウントダウン通知日の実フィールドが存在し、文字列の値を取得できるまで待つ。空欄と未取得を区別し、入力1回、無効なときの保存拒否、保存後の照合を保つ。
+- Linux Swift 6.1.2・Python 3.12.14で通知ライフサイクル16件、UIマニフェスト55件、配布32件、テスト台帳507ファイル、変更したSwiftの構文検査が成功した。実入力判定を抽出したSwift検査で、欠落・異種・古い値を拒否し、観測した空文字列と数値文字列を受理した。候補の通知許可ダイアログと案内の撮影はApple Simulatorで確認する。
+
+### #243 週の警告の開閉と影響範囲
+
+- 基点 `2f9f0788`。`testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190およびiOS 27の限定46850975487を照合した。標準文字では、画面をスクロールする前に警告行と通常授業が同じビューポートに収まることを検査する。3件から開閉し、非連続日の試験・返却・曜日振替の範囲、実ボタンから入った試験資料の識別コード、保存済み資料復旧後に残る1件、次週の0件を検査する。最大文字では実表示の警告本文・対象の日付・見出しを縦移動の始点候補にする。標準・最大文字の全画面と警告部分を含む12件を追加し、必須撮影台帳は225件になった。
+- Linux Swift 6.1.2でFoundationの一時OpenStep変換を使い、実際の架空アプリ生成器でXcodeプロジェクトを生成した。生成アプリのSwift 213ファイルとUIテストのSwift 14ファイルの構文、UIマニフェスト54件、アプリランナー19件、画像台帳と収集14件、配布32件、時間割の変更名2件、変更確認の既存9件、テスト台帳507ファイルの基点差分確認に成功した。iOS UIKit／SwiftUIの型検査、Simulatorの操作・撮影・直接レビューはApple側の確認が必要。
+- Linux Swift 6.1.2／SQLite 3.53.4では `SpecialAvailabilityTests` 6件と `TimetableScheduleTests` 58件が成功した。読み込み中・中止の除外、未反映・解析失敗と前回結果を区別した要約、試験・返却の一部未反映、非連続日と対象クラスの集約を確認した。
+- `f01048e5` の小型端末向け初期画面要件を静的に点検した。架空の火曜1限には連続カードとは別の科目を置き、初期スクロールを許可せず、実測したカード内部の文字枠をネイティブのカード位置へ対応させて本文・グリッド・カードの交差領域内に収まることを確認する。別の科目、後続の実スクロールでのカード全体、試験・返却の重複、225件の必須撮影は維持する。
+
+### #243 週の変更対象範囲の型検査
+
+- `792cbcfd` の [iOS 27.0／SDK 27.2 限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958) は、変更対象の日付と所属を結合した `scope` の型が `SQL` と推論され、操作前のビルドで停止した。`SQL|joined(separator:)|TimetableView+WeekSection` でN150と照合した。
+- Debian 13／Swift 6.1.2のSwift 5モードで、固定GRDB `b83108d1` を設置済みSQLiteヘッダでビルドし、旧版と変更後の製品式をそれぞれ抽出して型検査した。旧版では同じ `SQL` から `String` への型エラーを再現し、結果と補間を `String` と指定した候補は成功した。同ファイルの他の結合式は既存の文字列型の文脈を確認した。UIマニフェスト57件、変更したSwiftの構文、テスト台帳507ファイルの検査も成功した。Appleでの再ビルドと撮影は未確認。

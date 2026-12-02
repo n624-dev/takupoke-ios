@@ -96,6 +96,18 @@ class SimulatorIdentityTestCase: XCTestCase {
 
 #if canImport(UIKit)
 extension SimulatorIdentityTestCase {
+    func saveWarningEvidence(_ id: String, screenshot: XCUIScreenshot, textSize: String? = nil) {
+        let image = screenshot.pngRepresentation
+        guard (45...8 * 1024 * 1024).contains(image.count) else {
+            XCTFail("The required warning screenshot has an invalid size: " + id)
+            return
+        }
+        let attachment = XCTAttachment(data: image, uniformTypeIdentifier: "public.png")
+        attachment.name = "takupoke-warning--" + id + (textSize.map { "--" + $0 } ?? "")
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func snapshotNodes(in root: any XCUIElementSnapshot) -> [any XCUIElementSnapshot]? {
         var pending: [any XCUIElementSnapshot] = [root]
         var nodes: [any XCUIElementSnapshot] = []

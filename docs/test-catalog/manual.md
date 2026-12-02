@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`670c9563b162a6fe25bd6202657895b2a8700c029292e37d8e072fe311ba4ced`
+`432dc487d7f860a254870bf189044549f2973731b90e3d127caeab608578c5cf`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -122,6 +122,7 @@ bash tools/test-manual-ui.sh
 - `test_completion_guard_rejects_missing_duplicate_skipped_failed_or_other_case`
 - `test_coordinator_preserves_actual_submit_adopt_and_source_guards`
 - `test_view_identifiers_do_not_precheck_or_bypass_existing_disabled_gate`
+- `test_manual_screenshots_use_typed_visible_anchors`
 - `test_review_readiness_measures_actual_coordinator_state`
 - `test_background_revalidation_proof_is_generated_after_the_real_file_and_identity_checks`
 - `test_composed_recovery_fixtures_write_only_the_generated_failure_property`
@@ -143,6 +144,7 @@ bash tools/test-manual-ui.sh
 - `testChangedOriginalCannotSubmitOrReplaceLastGood`
 - `testThreeFieldsRequireEachAcknowledgementAndFourRefuses`
 - `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`
+- `testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption`
 
 ## [tests/test_manual_ui_runner.py](../../tests/test_manual_ui_runner.py)
 

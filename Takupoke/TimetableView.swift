@@ -78,9 +78,11 @@ struct TimetableView: View {
 
     struct DayGridLayout {
         let day: SchoolDate
-        let positioned: [[TimetableSchedule.PositionedBlock]]
+        let layout: TimetableSchedule.DayLayout
         let width: CGFloat
         let fullDayEventTitle: String?
+        let hasWarning: Bool
+        let unconfirmedPeriods: Set<Int>
     }
 
     // Selections hold lesson snapshots. Close them when their underlying
@@ -141,6 +143,7 @@ struct TimetableView: View {
                         } label: {
                             LabeledContent("クラス", value: savedClasses.isEmpty ? "未選択" : TimetableDisplayText.classNames(savedClasses))
                         }
+                        .accessibilityIdentifier("timetable-class-selection")
                         if savedClasses.contains(where: { !availableClasses.contains($0) }) {
                             InlineWarning("保存したクラスの一部は現在の資料にありません。選択は保持しています。")
                         }

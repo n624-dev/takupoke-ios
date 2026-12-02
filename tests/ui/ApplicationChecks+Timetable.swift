@@ -16,14 +16,39 @@ extension ApplicationChecks {
         let inactive = expectation(for: NSPredicate { _, _ in card.exists && !card.label.contains("授業中") }, evaluatedWith: card)
         XCTAssertEqual(XCTWaiter.wait(for: [inactive], timeout: 10), .completed, app.debugDescription)
     }
+    var weekNoticeDisclosure: XCUIElement {
+        app.collectionViews.buttons["timetable-week-notice-disclosure"]
+    }
+
+    @discardableResult
+    func setWeekNoticeExpanded(_ expanded: Bool) -> XCUIElement {
+        let control = visible(weekNoticeDisclosure, navigation: "時間割", searchEarlierRows: true)
+        let target = expanded ? "展開済み" : "折りたたみ"
+        let initial = expanded ? "折りたたみ" : "展開済み"
+        if control.value as? String != target {
+            guard control.value as? String == initial, control.isEnabled,
+                  control.isHittable, contained(control, in: bodyViewport(navigation: "時間割")) else {
+                XCTFail("The native week notice disclosure has no operable control in the expected state")
+                return control
+            }
+            control.tap()
+        }
+        let state = expectation(for: NSPredicate(format: "value == %@", target), evaluatedWith: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 10), .completed)
+        return control
+    }
+
     func testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails() {
         for title in ["試験時間割", "試験返却時間割"] {
-            let warning = title + "の選択した資料をまだ反映できていません。正常な解析結果がありません。"
+            let warning = title + "の資料を解析できませんでした。正常な解析結果がありません。"
             XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 10), app.debugDescription)
         }
+        captureWarningEvidence("home-first-special-parse-failure",
+            anchor: visible(app.staticTexts["試験時間割の資料を解析できませんでした。正常な解析結果がありません。"]))
         tab("時間割")
         for title in ["試験時間割", "試験返却時間割"] {
-            let warning = title + "の選択した資料をまだ反映できていません。正常な解析結果がありません。"
+            setWeekNoticeExpanded(true)
+            let warning = title + "の資料を解析できませんでした。正常な解析結果がありません。"
             _ = visible(app.staticTexts[warning])
             XCTAssertTrue(app.staticTexts[warning].exists, app.debugDescription)
             let buttons=app.buttons.matching(identifier:title + "の資料を確認")
@@ -43,7 +68,7 @@ extension ApplicationChecks {
         }
         app.terminate(); app.launchArguments.removeAll { $0 == "--reset-fixture" }
         launchReady()
-        XCTAssertTrue(app.staticTexts["試験時間割の選択した資料をまだ反映できていません。正常な解析結果がありません。"].exists)
+        XCTAssertTrue(app.staticTexts["試験時間割の資料を解析できませんでした。正常な解析結果がありません。"].exists)
     }
 
     private func readyWeekCard(matching matches: @escaping (String) -> Bool) -> CGRect? {
@@ -82,6 +107,22 @@ extension ApplicationChecks {
     func testMergedCardsFromAllSources() throws {
         tab("時間割")
         let grid = app.scrollViews["timetable-week-grid"]
+        let standard = try gridMetrics()
+        let days = try XCTUnwrap(standard["days"] as? [String])
+        guard days.count == 7 else { return XCTFail("The week must contain the two observed weekend columns") }
+        let standardScale = try XCTUnwrap(standard["scale"] as? Double)
+        XCTAssertEqual(standardScale, 1)
+        let sourceCards = [card(for: "架空科目A"), card(for: "架空試験A"), card(for: "架空返却A"), card(for: "架空月曜変更")]
+        _ = visible(sourceCards[0], navigation: "時間割")
+        captureWeekEvidence("week-multi-source-standard", showing: sourceCards)
+        let enlarged = try selectTypeSize("大")
+        XCTAssertGreaterThan(try XCTUnwrap(enlarged["scale"] as? Double), standardScale)
+        XCTAssertEqual(enlarged["days"] as? [String], days)
+        _ = visible(sourceCards[0], navigation: "時間割")
+        captureWeekEvidence("week-multi-source-enlarged", showing: sourceCards, textSize: "extra-extra-extra-large")
+        let restored = try selectTypeSize("標準")
+        XCTAssertEqual(restored["scale"] as? Double, standardScale)
+
         for (subject, section) in [("架空科目A", "通常の授業"), ("架空試験A", "試験時間割"),
                                    ("架空返却A", "試験返却時間割"), ("架空変更A", "補講")] {
             let matches = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", subject))
@@ -109,6 +150,36 @@ extension ApplicationChecks {
             screen("時間割")
         }
         XCTAssertTrue(app.staticTexts["架空行事A"].firstMatch.exists || app.buttons["架空行事A"].exists)
+
+        let monday = grid.descendants(matching: .any)["timetable-day-" + days[0]].firstMatch
+        _ = visible(monday, navigation: "時間割", searchEarlierRows: true)
+        let viewport = grid.frame.intersection(bodyViewport(navigation: "時間割"))
+        let columnWidth = try XCTUnwrap(restored["width"] as? Double)
+        // Move past the five weekdays in one contact while staying within the current week.
+        let movement = 2 * (CGFloat(columnWidth) + 2) + 16
+        guard viewport.width > movement + 60, viewport.height > 120 else {
+            return XCTFail("The week grid has no visible horizontal drag region")
+        }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let appFrame = app.frame
+        let start = origin.withOffset(CGVector(dx: viewport.maxX - appFrame.minX - 30, dy: viewport.midY - appFrame.minY))
+        start.press(forDuration: 0.08, thenDragTo: start.withOffset(CGVector(dx: -movement, dy: 0)),
+                    withVelocity: .slow, thenHoldForDuration: 0)
+        let saturday = card(for: "架空土曜補講")
+        let sunday = grid.descendants(matching: .any)["timetable-day-" + days[6]].firstMatch
+        let event = grid.descendants(matching: .any)["timetable-event-架空日曜行事"].firstMatch
+        let weekendReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let visible = grid.frame.intersection(self.bodyViewport(navigation: "時間割"))
+            guard self.contained(saturday, in: visible), self.contained(sunday, in: visible),
+                  event.exists, self.usable(event.frame) else { return false }
+            // The full-day card centers its title. Require that point onscreen even when the card extends below it.
+            return visible.contains(CGPoint(x: event.frame.midX, y: event.frame.midY))
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [weekendReady], timeout: 10), .completed, app.debugDescription)
+        XCTAssertTrue(saturday.label.contains("補講"))
+        XCTAssertEqual(event.label, "架空日曜行事")
+        XCTAssertEqual(try gridMetrics()["days"] as? [String], days)
+        captureWeekEvidence("week-weekend-makeup-and-event", showing: [saturday, sunday])
     }
     func testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork() {
         func openFirstLesson(_ surface: String) {
@@ -306,13 +377,28 @@ extension ApplicationChecks {
         readDetail(from: app.collectionViews.buttons.matching(summary).element)
     }
 
-    func gridMetrics() throws -> [String: Any] {
+    func gridMetrics(requiringTextFrames: Bool = false, allowScrolling: Bool = true) throws -> [String: Any] {
         let probe = app.staticTexts["fixture-grid-metrics"]
-        for _ in 0..<8 {
-            if probe.exists { break }
-            app.swipeUp()
+        if allowScrolling {
+            for _ in 0..<8 {
+                if probe.exists { break }
+                app.swipeUp()
+            }
         }
         XCTAssertTrue(probe.waitForExistence(timeout: 10), app.debugDescription)
+        if requiringTextFrames {
+            var resolved: [String: Any]?
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard let json = probe.value as? String,
+                      let value = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any],
+                      let cards = value["cards"] as? [[String: Any]], !cards.isEmpty,
+                      cards.allSatisfy({ $0["frame"] != nil && $0["textFrame"] != nil }) else { return false }
+                resolved = value
+                return true
+            }, object: app)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, app.debugDescription)
+            return try XCTUnwrap(resolved)
+        }
         let json = try XCTUnwrap(probe.value as? String)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
     }
@@ -491,6 +577,7 @@ extension ApplicationChecks {
                 launchReady()
             }
             tab("時間割")
+            var capturedSuppressedEvent = false
             for title in ["標準", "最大", "標準"] {
                 let metrics = try selectTypeSize(title)
                 let scale = try XCTUnwrap(metrics["scale"] as? Double)
@@ -512,6 +599,11 @@ extension ApplicationChecks {
                     XCTAssertEqual((metrics["cards"] as? [[String: Any]])?.count, 0)
                     let event = app.descendants(matching: .any)["timetable-event-架空行事A"].firstMatch
                     XCTAssertTrue(event.exists)
+                    if title == "標準", !capturedSuppressedEvent {
+                        captureWarningEvidence("week-event-normal-suppressed",
+                                               anchor: visible(event, navigation: "時間割"))
+                        capturedSuppressedEvent = true
+                    }
                     let sizes = try XCTUnwrap(metrics["eventSizes"] as? [String: [String: Double]])
                     XCTAssertEqual(try XCTUnwrap(sizes["架空行事A"]?["height"]), 72 * scale, accuracy: 1)
                     XCTAssertEqual(
@@ -542,7 +634,7 @@ extension ApplicationChecks {
                         XCTAssertTrue(next || app.buttons["前週"].exists)
                         // Start the vertical drag on a list label instead of the segmented control above the grid.
                         let scrollLabels = app.collectionViews.staticTexts.matching(NSPredicate(format:"label IN %@",
-                            ["週の時間割", "時間割変更の解析結果がありません。"]))
+                            ["週の時間割", "時間割変更の選択した資料はまだ反映されていません。正常な解析結果がありません。"]))
                         _ = visible(headers[0], navigation: "時間割", scrollLabels: scrollLabels,
                                     allowPartiallyVisibleScrollLabels: true)
                         let aligned = try gridMetrics()
@@ -669,4 +761,342 @@ extension ApplicationChecks {
             throw XCTSkip("VoiceOver automation requires Xcode 27 and iOS 27")
         }
     #endif
+}
+
+extension ApplicationChecks {
+    private func weekRect(_ record: [String: Double]?) throws -> CGRect {
+        let value = try XCTUnwrap(record)
+        return CGRect(x: try XCTUnwrap(value["x"]), y: try XCTUnwrap(value["y"]),
+                      width: try XCTUnwrap(value["width"]), height: try XCTUnwrap(value["height"]))
+    }
+
+    private func card(for subject: String) -> XCUIElement {
+        app.scrollViews["timetable-week-grid"].buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", subject)).element(boundBy: 0)
+    }
+
+    private func captureWeekEvidence(_ id: String, showing items: [XCUIElement], textSize: String? = nil) {
+        let grid = app.scrollViews["timetable-week-grid"]
+        let viewport = bodyViewport(navigation: "時間割").intersection(grid.frame)
+        guard let anchor = items.first, items.allSatisfy({ contained($0, in: viewport) }) else {
+            return XCTFail("The current week viewport does not contain every card for " + id)
+        }
+        captureWarningEvidence(id, anchor: anchor, viewport: viewport, textSize: textSize)
+    }
+
+    private func captureWeekNoticeEvidence(_ id: String, anchor: XCUIElement, textSize: String? = nil) {
+        captureWarningEvidence(id, anchor: anchor, viewport: bodyViewport(navigation: "時間割"), textSize: textSize)
+        saveWarningEvidence(id + "-crop", screenshot: anchor.screenshot(), textSize: textSize)
+    }
+
+    func testSharedTimetableRectanglesFollowVisibleOverlap() throws {
+        tab("時間割")
+        let initial = try gridMetrics(requiringTextFrames: true)
+        let days = try XCTUnwrap(initial["days"] as? [String])
+        XCTAssertEqual(days.count, 5)
+        let monday = days[0], tuesday = days[1], friday = days[4]
+        let baseWidth = try XCTUnwrap(initial["width"] as? Double)
+        let headers = try XCTUnwrap(initial["headerFrames"] as? [String: [String: Double]])
+        let mondayHeader = try weekRect(headers[monday])
+        let tuesdayHeader = try weekRect(headers[tuesday])
+        XCTAssertEqual(mondayHeader.width, 3 * baseWidth + 4, accuracy: 1)
+        XCTAssertEqual(tuesdayHeader.width, baseWidth, accuracy: 1)
+        XCTAssertEqual(tuesdayHeader.minX, mondayHeader.maxX + 2, accuracy: 1)
+
+        let cards = try XCTUnwrap(initial["cards"] as? [[String: Any]])
+        func observedCard(_ subject: String) throws -> CGRect {
+            let entries = cards.filter { ($0["subject"] as? String) == subject }
+            XCTAssertEqual(entries.count, 1, subject)
+            let entry = try XCTUnwrap(entries.first)
+            let frame = try weekRect(entry["frame"] as? [String: Double])
+            let text = try weekRect(entry["textFrame"] as? [String: Double])
+            XCTAssertTrue(ObservedScreenGeometry.contains(text, in: frame.insetBy(dx: 2, dy: 2), scale: UIScreen.main.scale),
+                          "Lesson text is outside the rendered card: \(subject)")
+            XCTAssertGreaterThanOrEqual(frame.height, try XCTUnwrap(entry["required"] as? Double) - 1, subject)
+            return frame
+        }
+        for subject in ["架空単独科目A", "留学生向け架空単独科目G"] {
+            let sole = try observedCard(subject)
+            XCTAssertEqual(sole.minX, mondayHeader.minX, accuracy: 1)
+            XCTAssertEqual(sole.width, mondayHeader.width, accuracy: 1)
+        }
+        let general = try observedCard("架空重複科目B")
+        let shortInternational = "留架空C"
+        let longInternational = "留学生向け架空重複科目D"
+        let paired = try observedCard(shortInternational)
+        let third = try observedCard(longInternational)
+        for frame in [general, paired, third] {
+            XCTAssertEqual(frame.width, baseWidth, accuracy: 1)
+        }
+        XCTAssertTrue(ObservedScreenGeometry.meetsMinimum(general.height, minimum: 146),
+                      "A two-period card requires 146 points, measured \(general.height)")
+        XCTAssertEqual(general.height, paired.height, accuracy: 1)
+        XCTAssertEqual(general.minY, paired.minY, accuracy: 1)
+        XCTAssertGreaterThan(third.minY, general.minY)
+        XCTAssertEqual(third.maxY, general.maxY, accuracy: 1)
+        XCTAssertLessThan(general.maxX, min(paired.minX, third.minX))
+        XCTAssertFalse(paired.intersects(third))
+        let e = try observedCard("架空均等科目E")
+        let f = try observedCard("留学生向け架空均等科目F")
+        XCTAssertEqual(e.width, f.width, accuracy: 1)
+        XCTAssertEqual(f.minX - e.maxX, 2, accuracy: 1)
+        XCTAssertEqual(e.width + f.width + 2, mondayHeader.width, accuracy: 1)
+        let h = try observedCard("架空所属科目H")
+        let i = try observedCard("架空所属科目I")
+        XCTAssertEqual(h.width, tuesdayHeader.width, accuracy: 1)
+        XCTAssertEqual(i.width, tuesdayHeader.width, accuracy: 1)
+        XCTAssertEqual(h.minX, i.minX, accuracy: 1)
+        XCTAssertEqual(i.minY - h.maxY, 2, accuracy: 1)
+        let emptyRows = try XCTUnwrap(initial["empties"] as? [[String: Any]]).filter { ($0["day"] as? String) == monday }
+        XCTAssertEqual(emptyRows.compactMap { $0["period"] as? Int }, [7, 8])
+        for entry in emptyRows {
+            let empty = try weekRect(entry["frame"] as? [String: Double])
+            XCTAssertEqual(empty.minX, mondayHeader.minX, accuracy: 1)
+            XCTAssertEqual(empty.width, mondayHeader.width, accuracy: 1)
+        }
+
+        let overlap = visible(card(for: "架空重複科目B"), navigation: "時間割")
+        let shortCard = card(for: shortInternational)
+        let longCard = card(for: longInternational)
+        XCTAssertTrue(shortCard.label.contains("科目、\(shortInternational)、"))
+        XCTAssertTrue(longCard.label.contains("科目、\(longInternational)、"))
+        captureWeekEvidence("week-rectangles-overlap", showing: [overlap, shortCard, longCard])
+        let balanced = visible(card(for: "架空均等科目E"), navigation: "時間割")
+        captureWarningEvidence("week-rectangles-balanced", anchor: balanced)
+
+        let settings = app.buttons["timetable-class-selection"]
+        let selection = visible(settings, navigation: "時間割", searchEarlierRows: true)
+        XCTAssertTrue(selection.isEnabled && selection.isHittable)
+        selection.tap()
+        screen("クラス")
+        let international = visible(app.switches["留学生向けの授業も表示"], navigation: "クラス")
+        XCTAssertEqual(international.value as? String, "1")
+        XCTAssertTrue(international.isEnabled && international.isHittable)
+        tapNativeSwitch(international, navigation: "クラス", thumbDragDuration: 0.33)
+        let switched = expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: international)
+        XCTAssertEqual(XCTWaiter.wait(for: [switched], timeout: 10), .completed)
+        back(to: "時間割")
+
+        let hidden = try gridMetrics()
+        let compactHeaders = try XCTUnwrap(hidden["headerFrames"] as? [String: [String: Double]])
+        let gridWidth = try XCTUnwrap(hidden["viewport"] as? Double)
+        for day in days {
+            XCTAssertEqual(try weekRect(compactHeaders[day]).width, baseWidth, accuracy: 1)
+        }
+        XCTAssertEqual(try weekRect(compactHeaders[friday]).maxX + 2, gridWidth, accuracy: 1)
+        let visibleCards = try XCTUnwrap(hidden["cards"] as? [[String: Any]])
+        XCTAssertFalse(visibleCards.contains { ($0["subject"] as? String)?.hasPrefix("留") == true })
+        let compactLesson = visible(card(for: "架空重複科目B"), navigation: "時間割")
+        captureWarningEvidence("week-rectangles-collapsed", anchor: compactLesson)
+
+        let ordinaryMode = visible(app.buttons["通常"], navigation: "時間割", searchEarlierRows: true)
+        XCTAssertTrue(ordinaryMode.isEnabled && ordinaryMode.isHittable)
+        ordinaryMode.tap()
+        let ordinary = try gridMetrics(requiringTextFrames: true)
+        let ordinaryCards = try XCTUnwrap(ordinary["cards"] as? [[String: Any]])
+        XCTAssertEqual(Set(ordinaryCards.filter { ($0["day"] as? String) == friday }.compactMap { $0["subject"] as? String }),
+                       ["架空変更前科目J", "架空変更前科目K"])
+        let ordinaryHeaders = try XCTUnwrap(ordinary["headerFrames"] as? [String: [String: Double]])
+        XCTAssertEqual(try weekRect(ordinaryHeaders[friday]).width, 2 * baseWidth + 2, accuracy: 1)
+        let changedMode = visible(app.buttons["変更込み"], navigation: "時間割", searchEarlierRows: true)
+        XCTAssertTrue(changedMode.isEnabled && changedMode.isHittable)
+        changedMode.tap()
+        let common = visible(card(for: "架空共通変更L"), navigation: "時間割")
+        XCTAssertTrue(common.label.contains("1-1・1-IT"))
+        guard let commonFrame = readyWeekCard(matching: { $0.contains("架空共通変更L") }) else {
+            XCTFail("The shared change has no unique visible card")
+            return
+        }
+        try tapWeekCard(commonFrame)
+        screen("時間割変更")
+        let affiliation = visible(app.buttons["1-ITの適用内容"], navigation: "時間割変更")
+        captureWarningEvidence("week-shared-change-detail", anchor: affiliation)
+        XCTAssertTrue(affiliation.isEnabled && affiliation.isHittable)
+        affiliation.tap()
+        let source = app.collectionViews.staticTexts
+            .matching(NSPredicate(format: "label CONTAINS %@", "架空変更前科目K")).element(boundBy: 0)
+        XCTAssertTrue(visible(source, navigation: "時間割変更").exists, app.debugDescription)
+    }
+
+    func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery() throws {
+        tab("時間割")
+        let grid = app.scrollViews["timetable-week-grid"]
+        let summary = weekNoticeDisclosure
+        let multiple = "時間割の警告 3件"
+        let collapsed = expectation(for: NSPredicate(format: "label == %@ AND value == %@", multiple, "折りたたみ"),
+                                    evaluatedWith: summary)
+        XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 10), .completed)
+        let control = try summary.snapshot()
+        let initialViewport = bodyViewport(navigation: "時間割")
+        XCTAssertTrue(ObservedScreenGeometry.contains(control.frame, in: initialViewport, scale: UIScreen.main.scale))
+        XCTAssertLessThanOrEqual(control.frame.height, 52)
+        XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        // Require the real contents of a single-period lesson below the collapsed row without scrolling.
+        let subject = "架空一限"
+        let firstLesson = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", "科目、\(subject)、"))
+        XCTAssertTrue(firstLesson.element(boundBy: 0).waitForExistence(timeout: 10))
+        XCTAssertEqual(firstLesson.count, 1)
+        let initial = try gridMetrics(requiringTextFrames: true, allowScrolling: false)
+        let days = try XCTUnwrap(initial["days"] as? [String])
+        XCTAssertEqual(days.count, 5)
+        let cards = try XCTUnwrap(initial["cards"] as? [[String: Any]])
+        let matching = cards.filter { $0["subject"] as? String == subject }
+        XCTAssertEqual(matching.count, 1)
+        let lesson = try XCTUnwrap(matching.first)
+        XCTAssertEqual(lesson["source"] as? String, "normal")
+        XCTAssertEqual(lesson["day"] as? String, days[1])
+        XCTAssertEqual(lesson["start"] as? Int, 1)
+        XCTAssertEqual(lesson["end"] as? Int, 1)
+        let renderedCard = try weekRect(lesson["frame"] as? [String: Double])
+        let renderedContent = try weekRect(lesson["textFrame"] as? [String: Double])
+        let nativeCard = try firstLesson.element.snapshot()
+        XCTAssertTrue(nativeCard.isEnabled)
+        let initialGridViewport = initialViewport.intersection(grid.frame)
+        XCTAssertGreaterThanOrEqual(nativeCard.frame.minY, control.frame.maxY)
+        XCTAssertTrue(ObservedScreenGeometry.containsCardContent(renderedContent, measuredCard: renderedCard,
+            nativeCard: nativeCard.frame, in: initialGridViewport, scale: UIScreen.main.scale),
+            "The standard lesson's rendered contents must be visible below the collapsed warning before scrolling")
+        captureWeekNoticeEvidence("week-warning-collapsed", anchor: summary)
+        let morning = days[0], wednesday = days[2], thursday = days[3]
+        let examText = "試験時間割の資料を解析できませんでした。正常な解析結果がありません。"
+        let returnText = "試験返却時間割の資料を解析できませんでした。正常な解析結果がありません。"
+        let overrideText = "曜日振替を確定できません。曜日振替を反映していません。"
+        let halfHeader = try weekRect((initial["headerFrames"] as? [String: [String: Double]])?[morning])
+        func monthDay(_ iso: String) throws -> String {
+            let parts = iso.split(separator: "-")
+            return "\(try XCTUnwrap(Int(parts[1])))月\(try XCTUnwrap(Int(parts[2])))日"
+        }
+        let examScopeText = try "\(monthDay(morning))、\(monthDay(wednesday))（1-1）"
+        let returnScopeText = try "\(monthDay(wednesday))（1-1）"
+        let overrideScopeText = try monthDay(thursday)
+        let warningRows = [
+            (examText, "week-aggregated-exam-days"),
+            (returnText, "week-aggregated-return-days"),
+            (overrideText, "week-aggregated-weekday-conflict"),
+        ]
+        let detailLabels = app.collectionViews.staticTexts.matching(NSPredicate(format: "label IN %@", warningRows.map(\.0)))
+        XCTAssertEqual(detailLabels.count, 0)
+        setWeekNoticeExpanded(true)
+        let overrideDetail = visible(app.collectionViews.staticTexts[overrideText], navigation: "時間割")
+        captureWeekNoticeEvidence("week-warning-expanded", anchor: overrideDetail)
+        for (text, name) in warningRows {
+            let seen = app.collectionViews.staticTexts.matching(NSPredicate(format: "label == %@", text))
+            let warning = visible(seen.element(boundBy: 0), navigation: "時間割", searchEarlierRows: true)
+            XCTAssertEqual(seen.count, 1)
+            XCTAssertGreaterThan(warning.frame.width, halfHeader.width * 2)
+            let activeGrid = app.scrollViews["timetable-week-grid"]
+            if activeGrid.exists && usable(activeGrid.frame) {
+                XCTAssertLessThan(warning.frame.maxY, activeGrid.frame.minY)
+            }
+            captureWarningEvidence(name, anchor: warning)
+        }
+        for scope in [examScopeText, returnScopeText, overrideScopeText] {
+            let scopeText = visible(app.collectionViews.staticTexts[scope], navigation: "時間割", searchEarlierRows: true)
+            XCTAssertTrue(scopeText.exists)
+        }
+        let missing = try XCTUnwrap(initial["empties"] as? [[String: Any]])
+        XCTAssertEqual(missing.filter { ($0["day"] as? String) == morning }.count, 8)
+        XCTAssertEqual(missing.filter { ($0["day"] as? String) == wednesday }.count, 8)
+        let headers = try XCTUnwrap(initial["headerFrames"] as? [String: [String: Double]])
+        XCTAssertLessThan(halfHeader.height, 160)
+        XCTAssertEqual(halfHeader.height, try weekRect(headers[wednesday]).height, accuracy: 1)
+        let dayHeaderID = "timetable-day-" + morning
+        let dayHeader = grid.descendants(matching: .any)[dayHeaderID].firstMatch
+        let marked = visible(dayHeader, navigation: "時間割")
+        XCTAssertTrue(marked.label.contains("要確認"))
+        captureWarningEvidence("week-header-markers", anchor: marked)
+        XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains("要確認"))
+        let fullLesson = visible(firstLesson.element, navigation: "時間割")
+        XCTAssertTrue(contained(fullLesson, in: bodyViewport(navigation: "時間割").intersection(grid.frame)))
+
+        let route = visible(app.collectionViews.buttons["試験時間割の資料を確認"],
+                            navigation: "時間割", searchEarlierRows: true)
+        XCTAssertTrue(route.isEnabled && route.isHittable)
+        route.tap()
+        screen("試験時間割")
+        let recoveryCode = visible(app.staticTexts["pdf-failure-code"], navigation: "試験時間割")
+        XCTAssertEqual(recoveryCode.label, "エラーコード、P12 / R126（1ページ目）")
+        XCTAssertTrue(app.navigationBars["試験時間割"].buttons["解析する"].exists)
+        captureWarningEvidence("week-warning-material-recovery", anchor: recoveryCode)
+        back(to: "時間割")
+        XCTAssertEqual(setWeekNoticeExpanded(true).label, multiple)
+        setWeekNoticeExpanded(false)
+        XCTAssertEqual(detailLabels.count, 0)
+        XCTAssertEqual(app.collectionViews.buttons.matching(identifier: "試験時間割の資料を確認").count, 0)
+
+        app.buttons["fixture-type-size"].tap()
+        app.buttons["最大"].tap()
+        let accessibilitySize = "accessibility-extra-extra-extra-large"
+        let largeSummary = visible(summary, navigation: "時間割", searchEarlierRows: true)
+        XCTAssertEqual(largeSummary.value as? String, "折りたたみ")
+        XCTAssertGreaterThan(largeSummary.frame.height, control.frame.height)
+        captureWeekNoticeEvidence("week-warning-collapsed-accessibility", anchor: largeSummary, textSize: accessibilitySize)
+        setWeekNoticeExpanded(true)
+        let largeDetail = visible(app.collectionViews.staticTexts[overrideText], navigation: "時間割")
+        captureWeekNoticeEvidence("week-warning-expanded-accessibility", anchor: largeDetail, textSize: accessibilitySize)
+        let enlarged = try gridMetrics()
+        let expanded = try weekRect((enlarged["headerFrames"] as? [String: [String: Double]])?[morning])
+        XCTAssertLessThan(expanded.height, 160 * (try XCTUnwrap(enlarged["scale"] as? Double)))
+        // At this size the visible warning, recovery labels or a date can start the vertical drag.
+        let scrollAnchors = app.collectionViews.descendants(matching: .any).matching(NSCompoundPredicate(
+            orPredicateWithSubpredicates: [
+                NSPredicate(format: "label IN %@", ["週の時間割", examScopeText, returnScopeText, overrideScopeText]
+                    + warningRows.map(\.0)),
+                NSPredicate(format: "identifier == %@", dayHeaderID),
+            ]))
+        let largeHeader = visible(dayHeader, navigation: "時間割", scrollLabels: scrollAnchors,
+                                  allowPartiallyVisibleScrollLabels: true)
+        let viewport = bodyViewport(navigation: "時間割").intersection(grid.frame)
+        captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,
+                               textSize: "accessibility-extra-extra-extra-large")
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--reset-fixture" }
+        app.launchArguments.append("--week-warning-recovered")
+        launchReady()
+        tab("時間割")
+        let recovered = try gridMetrics(requiringTextFrames: true)
+        let recoveredCards = try XCTUnwrap(recovered["cards"] as? [[String: Any]])
+        let sameDay = recoveredCards.filter { ($0["day"] as? String) == wednesday }
+        XCTAssertEqual(Set(sameDay.compactMap { $0["source"] as? String }), ["exam", "examReturn"])
+        XCTAssertEqual(sameDay.count, 2)
+        let frames = try sameDay.map { try weekRect($0["frame"] as? [String: Double]) }
+        XCTAssertFalse(frames[0].intersects(frames[1]))
+        XCTAssertEqual(frames[0].minY, frames[1].minY, accuracy: 1)
+        XCTAssertEqual(frames[0].width, frames[1].width, accuracy: 1)
+        XCTAssertEqual(recovered["scale"] as? Double, 1)
+        let single = setWeekNoticeExpanded(false)
+        XCTAssertEqual(single.label, "曜日振替は未反映")
+        captureWeekNoticeEvidence("week-warning-recovered-single", anchor: single)
+        setWeekNoticeExpanded(true)
+        XCTAssertTrue(visible(app.collectionViews.staticTexts[overrideText], navigation: "時間割").exists)
+        XCTAssertFalse(app.collectionViews.staticTexts[examText].exists)
+        XCTAssertFalse(app.collectionViews.staticTexts[returnText].exists)
+        setWeekNoticeExpanded(false)
+        let clearHeader = visible(dayHeader, navigation: "時間割")
+        XCTAssertFalse(clearHeader.label.contains("要確認"))
+        let confirmedEmpty = app.descendants(matching: .any)["timetable-empty-\(morning)-1"].firstMatch
+        let row = visible(confirmedEmpty, navigation: "時間割")
+        XCTAssertEqual(row.label, "—")
+        captureWarningEvidence("week-confirmed-special-empty", anchor: row)
+        XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains("要確認"))
+        let exams = [card(for: "架空確認済み試験"), card(for: "架空確認済み返却")]
+        _ = visible(exams[0], navigation: "時間割")
+        captureWeekEvidence("week-overlapping-exam-and-return", showing: exams)
+
+        setWeekNoticeExpanded(true)
+        tap("翌週", searchEarlierRows: true)
+        let following = try gridMetrics()
+        let followingDays = try XCTUnwrap(following["days"] as? [String])
+        XCTAssertEqual(followingDays.count, 5)
+        XCTAssertNotEqual(followingDays.first, days.first)
+        XCTAssertEqual(app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count, 0)
+        let nextHeader = grid.descendants(matching: .any)["timetable-day-" + (try XCTUnwrap(followingDays.first))].firstMatch
+        XCTAssertFalse(visible(nextHeader, navigation: "時間割").label.contains("要確認"))
+        captureWarningEvidence("week-warning-free", anchor: nextHeader)
+        tap("前週", searchEarlierRows: true)
+        let returned = visible(summary, navigation: "時間割", searchEarlierRows: true)
+        XCTAssertEqual(returned.label, "曜日振替は未反映")
+        XCTAssertEqual(returned.value as? String, "折りたたみ")
+    }
 }

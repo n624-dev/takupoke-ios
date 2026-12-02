@@ -77,13 +77,18 @@ struct SchoolEventsSettingsSection: View {
                 }
                     .disabled(!model.ready || model.busy)
             } else {
-                InlineWarning("4桁の学校年度を入力してください。")
+                InlineWarning("西暦1900〜9998の学校年度を入力してください。")
             }
             if model.busy {
                 LoadingRow(title: "学校行事を取得中⋯", cancel: { model.cancel() })
             }
-            if model.failed, let message = model.message {
-                InlineWarning(message)
+            if let message = model.message {
+                if model.lastOperationWasCancelled {
+                    StatusLabel(value: .init(title: message, tone: .neutral))
+                        .font(.callout)
+                } else if model.failed {
+                    InlineWarning(message)
+                }
             }
             if let warning = model.cacheWarning {
                 InlineWarning(warning)
@@ -161,10 +166,17 @@ struct SchoolEventsWarnings: View {
             if let warning = model.cacheWarning {
                 InlineWarning(warning)
             }
-            let warnings = model.saved.keys.sorted().compactMap { year in
-                services.eventsPresentation(model, year: year)?.warningMessage.map { "\(year)年度：\($0)" }
-            }
+            let warnings = services.eventSourceWarnings(for: model).map { "\($0.year)年度：\($0.message)" }
             if !warnings.isEmpty { InlineWarning(warnings.joined(separator: "\n")) }
+        }
+    }
+}
+
+extension ServiceStatusModel {
+    func eventSourceWarnings(for model: SchoolEventsModel) -> [(year: Int, message: String, updateWaiting: Bool)] {
+        model.saved.keys.sorted().compactMap { year in
+            guard let status = eventsPresentation(model, year: year), let message = status.warningMessage else { return nil }
+            return (year, message, status.updateWaiting)
         }
     }
 }

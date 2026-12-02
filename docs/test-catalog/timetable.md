@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名
 
 対応関係・宣言名・実行方法のSHA-256：
-`81c3ef3f48831c3fcf70ad354cc16f3012d8cce9e902d7637853a003d7b3d24a`
+`db3364bcfac3fc28241c5de3ecccf180ba03ffa94a61c1e99ceb386467697e2b`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -56,8 +56,21 @@ python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
 
 ## [tests/TimetableScheduleTests+Blocks.swift](../../tests/TimetableScheduleTests+Blocks.swift)
 
+- `testSharedXLSXRowIsAppliedOnceToTheSameLogicalLessonPerPeriod`
+- `testDifferentLessonsAndDifferentOriginalRowsRetainSeparateApplications`
+- `testSharedLessonInParallelSlotsStillLeavesEachDistinctEffect`
+- `testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson`
 - `testMatchingAdjacentNormalAndExamLessonsBecomeSpanningCards`
 - `testSpecialDocumentsMergeBySlotAndChangesRetainBothOriginals`
+- `testSharedDayUsesOnlyTheLanesNeededByVisibleRectangles`
+- `testInternationalCardsStayRightAcrossStaggeredSpanningOverlaps`
+- `testTwoCardsUseEqualWidthsWhereTheirFullRectanglesClearTheThirdLane`
+- `testSharedDayRequiresProvenanceAndRetainsBothSelectedMemberships`
+- `testWeekIssuesAggregateNonconsecutiveDatesAndPreserveClassCoverage`
+- `testTimetableNoticesDistinguishFailuresCancellationAndConfirmedEmptyAnalysis`
+- `testAllWeekdaysAndEveryPermittedFirstYearPairAvoidUnusedLanes`
+- `testExamAndReturnUseTheSameRectangleRulesAndKeepTheirClockSources`
+- `testDayLayoutKeepsPreviousEditionDistinctAndMarksOnlyPendingPeriods`
 
 ## [tests/TimetableScheduleTests+Changes.swift](../../tests/TimetableScheduleTests+Changes.swift)
 

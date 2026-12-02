@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`b2933a480b20414395af0784bc40590b57ee23cb814838f385527da75981b386`
+`c39fb3bd57bd9015d6e6326684f1f17e5f9fa0ef95215201edd91484141d1070`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -47,6 +47,10 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_countdown_os_trace_adds_only_fixed_stage_observation`
 - `test_countdown_reservation_observer_forwards_exact_requests_and_only_safe_stages`
 - `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
+- `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
+- `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors`
+- `test_pending_notice_scope_cannot_infer_a_sql_literal`
+- `test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling`
 - `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
 - `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
 - `test_week_column_placement_reuses_only_the_matching_size_measurement`
@@ -77,6 +81,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_picker_completion_rejects_missing_failed_skipped_duplicate_and_unknown_cases`
 - `test_event_cache_probe_changes_only_automatic_startup_in_isolated_copy`
 - `test_native_ocr_probe_preserves_actual_multiline_confidence_guard`
+- `test_countdown_waits_for_the_native_string_even_when_the_field_should_be_empty`
 - `test_all_source_tests_are_assigned_once_and_both_os_checks_are_required`
 - `test_missing_obsolete_or_duplicate_source_tests_fail`
 - `test_overlapping_manifest_is_rejected`
@@ -107,6 +112,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`

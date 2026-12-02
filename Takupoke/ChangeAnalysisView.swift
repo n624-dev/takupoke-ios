@@ -14,7 +14,11 @@ struct ChangeAnalysisView: View {
         defaultYear != nil
     }
     private var analysis: ChangeAnalysis? { model.state.changeAnalysis }
-    private var classes: [String] { Set(analysis?.records.map(\.displayClassName) ?? []).sorted() }
+    private var classes: [String] {
+        guard let analysis else { return [] }
+        let retained = analysis.retainedRecords.flatMap { $0.records.map(\.displayClassName) }
+        return Set(analysis.records.map(\.displayClassName) + analysis.pendingSelectableClasses + retained).sorted()
+    }
     private var visible: [ScheduleChange] {
         ScheduleChange.distinctSourceRows((analysis?.records ?? []).filter { selectedClass.isEmpty || $0.displayClassName == selectedClass })
     }
@@ -36,7 +40,8 @@ struct ChangeAnalysisView: View {
                     .keyboardType(.numberPad).disabled(model.busy)
                 if !validYear { InlineWarning("西暦1900〜9998の学校年度を入力してください。") }
                 if let source = model.state.record(for: .changes) {
-                    StatusRow(title: source.originalName, status: model.fileStatus(.changes))
+                    StatusRow(title: source.originalName, status: model.fileStatus(.changes)
+                        .omittingRepeatedDetail(model.changeFailureMessage ?? model.state.attempts[MaterialKind.changes.rawValue]?.failure))
                         .accessibilityIdentifier("change-analysis-status")
                         .accessibilityValue(model.fileStatus(.changes).title)
                 }
@@ -103,9 +108,17 @@ struct ChangeAnalysisView: View {
             if let analysis = analysis {
                 Section {
                     Text(analysis.sourceName)
-                    LabeledContent("最終解析成功") { Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp) }
+                    LabeledContent(analysis.isPartial ? "部分解析日時" : "最終解析成功") {
+                        Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp)
+                    }
                     LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { "\($0)年度" } ?? "指定なし")
-                    LabeledContent("件数", value: "\(ScheduleChange.distinctSourceRows(analysis.records).count)件")
+                    if !analysis.isPartial || !analysis.records.isEmpty {
+                        LabeledContent(analysis.isPartial ? "確定済みの件数" : "件数",
+                            value: "\(ScheduleChange.distinctSourceRows(analysis.records).count)件")
+                    }
+                    if analysis.isPartial {
+                        LabeledContent("確認が残る行", value: "\(analysis.pendingTargets.count)行")
+                    }
                     if model.state.record(for: .changes).map({ analysis.matches(record: $0, defaultYear: defaultYear) }) != true {
                         InlineWarning("前回の解析結果です。現在のファイルを解析してください。")
                     }
@@ -122,9 +135,39 @@ struct ChangeAnalysisView: View {
                         InlineWarning("選択したクラスは現在の解析結果にありません。選択は保持しています。")
                     }
                 }
+                let pending = analysis.pendingTargets(for: selectedClass.isEmpty ? [] : [selectedClass])
+                if !pending.isEmpty {
+                    Section("対象クラスの確認待ち") {
+                        ForEach(pending) { target in
+                            DisclosureGroup(target.summary) {
+                                if !target.confirmed.isEmpty {
+                                    LabeledContent("確定済みの対象", value: TimetableDisplayText.classNames(target.confirmed))
+                                }
+                                Text(target.readableOriginal).textSelection(.enabled)
+                            }
+                        }
+                    }
+                }
                 // Use positions so identical source rows remain visible as distinct records.
                 ForEach(Array(visible.enumerated()), id: \.offset) { _, record in
                     Section { ChangeRecordFields(record: record, names: mappings.names(for: record)) }
+                }
+                ForEach(analysis.retainedRecords.indices, id: \.self) { index in
+                    let edition = analysis.retainedRecords[index]
+                    let rows = ScheduleChange.distinctSourceRows(edition.records.filter {
+                        selectedClass.isEmpty || $0.displayClassName == selectedClass
+                    })
+                    if !rows.isEmpty {
+                        Section("確認待ちの範囲に残した前回結果") {
+                            LabeledContent("資料", value: edition.sourceName)
+                            LabeledContent("解析日時") { Text(edition.parsedAt, format: JapaneseDateDisplay.timestamp) }
+                            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                                DisclosureGroup(row.displayDate + "・" + row.displayPeriod) {
+                                    ChangeRecordFields(record: row, names: mappings.names(for: row))
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 Text("まだ正常な解析結果はありません。").foregroundStyle(.secondary)

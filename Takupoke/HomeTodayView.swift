@@ -176,11 +176,10 @@ struct HomeTodayView: View {
         var calendar = Calendar(identifier:.gregorian)
         calendar.timeZone = TimeZone(identifier:"Asia/Tokyo")!
         guard let midnight = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day)) else { return }
+        let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
         var intervals = [TimetableBoundaryClock.Interval]()
         for className in classes {
-            let blocks = schedule.blocks(on:day,className:className,international:international) { subject,name,year in
-                mappings.current?.rules.isInternationalStudentChangeField(subject,className:name,schoolYear:year) == true
-            }
+            let blocks = plan.blocks(for: className, isInternationalStudent: international, matchedByRule: isMappedInternational)
             for (index,block) in blocks.enumerated() {
                 for range in schedule.activityMinuteRanges(block,on:day,className:className) {
                     intervals.append(.init(id:className+":\(index)",start:midnight.addingTimeInterval(Double(range.lowerBound)*60),
@@ -192,11 +191,11 @@ struct HomeTodayView: View {
     }
 
     private var visibleClassBlocks: [(name: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange])] {
+        let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
         var seen = Set<TimetableSchedule.ExpandedBlock>()
         return classes.map { name in
-            let blocks = schedule.blocks(on: day, className: name, international: international) { subject, name, year in
-                mappings.current?.rules.isInternationalStudentChangeField(subject, className: name, schoolYear: year) == true
-            }
+            let blocks = TimetableSchedule.positioned(plan.blocks(for: name, isInternationalStudent: international,
+                matchedByRule: isMappedInternational)).map(\.block)
             var sharedChanges = [ScheduleChange]()
             let visible = blocks.filter { block in
                 guard let shared = TimetableSchedule.ExpandedBlock(block) else { return true }
@@ -208,19 +207,25 @@ struct HomeTodayView: View {
         }
     }
 
+    private func isMappedInternational(_ subject: String, _ className: String, _ year: Int?) -> Bool {
+        mappings.current?.rules.isInternationalStudentChangeField(subject, className: className, schoolYear: year) == true
+    }
+
     @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange]) -> some View {
         let missing = schedule.missingMessages(on: day, className: className) + (mappings.failed && mappings.current == nil
             ? ["名称データを読み込めません。資料に記載された名称で表示しています。"] : [])
+        let pending = schedule.changes?.pendingTargets(for: [className], dates: day...day) ?? []
         Text(TimetableDisplayText.className(className))
             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
         ForEach(missing, id: \.self) { InlineWarning($0) }
+        ChangePendingWarning(targets: pending, accessibilityID: "home-change-pending-targets")
         ForEach(Array(sharedChanges.enumerated()), id: \.offset) { _, change in
-            Button(change.displayPeriod + "の共通の変更") {
-                selectedChange = presentation.changeSelection(for: change)
+            Button(change.displayPeriod + (change.retainedFrom == nil ? "の共通の変更" : "の共通の変更（前回結果）")) {
+                selectedChange = presentation.changeSelection(for: change, classes: classes)
             }
             .font(.caption)
         }
-        if sharedChanges.isEmpty && blocks.isEmpty && missing.isEmpty && schedule.changes != nil && eventsAvailable {
+        if sharedChanges.isEmpty && blocks.isEmpty && missing.isEmpty && pending.isEmpty && schedule.changes != nil && eventsAvailable {
             // The event title is already shown once above all classes.
             Text("授業はありません。")
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -236,7 +241,7 @@ struct HomeTodayView: View {
                 case .special(let item):
                     selectedSpecial = SpecialSelection(item: item, startPeriod: block.startPeriod,
                         endPeriod: block.endPeriod, timeRange: schedule.cardTime(block, on: day, className: className))
-                case .change(let change): selectedChange = presentation.changeSelection(for: change)
+                case .change(let change): selectedChange = presentation.changeSelection(for: change, classes: classes)
                 }
             }
         }

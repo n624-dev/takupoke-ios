@@ -39,6 +39,7 @@ struct PDFAnalysisView: View {
     @AppStorage("pdfAnalysisSelectedClass") private var selectedClass = ""
     @AppStorage("pdfAnalysisSelectedWeekday") private var selectedWeekday = 0
     @State private var sourceLease: SavedPDFLease?
+    @State private var sourceOpenFailed = false
     @State private var showingRecovery = false
     @State private var copiedDiagnostic: String?
     @State private var fileRequest: FileSelectionRequest?
@@ -63,7 +64,8 @@ struct PDFAnalysisView: View {
         List {
             Section {
                 if let source = model.state.record(for: kind) {
-                    StatusRow(title: source.originalName, status: model.fileStatus(kind))
+                    StatusRow(title: source.originalName, status: model.fileStatus(kind)
+                        .omittingRepeatedDetail(model.state.attempts[kind.rawValue]?.failure))
                 }
                 if model.busy { LoadingRow(title: model.cancellationRequested ? "中止して処理の終了を待っています⋯" : "ファイルを処理中⋯") }
                 if model.lastOperationWasCancelled { Text("前回の処理を中止しました。").foregroundStyle(.secondary) }
@@ -119,6 +121,7 @@ struct PDFAnalysisView: View {
                     .disabled(model.busy || !model.ready || model.state.record(for: kind) == nil)
                 Button(separateAnalysisPDF ? "選択中のPDFを見る" : "保存済みのPDFを見る") {
                     sourceLease = selectedPDF.flatMap(SavedPDFLease.open)
+                    sourceOpenFailed = sourceLease == nil
                 }.disabled(!model.ready || selectedPDF == nil)
                 Button("ファイルを選び直す") { fileRequest = FileSelectionRequest(target: .material(kind)) }
                     .disabled(model.busy || !model.ready)
@@ -134,6 +137,7 @@ struct PDFAnalysisView: View {
                     if separateAnalysisPDF {
                         Button("この解析結果の元PDFを見る") {
                             sourceLease = analysisPDF.flatMap(SavedPDFLease.open)
+                            sourceOpenFailed = sourceLease == nil
                         }.disabled(!model.ready)
                     }
                     if analysis.version < 3 {
@@ -215,6 +219,11 @@ struct PDFAnalysisView: View {
         .onChange(of: model.busy) { busy in if busy { copiedDiagnostic = nil } }
         .sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.cancel() }) { PDFRecoveryView(kind:.timetable) }
         .sheet(item: $sourceLease) { lease in SavedPDFView(url: lease.url, title: kind.title) }
+        .alert("保存したPDFを開けませんでした", isPresented: $sourceOpenFailed) {
+            Button("閉じる", role: .cancel) {}
+        } message: {
+            Text("時間割ファイルを再取得するか、選び直してください。")
+        }
         .onChange(of: model.ready) { ready in if !ready { sourceLease = nil } }
         .background(
             MaterialDocumentPicker(item: $fileRequest, requestID: fileRequest?.id,

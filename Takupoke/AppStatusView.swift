@@ -381,6 +381,7 @@ struct AppStatusView: View {
     private var deviceData: some View {
         Section("この端末") {
             StatusRow(title: "ネットワーク", status: evidence.networkStatus)
+                .accessibilityIdentifier("status-device-network")
             NavigationLink { AccountDataSettingsView() } label: {
                 StatusRow(title: "学内認証", status: .init(title: account.busy ? "取得・認証中" : "データ取得時に認証", tone: account.busy ? .checking : .neutral),
                           subtitle: "保存済みデータの有無と、現在の認証状態は別に扱います。")
@@ -392,6 +393,7 @@ struct AppStatusView: View {
             }
             backgroundRefreshStatus
             StatusRow(title: "ローカル保存データ", status: evidence.storageStatus)
+                .accessibilityIdentifier("status-device-storage")
             NavigationLink { materialSettings } label: {
                 StatusRow(title: "選択ファイルへのアクセス", status: .init(title: "各ファイルの確認結果を参照", tone: .neutral))
             }

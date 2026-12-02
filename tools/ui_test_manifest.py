@@ -18,6 +18,8 @@ CHECK_SOURCES = (
     "ApplicationChecks+Settings.swift",
     "ApplicationChecks+Events.swift",
     "ApplicationChecks+Notifications.swift",
+    "ApplicationChecks+CountdownWarnings.swift",
+    "ApplicationChecks+ServiceWarnings.swift",
     "ApplicationChecks+WeekAppearance.swift",
     "ApplicationFixture+WeekHandoff.swift",
 )
@@ -27,6 +29,9 @@ FIXTURE_SOURCES = (
     "ApplicationFixture+Changes.swift",
     "ApplicationFixture+Events.swift",
     "ApplicationFixture+Grid.swift",
+    "ApplicationFixture+MappingWarnings.swift",
+    "ApplicationFixture+MaterialWarnings.swift",
+    "ApplicationFixture+ServiceWarnings.swift",
     "ApplicationFixture+Selection.swift",
     "ApplicationFixture+Recovery.swift",
     "ApplicationFixture+OCR.swift",
@@ -88,7 +93,9 @@ COUNTDOWN_REMINDER_LAYOUT_TEST = "testCountdownReminderDayUsesSingleLineAndPersi
 COUNTDOWN_PROGRESS_TEST = "testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel"
 SCHOOL_COUNTDOWN_NOTIFICATION_TEST = "testSchoolCountdownReservesBothLaterPeriodsWhileCurrentPeriodIsDisplayed"
 COUNTDOWN_DELETE_TEST = "testCountdownDeleteWriteFailureKeepsDetailAndCanRetry"
-NATIVE_NOTIFICATION_CASES = NOTIFICATION_PROBE_TESTS + (COUNTDOWN_NOTIFICATION_TEST, SCHOOL_COUNTDOWN_NOTIFICATION_TEST)
+NATIVE_NOTIFICATION_CASES = NOTIFICATION_PROBE_TESTS + (
+    COUNTDOWN_NOTIFICATION_TEST, SCHOOL_COUNTDOWN_NOTIFICATION_TEST, "testNotificationWarningAfterAuthorizationErrors",
+)
 CONTROL_PROBE_TESTS = NOTIFICATION_PROBE_TESTS + (
     "testLinkPreferencesSurviveRelaunch",
     "testSettingsAccountDataAndFileDetails",
@@ -102,7 +109,66 @@ STATUS_SETTINGS_TESTS = (
     SETTINGS_TEST,
     "testSetupCanBeSkippedAndOffersAllFiles",
 )
+WARNING_NETWORK_TESTS = (
+    "testDistributedFailuresKeepSavedDataAndClearAfterRetry",
+    "testAuthenticationFailureIsVisibleInSettingsAndSetup",
+    "testLinksCacheAndPreferencesWarningsRemainDistinct",
+    "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup",
+)
+IPAD_WARNING_TEST = "testIPadRunsTheProductWarningInPhoneCompatibilityMode"
+NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
+ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, NOTIFICATION_DENIAL_TEST)
+COUNTDOWN_WARNING_TESTS = (
+    "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite",
+    "testCountdownRecoveryFailuresKeepOriginalStorage",
+    "testCountdownLegacyMigrationFailurePreservesSavedOrigin",
+    "testCountdownSourceFetchAndOriginWarnings",
+    "testCountdownClassOriginReadFailure",
+    "testNotificationWarningAfterAuthorizationErrors",
+)
+RECOVERY_WARNING_TESTS = (
+    "testRecoveryWarningsShowMissingSourceAndFailedOCR",
+    "testRecoveryWarningsShowCancellationAndRestart",
+    "testRecoveryModelAvailabilityAndReadFailureShowGuidance",
+    "testRecoveryModelRuntimeFailureCanRetry",
+    "testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry",
+    "testChangeReviewShowsInvalidItemAndPreviewFailure",
+    "testChangeReviewShowsUnusablePreviousEdit",
+    "testChangeReviewWriteFailureKeepsEditsAndCanRetry",
+    "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope",
+)
+SERVICE_WARNING_TESTS = (
+    "testTimetableTimesRevisionFailureKeepsSavedTimes",
+    "testSchoolEventsFirstFetchFailureAndRecovery",
+    "testSchoolEventsCachedFetchFailurePreservesResult",
+    "testSchoolEventsCancellationKeepsRetryAvailable",
+    "testSchoolEventsSaveFailureAllowsRetry",
+    "testSchoolEventsSourceUnverifiedPreservesResult",
+    "testStatusShowsDeviceNetworkAndStorageFailures",
+    "testStatusShowsExpiredFunctionWithFreshSibling",
+    "testStatusShowsActiveAndResolvedIncidents",
+    "testStatusMonitoringFailureRetainsPreviousResult",
+    "testStatusShowsPublisherUpdateWaiting",
+)
+TIMETABLE_WARNING_TEST = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
 PROBE_GROUPS = {
+    "warning-network": WARNING_NETWORK_TESTS,
+    "warning-original": ("testUnopenableSavedPDFShowsRecoveryGuidance",),
+    "warning-materials": ("testFileDetailWarningsDistinguishParseAndAcquisitionFailures",
+                          "testMaterialsStoreReadFailureDoesNotBecomeUnselected",
+                          "testFileOperationShowsCancellationAndSaveFailure",
+                          "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument",
+                          "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable"),
+    "warning-support": ("testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",),
+    "warning-ipad-compatibility": (IPAD_WARNING_TEST,),
+    "warning-notification-denial": (NOTIFICATION_DENIAL_TEST,),
+    "warning-countdown": COUNTDOWN_WARNING_TESTS,
+    "warning-recovery": RECOVERY_WARNING_TESTS,
+    "warning-service": SERVICE_WARNING_TESTS,
+    "warning-picker": ("testSetupAndMaterialsCancelTheNativeFilePicker",),
+    "warning-mapping": ("testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate",),
+    "warning-boundaries": ("testAuthenticationFailureIsVisibleInSettingsAndSetup",),
+    "warning-timetable-boundary": (TIMETABLE_WARNING_TEST,),
     "status-settings": STATUS_SETTINGS_TESTS,
     "status-settings-overviews": tuple(test for test in STATUS_SETTINGS_TESTS if test not in (SETTINGS_TEST, STATUS_SETTINGS_SCREEN_TEST)),
     "status-settings-screen": (STATUS_SETTINGS_SCREEN_TEST,),
@@ -118,9 +184,11 @@ PROBE_GROUPS = {
                                    "testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating",
                                    "testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch"),
     "retention": ("testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals",),
+    "warning-retention": ("testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation",),
     "notifications": NOTIFICATION_PROBE_TESTS,
     "controls": CONTROL_PROBE_TESTS,
     "rows": ("testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch",),
+    "change-target-upgrade": ("testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook",),
     "failed-special-details": ("testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails",),
     "weekday-carryover": ("testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups",),
     "countdown-notifications": (COUNTDOWN_NOTIFICATION_TEST,),
@@ -136,6 +204,8 @@ PROBE_GROUPS = {
                   COUNTDOWN_NOTIFICATION_TEST, COUNTDOWN_REMINDER_LAYOUT_TEST),
     "week-change-details": ("testChangedRoomInHomeWeekAndList", "testHomeTimetableAndWeekCalendar", "testMergedCardsFromAllSources"),
     "merged-lesson-cards": ("testMergedCardsFromAllSources",),
+    "week-layout": ("testSharedTimetableRectanglesFollowVisibleOverlap",
+                    "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"),
     "rows-context": ("testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",
                      "testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch"),
     "input-delivery": ("testSettingsAccountDataAndFileDetails", VOICEOVER_TEST),
@@ -190,6 +260,7 @@ SHARDS = {
         WEEK_MOTION_TEST,
         "testSettingsAccountDataAndFileDetails",
         "testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups",
+        "testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook",
         "testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent",
         COUNTDOWN_REMINDER_LAYOUT_TEST,
         COUNTDOWN_PROGRESS_TEST,
@@ -206,15 +277,46 @@ SHARDS = {
         "testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster",
         "testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",
     ),
+    "W": (
+        "testSharedTimetableRectanglesFollowVisibleOverlap",
+        TIMETABLE_WARNING_TEST,
+        *SERVICE_WARNING_TESTS,
+        "testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails",
+        "testDistributedFailuresKeepSavedDataAndClearAfterRetry",
+        "testAuthenticationFailureIsVisibleInSettingsAndSetup",
+        "testLinksCacheAndPreferencesWarningsRemainDistinct",
+        "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup",
+        "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite",
+        "testCountdownRecoveryFailuresKeepOriginalStorage",
+        "testCountdownLegacyMigrationFailurePreservesSavedOrigin",
+        "testCountdownSourceFetchAndOriginWarnings",
+        "testCountdownClassOriginReadFailure",
+        "testNotificationWarningAfterAuthorizationErrors",
+        *RECOVERY_WARNING_TESTS,
+        "testUnopenableSavedPDFShowsRecoveryGuidance",
+        "testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",
+        "testFileDetailWarningsDistinguishParseAndAcquisitionFailures",
+        "testMaterialsStoreReadFailureDoesNotBecomeUnselected",
+        "testFileOperationShowsCancellationAndSaveFailure",
+        "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument",
+        "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable",
+        "testFirstTimetableAcquisitionFailureExplainsReselection",
+        "testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate",
+        "testSetupAndMaterialsCancelTheNativeFilePicker",
+        "testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation",
+    ),
 }
+
 REQUIRED_JOBS = frozenset(
     f"Application iOS {ios} UI {shard}" for ios in (26, 27) for shard in SHARDS
 )
+WARNING_ROUTE_JOBS = frozenset(f"Application iOS {ios} UI W" for ios in (26, 27))
 MANUAL_CASES = (
     "testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
     "testChangedOriginalCannotSubmitOrReplaceLastGood",
     "testThreeFieldsRequireEachAcknowledgementAndFourRefuses",
     "testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch",
+    "testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption",
 )
 MANUAL_REQUIRED_JOBS = frozenset(
     f"Manual correction iOS {ios} / {case}" for ios in (26, 27) for case in MANUAL_CASES
@@ -227,8 +329,17 @@ RESULT = re.compile(
 
 
 def validate_source(source):
+    fixtures = re.search(r"(?ms)^ +let initialConditions: \[String: \[String\]\] = \[\n(.*?)^ +\]$", source)
+    if fixtures is None:
+        raise ValueError("UI launch fixture declarations are missing")
+    fixture_keys = Counter(re.findall(r'(?m)^ +"(test\w+)":\s*\[', fixtures[1]))
+    duplicates = sorted(key for key, count in fixture_keys.items() if count > 1)
+    if duplicates:
+        raise ValueError(f"Duplicate UI launch fixture keys: {duplicates}")
     declared = Counter(re.findall(r"\bfunc\s+(test\w+)\s*\(", source))
-    selected = Counter(test for tests in SHARDS.values() for test in tests)
+    if unknown := sorted(fixture_keys.keys() - declared.keys()):
+        raise ValueError(f"Unknown UI launch fixture keys: {unknown}")
+    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS) for test in tests)
     if any(count != 1 for count in selected.values()):
         raise ValueError("UI manifest contains duplicate tests")
     # VoiceOver has one implementation per conditional compilation branch.

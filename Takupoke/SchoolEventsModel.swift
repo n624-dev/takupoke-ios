@@ -79,6 +79,7 @@ final class SchoolEventsModel: ObservableObject {
     }
 
     var cacheWarning: String? { SchoolEventsAvailableLoad.warning(for: failedCacheYears) }
+    var lastOperationWasCancelled: Bool { manualCancelled }
 
     var sourceCheckMessage: String? {
         let warnings = saved.keys.sorted().compactMap { year -> String? in
@@ -221,15 +222,16 @@ final class SchoolEventsModel: ObservableObject {
         loadIfNeeded()
         guard ready, manualYear == nil, (1900...9998).contains(year) else { return }
         failed = false
+        manualCancelled = false
         message = nil
         guard let request = start(year: year, demand: .manual) else {
             failedBodyYears.insert(year)
-            failed = true; message = SchoolEventsError.unavailable.localizedDescription
+            failed = true
+            message = SchoolEventsError.unavailable.message(hasSavedEvents: saved[year] != nil)
             sourcePresentationRevision += 1
             return
         }
         manualYear = year
-        manualCancelled = false
         busy = true
         Task { [weak self] in
             var succeeded = await request.task.value
@@ -247,8 +249,8 @@ final class SchoolEventsModel: ObservableObject {
             guard !self.manualCancelled else { return }
             if !succeeded && self.message == nil {
                 self.failed = true
-                self.message = request.task.isCancelled ? SchoolEventsError.cancelled.localizedDescription
-                    : SchoolEventsError.unavailable.localizedDescription
+                let problem: SchoolEventsError = request.task.isCancelled ? .cancelled : .unavailable
+                self.message = problem.message(hasSavedEvents: self.saved[year] != nil)
             }
         }
     }
@@ -258,8 +260,8 @@ final class SchoolEventsModel: ObservableObject {
         if let manualYear {
             years = [manualYear]
             manualCancelled = true
-            failed = true
-            message = SchoolEventsError.cancelled.localizedDescription
+            failed = false
+            message = SchoolEventsError.cancelled.message(hasSavedEvents: saved[manualYear] != nil)
         } else {
             years = Set(requests.keys).union(states.compactMap { $0.value.followUpAt == nil ? nil : $0.key })
         }
@@ -579,8 +581,9 @@ final class SchoolEventsModel: ObservableObject {
             if var state = states[year] { state.body.fail(at: now()); record(state) }
             if manualYear == year || manual {
                 failed = true
+                let problem = (error as? SchoolEventsError) ?? .unavailable
                 message = (error as? BoundedHTTPResponse.Failure)?.localizedDescription ??
-                    (error as? SchoolEventsError)?.localizedDescription ?? SchoolEventsError.unavailable.localizedDescription
+                    problem.message(hasSavedEvents: saved[year] != nil)
             }
             return false
         }
@@ -638,7 +641,7 @@ final class SchoolEventsModel: ObservableObject {
             guard let stored else { throw SchoolEventsError.invalidResponse }
             let confirmed = SavedSchoolEvents(fetchedAt: stored.fetchedAt, payload: stored.payload,
                 apiETag: stored.apiETag, responseDataVersion: stored.responseDataVersion, lastEventsCheckedAt: date)
-            try store.save(confirmed)
+            try saveBody(confirmed, to: store)
             saved[year] = confirmed
             return false
         }
@@ -656,7 +659,7 @@ final class SchoolEventsModel: ObservableObject {
         let changed = stored.map { $0.dataVersion.map { $0 != dataVersion } ?? ($0.payload != payload) } ?? true
         let accepted = SavedSchoolEvents(fetchedAt: changed ? date : (stored?.fetchedAt ?? date),
             payload: payload, apiETag: receivedETag, responseDataVersion: dataVersion, lastEventsCheckedAt: date)
-        try store.save(accepted)
+        try saveBody(accepted, to: store)
         let target = SchoolEventsSourceTarget(accepted)
         if states[year]?.target != target {
             record(SchoolEventsRefreshState(target: target, requestedBodyFormat: preferredFormat))
@@ -665,5 +668,11 @@ final class SchoolEventsModel: ObservableObject {
         saved[year] = accepted
         failedCacheYears.remove(year)
         return changed
+    }
+
+    private func saveBody(_ events: SavedSchoolEvents, to store: SchoolEventsStore) throws {
+        do { try store.save(events) }
+        catch is CancellationError { throw CancellationError() }
+        catch { throw SchoolEventsError.storage }
     }
 }

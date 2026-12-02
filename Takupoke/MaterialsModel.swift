@@ -31,6 +31,7 @@ final class MaterialsModel: ObservableObject {
     var canPreviewChanges: Bool {
         guard let year = automaticChangeSchoolYear, let record = state.record(for: .changes), let attempt = state.changeParseAttempt,
               attempt.sourceDigest == record.digest, attempt.parserVersion == ChangeAnalysis.parserVersion else { return false }
+        if let analysis = state.changeAnalysis, analysis.isPartial, analysis.matches(record: record, defaultYear: year) { return true }
         if record.source.rowSkipConsent?.matches(sourceIdentity: record.source.selectionID ?? record.storedName,
             digest: record.digest, defaultYear: year) == true { return true }
         guard attempt.failure.map({ $0.permitsPreview || [.cancelled, .storage, .staleConfirmation].contains($0.code) }) == true else { return false }
@@ -128,7 +129,11 @@ final class MaterialsModel: ObservableObject {
 
     func loadIfNeeded() {
         guard !ready else { return }
-        perform(success: nil) { worker, _ in try worker.open() }
+        let year = automaticChangeSchoolYear
+        perform(success: nil) { worker, control in
+            try worker.open()
+            try worker.recoverStoredChanges(defaultYear: year, control: control)
+        }
     }
 
     func selectFile(_ url: ScopedMaterialSelection, kind: MaterialKind) {

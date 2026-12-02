@@ -1,0 +1,163 @@
+# 警告・エラーの実画面・撮影・直接レビュー
+
+対応関係・宣言名・実行方法のSHA-256：
+`2dad83a2c41de077049ede8f4c8c2361fa960d3b39a88da28ceb361e529d8af9`
+
+環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
+
+```bash
+python3 -B -m unittest discover -s tests -p test_ui_warning_evidence.py
+bash tools/test-app-ui.sh
+bash tools/test-manual-ui.sh
+```
+
+## 変更時に確認するソース
+
+- [tools/ui_warning_evidence.py](../../tools/ui_warning_evidence.py)
+- [tools/review_ui_warning_evidence.py](../../tools/review_ui_warning_evidence.py)
+- [tests/ui-warning-evidence.json](../../tests/ui-warning-evidence.json)
+
+## [tests/test_ui_warning_evidence.py](../../tests/test_ui_warning_evidence.py)
+
+- `test_only_the_registered_synthetic_png_is_exported`
+- `test_native_attachment_suffix_preserves_the_checkpoint_owner_and_text_size`
+- `test_native_attachment_suffix_rejects_non_index_uuid_forms`
+- `test_unknown_checkpoint_unselected_test_and_unsafe_paths_fail_closed`
+- `test_duplicate_checkpoint_fails`
+- `test_default_checkpoints_reject_an_unexpected_text_size_override`
+- `test_bad_png_never_becomes_evidence`
+- `test_middle_corruption_is_rejected_even_with_an_intact_header_and_end`
+- `test_real_sized_notice_crop_passes_collection_and_archive_review`
+- `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
+- `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
+- `test_review_checks_exact_commit_attempt_and_file_bytes`
+- `test_missing_required_route_prevents_review`
+- `test_passing_xctest_without_its_required_capture_fails_collection`
+- `test_required_both_explicit_distinct_receipts`
+
+## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
+
+- `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
+- `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
+- `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
+- `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
+- `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`
+- `test_year_input_probe_keeps_preceding_case_and_reads_keyboard_settings_without_writes`
+- `test_successful_notification_probe_observes_os_before_deleting_simulator`
+- `test_headless_runner_keeps_all_selected_ui_cases_and_actual_size_commands`
+- `test_passing_ui_completions_without_native_case_identities_fail_closed`
+- `test_both_shards_on_both_os_preserve_selection_and_os_size_checks`
+- `test_missing_xctest_completion_fails_shell_and_cleans_up`
+- `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
+- `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
+- `test_missing_selected_xcode_frontend_fails_without_running_ui`
+- `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
+- `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`
+- `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
+- `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
+
+## [tests/test_manual_ui_runner.py](../../tests/test_manual_ui_runner.py)
+
+- `test_workflow_budget_includes_runtime_preparation_and_stops_before_ui_on_failure`
+- `test_whole_suite_uses_one_successful_owned_build`
+- `test_selected_case_uses_the_same_build_without_retesting_others`
+- `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`
+- `test_failed_build_never_starts_tests_or_becomes_success`
+- `test_missing_completion_refuses_even_after_successful_build`
+- `test_passing_completions_without_native_identities_are_rejected`
+
+## [tests/test_distribution.py](../../tests/test_distribution.py)
+
+- `test_native_and_iphone_build_run_the_package_material_checks`
+- `test_application_target_compiles_every_production_swift_file`
+- `test_source_matches_ipa_and_immutable_download`
+- `test_notes_are_snapshotted_and_must_match_source`
+- `test_missing_or_empty_notes_stop_generation`
+- `test_metadata_mismatches_fail_before_source_generation`
+- `test_undeclared_permissions_and_profiles_fail`
+- `test_public_release_excludes_diagnostics_and_requires_bundled_policies`
+- `test_numeric_return_positions_does_not_enable_internal_exports`
+- `test_fixed_refresh_trace_does_not_enable_full_text_exports`
+- `test_modified_ipa_and_source_fail_validation`
+- `test_unexpected_release_files_are_rejected`
+- `test_versions_increment_on_push_and_retry`
+- `test_previous_versions_cannot_replace_newer_release`
+- `test_publish_only_after_uploaded_bytes_match`
+- `test_failed_visual_review_stops_before_release_mutation`
+- `test_unpublished_draft_is_verified_by_id_not_tag`
+- `test_new_draft_is_not_rediscovered_through_stale_listing`
+- `test_missing_draft_stops_before_publication`
+- `test_unexpected_draft_is_not_modified`
+- `test_incomplete_assets_stop_publication`
+- `test_asset_download_failure_stops_publication`
+- `test_binary_download_preserves_bytes`
+- `test_upload_failure_does_not_publish`
+- `test_corrupt_uploaded_asset_does_not_publish`
+- `test_stale_main_does_not_create_release`
+- `test_main_changing_during_upload_leaves_draft`
+- `test_pull_requests_cannot_publish`
+- `test_existing_draft_can_be_retried_without_replacing_public_release`
+- `test_older_retry_does_not_overwrite_latest`
+- `test_cannot_read_previous_release_fails_closed`
+- `test_new_version_can_follow_previous_release`
+
+## [tests/test_ui_test_manifest.py](../../tests/test_ui_test_manifest.py)
+
+- `test_material_section_order_uses_overlapping_native_scroll_search`
+- `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
+- `test_countdown_progress_fixture_uses_matching_confirmed_source_evidence`
+- `test_change_workbook_checks_one_completed_analysis_both_before_and_after_relaunch`
+- `test_notification_navigation_can_reset_timetable_details_from_its_own_file`
+- `test_countdown_os_trace_adds_only_fixed_stage_observation`
+- `test_countdown_reservation_observer_forwards_exact_requests_and_only_safe_stages`
+- `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
+- `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
+- `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors`
+- `test_pending_notice_scope_cannot_infer_a_sql_literal`
+- `test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling`
+- `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
+- `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
+- `test_week_column_placement_reuses_only_the_matching_size_measurement`
+- `test_native_motion_only_invalidates_the_footer_for_horizontal_changes`
+- `test_week_height_changes_reuse_equal_positioned_pages`
+- `test_generated_week_selection_initialization_respects_actor_isolation`
+- `test_phases_partition_every_shard_and_focused_selection_without_duplicates`
+- `test_merged_card_probe_starts_with_only_the_original_case`
+- `test_week_card_contact_uses_one_observed_enabled_button_and_requires_the_real_detail`
+- `test_both_suites_use_the_same_native_tab_contact`
+- `test_retained_row_checks_the_current_visible_screen_before_and_after_relaunch`
+- `test_row_apply_uses_the_current_toolbar_and_still_requires_the_real_confirmation`
+- `test_toolbar_tap_checks_one_current_native_button`
+- `test_split_sources_are_registered_in_the_selected_target_only`
+- `test_unregistered_split_file_is_rejected`
+- `test_manual_split_registers_all_helpers_and_refuses_unknown_files`
+- `test_network_rewrite_preserves_standard_xlsx_identifiers_only`
+- `test_service_status_fixture_changes_only_the_network_endpoint`
+- `test_status_launch_does_not_inherit_a_previous_events_fixture`
+- `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
+- `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
+- `test_notification_readiness_probe_observes_os_without_granting_or_saving`
+- `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
+- `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`
+- `test_link_menu_observes_one_press_before_diagnostics_and_never_accepts_timeout`
+- `test_retention_observation_preserves_the_real_automatic_recovery`
+- `test_owned_launch_trace_filters_other_content_and_refuses_symlinks_and_large_files`
+- `test_picker_completion_rejects_missing_failed_skipped_duplicate_and_unknown_cases`
+- `test_event_cache_probe_changes_only_automatic_startup_in_isolated_copy`
+- `test_native_ocr_probe_preserves_actual_multiline_confidence_guard`
+- `test_countdown_waits_for_the_native_string_even_when_the_field_should_be_empty`
+- `test_all_source_tests_are_assigned_once_and_both_os_checks_are_required`
+- `test_missing_obsolete_or_duplicate_source_tests_fail`
+- `test_overlapping_manifest_is_rejected`
+- `test_passed_results_with_only_the_declared_voiceover_exception`
+- `test_empty_missing_extra_and_duplicate_results_fail`
+- `test_failure_and_unexpected_skip_fail`
+- `test_workflow_matrix_matches_gate_and_publish_follows_gate`
+- `test_apple_validation_lanes_can_start_after_distribution_checks`
+- `test_manual_matrix_requires_every_unchanged_case_on_both_os_separately`
+- `test_cli_selects_the_complete_shard_and_rejects_invalid_shard`
+- `test_cli_reads_japanese_source_with_non_utf8_default_encoding`
+- `test_relaunch_diagnosis_cannot_replace_the_full_shard_gate`
+- `test_diagnostic_selection_requires_exact_completion_and_cannot_select_full_shards`
+- `test_outer_runner_log_rejects_no_tests_and_missing_os_size_runs`

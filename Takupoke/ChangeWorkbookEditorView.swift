@@ -9,11 +9,14 @@ struct ChangeWorkbookEditorView: View {
     @State private var issues: [Int: [ChangeParseError]] = [:]
     @State private var groups: [ChangeIssueGroup] = []
     private enum Page: Hashable { case edited, all, preview }
+    // A verification result can update the group links while a row is open.
+    @State private var path = NavigationPath()
     @State private var suggestions: ChangeIssueGroup?
     @State private var savedGroups: [ChangeIssueGroup] = []
     @State private var confirming = false
     @State private var viable = false
     @State private var recordCount: Int?
+    @State private var pendingTargetRows = 0
     @State private var error: String?
     @State private var headerNumber: String
     @State private var verificationTask: Task<Void, Never>?
@@ -47,12 +50,16 @@ struct ChangeWorkbookEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 let pending = Set(issues.keys).union(view.conflicts)
                 Section {
-                    if model.state.changeAnalysis != nil {
-                        Text("前回の正常結果を表示中です。")
+                    if let analysis = model.state.changeAnalysis {
+                        if analysis.isPartial {
+                            Text(analysis.records.isEmpty ? "対象クラスを確認中です。" : "確認できた範囲は反映済みです。")
+                        } else {
+                            Text("前回の正常結果を表示中です。")
+                        }
                     }
                     Text("修正は「反映する」を押すまで時間割に反映されません。")
                     if !pending.isEmpty {
@@ -157,7 +164,9 @@ struct ChangeWorkbookEditorView: View {
                         }
                     }.navigationTitle("修正済み")
                 case .all: List { ForEach(view.table.rowIDs, id: \.self) { row in rowLink(row) } }.navigationTitle("すべての行")
-                case .preview: ChangePreviewView(table: view.table, edits: edits, pending: Set(issues.keys).union(view.conflicts),
+                case .preview: ChangePreviewView(table: view.table, edits: edits, pending: Set(issues.compactMap { row, problems in
+                    problems.contains { $0.code != .unknownAll } ? row : nil
+                }).union(view.conflicts),
                                                  year: preview.defaultYear ?? 0, mappings: mappings)
                 }
             }
@@ -185,7 +194,8 @@ struct ChangeWorkbookEditorView: View {
                 Button("キャンセル", role: .cancel) {}
             } message: {
                 let skipped = edits.keys.filter { edits[$0]?.excluded == true }
-                Text(recordCount == 0 ? "すべての行を除外し、時間割変更を0件として反映します。" :
+                Text(pendingTargetRows > 0 ? "確認できた範囲を時間割に反映します。\(pendingTargetRows)行に対象クラスの確認が残ります。" :
+                     recordCount == 0 ? "すべての行を除外し、時間割変更を0件として反映します。" :
                      skipped.isEmpty ? "確認した内容で時間割を更新します。" :
                        "除外する行：" + ChangeReviewGroup.rangeLabel(skipped))
             }
@@ -236,6 +246,7 @@ struct ChangeWorkbookEditorView: View {
             savedGroups = result.savedGroups
             viable = result.viable
             recordCount = result.recordCount
+            pendingTargetRows = result.pendingTargetRows
             error = result.error
             verifiedInput = requested
         }

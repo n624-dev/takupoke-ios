@@ -7,13 +7,19 @@ extension TimetablePresentation {
         return List {
             Section("通常の授業") {
                 LabeledContent("日付", value: selection.date.iso8601)
-                LabeledContent("クラス", value: TimetableDisplayText.className(lesson.className))
+                LabeledContent("クラス", value: TimetableDisplayText.classNames(
+                    selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
                                ? "\(selection.startPeriod)限" : "\(selection.startPeriod)〜\(selection.endPeriod)限")
                 LabeledContent("時刻", value: schedule.normalTime(from: selection.startPeriod, to: selection.endPeriod, on: selection.date))
                 LabeledContent("科目", value: TimetableDisplayText.continuous(names.detailSubject))
                 LabeledContent("教員", value: names.detailTeacher.isEmpty ? "記載なし" : TimetableDisplayText.continuous(names.detailTeacher))
                 LabeledContent("教室", value: names.detailRoom.isEmpty ? "記載なし" : TimetableDisplayText.continuous(names.detailRoom))
+                if selection.classNames.count > 1 {
+                    DisclosureGroup("元のセルの記載") {
+                        Text(TimetableDisplayText.kana(lesson.sourceText)).textSelection(.enabled)
+                    }
+                }
             }
         }
         .navigationTitle("授業詳細")
@@ -26,7 +32,8 @@ extension TimetablePresentation {
         return List {
             Section(item.kind.title) {
                 LabeledContent("日付", value: lesson.date)
-                LabeledContent("クラス", value: TimetableDisplayText.className(lesson.className))
+                LabeledContent("クラス", value: TimetableDisplayText.classNames(
+                    selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
                                ? "\(selection.startPeriod)限" : "\(selection.startPeriod)〜\(selection.endPeriod)限")
                 if let time = selection.timeRange { LabeledContent("時刻", value: time) }
@@ -48,10 +55,13 @@ extension TimetablePresentation {
         let times = schedule.changeTimeRanges(change)
         return List {
             Section("変更内容") {
+                if change.retainedFrom != nil {
+                    InlineWarning("現在の変更表で対象を確認中です。この変更は前回の確定済み結果です。")
+                }
                 LabeledContent("日付", value: change.displayDate)
                 LabeledContent("クラス", value: TimetableDisplayText.className(change.displayClassName))
                 if let targets = change.allTargets {
-                    LabeledContent("「全」の対象", value: TimetableDisplayText.classNames(targets.classes))
+                    ChangeAllTargetFields(targets: targets)
                 } else if let targets = change.explicitTargets {
                     LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
                 }
@@ -65,6 +75,17 @@ extension TimetablePresentation {
                     }
                 }
                 if change.personallyEdited == true { Text("個人修正を反映").font(.caption) }
+            }
+            if !selection.additionalAffiliations.isEmpty {
+                Section("共通の変更の適用先") {
+                    Text(TimetableDisplayText.classNames([change.displayClassName] +
+                        selection.additionalAffiliations.map(\.change.displayClassName)))
+                    ForEach(selection.additionalAffiliations) { affiliation in
+                        NavigationLink(TimetableDisplayText.className(affiliation.change.displayClassName) + "の適用内容") {
+                            AnyView(changeDetail(affiliation))
+                        }
+                    }
+                }
             }
             ForEach(Array(comparison.groups.enumerated()), id: \.offset) { _, group in
                 let prefix = comparison.groups.count > 1 ? group.periods.map(String.init).joined(separator: "・") + "限　" : ""
@@ -120,10 +141,18 @@ extension TimetablePresentation {
                     LabeledContent(row.hasTime ? "この変更の更新日時" : "この変更の更新日", value: row.display)
                     Text(change.personalUpdate == true ? "個人修正" : "元の資料").font(.caption)
                 }
-                if let file = displayedSourceDate {
+                if let previous = change.retainedFrom {
+                    LabeledContent("前回結果の資料", value: previous.sourceName)
+                    LabeledContent("前回結果の解析日時", value: ChangeTimestamp.japan(previous.parsedAt))
+                    if let date = previous.sourceModifiedAt {
+                        LabeledContent("前回結果の元ファイル更新日時", value: ChangeTimestamp.japan(date))
+                    }
+                } else if let file = displayedSourceDate {
                     LabeledContent("元ファイルの更新日時", value: ChangeTimestamp.japan(file))
                 } else if change.updated == nil { LabeledContent("更新日時", value: "記載なし") }
-                if let parsed = schedule.changes?.parsedAt { LabeledContent("端末での解析日時", value: ChangeTimestamp.japan(parsed)) }
+                if change.retainedFrom == nil, let parsed = schedule.changes?.parsedAt {
+                    LabeledContent("端末での解析日時", value: ChangeTimestamp.japan(parsed))
+                }
             }
             Section {
                 DisclosureGroup("元の記載") {
@@ -139,6 +168,14 @@ extension TimetablePresentation {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(TimetableDisplayText.kana(related.note.isEmpty ? "時間割変更" : related.note))
                                 .font(.headline)
+                            if let previous = related.retainedFrom {
+                                Text("前回結果・参考").font(.caption).foregroundStyle(.secondary)
+                                Text(previous.sourceName + "・" + ChangeTimestamp.japan(previous.parsedAt))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            if related.displayClassName != change.displayClassName {
+                                Text(TimetableDisplayText.className(related.displayClassName)).font(.caption)
+                            }
                             Text("時限：" + related.displayPeriod)
                             if !relatedNames.before.detailSubject.isEmpty {
                                 Text("変更前：" + TimetableDisplayText.kana(relatedNames.before.detailSubject))

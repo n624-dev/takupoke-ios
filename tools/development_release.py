@@ -9,12 +9,14 @@ import tempfile
 
 from publish import api, gh, get_draft, list_releases
 from release import inspect_ipa, read_config, sha256, validate_notes
-from ui_test_manifest import ALL_UI_REQUIRED_JOBS
+from ui_test_manifest import ALL_UI_REQUIRED_JOBS, WARNING_ROUTE_JOBS
 
 REPO = "n624-dev/takupoke-ios"
 BRANCH = "codex/pdf-local-recovery"
-REQUIRED = ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests",
-                            "Check iPhone build without publishing"}
+# The retired publisher qualifies only the historical feature workflow.
+REQUIRED = (ALL_UI_REQUIRED_JOBS - WARNING_ROUTE_JOBS) | {
+    "Distribution tests", "Native PDF and recovery tests", "Check iPhone build without publishing",
+}
 ASSETS = ("takupoke.ipa", "SHA256SUMS", "INSTALL.txt")
 STAGED_ASSETS = ("takupoke.ipa", "release.json")
 MAX_IPA = 256 * 1024 * 1024

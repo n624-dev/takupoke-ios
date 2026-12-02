@@ -34,12 +34,16 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     private var latestRevision = UUID()
     private var permissionReadSequence = 0
     private var lastAppliedPermissionSequence = 0
+    // The system can deny an enable action before any notification preference is saved.
+    private var deniedEnableRequest = false
 
     private struct Input {
         let changeDocument: String?
         let personalEdit: Bool
         let revision: UUID
         let changes: Set<ScheduleNotificationSnapshot.Change>?
+        let unresolvedChanges: PendingChangeCoverage?
+        let undonePersonalRows: Set<String>
         let changeScope: @MainActor () -> ScheduleNotificationSnapshot.ChangeScope?
         let specials: [String: String]
         let availability: ScheduleNotificationSnapshot.Availability
@@ -103,6 +107,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         message = nil
         if value || (!changesEnabled && !specialsEnabled) {
             lastAppliedPermissionSequence = permissionReadSequence
+            deniedEnableRequest = false
             permissionMessage = nil
         }
     }
@@ -135,6 +140,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     private func clearDisabledNotifications(_ ids: [String]) {
         if var value = baseline {
             for id in ids { value.pending.removeValue(forKey: String(id.dropFirst("takupoke.".count))) }
+            if ids.contains("takupoke.changes") { value.heldChangeTargets = nil }
             do { try save(value, to: storageFile()) }
             catch { message = "通知の更新確認を保存できませんでした。" }
         }
@@ -198,6 +204,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         do {
             guard try await Self.requestAuthorization(from: center) else {
                 lastAppliedPermissionSequence = permissionReadSequence
+                deniedEnableRequest = true
                 permissionMessage = "iPhoneの設定で通知を許可してください。"
                 return false
             }
@@ -209,7 +216,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     }
 
     func checkPermission() async {
-        guard changesEnabled || specialsEnabled else {
+        guard changesEnabled || specialsEnabled || deniedEnableRequest else {
             permissionMessage = nil
             return
         }
@@ -311,18 +318,26 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         guard !Task.isCancelled, UIApplication.shared.isProtectedDataAvailable,
               period == SchoolDataPeriod.current() else { return }
         var rows: [ScheduleNotificationSnapshot.Change: ScheduleChange]?
+        var unresolved: PendingChangeCoverage?
+        var previousRows = Set<ScheduleNotificationSnapshot.Change>()
         let year = ChangeNormalizer.effectiveSchoolYear(configured: UserDefaults.standard.string(forKey: ChangeNormalizer.schoolYearSettingKey), today: .today())
         if let source = state.record(for: .changes), state.changeAnalysis?.matches(record: source, defaultYear: year) == true,
            let accepted = ScheduleNotificationSnapshot.acceptedChanges(in: state) {
             rows = Dictionary(accepted.map { (ScheduleNotificationSnapshot.Change.from($0), $0) },
                               uniquingKeysWith: { first, _ in first })
+            if let analysis = state.changeAnalysis, analysis.isPartial {
+                unresolved = PendingChangeCoverage(analysis.pendingTargets)
+                previousRows = Set(analysis.retainedRecords.flatMap { $0.records.map(ScheduleNotificationSnapshot.Change.from) })
+            }
         }
         let changes = rows.map { Set($0.keys) }
-        let scope: @MainActor () -> ScheduleNotificationSnapshot.ChangeScope? = { [rows] in
+        let manualEvidence = state.changeAnalysis?.manualNoticeEvidence
+        let scope: @MainActor () -> ScheduleNotificationSnapshot.ChangeScope? = { [rows, previousRows] in
             guard let rows else { return nil }
             return .init(visibility: .init(rows: rows, mapping: mapping()),
                          international: UserDefaults.standard.bool(forKey: "timetableInternationalStudent"),
-                         showsChanges: UserDefaults.standard.object(forKey: "timetableIncludesChanges") as? Bool ?? true)
+                         showsChanges: UserDefaults.standard.object(forKey: "timetableIncludesChanges") as? Bool ?? true,
+                         previousRows: previousRows, manualEvidence: manualEvidence)
         }
         let specials = ScheduleNotificationSnapshot.acceptedSpecialDigests(records: records, sources: sources)
         latestRevision = UUID()
@@ -330,7 +345,11 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             state: state, records: records, sources: sources)
         if changes == nil && availability.changes == .available { availability.changes = .unavailable }
         let document = state.record(for: .changes).map { ($0.source.selectionID ?? $0.storedName) + "/" + $0.digest }
-        pending = Input(changeDocument: document, personalEdit: state.changeAnalysis?.personalEdit == true, revision:latestRevision,changes: changes, changeScope: scope, specials: specials, availability: availability, period: period)
+        pending = Input(changeDocument: document, personalEdit: state.changeAnalysis?.personalEdit == true, revision:latestRevision,
+                        changes: changes, unresolvedChanges: unresolved,
+                        undonePersonalRows: Set(state.changeAnalysis?.undonePersonalNoticeFingerprints ?? []),
+                        changeScope: scope, specials: specials,
+                        availability: availability, period: period)
         await drainPending()
     }
 
@@ -364,7 +383,10 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         // Keep the comparison baseline current even when notifications are off.
         // No notification can be delivered in that state, so an OS settings read
         // must not delay saving the baseline or the next input.
-        guard changesEnabled || specialsEnabled else { permissionMessage = nil; return false }
+        guard changesEnabled || specialsEnabled else {
+            if !deniedEnableRequest { permissionMessage = nil }
+            return false
+        }
         guard let settings = await readCurrentNotificationSettings() else { return nil }
         guard changesEnabled || specialsEnabled else { return false }
         return settings.authorizationStatus == .authorized ||
@@ -372,7 +394,9 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     }
 
     private func recordPermission(_ settings: UNNotificationSettings) {
-        permissionMessage = (changesEnabled || specialsEnabled) && settings.authorizationStatus == .denied
+        let denied = settings.authorizationStatus == .denied
+        deniedEnableRequest = deniedEnableRequest && denied
+        permissionMessage = denied && (changesEnabled || specialsEnabled || deniedEnableRequest)
             ? "iPhoneの設定で通知を許可してください。" : nil
     }
 
@@ -394,7 +418,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                     let current = try ScheduleNotificationSnapshot().reconciling(changes: input.changes,
                         specials: input.specials, availability: input.availability, today: .today(), classes: [],
                         changesEnabled: false, specialsEnabled: false, changeDocument: input.changeDocument,
-                        personalEdit: input.personalEdit, scope: input.changeScope())
+                        personalEdit: input.personalEdit, scope: input.changeScope(), unresolved: input.unresolvedChanges,
+                        undonePersonalRows: input.undonePersonalRows)
                     try ScheduleNotificationSnapshot.restoreKnownStructure(at: file, with: current)
                     baseline = current
                 } catch ScheduleNotificationSnapshot.ReadError.unsupportedFormat {
@@ -417,7 +442,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 .split(separator: "|").map { ChangeNormalizer.canonicalClassName(String($0)) })
             next = try next.reconciling(changes: input.changes, specials: input.specials, availability: input.availability,
                 today: .today(), classes: classes, changesEnabled: changesEnabled && allowed, specialsEnabled: specialsEnabled && allowed,
-                changeDocument: input.changeDocument, personalEdit: input.personalEdit, scope: input.changeScope())
+                changeDocument: input.changeDocument, personalEdit: input.personalEdit, scope: input.changeScope(),
+                unresolved: input.unresolvedChanges, undonePersonalRows: input.undonePersonalRows)
             guard operation == generation, input.period == SchoolDataPeriod.current(),
                   UIApplication.shared.isProtectedDataAvailable else { return }
             try Task.checkCancellation()
@@ -439,21 +465,26 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 try Task.checkCancellation()
                 guard enabled(kind) else { continue }
                 let delivered = deliveredNotifications.map(\.request)
+                let identifier = "takupoke." + kind
+                let acceptedRevisions = Set((queued + delivered).compactMap { request in
+                    request.identifier == identifier ? request.content.userInfo["revision"] as? String : nil
+                })
                 // Selection or midnight may change while the notification service
                 // suspends. Revalidate the exact slots immediately before delivery.
                 if kind == "changes" {
                     let currentClasses = Set((UserDefaults.standard.string(forKey:"timetableSelectedClasses") ?? "")
                         .split(separator:"|").map { ChangeNormalizer.canonicalClassName(String($0)) })
                     guard latestRevision == input.revision else { return }
-                    let targets = next.validTargets(notice.changeTargets ?? [], in: input.changes ?? [], today: .today(),
+                    // Save any earlier acknowledgement before a new notice takes
+                    // the shared Notification Center identifier.
+                    next.acknowledgeHeldChanges(acceptedRevisions: acceptedRevisions)
+                    let valid = next.validTargets(notice.changeTargets ?? [], in: input.changes ?? [], today: .today(),
                                                     classes: currentClasses, scope: input.changeScope())
+                    let targets = next.undeliveredTargets(valid, acceptedRevisions: acceptedRevisions)
                     if targets.isEmpty { next.pending.removeValue(forKey:kind); try save(next,to:file); continue }
                     notice = try changeNotice(targets); next.pending[kind] = notice; try save(next,to:file)
                 }
-                let identifier = "takupoke." + kind
-                let alreadySent = (queued + delivered).contains {
-                    $0.identifier == identifier && $0.content.userInfo["revision"] as? String == notice.fingerprint
-                }
+                let alreadySent = acceptedRevisions.contains(notice.fingerprint)
                 guard operation == generation, input.period == SchoolDataPeriod.current(),
                       UIApplication.shared.isProtectedDataAvailable else { return }
                 guard latestRevision == input.revision else { return }

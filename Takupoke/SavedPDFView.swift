@@ -7,30 +7,44 @@ struct SavedPDFView: View {
     let url: URL
     let title: String
     @Environment(\.dismiss) private var dismiss
+    @State private var loaded: (url: URL, document: PDFDocument?)?
+
     var body: some View {
         NavigationStack {
-            LocalPDFCanvas(url: url)
-                .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } } }
+            Group {
+                if let loaded, loaded.url == url {
+                    if let document = loaded.document, !document.isLocked, document.pageCount > 0 {
+                        LocalPDFCanvas(document: document)
+                            .accessibilityIdentifier("saved-pdf-document")
+                    } else {
+                        ScrollView {
+                            InlineWarning("PDFを開けませんでした。元の画面に戻ってファイルを確認してください。")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                        }
+                    }
+                } else {
+                    LoadingRow(title: "PDFを読み込み中⋯")
+                }
+            }
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } } }
+            .task(id: url) { loaded = (url, PDFDocument(url: url)) }
         }
     }
 }
 private struct LocalPDFCanvas: UIViewRepresentable {
-    let url: URL
+    let document: PDFDocument
+
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
         view.displayBox = .cropBox
         view.autoScales = true
-        updateUIView(view, context: context)
+        view.document = document
         return view
     }
+
     func updateUIView(_ view: PDFView, context: Context) {
-        guard context.coordinator.loadedURL != url.standardizedFileURL else { return }
-        // Originals use a new local URL on replacement. Clear the old document even
-        // when opening the replacement fails, so it cannot look like the new PDF.
-        view.document = PDFDocument(url: url)
-        context.coordinator.loadedURL = url.standardizedFileURL
+        if view.document !== document { view.document = document }
     }
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    final class Coordinator { var loadedURL: URL? }
 }

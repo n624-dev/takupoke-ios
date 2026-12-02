@@ -95,8 +95,21 @@ for fields in ["running=false;revalidation=false;revalidations=4", "running=fals
         self.assertEqual(len(names),10)
         geometry=(ROOT/'tests/ObservedScreenGeometryTests.swift').read_text()
         geometry_names=re.findall(r'    func (test\w+)\(',geometry)
-        self.assertEqual(len(geometry_names),9)
-        self.assertIn('testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible',geometry_names)
+        required_geometry = {
+            'testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold',
+            'testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry',
+            'testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic',
+            'testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset',
+            'testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge',
+            'testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible',
+            'testObservedClippedRowsUseBoundedDragTowardBodyCenter',
+            'testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry',
+            'testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible',
+            'testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea',
+            'testUnresolvedPresentFooterNeverMakesBodyVisible',
+            'testAbsentResolvedAndCoveringFooterHaveDifferentVisibleBounds',
+        }
+        self.assertEqual(required_geometry - set(geometry_names), set())
         runner='\nXCTMain([testCase(['+','.join('("'+n+'",RecoveryManualReviewTests.'+n+')' for n in names)+']),testCase(['+','.join('("'+n+'",ObservedScreenGeometryTests.'+n+')' for n in geometry_names)+'])])\n'
         with tempfile.TemporaryDirectory(prefix='manual-review-controls-') as scratch:
             path=Path(scratch);(path/'main.swift').write_text(tests+geometry+runner)

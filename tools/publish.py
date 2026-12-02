@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 from release import ASSETS, sha256, validate
+from review_ui_warning_evidence import require_release_review
 
 
 def gh(*args, output=None):
@@ -58,15 +59,16 @@ def release_is_newer(candidate, current):
 def publish(output):
     metadata = validate(output)
     repo, tag, commit = metadata["repository"], metadata["tag"], metadata["commit"]
-    # Only the trusted main-branch workflow may publish, including manual runs.
+    # An explicit main-branch dispatch supplies both direct visual reviews.
     if (os.environ.get("GITHUB_REPOSITORY") != repo
             or os.environ.get("GITHUB_REF") != "refs/heads/main"
             or os.environ.get("GITHUB_SHA") != commit
-            or os.environ.get("GITHUB_EVENT_NAME") not in ("push", "workflow_dispatch")):
+            or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"):
         raise ValueError("Publishing is restricted to the configured main branch")
     if api(f"repos/{repo}/commits/main")["sha"] != commit:
         print("A newer main commit exists; this run will not publish.")
         return
+    require_release_review(commit)
 
     # Refuse to move latest backwards when an old run is retried. Any download
     # failure aborts publication instead of assuming that no prior release exists.

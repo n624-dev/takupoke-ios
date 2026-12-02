@@ -109,7 +109,11 @@ final class TimetableTimesModel: ObservableObject {
         guard !Task.isCancelled else { return }
         let operation = generation
         do { _ = try await revision() }
-        catch { if !Task.isCancelled, !(error is CancellationError), operation == generation { report(error) } }
+        catch {
+            if !Task.isCancelled, !(error is CancellationError), operation == generation {
+                report(error, checkingRevision: true)
+            }
+        }
     }
 
     func download(token: String, revision: String, network: URLSession) async throws {
@@ -127,13 +131,14 @@ final class TimetableTimesModel: ObservableObject {
         if let installation { recordConfirmation(.init(adopted: installation, at: saved.fetchedAt)) }
     }
 
-    func report(_ error: Error) {
+    func report(_ error: Error, checkingRevision: Bool = false) {
         guard !(error is CancellationError) else { return }
         failed = true
         let warning = storedReadWarning.map { $0 + "\n" } ?? ""
         let description = (error as? BoundedHTTPResponse.Failure)?.errorDescription ??
             (error as? MappingError)?.authenticationFailureDescription ??
-            (error as? TimetableTimesError ?? .unavailable).localizedDescription
+            (error as? TimetableTimesError)?.localizedDescription ??
+            (checkingRevision ? "授業時刻の更新を確認できませんでした。" : TimetableTimesError.unavailable.localizedDescription)
         message = warning + description
     }
 

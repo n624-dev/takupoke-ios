@@ -51,7 +51,12 @@ def coordinator(text):
                 } catch {
                     SimulatorManualFixture.failed(error)
                     guard self.operation == fixtureOperation else { return }
-                    running = false; fixtureFailure = "架空資料の補助入力を拒否しました。前回の正常結果を保持しています。"
+                    if let failure = error as? RecoveryFailure {
+                        running = false
+                        failureReason = failure
+                    } else {
+                        running = false; fixtureFailure = "架空資料の補助入力を拒否しました。前回の正常結果を保持しています。"
+                    }
                 }
             }
             return

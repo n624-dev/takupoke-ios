@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`90420335fd88a09ed3fef80b0edf5f15ac6785b260fa19a5ace74b6f30d33a8e`
+`7aea6205f62a042859f525413491513fcb4ff87124e4e910d851adf97faaa038`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -36,6 +36,7 @@ bash tools/test-app-ui.sh
 
 - `testSourceDifferenceIsPublisherUpdateWaitingEvenDuringRecheck`
 - `testCancellationIsNeutralAndKeepsTheSavedResult`
+- `testWorkbookStatusDistinguishesUnknownPreviousTargetsFromConfirmedZero`
 - `testUnknownAndUnselectedDoNotBecomeFailuresOrAllNormal`
 - `testUsingOnlyConfirmedDataReachesGreenAndNamesAffectedData`
 - `testSavedFileNeedsAnActualCheckAndKeepsItAcrossCancellation`
@@ -45,6 +46,20 @@ bash tools/test-app-ui.sh
 - `testSummaryCountsAttentionWithoutCountingNeutralCancellation`
 - `testOnlyCancellationErrorsAreNeutral`
 - `testExplicitResumeIsInSessionAndDoesNotReplayDiscardedRequests`
+
+## [tests/ui/ApplicationChecks+ServiceWarnings.swift](../../tests/ui/ApplicationChecks+ServiceWarnings.swift)
+
+- `testTimetableTimesRevisionFailureKeepsSavedTimes`
+- `testSchoolEventsFirstFetchFailureAndRecovery`
+- `testSchoolEventsCachedFetchFailurePreservesResult`
+- `testSchoolEventsCancellationKeepsRetryAvailable`
+- `testSchoolEventsSaveFailureAllowsRetry`
+- `testSchoolEventsSourceUnverifiedPreservesResult`
+- `testStatusShowsDeviceNetworkAndStorageFailures`
+- `testStatusShowsExpiredFunctionWithFreshSibling`
+- `testStatusShowsActiveAndResolvedIncidents`
+- `testStatusMonitoringFailureRetainsPreviousResult`
+- `testStatusShowsPublisherUpdateWaiting`
 
 ## [tests/ui/ApplicationChecks+Settings.swift](../../tests/ui/ApplicationChecks+Settings.swift)
 
@@ -60,6 +75,23 @@ bash tools/test-app-ui.sh
 - `testLinkPreferencesSurviveRelaunch`
 - `testLegalDocumentsAndIndividualLicenses`
 - `testSetupCanBeSkippedAndOffersAllFiles`
+- `testDistributedFailuresKeepSavedDataAndClearAfterRetry`
+- `testAuthenticationFailureIsVisibleInSettingsAndSetup`
+- `testUnopenableSavedPDFShowsRecoveryGuidance`
+- `testLinksCacheAndPreferencesWarningsRemainDistinct`
+- `testUnhandledLinkAndBundleErrorsShowTheirOwnMessages`
+- `testFileDetailWarningsDistinguishParseAndAcquisitionFailures`
+- `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
+- `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
+- `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`
+- `testFileOperationShowsCancellationAndSaveFailure`
+- `testSetupAndMaterialsCancelTheNativeFilePicker`
+- `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`
+- `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable`
+- `testFirstTimetableAcquisitionFailureExplainsReselection`
+- `testIPadRunsTheProductWarningInPhoneCompatibilityMode`
+- `testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument`
+- `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 
@@ -76,6 +108,7 @@ bash tools/test-app-ui.sh
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`

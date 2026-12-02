@@ -18,11 +18,14 @@ struct ScheduleChange: Codable, Equatable {
     struct AllTargets: Codable, Equatable {
         let classes: [String]
         let catalogVersion: Int
+        var pending: ChangeUnresolvedTargets.Scope? = nil
     }
 
     var sourceRow: Int? = nil
     var allTargets: AllTargets? = nil
     var explicitTargets: [String]? = nil
+    var retainedFrom: ChangeEditionProvenance? = nil
+    var retainedPeriods: [Int]? = nil
     var sourceClasses: [String] { allTargets?.classes ?? explicitTargets ?? [displayClassName] }
     var hasMultipleTargets: Bool { allTargets != nil || explicitTargets != nil }
     // Persist only repeat occurrences; single rows retain the original notification fingerprint.
@@ -35,15 +38,20 @@ struct ScheduleChange: Codable, Equatable {
     }
 
     static func sourceRowGroups(_ records: [Self]) -> [[Self]] {
-        var indices = [Int: Int]()
+        struct SourceRow: Hashable {
+            let position: Int
+            let previous: ChangeEditionProvenance?
+        }
+        var indices = [SourceRow: Int]()
         var groups = [[Self]]()
         for record in records {
             if let row = record.sourceRow, record.hasMultipleTargets {
-                if let index = indices[row] {
+                let key = SourceRow(position: row, previous: record.retainedFrom)
+                if let index = indices[key] {
                     groups[index].append(record)
                     continue
                 }
-                indices[row] = groups.count
+                indices[key] = groups.count
             }
             groups.append([record])
         }
@@ -103,6 +111,9 @@ struct ScheduleChange: Codable, Equatable {
     }
 
     var displayPeriod: String {
+        if let retainedPeriods, !retainedPeriods.isEmpty {
+            return retainedPeriods.map(String.init).joined(separator: "・") + "限"
+        }
         let value = period.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return "記載なし" }
         return value.range(of: "^[0-9]+$", options: .regularExpression) == nil ? period : "\(value)限"
@@ -110,7 +121,10 @@ struct ScheduleChange: Codable, Equatable {
 
     /// The affected periods of a single saved change. The display groups
     /// adjacent periods after applying the change to each individual slot.
-    var detailPeriods: [Int]? { Self.periods(in: period) }
+    var detailPeriods: [Int]? {
+        if let retainedPeriods { return retainedPeriods.isEmpty ? nil : retainedPeriods }
+        return Self.periods(in: period)
+    }
 
     static func periods(in period: String) -> [Int]? {
         let value = period.precomposedStringWithCompatibilityMapping
@@ -150,11 +164,158 @@ struct ChangeWeekdayConsent: Codable, Equatable {
     }
 }
 
+struct ChangeUnresolvedTargets: Codable, Equatable, Identifiable {
+    struct Scope: Codable, Equatable {
+        enum Reason: String, Codable { case undefinedSchoolYear, undefinedGrade }
+        let schoolYear: Int
+        let grades: [String]
+        let reason: Reason
+
+        var label: String {
+            let gradeList = grades.joined(separator: "、")
+            switch reason {
+            case .undefinedSchoolYear: return "\(schoolYear)年度の対象定義なし（学 年 \(gradeList)）"
+            case .undefinedGrade: return "\(schoolYear)年度の学 年 \(gradeList) の対象定義なし"
+            }
+        }
+
+        func includes(_ className: String) -> Bool {
+            guard let grade = className.split(separator: "_").first.map(String.init) else { return false }
+            return grades.contains(grade)
+        }
+    }
+
+    let sourceRow: Int
+    let date: String
+    let period: String
+    let scope: Scope
+    let confirmed: [String]
+    let catalogVersion: Int?
+    let original: String
+    let readableOriginal: String
+    var id: Int { sourceRow }
+    var summary: String { "\(sourceRow)行目の「全」・" + scope.label }
+
+}
+
+extension ChangeUnresolvedTargets {
+    static func selectableClasses(in pending: [Self]) -> [String] {
+        SchoolClassCatalog.selectable.filter { name in pending.contains { $0.scope.includes(name) } }
+    }
+}
+
+struct ChangeResolution {
+    var records: [ScheduleChange] = []
+    var unresolved: [ChangeUnresolvedTargets] = []
+    var isEmpty: Bool { records.isEmpty && unresolved.isEmpty }
+}
+
+struct PendingChangeCoverage {
+    private struct DayGrade: Hashable {
+        let date: String
+        let grade: String
+    }
+    private struct Periods {
+        var hasUnknown = false
+        var confirmed = Set<Int>()
+    }
+    private let periods: [DayGrade: Periods]
+
+    init(_ targets: [ChangeUnresolvedTargets]) {
+        var periods = [DayGrade: Periods]()
+        for target in targets {
+            let affected = ScheduleChange.periods(in: target.period)
+            for grade in target.scope.grades {
+                let key = DayGrade(date: target.date, grade: grade)
+                if let affected { periods[key, default: Periods()].confirmed.formUnion(affected) }
+                else { periods[key, default: Periods()].hasUnknown = true }
+            }
+        }
+        self.periods = periods
+    }
+
+    func includes(date: String, className: String, period: String) -> Bool {
+        guard let affected = periodsFor(date: date, className: className) else { return false }
+        guard !affected.hasUnknown, let slots = ScheduleChange.periods(in: period) else { return true }
+        return !affected.confirmed.isDisjoint(with: slots)
+    }
+
+    func includes(_ row: ScheduleChange) -> Bool {
+        includes(date: row.change_date, className: row.displayClassName, period: row.period)
+    }
+
+    func affectedTimetablePeriods(_ row: ScheduleChange) -> [Int]? {
+        guard let slots = row.detailPeriods else { return nil }
+        guard let affected = periodsFor(date: row.change_date, className: row.displayClassName) else { return [] }
+        return affected.hasUnknown ? slots : slots.filter(affected.confirmed.contains)
+    }
+
+    func partition(date: String, className: String, period: String) -> (pending: String, confirmed: String)? {
+        guard let affected = periodsFor(date: date, className: className), !affected.hasUnknown,
+              let slots = ScheduleChange.periods(in: period) else { return nil }
+        let pending = slots.filter(affected.confirmed.contains)
+        let confirmed = slots.filter { !affected.confirmed.contains($0) }
+        guard !pending.isEmpty, !confirmed.isEmpty else { return nil }
+        return (pending.map(String.init).joined(separator: ","), confirmed.map(String.init).joined(separator: ","))
+    }
+
+    private func periodsFor(date: String, className: String) -> Periods? {
+        guard let grade = className.split(separator: "_").first.map(String.init) else { return nil }
+        return periods[DayGrade(date: date, grade: grade)]
+    }
+}
+
+struct RetainedChangeEdition: Codable, Equatable {
+    let sourceDigest: String
+    let sourceName: String
+    let parserVersion: Int
+    let defaultYear: Int?
+    let parsedAt: Date
+    let sourceModifiedAt: Date?
+    var personalSourceIdentity: String? = nil
+    var sourceSelectionIdentity: String? = nil
+    var records: [ScheduleChange]
+
+    var provenance: ChangeEditionProvenance {
+        .init(sourceDigest: sourceDigest, sourceName: sourceName, parserVersion: parserVersion,
+              defaultYear: defaultYear, parsedAt: parsedAt, sourceModifiedAt: sourceModifiedAt)
+    }
+}
+
+struct ChangeEditionProvenance: Codable, Hashable {
+    let sourceDigest: String
+    let sourceName: String
+    let parserVersion: Int
+    let defaultYear: Int?
+    let parsedAt: Date
+    let sourceModifiedAt: Date?
+}
+
+struct ChangeManualNoticeEvidence: Codable, Equatable {
+    struct Subjects: Codable, Equatable {
+        let before: String
+        let after: String
+
+        init(_ record: ScheduleChange) {
+            before = ScheduleUpdateNotice.digest(record.before_subject)
+            after = ScheduleUpdateNotice.digest(record.after_subject)
+        }
+    }
+
+    var personalResults: [String]
+    var protectedPreviousResults: [String]
+    // Independently verified source values for applied corrections and exclusions.
+    var verifiedOriginals: [String: String]
+    var verifiedExclusions: [String]
+    var verifiedOriginalSubjects: [String: Subjects]? = nil
+}
+
 struct ChangeAnalysis: Codable {
     static let parserVersion = SchoolClassCatalog.xlsxParserVersion
     var sourceModifiedAt: Date? = nil
     var personalEdit: Bool? = nil
     var personalSourceIdentity: String? = nil
+    var sourceSelectionIdentity: String? = nil
     var version = parserVersion
     var sourceDigest: String
     var sourceName: String
@@ -163,11 +324,53 @@ struct ChangeAnalysis: Codable {
     var records: [ScheduleChange]
     var weekdayConsent: ChangeWeekdayConsent? = nil
     var rowSkipConsent: ChangeRowSkipConsent? = nil
+    var unresolvedTargets: [ChangeUnresolvedTargets]? = nil
+    var retainedEditions: [RetainedChangeEdition]? = nil
+    var undonePersonalNoticeFingerprints: [String]? = nil
+    var manualNoticeEvidence: ChangeManualNoticeEvidence? = nil
     // Only a verified editor save can certify explicitly excluded source rows.
     var excludedSourceRowCount: Int? = nil
 
+    var pendingTargets: [ChangeUnresolvedTargets] { unresolvedTargets ?? [] }
+    var pendingSelectableClasses: [String] { ChangeUnresolvedTargets.selectableClasses(in: pendingTargets) }
+    var isPartial: Bool { !pendingTargets.isEmpty }
+    var retainedRecords: [RetainedChangeEdition] { retainedEditions ?? [] }
+    var hasOnlyUnresolvedTargets: Bool {
+        isPartial && records.isEmpty && retainedRecords.allSatisfy { $0.records.isEmpty }
+    }
+
+    var scheduleRecords: [ScheduleChange] {
+        guard !retainedRecords.isEmpty else { return records }
+        let coverage = PendingChangeCoverage(pendingTargets)
+        let retained = retainedRecords.reversed().flatMap { edition in
+            edition.records.map { record in
+                var previous = record
+                previous.retainedFrom = edition.provenance
+                if let remaining = coverage.affectedTimetablePeriods(record), remaining != record.detailPeriods {
+                    previous.retainedPeriods = remaining
+                }
+                return previous
+            }
+        }
+        return retained + records
+    }
+
+    func pendingTargets(for classes: [String], dates: ClosedRange<SchoolDate>? = nil) -> [ChangeUnresolvedTargets] {
+        pendingTargets.filter { target in
+            let affectsClass = classes.isEmpty || classes.contains(where: target.scope.includes)
+            guard affectsClass else { return false }
+            guard let dates else { return true }
+            return SchoolDate(iso8601: target.date).map(dates.contains) == true
+        }
+    }
+
     var hasValidRecordCount: Bool {
-        if !records.isEmpty { return excludedSourceRowCount == nil && records.count <= ChangeNormalizer.maximumRecords }
+        if !records.isEmpty || isPartial {
+            return excludedSourceRowCount == nil && records.count <= ChangeNormalizer.maximumRecords &&
+                pendingTargets.count <= ChangeNormalizer.maximumRows &&
+                retainedRecords.reduce(0) { $0 + $1.records.count } <= ChangeNormalizer.maximumRecords &&
+                (isPartial || retainedRecords.isEmpty)
+        }
         guard let excludedSourceRowCount, (1...ChangeNormalizer.maximumRows).contains(excludedSourceRowCount),
               let defaultYear, (1900...9998).contains(defaultYear),
               personalSourceIdentity?.isEmpty == false, weekdayConsent == nil, rowSkipConsent == nil else { return false }
@@ -180,6 +383,76 @@ struct ChangeAnalysis: Codable {
         sourceDigest == record.digest && version == Self.parserVersion &&
         self.defaultYear == defaultYear && weekdayConsent == record.source.weekdayConsent &&
         rowSkipConsent == record.source.rowSkipConsent
+    }
+}
+
+extension ChangeAnalysis {
+    init(sourceDigest: String, sourceName: String, defaultYear: Int?, parsedAt: Date, resolution: ChangeResolution) {
+        self.init(sourceDigest: sourceDigest, sourceName: sourceName, defaultYear: defaultYear,
+            parsedAt: parsedAt, records: resolution.records)
+        unresolvedTargets = resolution.unresolved.isEmpty ? nil : resolution.unresolved
+    }
+
+    mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
+                                 undoneOriginals: Set<String> = [], excludedRows: Set<Int> = [],
+                                 excludedOriginals: Set<String> = [],
+                                 check: () throws -> Void) throws {
+        guard isPartial, let previous else { return }
+        let coverage = PendingChangeCoverage(pendingTargets)
+        var undone = Set(previous.sourceDigest == sourceDigest ? previous.undonePersonalNoticeFingerprints ?? [] : [])
+        var editions = previous.retainedRecords
+        editions.append(RetainedChangeEdition(sourceDigest: previous.sourceDigest, sourceName: previous.sourceName,
+            parserVersion: previous.version, defaultYear: previous.defaultYear, parsedAt: previous.parsedAt,
+            sourceModifiedAt: previous.sourceModifiedAt, personalSourceIdentity: previous.personalSourceIdentity,
+            sourceSelectionIdentity: previous.sourceSelectionIdentity, records: previous.records))
+        typealias Identity = ScheduleNotificationSnapshot.Change
+        // The identity keeps duplicate occurrences separate and can follow a row
+        // across file versions. Older evidence can only fill a still-pending period.
+        var seenPeriods = [Identity: Set<Int>]()
+        var seenUndated = Set<Identity>()
+        let currentIdentities = Set(records.map(Identity.from))
+        let retained = try editions.reversed().compactMap { edition -> RetainedChangeEdition? in
+            var copy = edition
+            var originalRows = [String: Set<Int>]()
+            for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals.contains(record.raw_text) {
+                try check()
+                if let row = record.sourceRow { originalRows[record.raw_text, default: []].insert(row) }
+            }
+            copy.records = try edition.records.compactMap { record in
+                try check()
+                guard coverage.includes(record) else { return nil }
+                let identity = Identity.from(record)
+                let matchesRow = edition.sourceDigest == sourceDigest && record.sourceRow.map {
+                    excludedRows.contains($0) || (record.personallyEdited == true && undoneTargetRows.contains($0))
+                } == true
+                let uniqueOriginal = originalRows[record.raw_text]?.count == 1
+                let samePersonalOriginal = uniqueOriginal && record.personallyEdited == true && personalSourceIdentity != nil &&
+                    edition.personalSourceIdentity == personalSourceIdentity && undoneOriginals.contains(record.raw_text)
+                let sameExcludedOriginal = uniqueOriginal && sourceSelectionIdentity != nil &&
+                    (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
+                    excludedOriginals.contains(record.raw_text)
+                if matchesRow || samePersonalOriginal || sameExcludedOriginal {
+                    undone.insert(identity.fingerprint)
+                    return nil
+                }
+                guard !undone.contains(identity.fingerprint), !currentIdentities.contains(identity) else { return nil }
+                guard let affected = coverage.affectedTimetablePeriods(record) else {
+                    return record.retainedPeriods == nil && seenUndated.insert(identity).inserted ? record : nil
+                }
+                let unseen = affected.filter { !seenPeriods[identity, default: []].contains($0) }
+                guard !unseen.isEmpty else { return nil }
+                seenPeriods[identity, default: []].formUnion(unseen)
+                var retained = record
+                retained.retainedPeriods = unseen == ScheduleChange.periods(in: record.period) ? nil : unseen
+                return retained
+            }
+            return copy.records.isEmpty ? nil : copy
+        }
+        guard retained.reduce(0, { $0 + $1.records.count }) <= ChangeNormalizer.maximumRecords else {
+            throw ChangeParseError(code: .limit)
+        }
+        retainedEditions = retained.isEmpty ? nil : retained
+        undonePersonalNoticeFingerprints = undone.isEmpty ? nil : undone.sorted()
     }
 }
 
@@ -296,6 +569,7 @@ struct ChangePreview {
     var defaultYear: Int?
     var records: [ScheduleChange]
     var warnings: [ChangeParseError]
+    var unresolvedTargets: [ChangeUnresolvedTargets] = []
     var sourceIdentity: String? = nil
     var sourceDigest: String? = nil
     var parserVersion: Int = ChangeAnalysis.parserVersion
@@ -320,6 +594,7 @@ struct ChangeParseError: Error, Codable, LocalizedError, Equatable {
     var calculatedWeekday: String? = nil
     var column: Int? = nil
     var competingColumn: Int? = nil
+    var unresolvedScope: ChangeUnresolvedTargets.Scope? = nil
     var canCorrectWeekday: Bool { code == .weekdayMismatch && printedWeekday.map(ChangeNormalizer.knownWeekday) == true && calculatedWeekday != nil }
     var permitsPreview: Bool { code == .formulaCache || code == .weekdayMismatch || code == .weekdayOnly }
     var errorDescription: String? {
@@ -342,7 +617,9 @@ struct ChangeParseError: Error, Codable, LocalizedError, Equatable {
         case .defaultYear: detail = "西暦1900〜9998の学校年度を入力してください。"
         case .year: detail = "学年の指定を読み取れません。"
         case .classes: detail = "クラスの指定を読み取れません。"
-        case .unknownAll: detail = "「全」の対象クラスを確認し、この行に入力してください。"
+        case .unknownAll:
+            if let unresolvedScope { detail = "「全」の一部または全部を確認してください。\(unresolvedScope.label)。" }
+            else { detail = "「全」の対象クラスを確認し、この行に入力してください。" }
         case .conflictingColumns: detail = "同じ項目の列に異なる値があります。元の記載を確認し、使う値を入力してください。"
         case .empty: detail = "時間割変更の行がありません。空の結果では前回の解析結果を置き換えません。"
         case .cancelled: detail = "解析を中止しました。"

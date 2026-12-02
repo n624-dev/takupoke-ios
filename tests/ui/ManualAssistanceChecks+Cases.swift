@@ -1,7 +1,33 @@
 import XCTest
 import UIKit
 
+enum ManualEvidenceAnchor {
+    case text(label: String, id: String = "")
+    case button(label: String, id: String)
+}
+
 extension ManualAssistanceChecks {
+    func captureWarningEvidence(_ id: String, anchor: ManualEvidenceAnchor) {
+        var observedFrame: CGRect?
+        switch anchor {
+        case let .text(label, targetID):
+            let text = recoveryList.staticTexts[targetID.isEmpty ? label : targetID]
+            _ = visible(text, towardTop: true, knownID: targetID,
+                        textTarget: (label, { observedFrame = $0 }))
+        case let .button(label, targetID):
+            let button = recoveryList.buttons[targetID]
+            _ = visible(button, towardTop: true, knownID: targetID, buttonLabel: label) {
+                observedFrame = $0.frame
+            }
+        }
+        guard let observedFrame, app.state == .runningForeground,
+              ManualScrollNavigation.usable(observedFrame), app.frame.contains(observedFrame) else {
+            XCTFail("The manual recovery screenshot state is not visible: " + id)
+            return
+        }
+        saveWarningEvidence(id, screenshot: app.screenshot())
+    }
+
     func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground() {
         launch()
         guard let key=fieldIDs(expectedCount:1)?.first else { return }
@@ -32,17 +58,20 @@ extension ManualAssistanceChecks {
             return true
         }) else { return }
         measuredStep("save-and-relaunch") {
-            persistAndRequireProof([key:value+"再確認"])
+            persistAndRequireProof([key:value+"再確認"], adoptionEvidence: "recovery-manual-adopted")
         }
     }
     func testChangedOriginalCannotSubmitOrReplaceLastGood() {
         launch()
         guard let key=fieldIDs(expectedCount:1)?.first else { return }
+        let message = "原本または入力内容を確認できませんでした。前回の正常結果を保持しています。"
+        let unchanged = recoveryList.staticTexts[message]
         edit(input(key),"架空変更前確認",id:key);acknowledge(key)
         chooseFixtureMenuAction("架空原本のハッシュを変更")
         XCTAssertTrue(observation.staticTexts["manual-mutation-complete"].waitForExistence(timeout:10),app.debugDescription)
         tapSubmit()
-        XCTAssertTrue(recoveryList.staticTexts["原本または入力内容を確認できませんでした。前回の正常結果を保持しています。"].waitForExistence(timeout:20),app.debugDescription)
+        XCTAssertTrue(unchanged.waitForExistence(timeout:20),app.debugDescription)
+        captureWarningEvidence("recovery-manual-source-changed-before-submit", anchor: .text(label: message))
         requireLastGood(in:observation)
         XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
         guard terminateCurrentFixture() else { return };launch()
@@ -52,7 +81,8 @@ extension ManualAssistanceChecks {
         chooseFixtureMenuAction("架空原本のハッシュを変更")
         XCTAssertTrue(observation.staticTexts["manual-mutation-complete"].waitForExistence(timeout:10),app.debugDescription)
         openReviewPreview()
-        XCTAssertTrue(recoveryList.staticTexts["原本または入力内容を確認できませんでした。前回の正常結果を保持しています。"].waitForExistence(timeout:20),app.debugDescription)
+        XCTAssertTrue(unchanged.waitForExistence(timeout:20),app.debugDescription)
+        captureWarningEvidence("recovery-manual-source-changed-before-preview", anchor: .text(label: message))
         requireLastGood(in:observation)
         XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
     }
@@ -75,7 +105,10 @@ extension ManualAssistanceChecks {
         close.tap();XCTAssertTrue(navigation.waitForNonExistence(timeout:nativeStateTimeout),app.debugDescription)
         requireLastGood(in:rootObservation)
         guard terminateCurrentFixture() else { return };launch(["--manual-four"])
-        XCTAssertTrue(recoveryList.staticTexts["架空資料の補助入力を拒否しました。前回の正常結果を保持しています。"].waitForExistence(timeout:20),app.debugDescription)
+        let message = "確認が必要な項目が上限の3件を超えています。元のPDFを確認してください。前回の正常結果を保持しています。"
+        let warning = recoveryList.staticTexts[message]
+        XCTAssertTrue(warning.waitForExistence(timeout:20),app.debugDescription)
+        captureWarningEvidence("recovery-manual-too-many-fields", anchor: .text(label: message))
         XCTAssertFalse(submit.exists);XCTAssertFalse(observation.staticTexts["manual-field-ids"].exists)
         requireLastGood(in:observation)
     }
@@ -92,6 +125,94 @@ extension ManualAssistanceChecks {
             acknowledge(selectedKey);assertSubmitEnabled(true);tapSubmit()
             requireReview([selectedSubject],comparable:false)
             selectHighConfidenceFieldsAndRequireThreeFieldLimit(selectedKey,subject:selectedSubject)
+        }
+    }
+
+    func testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption() {
+        launch(["--manual-two", "--fixture-link-press-trace"])
+        guard let required = fieldIDs(expectedCount: 2),
+              let subjectKey = required.first(where: { $0.hasSuffix(":subject") }) else {
+            XCTFail("Expected the fictional low-confidence subject and teacher"); return
+        }
+        let components = subjectKey.split(separator:":", omittingEmptySubsequences:false)
+        guard components.count >= 3 else { XCTFail("Unexpected subject identifier"); return }
+        let cell = components.dropLast(2).joined(separator:":")
+        let lesson = String(components[components.count-2])
+        let teacherKey = cell + ":" + lesson + ":teacher"
+        let roomKey = cell + ":" + lesson + ":room"
+        XCTAssertEqual(Set(required), Set([subjectKey, teacherKey]))
+        let subject = "架空選択科目", teacher = "架空選択教員", room = "架空選択室R7"
+        let retained = [(subjectKey, subject), (teacherKey, teacher)]
+
+        for (key, value) in retained {
+            edit(input(key), value, id:key)
+            acknowledge(key)
+        }
+        tapSubmit(); requireReview([subject, teacher], comparable:false)
+        openReviewPreview(); requirePreview()
+        selectCorrectionFromPreview(cell:cell, lesson:lesson, role:"room")
+        guard let selected = fieldIDs(expectedCount: 3) else { return }
+        XCTAssertEqual(Set(selected), Set([subjectKey, teacherKey, roomKey]))
+        guard let originalRoom = visible(input(roomKey), knownID:"manual-value-"+roomKey).value as? String,
+              !originalRoom.isEmpty, originalRoom != room else {
+            XCTFail("The fixture room must have a distinct original OCR value"); return
+        }
+        edit(input(roomKey), room, id:roomKey)
+        acknowledge(roomKey)
+        acknowledge(subjectKey)
+        acknowledge(teacherKey)
+        tapSubmit(); requireReview([room, subject, teacher], comparable:false)
+        openReviewPreview(); requirePreview()
+        guard let rejected = requireFourthCorrectionRefused(cell:cell, lesson:lesson) else { return }
+
+        measuredStep("withdraw-and-replace-optional-correction") {
+            selectCorrectionFromPreview(cell:cell, lesson:lesson, role:"room")
+            guard let reopened = fieldIDs(expectedCount: 3) else { return }
+            XCTAssertEqual(Set(reopened), Set(selected))
+            XCTAssertEqual(visible(input(roomKey), knownID:"manual-value-"+roomKey).value as? String, room)
+            acknowledge(subjectKey)
+            XCTAssertTrue(recoveryList.buttons.matching(identifier:"manual-remove-"+subjectKey)
+                .allElementsBoundByAccessibilityElement.isEmpty)
+            acknowledge(teacherKey)
+            XCTAssertTrue(recoveryList.buttons.matching(identifier:"manual-remove-"+teacherKey)
+                .allElementsBoundByAccessibilityElement.isEmpty)
+            assertSubmitEnabled(false)
+
+            let removeID = "manual-remove-" + roomKey
+            contactRecoveryButton("訂正対象から外す", id:removeID, towardTop:true)
+            guard let remaining = fieldIDs(expectedCount: 2) else { return }
+            XCTAssertEqual(Set(remaining), Set(required))
+            for (key, value) in retained {
+                XCTAssertEqual(visible(input(key), knownID:"manual-value-"+key).value as? String, value)
+                XCTAssertEqual(visibleAcknowledgement(key)?.isSelected, true)
+            }
+            XCTAssertFalse(recoveryList.buttons[removeID].exists)
+            captureWarningEvidence("recovery-manual-withdrawn-slot",
+                                   anchor: .button(label: "原本と一致することを確認", id: "manual-ack-" + teacherKey))
+            assertSubmitEnabled(true)
+            tapSubmit(); requireReview([subject, teacher], comparable:false)
+            openReviewPreview(); requirePreview()
+            XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した2項目を含みます。"].exists)
+            let detailsID = "recovery-preview-details-" + cell + "-" + lesson
+            let restoredDetails = "教員: \(teacher) / 教室: \(originalRoom)"
+            let restoredRoom = visible(recoveryList.staticTexts[detailsID], knownID:detailsID)
+            XCTAssertEqual(restoredRoom.label, restoredDetails)
+            captureWarningEvidence("recovery-manual-withdrawn-original-preview",
+                                   anchor: .text(label: restoredDetails, id: detailsID))
+
+            selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")
+            let replacementKey = rejected.cell + ":" + rejected.lesson + ":room"
+            let replacement = "架空差替室R8"
+            guard let replacements = fieldIDs(expectedCount: 3) else { return }
+            XCTAssertEqual(Set(replacements), Set([subjectKey, teacherKey, replacementKey]))
+            edit(input(replacementKey), replacement, id:replacementKey)
+            acknowledge(replacementKey)
+            acknowledge(subjectKey, towardTop:true)
+            acknowledge(teacherKey)
+            tapSubmit(); requireReview([subject, teacher, replacement], comparable:false)
+            openReviewPreview(); requirePreview()
+            persistAndRequireProof([subjectKey:subject, teacherKey:teacher, replacementKey:replacement],
+                                   adoptionEvidence: "recovery-manual-replacement-adopted")
         }
     }
 }

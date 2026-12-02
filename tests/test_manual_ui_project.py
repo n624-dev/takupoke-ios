@@ -12,13 +12,15 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from app_test_project import instrument_recovery_fixture
+from recovery_warning_fixture import instrument as instrument_warning_fixture
 from ui_test_manifest import manual_check_source
+from test_manual_input_lifecycle import block
 
 spec=importlib.util.spec_from_file_location("manual_ui_project",ROOT/"tools/manual_ui_project.py")
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 def generated_manual_coordinator(source):
-    return module.coordinator(instrument_recovery_fixture(source))
+    return module.coordinator(instrument_warning_fixture("PDFRecoveryCoordinator.swift", instrument_recovery_fixture(source)))
 
 class ManualUIProjectTests(unittest.TestCase):
     def test_missing_or_duplicate_anchor_fails_closed(self):
@@ -110,7 +112,8 @@ class ManualUIProjectTests(unittest.TestCase):
         names=['testChangedOriginalCannotSubmitOrReplaceLastGood',
                'testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground',
                'testThreeFieldsRequireEachAcknowledgementAndFourRefuses',
-               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch']
+               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch',
+               'testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption']
         for selected in ['']+names:
             env=os.environ.copy();env['TKPK_MANUAL_CASE']=selected
             result=subprocess.run(['bash','-c',prefix+'\nprintf "%s\\n" "$only_testing"'],
@@ -131,7 +134,8 @@ class ManualUIProjectTests(unittest.TestCase):
         names=['testChangedOriginalCannotSubmitOrReplaceLastGood',
                'testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground',
                'testThreeFieldsRequireEachAcknowledgementAndFourRefuses',
-               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch']
+               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch',
+               'testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption']
         def line(name,status='passed'):
             identity={'case':'-[PickerTapChecks.ManualAssistanceChecks '+name+']',
                       'udid':'00000000-0000-0000-0000-000000000001','runtime':'27.0.0',
@@ -198,13 +202,60 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertLess(terminate.index('app.wait('),terminate.index('app.terminate()'))
         self.assertEqual(checks.count('app.terminate()'),1)
         self.assertIn('"--fixture-year-input-trace"',checks)
-        self.assertEqual(checks.count('tap("訂正と変更を確認して資料全体へ"'),1)
-        self.assertIn('tap("訂正と変更を確認して資料全体へ",knownID:"manual-review-submit")',checks)
-        self.assertEqual(checks.count('openReviewPreview()')-1,6)
+        self.assertEqual(checks.count('contactRecoveryButton("訂正と変更を確認して資料全体へ",id:"manual-review-submit")'),1)
+        cases = (ROOT / "tests/ui/ManualAssistanceChecks+Cases.swift").read_text()
+        focused = cases.split("    func testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption()", 1)[1]
+        withdrawal = focused.split('measuredStep("withdraw-and-replace-optional-correction") {', 1)[1]
+        self.assertEqual(focused.count("openReviewPreview()"), 4)
+        self.assertEqual(withdrawal.count("openReviewPreview()"), 2)
+        self.assertEqual(checks.count("openReviewPreview()") - focused.count("openReviewPreview()") - 1, 6)
+        self.assertIn('contactRecoveryButton("訂正対象から外す", id:removeID, towardTop:true)',withdrawal)
+        self.assertLess(focused.index("requireFourthCorrectionRefused("), focused.index('contactRecoveryButton("訂正対象から外す"'))
+        self.assertIn('selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")',withdrawal)
+        self.assertRegex(withdrawal, r'persistAndRequireProof\(\[subjectKey:subject, teacherKey:teacher, replacementKey:replacement\],\s+'
+                         r'adoptionEvidence: "recovery-manual-replacement-adopted"\)')
+        single = block(cases, 'func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground()')
+        self.assertRegex(single, r'persistAndRequireProof\(\[key\s*:\s*value\s*\+\s*"再確認"\],\s*'
+                         r'adoptionEvidence: "recovery-manual-adopted"\)')
+        proof = block(checks, 'func persistAndRequireProof(')
+        capture = proof.index('captureWarningEvidence(adoptionEvidence, anchor: .text(label: message, id: "manual-status"))')
+        self.assertLess(proof.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)'), capture)
+        self.assertLess(capture, proof.index('guard terminateCurrentFixture()'))
+        self.assertIn('coordinator.removeOptionalCorrection(field, values: manualValues,',changed)
+        self.assertIn('.accessibilityIdentifier("manual-remove-" + field.id)',changed)
         self.assertIn('visible(button,knownID:knownID,buttonLabel:title,ownerID:ownerID,barTitle:barTitle).tap()',checks)
         self.assertIn('requireLastGood(in:rootObservation)',checks)
         self.assertIn('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)',checks)
         self.assertNotIn('app.staticTexts["manual-persisted-proof"]',checks)
+
+    def test_manual_screenshots_use_typed_visible_anchors(self):
+        checks = manual_check_source()
+        capture = block(checks, 'func captureWarningEvidence(_ id: String, anchor: ManualEvidenceAnchor)')
+        self.assertIn('knownID: targetID,\n                        textTarget: (label, { observedFrame = $0 })', capture)
+        self.assertIn('knownID: targetID, buttonLabel: label', capture)
+        gate = capture[capture.index('guard let observedFrame'):capture.index('saveWarningEvidence(')]
+        self.assertIn('app.state == .runningForeground', gate)
+        self.assertIn('app.frame.contains(observedFrame)', gate)
+        self.assertNotIn('target.exists', capture)
+
+        calls = re.findall(r'captureWarningEvidence\(([^,]+),\s*anchor:\s*(\.\w+)', checks)
+        self.assertCountEqual(calls, [
+            ('"recovery-manual-source-changed-before-submit"', '.text'),
+            ('"recovery-manual-source-changed-before-preview"', '.text'),
+            ('"recovery-manual-too-many-fields"', '.text'),
+            ('"recovery-manual-explicit-limit"', '.text'),
+            ('"recovery-manual-withdrawn-slot"', '.button'),
+            ('"recovery-manual-withdrawn-original-preview"', '.text'),
+            ('adoptionEvidence', '.text'),
+        ])
+        navigation = block(checks, 'func visible(')
+        self.assertIn('list.staticTexts.matching(NSPredicate(format: "label == %@", textLabel))', navigation)
+        self.assertIn('list.staticTexts.matching(identifier: targetID)', navigation)
+        self.assertLess(navigation.index('guard matches.count<=1'), navigation.index('textTarget.observeFrame(targetFrame)'))
+        visible = navigation[navigation.index('viewport.contains(targetFrame)'):navigation.index('textTarget.observeFrame(targetFrame)')]
+        for requirement in ('snapshot.elementType == .staticText', 'snapshot.label == textTarget.label',
+                            'snapshot.identifier == targetID', 'snapshot.isEnabled', 'target.isHittable'):
+            self.assertIn(requirement, visible)
 
     def test_review_readiness_measures_actual_coordinator_state(self):
         changed=module.view((ROOT/"Takupoke/PDFRecoveryView.swift").read_text(encoding="utf-8"))
@@ -293,6 +344,17 @@ final class Generated {{
         self.assertIn("start: center, end: center, duration: 0.1, pauseAfterLift: 0", submit)
         self.assertNotIn(".tap()", submit)
         self.assertEqual(submit.count("app.snapshot()"), 1)
+        recovery = source.split("    func contactRecoveryButton(", 1)[1].split("    func chooseFixtureMenuAction", 1)[0]
+        self.assertIn("appFrame.contains(observed.frame)", recovery)
+        self.assertIn("app.state == .runningForeground", recovery)
+        self.assertIn("CGPoint(x: observed.frame.midX, y: observed.frame.midY)", recovery)
+        self.assertEqual(recovery.count("NativeTestContacts.send("), 1)
+        self.assertNotIn(".tap()", recovery)
+        navigation = source.split("                if reviewAction {", 1)[1].split("                if let ordinaryButton {", 1)[0]
+        for criterion in ("snapshot.identifier == targetID", "snapshot.label == buttonLabel",
+                          "snapshot.elementType == .button || snapshot.elementType == .popUpButton",
+                          "snapshot.isEnabled", "target.isHittable", "observeButton(.init(frame:targetFrame"):
+            self.assertIn(criterion, navigation)
 
     def test_manual_snapshots_require_unique_visible_enabled_native_buttons(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
@@ -531,11 +593,19 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('"--manual-integral-rails"',checks)
         self.assertNotIn('fromRGBA',checks)
         self.assertIn('emitDiagnostic()',checks)
-        # Four original guards, a fresh selected-field source, and both actual
-        # high-score selections must all wait for real editor inventory.
+        # Preserve the previous inventory checks and observe each transition in
+        # the native withdrawal and replacement flow before using the editor.
         self.assertEqual(checks.count('fieldIDs(expectedCount:1)'),4)
-        self.assertEqual(checks.count('fieldIDs(expectedCount:2)'),1)
-        self.assertEqual(checks.count('fieldIDs(expectedCount:3)'),2)
+        cases = (ROOT / "tests/ui/ManualAssistanceChecks+Cases.swift").read_text()
+        focused = cases.split("    func testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption()", 1)[1]
+        withdrawal = focused.split('measuredStep("withdraw-and-replace-optional-correction") {', 1)[1]
+        self.assertEqual(focused.count("fieldIDs(expectedCount: 2)"), 2)
+        self.assertEqual(focused.count("fieldIDs(expectedCount: 3)"), 3)
+        self.assertEqual(withdrawal.count("fieldIDs(expectedCount: 2)"), 1)
+        self.assertEqual(withdrawal.count("fieldIDs(expectedCount: 3)"), 2)
+        self.assertEqual(checks.count("fieldIDs(expectedCount:2)"), 1)
+        self.assertEqual(checks.count("fieldIDs(expectedCount:3)"), 2)
+        self.assertIn('if args.contains("--manual-two") { return 2 }', source)
         self.assertIn('Set(ids).count==ids.count',checks)
         self.assertIn('TAKUPOKE-MANUAL-QA ',checks)
         self.assertIn('input(integralRails:Bool? = nil)',source)
@@ -610,8 +680,9 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('fieldIDs(expectedCount:1)?.first',checks)
         self.assertIn('guard let ids=fieldIDs(expectedCount:3)',checks)
         acknowledge=checks.split('func acknowledge(')[1].split('func tapSubmit')[0]
-        self.assertIn('_ = visible(recoveryList.buttons[identifier], knownID: identifier, buttonLabel: "原本と一致することを確認")',checks)
-        self.assertIn('guard let observed = visibleAcknowledgement(id)',acknowledge)
+        self.assertIn('_ = visible(recoveryList.buttons[identifier], towardTop: towardTop,',checks)
+        self.assertIn('knownID: identifier, buttonLabel: "原本と一致することを確認")',checks)
+        self.assertIn('guard let observed = visibleAcknowledgement(id, towardTop: towardTop)',acknowledge)
         self.assertEqual(navigation.count('target.snapshot()'),1)
         self.assertIn('targetFrame = snapshot.frame',navigation)
         self.assertIn('snapshot.elementType == .button, snapshot.identifier == targetID',navigation)

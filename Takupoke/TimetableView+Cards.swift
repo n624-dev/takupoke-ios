@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 
 extension TimetableView {
-    func gridCard(_ block: TimetableSchedule.GridBlock, on day: SchoolDate,
-                          className: String, days: [SchoolDate], height: CGFloat) -> some View {
-        let time = cardTime(block, on: day, className: className)
+    func gridCard(_ card: TimetableSchedule.DayCard, on day: SchoolDate,
+                  days: [SchoolDate], width: CGFloat, height: CGFloat) -> some View {
+        let block = card.block
+        let time = cardTime(card, on: day)
         let isChange: Bool = {
             if case .change = block.content { return true }
             return false
@@ -19,43 +20,50 @@ extension TimetableView {
             switch block.content {
             case .normal(let lesson):
                 selectedLesson = LessonSelection(lesson: lesson, date: day,
-                                                 startPeriod: block.startPeriod, endPeriod: block.endPeriod)
+                                                 startPeriod: block.startPeriod, endPeriod: block.endPeriod,
+                                                 classNames: card.classNames)
             case .special(let item):
                 selectedSpecial = SpecialSelection(item: item, startPeriod: block.startPeriod,
-                                                   endPeriod: block.endPeriod, timeRange: time)
+                                                   endPeriod: block.endPeriod, timeRange: time,
+                                                   classNames: card.classNames)
             case .change(let change):
-                selectedChange = changeSelection(for: change)
+                var selection = changeSelection(for: change)
+                selection.additionalAffiliations = card.blocks.dropFirst().compactMap { member in
+                    guard case .change(let change) = member.content else { return nil }
+                    return changeSelection(for: change)
+                }
+                selectedChange = selection
             }
         } label: {
             VStack(alignment: .center, spacing: 1) {
                 switch block.content {
                 case .normal(let lesson):
                     Text(cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(lesson.names.cellSubject)),
-                                  fontSize: 11, weight: .semibold, lines: 2))
+                                  fontSize: 11, weight: .semibold, lines: 2, width: width))
                         .font(gridFont(11, weight: .semibold)).lineLimit(2)
                     if showTime, let time {
-                        cardTimeLabel(time)
+                        cardTimeLabel(time, width: width)
                     }
                     if !lesson.names.cellTeacher.isEmpty {
-                        Text(cardText(TimetableDisplayText.continuous(lesson.names.cellTeacher), fontSize: 9))
+                        Text(cardText(TimetableDisplayText.continuous(lesson.names.cellTeacher), fontSize: 9, width: width))
                             .font(gridFont(9)).lineLimit(1)
                     }
                     if !lesson.names.cellRoom.isEmpty {
-                        Text(cardRoom(lesson.names.cellRoom)).font(gridFont(9)).lineLimit(1)
+                        Text(cardRoom(lesson.names.cellRoom, width: width)).font(gridFont(9)).lineLimit(1)
                     }
                 case .special(let item):
                     Text(cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.kana(item.lesson.subject)),
-                                  fontSize: 11, weight: .semibold, lines: 2))
+                                  fontSize: 11, weight: .semibold, lines: 2, width: width))
                         .font(gridFont(11, weight: .semibold)).lineLimit(2)
                     if showTime, let time {
-                        cardTimeLabel(time)
+                        cardTimeLabel(time, width: width)
                     }
                     if !item.lesson.teacher.isEmpty {
-                        Text(cardText(TimetableDisplayText.kana(item.lesson.teacher), fontSize: 9))
+                        Text(cardText(TimetableDisplayText.kana(item.lesson.teacher), fontSize: 9, width: width))
                             .font(gridFont(9)).lineLimit(1)
                     }
                     if !item.lesson.room.isEmpty {
-                        Text(cardRoom(item.lesson.room)).font(gridFont(9)).lineLimit(1)
+                        Text(cardRoom(item.lesson.room, width: width)).font(gridFont(9)).lineLimit(1)
                     }
                 case .change(let change):
                     let names = mappings.names(for: change).after
@@ -64,40 +72,41 @@ extension TimetableView {
                         Text(change.cardKindLabel)
                             .font(gridFont(11, weight: .semibold))
                     }
+                    if change.retainedFrom != nil { Text("前回結果").font(gridFont(9)).lineLimit(1) }
                     if !isCancellation {
-                        Text(changeCardSubject(change, names: names))
+                        Text(changeCardSubject(change, names: names, width: width))
                             .font(gridFont(11, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if showTime, let time {
-                        cardTimeLabel(time)
+                        cardTimeLabel(time, width: width)
                     }
                     if !names.cellTeacher.isEmpty {
-                        Text(cardText(TimetableDisplayText.kana(names.cellTeacher), fontSize: 9))
+                        Text(cardText(TimetableDisplayText.kana(names.cellTeacher), fontSize: 9, width: width))
                             .font(gridFont(9)).lineLimit(1)
                     }
                     if !names.cellRoom.isEmpty {
-                        Text(cardRoom(names.cellRoom)).font(gridFont(9)).lineLimit(1)
+                        Text(cardRoom(names.cellRoom, width: width)).font(gridFont(9)).lineLimit(1)
                     }
                 }
             }
             .padding(3)
-            .frame(width: dayColumnWidth, height: height, alignment: .center)
+            .frame(width: width, height: height, alignment: .center)
             .multilineTextAlignment(.center)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(width: dayColumnWidth, height: height)
+        .frame(width: width, height: height)
         .foregroundStyle(isChange ? Color.orange : Color.primary)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .accessibilityLabel(gridCardAccessibilityLabel(block, on: day, className: className, time: time))
+        .accessibilityLabel(gridCardAccessibilityLabel(block, on: day, classNames: card.classNames, time: time))
         .accessibilityHint("授業詳細を開きます")
     }
 
     private func gridCardAccessibilityLabel(_ block: TimetableSchedule.GridBlock, on day: SchoolDate,
-                                             className: String, time: String?) -> String {
+                                             classNames: [String], time: String?) -> String {
         let names: TimetableLessonNames
         let kind: String?
         switch block.content {
@@ -108,11 +117,11 @@ extension TimetableView {
             kind = nil
         case .change(let change):
             names = mappings.names(for: change).after
-            kind = change.cardKindLabel
+            kind = change.retainedFrom == nil ? change.cardKindLabel : "前回結果の" + change.cardKindLabel
         }
         let periods = block.startPeriod == block.endPeriod ? "\(block.startPeriod)限" :
             "\(block.startPeriod)限から\(block.endPeriod)限"
-        return "\(day.month)月\(day.day)日、\(TimetableDisplayText.className(className))、\(periods)、" +
+        return "\(day.month)月\(day.day)日、\(TimetableDisplayText.classNames(classNames))、\(periods)、" +
             TimetableDisplayText.lessonAccessibilityLabel(names: names, time: time, kind: kind)
     }
 
@@ -121,30 +130,30 @@ extension TimetableView {
         TimetableDisplayText.periodTime(value).replacingOccurrences(of: "\n", with: "")
     }
 
-    func cardTimeFontSize(_ value: String) -> CGFloat {
+    func cardTimeFontSize(_ value: String, width: CGFloat) -> CGFloat {
         let size: CGFloat = 8.5
         let textWidth = (cardTimeText(value) as NSString)
             .size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width
-        return gridScale * size * min(1, max(1, standardDayColumnWidth - 10) / max(1, textWidth))
+        return gridScale * size * min(1, max(1, width / gridScale - 10) / max(1, textWidth))
     }
 
-    private func cardTimeLabel(_ value: String) -> some View {
+    private func cardTimeLabel(_ value: String, width: CGFloat) -> some View {
         Text(cardTimeText(value))
-            .font(.system(size: cardTimeFontSize(value)))
+            .font(.system(size: cardTimeFontSize(value, width: width)))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(gridScale > 1 ? 1 : 0.5)
     }
 
-    func cardRoom(_ source: String) -> String {
+    func cardRoom(_ source: String, width: CGFloat) -> String {
         let full = TimetableDisplayText.continuous(source)
         let compact = PDFDisplayText.continuous(TimetableDisplayText.halfwidthKana(source))
-        return cardText(full, fontSize: 9, alternatives: [compact])
+        return cardText(full, fontSize: 9, width: width, alternatives: [compact])
     }
 
-    func changeCardSubject(_ change: ScheduleChange, names: TimetableLessonNames) -> String {
+    func changeCardSubject(_ change: ScheduleChange, names: TimetableLessonNames, width: CGFloat) -> String {
         let source = TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(names.cellSubject))
-        guard !source.isEmpty else { return cardText("変更を確認", fontSize: 11, weight: .semibold, lines: 2) }
+        guard !source.isEmpty else { return cardText("変更を確認", fontSize: 11, weight: .semibold, lines: 2, width: width) }
         let short: String?
         if let rules = mappings.current?.rules, let lessons = timetable?.lessons {
             short = rules.shortSubject(for: change, in: lessons).map { TimetableDisplayText.cellSubject(TimetableDisplayText.kana($0)) }
@@ -152,16 +161,16 @@ extension TimetableView {
             short = nil
         }
         let font = gridUIFont(11, weight: .semibold)
-        let available = dayColumnWidth - 10
+        let available = width - 10
         return TimetableDisplayText.changeCardSubject(source, short: short) {
             ($0 as NSString).size(withAttributes: [.font: font]).width <= available
         }
     }
 
     func cardText(_ value: String, fontSize: CGFloat, weight: UIFont.Weight = .regular,
-                          lines: Int = 1, width: CGFloat? = nil, alternatives: [String] = []) -> String {
+                          lines: Int = 1, width: CGFloat, alternatives: [String] = []) -> String {
         let font = gridUIFont(fontSize, weight: weight)
-        let available = (width ?? dayColumnWidth - 8) - 2
+        let available = width - 10
         return ApplicationData.shared.textMeasurements.fit(value,alternatives:alternatives,font:font,width:available,lines:lines) {
         @MainActor func fits(_ text: String) -> Bool {
             ApplicationData.shared.textMeasurements.fits(text,font:font,width:available,lines:lines)

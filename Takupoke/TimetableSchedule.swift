@@ -9,7 +9,7 @@ enum TimetableSchedule {
         case (let lhs?,let rhs?):
             return lhs.kind == rhs.kind && lhs.version == rhs.version && lhs.sourceDigest == rhs.sourceDigest &&
                 lhs.parsedAt == rhs.parsedAt && lhs.schoolYear == rhs.schoolYear && lhs.term == rhs.term &&
-                lhs.lessons == rhs.lessons && lhs.events == rhs.events
+                lhs.lessons == rhs.lessons && lhs.events == rhs.events && lhs.strictTimetableSlots == rhs.strictTimetableSlots
         default: return false
         }
     }
@@ -18,7 +18,8 @@ enum TimetableSchedule {
         case (nil,nil): return true
         case (let lhs?,let rhs?):
             return lhs.version == rhs.version && lhs.sourceDigest == rhs.sourceDigest && lhs.parsedAt == rhs.parsedAt &&
-                lhs.defaultYear == rhs.defaultYear && lhs.records == rhs.records
+                lhs.defaultYear == rhs.defaultYear && lhs.records == rhs.records &&
+                lhs.pendingTargets == rhs.pendingTargets && lhs.retainedRecords == rhs.retainedRecords
         default: return false
         }
     }
@@ -30,6 +31,8 @@ enum TimetableSchedule {
         private struct SlotKey: Hashable { let day:SchoolDate; let period:Int; let name:String; let includesChanges:Bool }
         private let range: SchoolDateRange?
         private let specials: [SpecialScheduleAnalysis]
+        private let pendingChangeTargets: [String: [ChangeUnresolvedTargets]]
+        let normalClassCoverage: Set<String>
         private var normal = [NormalKey:[PDFLesson]]()
         private var changes = [SlotKey:[ScheduleChange]]()
         private var specialItems = [DayClass:[SpecialItem]]()
@@ -42,6 +45,9 @@ enum TimetableSchedule {
 
         init(timetable:PDFAnalysis?,changes:ChangeAnalysis?,events:PDFAnalysis?,specials:[SpecialScheduleAnalysis]) {
             range = timetable.flatMap { TimetableSchedule.termRange(for:$0) }; self.specials = specials
+            pendingChangeTargets = Dictionary(grouping: changes?.pendingTargets ?? [], by: \.date)
+            normalClassCoverage = Set((timetable?.lessons.map(\.className) ?? []) +
+                (timetable?.strictTimetableSlots?.map(\.className) ?? []))
             for lesson in timetable?.lessons ?? [] {
                 normal[NormalKey(weekday:lesson.weekday,period:lesson.period,name:lesson.className),default:[]].append(lesson)
             }
@@ -55,7 +61,7 @@ enum TimetableSchedule {
                 guard let value = SchoolDate(iso8601:text), value.iso8601 == text else { invalid.insert(text); return nil }
                 dates[text] = value; return value
             }
-            for change in changes?.records ?? [] {
+            for change in changes?.scheduleRecords ?? [] {
                 guard let day = date(change.change_date), let periods = change.detailPeriods else { continue }
                 for period in periods {
                     self.changes[SlotKey(day:day,period:period,name:change.displayClassName,includesChanges:true),default:[]].append(change)
@@ -65,7 +71,7 @@ enum TimetableSchedule {
                 for lesson in source.lessons {
                     guard let day = date(lesson.date) else { continue }
                     specialItems[DayClass(day:day,name:lesson.className),default:[]].append(
-                        SpecialItem(kind:source.kind,lesson:lesson,timeRange:source.timeRange(for:lesson)))
+                        SpecialItem(kind:source.kind,lesson:lesson,timeRange:source.timeRange(for:lesson), sourceDigest: source.sourceDigest))
                 }
             }
             for event in events?.events ?? [] {
@@ -76,6 +82,14 @@ enum TimetableSchedule {
                 let end = !event.periodNeedsReview ? event.endDate.flatMap(SchoolDate.init(iso8601:)) : nil
                 eventIntervals.append((start,end.map { $0 >= start ? $0:start } ?? start,event))
             }
+        }
+
+        func hasPendingChangeTargets(on day: SchoolDate, classes: [String]) -> Bool {
+            pendingChangeTargets[day.iso8601, default: []].contains { pending in classes.contains(where: pending.scope.includes) }
+        }
+
+        func pendingChanges(on day: SchoolDate, classes: [String]) -> [ChangeUnresolvedTargets] {
+            pendingChangeTargets[day.iso8601, default: []].filter { pending in classes.contains(where: pending.scope.includes) }
         }
 
         func plan(on day:SchoolDate) -> DayPlan {
@@ -128,9 +142,8 @@ enum TimetableSchedule {
             .hasPrefix("留")
     }
 
-    private static func isInternationalStudentSubject(_ value: String, className: String,
-                                                       schoolYear: Int? = nil,
-                                                       matchedByRule: ((String, String, Int?) -> Bool)?) -> Bool {
+    static func isInternationalStudentSubject(_ value: String, className: String, schoolYear: Int? = nil,
+                                              matchedByRule: ((String, String, Int?) -> Bool)?) -> Bool {
         isInternationalStudentSubject(value) ||
             (matchedByRule?(value, className, schoolYear) == true)
     }
@@ -158,6 +171,7 @@ enum TimetableSchedule {
         let kind: SpecialScheduleKind
         let lesson: SpecialScheduleLesson
         let timeRange: String?
+        var sourceDigest: String? = nil
     }
 
     struct Slot: Equatable {
@@ -183,14 +197,20 @@ enum TimetableSchedule {
     /// Match the merged-week source: the last makeup wins; otherwise the last row wins.
     /// All rows stay in `Slot.changes` for the detail view and change list.
     static func effectiveChange(_ changes: [ScheduleChange]) -> ScheduleChange? {
-        changes.last { $0.isMakeup } ?? changes.last
+        let confirmed = changes.filter { $0.retainedFrom == nil }
+        if !confirmed.isEmpty { return confirmed.last { $0.isMakeup } ?? confirmed.last }
+        let latest = changes.last?.retainedFrom
+        let candidates = changes.filter { $0.retainedFrom == latest }
+        return candidates.last { $0.isMakeup } ?? candidates.last
     }
 
     static func classes(in state: MaterialLibraryState, specials: [SpecialScheduleAnalysis] = []) -> [String] {
         let lessonClasses = state.pdfAnalyses?[MaterialKind.timetable.rawValue]?.lessons.map(\.className) ?? []
-        let changeClasses = state.changeAnalysis?.records.map(\.displayClassName) ?? []
+        let coveredClasses = state.pdfAnalyses?[MaterialKind.timetable.rawValue]?.strictTimetableSlots?.map(\.className) ?? []
+        let changeClasses = state.changeAnalysis?.scheduleRecords.map(\.displayClassName) ?? []
+        let pendingClasses = state.changeAnalysis?.pendingSelectableClasses ?? []
         let specialClasses = specials.flatMap { $0.coveredClasses + $0.lessons.map(\.className) }
-        return Set(lessonClasses + changeClasses + specialClasses).sorted()
+        return Set(lessonClasses + coveredClasses + changeClasses + pendingClasses + specialClasses).sorted()
     }
 
     static func termRange(for analysis: PDFAnalysis) -> SchoolDateRange? {
@@ -219,7 +239,7 @@ enum TimetableSchedule {
     static func changes(in analysis: ChangeAnalysis?, className: String, range: ChangeRange,
                         today: SchoolDate, weekStart: SchoolDate) -> [ScheduleChange] {
         guard let weekEnd = weekStart.addingDays(7) else { return [] }
-        return (analysis?.records ?? []).filter { change in
+        return (analysis?.scheduleRecords ?? []).filter { change in
             guard change.displayClassName == className, let day = SchoolDate(iso8601: change.change_date) else { return false }
             switch range {
             case .today: return day >= today
@@ -230,7 +250,7 @@ enum TimetableSchedule {
     }
 
     static func changes(on day: SchoolDate, className: String, analysis: ChangeAnalysis?) -> [ScheduleChange] {
-        (analysis?.records ?? []).filter { $0.displayClassName == className && $0.change_date == day.iso8601 }
+        (analysis?.scheduleRecords ?? []).filter { $0.displayClassName == className && $0.change_date == day.iso8601 }
     }
 
     static func slot(on day: SchoolDate, period: Int, className: String, timetable: PDFAnalysis?,
@@ -245,7 +265,7 @@ enum TimetableSchedule {
         let specialDayItems = specials.flatMap { analysis in
             analysis.lessons.filter { $0.date == day.iso8601 && $0.className == className }
                 .map { SpecialItem(kind: analysis.kind, lesson: $0,
-                                   timeRange: analysis.timeRange(for: $0)) }
+                                   timeRange: analysis.timeRange(for: $0), sourceDigest: analysis.sourceDigest) }
         }
         let base = lessons(on: day, className: className, analysis: timetable,
                     weekday: plan.weekdayOverride).filter { $0.period == period }

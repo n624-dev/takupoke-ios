@@ -12,20 +12,44 @@ enum SchoolClassCatalog {
     static let departmentClasses = [departments.map { "1_" + $0 }] +
         (2...5).map { pdfByGrade[String($0), default: []] }
     // Bump the XLSX parser version whenever a confirmed edition changes.
-    static let xlsxParserVersion = 16
-    private static let allTargetsBySchoolYear: [Int: [String: [String]]] = [
-        2026: Dictionary(uniqueKeysWithValues: (2...5).map { grade in
-            (String(grade), ["CN", "ES", "IT"].map { "\(grade)_\($0)" })
-        })
+    static let xlsxParserVersion = 17
+    struct Edition {
+        let version: Int
+        let targetsByGrade: [String: [String]]
+    }
+
+    static let xlsxEditions = [
+        2026: Edition(version: 17, targetsByGrade: [
+            "1": ["1_1", "1_2", "1_3", "1_CN", "1_ES", "1_IT"],
+            "2": ["2_CN", "2_ES", "2_IT"],
+            "3": ["3_CN", "3_ES", "3_IT"],
+            "4": ["4_CN", "4_ES", "4_IT"],
+            "5": ["5_CN", "5_ES", "5_IT"],
+            "AI": ["AI_1", "AI_2"]
+        ])
     ]
 
-    static func allTargets(grades: [String], date: String) throws -> [String] {
-        guard let year = SchoolDate(iso8601: date)?.schoolYear,
-              let edition = allTargetsBySchoolYear[year] else { throw ChangeParseError(code: .unknownAll) }
-        return try grades.flatMap { grade -> [String] in
-            guard let targets = edition[grade] else { throw ChangeParseError(code: .unknownAll) }
-            return targets
+    struct Resolution {
+        var confirmed: [String]
+        var pending: ChangeUnresolvedTargets.Scope? = nil
+        var catalogVersion: Int? = nil
+    }
+
+    static func allTargets(grades: [String], schoolYear: Int, editions: [Int: Edition]) -> Resolution {
+        var confirmed = [String]()
+        var pending = [String]()
+        var seen = Set<String>()
+        let edition = editions[schoolYear]
+        for grade in grades {
+            if let targets = edition?.targetsByGrade[grade], !targets.isEmpty {
+                confirmed.append(contentsOf: targets.filter { seen.insert($0).inserted })
+            } else {
+                pending.append(grade)
+            }
         }
+        return Resolution(confirmed: confirmed, pending: pending.isEmpty ? nil : .init(
+            schoolYear: schoolYear, grades: pending, reason: edition == nil ? .undefinedSchoolYear : .undefinedGrade
+        ), catalogVersion: edition?.version)
     }
 
     static let selectable = firstYearHomerooms + departmentClasses.flatMap { $0 } + advancedClasses
@@ -56,6 +80,14 @@ enum ChangeNormalizer {
             .replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         return replace(replace(normalized, "[ \\t\\f\\x0B]+", " "), "\\n+", "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func originalText(cells: [String], headers: [String]) -> String {
+        cells.enumerated().compactMap { column, value -> String? in
+            guard !value.isEmpty else { return nil }
+            let title = headers.indices.contains(column) && !headers[column].isEmpty ? headers[column] : "列\(column + 1)"
+            return "\(title):\(value)"
+        }.joined(separator: " | ")
     }
     static func token(_ value: String) -> String {
         text(value).replacingOccurrences(of: " ", with: "").uppercased()
@@ -90,11 +122,11 @@ enum ChangeNormalizer {
         case all
         case explicit([String])
 
-        func targets(grades: [String], date: String) throws -> [String] {
+        func targets(grades: [String], schoolYear: Int, editions: [Int: SchoolClassCatalog.Edition]) -> SchoolClassCatalog.Resolution {
             switch self {
-            case .all: return try SchoolClassCatalog.allTargets(grades: grades, date: date)
+            case .all: return SchoolClassCatalog.allTargets(grades: grades, schoolYear: schoolYear, editions: editions)
             case .explicit(let classes):
-                return grades.flatMap { grade in classes.map { canonicalClassName(grade + "_" + $0) } }
+                return .init(confirmed: grades.flatMap { grade in classes.map { canonicalClassName(grade + "_" + $0) } })
             }
         }
     }
@@ -179,6 +211,14 @@ enum ChangeNormalizer {
     }
 
     static func parse(_ rows: [[String]], defaultYear: Int?, check: () throws -> Void = {}, allowEmptyPreview: Bool = false, sourceRows: [[String]]? = nil, sourceHeaders: [String]? = nil, workbook: ChangeEditTable? = nil, edits: [Int: ChangeRowEdit] = [:]) throws -> [ScheduleChange] {
+        try resolve(rows, defaultYear: defaultYear, check: check, allowEmptyPreview: allowEmptyPreview,
+                    sourceRows: sourceRows, sourceHeaders: sourceHeaders, workbook: workbook, edits: edits).records
+    }
+
+    static func resolve(_ rows: [[String]], defaultYear: Int?, check: () throws -> Void = {}, allowEmptyPreview: Bool = false,
+                        sourceRows: [[String]]? = nil, sourceHeaders: [String]? = nil, workbook: ChangeEditTable? = nil,
+                        edits: [Int: ChangeRowEdit] = [:],
+                        editions: [Int: SchoolClassCatalog.Edition] = SchoolClassCatalog.xlsxEditions) throws -> ChangeResolution {
         guard rows.count <= maximumRows, rows.allSatisfy({ $0.count <= maximumColumns }),
               rows.flatMap({ $0 }).allSatisfy({ $0.utf8.count <= 4096 }) else { throw ChangeParseError(code: .limit) }
         guard rows.reduce(0, { total, row in total + row.reduce(0, { $0 + $1.utf8.count }) }) <= maximumTextBytes else {
@@ -210,7 +250,7 @@ enum ChangeNormalizer {
                 table.append((i + 1, cells, ys, scope))
             } catch var error as ChangeParseError { error.row = i + 1; throw error }
         }
-        var output: [ScheduleChange] = []
+        var output = ChangeResolution()
         var textBytes = 0
         var notificationCounts = [[String]: Int]()
         for item in table {
@@ -245,11 +285,7 @@ enum ChangeNormalizer {
             }
             let rawCells = sourceRows.flatMap { $0.indices.contains(item.row - 1) ? $0[item.row - 1] : nil } ?? item.cells
             let labels = sourceHeaders ?? headers
-            let raw = rawCells.enumerated().compactMap { column, value -> String? in
-                guard !value.isEmpty else { return nil }
-                let title = labels.indices.contains(column) && !labels[column].isEmpty ? labels[column] : "列\(column + 1)"
-                return "\(title):\(value)"
-            }.joined(separator: " | ")
+            let raw = originalText(cells: rawCells, headers: labels)
             let originalDate: String?
             if let workbook, let year = defaultYear {
                 originalDate = workbook.displayCell(row: item.row, column: dateIndex, year: year)
@@ -265,16 +301,22 @@ enum ChangeNormalizer {
             let reasonInfo = ChangeNormalizer.reason(dedicated: dedicated, note: value(.note))
             let updated = columns[.updated].flatMap(timestamp)
             let reasonColumn = dedicated.isEmpty ? columns[.note] : columns[.reason]
-            let targets: [String]
-            do { targets = try item.scope.targets(grades: item.years, date: normalizedDate) }
-            catch var error as ChangeParseError {
-                error.row = item.row
-                error.column = classIndex
-                throw error
+            guard let schoolYear = SchoolDate(iso8601: normalizedDate)?.schoolYear else {
+                throw ChangeParseError(code: .date, row: item.row, column: dateIndex)
+            }
+            let resolved = item.scope.targets(grades: item.years, schoolYear: schoolYear, editions: editions)
+            let targets = resolved.confirmed
+            if let scope = resolved.pending {
+                textBytes += raw.utf8.count + readable.utf8.count
+                guard textBytes <= maximumTextBytes else { throw ChangeParseError(code: .limit) }
+                output.unresolved.append(ChangeUnresolvedTargets(sourceRow: item.row, date: normalizedDate,
+                    period: period, scope: scope, confirmed: targets, catalogVersion: resolved.catalogVersion,
+                    original: raw, readableOriginal: readable))
             }
             let expansion: ScheduleChange.AllTargets?
             switch item.scope {
-            case .all: expansion = .init(classes: targets, catalogVersion: SchoolClassCatalog.xlsxParserVersion)
+            case .all:
+                expansion = resolved.catalogVersion.map { .init(classes: targets, catalogVersion: $0, pending: resolved.pending) }
             case .explicit: expansion = nil
             }
             let kind = content == "休講" || content == "補講" ? content : "変更"
@@ -287,8 +329,8 @@ enum ChangeNormalizer {
                 let fields = [normalizedDate, name, period, before, after, teacher, room, note, raw]
                 let canonical = fields.map(text).filter { !$0.isEmpty }.joined(separator: " | ")
                 textBytes += fields.reduce(0) { $0 + $1.utf8.count } + canonical.utf8.count + targetBytes
-                guard output.count < maximumRecords, textBytes <= maximumTextBytes else { throw ChangeParseError(code: .limit) }
-                output.append(ScheduleChange(change_date: normalizedDate, class_name: name, period: period,
+                guard output.records.count < maximumRecords, textBytes <= maximumTextBytes else { throw ChangeParseError(code: .limit) }
+                output.records.append(ScheduleChange(change_date: normalizedDate, class_name: name, period: period,
                     before_subject: before, after_subject: after, teacher: teacher, room: room,
                     note: note, raw_text: raw, canonical_text: canonical, change_kind: content,
                     readableOriginal: workbook != nil || readable != raw ? readable : nil,
@@ -302,7 +344,7 @@ enum ChangeNormalizer {
                     personalUpdate: columns[.updated].flatMap { edit.values[$0] } == nil ? nil : true))
             }
         }
-        guard !output.isEmpty || allowEmptyPreview else { throw ChangeParseError(code: .empty) }
+        guard !output.records.isEmpty || !output.unresolved.isEmpty || allowEmptyPreview else { throw ChangeParseError(code: .empty) }
         return output
     }
 }
@@ -404,7 +446,8 @@ extension ChangeEditTable {
 
     /// Return all correctable issues together, including several missing values on one row.
     /// Header/limit failures prevent a reliable row interpretation and are reported separately.
-    func review(edits: [Int: ChangeRowEdit], defaultYear: Int, check: () throws -> Void = {}) throws -> [Int: [ChangeParseError]] {
+    func review(edits: [Int: ChangeRowEdit], defaultYear: Int, check: () throws -> Void = {},
+                editions: [Int: SchoolClassCatalog.Edition] = SchoolClassCatalog.xlsxEditions) throws -> [Int: [ChangeParseError]] {
         guard (1900...9998).contains(defaultYear) else { throw ChangeParseError(code: .defaultYear) }
         guard rows.count <= ChangeNormalizer.maximumRows, headers.count <= ChangeNormalizer.maximumColumns,
               rows.allSatisfy({ $0.count <= ChangeNormalizer.maximumColumns }) else { throw ChangeParseError(code: .limit) }
@@ -426,10 +469,12 @@ extension ChangeEditTable {
             guard edit.values.values.allSatisfy({ $0.utf8.count <= 4096 }) else { throw ChangeParseError(code: .limit) }
             if edit.excluded { continue }
             let v = values(at: number, edit: edit, defaultYear: defaultYear)
-            func report(_ code: ChangeParseError.Code, _ column: Int, printed: String? = nil, calculated: String? = nil) {
+            func report(_ code: ChangeParseError.Code, _ column: Int, printed: String? = nil, calculated: String? = nil,
+                        unresolvedScope: ChangeUnresolvedTargets.Scope? = nil) {
                 guard issues[number]?.contains(where: { $0.column == column }) != true else { return }
                 issues[number, default: []].append(ChangeParseError(code: code, row: number, printedWeekday: printed,
-                                                                    calculatedWeekday: calculated, column: column))
+                                                                    calculatedWeekday: calculated, column: column,
+                                                                    unresolvedScope: unresolvedScope))
             }
             if let weekday, weekdayOnly(v, row: number, column: weekday) {
                 issues[number] = [ChangeParseError(code: .weekdayOnly, row: number, printedWeekday: v[weekday], column: weekday)]
@@ -466,12 +511,10 @@ extension ChangeEditTable {
             let classes = try? ChangeNormalizer.classScope(ChangeNormalizer.number(v[classroom]))
             if years == nil { report(.year, grade) }
             if classes == nil { report(.classes, classroom) }
-            if case .all? = classes {
-                if let years, let normalizedDate {
-                    if (try? SchoolClassCatalog.allTargets(grades: years, date: normalizedDate)) == nil {
-                        report(.unknownAll, classroom)
-                    }
-                } else { report(.unknownAll, classroom) }
+            if case .all? = classes, let years,
+               let schoolYear = normalizedDate.flatMap(SchoolDate.init(iso8601:))?.schoolYear,
+               let pending = SchoolClassCatalog.allTargets(grades: years, schoolYear: schoolYear, editions: editions).pending {
+                report(.unknownAll, classroom, unresolvedScope: pending)
             }
             for field in ChangeNormalizer.OptionalColumn.allCases where aliases[field, default: []].count > 1 {
                 do {
@@ -489,13 +532,21 @@ extension ChangeEditTable {
     }
 
     func records(edits: [Int: ChangeRowEdit], defaultYear: Int, check: () throws -> Void = {}) throws -> [ScheduleChange] {
-        let issues = try review(edits: edits, defaultYear: defaultYear, check: check)
-        if let number = issues.keys.min(), let issue = issues[number]?.first { throw issue }
-        return try recordsAfterReview(edits: edits, defaultYear: defaultYear, check: check)
+        try resolution(edits: edits, defaultYear: defaultYear, check: check).records
+    }
+
+    func resolution(edits: [Int: ChangeRowEdit], defaultYear: Int, check: () throws -> Void = {},
+                    editions: [Int: SchoolClassCatalog.Edition] = SchoolClassCatalog.xlsxEditions) throws -> ChangeResolution {
+        let issues = try review(edits: edits, defaultYear: defaultYear, check: check, editions: editions)
+        for row in issues.keys.sorted() {
+            if let issue = issues[row]?.first(where: { $0.code != .unknownAll }) { throw issue }
+        }
+        return try recordsAfterReview(edits: edits, defaultYear: defaultYear, check: check, editions: editions)
     }
 
     fileprivate func recordsAfterReview(edits: [Int: ChangeRowEdit], defaultYear: Int,
-                                        check: () throws -> Void) throws -> [ScheduleChange] {
+                                        check: () throws -> Void,
+                                        editions: [Int: SchoolClassCatalog.Edition] = SchoolClassCatalog.xlsxEditions) throws -> ChangeResolution {
         var table = Array(repeating: [String](), count: rows.count)
         table[headerRow - 1] = headers
         guard let date = headers.firstIndex(where: { ChangeNormalizer.text($0) == "月日" }) else { throw ChangeParseError(code: .headers) }
@@ -510,8 +561,32 @@ extension ChangeEditTable {
             }
         }
         let allExcluded = !sourceRows.isEmpty && sourceRows.allSatisfy { edits[$0]?.excluded == true }
-        return try ChangeNormalizer.parse(table, defaultYear: defaultYear, check: check, allowEmptyPreview: allExcluded,
-                                          sourceRows: rows, sourceHeaders: originalHeaders ?? headers, workbook: self, edits: edits)
+        return try ChangeNormalizer.resolve(table, defaultYear: defaultYear, check: check, allowEmptyPreview: allExcluded,
+            sourceRows: rows, sourceHeaders: originalHeaders ?? headers, workbook: self, edits: edits, editions: editions)
+    }
+
+    /// Validate unedited rows independently of the values that let the editor save.
+    func schoolNoticeRecords(defaultYear: Int, check: () throws -> Void) throws -> [ScheduleChange]? {
+        guard sheet == "時間割変更", let originalHeaders, originalHeaders.count <= headers.count,
+              (try? ChangeNormalizer.headerIndex(rows)) == headerRow - 1,
+              headerSources?.isEmpty != false, cellIssues[headerRow]?.isEmpty != false else { return nil }
+        let names = originalHeaders.map(ChangeNormalizer.text).filter { !$0.isEmpty }
+        guard Set(names).count == names.count,
+              names.filter({ ["曜日", "曜"].contains(ChangeNormalizer.token($0)) }).count <= 1,
+              originalHeaders.indices.allSatisfy({ column in
+                  originalHeaders[column].isEmpty ? headers[column] == "列\(column + 1)" :
+                      ChangeNormalizer.text(headers[column]) == ChangeNormalizer.text(originalHeaders[column])
+              }) else { return nil }
+        let invalid = try review(edits: [:], defaultYear: defaultYear, check: check)
+        var exclusions = invalid.compactMapValues { issues -> ChangeRowEdit? in
+            issues.contains(where: { $0.code != .unknownAll }) ? .init(excluded: true) : nil
+        }
+        for row in rowIDs where rows[row - 1].dropFirst(originalHeaders.count).contains(where: { !ChangeNormalizer.text($0).isEmpty }) {
+            try check()
+            exclusions[row] = .init(excluded: true)
+        }
+        do { return try recordsAfterReview(edits: exclusions, defaultYear: defaultYear, check: check).records }
+        catch let error as ChangeParseError where error.code == .limit { return nil }
     }
 }
 
@@ -522,6 +597,7 @@ struct ChangeWorkbookVerification {
     var savedGroups: [ChangeIssueGroup] = []
     var viable = false
     var recordCount: Int?
+    var pendingTargetRows: Int = 0
     var error: String?
 
     static func evaluate(_ view: ChangeWorkbookReview, edits: [Int: ChangeRowEdit], year: Int,
@@ -547,10 +623,12 @@ struct ChangeWorkbookVerification {
                     result.suggestions = ChangeIssueGroup(code: .weekdayMismatch, column: weekday, rows: rows, optional: true)
                 }
             }
-            result.viable = result.issues.isEmpty && view.conflicts.isEmpty
+            result.viable = result.issues.values.joined().allSatisfy { $0.code == .unknownAll } && view.conflicts.isEmpty
             if result.viable && !view.requiresLayoutConfirmation {
                 // The same frozen input already passed review. Check only the final model here.
-                result.recordCount = try table.recordsAfterReview(edits: edits, defaultYear: year, check: check).count
+                let resolution = try table.recordsAfterReview(edits: edits, defaultYear: year, check: check)
+                result.recordCount = resolution.records.count
+                result.pendingTargetRows = resolution.unresolved.count
             }
         } catch {
             try check()
