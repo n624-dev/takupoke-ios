@@ -638,6 +638,7 @@ struct SimulatorApplication: App {
                 try SimulatorChangeRowSkipFixture.seedCarryover(base, updated: true)
             }
         }
+        try SimulatorWeekLayoutFixture.seed(base)
         try SimulatorAuxiliaryStoreFixture.prepare(base)
     }
 }

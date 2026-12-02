@@ -16,6 +16,7 @@ struct FixtureTypeSize: ViewModifier {
 @MainActor
 final class FixtureGridMeasurements: ObservableObject {
     nonisolated static let capturesDetailGeometry = capturesDetailGeometry(arguments: ProcessInfo.processInfo.arguments)
+    nonisolated static let capturesRectangleGeometry = SimulatorWeekLayoutFixture.enabled && capturesDetailGeometry
 
     nonisolated static func capturesDetailGeometry(arguments: [String]) -> Bool {
         arguments.contains("--grid-probe") && !arguments.contains("--week-motion-probe")
@@ -24,6 +25,8 @@ final class FixtureGridMeasurements: ObservableObject {
     @Published var headerFrames: [String: CGRect] = [:]
     @Published var eventSizes: [String: CGSize] = [:]
     @Published var cardFrames: [String: CGRect] = [:]
+    @Published var cardTextFrames: [String: CGRect] = [:]
+    @Published var emptyFrames: [String: CGRect] = [:]
 }
 
 struct FixtureActiveGridMetrics: View {
@@ -46,58 +49,76 @@ struct FixtureActiveGridMetrics: View {
 }
 
 extension TimetableView {
-    func fixtureCardKey(on day: SchoolDate, className: String, entry: TimetableSchedule.PositionedBlock)
-        -> String
-    {
-        "\(day.iso8601)|\(className)|\(entry.lane)|\(entry.block.startPeriod)|\(entry.block.endPeriod)"
+    func fixtureCardKey(on day: SchoolDate, entry: TimetableSchedule.DayPlacement) -> String {
+        "\(day.iso8601)|\(entry.lane)|\(entry.card.block.startPeriod)|\(entry.card.block.endPeriod)"
+    }
+
+    func fixtureTextKey(on day: SchoolDate, card: TimetableSchedule.DayCard) -> String {
+        let block = card.block
+        let subject: String
+        switch block.content {
+        case .normal(let lesson): subject = lesson.names.subject
+        case .special(let item): subject = item.lesson.subject
+        case .change(let change): subject = change.after_subject
+        }
+        return "\(day.iso8601)|\(card.classNames.joined(separator: ","))|\(block.startPeriod)|\(block.endPeriod)|\(subject)"
     }
 
     func fixtureGridMetrics(columns: [DayGridLayout], days: [SchoolDate], heights: [CGFloat]) -> String {
         FixtureWeekMotionRecorder.shared.recordGridMetricsRead()
+        func frameValues(_ frame: CGRect) -> [String: CGFloat] {
+            ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]
+        }
         var cards: [[String: Any]] = []
+        var empties: [[String: Any]] = []
         for column in columns {
-            for (index, positioned) in column.positioned.enumerated() {
-                for entry in positioned {
-                    let block = entry.block
-                    let source: String
-                    switch block.content {
-                    case .normal: source = "normal"
-                    case .change: source = "change"
-                    case .special(let item): source = item.kind.rawValue
-                    }
-                    let actual =
-                        heights[(block.startPeriod - 1)..<block.endPeriod].reduce(0, +) + CGFloat(
-                            block.endPeriod - block.startPeriod) * gridSpacing
-                    let isCancellation: Bool = {
-                        if case .change(let item) = block.content { return item.isCancellation }
-                        return false
-                    }()
-                    let renderedTime =
-                        isCancellation || block.startPeriod != block.endPeriod
-                        || commonPeriodTime(block.startPeriod, days: days) == nil
-                    var card: [String: Any] = [
-                        "source": source, "start": block.startPeriod, "end": block.endPeriod,
-                        "cancellation": {
-                            if case .change(let item) = block.content { return item.isCancellation }
-                            return false
-                        }(),
-                        "lane": entry.lane, "day": column.day.iso8601,
-                        "height": actual,
-                        "required": cardRequiredHeight(
-                            block, on: column.day,
-                            className: selectedClasses[index], days: days),
-                        "timeFont": renderedTime
-                            ? (cardTime(block, on: column.day, className: selectedClasses[index]).map(
-                                cardTimeFontSize) ?? 0) : 0,
-                    ]
-                    if let frame = fixtureGridMeasurements.cardFrames[
-                        fixtureCardKey(on: column.day, className: selectedClasses[index], entry: entry)]
-                    {
-                        card["frame"] = [
-                            "x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height,
-                        ]
-                    }
-                    cards.append(card)
+            for entry in column.layout.placements {
+                let block = entry.card.block
+                let source: String
+                let subject: String
+                switch block.content {
+                case .normal(let lesson):
+                    source = "normal"
+                    subject = lesson.names.subject
+                case .change(let change):
+                    source = "change"
+                    subject = change.after_subject
+                case .special(let item):
+                    source = item.kind.rawValue
+                    subject = item.lesson.subject
+                }
+                let actual = heights[(block.startPeriod - 1)..<block.endPeriod].reduce(0, +)
+                    + CGFloat(block.span - 1) * gridSpacing
+                let isCancellation: Bool = {
+                    if case .change(let item) = block.content { return item.isCancellation }
+                    return false
+                }()
+                let width = laneWidth(entry.laneSpan)
+                let renderedTime = isCancellation || block.startPeriod != block.endPeriod
+                    || commonPeriodTime(block.startPeriod, days: days) == nil
+                var card: [String: Any] = [
+                    "source": source, "subject": subject, "start": block.startPeriod, "end": block.endPeriod,
+                    "cancellation": isCancellation, "classes": entry.card.classNames,
+                    "lane": entry.lane, "day": column.day.iso8601, "height": actual,
+                    "required": cardRequiredHeight(entry.card, on: column.day, days: days, width: width),
+                    "timeFont": renderedTime ? (cardTime(entry.card, on: column.day).map {
+                        cardTimeFontSize($0, width: width)
+                    } ?? 0) : 0,
+                ]
+                if let frame = fixtureGridMeasurements.cardFrames[fixtureCardKey(on: column.day, entry: entry)] {
+                    card["frame"] = frameValues(frame)
+                }
+                if let frame = fixtureGridMeasurements.cardTextFrames[fixtureTextKey(on: column.day, card: entry.card)] {
+                    card["textFrame"] = frameValues(frame)
+                }
+                cards.append(card)
+            }
+            if FixtureGridMeasurements.capturesRectangleGeometry, column.fullDayEventTitle == nil {
+                for period in column.layout.emptyPeriods {
+                    let key = "\(column.day.iso8601)|\(period)"
+                    var empty: [String: Any] = ["day": column.day.iso8601, "period": period]
+                    if let frame = fixtureGridMeasurements.emptyFrames[key] { empty["frame"] = frameValues(frame) }
+                    empties.append(empty)
                 }
             }
         }
@@ -122,13 +143,122 @@ extension TimetableView {
             "subjectFont": gridUIFont(11).pointSize, "metadataFont": gridUIFont(9).pointSize,
             "eventFont": gridUIFont(14).pointSize, "periodFont": gridUIFont(15).pointSize,
             "headerFrames": fixtureGridMeasurements.headerFrames.filter { key, _ in days.contains { $0.iso8601 == key } }
-                .mapValues { ["x": $0.minX, "y": $0.minY, "height": $0.height] },
+                .mapValues(frameValues),
             "eventSizes": fixtureGridMeasurements.eventSizes.mapValues { ["width": $0.width, "height": $0.height] },
-            "heights": heights, "cards": cards,
+            "heights": heights, "cards": cards, "empties": empties,
             "days": days.map(\.iso8601), "eventsOnly": columns.allSatisfy { $0.fullDayEventTitle != nil },
             "commonClocks": (1...8).compactMap { commonPeriodTime($0, days: days) },
         ]
         return String(
             data: try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), encoding: .utf8)!
+    }
+}
+
+enum SimulatorWeekLayoutFixture {
+    static var enabled: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("--week-overlap-layout") || arguments.contains("--week-warning-layout")
+    }
+
+    static var monday: SchoolDate {
+        let period = SchoolDataPeriod.current()
+        return SchoolDate(year: period.schoolYear, month: period.half == 1 ? 5 : 11, day: 15)!.monday
+    }
+
+    static func seed(_ base: URL) throws {
+        let arguments = ProcessInfo.processInfo.arguments
+        let recovering = arguments.contains("--week-warning-recovered")
+        guard enabled, arguments.contains("--reset-fixture") || recovering else { return }
+        let warning = arguments.contains("--week-warning-layout")
+        let homeroom = "1_1", department = "1_IT"
+        let defaults = UserDefaults.standard
+        defaults.set(warning ? homeroom : "\(homeroom)|\(department)", forKey: "timetableSelectedClasses")
+        defaults.set(!warning, forKey: "timetableInternationalStudent")
+
+        let materials = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
+        guard var normal = materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue] else { throw MaterialError.invalidState }
+        let classes: [(Int, [Int], String, String)]
+        if warning {
+            classes = (1...5).map { ($0, [1, 2], homeroom, "架空通常科目") }
+        } else {
+            classes = [
+                (1, [1, 2], homeroom, "架空単独科目A"),
+                (1, [3, 4], homeroom, "架空重複科目B"),
+                (1, [3, 4], department, "留学生向け架空重複科目C"),
+                (1, [4], department, "留学生向け架空重複科目D"),
+                (1, [5], homeroom, "架空均等科目E"),
+                (1, [5], department, "留学生向け架空均等科目F"),
+                (1, [6], department, "留学生向け架空単独科目G"),
+                (2, [1], homeroom, "架空所属科目H"),
+                (2, [2], department, "架空所属科目I"),
+                (5, [1, 2], homeroom, "架空変更前科目J"),
+                (5, [1, 2], department, "架空変更前科目K"),
+            ]
+        }
+        normal.lessons = classes.flatMap { weekday, periods, className, subject in
+            periods.map { period in
+                PDFLesson(className: className, weekday: weekday, period: period,
+                    names: .init(subject: subject, teacher: "架空教員A", room: "架空教室A"), sourceText: subject, page: 1)
+            }
+        }
+        try materials.savePDFAnalysis(normal)
+        let friday = monday.addingDays(4)!.iso8601
+        if !warning, let source = materials.state.record(for: .changes) {
+            let targets = [homeroom, department]
+            let changeRows = targets.map { className in
+                ScheduleChange(change_date: friday, class_name: className, period: "1,2",
+                    before_subject: "", after_subject: "架空共通変更L", teacher: "架空教員B", room: "架空教室B",
+                    note: "変更", raw_text: "架空元行・共通変更", canonical_text: className,
+                    sourceRow: 2, explicitTargets: targets)
+            }
+            try materials.saveChangeAnalysis(ChangeAnalysis(sourceDigest: source.digest, sourceName: source.originalName,
+                defaultYear: monday.schoolYear, parsedAt: Date(), records: changeRows))
+        }
+        let wednesday = monday.addingDays(2)!.iso8601
+        let thursday = monday.addingDays(3)!.iso8601
+        let events: [SchoolEventsPayload.Event] = warning ? [
+            .init(startDate: monday.iso8601, endDate: monday.iso8601, title: "架空試験", tag: "テスト"),
+            .init(startDate: wednesday, endDate: wednesday, title: "架空試験", tag: "テスト"),
+            .init(startDate: wednesday, endDate: wednesday, title: "架空返却", tag: "テスト返却"),
+            .init(startDate: thursday, endDate: thursday, title: "月曜日授業", tag: "曜日振替"),
+            .init(startDate: thursday, endDate: thursday, title: "火曜日授業", tag: "曜日振替"),
+            .init(startDate: monday.iso8601, endDate: monday.iso8601,
+                  title: "架空行事の長い件名と追加のご案内", tag: "行事（授業あり）"),
+        ] : [
+            .init(startDate: friday, endDate: friday, title: "架空行事", tag: "行事（授業あり）")
+        ]
+        try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI")).save(
+            SchoolEventsPayload(version: "v1", schoolYear: monday.schoolYear, sourcePdfSha256: normal.sourceDigest,
+                                sourcePdfETag: "\"fictional\"", events: events))
+        if recovering {
+            try recoverSpecials(in: base, homeroom: homeroom)
+        }
+    }
+
+    private static func recoverSpecials(in base: URL, homeroom: String) throws {
+        let store = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
+        let classes = RecoveryValidator.specialClasses
+        let dates = [0, 2, 7, 8, 9].map { monday.addingDays($0)!.iso8601 }
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200))
+        for kind in SpecialScheduleKind.allCases {
+            let data = renderer.pdfData { context in
+                context.beginPage()
+                ("架空の確認済み資料" as NSString).draw(at: CGPoint(x: 20, y: 20), withAttributes: nil)
+            }
+            let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            let file = store.newStagingURL()
+            try data.write(to: file)
+            let name = "fictional-recovered-\(kind.rawValue).pdf"
+            let count = kind == .exam ? 6 : 8
+            let clocks = Dictionary(uniqueKeysWithValues: (1...count).map { ($0, TimetableSchedule.normalPeriodTimes[$0 - 1]) })
+            let lesson = SpecialScheduleLesson(date: dates[1], className: homeroom, period: 1,
+                spanStart: 1, spanEnd: 1, timeRange: "08:50〜09:35",
+                lines: [kind == .exam ? "架空確認済み試験" : "架空確認済み返却"], page: 1)
+            let analysis = SpecialScheduleAnalysis(kind: kind, sourceDigest: digest, sourceName: name, parsedAt: Date(),
+                schoolYear: monday.schoolYear, coveredDates: dates, coveredClasses: classes, periodTimes: clocks, lessons: [lesson],
+                dedicatedTimeDate: kind == .examReturn ? dates[1] : nil,
+                scopes: [SpecialScheduleScope(page: 1, classes: classes, dates: dates)])
+            try store.save(staged: file, analysis: analysis, originalName: name, byteCount: data.count, digest: digest)
+        }
     }
 }

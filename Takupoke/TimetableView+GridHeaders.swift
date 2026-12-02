@@ -37,7 +37,7 @@ extension TimetableView {
     }
 
     func dayHeaderCell(_ column: DayGridLayout) -> some View {
-        dayHeader(on: column.day, hasFullDayCard: column.fullDayEventTitle != nil)
+        dayHeader(on: column.day, hasFullDayCard: column.fullDayEventTitle != nil, hasIssue: column.hasWarning)
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: column.width, alignment: .top)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -49,7 +49,7 @@ extension TimetableView {
             .accessibilityIdentifier("timetable-day-\(column.day.iso8601)")
     }
 
-    private func dayHeader(on day: SchoolDate, hasFullDayCard: Bool) -> some View {
+    private func dayHeader(on day: SchoolDate, hasFullDayCard: Bool, hasIssue: Bool) -> some View {
         let plan = daySchedule.sourceIndex.plan(on:day)
         return VStack(alignment: .center, spacing: 2) {
             VStack(spacing: 0) {
@@ -60,24 +60,17 @@ extension TimetableView {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(day.month)月\(day.day)日、\(weekdayNames[day.schoolWeekday - 1])曜日" +
                                 (day == today ? "、今日" : ""))
-            if let warning = plan.weekdayOverrideWarning {
-                InlineWarning(warning)
+            if hasIssue {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel("要確認。詳細は週の時間割の上部にあります")
             }
             ForEach(Array(plan.headerEvents(hasFullDayCard: hasFullDayCard).enumerated()), id: \.offset) { _, event in
                 Text(TimetableDisplayText.kana(event.title))
                     .font(.caption2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            if plan.apiTest && selectedClasses.contains(where: { className in
-                !specials.contains { $0.kind == .exam && $0.applies(date: day.iso8601, className: className) }
-            }) {
-                InlineWarning("試験時間割：未公開または未解析です")
-            }
-            if plan.apiTestReturn && selectedClasses.contains(where: { className in
-                !specials.contains { $0.kind == .examReturn && $0.applies(date: day.iso8601, className: className) }
-            }) {
-                InlineWarning("試験返却時間割：未公開または未解析です")
             }
         }
         .padding(3)

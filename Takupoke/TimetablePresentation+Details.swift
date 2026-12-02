@@ -7,13 +7,19 @@ extension TimetablePresentation {
         return List {
             Section("通常の授業") {
                 LabeledContent("日付", value: selection.date.iso8601)
-                LabeledContent("クラス", value: TimetableDisplayText.className(lesson.className))
+                LabeledContent("クラス", value: TimetableDisplayText.classNames(
+                    selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
                                ? "\(selection.startPeriod)限" : "\(selection.startPeriod)〜\(selection.endPeriod)限")
                 LabeledContent("時刻", value: schedule.normalTime(from: selection.startPeriod, to: selection.endPeriod, on: selection.date))
                 LabeledContent("科目", value: TimetableDisplayText.continuous(names.detailSubject))
                 LabeledContent("教員", value: names.detailTeacher.isEmpty ? "記載なし" : TimetableDisplayText.continuous(names.detailTeacher))
                 LabeledContent("教室", value: names.detailRoom.isEmpty ? "記載なし" : TimetableDisplayText.continuous(names.detailRoom))
+                if selection.classNames.count > 1 {
+                    DisclosureGroup("元のセルの記載") {
+                        Text(TimetableDisplayText.kana(lesson.sourceText)).textSelection(.enabled)
+                    }
+                }
             }
         }
         .navigationTitle("授業詳細")
@@ -26,7 +32,8 @@ extension TimetablePresentation {
         return List {
             Section(item.kind.title) {
                 LabeledContent("日付", value: lesson.date)
-                LabeledContent("クラス", value: TimetableDisplayText.className(lesson.className))
+                LabeledContent("クラス", value: TimetableDisplayText.classNames(
+                    selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
                                ? "\(selection.startPeriod)限" : "\(selection.startPeriod)〜\(selection.endPeriod)限")
                 if let time = selection.timeRange { LabeledContent("時刻", value: time) }
@@ -68,6 +75,17 @@ extension TimetablePresentation {
                     }
                 }
                 if change.personallyEdited == true { Text("個人修正を反映").font(.caption) }
+            }
+            if !selection.additionalAffiliations.isEmpty {
+                Section("共通の変更の適用先") {
+                    Text(TimetableDisplayText.classNames([change.displayClassName] +
+                        selection.additionalAffiliations.map(\.change.displayClassName)))
+                    ForEach(selection.additionalAffiliations) { affiliation in
+                        NavigationLink(TimetableDisplayText.className(affiliation.change.displayClassName) + "の適用内容") {
+                            AnyView(changeDetail(affiliation))
+                        }
+                    }
+                }
             }
             ForEach(Array(comparison.groups.enumerated()), id: \.offset) { _, group in
                 let prefix = comparison.groups.count > 1 ? group.periods.map(String.init).joined(separator: "・") + "限　" : ""

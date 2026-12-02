@@ -42,13 +42,18 @@ extension TimetableView {
             if !changeClassesValue.isEmpty {
                 Button("時間割設定に戻す") { changeClassesValue = "" }
             }
-            ChangePendingWarning(targets: pending)
+            if !includesChanges || changeRange != .week || Set(listClasses) != Set(selectedClasses) {
+                ChangePendingWarning(targets: pending)
+            }
             if listClasses.isEmpty {
                 Text("対象クラスを選んでください。")
                     .foregroundStyle(.secondary)
             } else if changes == nil {
-                Text("時間割変更の解析結果がありません。")
-                    .foregroundStyle(.secondary)
+                if !includesChanges {
+                    NavigationLink("時間割変更の資料を確認") {
+                        ChangeAnalysisView(model: model, mappings: mappings)
+                    }
+                }
             } else if visible.isEmpty {
                 if pending.isEmpty {
                     Text("この範囲の時間割変更はありません。")

@@ -54,6 +54,7 @@ struct LessonSelection: Identifiable {
     let date: SchoolDate
     let startPeriod: Int
     let endPeriod: Int
+    var classNames: [String] = []
 }
 
 struct ChangeSelection: Identifiable {
@@ -63,6 +64,7 @@ struct ChangeSelection: Identifiable {
     let baseSpecialLessons: [TimetableSchedule.SpecialItem]
     let relatedChanges: [ScheduleChange]
     let comparison: ChangeComparison
+    var additionalAffiliations: [ChangeSelection] = []
 }
 
 struct SpecialSelection: Identifiable {
@@ -71,4 +73,5 @@ struct SpecialSelection: Identifiable {
     let startPeriod: Int
     let endPeriod: Int
     let timeRange: String?
+    var classNames: [String] = []
 }

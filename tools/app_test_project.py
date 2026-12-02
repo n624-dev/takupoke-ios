@@ -132,7 +132,8 @@ TIMETABLE_DATE_SITES = {
 
 def instrument_timetable_date(text, filename):
     fixture = (
-        '(SimulatorChangeRowSkipFixture.targetUpgradeEnabled ? SimulatorChangeRowSkipFixture.targetUpgradeDay : '
+        '(SimulatorWeekLayoutFixture.enabled ? SimulatorWeekLayoutFixture.monday : '
+        'SimulatorChangeRowSkipFixture.targetUpgradeEnabled ? SimulatorChangeRowSkipFixture.targetUpgradeDay : '
         'SimulatorAuxiliaryStoreFixture.fixedDayEnabled ? SimulatorAuxiliaryStoreFixture.day : '
         'SimulatorEventsYearFixture.enabled ? SimulatorEventsYearFixture.day : '
         '((ProcessInfo.processInfo.arguments.contains("--selection-snapshot") || '
@@ -431,6 +432,65 @@ def instrument_recovery_fixture(text):
         }
 """)
 
+def instrument_timetable_day_geometry(text):
+    marker = next(line for line in text.splitlines() if '.accessibilityIdentifier("timetable-event-' in line)
+    text = text.replace(marker, marker + '''
+            .onGeometryChange(for: CGSize?.self) { proxy in
+                FixtureGridMeasurements.capturesDetailGeometry ? proxy.size : nil
+            } action: { observed in
+                guard let size = observed, fixtureGridMeasurements.eventSizes[title] != size else { return }
+                FixtureWeekMotionRecorder.shared.recordGridGeometryWrite()
+                fixtureGridMeasurements.eventSizes[title] = size
+            }
+''')
+    # The observer must be inside offset so its frame includes the
+    # ancestor's translation, rather than measuring offset's layout box.
+    marker = next(line for line in text.splitlines() if '.offset(x: CGFloat(entry.startLane)' in line)
+    text = text.replace(marker, '''
+                    .onGeometryChange(for: CGRect?.self) { proxy in
+                        FixtureGridMeasurements.capturesDetailGeometry ? proxy.frame(in: .named("fixture-grid")) : nil
+                    } action: { observed in
+                        guard let frame = observed else { return }
+                        let key = fixtureCardKey(on: day, entry: entry)
+                        if fixtureGridMeasurements.cardFrames[key] != frame {
+                            FixtureWeekMotionRecorder.shared.recordGridGeometryWrite()
+                            fixtureGridMeasurements.cardFrames[key] = frame
+                        }
+                    }
+''' + marker)
+    marker = next(line for line in text.splitlines() if '.offset(y: origins[period - 1])' in line)
+    text = text.replace(marker, r'''
+                .onGeometryChange(for: CGRect?.self) { proxy in
+                    FixtureGridMeasurements.capturesRectangleGeometry ? proxy.frame(in: .named("fixture-grid")) : nil
+                } action: { observed in
+                    guard let frame = observed else { return }
+                    let key = "\(day.iso8601)|\(period)"
+                    if fixtureGridMeasurements.emptyFrames[key] != frame {
+                        FixtureWeekMotionRecorder.shared.recordGridGeometryWrite()
+                        fixtureGridMeasurements.emptyFrames[key] = frame
+                    }
+                }
+''' + marker)
+    return text
+
+
+def instrument_timetable_card_text(text):
+    marker = '            .padding(3)\n'
+    assert text.count(marker) == 1, 'Lesson text geometry insertion point missing or duplicated'
+    return text.replace(marker, '''
+            .onGeometryChange(for: CGRect?.self) { proxy in
+                FixtureGridMeasurements.capturesRectangleGeometry ? proxy.frame(in: .named("fixture-grid")) : nil
+            } action: { observed in
+                guard let frame = observed else { return }
+                let key = fixtureTextKey(on: day, card: card)
+                if fixtureGridMeasurements.cardTextFrames[key] != frame {
+                    FixtureWeekMotionRecorder.shared.recordGridGeometryWrite()
+                    fixtureGridMeasurements.cardTextFrames[key] = frame
+                }
+            }
+''' + marker)
+
+
 def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
     repo = Path(__file__).resolve().parents[1]
     check_root = repo if check_root is None else Path(check_root)
@@ -578,31 +638,9 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
             }
 ''')
         if path.name == 'TimetableView+DayColumns.swift':
-            marker = next(line for line in text.splitlines() if '.accessibilityIdentifier("timetable-event-' in line)
-            text = text.replace(marker, marker + '''
-            .onGeometryChange(for: CGSize?.self) { proxy in
-                FixtureGridMeasurements.capturesDetailGeometry ? proxy.size : nil
-            } action: { observed in
-                guard let size = observed, fixtureGridMeasurements.eventSizes[title] != size else { return }
-                FixtureWeekMotionRecorder.shared.recordGridGeometryWrite()
-                fixtureGridMeasurements.eventSizes[title] = size
-            }
-''')
-            # The observer must be inside offset so its frame includes the
-            # ancestor's translation, rather than measuring offset's layout box.
-            marker = next(line for line in text.splitlines() if '.offset(x: CGFloat(entry.lane)' in line)
-            text = text.replace(marker, '''
-                    .onGeometryChange(for: CGRect?.self) { proxy in
-                        FixtureGridMeasurements.capturesDetailGeometry ? proxy.frame(in: .named("fixture-grid")) : nil
-                    } action: { observed in
-                        guard let frame = observed else { return }
-                        let key = fixtureCardKey(on: day, className: className, entry: entry)
-                        if fixtureGridMeasurements.cardFrames[key] != frame {
-                            FixtureWeekMotionRecorder.shared.recordGridGeometryWrite()
-                            fixtureGridMeasurements.cardFrames[key] = frame
-                        }
-                    }
-''' + marker)
+            text = instrument_timetable_day_geometry(text)
+        if path.name == 'TimetableView+Cards.swift':
+            text = instrument_timetable_card_text(text)
         if path.name == 'TimetableView+Grid.swift':
             text = instrument_week_motion(text)
             marker = next(line for line in text.splitlines() if '.modifier(WeekGridAccessibility(' in line)

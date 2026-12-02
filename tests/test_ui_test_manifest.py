@@ -608,6 +608,14 @@ precondition(landed != rendered(using: WeekPageMotion()))
         probe = """import Foundation
 import Observation
 
+enum SimulatorWeekLayoutFixture {
+    static let enabled = false
+    static let monday = SchoolDate(iso8601: "2032-04-05")!
+}
+enum SimulatorChangeRowSkipFixture {
+    static let targetUpgradeEnabled = false
+    static let targetUpgradeDay = SchoolDate(iso8601: "2032-04-05")!
+}
 enum SimulatorAuxiliaryStoreFixture {
     static let fixedDayEnabled = false
     static let day = SchoolDate(iso8601: "2032-04-05")!
@@ -1605,7 +1613,7 @@ METHOD
 
     def test_all_source_tests_are_assigned_once_and_both_os_checks_are_required(self):
         manifest.validate_source(manifest.check_source())
-        self.assertEqual(len(manifest.selected_tests("all")), 46)
+        self.assertEqual(len(manifest.selected_tests("all")), 48)
         self.assertIn("testStatusScreenUsesPublicResourcesAndDataRoutes", manifest.SHARDS["A"])
         self.assertIn(manifest.SCHOOL_COUNTDOWN_NOTIFICATION_TEST, manifest.SHARDS["A"])
         self.assertIn(manifest.COUNTDOWN_DELETE_TEST, manifest.SHARDS["A"])

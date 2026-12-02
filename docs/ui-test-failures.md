@@ -6922,3 +6922,10 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - 2026-12-02、LinuxのPython全体検査中、`test_prepare_ios27_runtime` のiOS 26 exportケースで `partial-verifying-stuck` と `partial-verifying-expired-ready` が、架空Runtime状態を扱う子プロセスの15秒上限で停止した。同時にSwiftビルドが進行中。実Apple Runtimeは未実行。
 - `partial-verifying-stuck|partial-verifying-expired-ready` を検索し、`prepare-ios26-runtime.py` とテスト本体の方式を照合した。今回はファイル取得機能の差分から独立した準備プローブ。下位原因は未確定。元の時間条件と検査を保って単独で比較する。
+
+### #243 時間割の生成アプリをLinuxで全生成できなかった
+
+- 2026-12-02 07:22 UTC、作業差分、Swift 6.1.2／Linux。時間割の配置・警告ケースを追加した後、所有一時領域に生成アプリを作る `tools/app_test_project.py` が OpenStep 設定の `plutil -convert json` で終了1。製品Swiftの構文検査とUIテスト一覧の抽出は通過。生成された画面やSimulatorのテストは未到達。一時領域は回収済み。
+- 検索語 `plutil|Unimplemented` で N190 のLinux全生成停止を照合した。今回は通常アプリの生成時で、同じApple用の設定変換に到達して停止した。Linuxでは実際のSwift書き換えを直接検査し、macOSの完全なプロジェクト生成・ビルドと実画面の検証を別に確認する。
+- `FirstFailedSpecial|MergedCardsFromAllSources|testTimetableCommonClocksAndEventOnlyWeekScale|FixtureActiveGridMetrics` で N96、正式528、週送り限定45127238474等を照合した。資料詳細の入口を実表示枠で確認し、共通変更カードには1回の実接触を送る。新しく取得する空欄の実座標は2つの配置検証に限定し、既存の週送り計測中の診断制限を維持した。Apple環境での再現は確認待ち。
+- 同日の Linux manifest 52件は4件失敗。新規2件を含む全件数が45件の固定期待と不一致、生成日付のSwift対照に新しい架空日付の宣言がなく型検査で停止、新規警告ケースの名前がVoiceOverの後に整列して通常検査の実行順アサーションに不一致（Bと全テスト）。固定期待を47件へ更新し、Swift対照に実生成式の新しい依存を含め、警告ケース名を時間割の既存ケース群にそろえた。全ケースの一意性、順序、ネイティブ実行条件は維持する。

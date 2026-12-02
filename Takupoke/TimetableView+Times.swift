@@ -17,9 +17,12 @@ extension TimetableView {
         daySchedule.slotTime(slot, on: day, className: className, period: period)
     }
 
-    func cardTime(_ block: TimetableSchedule.GridBlock, on day: SchoolDate,
-                  className: String) -> String? {
-        daySchedule.cardTime(block, on: day, className: className)
+    func cardTime(_ card: TimetableSchedule.DayCard, on day: SchoolDate) -> String? {
+        let schedule = daySchedule
+        let times = zip(card.blocks, card.classNames).map { block, className in
+            schedule.cardTime(block, on: day, className: className)
+        }
+        return Set(times).count == 1 ? times.first.flatMap { $0 } : nil
     }
 
     func normalTime(from start: Int, to end: Int) -> String {
