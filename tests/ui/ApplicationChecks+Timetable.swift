@@ -4,16 +4,17 @@ import CryptoKit
 
 extension ApplicationChecks {
     func testHomeClockSettingChangesAcrossBoundariesUpdateTheActualInProgressLabel() {
+        let inProgress = ui("授業中", "Lesson in Progress")
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空境界確認科目A")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertFalse(card.label.contains("授業中"), app.debugDescription)
+        XCTAssertFalse(card.label.contains(inProgress), app.debugDescription)
         let begin = app.buttons["開始境界で設定変更"]
         XCTAssertTrue(begin.isHittable); begin.tap()
-        let active = expectation(for: NSPredicate { _, _ in card.exists && card.label.contains("授業中") }, evaluatedWith: card)
+        let active = expectation(for: NSPredicate { _, _ in card.exists && card.label.contains(inProgress) }, evaluatedWith: card)
         XCTAssertEqual(XCTWaiter.wait(for: [active], timeout: 10), .completed, app.debugDescription)
         let end = app.buttons["終了境界で設定変更"]
         XCTAssertTrue(end.isHittable); end.tap()
-        let inactive = expectation(for: NSPredicate { _, _ in card.exists && !card.label.contains("授業中") }, evaluatedWith: card)
+        let inactive = expectation(for: NSPredicate { _, _ in card.exists && !card.label.contains(inProgress) }, evaluatedWith: card)
         XCTAssertEqual(XCTWaiter.wait(for: [inactive], timeout: 10), .completed, app.debugDescription)
     }
     var weekNoticeDisclosure: XCUIElement {
@@ -189,6 +190,9 @@ extension ApplicationChecks {
         captureWeekEvidence("week-weekend-makeup-and-event", showing: [saturday, sunday])
     }
     func testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork() {
+        let home = ui("ホーム", "Home")
+        let timetable = ui("時間割", "Timetable")
+        let lessonDetails = ui("授業詳細", "Lesson Details")
         func openFirstLesson(_ surface: String) {
             tab(surface)
             let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目")).firstMatch
@@ -217,17 +221,17 @@ extension ApplicationChecks {
             // Use the actual visible card, once. Do not rely on the framework's
             // inferred activation point or retry a missing presentation.
             card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            guard app.navigationBars["授業詳細"].waitForExistence(timeout: 10) else {
+            guard app.navigationBars[lessonDetails].waitForExistence(timeout: 10) else {
                 print("SELECTION_CARD trace=" + app.staticTexts["fixture-selection-trace"].label)
                 recoveryScreenshot("selection-detail-unresolved-" + surface)
                 XCTFail("One physical card tap did not open lesson detail: " + app.debugDescription)
                 return
             }
         }
-        for surface in ["ホーム", "時間割"] {
+        for (surface, surfaceState) in [(home, "home"), (timetable, "timetable")] {
             // A changed raw source deliberately retains the last good analysis.
             // Start each surface from a fresh, matching source/analysis pair.
-            if surface == "時間割" {
+            if surface == timetable {
                 app.terminate()
                 launchReady()
             }
@@ -237,7 +241,7 @@ extension ApplicationChecks {
             let busy = app.staticTexts["fixture-selection-busy"]
             let started = expectation(for: NSPredicate(format: "label == %@", "架空処理中"), evaluatedWith: busy)
             wait(for: [started], timeout: 5)
-            XCTAssertTrue(app.navigationBars["授業詳細"].exists, app.debugDescription)
+            XCTAssertTrue(app.navigationBars[lessonDetails].exists, app.debugDescription)
             let outcome = app.staticTexts["fixture-selection-busy-outcome"]
             XCTAssertEqual(outcome.label, "released=false;completion=pending")
             app.buttons["架空処理を終了"].tap()
@@ -251,7 +255,6 @@ extension ApplicationChecks {
                     ["false", "true"].map { "released=\($0);completion=\(completion)" }
                 }
                 let outcomeState = allowedOutcomes.contains(currentOutcome) ? currentOutcome : "unknown"
-                let surfaceState = ["ホーム": "home", "時間割": "timetable"][surface] ?? "unknown"
                 print("SYNTHETIC_BUSY_RELEASE failed;surface=\(surfaceState);busy=\(busyState);"
                     + "outcome=\(outcomeState)")
             }
@@ -261,14 +264,14 @@ extension ApplicationChecks {
                 evaluatedWith: outcome)
             wait(for: [completed], timeout: 10)
             XCTAssertEqual(app.staticTexts["fixture-selection-data"].label, initial)
-            XCTAssertTrue(app.navigationBars["授業詳細"].exists, app.debugDescription)
+            XCTAssertTrue(app.navigationBars[lessonDetails].exists, app.debugDescription)
             app.buttons["架空正式更新"].tap()
-            XCTAssertTrue(app.navigationBars["授業詳細"].waitForNonExistence(timeout: 15), app.debugDescription)
+            XCTAssertTrue(app.navigationBars[lessonDetails].waitForNonExistence(timeout: 15), app.debugDescription)
             XCTAssertNotEqual(app.staticTexts["fixture-selection-data"].label, initial, app.debugDescription)
             let adopted = app.staticTexts["fixture-selection-data"].label
             openFirstLesson(surface)
             app.buttons["架空原本更新"].tap()
-            XCTAssertTrue(app.navigationBars["授業詳細"].waitForNonExistence(timeout: 15), app.debugDescription)
+            XCTAssertTrue(app.navigationBars[lessonDetails].waitForNonExistence(timeout: 15), app.debugDescription)
             XCTAssertNotEqual(app.staticTexts["fixture-selection-data"].label, adopted, app.debugDescription)
             print(
                 "SYNTHETIC_SELECTION_UI \(surface): busy-only kept detail; actual formal and source writes closed detail"
@@ -276,19 +279,26 @@ extension ApplicationChecks {
         }
     }
     func testHomeTimetableAndWeekCalendar() throws {
-        XCTAssertTrue(app.staticTexts["今日の予定"].waitForExistence(timeout: 10))
-        tab("時間割")
-        guard let first = readyWeekCard(matching: { $0.contains("架空科目A") && $0.contains("限から") }) else {
+        let timetable = ui("時間割", "Timetable")
+        let lessonDetails = ui("授業詳細", "Lesson Details")
+        let next = ui("次へ", "Next")
+        let previousWeek = ui("前週", "Previous Week")
+        let nextWeek = ui("翌週", "Next Week")
+        let mergedPeriod = ui("限から", "Periods ")
+        XCTAssertTrue(app.staticTexts[ui("今日の予定", "Today’s Timetable")].waitForExistence(timeout: 10))
+        tab(timetable)
+        guard let first = readyWeekCard(matching: { $0.contains("架空科目A") && $0.contains(mergedPeriod) }) else {
             XCTFail("The timetable must contain a visible and operable merged lesson: " + app.debugDescription)
             return
         }
         XCTAssertGreaterThan(first.height, 0)
         try tapWeekCard(first)
         XCTAssertTrue(app.staticTexts["架空教員A"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
-        dismissLesson()
-        let calendars = app.buttons.matching(identifier:"timetable-week-calendar").matching(
-            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "月", "日から")
-        )
+        dismissLesson(title: lessonDetails)
+        let range = ui(#"\d{1,2}月\d{1,2}日から\d{1,2}月\d{1,2}日"#,
+                       #"[A-Z][a-z]{2} \d{1,2} through [A-Z][a-z]{2} \d{1,2}"#)
+        let calendars = app.buttons.matching(identifier: "timetable-week-calendar")
+            .matching(NSPredicate(format: "label MATCHES %@", range))
         // A background calendar can exist before the detail sheet has closed.
         // Keep the original five-second budget and require the current visible,
         // unique native control before one physical contact; never retry it.
@@ -298,14 +308,14 @@ extension ApplicationChecks {
             // state together; live getter chains can outlive their native nodes.
             guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
             guard !nodes.contains(where:{ $0.elementType == .navigationBar &&
-                ($0.identifier == "授業詳細" || $0.label == "授業詳細") }),
+                ($0.identifier == lessonDetails || $0.label == lessonDetails) }),
                 let navigation=nodes.first(where:{ $0.elementType == .navigationBar }) else { return false }
             let viewport=ObservedScreenGeometry.bodyViewport(app:root.frame,navigation:navigation.frame,
                 tab:nodes.first(where:{ $0.elementType == .tabBar })?.frame,
                 keyboards:nodes.filter { $0.elementType == .keyboard }.map(\.frame),
-                footers:nodes.filter { $0.elementType == .button && $0.label == "次へ" }.map(\.frame))
+                footers:nodes.filter { $0.elementType == .button && $0.label == next }.map(\.frame))
             let current=nodes.filter { $0.elementType == .button &&
-                $0.identifier == "timetable-week-calendar" && $0.label.contains("月") && $0.label.contains("日から") }
+                $0.identifier == "timetable-week-calendar" && $0.label.range(of: "^" + range + "$", options: .regularExpression) != nil }
             if current.count>1 { ambiguousCalendar=true;return true }
             guard current.count==1 else { return false }
             let observed=current[0],frame=observed.frame
@@ -325,18 +335,19 @@ extension ApplicationChecks {
             return
         }
         calendar.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
-        XCTAssertTrue(app.buttons["この週へ移動"].waitForExistence(timeout: 5))
-        tapToolbar("キャンセル", bar: "週を選ぶ")
-        XCTAssertFalse(app.buttons["この週へ移動"].exists)
-        if app.buttons["翌週"].exists {
+        let goToWeek = app.buttons[ui("この週へ移動", "Go to This Week")]
+        XCTAssertTrue(goToWeek.waitForExistence(timeout: 5))
+        tapToolbar(ui("キャンセル", "Cancel"), bar: ui("週を選ぶ", "Select Week"))
+        XCTAssertFalse(goToWeek.exists)
+        if app.buttons[nextWeek].exists {
             let calendar = app.buttons["timetable-week-calendar"]
             let initial = calendar.label
-            tap("翌週")
+            tap(nextWeek)
             let next = calendar.label
             XCTAssertNotEqual(initial, next)
-            XCTAssertTrue(app.buttons["前週"].exists)
+            XCTAssertTrue(app.buttons[previousWeek].exists)
             let grid = app.scrollViews["timetable-week-grid"]
-            let region = grid.frame.intersection(bodyViewport(navigation: "時間割"))
+            let region = grid.frame.intersection(bodyViewport(navigation: timetable))
             XCTAssertGreaterThan(region.width, 230)
             XCTAssertGreaterThan(region.height, 30)
             let origin = app.coordinate(withNormalizedOffset: .zero)
@@ -346,41 +357,45 @@ extension ApplicationChecks {
             start.press(forDuration: 0.08, thenDragTo: start.withOffset(CGVector(dx: 195, dy: 0)))
             let moved = expectation(for: NSPredicate(format: "label == %@", initial), evaluatedWith: calendar)
             XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed)
-            let returning = grid.frame.intersection(bodyViewport(navigation: "時間割"))
+            let returning = grid.frame.intersection(bodyViewport(navigation: timetable))
             XCTAssertGreaterThan(returning.width, 230)
             XCTAssertGreaterThan(returning.height, 30)
             let right = origin.withOffset(CGVector(dx: returning.maxX - 35, dy: returning.minY + 20))
             right.press(forDuration: 0.08, thenDragTo: right.withOffset(CGVector(dx: -195, dy: 0)))
             let movedForward = expectation(for: NSPredicate(format: "label == %@", next), evaluatedWith: calendar)
             XCTAssertEqual(XCTWaiter.wait(for: [movedForward], timeout: 8), .completed)
-            tap("前週")
+            tap(previousWeek)
             XCTAssertEqual(calendar.label, initial)
-            tap("翌週")
-            tap("前週")
+            tap(nextWeek)
+            tap(previousWeek)
             XCTAssertEqual(calendar.label, initial)
         }
     }
 
     func testChangedRoomInHomeWeekAndList() {
+        let changes = ui("時間割変更", "Timetable Changes")
         func readDetail(from button: XCUIElement) {
             let target = visible(button)
             XCTAssertTrue(target.isEnabled && target.isHittable)
             target.tap()
-            screen("時間割変更")
+            screen(changes)
             let pair = app.collectionViews.descendants(matching: .any).matching(identifier: "change-detail-room").element
-            XCTAssertTrue(visible(pair, navigation: "時間割変更").exists)
-            XCTAssertEqual(pair.label, "教室、変更前、架空教室A、変更後、架空移動先B")
-            XCTAssertEqual(pair.value as? String, "変更前は通常時間割から補完")
-            XCTAssertTrue(visible(app.collectionViews.staticTexts["変更理由、架空の室内点検"], navigation: "時間割変更").exists)
-            XCTAssertTrue(visible(app.collectionViews.staticTexts["この変更の更新日時、2032/04/02 08:05"], navigation: "時間割変更").exists)
-            dismissLesson(title: "時間割変更")
-            XCTAssertTrue(app.navigationBars["時間割変更"].waitForNonExistence(timeout: 10))
+            XCTAssertTrue(visible(pair, navigation: changes).exists)
+            XCTAssertEqual(pair.label, ui("教室、変更前、架空教室A、変更後、架空移動先B", "Room, before, 架空教室A, after, 架空移動先B"))
+            XCTAssertEqual(pair.value as? String, ui("変更前は通常時間割から補完", "Original value filled in from Regular Timetable"))
+            let reason = ui("変更理由、架空の室内点検", "Reason for Change, 架空の室内点検")
+            XCTAssertTrue(visible(app.collectionViews.staticTexts[reason], navigation: changes).exists)
+            let updated = ui("この変更の更新日時、2032/04/02 08:05", "Change Updated At, Apr 2, 2032 08:05")
+            XCTAssertTrue(visible(app.collectionViews.staticTexts[updated], navigation: changes).exists)
+            dismissLesson(title: changes)
+            XCTAssertTrue(app.navigationBars[changes].waitForNonExistence(timeout: 10))
         }
         let destination = NSPredicate(format: "label CONTAINS %@", "架空移動先B")
         readDetail(from: app.collectionViews.buttons.matching(destination).element)
-        tab("時間割")
+        tab(ui("時間割", "Timetable"))
         readDetail(from: app.scrollViews["timetable-week-grid"].buttons.matching(destination).element)
-        let summary = NSPredicate(format: "label CONTAINS %@", "教室変更　架空教室A → 架空移動先B")
+        let summary = NSPredicate(format: "label CONTAINS %@",
+            ui("教室変更　架空教室A → 架空移動先B", "Room Change: 架空教室A → 架空移動先B"))
         readDetail(from: app.collectionViews.buttons.matching(summary).element)
     }
 
@@ -410,6 +425,16 @@ extension ApplicationChecks {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
     }
 
+    func timetableMonthDay(_ isoDate: String) throws -> String {
+        let components = isoDate.split(separator: "-")
+        XCTAssertEqual(components.count, 3, isoDate)
+        let month = try XCTUnwrap(components.dropFirst().first.flatMap { Int($0) }, isoDate)
+        let day = try XCTUnwrap(components.last.flatMap { Int($0) }, isoDate)
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let name = try XCTUnwrap(months.indices.contains(month - 1) ? months[month - 1] : nil, isoDate)
+        return ui("\(month)月\(day)日", "\(name) \(day)")
+    }
+
     private func selectTypeSize(_ title: String) throws -> [String: Any] {
         app.buttons["fixture-type-size"].tap()
         app.buttons[title].tap()
@@ -417,7 +442,7 @@ extension ApplicationChecks {
     }
 
     func testTimetableDynamicTypeScalesAndRestoresStandardLayout() throws {
-        tab("時間割")
+        tab(ui("時間割", "Timetable"))
         let standard = try gridMetrics()
         func number(_ key: String, in value: [String: Any]) throws -> Double {
             try XCTUnwrap(value[key] as? Double)
@@ -509,9 +534,11 @@ extension ApplicationChecks {
             XCTAssertEqual(oldTimes.count, newTimes.count)
             for (old, new) in zip(oldTimes, newTimes) { XCTAssertGreaterThan(new, old) }
             // Read actual rendered card bounds as well as the layout metrics.
-            let first = app.buttons.matching(
-                NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "架空科目A", "月")
-            ).firstMatch
+            let days = try XCTUnwrap(enlarged["days"] as? [String])
+            let firstDay = try XCTUnwrap(days.first)
+            let day = try timetableMonthDay(firstDay)
+            let first = app.scrollViews["timetable-week-grid"].buttons.matching(
+                NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", day, "架空科目A")).firstMatch
             XCTAssertTrue(first.exists)
             XCTAssertEqual(first.frame.width, try number("width", in: enlarged), accuracy: 1)
             previous = enlarged
@@ -526,11 +553,12 @@ extension ApplicationChecks {
     }
 
     func testTimetableUsesSystemTextSize() throws {
-        tab("時間割")
+        let timetable = ui("時間割", "Timetable")
+        tab(timetable)
         let dateButton = app.buttons["timetable-week-calendar"]
-        _ = visible(dateButton, navigation: "時間割")
+        _ = visible(dateButton, navigation: timetable)
         // At a term boundary take the only available direction once to test the full three-button row.
-        let labels = ["前週", "翌週"]
+        let labels = [ui("前週", "Previous Week"), ui("翌週", "Next Week")]
         let initial = try XCTUnwrap(snapshotNodes(in: app.snapshot()))
         let initialDirections = initial.filter { $0.elementType == .button && labels.contains($0.label) }
         if initialDirections.count == 1 { tap(initialDirections[0].label) }
@@ -758,9 +786,10 @@ extension ApplicationChecks {
                 utterances.append(output.utterance)
                 if output.utterance.contains("架空科目甲") { break }
             }
-            for name in ["架空科目甲", "架空教員甲", "架空教室甲",
-                         ui("科目", "Subject"), ui("教員", "Teacher"), ui("教室", "Room")] {
-                XCTAssertTrue(utterances.contains { $0.contains(name) }, utterances.joined(separator: " | "))
+            let card = try XCTUnwrap(utterances.first { $0.contains("架空科目甲") }, utterances.joined(separator: " | "))
+            for name in ["架空科目甲", "架空教員甲", "架空教室甲", ui("科目", "Subject"),
+                         ui("時刻", "Time"), ui("教員", "Teacher"), ui("教室", "Room")] {
+                XCTAssertTrue(card.contains(name), card)
             }
         }
 
@@ -911,7 +940,7 @@ extension ApplicationChecks {
         XCTAssertTrue(changedMode.isEnabled && changedMode.isHittable)
         changedMode.tap()
         let common = visible(card(for: "架空共通変更L"), navigation: ui("時間割", "Timetable"))
-        XCTAssertTrue(common.label.contains(ui("1-1・1-IT", "1-1, 1-IT")))
+        XCTAssertTrue(common.label.contains(ui("1-1・1-IT", "1-1, 1-IT")), common.label)
         guard let commonFrame = readyWeekCard(matching: { $0.contains("架空共通変更L") }) else {
             XCTFail("The shared change has no unique visible card")
             return
@@ -928,7 +957,9 @@ extension ApplicationChecks {
     }
 
     func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery() throws {
-        tab(ui("時間割", "Timetable"))
+        let timetable = ui("時間割", "Timetable")
+        let needsAttention = ui("要確認", "Needs attention")
+        tab(timetable)
         let grid = app.scrollViews["timetable-week-grid"]
         let summary = weekNoticeDisclosure
         let multiple = ui("時間割の警告 3件", "3 Timetable Warnings")
@@ -971,20 +1002,12 @@ extension ApplicationChecks {
         let returnText = ui("試験返却時間割の資料を解析できませんでした。正常な解析結果がありません。", "Unable to analyze the document for Exam Return Timetable. No successful analysis result is available.")
         let overrideText = ui("曜日振替を確定できません。曜日振替を反映していません。", "Unable to confirm the weekday substitution. It has not been applied.")
         let halfHeader = try weekRect((initial["headerFrames"] as? [String: [String: Double]])?[morning])
-        func monthDay(_ iso: String) throws -> String {
-            let parts = iso.split(separator: "-")
-            let month = try XCTUnwrap(Int(parts[1]))
-            let day = try XCTUnwrap(Int(parts[2]))
-            let monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-            let name = try XCTUnwrap(monthNames.indices.contains(month - 1) ? monthNames[month - 1] : nil)
-            return ui("\(month)月\(day)日", "\(name) \(day)")
-        }
-        let examDates = try [monthDay(morning), monthDay(wednesday)]
-        let returnDate = try monthDay(wednesday)
+        let examDates = try [morning, wednesday].map(timetableMonthDay)
+        let returnDate = try timetableMonthDay(wednesday)
         let examScopeText = ui("\(examDates.joined(separator: "、"))（1-1）",
                                "\(examDates.joined(separator: ", ")) (1-1)")
         let returnScopeText = ui("\(returnDate)（1-1）", "\(returnDate) (1-1)")
-        let overrideScopeText = try monthDay(thursday)
+        let overrideScopeText = try timetableMonthDay(thursday)
         let warningRows = [
             (examText, "week-aggregated-exam-days"),
             (returnText, "week-aggregated-return-days"),
@@ -1019,9 +1042,9 @@ extension ApplicationChecks {
         let dayHeaderID = "timetable-day-" + morning
         let dayHeader = grid.descendants(matching: .any)[dayHeaderID].firstMatch
         let marked = visible(dayHeader, navigation: ui("時間割", "Timetable"))
-        XCTAssertTrue(marked.label.contains(ui("要確認", "Needs Attention")))
+        XCTAssertTrue(marked.label.contains(needsAttention), marked.label)
         captureWarningEvidence("week-header-markers", anchor: marked)
-        XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains(ui("要確認", "Needs Attention")))
+        XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains(needsAttention))
         let fullLesson = visible(firstLesson.element, navigation: ui("時間割", "Timetable"))
         XCTAssertTrue(contained(fullLesson, in: bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)))
 
@@ -1060,9 +1083,9 @@ extension ApplicationChecks {
                     + warningRows.map(\.0)),
                 NSPredicate(format: "identifier == %@", dayHeaderID),
             ]))
-        let largeHeader = visible(dayHeader, navigation: ui("時間割", "Timetable"), scrollLabels: scrollAnchors,
+        let largeHeader = visible(dayHeader, navigation: timetable, scrollLabels: scrollAnchors,
                                   allowPartiallyVisibleScrollLabels: true)
-        let viewport = bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)
+        let viewport = bodyViewport(navigation: timetable).intersection(grid.frame)
         captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,
                                textSize: "accessibility-extra-extra-extra-large")
 
@@ -1090,12 +1113,12 @@ extension ApplicationChecks {
         XCTAssertFalse(app.collectionViews.staticTexts[returnText].exists)
         setWeekNoticeExpanded(false)
         let clearHeader = visible(dayHeader, navigation: ui("時間割", "Timetable"))
-        XCTAssertFalse(clearHeader.label.contains(ui("要確認", "Needs Attention")))
+        XCTAssertFalse(clearHeader.label.localizedCaseInsensitiveContains(needsAttention), clearHeader.label)
         let confirmedEmpty = app.descendants(matching: .any)["timetable-empty-\(morning)-1"].firstMatch
         let row = visible(confirmedEmpty, navigation: ui("時間割", "Timetable"))
         XCTAssertEqual(row.label, "—")
         captureWarningEvidence("week-confirmed-special-empty", anchor: row)
-        XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains(ui("要確認", "Needs Attention")))
+        XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains(needsAttention))
         let exams = [card(for: "架空確認済み試験"), card(for: "架空確認済み返却")]
         _ = visible(exams[0], navigation: ui("時間割", "Timetable"))
         captureWeekEvidence("week-overlapping-exam-and-return", showing: exams)
@@ -1108,7 +1131,7 @@ extension ApplicationChecks {
         XCTAssertNotEqual(followingDays.first, days.first)
         XCTAssertEqual(app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count, 0)
         let nextHeader = grid.descendants(matching: .any)["timetable-day-" + (try XCTUnwrap(followingDays.first))].firstMatch
-        XCTAssertFalse(visible(nextHeader, navigation: ui("時間割", "Timetable")).label.contains(ui("要確認", "Needs Attention")))
+        XCTAssertFalse(visible(nextHeader, navigation: timetable).label.localizedCaseInsensitiveContains(needsAttention))
         captureWarningEvidence("week-warning-free", anchor: nextHeader)
         tap(ui("前週", "Previous Week"), searchEarlierRows: true)
         let returned = visible(summary, navigation: ui("時間割", "Timetable"), searchEarlierRows: true)

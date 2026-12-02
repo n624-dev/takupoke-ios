@@ -44,7 +44,8 @@ extension ApplicationChecks {
     }
 
     private func assertYellowSettingsIcon(contrast: String) throws {
-        let row = visible(app.buttons["時間割ファイル"], navigation: "設定", searchEarlierRows: true)
+        let row = visible(app.buttons[ui("時間割ファイル", "Timetable Files")],
+                          navigation: ui("設定", "Settings"), searchEarlierRows: true)
         recoveryScreenshot("yellow-settings-" + contrast)
         let scan = try sRGBPixels(row.screenshot().image)
         let pixels = scan.bytes
@@ -77,7 +78,7 @@ extension ApplicationChecks {
         XCTAssertGreaterThan(whitePixels, area / 3, "The original icon interior must show the light row surface")
     }
 
-    private func assertYellowTab(_ title: String, appearance: String) throws {
+    private func assertYellowTab(_ title: String, identifier: String, appearance: String) throws {
         let tab = app.tabBars.buttons[title]
         let button = try tab.snapshot()
         XCTAssertTrue(button.isSelected)
@@ -86,8 +87,7 @@ extension ApplicationChecks {
         XCTAssertEqual(images.count, 1, "The selected tab must expose one native icon")
         let icon = try XCTUnwrap(images.first).frame
         XCTAssertTrue(frame.contains(icon), "The real icon must be within the native tab")
-        let tabNames = ["設定": "settings", "時間割": "timetable", "ホーム": "home", "一覧": "links"]
-        recoveryScreenshot("yellow-tab-" + (try XCTUnwrap(tabNames[title])) + "-" + appearance)
+        recoveryScreenshot("yellow-tab-" + identifier + "-" + appearance)
         let photo = try XCTUnwrap(tab.screenshot().image.cgImage)
         let scaleX = CGFloat(photo.width) / frame.width
         let scaleY = CGFloat(photo.height) / frame.height
@@ -137,50 +137,56 @@ extension ApplicationChecks {
     }
 
     func testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch() throws {
+        let timetable = ui("時間割", "Timetable")
+        let settings = ui("設定", "Settings")
+        let mainColor = ui("メインカラー", "Main Color")
+        let accountData = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
+        let yellow = ui("黄色", "Yellow")
         requireThemeContrast("standard")
-        tab("時間割")
-        tap("翌週")
+        tab(timetable)
+        tap(ui("翌週", "Next Week"))
         let calendar = app.buttons["timetable-week-calendar"]
         let selectedWeek = calendar.label
-        for (title, stored) in [("オレンジ", "orange"), ("黄色", "yellow"), ("緑", "green"), ("デフォルト", "未設定"), ("青", "blue")] {
-            tab("設定")
-            tap("メインカラー")
+        for (title, stored) in [(ui("オレンジ", "Orange"), "orange"), (yellow, "yellow"), (ui("緑", "Green"), "green"),
+                                (ui("デフォルト", "Default"), "未設定"), (ui("青", "Blue"), "blue")] {
+            tab(settings)
+            tap(mainColor)
             tap(title)
             let saved = expectation(for: NSPredicate(format: "label == %@", stored),
                                     evaluatedWith: app.staticTexts["fixture-stored-color"])
             wait(for: [saved], timeout: 10)
             if stored == "yellow" {
-                let picker = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "メインカラー")).firstMatch,
-                                     navigation: "設定")
+                let picker = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", mainColor)).firstMatch,
+                                     navigation: settings)
                 try assertYellowControlInk(picker)
-                let setup = visible(app.buttons["初期設定"], navigation: "設定")
+                let setup = visible(app.buttons[ui("初期設定", "Setup")], navigation: settings)
                 try assertYellowControlInk(setup)
-                tap("リンク・名称・授業時刻", searchEarlierRows: true)
-                let account = app.navigationBars["リンク・名称・授業時刻"]
+                tap(accountData, searchEarlierRows: true)
+                let account = app.navigationBars[accountData]
                 XCTAssertTrue(account.waitForExistence(timeout: 10))
-                let linkSwitch = visible(app.switches["リンク一覧"], navigation: "リンク・名称・授業時刻")
+                let linkSwitch = visible(app.switches[ui("リンク一覧", "Links")], navigation: accountData)
                 XCTAssertEqual(linkSwitch.value as? String, "1")
                 try assertYellowControlInk(linkSwitch)
                 let refresh = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@",
-                    "更新を確認", "学校アカウントで取得")).element
-                try assertYellowControlInk(visible(refresh, navigation: "リンク・名称・授業時刻"))
-                back(to: "設定")
+                    ui("更新を確認", "Check for Updates"), ui("学校アカウントで取得", "Download with School Account"))).element
+                try assertYellowControlInk(visible(refresh, navigation: accountData))
+                back(to: settings)
                 try assertYellowSettingsIcon(contrast: "standard")
-                try assertYellowTab("設定", appearance: "standard")
-                for title in ["ホーム", "一覧"] {
+                try assertYellowTab(settings, identifier: "settings", appearance: "standard")
+                for (title, identifier) in [(ui("ホーム", "Home"), "home"), (ui("一覧", "Links"), "links")] {
                     tab(title)
-                    try assertYellowTab(title, appearance: "standard")
+                    try assertYellowTab(title, identifier: identifier, appearance: "standard")
                 }
             }
-            tab("時間割")
+            tab(timetable)
             XCTAssertEqual(calendar.label, selectedWeek, "Changing color must retain the selected week")
             if stored == "yellow" { recoveryScreenshot("yellow-week-standard") }
             if stored == "yellow" {
                 try assertYellowControlInk(calendar)
-                try assertYellowTab("時間割", appearance: "standard")
+                try assertYellowTab(timetable, identifier: "timetable", appearance: "standard")
             } else {
                 let buttonInk = try coloredInk(calendar.screenshot().image)
-                let tabInk = try coloredInk(app.tabBars.buttons["時間割"].screenshot().image)
+                let tabInk = try coloredInk(app.tabBars.buttons[timetable].screenshot().image)
                 for channel in 0..<3 {
                     XCTAssertEqual(buttonInk[channel], tabInk[channel], accuracy: 0.12,
                                    "Calendar and selected tab must draw the same \(title) without dark mixing")
@@ -199,9 +205,9 @@ extension ApplicationChecks {
             recoveryScreenshot("live-theme-" + stored)
         }
 
-        tab("設定")
-        tap("メインカラー")
-        tap("黄色")
+        tab(settings)
+        tap(mainColor)
+        tap(yellow)
         let saved = expectation(for: NSPredicate(format: "label == %@", "yellow"),
                                 evaluatedWith: app.staticTexts["fixture-stored-color"])
         wait(for: [saved], timeout: 10)
@@ -210,18 +216,19 @@ extension ApplicationChecks {
         launchReady()
         requireThemeContrast("increased")
         XCTAssertEqual(app.staticTexts["fixture-stored-color"].label, "yellow")
-        tab("設定")
+        tab(settings)
         try assertYellowSettingsIcon(contrast: "increased")
-        try assertYellowTab("設定", appearance: "increased")
-        tab("時間割")
+        try assertYellowTab(settings, identifier: "settings", appearance: "increased")
+        tab(timetable)
         recoveryScreenshot("yellow-week-increased")
         try assertYellowControlInk(app.buttons["timetable-week-calendar"])
-        try assertYellowTab("時間割", appearance: "increased")
+        try assertYellowTab(timetable, identifier: "timetable", appearance: "increased")
         recoveryScreenshot("yellow-calendar-increased")
     }
 
     func testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating() throws {
-        tab("時間割")
+        let timetable = ui("時間割", "Timetable")
+        tab(timetable)
         let grid = app.scrollViews["timetable-week-grid"]
         let calendar = app.buttons["timetable-week-calendar"]
         let initial = calendar.label
@@ -234,7 +241,7 @@ extension ApplicationChecks {
         let firstDate = try XCTUnwrap(formatter.date(from: try XCTUnwrap(metrics["firstWeek"] as? String)))
         let runsForward = lastDate.timeIntervalSince(initialDate) >= 3 * 604800
         if !runsForward { XCTAssertGreaterThanOrEqual(initialDate.timeIntervalSince(firstDate), 3 * 604800) }
-        let visible = grid.frame.intersection(bodyViewport(navigation: "時間割"))
+        let visible = grid.frame.intersection(bodyViewport(navigation: timetable))
         let appFrame = app.frame
         XCTAssertGreaterThan(appFrame.height, appFrame.width, "Timed touches require the app's portrait window")
         XCTAssertGreaterThan(visible.width, 285)
@@ -326,9 +333,9 @@ extension ApplicationChecks {
         calendarDates.timeZone = .gmt
         let start = try XCTUnwrap(formatter.date(from: expectedWeek))
         let end = try XCTUnwrap(calendarDates.date(byAdding: .day, value: 6, to: start))
-        let lower = calendarDates.dateComponents([.month, .day], from: start)
-        let upper = calendarDates.dateComponents([.month, .day], from: end)
-        let expectedLabel = "\(try XCTUnwrap(lower.month))月\(try XCTUnwrap(lower.day))日から\(try XCTUnwrap(upper.month))月\(try XCTUnwrap(upper.day))日"
+        let lower = try timetableMonthDay(expectedWeek)
+        let upper = try timetableMonthDay(formatter.string(from: end))
+        let expectedLabel = ui("\(lower)から\(upper)", "\(lower) through \(upper)")
         XCTAssertNotEqual(expectedLabel, initial)
         XCTAssertEqual(calendar.label, expectedLabel, "The actual timetable calendar must show the fourth arrival")
         let duplicate = expectation(for: NSPredicate { _, _ in
@@ -341,13 +348,14 @@ extension ApplicationChecks {
     }
 
     func testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable() throws {
-        tab("時間割")
+        let timetable = ui("時間割", "Timetable")
+        tab(timetable)
         let calendar = app.buttons["timetable-week-calendar"]
         let initialWeek = calendar.label
         let grid = app.scrollViews["timetable-week-grid"]
-        let next = app.buttons["翌週"].exists
+        let next = app.buttons[ui("翌週", "Next Week")].exists
         for (index, towardNext) in [next, !next].enumerated() {
-            let visible = grid.frame.intersection(bodyViewport(navigation: "時間割"))
+            let visible = grid.frame.intersection(bodyViewport(navigation: timetable))
             XCTAssertGreaterThan(visible.width, 230)
             XCTAssertGreaterThan(visible.height, 30)
             let x = towardNext ? visible.maxX - 30 : visible.minX + 30
