@@ -1,10 +1,14 @@
 """Contracts for owned XCTest captures and the release review gate."""
 import argparse
+import base64
+from contextlib import redirect_stdout
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
 import struct
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -150,6 +154,59 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(manifest["result"], "passed")
         self.assertEqual(set(manifest["missing"]), {"retention-recovered-dialog", "retention-recovered-home"})
         self.assertEqual(manifest["screenshots"], [])
+
+    def test_direct_timetable_requires_the_launched_process_and_emits_the_same_native_png(self):
+        simulator = "00000000-0000-0000-0000-000000000001"
+        temp = self.root / "tmp"
+        temp.mkdir()
+        screens = {"overlap": "--week-overlap-layout", "warnings": "--week-warning-layout"}
+        commands = []
+
+        def fake_run(argv, **kwargs):
+            self.assertEqual(argv[:2], ["xcrun", "simctl"])
+            self.assertIn(simulator, argv)
+            command = argv[2]
+            commands.append(command)
+            stdout = ""
+            if command == "get_app_container":
+                stdout = str(self.root)
+            elif command == "launch":
+                screen = next(screen for screen, flag in screens.items() if flag in argv)
+                (temp / f"takupoke-week-live-{screen}").write_text("123\n")
+                stdout = f"{evidence.APP}: 123"
+            elif command == "io":
+                Path(argv[-1]).write_bytes(PNG)
+            return subprocess.CompletedProcess(argv, 0, stdout=stdout)
+
+        args = argparse.Namespace(direct_simulator=simulator, capture_scratch=self.root, commit=COMMIT,
+                                  run_id=123, attempt=2, phase="ios-27-direct-week", device="iPhone 16",
+                                  runtime="27.0", build="24A111", sdk="27.2", appearance="light", text_size="large",
+                                  output=self.root / "direct")
+        output = io.StringIO()
+        with patch.object(evidence.subprocess, "run", side_effect=fake_run), redirect_stdout(output):
+            evidence.collect_direct(args)
+        self.assertEqual(commands, ["get_app_container", "launch", "io", "terminate"] * 2)
+        manifest = evidence.read_json(args.output / "manifest.json")
+        self.assertEqual(manifest["result"], "capture-only")
+        self.assertEqual(manifest["missing"], [])
+        for record in manifest["screenshots"]:
+            name = record["id"]
+            self.assertEqual((args.output / record["file"]).read_bytes(), PNG)
+            self.assertIn(f"TAKUPOKE_UI_IMAGE BEGIN {name} {record['sha256']} {len(PNG)}", output.getvalue())
+            self.assertIn(f"TAKUPOKE_UI_IMAGE DATA {name} 0 {base64.b64encode(PNG).decode('ascii')}", output.getvalue())
+
+        def wrong_process(argv, **kwargs):
+            result = fake_run(argv, **kwargs)
+            if argv[2] == "launch":
+                result.stdout = f"{evidence.APP}: 456"
+            return result
+
+        commands.clear()
+        with patch.object(evidence.subprocess, "run", side_effect=wrong_process), \
+                patch.object(evidence.time, "monotonic", side_effect=[0, 0, 46]), patch.object(evidence.time, "sleep"):
+            with self.assertRaisesRegex(ValueError, "did not appear"):
+                evidence.capture_direct_screen(simulator, self.root, "overlap", (screens["overlap"],))
+        self.assertEqual(commands, ["get_app_container", "launch", "terminate"])
 
     def test_required_both_explicit_distinct_receipts(self):
         digest = "c" * 64

@@ -7,6 +7,7 @@ runtime=""
 hang_watch_pid=""
 hang_stop_path=""
 host_failure_collected=0
+direct_capture_status=0
 evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
 if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
     evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
@@ -184,6 +185,17 @@ while read -r device_type runtime runtime_version runtime_build; do
     python3 -B tools/timed_command.py "App UI build iOS $ios_major" \
         xcodebuild "${xcode_args[@]}" build-for-testing
     boot_simulator
+    if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
+        [[ "${TKPK_UI_PROBE_CASE:-}" == week-layout && "$runtime_version" == "27.0" && "$evidence_sdk" == "27.2" ]]
+        stage direct-week-capture-enter
+        xcrun simctl install "$simulator_id" "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
+        python3 -B tools/ui_warning_evidence.py --direct-simulator "$simulator_id" --capture-scratch "$scratch_dir" \
+            --output "$RUNNER_TEMP/takupoke-week-live-owned" --phase ios-27-direct-week --commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "$device_name" \
+            --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
+            --appearance "$appearance" --text-size "$content_size" || direct_capture_status=$?
+        stage direct-week-capture-complete
+    fi
     capture_week_badges() {
         local container
         container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)" || return 1
@@ -348,3 +360,4 @@ PY_OWNED_UI
     stage simulator-delete-complete
     simulator_id=""
 done < "$scratch_dir/destinations"
+exit "$direct_capture_status"

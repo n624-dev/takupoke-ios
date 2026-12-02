@@ -89,6 +89,22 @@ def instrument_retention_recovery(text):
     return text.replace(observer, RETENTION_RECOVERY_TRACE + observer)
 
 
+def instrument_direct_week_capture(filename, text):
+    if filename == 'ContentView.swift':
+        marker = '@State private var selectedTab: Tab = .home'
+        assert text.count(marker) == 1, 'Initial tab insertion point missing'
+        return text.replace(marker, '@State private var selectedTab: Tab = SimulatorWeekLayoutFixture.directCapture ? .timetable : .home')
+    for marker, screen in (
+        ('                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))', 'overlap'),
+        ('                .accessibilityIdentifier("timetable-warning-weekday")', 'warnings'),
+    ):
+        assert text.count(marker) == 1, f'Direct week capture row insertion point missing: {screen}'
+        padding = ' ' * (len(marker) - len(marker.lstrip()))
+        observer = f'{padding}.fixtureDirectWeekCapture("{screen}", ready: schoolEvents.ready && specialSchedules.ready)'
+        text = text.replace(marker, marker + '\n' + observer)
+    return text
+
+
 def instrument_events_cache(text):
     marker = '    func refreshAtStartup() {'
     assert text.count(marker) == 1, 'Events cache fixture insertion point missing'
@@ -541,6 +557,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
             text = instrument_browser_cover(text)
         if path.name == 'ContentView.swift':
             text = instrument_retention_recovery(text)
+        if path.name in ('ContentView.swift', 'TimetableView+WeekSection.swift'):
+            text = instrument_direct_week_capture(path.name, text)
         if path.name == 'NotificationSettingsView.swift':
             text = instrument_notification_switch(text)
         if path.name == 'ScheduleNotifications.swift':

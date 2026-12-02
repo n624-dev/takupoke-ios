@@ -6,9 +6,10 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import zlib
 
-from simulator_failure_screenshot import native_image, PNG_END, PNG_START
+from simulator_failure_screenshot import DEVICE_ID, emit_image, MAX_IMAGE_BYTES, native_image, PNG_END, PNG_START
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tests/ui-warning-evidence.json"
@@ -28,6 +29,7 @@ TEXT_SIZE_OVERRIDES = {
     "week-narrow-header-accessibility": "accessibility-extra-extra-extra-large",
 }
 MAX_BYTES = 8 * 1024 * 1024
+APP = "jp.n624.takupoke.app-checks"
 
 
 def read_json(path):
@@ -177,11 +179,78 @@ def collect(args):
         raise ValueError("Failure screenshot was unavailable")
 
 
+def capture_direct_screen(simulator, scratch, screen, fixture):
+    def simctl(*command, timeout=30, check=True):
+        return subprocess.run(["xcrun", "simctl", *command], capture_output=True, text=True,
+                              check=check, timeout=timeout).stdout.strip()
+
+    container = Path(simctl("get_app_container", simulator, APP, "data"))
+    marker = container / "tmp" / f"takupoke-week-live-{screen}"
+    marker.unlink(missing_ok=True)
+    try:
+        receipt = simctl("launch", "--terminate-running-process", simulator, APP,
+                         "--reset-fixture", "--week-direct-capture", *fixture, timeout=45)
+        process = re.fullmatch(re.escape(APP) + r": ([1-9][0-9]*)", receipt)
+        if process is None:
+            raise ValueError("Invalid Simulator launch receipt")
+        expected = (process[1] + "\n").encode("ascii")
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            if not marker.is_symlink() and marker.is_file() and marker.stat().st_size == len(expected):
+                if marker.read_bytes() == expected:
+                    break
+            time.sleep(0.25)
+        else:
+            raise ValueError("The timetable row did not appear in the launched foreground scene")
+        with tempfile.TemporaryDirectory(prefix="week-live-", dir=scratch) as directory:
+            path = Path(directory) / "screen.png"
+            simctl("io", simulator, "screenshot", str(path), timeout=15)
+            return image_bytes(path)
+    finally:
+        simctl("terminate", simulator, APP, check=False)
+
+
+def collect_direct(args):
+    if (not DEVICE_ID.fullmatch(args.direct_simulator) or not re.fullmatch(r"[0-9a-f]{40}", args.commit)
+            or args.phase != "ios-27-direct-week" or args.runtime != "27.0" or args.sdk != "27.2"
+            or not (args.run_id > 0 and args.attempt > 0 and args.device and args.build)):
+        raise ValueError("The direct timetable capture requires the owned iOS 27.0 Simulator and exact CI source")
+    args.output.mkdir()
+    records, missing = [], []
+    for screen, fixture in (
+        ("overlap", ("--normal-only", "--week-overlap-layout")),
+        ("warnings", ("--first-failed-special", "--week-warning-layout")),
+    ):
+        name = f"week-live-{screen}"
+        try:
+            data = capture_direct_screen(args.direct_simulator, args.capture_scratch, screen, fixture)
+            width, height = png_dimensions(data)
+            if len(data) > MAX_IMAGE_BYTES:
+                raise ValueError("The timetable PNG is too large for verified log transport")
+            file = name + ".png"
+            (args.output / file).write_bytes(data)
+            records.append({"id": name, "file": file, "width": width, "height": height,
+                            "sha256": hashlib.sha256(data).hexdigest()})
+            emit_image(name, data)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            missing.append(name)
+            print(f"Direct timetable capture failed for {screen}: {error}", flush=True)
+    manifest = {"schemaVersion": 1, "result": "capture-only", "phase": args.phase, "commit": args.commit,
+                "runID": args.run_id, "attempt": args.attempt, "device": args.device, "iOS": args.runtime,
+                "runtimeBuild": args.build, "sdk": args.sdk, "appearance": args.appearance,
+                "systemTextSize": args.text_size, "missing": missing, "screenshots": records}
+    result = json.dumps(manifest, ensure_ascii=False, sort_keys=True)
+    (args.output / "manifest.json").write_text(result + "\n", encoding="utf-8")
+    print("TAKUPOKE_WEEK_LIVE " + result, flush=True)
+    if missing:
+        raise ValueError("Missing direct timetable captures: " + ", ".join(missing))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--xcresult", type=Path, required=True)
-    parser.add_argument("--log", type=Path, required=True)
-    parser.add_argument("--fallback-log", type=Path, required=True)
+    parser.add_argument("--xcresult", type=Path)
+    parser.add_argument("--log", type=Path)
+    parser.add_argument("--fallback-log", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--phase", required=True)
     parser.add_argument("--commit", required=True)
@@ -193,9 +262,20 @@ def main():
     parser.add_argument("--sdk", required=True)
     parser.add_argument("--appearance", choices=("light", "dark"), required=True)
     parser.add_argument("--text-size", choices=sorted(TEXT_SIZES), required=True)
-    parser.add_argument("--result", choices=("passed", "failed"), required=True)
-    parser.add_argument("tests", nargs="+")
-    collect(parser.parse_args())
+    parser.add_argument("--result", choices=("passed", "failed"))
+    parser.add_argument("--direct-simulator")
+    parser.add_argument("--capture-scratch", type=Path)
+    parser.add_argument("tests", nargs="*")
+    args = parser.parse_args()
+    xctest = (args.xcresult, args.log, args.fallback_log, args.result, args.tests)
+    if args.direct_simulator:
+        if not args.capture_scratch or any(xctest):
+            parser.error("Direct capture requires a scratch directory and no XCTest inputs")
+        collect_direct(args)
+    else:
+        if args.capture_scratch or not all(xctest):
+            parser.error("XCTest evidence requires result, logs and selected tests")
+        collect(args)
 
 
 if __name__ == "__main__":

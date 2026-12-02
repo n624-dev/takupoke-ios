@@ -164,9 +164,25 @@ jobs:
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
+      - name: Retain the direct timetable Simulator captures for 3 days
+        if: always() && env.TKPK_UI_EVIDENCE == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: direct-week-layout-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-week-live-owned/
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove the owned focused screenshot staging directory
         if: always() && env.TKPK_UI_EVIDENCE == '1'
-        run: python3 -B -c 'import os,shutil; from pathlib import Path; path=Path(os.environ["RUNNER_TEMP"])/"takupoke-warning-evidence-owned"; shutil.rmtree(path) if path.is_dir() else None'
+        run: |
+          python3 -B - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          for name in ("takupoke-warning-evidence-owned", "takupoke-week-live-owned"):
+              path = Path(os.environ["RUNNER_TEMP"]) / name
+              if path.is_dir():
+                  shutil.rmtree(path)
+          PY
       - name: Remove the owned relaunch runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-relaunch-runner-owned.log").unlink(missing_ok=True)'

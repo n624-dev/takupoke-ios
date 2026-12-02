@@ -165,18 +165,11 @@ enum SimulatorWeekLayoutFixture {
         return SchoolDate(year: period.schoolYear, month: period.half == 1 ? 5 : 11, day: 15)!.monday
     }
 
-    static func seed(_ base: URL) throws {
-        let arguments = ProcessInfo.processInfo.arguments
-        let recovering = arguments.contains("--week-warning-recovered")
-        guard enabled, arguments.contains("--reset-fixture") || recovering else { return }
-        let warning = arguments.contains("--week-warning-layout")
-        let homeroom = "1_1", department = "1_IT"
-        let defaults = UserDefaults.standard
-        defaults.set(warning ? homeroom : "\(homeroom)|\(department)", forKey: "timetableSelectedClasses")
-        defaults.set(!warning, forKey: "timetableInternationalStudent")
+    private static let homeroom = "1_1"
+    private static let department = "1_IT"
+    private static var warning: Bool { ProcessInfo.processInfo.arguments.contains("--week-warning-layout") }
 
-        let materials = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
-        guard var normal = materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue] else { throw MaterialError.invalidState }
+    static func timetableLessons() -> [PDFLesson] {
         let classes: [(Int, [Int], String, String)]
         if warning {
             classes = (1...5).map { ($0, [1, 2], homeroom, "架空通常科目") }
@@ -195,13 +188,24 @@ enum SimulatorWeekLayoutFixture {
                 (5, [1, 2], department, "架空変更前科目K"),
             ]
         }
-        normal.lessons = classes.flatMap { weekday, periods, className, subject in
+        return classes.flatMap { weekday, periods, className, subject in
             periods.map { period in
                 PDFLesson(className: className, weekday: weekday, period: period,
                     names: .init(subject: subject, teacher: "架空教員A", room: "架空教室A"), sourceText: subject, page: 1)
             }
         }
-        try materials.savePDFAnalysis(normal)
+    }
+
+    static func seed(_ base: URL) throws {
+        let arguments = ProcessInfo.processInfo.arguments
+        let recovering = arguments.contains("--week-warning-recovered")
+        guard enabled, arguments.contains("--reset-fixture") || recovering else { return }
+        let defaults = UserDefaults.standard
+        defaults.set(warning ? homeroom : "\(homeroom)|\(department)", forKey: "timetableSelectedClasses")
+        defaults.set(!warning, forKey: "timetableInternationalStudent")
+
+        let materials = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
+        guard let normal = materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue] else { throw MaterialError.invalidState }
         let friday = monday.addingDays(4)!.iso8601
         if !warning, let source = materials.state.record(for: .changes) {
             let targets = [homeroom, department]
@@ -235,6 +239,28 @@ enum SimulatorWeekLayoutFixture {
         }
     }
 
+    static var directCapture: Bool {
+        enabled && ProcessInfo.processInfo.arguments.contains("--week-direct-capture")
+    }
+
+    @MainActor fileprivate static func markVisible(_ screen: String) async {
+        guard directCapture, screen == (warning ? "warnings" : "overlap") else { return }
+        let activeScene = { UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive } }
+        // The generated marker belongs to the real List row. Let its first
+        // animations settle, and cancel if the row disappears before capture.
+        for _ in 0..<30 {
+            if Task.isCancelled { return }
+            if activeScene() {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, activeScene() else { return }
+                let marker = FileManager.default.temporaryDirectory.appendingPathComponent("takupoke-week-live-\(screen)")
+                try? Data("\(ProcessInfo.processInfo.processIdentifier)\n".utf8).write(to: marker, options: .atomic)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
     private static func recoverSpecials(in base: URL, homeroom: String) throws {
         let store = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
         let classes = RecoveryValidator.specialClasses
@@ -259,6 +285,16 @@ enum SimulatorWeekLayoutFixture {
                 dedicatedTimeDate: kind == .examReturn ? dates[1] : nil,
                 scopes: [SpecialScheduleScope(page: 1, classes: classes, dates: dates)])
             try store.save(staged: file, analysis: analysis, originalName: name, byteCount: data.count, digest: digest)
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func fixtureDirectWeekCapture(_ screen: String, ready: Bool) -> some View {
+        if SimulatorWeekLayoutFixture.directCapture && ready {
+            task { await SimulatorWeekLayoutFixture.markVisible(screen) }
+        } else {
+            self
         }
     }
 }

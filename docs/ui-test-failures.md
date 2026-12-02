@@ -6967,3 +6967,16 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `Focused manual preparation|timing timeout|manual-ack-cell|withdraw-and-replace-optional-correction` で44616414594と44622550899を比較した。前者は初回の確認前に準備込みの期限、後者は制限内の画面照会失敗。今回はアプリへ確認が届き、選択済みの確認を終えた後に外側2400秒が尽きた。また、3項目の編集画面では末尾から上にある教室欄を逆方向へ探索して74〜75秒かかる箇所が2回あった。確認画面でも並びと逆に教室を探して195.6秒かかった例をiOS 27で確認した。項目の物理配置に合わせて探索の初期方向と確認順を調整する。従来の全操作と採用は旧ケースに残し、新ケースでは架空OCRの必須2項目から同じUIで任意の教室を選び、受入れと4項目目の拒否を経た後に解除・交換を検証する。元のRunner上限は延長しない。両ケースで実OS・SDKを指定した完了確認が必要。
 - 候補の初回Linux／Swift 6.1.2検証では、手動訂正関連52件中1件が旧4件の件数で、UI manifest 52件中1件が旧2条件の限定CI予算式で失敗した。新ケースの実行前に行う静的な宣言・ワークフロー検査で、Simulatorは未使用。旧4ケース・元条件・上限を維持したうえで新しいケースの登録も必須とする検査に更新する。
 - LinuxでApple用プロジェクト全生成を追加確認したところ、N190と同じ `plutil -convert json` が終了1。続く手動抽出では製品アプリ本体を指定したため、生成器が架空アプリに要求する挿入点で止まった。両方ともiOSビルド前。実生成器が読む `tests/ui/ApplicationFixture.swift` と製品の復旧View・Coordinatorを同じ順に変換して構文を検査する。Apple用プロジェクト全体の生成と型検査はCIで確認する。
+
+### #243 架空UIの起動条件に重複キー
+
+- 基点 cba290af の ApplicationChecks.swift に、週の配置と警告を撮影する2ケースの起動条件が各2回登録されていた。Linux Swift 6.1.2 で元コードから実際の辞書リテラルを抜き出してコンパイルし、初期化時に Dictionary literal contains duplicate keys で停止することを再現した。製品画面や撮影まで到達する前の問題。
+- 失敗索引を duplicate key と Dictionary literal で検索し、同じ原因の記録はなかった。重複する2組を除き、それぞれの旗は保持した。修正後の辞書は同じSwiftでコンパイル・実行し両ケースの旗の完全一致を確認した。UI一覧の検査に重複キーの拒否を追加した。
+- Linux の plutil は OpenStep 変換を実行できないため、一時ディレクトリの変換器を使って実生成器を動かした。生成後のアプリSwift 213ファイルとXCTest・支援Swift 16ファイルの構文を検査した。Apple SDKでのビルド、Simulator上の画面、撮影は別途確認する。
+
+### #243 架空アプリの初期保存中の停止
+
+- [限定46842790358](https://github.com/n624-dev/takupoke-ios/actions/runs/46842790358/attempts/1)・試行1、567fbaff、iOS 27.0／SDK 27.2。`testSharedTimetableRectanglesFollowVisibleOverlap` と `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は各一回だけ起動し、両PIDが `init-enter`、`seed-enter` まで記録した。最初のケースは前景待機で停止し、次のケースはXCTestがアプリクラッシュを報告した。両方にクラッシュ添付があったが、取得できたログにその本文はなかった。失敗時のPNGはSpringBoardで、時間割は写っていなかった。`seed-complete` と以後の画面表示は未観測。
+- `seed-enter`、`Synthetic fixture initialization`、`LibraryLock`でN112および#119の記録と旧・現行の保存手順を照合した。今回は週用の `PDFAnalysis` が標準fixtureの保存済み版と同じ原本・種別・解析器版・条件・`parsedAt` を持ったまま別の授業配列を保存していた。製品のSQLiteスキーマをLinuxで実行し、旧版を残した状態で同一キーを挿入すると一意制約で拒否されることと、週用の版を初回に一度だけ保存すると成立することを確認した。修正では週用授業を標準fixtureの初回解析保存に渡す。
+- opt-inの同じiPhone 16／iOS 27.0／SDK 27.2の枠で、XCTestの前に二つの架空状態を各一回 `simctl` で起動する。生成アプリは時間割タブを表示し、実際の画面の週グリッドまたは曜日振替警告が前景のsceneに現れたときにPIDを記録する。SimulatorのPNGを撮影し、寸法・SHA-256とフル解像度のPNGをログに記録する。直接撮影のmanifestは `capture-only` とし、XCTest結果・警告の撮影台帳・公開判定には合算しない。元のXCTestと照合は残す。
+- Linuxで実スキーマの旧入力と初回保存を比較し、Swift 6.1.2で生成器の変更箇所と両fixtureの構文を検査した。画像収集の契約検査12件、失敗画像の契約検査6件が成功。新ケースは起動PIDの不一致を拒否し、正しい起動では保存したPNGとログのPNGが一致することを確認する。Apple SDKでのビルド、iOS上の実画面とXCTestは次の限定実行で確認する。
