@@ -1072,7 +1072,7 @@ extension ChangeEdits.Entry {
         return entry
     }
 
-    func displayValue(column: Int, edited: Bool) -> String {
+    func displayValue(column: Int, edited: Bool, dateFallback: String = "月日を確認") -> String {
         let value = edited ? edit.values[column] ?? "" :
             (original.values.indices.contains(column) ? original.values[column] : "")
         // Original positions stay with their source row. Virtual edits may move
@@ -1082,11 +1082,11 @@ extension ChangeEdits.Entry {
         } else {
             guard column == dateColumn || (dateColumn == nil && valueLabels?[column] == "月日") else { return value }
         }
-        guard edited || original.issues[column] == nil else { return "月日を確認" }
+        guard edited || original.issues[column] == nil else { return dateFallback }
         let typed = !edited && original.sources[column]?.hasPrefix("/type/d/") == true
         let epoch = edited ? editedSerialUses1904 ?? (original.date1904 == true) : original.date1904 == true
         return ChangeNormalizer.readableDate(typed ? String(value.prefix(10)) : value,
-                                             defaultYear: dateSchoolYear, uses1904: epoch) ?? "月日を確認"
+                                             defaultYear: dateSchoolYear, uses1904: epoch) ?? dateFallback
     }
 }
 

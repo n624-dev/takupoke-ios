@@ -1279,7 +1279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to read the saved School Events for these school years: %@. Events from readable years are still displayed. Download the affected years again. The results on this device are still saved."
+            "value": "Unable to read the saved School Events for %@. Events from readable years are still displayed. Download the affected years again. The results on this device are still saved."
           }
         },
         "ja": {
@@ -2011,6 +2011,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld行　%@"
+          }
+        }
+      }
+    },
+    "%lld行を除外して読み込んでいます。": {
+      "comment": "Number of skipped rows reported in the timetable file summary.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld row was excluded when loading this file."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rows were excluded when loading this file."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld行を除外して読み込んでいます。"
           }
         }
       }
@@ -9488,6 +9518,24 @@
         }
       }
     },
+    "先の登録が終わると、このファイルを再確認できます。": {
+      "comment": "Status shown when registration to watch a selected file times out.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can check this file again once the previous registration finishes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先の登録が終わると、このファイルを再確認できます。"
+          }
+        }
+      }
+    },
     "入力を消去": {
       "comment": "VoiceOver label in PDF recovery.",
       "localizations": {
@@ -10265,6 +10313,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。"
+          }
+        }
+      }
+    },
+    "前回の結果を表示しています。更新を確認できます。": {
+      "comment": "Status shown when registration to watch a selected file times out.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last result is displayed. You can check for updates."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の結果を表示しています。更新を確認できます。"
           }
         }
       }
@@ -17268,6 +17334,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "監視対象外"
+          }
+        }
+      }
+    },
+    "監視登録が期限切れ": {
+      "comment": "Status shown when registration to watch a selected file times out.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File Monitoring Timed Out"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "監視登録が期限切れ"
+          }
+        }
+      }
+    },
+    "監視登録が期限切れ・終了待ち": {
+      "comment": "Status shown when registration to watch a selected file times out.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File Monitoring Timed Out · Waiting for Completion"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "監視登録が期限切れ・終了待ち"
           }
         }
       }

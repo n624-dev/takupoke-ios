@@ -319,7 +319,7 @@ struct AppStatusView: View {
         Section {
             NavigationLink { SchoolEventsSettingsView(model: schoolEvents) } label: {
                 StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus,
-                          subtitle: evidence.year.map { "\($0)年度" },
+                          subtitle: evidence.year.map { String(localized: "\(String($0))年度") },
                           date: evidence.year.flatMap { schoolEvents.saved[$0]?.lastEventsCheckedAt }, dateLabel: String(localized: "行事データの更新確認"))
             }.accessibilityIdentifier("status-events")
             NavigationLink { LinksDataDetailView() } label: {

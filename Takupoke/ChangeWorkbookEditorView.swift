@@ -138,11 +138,11 @@ struct ChangeWorkbookEditorView: View {
                             let entry = view.previous[index]
                             DisclosureGroup("以前の\(entry.row)行目") {
                                 Text(entry.original.values.indices.filter { !entry.original.values[$0].isEmpty }
-                                    .map { entry.displayValue(column: $0, edited: false) }.joined(separator: " ・ "))
+                                    .map { entry.displayValue(column: $0, edited: false, dateFallback: String(localized: "月日を確認")) }.joined(separator: " ・ "))
                                 if entry.edit.excluded { Text("除外") }
                                 if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                                 ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                    LabeledContent(entry.valueLabels?[column] ?? String(localized: "列\(column + 1)"), value: entry.displayValue(column: column, edited: true))
+                                    LabeledContent(entry.valueLabels?[column] ?? String(localized: "列\(column + 1)"), value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認")))
                                 }
                                 Button("この履歴を削除", role: .destructive) { view.previous.remove(at: index) }
                             }
@@ -312,7 +312,7 @@ struct ChangeWorkbookEditorView: View {
                             if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                             ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
                                 let title = entry.valueLabels?[column] ?? String(localized: "列\(column + 1)")
-                                LabeledContent(title, value: entry.displayValue(column: column, edited: true))
+                                LabeledContent(title, value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認")))
                             }
                             Button("以前の\(entry.row)行目の修正を使う") {
                                 guard let edit = view.table.priorEdit(entry, on: row, defaultYear: preview.defaultYear ?? 0) else { return }
