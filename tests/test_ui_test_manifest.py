@@ -741,7 +741,10 @@ enum SimulatorEventsYearFixture {
         self.assertIn('assertRetainedChangeRows(stage: "after-apply")', before)
         self.assertIn('assertRetainedChangeRows(stage: "after-relaunch")', after)
         workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
-        long_runner = "(matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))"
+        long_runner = (
+            "(matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || "
+            "(matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))"
+        )
         self.assertIn("timeout-minutes: ${{ " + long_runner + " && 45 || 30 }}", workflow)
         self.assertIn("TKPK_RELAUNCH_RUNNER_SECONDS: ${{ " + long_runner + " && 2400 || 1440 }}", workflow)
         self.assertIn('--timeout "$TKPK_RELAUNCH_RUNNER_SECONDS" --cleanup-grace 120', workflow)
@@ -852,6 +855,102 @@ enum SimulatorEventsYearFixture {
             with self.assertRaises(AssertionError):
                 app_test_project.instrument_service_status_endpoint(invalid)
         self.assertEqual(len(re.findall(r'\b(?:let|var) \w+ = URLSessionConfiguration\.(?:ephemeral|default)', generated)), 1)
+
+    def test_only_focused_diagnostics_select_performance_probes(self):
+        workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
+        expected = {
+            "workbook-performance": "testLargeWorkbookAcceptsInputAndClosesDuringVerification",
+            "status-performance": "testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload",
+            "mapping-performance": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+            "mapping-performance-baseline": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+        }
+        self.assertEqual(manifest.PERFORMANCE_PROBE_GROUPS, {selector: (case,) for selector, case in expected.items()})
+        for selector, case in expected.items():
+            with self.subTest(selector=selector):
+                self.assertIn(f"          - {selector}\n", workflow)
+                self.assertEqual(manifest.PROBE_GROUPS[selector], (case,))
+                self.assertNotIn(case, manifest.selected_tests("all"))
+                self.assertNotIn(case, manifest.RELAUNCH_PROBE_TESTS)
+        self.assertIn("matrix.probe_case == 'mapping-performance-baseline' && '1' || '0'", workflow)
+
+    def test_performance_probe_rewrites_require_an_explicit_diagnostic(self):
+        markers = {
+            "ChangeWorkbookEditorView.swift": "FixtureWorkbookPerformance",
+            "ServiceStatus.swift": "probeAtEntry()",
+            "ServiceStatusModel.swift": "FixtureServiceStatusPerformance",
+            "MappingModel.swift": "FixtureMappingPerformance.load",
+            "TimetableView+Grid.swift": "FixtureMappingPerformance.weekLaidOut",
+        }
+        for name, marker in markers.items():
+            source = (ROOT / "Takupoke" / name).read_text()
+            for case in (None, "all", "rows", "week-motion"):
+                with self.subTest(source=name, case=case):
+                    self.assertEqual(app_test_project.instrument_performance_probe(name, source, case), source)
+            for case in manifest.PERFORMANCE_PROBE_GROUPS:
+                with self.subTest(source=name, case=case):
+                    self.assertIn(marker, app_test_project.instrument_performance_probe(name, source, case))
+
+    def test_status_fixture_and_worker_typecheck_for_ordinary_and_diagnostic_projects(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required to check the shared fixture and generated worker together")
+        fixture = (ROOT / "tests/ui/ApplicationFixture+Performance.swift").read_text()
+        fixture = fixture[fixture.index("enum FixtureServiceStatusPerformance {"):
+                          fixture.index("@MainActor\nenum FixtureMappingPerformance")]
+        decoder = (ROOT / "Takupoke/ServiceStatus.swift").read_text().split("struct FunctionalStatusSnapshot", 1)[0]
+        model = (ROOT / "Takupoke/ServiceStatusModel.swift").read_text()
+        dependencies = """
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+struct StatusPresentation {
+    enum Tone { case good, attention, unavailable, neutral, unknown }
+    let title: String
+    let tone: Tone
+}
+enum FixturePerformanceReports { static func record(_ name: String, _ value: String = "") {} }
+enum FixtureCITrace { static func mark(_ name: String) {} }
+"""
+        with tempfile.TemporaryDirectory(prefix="takupoke-status-project-types-") as folder:
+            source = Path(folder) / "Status.swift"
+            for case in (None, "all", "status-settings", *manifest.PERFORMANCE_PROBE_GROUPS):
+                with self.subTest(case=case):
+                    generated_decoder = app_test_project.instrument_performance_probe("ServiceStatus.swift", decoder, case)
+                    generated_model = app_test_project.instrument_performance_probe("ServiceStatusModel.swift", model, case)
+                    worker = generated_model.split("case .snapshot(let bytes, let etag):\n", 1)[1].split(
+                        "let snapshot = try await CancellationLinkedTask.value(of: worker)", 1)[0]
+                    source.write_text("\n".join((generated_decoder, dependencies, fixture,
+                        "func statusWorker(_ bytes: Data) -> Task<ServiceStatusSnapshot, Error> {",
+                        worker, "return worker", "}")))
+                    result = subprocess.run([compiler, "-swift-version", "6", "-typecheck", str(source),
+                                             str(ROOT / "Takupoke/SchoolDate.swift")],
+                                            capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_generated_performance_probes_preserve_worker_and_acceptance_boundaries(self):
+        def generated(name, case):
+            source = (ROOT / "Takupoke" / name).read_text()
+            return app_test_project.instrument_performance_probe(name, source, case)
+
+        decoder = generated("ServiceStatus.swift", "status-performance")
+        self.assertIn("probeAtEntry()\n        guard data.count <= maximumBytes", decoder)
+        status = generated("ServiceStatusModel.swift", "status-performance")
+        worker = ("let worker = Task.detached { try FixtureServiceStatusPerformance.decode(bytes, using: "
+                  "ServiceStatusSnapshot.decode(_:probeAtEntry:)) }")
+        check = status.index("try Task.checkCancellation()", status.index(worker))
+        self.assertLess(check, status.index("guard self.requestID == id else", check))
+        self.assertLess(status.index("self.cache.accept(snapshot", check),
+                        status.index("FixtureServiceStatusPerformance.applied(snapshot)"))
+
+        workbook = generated("ChangeWorkbookEditorView.swift", "workbook-performance")
+        self.assertIn("try ChangeWorkbookVerification.evaluate(snapshot", workbook)
+        self.assertIn("try Task.checkCancellation()\n                    try probe.checkpoint()", workbook)
+        self.assertIn("headers: requested.headers, edits: requested.edits", workbook)
+        self.assertIn(r'.accessibilityIdentifier("fixture-workbook-header-\(column)")', workbook)
+        self.assertIn(".onChange(of: view.table.headers) { _, _ in verify() }", workbook)
+        self.assertLess(workbook.index("verificationInput == requested else"),
+                        workbook.index("FixtureWorkbookPerformance.applied("))
+        self.assertIn(".onDisappear { verificationTask?.cancel(); verificationTask = nil }", workbook)
 
     def test_status_launch_does_not_inherit_a_previous_events_fixture(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")

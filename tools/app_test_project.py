@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 from picker_test_project import generate as generate_picker
-from ui_test_manifest import CHECK_SOURCES, FIXTURE_SOURCES
+from ui_test_manifest import CHECK_SOURCES, FIXTURE_SOURCES, PERFORMANCE_PROBE_GROUPS
 
 WEEK_MOTION_INSERTIONS = (
     ('            if let scroll, let week { progress?.motion.register(scroll, week: week, probe: self) }',
@@ -110,6 +110,120 @@ def rewrite_network_urls(text):
     }
     return re.sub(r'https?://[^"\s)]+',
                   lambda match: match[0] if match[0] in namespaces else 'https://fixture.example.test', text)
+
+# Read the exact pre-index sources for the opt-in comparison. The runner
+# still builds the current app, selected views and fixture around those rules.
+MAPPING_BASELINE = "b4dbd647a037effebcfb253c6423bc0ed92ada9e"
+MAPPING_BASELINE_FILES = {"MappingRules.swift", "MappingRules+Changes.swift", "MappingPackage.swift"}
+
+
+def instrument_performance_probe(filename, text, probe_case):
+    if probe_case not in PERFORMANCE_PROBE_GROUPS:
+        return text
+    replacements = {
+        "ChangeWorkbookEditorView.swift": (
+            (
+                """            let worker = Task.detached(priority: .userInitiated) {
+                try ChangeWorkbookVerification.evaluate(snapshot, edits: requested.edits, year: year,
+                                                        check: { try Task.checkCancellation() })
+            }""",
+                """            let worker = Task.detached(priority: .userInitiated) {
+                guard FixtureWorkbookPerformance.enabled else {
+                    return try ChangeWorkbookVerification.evaluate(snapshot, edits: requested.edits, year: year,
+                                                                   check: { try Task.checkCancellation() })
+                }
+                let probe = FixtureWorkbookPerformance(rowCount: snapshot.table.rows.count,
+                                                       headers: requested.headers, edits: requested.edits)
+                return try ChangeWorkbookVerification.evaluate(snapshot, edits: requested.edits, year: year, check: {
+                    try Task.checkCancellation()
+                    try probe.checkpoint()
+                })
+            }""",
+            ),
+            (
+                ".interactiveDismissDisabled(model.busy)",
+                """.interactiveDismissDisabled(model.busy)
+        .overlay(alignment: .topLeading) {
+            if FixtureWorkbookPerformance.enabled { FixturePerformanceLabels(scope: "editor-") }
+        }""",
+            ),
+            (
+                "verifiedInput = requested",
+                """verifiedInput = requested
+            FixtureWorkbookPerformance.applied(rows: snapshot.table.rows.count, headers: requested.headers,
+                                               edits: requested.edits,
+                                               viable: result.viable, issues: result.issues.count)""",
+            ),
+            (
+                """text: $view.table.headers[column])
+                                .textFieldStyle(.roundedBorder)""",
+                r"""text: $view.table.headers[column])
+                                .textFieldStyle(.roundedBorder)
+                                .accessibilityIdentifier("fixture-workbook-header-\(column)")""",
+            ),
+            (
+                "edits[row, default: ChangeRowEdit()].values[column] = value",
+                """FixtureWorkbookPerformance.changed(column: column, value: value)
+                            edits[row, default: ChangeRowEdit()].values[column] = value""",
+            ),
+            (
+                'Button("閉じる") { dismiss() }',
+                'Button("閉じる") { FixtureWorkbookPerformance.dismissed(); dismiss() }',
+            ),
+        ),
+        "ServiceStatus.swift": (
+            (
+                "static func decode(_ data: Data) throws -> Self {",
+                """static func decode(_ data: Data, probeAtEntry: () -> Void = {}) throws -> Self {
+        probeAtEntry()""",
+            ),
+        ),
+        "ServiceStatusModel.swift": (
+            (
+                "try ServiceStatusSnapshot.decode(bytes)",
+                "try FixtureServiceStatusPerformance.decode(bytes, using: ServiceStatusSnapshot.decode(_:probeAtEntry:))",
+            ),
+            (
+                "self.cache.accept(snapshot, etag: etag, at: Date())",
+                """self.cache.accept(snapshot, etag: etag, at: Date())
+                    FixtureServiceStatusPerformance.applied(snapshot)""",
+            ),
+            (
+                "if self.requestID == id { self.request = nil; self.requestID = nil; self.checking = false }",
+                """if self.requestID == id { self.request = nil; self.requestID = nil; self.checking = false }
+                FixtureServiceStatusPerformance.finished()""",
+            ),
+        ),
+        "MappingModel.swift": (
+            ("current = try store.load()", "current = try FixtureMappingPerformance.load { try store.load() }"),
+        ),
+        "TimetableView+Grid.swift": (
+            (
+                "private func weekPage(on week: SchoolDate) -> some View {",
+                """private func weekPage(on week: SchoolDate) -> some View {
+        let fixtureStart = FixtureMappingPerformance.weekStarted()""",
+            ),
+            (
+                "let rowHeights = gridRowHeights(columns, days: days)",
+                """let rowHeights = gridRowHeights(columns, days: days)
+        FixtureMappingPerformance.weekPrepared(fixtureStart, selected: week == weekStart, days: days.count)""",
+            ),
+            (
+                ".modifier(WeekGridAccessibility(week: week, selection: weekSelection,",
+                """.onGeometryChange(for: CGSize?.self) { proxy in
+            FixtureMappingPerformance.enabled ? proxy.size : nil
+        } action: { size in
+            if let size { FixtureMappingPerformance.weekLaidOut(size, selected: week == weekStart) }
+        }
+        .modifier(WeekGridAccessibility(week: week, selection: weekSelection,""",
+            ),
+        ),
+    }
+    for marker, replacement in replacements.get(filename, ()):
+        assert text.count(marker) == 1, f"Performance probe boundary missing: {filename}: {marker}"
+        text = text.replace(marker, replacement)
+    return text
+
 
 def instrument_service_status_endpoint(text):
     marker = 'nonisolated static let endpoint = URL(string: "https://fixture.example.test")!'
@@ -430,7 +544,7 @@ def instrument_recovery_fixture(text):
         }
 """)
 
-def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
+def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None, mapping_baseline=False):
     repo = Path(__file__).resolve().parents[1]
     check_root = repo if check_root is None else Path(check_root)
     destination = Path(destination)
@@ -447,8 +561,16 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
     (destination/'tools').mkdir(exist_ok=True)
     for script in ('prepare-llama-runtime.py', 'prepare-coreai-runtime.py'):
         shutil.copyfile(repo/'tools'/script, destination/'tools'/script)
+    if mapping_baseline:
+        if probe_case != "mapping-performance-baseline":
+            raise ValueError("Historical mapping sources require the explicit comparison case")
+        print(f"Name mapping baseline: {MAPPING_BASELINE}", file=sys.stderr)
     for path in copied.glob('*.swift'):
         text = path.read_text()
+        if mapping_baseline and path.name in MAPPING_BASELINE_FILES:
+            text = subprocess.check_output(["git", "show", f"{MAPPING_BASELINE}:Takupoke/{path.name}"],
+                                           cwd=repo, text=True)
+        text = instrument_performance_probe(path.name, text, probe_case)
         if path.name == 'SafariLinkView.swift':
             text = instrument_browser_fixture(text)
         if path.name == 'LinksView.swift':
@@ -685,4 +807,6 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
     folder=project/'xcshareddata/xcschemes'; folder.mkdir(parents=True)
     (folder/'AppChecks.xcscheme').write_text(scheme)
 
-if __name__=='__main__': generate(sys.argv[1])
+if __name__ == '__main__':
+    generate(sys.argv[1], probe_case=os.environ.get("TKPK_UI_PROBE_CASE"),
+             mapping_baseline=os.environ.get("TKPK_MAPPING_BASELINE") == "1")

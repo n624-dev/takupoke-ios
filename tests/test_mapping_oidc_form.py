@@ -106,6 +106,126 @@ final class Transport: URLProtocol, @unchecked Sendable {
                             "-o", str(probe)], check=True, timeout=60)
             subprocess.run([str(probe)], check=True, timeout=15)
 
+    def test_browser_timeout_and_cancel_reject_delayed_callbacks_from_previous_sessions(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift is required to execute the browser completion boundary")
+        source = (ROOT / "Takupoke/MappingOIDC.swift").read_text(encoding="utf-8")
+        properties = source[source.index("    private var completion:"):source.index("    func presentationAnchor")]
+        opening = source[source.index("        let callback: URL"):source.index("        try checkAuthorization(authorization)")]
+        timeout = "try await Task.sleep(for: .seconds(600))"
+        delivery = "Task { @MainActor in\n                    guard self.completionID == id else { return }"
+        self.assertEqual(opening.count(timeout), 1)
+        self.assertEqual(opening.count(delivery), 1)
+        opening = opening.replace(timeout, "try await self?.timeoutGate.wait(for: id)")
+        opening = opening.replace(delivery, delivery.replace("                    guard", "                    self.deliveries += 1\n                    guard"))
+        result = source[source.index("    private static func browserResult"):source.index("    private static func fetch")]
+        finish = source[source.index("    private func finish"):source.index("    private struct TokenResponse")]
+        errors = (ROOT / "Takupoke/MappingModels.swift").read_text(encoding="utf-8")
+        errors = errors[errors.index("enum MappingError:"):errors.index("struct MappingRule:")]
+        program = r'''import Foundation
+
+struct MappingAccessTokenCache {}
+struct ASWebAuthenticationSessionError: Error {
+    enum Code { case canceledLogin }
+    let code: Code
+}
+
+@MainActor final class ASWebAuthenticationSession {
+    static var opened = [ASWebAuthenticationSession]()
+    var presentationContextProvider: BrowserFixture?
+    private let callback: (URL?, Error?) -> Void
+    private(set) var cancellations = 0
+
+    init(url: URL, callbackURLScheme: String, callback: @escaping (URL?, Error?) -> Void) {
+        self.callback = callback
+    }
+
+    func start() -> Bool { Self.opened.append(self); return true }
+    func cancel() { cancellations += 1 }
+    func deliver(_ url: URL) { callback(url, nil) }
+}
+
+@MainActor final class TimeoutGate {
+    private(set) var pending = [UUID: AsyncStream<Void>.Continuation]()
+
+    func wait(for id: UUID) async throws {
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        pending[id] = continuation
+        defer { pending[id] = nil }
+        var iterator = stream.makeAsyncIterator()
+        guard await iterator.next() != nil else { throw CancellationError() }
+    }
+}
+
+@MainActor final class BrowserFixture {
+    let timeoutGate = TimeoutGate()
+    var deliveries = 0
+''' + properties + r'''
+    func open() async throws -> URL {
+        let authorizeURL = URL(string: "https://auth.example.invalid/authorize")!
+''' + opening + r'''
+        return callback
+    }
+''' + result + finish + r'''
+}
+
+@main struct Fixture {
+    @MainActor static func waitFor(_ ready: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !ready() {
+            precondition(ContinuousClock.now < deadline, "A browser transition did not occur")
+            await Task.yield()
+        }
+    }
+
+    @MainActor static func main() async throws {
+        let fixture = BrowserFixture()
+        let oldURL = URL(string: "fictional:/oauth/old")!
+        let currentURL = URL(string: "fictional:/oauth/current")!
+        for expires in [false, true] {
+            let startCount = ASWebAuthenticationSession.opened.count
+            let previous = Task { try await fixture.open() }
+            await waitFor { ASWebAuthenticationSession.opened.count == startCount + 1 && fixture.timeoutGate.pending.count == 1 }
+            let previousSession = ASWebAuthenticationSession.opened[startCount]
+            if expires {
+                fixture.timeoutGate.pending.values.first!.yield(())
+            } else {
+                fixture.cancel()
+            }
+            switch await previous.result {
+            case .failure(MappingError.authenticationTimedOut) where expires: break
+            case .failure(let error) where !expires && error is CancellationError: break
+            default: preconditionFailure("App cancellation and browser timeout must stay distinct")
+            }
+            precondition(previousSession.cancellations == 1)
+            await waitFor { fixture.timeoutGate.pending.isEmpty }
+
+            let current = Task { try await fixture.open() }
+            await waitFor { ASWebAuthenticationSession.opened.count == startCount + 2 && fixture.timeoutGate.pending.count == 1 }
+            let currentSession = ASWebAuthenticationSession.opened[startCount + 1]
+            let initialDeliveries = fixture.deliveries
+            previousSession.deliver(oldURL)
+            await waitFor { fixture.deliveries == initialDeliveries + 1 }
+            precondition(fixture.timeoutGate.pending.count == 1, "The delayed callback must leave the current timeout untouched")
+            currentSession.deliver(currentURL)
+            let accepted = try await current.value
+            precondition(accepted == currentURL, "A previous session cannot complete the current one")
+            currentSession.deliver(oldURL)
+            await waitFor { fixture.deliveries == initialDeliveries + 3 && fixture.timeoutGate.pending.isEmpty }
+            precondition(currentSession.cancellations == 0)
+        }
+    }
+}
+''' + errors
+        with tempfile.TemporaryDirectory(prefix="takupoke-oauth-completion-") as scratch:
+            root = Path(scratch)
+            script = root / "Fixture.swift"
+            probe = root / "probe"
+            script.write_text(program, encoding="utf-8")
+            subprocess.run([compiler, "-parse-as-library", str(script), "-o", str(probe)], check=True, timeout=60)
+            subprocess.run([str(probe)], check=True, timeout=15)
+
     def test_exchange_preserves_opaque_code_in_form_body(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:

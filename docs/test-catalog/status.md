@@ -1,13 +1,14 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`90420335fd88a09ed3fef80b0edf5f15ac6785b260fa19a5ace74b6f30d33a8e`
+`e9de0613965b813a229accf294e23eaa1c56b632613fa2842f526b2d46e4af3e`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
 ```bash
 bash tools/test-parsing.sh
 bash tools/test-app-ui.sh
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -45,6 +46,12 @@ bash tools/test-app-ui.sh
 - `testSummaryCountsAttentionWithoutCountingNeutralCancellation`
 - `testOnlyCancellationErrorsAreNeutral`
 - `testExplicitResumeIsInSessionAndDoesNotReplayDiscardedRequests`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`
 
 ## [tests/ui/ApplicationChecks+Settings.swift](../../tests/ui/ApplicationChecks+Settings.swift)
 
