@@ -7069,3 +7069,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `4b34cf78` 前後の差分、Linux／Swift 6.1.2。架空アプリのXcodeプロジェクト生成には成功した。追加の構文検査で生成先を再帰的に一括指定し、Vendored Swift Packageの3つの `Package.swift` を同じモジュールに渡したため、同名ファイル診断で停止した。Apple SDKでのビルドや操作はこの試行の対象外。
 - `testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190と限定46850975487の記録を照合した。N190のOpenStep変換はFoundationを使う一時変換で完了した。Swiftの構文検査をアプリのSourcesとUIテストのSourcesに分け、独立する依存パッケージのmanifestをアプリへ混ぜない。最大文字の縦移動では実表示の警告・対象範囲・日付を始点候補にし、日付見出し全体の可視条件を維持した。
+
+## #243 週の変更対象範囲を `SQL` と推論してビルド停止（2026-12-02）
+
+- `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
+- `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
+- Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。
