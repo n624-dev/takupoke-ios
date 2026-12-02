@@ -1002,6 +1002,19 @@ precondition(!absent)
         self.assertLess(background.index(capture), background.index("try worker.open()"))
         self.assertLess(background.index(input), background.index("try Self.refreshSelectedFiles"))
 
+    def test_pending_countdown_evidence_shows_the_real_event_card_with_diagnostics_hidden(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+NotificationAcceptance.swift").read_text(encoding="utf-8")
+        route = block(source, "func testNativeSettingsLanguageChangeDeliversExistingCountdownOnce()")
+        capture = route.index('captureWarningEvidence("localized-countdown-pending-english", anchor: visible(pendingCard, navigation: "Countdown"))')
+        proof = route.index('assertNoticeObservation(observation, equals: "pending=1;delivered=0;id=true;planned=true;metadata=true;on-time=false")')
+        hidden = route.index('app.staticTexts[observation].waitForNonExistence(timeout: 10)')
+        self.assertLess(proof, hidden)
+        for fragment in ('app.buttons["countdown-all"]', 'screen("Countdown")', 'app.buttons.matching(identifier: "countdown-list-card")',
+                         'title, "1 notification scheduled"'):
+            self.assertLess(hidden, route.index(fragment))
+            self.assertLess(route.index(fragment), capture)
+        self.assertLess(capture, route.index('observeNativeNotification(title: title, body: body, in: system'))
+
     def test_notification_readiness_probe_observes_os_without_granting_or_saving(self):
         launch = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
         self.assertIn('"testNotificationControlsAndAppearance": ["--theme-probe", "--notification-permission-probe", "--fixture-input-trace"]', launch)

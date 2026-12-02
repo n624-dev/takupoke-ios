@@ -1915,8 +1915,8 @@
       {
         "id": "localized-countdown-pending-english",
         "screen": "Countdown",
-        "state": "pending-before-app-language-change",
-        "position": "current",
+        "state": "one-scheduled-notification-before-app-language-change",
+        "position": "countdown-event-card",
         "nativeAppLanguage": "en"
       },
       {

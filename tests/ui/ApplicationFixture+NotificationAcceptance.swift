@@ -178,26 +178,31 @@ final class FixtureNotificationAcceptance: ObservableObject {
 
 struct FixtureNotificationAcceptanceControls: View {
     @ObservedObject var proof: FixtureNotificationAcceptance
+    @State private var isVisible = true
     var background: Bool
 
     var body: some View {
-        VStack {
-            if background {
-                Button("Arm fictional workbook") { Task { await proof.arm() } }
-                    .accessibilityIdentifier("fixture-localized-notice-arm")
-                Text(verbatim: proof.readiness).accessibilityIdentifier("fixture-localized-notice-state")
-                Text(verbatim: proof.proof).accessibilityIdentifier("fixture-localized-background-proof")
-            } else {
-                Button("Read native countdown") { Task { await proof.observeCountdown() } }
-                    .accessibilityIdentifier("fixture-localized-countdown-read")
-                Text(verbatim: proof.countdownProof).accessibilityIdentifier("fixture-localized-countdown-proof")
-                Text(verbatim: proof.countdownFire).accessibilityIdentifier("fixture-localized-countdown-fire")
+        if isVisible {
+            VStack {
+                if background {
+                    Button("Arm fictional workbook") { Task { await proof.arm() } }
+                        .accessibilityIdentifier("fixture-localized-notice-arm")
+                    Text(verbatim: proof.readiness).accessibilityIdentifier("fixture-localized-notice-state")
+                    Text(verbatim: proof.proof).accessibilityIdentifier("fixture-localized-background-proof")
+                } else {
+                    Button("Read native countdown") { Task { await proof.observeCountdown() } }
+                        .accessibilityIdentifier("fixture-localized-countdown-read")
+                    Text(verbatim: proof.countdownProof).accessibilityIdentifier("fixture-localized-countdown-proof")
+                    Text(verbatim: proof.countdownFire).accessibilityIdentifier("fixture-localized-countdown-fire")
+                    Button("Hide notification diagnostics") { isVisible = false }
+                        .accessibilityIdentifier("fixture-localized-countdown-hide")
+                }
+                Text(verbatim: proof.title).accessibilityIdentifier("fixture-localized-notice-title")
+                Text(verbatim: proof.body).accessibilityIdentifier("fixture-localized-notice-body")
             }
-            Text(verbatim: proof.title).accessibilityIdentifier("fixture-localized-notice-title")
-            Text(verbatim: proof.body).accessibilityIdentifier("fixture-localized-notice-body")
+            .font(.caption2)
+            .padding(4)
+            .background(.regularMaterial)
         }
-        .font(.caption2)
-        .padding(4)
-        .background(.regularMaterial)
     }
 }

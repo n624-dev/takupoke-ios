@@ -48,14 +48,24 @@ extension ApplicationChecks {
         read.tap()
         assertNoticeObservation(observation, equals: "pending=1;delivered=0;id=true;planned=true;metadata=true;on-time=false")
         assertNoticeObservation("fixture-localized-notice-title", equals: title)
-        let pending = app.staticTexts[observation]
-        captureWarningEvidence("localized-countdown-pending-english", anchor: pending, viewport: app.frame)
         let fireText = app.staticTexts["fixture-localized-countdown-fire"].label
         guard let fireEpoch = TimeInterval(fireText) else {
             XCTFail("The fictional fire date was never recorded")
             return
         }
         let fire = Date(timeIntervalSince1970: fireEpoch)
+        let hideDiagnostics = app.buttons["fixture-localized-countdown-hide"]
+        waitForHittable(hideDiagnostics, timeout: 15)
+        hideDiagnostics.tap()
+        XCTAssertTrue(app.staticTexts[observation].waitForNonExistence(timeout: 10))
+        let countdown = visible(app.buttons["countdown-all"], navigation: "Takupoke")
+        countdown.tap()
+        screen("Countdown")
+        let cards = app.buttons.matching(identifier: "countdown-list-card")
+        let pendingCard = cards.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                     title, "1 notification scheduled")).firstMatch
+        XCTAssertTrue(pendingCard.waitForExistence(timeout: 15), app.debugDescription)
+        captureWarningEvidence("localized-countdown-pending-english", anchor: visible(pendingCard, navigation: "Countdown"))
         app.terminate()
 
         // Settings and SpringBoard still use English. The new alert body

@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`a768397ffa48d7d573b81cf2901f5142e5578add8b25fc7595f239984aa65bab`
+`e6cfcfbce53db5a3190bc108afa1c2ea4b8d044298f3bf6a390db3fb7f33bb5c`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -140,6 +140,7 @@ bash tools/test-manual-ui.sh
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
 - `test_notification_background_fixture_only_changes_the_worker_input`
+- `test_pending_countdown_evidence_shows_the_real_event_card_with_diagnostics_hidden`
 - `test_notification_readiness_probe_observes_os_without_granting_or_saving`
 - `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
 - `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`
