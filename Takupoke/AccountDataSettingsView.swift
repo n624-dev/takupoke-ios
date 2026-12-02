@@ -98,7 +98,7 @@ struct AcquisitionStatusRow: View {
                 .layoutPriority(1)
             Spacer(minLength: 0)
             Image(systemName: status.symbol)
-                .imageScale(.large)
+                .imageScale(.medium)
                 .foregroundStyle(status.color)
                 .accessibilityHidden(true)
         }
