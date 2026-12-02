@@ -621,6 +621,16 @@ struct SimulatorApplication: App {
            ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
             try SimulatorChangeRowSkipFixture.seed(base)
         }
+        if SimulatorChangeRowSkipFixture.targetUpgradeEnabled {
+            if ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
+                try SimulatorChangeRowSkipFixture.seedStoredTargetUpgrade(base, resolving: false)
+            } else if ProcessInfo.processInfo.arguments.contains("--change-target-resolved") {
+                defaults.set("3_IT", forKey: "timetableSelectedClasses")
+                try SimulatorChangeRowSkipFixture.seedStoredTargetUpgrade(base, resolving: true)
+            } else if ProcessInfo.processInfo.arguments.contains("--change-target-unaffected") {
+                defaults.set("4_IT", forKey: "timetableSelectedClasses")
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("--change-weekday-carryover") {
             if ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
                 try SimulatorChangeRowSkipFixture.seedCarryover(base, updated: false)

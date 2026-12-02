@@ -40,6 +40,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let personalEdit: Bool
         let revision: UUID
         let changes: Set<ScheduleNotificationSnapshot.Change>?
+        let unresolvedChanges: PendingChangeCoverage?
+        let undonePersonalRows: Set<String>
         let changeScope: @MainActor () -> ScheduleNotificationSnapshot.ChangeScope?
         let specials: [String: String]
         let availability: ScheduleNotificationSnapshot.Availability
@@ -135,6 +137,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     private func clearDisabledNotifications(_ ids: [String]) {
         if var value = baseline {
             for id in ids { value.pending.removeValue(forKey: String(id.dropFirst("takupoke.".count))) }
+            if ids.contains("takupoke.changes") { value.heldChangeTargets = nil }
             do { try save(value, to: storageFile()) }
             catch { message = "通知の更新確認を保存できませんでした。" }
         }
@@ -311,18 +314,25 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         guard !Task.isCancelled, UIApplication.shared.isProtectedDataAvailable,
               period == SchoolDataPeriod.current() else { return }
         var rows: [ScheduleNotificationSnapshot.Change: ScheduleChange]?
+        var unresolved: PendingChangeCoverage?
+        var previousRows = Set<ScheduleNotificationSnapshot.Change>()
         let year = ChangeNormalizer.effectiveSchoolYear(configured: UserDefaults.standard.string(forKey: ChangeNormalizer.schoolYearSettingKey), today: .today())
         if let source = state.record(for: .changes), state.changeAnalysis?.matches(record: source, defaultYear: year) == true,
            let accepted = ScheduleNotificationSnapshot.acceptedChanges(in: state) {
             rows = Dictionary(accepted.map { (ScheduleNotificationSnapshot.Change.from($0), $0) },
                               uniquingKeysWith: { first, _ in first })
+            if let analysis = state.changeAnalysis, analysis.isPartial {
+                unresolved = PendingChangeCoverage(analysis.pendingTargets)
+                previousRows = Set(analysis.retainedRecords.flatMap { $0.records.map(ScheduleNotificationSnapshot.Change.from) })
+            }
         }
         let changes = rows.map { Set($0.keys) }
-        let scope: @MainActor () -> ScheduleNotificationSnapshot.ChangeScope? = { [rows] in
+        let scope: @MainActor () -> ScheduleNotificationSnapshot.ChangeScope? = { [rows, previousRows] in
             guard let rows else { return nil }
             return .init(visibility: .init(rows: rows, mapping: mapping()),
                          international: UserDefaults.standard.bool(forKey: "timetableInternationalStudent"),
-                         showsChanges: UserDefaults.standard.object(forKey: "timetableIncludesChanges") as? Bool ?? true)
+                         showsChanges: UserDefaults.standard.object(forKey: "timetableIncludesChanges") as? Bool ?? true,
+                         previousRows: previousRows)
         }
         let specials = ScheduleNotificationSnapshot.acceptedSpecialDigests(records: records, sources: sources)
         latestRevision = UUID()
@@ -330,7 +340,11 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             state: state, records: records, sources: sources)
         if changes == nil && availability.changes == .available { availability.changes = .unavailable }
         let document = state.record(for: .changes).map { ($0.source.selectionID ?? $0.storedName) + "/" + $0.digest }
-        pending = Input(changeDocument: document, personalEdit: state.changeAnalysis?.personalEdit == true, revision:latestRevision,changes: changes, changeScope: scope, specials: specials, availability: availability, period: period)
+        pending = Input(changeDocument: document, personalEdit: state.changeAnalysis?.personalEdit == true, revision:latestRevision,
+                        changes: changes, unresolvedChanges: unresolved,
+                        undonePersonalRows: Set(state.changeAnalysis?.undonePersonalNoticeFingerprints ?? []),
+                        changeScope: scope, specials: specials,
+                        availability: availability, period: period)
         await drainPending()
     }
 
@@ -394,7 +408,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                     let current = try ScheduleNotificationSnapshot().reconciling(changes: input.changes,
                         specials: input.specials, availability: input.availability, today: .today(), classes: [],
                         changesEnabled: false, specialsEnabled: false, changeDocument: input.changeDocument,
-                        personalEdit: input.personalEdit, scope: input.changeScope())
+                        personalEdit: input.personalEdit, scope: input.changeScope(), unresolved: input.unresolvedChanges,
+                        undonePersonalRows: input.undonePersonalRows)
                     try ScheduleNotificationSnapshot.restoreKnownStructure(at: file, with: current)
                     baseline = current
                 } catch ScheduleNotificationSnapshot.ReadError.unsupportedFormat {
@@ -417,7 +432,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 .split(separator: "|").map { ChangeNormalizer.canonicalClassName(String($0)) })
             next = try next.reconciling(changes: input.changes, specials: input.specials, availability: input.availability,
                 today: .today(), classes: classes, changesEnabled: changesEnabled && allowed, specialsEnabled: specialsEnabled && allowed,
-                changeDocument: input.changeDocument, personalEdit: input.personalEdit, scope: input.changeScope())
+                changeDocument: input.changeDocument, personalEdit: input.personalEdit, scope: input.changeScope(),
+                unresolved: input.unresolvedChanges, undonePersonalRows: input.undonePersonalRows)
             guard operation == generation, input.period == SchoolDataPeriod.current(),
                   UIApplication.shared.isProtectedDataAvailable else { return }
             try Task.checkCancellation()

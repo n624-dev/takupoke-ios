@@ -3,6 +3,68 @@ import UIKit
 import CryptoKit
 
 extension ApplicationChecks {
+    func testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook() {
+        func contains(_ label: String) -> NSPredicate { NSPredicate(format: "label CONTAINS %@", label) }
+        let confirmed = contains("架空確定変更D")
+        let stale = contains("架空前回変更A")
+        let warning = app.collectionViews.descendants(matching: .any).matching(identifier: "change-pending-targets").firstMatch
+        XCTAssertTrue(visible(warning).exists)
+        XCTAssertTrue(visible(app.collectionViews.buttons.matching(confirmed).element).exists)
+        let oldHomeRow = visible(app.collectionViews.buttons.matching(stale).element)
+        XCTAssertTrue(oldHomeRow.label.contains("前回結果"))
+        oldHomeRow.tap()
+        screen("時間割変更")
+        XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(contains("前回結果の解析日時")).element,
+                              navigation: "時間割変更").exists)
+        dismissLesson(title: "時間割変更")
+
+        tab("時間割")
+        let grid = app.scrollViews["timetable-week-grid"]
+        XCTAssertTrue(visible(warning).exists)
+        XCTAssertTrue(visible(grid.buttons.matching(confirmed).element).exists)
+        XCTAssertTrue(visible(grid.buttons.matching(stale).element).label.contains("前回結果"))
+        XCTAssertTrue(visible(app.collectionViews.buttons.matching(contains("前回結果・対象クラス確認待ち")).element).exists)
+
+        func verifySourceStatus() {
+            tab("設定")
+            visible(app.buttons["時間割ファイル"], navigation: "設定").tap()
+            screen("時間割ファイル")
+            visible(app.buttons["時間割変更の詳細を見る"], navigation: "時間割ファイル").tap()
+            screen("時間割変更")
+            let status = app.collectionViews.descendants(matching: .any).matching(identifier: "change-analysis-status").element
+            XCTAssertEqual(visible(status, navigation: "時間割変更").value as? String, "一部確認待ち")
+        }
+        verifySourceStatus()
+        let section = app.collectionViews.staticTexts["対象クラスの確認待ち"]
+        XCTAssertTrue(visible(section, navigation: "時間割変更").exists)
+        let all = contains("「全」の対象")
+        XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(all).firstMatch, navigation: "時間割変更").exists)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--reset-fixture" }
+        launchReady()
+        verifySourceStatus()
+
+        app.terminate()
+        app.launchArguments.append("--change-target-unaffected")
+        launchReady()
+        tab("ホーム")
+        let unaffected = contains("架空別クラス変更E")
+        XCTAssertTrue(visible(app.collectionViews.buttons.matching(unaffected).element).exists)
+        XCTAssertFalse(warning.exists)
+        tab("時間割")
+        XCTAssertTrue(visible(grid.buttons.matching(unaffected).element).exists)
+        XCTAssertFalse(warning.exists)
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--change-target-unaffected" }
+        app.launchArguments.append("--change-target-resolved")
+        launchReady()
+        tab("ホーム")
+        XCTAssertTrue(visible(app.collectionViews.buttons.matching(contains("架空解決変更C")).element).exists)
+        XCTAssertFalse(app.collectionViews.buttons.matching(stale).element.exists)
+        XCTAssertFalse(warning.exists)
+    }
+
     func testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups() {
         let detail = "時間割変更", review = "内容を確認・修正", groupPage = "「日」だけの行"
         let pending = app.staticTexts["change-pending-row-count"]

@@ -180,6 +180,7 @@ struct FileStatusPresentation {
         let isCurrent: Bool
         let parseFailed: Bool
         let parseCancelled: Bool
+        let isPartial = kind == .changes && state.changeAnalysis?.isPartial == true
         if kind == .changes {
             hasAnalysis = state.changeAnalysis != nil
             isCurrent = state.changeAnalysis?.matches(record: record, defaultYear: year) == true
@@ -205,13 +206,18 @@ struct FileStatusPresentation {
                            detail: attempt.problem?.message ?? attempt.failure)
             updateState = hasAnalysis ? .failed : .unavailable
         } else if parseFailed {
-            result = .init(title: kind == .changes && isCurrent ? "解析済み（再解析は失敗）" :
+            result = .init(title: kind == .changes && isCurrent ? (isPartial ? "一部確認待ち（再解析は失敗）" : "解析済み（再解析は失敗）") :
                             hasAnalysis ? "解析失敗（前回結果あり）" : "解析失敗", tone: .attention)
             updateState = hasAnalysis ? .failed : .unavailable
         } else if state.attempts[kind.rawValue]?.wasCancelled == true || parseCancelled {
             result = .init(title: "確認・解析を中止しました", tone: .neutral,
                            detail: hasAnalysis ? "保存済みの解析結果は保持しています。" : "まだ正常な解析結果はありません。")
-            updateState = !hasAnalysis ? .unavailable : (isCurrent && record.lastCheckedAt != nil ? .confirmed : .unconfirmed)
+            updateState = !hasAnalysis ? .unavailable : (isCurrent && !isPartial && record.lastCheckedAt != nil ? .confirmed : .unconfirmed)
+        } else if isCurrent && isPartial {
+            result = .init(title: "一部確認待ち", tone: .attention,
+                           detail: state.changeAnalysis?.records.isEmpty == true ?
+                            "現在の資料の対象クラスを確認中です。" : "確定済みの時間割変更を使用できます。")
+            updateState = .unconfirmed
         } else if isCurrent {
             result = .init(title: "解析済み", tone: .good)
             updateState = record.lastCheckedAt == nil ? .unconfirmed : .confirmed

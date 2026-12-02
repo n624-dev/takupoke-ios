@@ -1,5 +1,29 @@
 import SwiftUI
 
+struct ChangePendingWarning: View {
+    let targets: [ChangeUnresolvedTargets]
+
+    var body: some View {
+        if !targets.isEmpty {
+            let scopes = Set(targets.map(\.scope.label)).sorted()
+            InlineWarning("時間割変更の対象を確認中です。\(scopes.joined(separator: "、"))。")
+                .accessibilityIdentifier("change-pending-targets")
+        }
+    }
+}
+
+struct ChangeAllTargetFields: View {
+    let targets: ScheduleChange.AllTargets
+
+    var body: some View {
+        LabeledContent(targets.pending == nil ? "「全」の対象" : "「全」の確定済み対象",
+                       value: TimetableDisplayText.classNames(targets.classes))
+        if let pending = targets.pending {
+            LabeledContent("確認待ち", value: pending.label)
+        }
+    }
+}
+
 struct ChangeRecordFields: View {
     let record: ScheduleChange
     let names: ChangePresentation
@@ -8,7 +32,7 @@ struct ChangeRecordFields: View {
         LabeledContent("日付", value: record.displayDate)
         LabeledContent("クラス", value: TimetableDisplayText.className(record.displayClassName))
         if let targets = record.allTargets {
-            LabeledContent("「全」の対象", value: TimetableDisplayText.classNames(targets.classes))
+            ChangeAllTargetFields(targets: targets)
         } else if let targets = record.explicitTargets {
             LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
         }
@@ -39,6 +63,7 @@ struct ChangePreviewView: View {
     let year: Int
     @ObservedObject var mappings: MappingModel
     @State private var records: [ScheduleChange] = []
+    @State private var unresolved: [ChangeUnresolvedTargets] = []
     @State private var selectedClass = ""
     @State private var error: String?
 
@@ -48,6 +73,7 @@ struct ChangePreviewView: View {
                 Text("確認中の\(pending.count)行を省いたプレビューです。").foregroundStyle(.secondary)
             }
             if let error { InlineWarning(error) }
+            ChangePendingWarning(targets: unresolved.filter { selectedClass.isEmpty || $0.scope.includes(selectedClass) })
             Picker("クラス", selection: $selectedClass) {
                 Text("すべて").tag("")
                 ForEach(Set(records.map(\.displayClassName)).sorted(), id: \.self) { name in
@@ -64,7 +90,9 @@ struct ChangePreviewView: View {
             var draft = edits
             for row in pending { draft[row, default: ChangeRowEdit()].excluded = true }
             do {
-                records = try table.records(edits: draft, defaultYear: year)
+                let resolution = try table.resolution(edits: draft, defaultYear: year)
+                records = resolution.records
+                unresolved = resolution.unresolved
                 error = nil
             } catch { self.error = error.localizedDescription }
         }

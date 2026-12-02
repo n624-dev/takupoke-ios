@@ -12,6 +12,7 @@ on:
           - notifications
           - controls
           - rows
+          - change-target-upgrade
           - material-detail-navigation
           - rows-context
           - weekday-carryover

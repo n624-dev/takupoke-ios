@@ -237,17 +237,17 @@ extension ParsingTests {
             rows[1][1] = "YY"
             rows[4][1] = "全"
             try write(workbook(rows), to: url)
-            assertCode(.unknownAll) {
-                _ = try ChangeNormalizer.parse(
-                    XLSXReader.read(url, defaultYear: 2032, skippingRows: [3, 4]), defaultYear: 2032)
-            }
+            let withExplicit = try ChangeNormalizer.resolve(
+                XLSXReader.read(url, defaultYear: 2032, skippingRows: [3, 4]), defaultYear: 2032)
+            XCTAssertEqual(withExplicit.records.map(\.class_name), ["1_YY"])
+            XCTAssertEqual(withExplicit.unresolved.map(\.sourceRow), [5])
             let missing = root.appendingPathComponent("all-without-evidence.xlsx")
             rows[1] = []
             try write(workbook(rows), to: missing)
-            assertCode(.unknownAll) {
-                _ = try ChangeNormalizer.parse(
-                    XLSXReader.read(missing, defaultYear: 2032, skippingRows: [3, 4]), defaultYear: 2032)
-            }
+            let withoutExplicit = try ChangeNormalizer.resolve(
+                XLSXReader.read(missing, defaultYear: 2032, skippingRows: [3, 4]), defaultYear: 2032)
+            XCTAssertTrue(withoutExplicit.records.isEmpty)
+            XCTAssertEqual(withoutExplicit.unresolved, withExplicit.unresolved)
         }
     }
 

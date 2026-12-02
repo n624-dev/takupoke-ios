@@ -34,11 +34,11 @@ extension TimetableView {
     }
 
     func dayLayout(_ day: SchoolDate) -> DayGridLayout {
+        let plan = daySchedule.changePlan(on: day, classes: selectedClasses,
+            international: isInternationalStudent, matchedByRule: isMappedInternational)
         let positioned = selectedClasses.map { className in
-            TimetableSchedule.positioned(TimetableSchedule.blocks(on: day, className: className,
-                timetable: timetable, changes: changes, includesChanges: includesChanges, events: events,
-                specials: specials, isInternationalStudent: isInternationalStudent,
-                matchedByRule: isMappedInternational,sourceIndex:daySchedule.sourceIndex))
+            TimetableSchedule.positioned(plan.blocks(for: className, isInternationalStudent: isInternationalStudent,
+                matchedByRule: isMappedInternational))
         }
         let widths = positioned.map { laneWidth($0) }
         let width = widths.reduce(0, +) + gridSpacing * CGFloat(max(0, widths.count - 1))
@@ -106,6 +106,7 @@ extension TimetableView {
             if !item.lesson.room.isEmpty { parts.append((cardRoom(item.lesson.room), gridUIFont(9), 1)) }
         case .change(let change):
             parts.append((change.cardKindLabel, gridUIFont(11, weight: .semibold), 1))
+            if change.retainedFrom != nil { parts.append(("前回結果", gridUIFont(9), 1)) }
             if !change.isCancellation {
                 parts.append((changeCardSubject(change, names: mappings.names(for: change).after), gridUIFont(11, weight: .semibold), nil))
             }

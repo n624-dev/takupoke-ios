@@ -33,6 +33,9 @@ extension TimetableView {
                 defaultYear: ChangeNormalizer.effectiveSchoolYear(configured: changeSchoolYear, today: today)) }) != true {
                 InlineWarning("時間割変更は前回の解析結果です。")
             }
+            if includesChanges, !selectedClasses.isEmpty, let end = weekStart.addingDays(6), let changes {
+                ChangePendingWarning(targets: changes.pendingTargets(for: selectedClasses, dates: weekStart...end))
+            }
             TimetableWeekEventCoverage(timetable: self)
             SchoolEventsWarnings(model: schoolEvents)
             SpecialScheduleWarnings(model: specialSchedules)

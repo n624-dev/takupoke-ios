@@ -4,47 +4,298 @@ import ZIPFoundation
 @testable import TakupokeParsing
 
 extension ParsingTests {
-    func testSQLiteReparsesRetainedWorkbookAfterVersion15UnknownAll() throws {
+    func testSQLiteReparsesRetainedWorkbookAfterVersion15And16UnknownAll() throws {
+        try temporary { root in
+            for legacyVersion in [15, 16] {
+                try verifyWorkbookRecovery(from: legacyVersion, root: root)
+            }
+        }
+    }
+
+    private func verifyWorkbookRecovery(from legacyVersion: Int, root: URL) throws {
+        let db = root.appendingPathComponent("library-\(legacyVersion)")
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let explicit = ["3", "IT", "2026/6/3", "1", "架空科目D"]
+        let original = [header] + (2...8).map { ["1", "全", "2026/6/\($0)", "2", "架空科目A"] }
+            + [["1〜3", "全", "2026/6/9", "3", "架空科目B"],
+               ["2〜5", "全", "2026/6/10", "4", "架空科目C"], explicit]
+        do {
+            let library = try LocalMaterialDatabase.openLibrary(root: db)
+            func acquire(_ content: [[String]], digest: String) throws {
+                let file = library.newStagingURL()
+                try write(workbook(content), to: file)
+                try library.commit(staged: file, kind: .changes, source: MaterialSource(), originalName: "fictional.xlsx",
+                    byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+            }
+            let previous = [header, explicit]
+            try acquire(previous, digest: "previous")
+            var baseline = library.state
+            baseline.changeAnalysis = ChangeAnalysis(version: legacyVersion, sourceDigest: "previous", sourceName: "fictional.xlsx",
+                defaultYear: 2026, parsedAt: Date(), records: try ChangeNormalizer.parse(previous, defaultYear: 2026))
+            try library.persist(baseline)
+            try acquire(original + [["AI", "全", "2026/6/11", "5", "架空科目E"]], digest: "current")
+            var legacy = library.state
+            legacy.changeParseAttempt = .init(date: Date(), sourceDigest: "current", defaultYear: 2026,
+                failure: .init(code: .unknownAll, row: 2), parserVersion: legacyVersion)
+            try library.persist(legacy)
+        }
+        do {
+            let library = try LocalMaterialDatabase.openLibrary(root: db)
+            XCTAssertTrue(library.needsStoredChangeAnalysis(defaultYear: 2026))
+            XCTAssertNil(library.state.record(for: .timetable))
+            XCTAssertNil(library.state.record(for: .changes)?.source.grant)
+            XCTAssertThrowsError(try library.reanalyzeChanges(defaultYear: 2026, check: { throw CancellationError() }))
+            XCTAssertEqual(library.state.changeAnalysis?.sourceDigest, "previous")
+            try library.reanalyzeChanges(defaultYear: 2026)
+        }
+        let recovered = try LocalMaterialDatabase.openLibrary(root: db)
+        let result = try XCTUnwrap(recovered.state.changeAnalysis)
+        XCTAssertTrue(result.matches(record: try XCTUnwrap(recovered.state.record(for: .changes)), defaultYear: 2026))
+        XCTAssertEqual(ScheduleChange.sourceRowGroups(result.records).map(\.count), [6, 6, 6, 6, 6, 6, 6, 12, 12, 1, 2])
+        XCTAssertTrue(result.pendingTargets.isEmpty)
+        XCTAssertEqual(result.records.first?.allTargets?.classes, ["1_1", "1_2", "1_3", "1_CN", "1_ES", "1_IT"])
+        XCTAssertEqual(result.records.suffix(2).map(\.class_name), ["AI_1", "AI_2"])
+        XCTAssertFalse(recovered.needsStoredChangeAnalysis(defaultYear: 2026))
+        XCTAssertNil(recovered.state.changeParseAttempt?.failure)
+    }
+
+    func testSQLiteAdoptsPartialWorkbookAndKeepsOnlyAffectedPreviousResults() throws {
+        typealias Notifications = ScheduleNotificationSnapshot
         try temporary { root in
             let db = root.appendingPathComponent("library")
-            let rows = [["学 年", "学科・クラス", "月日", "時限", "変更後"],
-                        ["3", "全", "2026/6/2", "2", "架空科目A"],
-                        ["2", "IT", "2026/6/3", "1", "架空科目B"]]
-            do {
-                let library = try LocalMaterialDatabase.openLibrary(root: db)
-                func acquire(_ content: [[String]], digest: String) throws {
-                    let file = library.newStagingURL()
-                    try write(workbook(content), to: file)
-                    try library.commit(staged: file, kind: .changes, source: MaterialSource(), originalName: "fictional.xlsx",
-                        byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
-                }
-                let previous = [rows[0], rows[2]]
-                try acquire(previous, digest: "previous")
-                var baseline = library.state
-                baseline.changeAnalysis = ChangeAnalysis(version: 15, sourceDigest: "previous", sourceName: "fictional.xlsx",
-                    defaultYear: 2026, parsedAt: Date(), records: try ChangeNormalizer.parse(previous, defaultYear: 2026))
-                try library.persist(baseline)
-                try acquire(rows, digest: "current")
-                var legacy = library.state
-                legacy.changeParseAttempt = .init(date: Date(), sourceDigest: "current", defaultYear: 2026,
-                    failure: .init(code: .unknownAll, row: 2), parserVersion: 15)
-                try library.persist(legacy)
+            let header = ["学 年", "学科・クラス", "月日", "時限", "変更内容", "変更後"]
+            let priorRows = [header,
+                ["6", "IT", "2026/6/4", "1,3", "休講", "架空科目A"],
+                ["6", "IT", "2026/6/4", "2", "補講", "架空科目B"],
+                ["6", "IT", "2026/6/4", "4", "補講", "架空科目C"],
+                ["3", "IT", "2026/6/4", "1", "変更", "架空科目D"]]
+            let currentRows = [header,
+                ["5〜6", "全", "2026/6/4", "1〜2", "変更", "架空科目E"],
+                ["3", "IT", "2026/6/4", "1", "変更", "架空科目F"],
+                ["6", "IT", "2026/6/4", "2", "教室変更", "架空科目G"]]
+            func acquire(_ rows: [[String]], digest: String, into library: MaterialLibrary) throws {
+                let file = library.newStagingURL()
+                try write(workbook(rows), to: file)
+                try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                    byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
             }
+            let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-04"))
+            var comparison = Notifications()
             do {
                 let library = try LocalMaterialDatabase.openLibrary(root: db)
-                XCTAssertTrue(ChangeParseAttempt.needsAnalysis(digest: "current", defaultYear: 2026,
-                    analysis: library.state.changeAnalysis, attempt: library.state.changeParseAttempt))
-                XCTAssertThrowsError(try library.reanalyzeChanges(defaultYear: 2026, check: { throw CancellationError() }))
-                XCTAssertEqual(library.state.changeAnalysis?.sourceDigest, "previous")
+                try acquire(priorRows, digest: "fictional-prior", into: library)
                 try library.reanalyzeChanges(defaultYear: 2026)
+                let prior = try XCTUnwrap(library.state.changeAnalysis)
+                comparison.changes = Set(prior.records.map(Notifications.Change.from))
+                comparison.changeParserVersion = ChangeAnalysis.parserVersion
+                try acquire(currentRows, digest: "fictional-current", into: library)
+                XCTAssertThrowsError(try library.reanalyzeChanges(defaultYear: 2026, check: { throw CancellationError() }))
+                XCTAssertEqual(library.state.changeAnalysis?.sourceDigest, prior.sourceDigest)
+                XCTAssertFalse(library.state.changeAnalysis?.isPartial == true)
             }
-            let recovered = try LocalMaterialDatabase.openLibrary(root: db)
-            let result = try XCTUnwrap(recovered.state.changeAnalysis)
-            XCTAssertTrue(result.matches(record: try XCTUnwrap(recovered.state.record(for: .changes)), defaultYear: 2026))
-            XCTAssertEqual(result.records.map(\.class_name), ["3_CN", "3_ES", "3_IT", "2_IT"])
-            XCTAssertEqual(result.records.map(\.sourceRow), [2, 2, 2, 3])
-            XCTAssertEqual(result.records.first?.allTargets?.classes, ["3_CN", "3_ES", "3_IT"])
-            XCTAssertNil(recovered.state.changeParseAttempt?.failure)
+            do {
+                let database = try LocalMaterialDatabase(url: db.appendingPathComponent("library.sqlite"))
+                defer { try? database.close() }
+                let library = try MaterialLibrary(root: db, persistence: database)
+                let before = try LocalMaterialDatabase.encode(library.state)
+                database.beforeCommit = { throw MaterialError.invalidState }
+                assertCode(.storage) { try library.reanalyzeChanges(defaultYear: 2026) }
+                XCTAssertEqual(try LocalMaterialDatabase.encode(library.state), before)
+                XCTAssertEqual(try LocalMaterialDatabase.encode(database.load()), before)
+                database.beforeCommit = {}
+                let other = try LocalMaterialDatabase(url: db.appendingPathComponent("library.sqlite"))
+                defer { try? other.close() }
+                let competing = try other.load()
+                try library.reanalyzeChanges(defaultYear: 2026)
+                XCTAssertThrowsError(try other.save(competing)) {
+                    guard case LocalMaterialDatabase.StoreError.staleState = $0 else { return XCTFail("Wrong error: \($0)") }
+                }
+            }
+            do {
+                let library = try LocalMaterialDatabase.openLibrary(root: db)
+                let state = library.state
+                let report = try XCTUnwrap(state.changeAnalysis)
+                XCTAssertEqual(report.sourceDigest, "fictional-current")
+                XCTAssertEqual(report.records.map(\.displayClassName), ["5_CN", "5_ES", "5_IT", "3_IT", "6_IT"])
+                XCTAssertEqual(report.pendingTargets.map(\.sourceRow), [2])
+                XCTAssertEqual(report.pendingTargets.map(\.scope.grades), [["6"]])
+                XCTAssertEqual(report.pendingTargets.first?.confirmed, ["5_CN", "5_ES", "5_IT"])
+                XCTAssertEqual(report.retainedRecords.first?.sourceDigest, "fictional-prior")
+                XCTAssertEqual(report.retainedRecords.flatMap { $0.records.map(\.period) }, ["1,3", "2"])
+                XCTAssertEqual(report.pendingTargets(for: ["3_IT"], dates: day...day), [])
+                XCTAssertEqual(report.pendingTargets(for: ["6_IT"], dates: day...day).count, 1)
+                XCTAssertEqual(FileStatusPresentation.material(state, kind: .changes, year: 2026).status.title, "一部確認待ち")
+                let schedule = TimetableDaySchedule(timetable: nil, changes: report, events: nil, specials: [], includesChanges: true)
+                let pendingClass = schedule.changePlan(on: day, classes: ["6_IT"], international: false)
+                XCTAssertEqual(pendingClass.applications.map(\.period), [1, 2])
+                XCTAssertEqual(pendingClass.applications[0].memberships["6_IT"]?.retainedFrom?.sourceDigest, "fictional-prior")
+                XCTAssertEqual(pendingClass.applications[0].memberships["6_IT"]?.detailPeriods, [1])
+                XCTAssertEqual(pendingClass.applications[1].memberships["6_IT"]?.after_subject, "架空科目G")
+                XCTAssertNil(pendingClass.applications[1].memberships["6_IT"]?.retainedFrom)
+                let confirmed = try XCTUnwrap(Notifications.acceptedChanges(in: state))
+                let changeScope = PendingChangeCoverage(report.pendingTargets)
+                let next = try comparison.reconciling(changes: Set(confirmed.map(Notifications.Change.from)),
+                    specials: [:], availability: .init(changes: .available, specials: [:]), today: day,
+                    classes: ["5_IT", "3_IT", "6_IT"], changesEnabled: true, specialsEnabled: false, unresolved: changeScope)
+                XCTAssertEqual(next.pending["changes"]?.changeTargets?.map(\.key), [
+                    "2026-06-04|3_IT|1", "2026-06-04|5_IT|1,2", "2026-06-04|6_IT|2", "2026-06-04|6_IT|3", "2026-06-04|6_IT|4"
+                ])
+                XCTAssertFalse(library.needsStoredChangeAnalysis(defaultYear: 2026))
+                let preview = try library.previewChanges(defaultYear: 2026)
+                XCTAssertEqual(preview.records, report.records)
+                XCTAssertEqual(preview.unresolvedTargets, report.pendingTargets)
+            }
+            let first = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("first"))
+            try acquire([header, ["6", "全", "2026/6/4", "1", "変更", "架空科目H"]], digest: "fictional-first", into: first)
+            try first.reanalyzeChanges(defaultYear: 2026)
+            let heldOnly = try XCTUnwrap(first.state.changeAnalysis)
+            XCTAssertTrue(heldOnly.isPartial)
+            XCTAssertTrue(heldOnly.records.isEmpty)
+            XCTAssertTrue(heldOnly.retainedRecords.isEmpty)
+            XCTAssertNil(heldOnly.excludedSourceRowCount)
+        }
+    }
+
+    func testUndoOfPersonalTargetLeavesUnknownOriginalPending() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            let rows = [headers, ["3", "全", "2032/6/4", "1", "架空科目A"],
+                                 ["4", "ES", "2032/6/4", "2", "架空科目B"]]
+            let file = library.newStagingURL()
+            try write(workbook(rows), to: file)
+            try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: file).count, digest: "fictional-undo", modifiedAt: nil)
+            try library.reanalyzeChanges(defaultYear: 2032)
+            let source = try XCTUnwrap(library.state.record(for: .changes))
+            let identity = source.source.selectionID ?? source.storedName
+            let firstReview = try library.changeEditor(year: 2032)
+            try library.saveChangeEditor(firstReview, year: 2032, expectedIdentity: identity, expectedDigest: source.digest,
+                edits: [2: .init(values: [1: "IT"])], manual: true, check: {})
+            let edited = try XCTUnwrap(library.state.changeAnalysis)
+            XCTAssertEqual(edited.records.map(\.displayClassName), ["3_IT", "4_ES"])
+            XCTAssertFalse(edited.isPartial)
+
+            let undoReview = try library.changeEditor(year: 2032)
+            XCTAssertEqual(undoReview.edits[2]?.values[1], "IT")
+            try library.saveChangeEditor(undoReview, year: 2032, expectedIdentity: identity, expectedDigest: source.digest,
+                edits: [:], manual: true, check: {})
+            let undone = try XCTUnwrap(library.state.changeAnalysis)
+            XCTAssertEqual(undone.pendingTargets.map(\.sourceRow), [2])
+            XCTAssertEqual(undone.scheduleRecords.map(\.displayClassName), ["4_ES"])
+            XCTAssertTrue(undone.retainedRecords.isEmpty)
+            let day = try XCTUnwrap(SchoolDate(iso8601: "2032-06-04"))
+            let coverage = PendingChangeCoverage(undone.pendingTargets)
+            let active = Set(undone.records.map(Snapshot.Change.from))
+            var baseline = Snapshot()
+            baseline.changeDocument = source.digest
+            baseline.changeParserVersion = ChangeAnalysis.parserVersion
+            baseline.changes = Set(edited.records.map(Snapshot.Change.from))
+            let next = try baseline.reconciling(changes: active, specials: [:], availability: .init(changes: .available, specials: [:]),
+                today: day, classes: ["3_IT", "4_ES"], changesEnabled: true, specialsEnabled: false,
+                changeDocument: source.digest, personalEdit: true, unresolved: coverage,
+                undonePersonalRows: Set(undone.undonePersonalNoticeFingerprints ?? []))
+            XCTAssertEqual(next.changes, active)
+            XCTAssertNil(next.pending["changes"])
+        }
+    }
+
+    func testRetainedPeriodsFollowUnknownTimesAndCannotReturnAfterWithdrawal() throws {
+        let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let known = ["6", "IT", "2026/6/4", "1,3", "架空科目A"]
+        func version(_ rows: [[String]], _ digest: String) throws -> ChangeAnalysis {
+            let resolution = try ChangeNormalizer.resolve([headers] + rows, defaultYear: 2026)
+            return .init(sourceDigest: digest, sourceName: "架空資料.xlsx", defaultYear: 2026, parsedAt: Date(), resolution: resolution)
+        }
+        var original = try version([known, known], "fictional-prior")
+        let originalRecords = original.records
+        original.retainedEditions = (1...2).map { number in
+            .init(sourceDigest: "fictional-old-\(number)", sourceName: "架空資料.xlsx", parserVersion: 17,
+                  defaultYear: 2026, parsedAt: Date(), sourceModifiedAt: nil, records: originalRecords)
+        }
+        for period in ["", "架空時限"] {
+            var unknownTime = try version([["6", "全", "2026/6/4", period, "架空科目B"]], "fictional-unbounded")
+            try unknownTime.retainLastKnown(from: original, check: {})
+            XCTAssertEqual(unknownTime.retainedRecords.map(\.sourceDigest), ["fictional-prior"])
+            XCTAssertEqual(unknownTime.scheduleRecords.compactMap(\.detailPeriods), [[1, 3], [1, 3]])
+        }
+
+        var first = try version([["6", "全", "2026/6/4", "1", "架空科目C"]], "fictional-first")
+        try first.retainLastKnown(from: original, check: {})
+        XCTAssertEqual(first.retainedRecords.flatMap { $0.records.compactMap(\.detailPeriods) }, [[1], [1]])
+        var second = try version([["6", "全", "2026/6/4", "3", "架空科目D"]], "fictional-second")
+        try second.retainLastKnown(from: first, check: {})
+        XCTAssertTrue(second.retainedRecords.isEmpty)
+        XCTAssertTrue(second.scheduleRecords.isEmpty)
+    }
+
+    func testExplicitExclusionDoesNotReturnFromTheSamePendingSlot() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            let date = "2032/6/4"
+            let rows = [headers, ["3", "全", date, "1", "架空科目A"],
+                ["3", "IT", date, "1", "架空科目B"], ["3", "IT", date, "1", "架空科目C"]]
+            let file = library.newStagingURL()
+            try write(workbook(rows), to: file)
+            try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: file).count, digest: "fictional-exclusion", modifiedAt: nil)
+            try library.reanalyzeChanges(defaultYear: 2032)
+            let previous = try XCTUnwrap(library.state.changeAnalysis)
+            let source = try XCTUnwrap(library.state.record(for: .changes))
+            let view = try library.changeEditor(year: 2032)
+            try library.saveChangeEditor(view, year: 2032, expectedIdentity: source.source.selectionID ?? source.storedName,
+                expectedDigest: source.digest, edits: [3: .init(excluded: true)], manual: true, check: {})
+            let partial = try XCTUnwrap(library.state.changeAnalysis)
+            XCTAssertEqual(partial.pendingTargets.map(\.sourceRow), [2])
+            XCTAssertEqual(partial.scheduleRecords.map(\.after_subject), ["架空科目C"])
+            let current = Set(partial.records.map(Snapshot.Change.from))
+            var baseline = Snapshot()
+            baseline.changeDocument = source.digest
+            baseline.changeParserVersion = ChangeAnalysis.parserVersion
+            baseline.changes = Set(previous.records.map(Snapshot.Change.from))
+            let next = try baseline.reconciling(changes: current, specials: [:], availability: .init(changes: .available, specials: [:]),
+                today: try XCTUnwrap(SchoolDate(iso8601: "2032-06-04")), classes: ["3_IT"],
+                changesEnabled: true, specialsEnabled: false, changeDocument: source.digest, personalEdit: true,
+                unresolved: PendingChangeCoverage(partial.pendingTargets),
+                undonePersonalRows: Set(partial.undonePersonalNoticeFingerprints ?? []))
+            XCTAssertEqual(next.changes, current)
+            XCTAssertNil(next.pending["changes"])
+        }
+    }
+
+    func testUndoFollowsARestoredPersonalTargetAcrossWorkbookDigests() throws {
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            let date = "2032/6/4"
+            let unknown = ["3", "全", date, "1", "架空科目A"]
+            func acquire(_ rows: [[String]], digest: String) throws -> MaterialRecord {
+                let file = library.newStagingURL()
+                try write(workbook([headers] + rows), to: file)
+                try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                    byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                return try XCTUnwrap(library.state.record(for: .changes))
+            }
+            let first = try acquire([unknown, ["3", "IT", date, "1", "架空科目B"]], digest: "fictional-before")
+            let identity = try XCTUnwrap(first.source.selectionID)
+            let editor = try library.changeEditor(year: 2032)
+            try library.saveChangeEditor(editor, year: 2032, expectedIdentity: identity, expectedDigest: first.digest,
+                edits: [2: .init(values: [1: "IT"])], manual: true, check: {})
+            let previous = try XCTUnwrap(library.state.changeAnalysis)
+            XCTAssertEqual(previous.records.map(\.after_subject), ["架空科目A", "架空科目B"])
+            let second = try acquire([["4", "ES", date, "2", "架空科目C"], unknown], digest: "fictional-after")
+            XCTAssertEqual(second.source.selectionID, identity)
+            let restored = try library.changeEditor(year: 2032)
+            XCTAssertEqual(restored.edits[3]?.values[1], "IT")
+            try library.saveChangeEditor(restored, year: 2032, expectedIdentity: identity, expectedDigest: second.digest,
+                edits: [:], manual: true, check: {})
+            let current = try XCTUnwrap(library.state.changeAnalysis)
+            XCTAssertEqual(current.pendingTargets.map(\.sourceRow), [3])
+            XCTAssertEqual(current.scheduleRecords.map(\.after_subject), ["架空科目B", "架空科目C"])
+            XCTAssertEqual(current.retainedRecords.map(\.sourceDigest), [first.digest])
         }
     }
 

@@ -250,10 +250,16 @@ extension TimetableDaySchedule {
 
     func blocks(on day: SchoolDate, className: String, international: Bool,
                 matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [TimetableSchedule.GridBlock] {
-        TimetableSchedule.positioned(TimetableSchedule.blocks(on: day, className: className,
-            timetable: timetable, changes: changes, includesChanges: includesChanges, events: events,
-            specials: specials, isInternationalStudent: international, matchedByRule: matchedByRule,sourceIndex:sourceIndex))
-            .map(\.block)
+        TimetableSchedule.positioned(changePlan(on: day, classes: [className], international: international,
+            matchedByRule: matchedByRule).blocks(for: className, isInternationalStudent: international,
+                matchedByRule: matchedByRule)).map(\.block)
+    }
+
+    func changePlan(on day: SchoolDate, classes: [String], international: Bool,
+                    matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> TimetableSchedule.DayChangePlan {
+        TimetableSchedule.dayChangePlan(on: day, classes: classes, timetable: timetable, changes: changes,
+            includesChanges: includesChanges, events: events, specials: specials,
+            isInternationalStudent: international, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
     }
 
     /// Use the same slots, visible changes and special lessons as the timetable.

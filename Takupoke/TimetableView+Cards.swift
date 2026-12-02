@@ -64,6 +64,7 @@ extension TimetableView {
                         Text(change.cardKindLabel)
                             .font(gridFont(11, weight: .semibold))
                     }
+                    if change.retainedFrom != nil { Text("前回結果").font(gridFont(9)).lineLimit(1) }
                     if !isCancellation {
                         Text(changeCardSubject(change, names: names))
                             .font(gridFont(11, weight: .semibold))
@@ -108,7 +109,7 @@ extension TimetableView {
             kind = nil
         case .change(let change):
             names = mappings.names(for: change).after
-            kind = change.cardKindLabel
+            kind = change.retainedFrom == nil ? change.cardKindLabel : "前回結果の" + change.cardKindLabel
         }
         let periods = block.startPeriod == block.endPeriod ? "\(block.startPeriod)限" :
             "\(block.startPeriod)限から\(block.endPeriod)限"

@@ -47,6 +47,7 @@ struct HomeLessonRow: View {
                             if let change {
                                 Label(change.cardKindLabel, systemImage: "arrow.triangle.2.circlepath")
                                     .foregroundStyle(.orange)
+                                if change.retainedFrom != nil { Text("前回結果").foregroundStyle(.secondary) }
                             }
                             if inProgress { Text("授業中").foregroundStyle(accent) }
                         }.font(.caption.weight(.semibold))

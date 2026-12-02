@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`9ad7f5594b45d3ed308febad87bd4472eb554da534ba71ed8139e2b2e33b7d18`
+`1c89b4053b22345c11487cf349a5c1c189c33efc7433d853c33c755c9206a099`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -19,6 +19,9 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 
 ## [tests/ScheduleNotificationTests.swift](../../tests/ScheduleNotificationTests.swift)
 
+- `testSpanningWithdrawalIsIssuedOnlyForConfirmedPeriods`
+- `testPartialComparisonDefersUnconfirmedNoticeAndContinuesOtherUpdates`
+- `testHeldNoticeResumesEvenWithAnotherConfirmedChangeInTheSameSlot`
 - `testRemovingExamResetsOnlyItsComparisonAndFirstReselectionIsQuiet`
 - `testExpandedRowsStayDistinctAndAParserUpgradeOnlyRebasesTheSameDocument`
 - `testAddingOrRemovingAnIdenticalExplicitRowAlongsideAllIsARealChange`

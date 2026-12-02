@@ -132,7 +132,8 @@ TIMETABLE_DATE_SITES = {
 
 def instrument_timetable_date(text, filename):
     fixture = (
-        '(SimulatorAuxiliaryStoreFixture.fixedDayEnabled ? SimulatorAuxiliaryStoreFixture.day : '
+        '(SimulatorChangeRowSkipFixture.targetUpgradeEnabled ? SimulatorChangeRowSkipFixture.targetUpgradeDay : '
+        'SimulatorAuxiliaryStoreFixture.fixedDayEnabled ? SimulatorAuxiliaryStoreFixture.day : '
         'SimulatorEventsYearFixture.enabled ? SimulatorEventsYearFixture.day : '
         '((ProcessInfo.processInfo.arguments.contains("--selection-snapshot") || '
         'ProcessInfo.processInfo.arguments.contains("--comparison")) ? SimulatorSelectionFixture.day : SchoolDate.today()))'
@@ -500,7 +501,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
             text = text.replace(configure, configure + '\n        SimulatorHomeBoundaryFixture.crossIfArmed()')
             marker = 'private var day: SchoolDate { TimetableDaySchedule.schoolDay(at: now) }'
             assert text.count(marker) == 1, 'Home selection date probe insertion point missing'
-            text = text.replace(marker, 'private var day: SchoolDate { SimulatorAuxiliaryStoreFixture.fixedDayEnabled ? SimulatorAuxiliaryStoreFixture.day : SimulatorEventsYearFixture.enabled ? SimulatorEventsYearFixture.day : ((ProcessInfo.processInfo.arguments.contains("--selection-snapshot") || ProcessInfo.processInfo.arguments.contains("--comparison")) ? SimulatorSelectionFixture.day : TimetableDaySchedule.schoolDay(at: now)) }')
+            text = text.replace(marker, 'private var day: SchoolDate { SimulatorChangeRowSkipFixture.targetUpgradeEnabled ? SimulatorChangeRowSkipFixture.targetUpgradeDay : SimulatorAuxiliaryStoreFixture.fixedDayEnabled ? SimulatorAuxiliaryStoreFixture.day : SimulatorEventsYearFixture.enabled ? SimulatorEventsYearFixture.day : ((ProcessInfo.processInfo.arguments.contains("--selection-snapshot") || ProcessInfo.processInfo.arguments.contains("--comparison")) ? SimulatorSelectionFixture.day : TimetableDaySchedule.schoolDay(at: now)) }')
             selection_marker = '                    selectedLesson = LessonSelection(lesson: lesson, date: day,'
             assert text.count(selection_marker) == 1, 'Home detail selection diagnostic insertion point missing'
             text = text.replace(selection_marker, '''                    if ProcessInfo.processInfo.arguments.contains("--selection-snapshot") {

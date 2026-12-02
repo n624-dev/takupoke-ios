@@ -13,9 +13,16 @@ extension ParsingTests {
                     let url = root.appendingPathComponent(item.id + (shared ? "-shared" : "-inline") + ".xlsx")
                     try write(workbook(item.sheetRows, shared: shared), to: url)
                     let rows = try XLSXReader.read(url)
-                    let needsConfirmedClasses = ["all-known-classes-excludes-ai", "all-without-known-classes", "literal-ai-grade"].contains(item.id)
-                    if needsConfirmedClasses {
-                        assertCode(.unknownAll) { _ = try ChangeNormalizer.parse(rows, defaultYear: item.defaultYear) }
+                    let unconfirmed: [String: (grade: String, confirmed: [String])] = [
+                        "all-known-classes-excludes-ai": ("2", ["2_ZZ", "AI_2", "2_YY", "3_XX"]),
+                        "all-without-known-classes": ("4", []),
+                        "literal-ai-grade": ("AI", ["AI_3", "AI_2", "2_ZZ"])
+                    ]
+                    if let expected = unconfirmed[item.id] {
+                        let partial = try ChangeNormalizer.resolve(rows, defaultYear: item.defaultYear)
+                        XCTAssertEqual(partial.unresolved.map(\.scope.grades), [[expected.grade]])
+                        XCTAssertEqual(partial.unresolved.map(\.scope.reason), [.undefinedSchoolYear])
+                        XCTAssertEqual(partial.records.map(\.class_name), expected.confirmed)
                     } else if item.iosDisposition == "compare" {
                         let expected = item.expectedRecords.map { reference in
                             if item.id == "alias-header-order" {
@@ -279,7 +286,7 @@ extension ParsingTests {
             rows: [headers, ["", "全", "2/30"], [], ["3", "IT", "8/1"]], headerRow: 1,
             cellIssues: [3: [4: .formula]], cellSources: [3: [4: "架空数式"]])
         let issues = try table.review(edits: [:], defaultYear: 2032)
-        XCTAssertEqual(Set(issues[2]?.map(\.code) ?? []), [.year, .date, .unknownAll])
+        XCTAssertEqual(Set(issues[2]?.map(\.code) ?? []), [.year, .date])
         XCTAssertEqual(Set(issues[3]?.map(\.code) ?? []), [.formula, .year, .classes, .date])
         let edits = [2: ChangeRowEdit(values: [0: "3", 1: "IT", 2: "8/1"], deriveWeekday: true),
                      3: ChangeRowEdit(excluded: true)]

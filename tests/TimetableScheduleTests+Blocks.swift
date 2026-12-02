@@ -2,6 +2,94 @@ import XCTest
 @testable import TakupokeParsing
 
 extension TimetableScheduleTests {
+    func testSharedXLSXRowIsAppliedOnceToTheSameLogicalLessonPerPeriod() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-04"))
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更内容", "変更前", "変更後", "教室"]
+        let homeroom = "1_1", department = "1_IT"
+        let first = PDFLesson(className: homeroom, weekday: day.schoolWeekday, period: 1,
+                              names: .init(subject: "架空科目A"), sourceText: "架空科目A", page: 1)
+        var second = first
+        second.className = department
+        second.page = 2
+        let sharedSecondPeriod = [first, second].map { lesson -> PDFLesson in
+            var copy = lesson
+            copy.period = 2
+            return copy
+        }
+        let pdf = PDFAnalysis(kind: .timetable, sourceDigest: "fictional-pdf", sourceName: "架空資料.pdf",
+                              parsedAt: Date(), schoolYear: 2026, term: "前期", lessons: [first, second] + sharedSecondPeriod, events: [], notices: [])
+        for kind in ["休講", "補講", "変更", "教室変更"] {
+            let row = ["1", "全", day.iso8601, "1〜2", kind, "架空科目A", "架空科目B", "架空教室A"]
+            let resolution = try ChangeNormalizer.resolve([header, row], defaultYear: 2026)
+            let analysis = ChangeAnalysis(sourceDigest: "fictional-book", sourceName: "架空資料.xlsx",
+                                          defaultYear: 2026, parsedAt: Date(), resolution: resolution)
+            let schedule = TimetableDaySchedule(timetable: pdf, changes: analysis, events: nil, specials: [], includesChanges: true)
+            for classes in [[homeroom], [department], [homeroom, department]] {
+                let plan = schedule.changePlan(on: day, classes: classes, international: false)
+                XCTAssertEqual(plan.applications.map(\.period), [1, 2], kind)
+                XCTAssertEqual(plan.applications.map { Set($0.memberships.keys) }, [Set(classes), Set(classes)], kind)
+                for name in classes {
+                    let blocks = plan.blocks(for: name, isInternationalStudent: false)
+                    XCTAssertEqual(blocks.map(\.endPeriod), [2], kind)
+                    guard case .change(let change)? = blocks.first?.content else { return XCTFail(kind) }
+                    XCTAssertEqual(change.change_kind, kind)
+                    XCTAssertEqual(change.sourceRow, 2)
+                }
+            }
+        }
+    }
+
+    func testDifferentLessonsAndDifferentOriginalRowsRetainSeparateApplications() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-04"))
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更内容", "変更前", "変更後"]
+        let homeroom = "1_1", department = "1_IT"
+        let normal = [PDFLesson(className: homeroom, weekday: day.schoolWeekday, period: 1,
+                                names: .init(subject: "架空科目A"), sourceText: "架空科目A", page: 1),
+                      PDFLesson(className: department, weekday: day.schoolWeekday, period: 1,
+                                names: .init(subject: "架空科目B"), sourceText: "架空科目B", page: 2)]
+        let pdf = PDFAnalysis(kind: .timetable, sourceDigest: "fictional-pdf", sourceName: "架空資料.pdf",
+                              parsedAt: Date(), schoolYear: 2026, term: "前期", lessons: normal, events: [], notices: [])
+        let shared = ["1", "全", day.iso8601, "1", "休講", "架空科目A", ""]
+        let explicit = ["1", "IT", day.iso8601, "2", "補講", "", "架空科目C"]
+        let resolution = try ChangeNormalizer.resolve([header, shared, shared, explicit], defaultYear: 2026)
+        let analysis = ChangeAnalysis(sourceDigest: "fictional-book", sourceName: "架空資料.xlsx",
+                                      defaultYear: 2026, parsedAt: Date(), resolution: resolution)
+        let schedule = TimetableDaySchedule(timetable: pdf, changes: analysis, events: nil, specials: [], includesChanges: true)
+        let plan = schedule.changePlan(on: day, classes: [homeroom, department], international: false)
+        XCTAssertEqual(plan.applications.map(\.period), [1, 1, 2])
+        XCTAssertEqual(plan.applications.compactMap { $0.memberships.values.first?.sourceRow }, [3, 3])
+        XCTAssertEqual(plan.applications[2].memberships.keys.sorted(), [department])
+        let sourceRows = ScheduleChange.sourceRowGroups(resolution.records).compactMap { $0.first?.sourceRow }
+        XCTAssertEqual(sourceRows, [2, 3])
+        // The two original rows remain in detail even though the last one wins.
+        let slot = schedule.sourceIndex.slot(on: day, period: 1, className: department, includesChanges: true)
+        XCTAssertEqual(slot.changes.compactMap(\.sourceRow), [2, 3])
+    }
+
+    func testSharedLessonInParallelSlotsStillLeavesEachDistinctEffect() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-04"))
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更内容"]
+        let result = try ChangeNormalizer.resolve([header, ["1", "全", day.iso8601, "1", "休講"]], defaultYear: 2026)
+        let change = ChangeAnalysis(sourceDigest: "fictional-book", sourceName: "架空資料.xlsx",
+                                    defaultYear: 2026, parsedAt: Date(), resolution: result)
+        func lesson(_ name: String, _ subject: String, teacher: String) -> PDFLesson {
+            .init(className: name, weekday: day.schoolWeekday, period: 1,
+                names: .init(subject: subject, teacher: teacher, room: "架空教室A"), sourceText: subject, page: 1)
+        }
+        let home = "1_1", department = "1_IT"
+        let timetable = PDFAnalysis(kind: .timetable, sourceDigest: "fictional-pdf", sourceName: "架空資料.pdf",
+            parsedAt: Date(), schoolYear: 2026, term: "前期", lessons: [
+                lesson(home, "架空科目A", teacher: "架空教員A"), lesson(home, "架空科目B", teacher: "架空教員B"),
+                lesson(department, "架空科目A", teacher: "架空教員A"), lesson(department, "架空科目B", teacher: "架空教員C"),
+            ], events: [], notices: [])
+        let agenda = TimetableDaySchedule(timetable: timetable, changes: change, events: nil, specials: [], includesChanges: true)
+        let plan = agenda.changePlan(on: day, classes: [home, department], international: false)
+        XCTAssertEqual(plan.applications.count, 3)
+        XCTAssertEqual(plan.applications.map { Set($0.memberships.keys) }, [[home, department], [home], [department]])
+        XCTAssertEqual(plan.applications[0].affectedLesson,
+            .normal(subject: "架空科目A", teacher: "架空教員A", room: "架空教室A"))
+    }
+
     func testMatchingAdjacentNormalAndExamLessonsBecomeSpanningCards() throws {
         let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
         var normal = timetable(term: "前期")

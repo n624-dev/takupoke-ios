@@ -23,10 +23,11 @@ extension MaterialLibrary {
         return (visible,rejected)
     }
 
-    func saveChangeAnalysis(_ analysis: ChangeAnalysis, authorizeWeekdayCorrection: Bool = false, authorizeRowSkip: Bool = false) throws {
+    func saveChangeAnalysis(_ analysis: ChangeAnalysis, authorizeWeekdayCorrection: Bool = false, authorizeRowSkip: Bool = false,
+                            check: () throws -> Void = {}) throws {
         guard state.record(for: .changes)?.digest == analysis.sourceDigest,
               analysis.version == ChangeAnalysis.parserVersion,
-              !analysis.records.isEmpty, analysis.records.count <= ChangeNormalizer.maximumRecords else {
+              analysis.hasValidRecordCount, analysis.excludedSourceRowCount == nil else {
             throw ChangeParseError(code: .storage)
         }
         var next = state
@@ -59,9 +60,11 @@ extension MaterialLibrary {
         }
         var accepted = analysis
         accepted.sourceModifiedAt = state.record(for: .changes)?.sourceModifiedAt
+        try accepted.retainLastKnown(from: state.changeAnalysis, excludedRows: Set(analysis.rowSkipConsent?.rows ?? []), check: check)
         next.changeAnalysis = accepted
         next.changeParseAttempt = ChangeParseAttempt(date: analysis.parsedAt, sourceDigest: analysis.sourceDigest,
                                                      defaultYear: analysis.defaultYear, failure: nil, parserVersion: ChangeAnalysis.parserVersion)
+        try check()
         try persist(next)
     }
 

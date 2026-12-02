@@ -6906,3 +6906,19 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 - 同ケースの過去ログ44025045066と44700448423は別の要素のAX照会で停止し、44700448423の次の試行では実操作まで成功。今回の試行3は同ケースを通過。スクリーン上に実ボタンが存在し、非表示・誤配色・キャンセル後の動作不良を示す記録はない。同じソース・操作・判定でこのジョブ単独を再実行する。
 
 - #241、試行4後の通知修正、Linux Swift 6.1.2、ScheduleNotificationTests の初回は24件中1件失敗。旧通知IDの引継ぎ検査でテスト入力がSetの列挙順のまま旧通知IDを作っていた。製品の validTargets と changeTargets は保存前にキーでソートする。同じ旧版の保存順でIDを生成し、移行前後の完全一致を比較する。通知の選別を検査する新規ケースは初回から成功。
+
+### #242 LinuxローカルビルドでSQLiteのヘッダーが見つからない
+
+- 2026-12-02、基点 `3236cc33` の作業差分、Linux Swift 6.1.2。開発用PATH・共有ライブラリの環境で直接 `swift test --jobs 3 --filter ParsingTests` を実行すると、GRDBの `GRDBSQLite/shim.h` が `sqlite3.h` を見つけられずモジュールのビルドで停止した。テスト・Apple UIは未実行。
+- `sqlite3.h|GRDBSQLite` で開発手順と元の `tools/test-parsing.sh` を照合。直接実行には、同スクリプトが `TKPK_ZLIB_PREFIX` から指定する開発用SQLiteのヘッダー・リンク先のオプションがなかった。再試行では同じSQLite版のヘッダーと共有ライブラリを明示し、製品・テスト条件は変えない。
+- 再試行ではSQLiteのモジュールをビルドできた。依存のコンパイル中に時間割Swiftファイルを編集しており、Swift 6.1.2のフロントエンドが `CountdownNotice.planned` から `TimetableDaySchedule` の拡張を読み込む途中にsignal 11で終了した。編集を止めた複製で同じSDKと検査を試し、スナップショットを固定しなかった試行と区別する。
+
+### #242 Linux通知のテストダブルと保留状態の照合
+
+- 2026-12-02、Linux Swift 6.1.2、`test_notification_settings_lifecycle.py` を含むPython全体検査。実製品の `clearDisabledNotifications` を抽出したプローブが `Snapshot has no member 'heldChangeTargets'` で停止した。Apple通知センターには未到達。
+- `heldChangeTargets|notification-settings-lifecycle|Snapshot` を検索し、通知設定の実メソッドと採用・配信の実メソッドを抜き出すスタブを照合した。以前の保留情報のないスタブを現行の入力に合わせる。時間割変更をオフにした場合だけ保留を消し、試験・返却の切替では保持することも実メソッドで確認する。
+
+### #242 Linux全体検査のランタイム準備プローブ
+
+- 2026-12-02、LinuxのPython全体検査中、`test_prepare_ios27_runtime` のiOS 26 exportケースで `partial-verifying-stuck` と `partial-verifying-expired-ready` が、架空Runtime状態を扱う子プロセスの15秒上限で停止した。同時にSwiftビルドが進行中。実Apple Runtimeは未実行。
+- `partial-verifying-stuck|partial-verifying-expired-ready` を検索し、`prepare-ios26-runtime.py` とテスト本体の方式を照合した。今回はファイル取得機能の差分から独立した準備プローブ。下位原因は未確定。元の時間条件と検査を保って単独で比較する。

@@ -61,11 +61,13 @@ extension TimetableView {
                     if let key = TimetableSchedule.ExpandedBlock(entry.block), shared.contains(key),
                        case .change(let change) = entry.block.content {
                         Button { selectedChange = changeSelection(for: change) } label: {
-                            Text("← 共通の変更").font(gridFont(9)).foregroundStyle(.secondary)
+                            Text(change.retainedFrom == nil ? "← 共通の変更" : "← 共通の前回結果")
+                                .font(gridFont(9)).foregroundStyle(.secondary)
                                 .frame(width: dayColumnWidth, height: height)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(TimetableDisplayText.className(className) + "の共通の変更")
+                        .accessibilityLabel(TimetableDisplayText.className(className) +
+                            (change.retainedFrom == nil ? "の共通の変更" : "の共通の前回結果"))
                     } else {
                         gridCard(entry.block, on: day, className: className, days: days, height: height)
                     }

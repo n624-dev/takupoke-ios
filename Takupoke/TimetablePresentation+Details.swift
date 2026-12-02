@@ -48,10 +48,13 @@ extension TimetablePresentation {
         let times = schedule.changeTimeRanges(change)
         return List {
             Section("変更内容") {
+                if change.retainedFrom != nil {
+                    InlineWarning("現在の変更表で対象を確認中です。この変更は前回の確定済み結果です。")
+                }
                 LabeledContent("日付", value: change.displayDate)
                 LabeledContent("クラス", value: TimetableDisplayText.className(change.displayClassName))
                 if let targets = change.allTargets {
-                    LabeledContent("「全」の対象", value: TimetableDisplayText.classNames(targets.classes))
+                    ChangeAllTargetFields(targets: targets)
                 } else if let targets = change.explicitTargets {
                     LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
                 }
@@ -120,10 +123,18 @@ extension TimetablePresentation {
                     LabeledContent(row.hasTime ? "この変更の更新日時" : "この変更の更新日", value: row.display)
                     Text(change.personalUpdate == true ? "個人修正" : "元の資料").font(.caption)
                 }
-                if let file = displayedSourceDate {
+                if let previous = change.retainedFrom {
+                    LabeledContent("前回結果の資料", value: previous.sourceName)
+                    LabeledContent("前回結果の解析日時", value: ChangeTimestamp.japan(previous.parsedAt))
+                    if let date = previous.sourceModifiedAt {
+                        LabeledContent("前回結果の元ファイル更新日時", value: ChangeTimestamp.japan(date))
+                    }
+                } else if let file = displayedSourceDate {
                     LabeledContent("元ファイルの更新日時", value: ChangeTimestamp.japan(file))
                 } else if change.updated == nil { LabeledContent("更新日時", value: "記載なし") }
-                if let parsed = schedule.changes?.parsedAt { LabeledContent("端末での解析日時", value: ChangeTimestamp.japan(parsed)) }
+                if change.retainedFrom == nil, let parsed = schedule.changes?.parsedAt {
+                    LabeledContent("端末での解析日時", value: ChangeTimestamp.japan(parsed))
+                }
             }
             Section {
                 DisclosureGroup("元の記載") {

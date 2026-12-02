@@ -226,7 +226,7 @@ enum FictionalServerError: Error { case unexpected }
     var values = [String:Bool]()
     func set(_ value: Bool, forKey key: String) { values[key] = value }
 }
-struct Snapshot { var pending = ["changes":1,"exam":2,"examReturn":3] }
+struct Snapshot { var pending = ["changes":1,"exam":2,"examReturn":3]; var heldChangeTargets: [String]? = ["fictional held slot"] }
 @MainActor final class Center {
     let initial = ["takupoke.changes","takupoke.exam","takupoke.examReturn","fictional.unrelated"]
     lazy var pending = initial
@@ -289,6 +289,7 @@ METHODS
         precondition(reenabled.specialsEnabled && reenabled.center.pending.contains("takupoke.exam"))
         precondition(reenabled.center.delivered.contains("takupoke.exam") && reenabled.center.removals.count == 1)
         precondition(reenabled.baseline?.pending == Snapshot().pending)
+        precondition(reenabled.baseline?.heldChangeTargets == Snapshot().heldChangeTargets)
 
         await offChanges.value
         precondition(!slow.changesEnabled && slow.specialsEnabled && slow.center.waiting != nil && slow.message != nil)
@@ -298,12 +299,14 @@ METHODS
         precondition(slow.center.pending == otherNotifications && slow.center.delivered == otherNotifications)
         precondition(slow.center.removals == [["takupoke.changes"],["takupoke.changes"]])
         precondition(slow.baseline?.pending == ["exam":2,"examReturn":3] && slow.message == nil)
+        precondition(slow.baseline?.heldChangeTargets == nil)
         precondition(slow.reconcileTask == nil && slow.disabledNotificationsAwaitingWrite.isEmpty)
 
         let idle = Schedule()
         await idle.setEnabled(changes:false,value:false)
         precondition(idle.center.pending == ["takupoke.changes","fictional.unrelated"] && idle.center.pending == idle.center.delivered)
         precondition(idle.baseline?.pending == ["changes":1] && idle.message == nil)
+        precondition(idle.baseline?.heldChangeTargets == Snapshot().heldChangeTargets)
 
         let last = Schedule()
         last.specialsEnabled = false
@@ -1436,6 +1439,7 @@ struct ScheduleUpdateNotice { let kind: SpecialScheduleKind }
 struct SchoolDataPeriod:Equatable { static func current()->Self{Self()} }
 struct ChangeNormalizer { static func canonicalClassName(_ value:String)->String{value} }
 final class UIApplication { static let shared=UIApplication();var isProtectedDataAvailable=true }
+struct PendingChangeCoverage {}
 struct ScheduleNotificationSnapshot:Codable,Equatable {
  struct Change:Codable,Hashable{};struct ChangeTarget:Codable,Equatable{};struct ChangeScope{}
  struct Pending:Codable,Equatable { var fingerprint="fictional";var changeTargets:[ChangeTarget]? }
@@ -1449,7 +1453,7 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  var revision=0;var pending=[String:Pending]()
  static func restoreKnownStructure(at file:URL,with baseline:Self)throws{}
  static func load(from file:URL)throws->Self{preconditionFailure("This permission probe starts with an already loaded baseline")}
- func reconciling(changes:Set<Change>?,specials:[String:String],availability:Availability,today:SchoolDate,classes:Set<String>,changesEnabled:Bool,specialsEnabled:Bool,changeDocument:String?,personalEdit:Bool,scope:ChangeScope?)throws->Self{var next=self;next.revision+=1;return next}
+ func reconciling(changes:Set<Change>?,specials:[String:String],availability:Availability,today:SchoolDate,classes:Set<String>,changesEnabled:Bool,specialsEnabled:Bool,changeDocument:String?,personalEdit:Bool,scope:ChangeScope?,unresolved:PendingChangeCoverage?,undonePersonalRows:Set<String>)throws->Self{var next=self;next.revision+=1;return next}
  func validTargets(_ targets:[ChangeTarget],in changes:Set<Change>,today:SchoolDate,classes:Set<String>,scope:ChangeScope?)->[ChangeTarget]{targets}
  mutating func removeSpecialSchedule(_ kind:SpecialScheduleKind){pending.removeValue(forKey:kind.rawValue)}
 }
@@ -1463,7 +1467,7 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  var attempted=[String](), removed=[String](), rejected:String?, duringSend:((String)->Void)?
  let root:URL
  init(_ root:URL){self.root=root}
- struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var changeScope:()->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability()}
+ struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var unresolvedChanges:PendingChangeCoverage?;var undonePersonalRows:Set<String>=[];var changeScope:()->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability()}
  func storageFile()throws->URL{root.appendingPathComponent("fictional-baseline.json")}
  func save(_ value:ScheduleNotificationSnapshot,to file:URL)throws{saves+=1;if failSave{throw CocoaError(.fileWriteNoPermission)};baseline=value}
  func send(kind:String,notice:ScheduleNotificationSnapshot.Pending,revision:UUID)async throws{

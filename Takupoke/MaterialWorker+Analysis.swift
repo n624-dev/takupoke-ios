@@ -1,6 +1,13 @@
 import Foundation
 
 extension MaterialWorker {
+    func recoverStoredChanges(defaultYear: Int?, control: AcquisitionControl) throws {
+        guard let library, library.needsStoredChangeAnalysis(defaultYear: defaultYear) else { return }
+        try pipeline(.changes, reason: .automatic, control: control) { worker, inner in
+            try worker.analyzeChanges(defaultYear: defaultYear, control: inner)
+        }
+    }
+
     func analyzeChanges(defaultYear: Int?, control: AcquisitionControl, authorizeWeekdayCorrection: Bool = false) throws {
         if control.pipelineTicket == nil {
             try pipeline(.changes, reason: .manual, control: control) { worker, inner in try worker.analyzeChanges(defaultYear: defaultYear, control: inner, authorizeWeekdayCorrection: authorizeWeekdayCorrection) }

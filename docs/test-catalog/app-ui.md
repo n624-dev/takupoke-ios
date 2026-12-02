@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`aec3ef17886ef7a5fa4ffe311d1f2edd630758baf2b7af2bb1b9e39640e7d5d1`
+`0abdcc0718cea046bbb7465203e48dbb61a82e611e9f629610accb8cd2721129`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -146,6 +146,7 @@ bash tools/test-app-ui.sh
 
 ## [tests/ui/ApplicationChecks+Changes.swift](../../tests/ui/ApplicationChecks+Changes.swift)
 
+- `testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook`
 - `testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups`
 - `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch`
 

@@ -137,17 +137,37 @@ extension MaterialLibrary {
               (record.source.selectionID ?? record.storedName) == expectedIdentity,
               !view.requiresLayoutConfirmation, view.conflicts.isEmpty,
               !manual || view.baseline == ChangeEditBaseline(source: record.source) else { throw ChangeParseError(code: .staleConfirmation) }
-        let records = try view.table.records(edits: edits, defaultYear: year, check: check)
-        if records.isEmpty, !manual, record.source.personalChanges?.reviewedDigest != expectedDigest {
+        let resolution = try view.table.resolution(edits: edits, defaultYear: year, check: check)
+        if resolution.isEmpty, !manual, record.source.personalChanges?.reviewedDigest != expectedDigest {
             throw ChangeParseError(code: .staleConfirmation)
         }
         let rows = try view.table.savedEdits(sourceIdentity: expectedIdentity, digest: expectedDigest, defaultYear: year, edits: edits, check: check)
         let personal = PersonalChangeSettings(year: year, layout: view.layout, rows: rows, history: view.previous, reviewedDigest: record.digest)
-        var analysis = ChangeAnalysis(sourceDigest: record.digest, sourceName: record.originalName, defaultYear: year, parsedAt: Date(), records: records)
+        var analysis = ChangeAnalysis(sourceDigest: record.digest, sourceName: record.originalName,
+                                      defaultYear: year, parsedAt: Date(), resolution: resolution)
         analysis.sourceModifiedAt = record.sourceModifiedAt
         analysis.personalEdit = manual
         analysis.personalSourceIdentity = expectedIdentity
-        if records.isEmpty {
+        let targetColumns = view.table.headers.indices.filter { ["学 年", "学科・クラス"].contains(ChangeNormalizer.text(view.table.headers[$0])) }
+        let undo = manual ? Set(view.edits.compactMap { row, prior in
+            targetColumns.contains { prior.values[$0] != nil && edits[row]?.values[$0] == nil } ? row : nil
+        }) : []
+        let exclusions = Set(edits.compactMap { row, edit in edit.excluded ? row : nil })
+        let undonePending = resolution.unresolved.filter { undo.contains($0.sourceRow) }
+        var originals = Set<String>()
+        if !undonePending.isEmpty {
+            var counts = [ChangeEdits.Original: Int]()
+            for row in view.table.rowIDs {
+                try check()
+                counts[view.table.original(at: row), default: 0] += 1
+            }
+            for pending in undonePending where counts[view.table.original(at: pending.sourceRow)] == 1 {
+                originals.insert(pending.original)
+            }
+        }
+        try analysis.retainLastKnown(from: state.changeAnalysis, undoneTargetRows: undo,
+                                     undoneOriginals: originals, excludedRows: exclusions, check: check)
+        if resolution.isEmpty {
             let originalRows = view.table.rowIDs
             guard let rows, rows.entries.count == originalRows.count,
                   rows.entries.allSatisfy({ $0.edit.excluded }) else { throw ChangeParseError(code: .storage) }

@@ -6,6 +6,9 @@ import PDFKit
 import ZIPFoundation
 
 enum SimulatorChangeRowSkipFixture {
+    static var targetUpgradeEnabled: Bool { ProcessInfo.processInfo.arguments.contains("--change-target-upgrade") }
+    static let targetUpgradeDay = SchoolDate(iso8601: "2032-04-05")!
+
     static func owns(_ url: URL) -> Bool {
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains("--change-row-skip") || arguments.contains("--change-weekday-carryover"),
@@ -80,6 +83,42 @@ enum SimulatorChangeRowSkipFixture {
         let edits = Dictionary(uniqueKeysWithValues: (3...92).map { ($0, ChangeRowEdit(excluded: true)) })
         try library.saveChangeEditor(view, year: 2032, expectedIdentity: record.source.selectionID ?? record.storedName,
             expectedDigest: record.digest, edits: edits, manual: true, check: {})
+    }
+
+    static func seedStoredTargetUpgrade(_ base: URL, resolving: Bool) throws {
+        let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
+        let today = SchoolDate.today()
+        let day = targetUpgradeDay.iso8601
+        let headers = ["学 年", "学科・クラス", "月日", "時限", "変更内容", "変更後"]
+        func acquire(_ rows: [[String]]) throws -> String {
+            let workbook = library.newStagingURL()
+            try writeWorkbook([headers] + rows, numericDate: false, to: workbook)
+            let bytes = try Data(contentsOf: workbook)
+            let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            try library.commit(staged: workbook, kind: .changes, source: .init(), originalName: "架空対象確認.xlsx",
+                byteCount: bytes.count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+            return digest
+        }
+        if !resolving {
+            _ = try acquire([["3", "IT", day, "1", "補講", "架空前回変更A"]])
+            try library.reanalyzeChanges(defaultYear: today.schoolYear)
+        }
+        let rows = [
+            ["1", "全", "2026/6/4", "2", "補講", "架空自動対象A"],
+            ["AI", "全", "2026/6/4", "3", "補講", "架空自動対象B"],
+            ["3", resolving ? "IT" : "全", day, "1", "補講", "架空解決変更C"],
+            ["3", "IT", day, "2", "補講", "架空確定変更D"],
+            ["4", "IT", day, "3", "補講", "架空別クラス変更E"],
+        ]
+        let digest = try acquire(rows)
+        if resolving {
+            try library.reanalyzeChanges(defaultYear: today.schoolYear)
+            return
+        }
+        var beforeUpgrade = library.state
+        beforeUpgrade.changeParseAttempt = .init(date: Date(), sourceDigest: digest, defaultYear: today.schoolYear,
+            failure: .init(code: .unknownAll, row: 2), parserVersion: 16)
+        try library.persist(beforeUpgrade)
     }
 
     private static func writeWorkbook(_ rows: [[String]], numericDate: Bool, to url: URL) throws {

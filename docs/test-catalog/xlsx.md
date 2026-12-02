@@ -1,7 +1,7 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`3985e68d4eaaa3fef4647d2fdedf82a6b18720b6f6f348bd6ca03dd4246bfe6c`
+`3298540d4533da16ad77bb43c20b5eb4a2c758465a113f33f536eac591c3ddca`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -69,7 +69,12 @@ bash tools/test-parsing.sh
 
 ## [tests/ParsingTests+Persistence.swift](../../tests/ParsingTests+Persistence.swift)
 
-- `testSQLiteReparsesRetainedWorkbookAfterVersion15UnknownAll`
+- `testSQLiteReparsesRetainedWorkbookAfterVersion15And16UnknownAll`
+- `testSQLiteAdoptsPartialWorkbookAndKeepsOnlyAffectedPreviousResults`
+- `testUndoOfPersonalTargetLeavesUnknownOriginalPending`
+- `testRetainedPeriodsFollowUnknownTimesAndCannotReturnAfterWithdrawal`
+- `testExplicitExclusionDoesNotReturnFromTheSamePendingSlot`
+- `testUndoFollowsARestoredPersonalTargetAcrossWorkbookDigests`
 - `testPersistenceFailureAndNewSourceKeepLastGoodResult`
 - `testInvalidYearCannotReplaceAcceptedSqliteDatesAndFreshnessUsesYearAndConsents`
 - `testPersonalCorrectionSurvivesInsertedRowsAndYieldsToSchoolCorrection`
@@ -113,6 +118,7 @@ bash tools/test-parsing.sh
 - `testLeadingZeroGradesFromWorkbookProduceSelectableCanonicalClasses`
 - `testCatalogTargetsThroughWorkbookAndPersonalReview`
 - `testConfirmedAllIgnoresOtherRowsAndRemovalOfPersonalOverrideRestoresCatalog`
+- `testInjectedPartialCatalogUsesSameResolverInBothWorkbookPaths`
 - `testUnconfirmedSchoolYearRequiresAnExplicitAnswerRegardlessOfOtherChangeRows`
 - `testEquivalentColumnsUseWrittenValuesAndRequireReviewOnlyForDisagreement`
 - `testOnlyExplicitWholeWorkbookExclusionCanBeSavedAsZeroChanges`
