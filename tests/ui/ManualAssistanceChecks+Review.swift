@@ -160,7 +160,7 @@ extension ManualAssistanceChecks {
             guard let current=matches.first else { return false }
             let ids=current.label.split(separator:"|",omittingEmptySubsequences:false).map(String.init)
             observed=ids
-            return true
+            return ids.count==expectedCount
         },object:app)
         let result=XCTWaiter.wait(for:[ready],timeout:15)
         guard !ambiguous,result == .completed,let ids=observed,ids.count==expectedCount,
