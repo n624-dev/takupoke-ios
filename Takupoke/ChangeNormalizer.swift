@@ -680,13 +680,7 @@ extension ChangeEditTable {
             let value = values[column]
             let header = headers[column]
             let field = ChangeNormalizer.token(header) == "学年" ? "学年" : header
-            let label: String
-            switch field {
-            case "学年": label = NSLocalizedString("学年", comment: "Workbook review field for the student year.")
-            case "学科・クラス": label = NSLocalizedString("学科・クラス", comment: "Workbook review field for department and class.")
-            case "月日": label = NSLocalizedString("月日", comment: "Workbook review field for a date.")
-            default: label = headers[column]
-            }
+            let label = field == "学年" ? NSLocalizedString("学年", comment: "App-generated label for the student year in a workbook review.") : header
             let displayed: String
             if ChangeNormalizer.text(field) == "月日" {
                 displayed = displayCell(row: row, column: column, edit: edit, year: year)
