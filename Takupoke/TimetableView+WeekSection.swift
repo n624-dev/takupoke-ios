@@ -358,9 +358,7 @@ private struct TimetableWeekNoticeRows: View {
                 isExpanded.toggle()
             } label: {
                 HStack(spacing: 8) {
-                    Label(summary, systemImage: "exclamationmark.triangle")
-                        .font(.callout).foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
+                    InlineWarning(summary)
                     Spacer(minLength: 4)
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)

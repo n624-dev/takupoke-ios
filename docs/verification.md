@@ -9775,3 +9775,9 @@ Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース
 - `notification-auth-denied|notification-settings-not-requested|checkPermission|permissionMessage` でN118と [iOS 26.5の許可検査](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475798) を照合した。OSの拒否後に前景へ復帰しても案内を保持し、両方OFFの配信判定はOSの照会や送信を行わない。許可が確認できた時点で案内が消え、スイッチは利用者の選択を待つ。実OSダイアログ、許可しない操作、拒否後のOFF・案内・設定ボタンを確認する既存XCTestを維持した。
 - `Native editor must contain the complete input|field-edit-changed` で通知日欄の削除直後に古い値を返した先行例を照合した。カウントダウン通知日の実フィールドが存在し、文字列の値を取得できるまで待つ。空欄と未取得を区別し、入力1回、無効なときの保存拒否、保存後の照合を保つ。
 - Linux Swift 6.1.2・Python 3.12.14で通知ライフサイクル16件、UIマニフェスト55件、配布32件、テスト台帳507ファイル、変更したSwiftの構文検査が成功した。実入力判定を抽出したSwift検査で、欠落・異種・古い値を拒否し、観測した空文字列と数値文字列を受理した。候補の通知許可ダイアログと案内の撮影はApple Simulatorで確認する。
+
+### #243 週の警告の開閉と影響範囲
+
+- 基点 `2f9f0788`。`testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190およびiOS 27の限定46850975487を照合した。標準文字では、画面をスクロールする前に警告行と通常授業が同じビューポートに収まることを検査する。3件から開閉し、非連続日の試験・返却・曜日振替の範囲、実ボタンから入った試験資料の識別コード、保存済み資料復旧後に残る1件、次週の0件を検査する。最大文字では実表示の警告本文・対象の日付・見出しを縦移動の始点候補にする。標準・最大文字の全画面と警告部分を含む12件を追加し、必須撮影台帳は225件になった。
+- Linux Swift 6.1.2でFoundationの一時OpenStep変換を使い、実際の架空アプリ生成器でXcodeプロジェクトを生成した。生成アプリのSwift 213ファイルとUIテストのSwift 14ファイルの構文、UIマニフェスト54件、アプリランナー19件、画像台帳と収集14件、配布32件、時間割の変更名2件、変更確認の既存9件、テスト台帳507ファイルの基点差分確認に成功した。iOS UIKit／SwiftUIの型検査、Simulatorの操作・撮影・直接レビューはApple側の確認が必要。
+- Linux Swift 6.1.2／SQLite 3.53.4では `SpecialAvailabilityTests` 6件と `TimetableScheduleTests` 58件が成功した。読み込み中・中止の除外、未反映・解析失敗と前回結果を区別した要約、試験・返却の一部未反映、非連続日と対象クラスの集約を確認した。

@@ -7064,3 +7064,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `4dfbc3d6` に対するLinux Python 3.12.14の `test_real_sized_notice_crop_passes_collection_and_archive_review` は、2倍表示の44pt行を模した670×88 PNGの収集で `Screenshot has invalid dimensions` を再現した。週の警告行・詳細の実要素撮影を追加したが、全画面の最小200pxを適用していた。
 - `png_dimensions|week-warning-collapsed-crop|inspect_archive` で収集と照合を確認した。登録した実要素の切り出しだけ低い高さを許容し、全画面の寸法、PNGの検証、画像の同一性と必須項目を維持する。
+
+### #243 週警告のXcode生成後のLinux構文検査（2026-12-02）
+
+- `4b34cf78` 前後の差分、Linux／Swift 6.1.2。架空アプリのXcodeプロジェクト生成には成功した。追加の構文検査で生成先を再帰的に一括指定し、Vendored Swift Packageの3つの `Package.swift` を同じモジュールに渡したため、同名ファイル診断で停止した。Apple SDKでのビルドや操作はこの試行の対象外。
+- `testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190と限定46850975487の記録を照合した。N190のOpenStep変換はFoundationを使う一時変換で完了した。Swiftの構文検査をアプリのSourcesとUIテストのSourcesに分け、独立する依存パッケージのmanifestをアプリへ混ぜない。最大文字の縦移動では実表示の警告・対象範囲・日付を始点候補にし、日付見出し全体の可視条件を維持した。

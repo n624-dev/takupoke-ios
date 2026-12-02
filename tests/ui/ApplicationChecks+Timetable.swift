@@ -939,6 +939,7 @@ extension ApplicationChecks {
             frame.minY >= control.frame.maxY &&
                 ObservedScreenGeometry.contains(frame, in: initialGridViewport, scale: UIScreen.main.scale)
         }, "A regular lesson must fit below the collapsed warning row on the initial screen")
+        captureWeekNoticeEvidence("week-warning-collapsed", anchor: summary)
         let initial = try gridMetrics()
         let days = try XCTUnwrap(initial["days"] as? [String])
         XCTAssertEqual(days.count, 5)
@@ -961,7 +962,6 @@ extension ApplicationChecks {
         ]
         let detailLabels = app.collectionViews.staticTexts.matching(NSPredicate(format: "label IN %@", warningRows.map(\.0)))
         XCTAssertEqual(detailLabels.count, 0)
-        captureWeekNoticeEvidence("week-warning-collapsed", anchor: summary)
         setWeekNoticeExpanded(true)
         let overrideDetail = visible(app.collectionViews.staticTexts[overrideText], navigation: "時間割")
         captureWeekNoticeEvidence("week-warning-expanded", anchor: overrideDetail)
@@ -1068,6 +1068,7 @@ extension ApplicationChecks {
         _ = visible(exams[0], navigation: "時間割")
         captureWeekEvidence("week-overlapping-exam-and-return", showing: exams)
 
+        setWeekNoticeExpanded(true)
         tap("翌週", searchEarlierRows: true)
         let following = try gridMetrics()
         let followingDays = try XCTUnwrap(following["days"] as? [String])
