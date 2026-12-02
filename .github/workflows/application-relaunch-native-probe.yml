@@ -41,6 +41,7 @@ on:
           - system-text-size
           - home-boundaries
           - home-launch
+          - warning-boundaries
           - testChangedAccountDataNoticeOpensSharedAcquisition
           - testChangedDataProducesOneLocalNotification
           - testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork
@@ -78,6 +79,7 @@ env:
 
 jobs:
   focus:
+    if: inputs.case != 'warning-boundaries'
     name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
@@ -170,6 +172,72 @@ jobs:
       - name: Remove the owned relaunch runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-relaunch-runner-owned.log").unlink(missing_ok=True)'
+      - name: Remove the owned iOS 26 runtime export after simulator cleanup
+        if: always() && matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
+
+  acquisition-status:
+    if: inputs.case == 'warning-boundaries'
+    name: Acquisition status / ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: small-dark
+            ios: 26
+            device: iPhone SE (3rd generation)
+            frontend: gui
+            appearance: dark
+            text_size: accessibility-large
+          - profile: large-light
+            ios: 27
+            device: iPhone 16 Pro Max
+            frontend: headless
+            appearance: light
+            text_size: extra-extra-extra-large
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TKPK_EXPECTED_IOS_SDK: '27.2'
+      TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
+      TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_UI_TEST_DEVICE: ${{ matrix.device }}
+      TKPK_UI_TEST_APPEARANCE: ${{ matrix.appearance }}
+      TKPK_UI_TEST_TEXT_SIZE: ${{ matrix.text_size }}
+      TKPK_UI_RELAUNCH_PROBE: '1'
+      TKPK_UI_PROBE_CASE: warning-boundaries
+      TKPK_UI_EVIDENCE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require exact diagnostic source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Select the active Xcode for CLI and GUI services
+        run: python3 -B tools/select-ci-xcode.py
+      - name: Prepare exact iOS 26.5 with the shipping SDK
+        if: matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
+      - name: Prepare exact iOS 27.0 with the shipping SDK
+        if: matrix.ios == 27
+        run: python3 -B tools/prepare-ios27-runtime.py
+      - name: Exercise acquisition status with the existing warning evidence checks
+        run: bash tools/test-app-ui.sh
+      - name: Retain the focused fictional screen captures for 3 days
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: focused-acquisition-status-${{ matrix.profile }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/takupoke-warning-evidence-owned/*/*.png
+            ${{ runner.temp }}/takupoke-warning-evidence-owned/*/manifest.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
       - name: Remove the owned iOS 26 runtime export after simulator cleanup
         if: always() && matrix.ios == 26
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
