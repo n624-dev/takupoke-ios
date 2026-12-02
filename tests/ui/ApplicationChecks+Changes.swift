@@ -208,6 +208,7 @@ extension ApplicationChecks {
         XCTAssertTrue(visible(group, navigation: review).label.contains("200〜300行目"))
         exclude("change-group-weekdayOnly-3-200", page: "「土」だけの行", selection: "change-select-all")
         XCTAssertFalse(apply.isEnabled)
+        let groupValueField = "change-group-value"
         // The first correction must leave the other grade unresolved.
         for (row, value) in [(6, "1"), (7, "2")] {
             let gradeGroup = app.buttons["change-group-year-0-\(row)"]
@@ -215,11 +216,22 @@ extension ApplicationChecks {
             gradeGroup.tap()
             screen("学年が空欄の変更")
             selectRows("change-select-row-\(row)", on: "学年が空欄の変更")
-            let input = visible(app.textFields["change-group-value"], navigation: "学年が空欄の変更")
+            let input = visible(app.textFields[groupValueField], navigation: "学年が空欄の変更")
             input.tap()
             input.typeText(value + "\n")
-            let entered = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: input)
-            wait(for: [entered], timeout: 10)
+            // Read the committed input from one snapshot after Return closes the keyboard.
+            let deadline = ProcessInfo.processInfo.systemUptime + 10
+            let entered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard ProcessInfo.processInfo.systemUptime < deadline,
+                      let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+                let fields = nodes.filter { $0.elementType == .textField && $0.identifier == groupValueField }
+                guard fields.count == 1 else { return false }
+                return (fields[0].value as? String) == value && ProcessInfo.processInfo.systemUptime <= deadline
+            }, object: nil)
+            guard XCTWaiter.wait(for: [entered], timeout: 10) == .completed else {
+                XCTFail("Row \(row) must show its exact grade in one native text field within 10 seconds")
+                return
+            }
             let applyGrade = visible(app.buttons["選んだ行に入力"], navigation: "学年が空欄の変更", searchEarlierRows: true)
             XCTAssertTrue(applyGrade.exists && applyGrade.isEnabled && applyGrade.isHittable, app.debugDescription)
             applyGrade.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
@@ -280,10 +292,11 @@ extension ApplicationChecks {
             let updated = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: control)
             XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 15), .completed, app.debugDescription)
         }
-        func rowControl(_ element: XCUIElement, row: Int) -> XCUIElement {
+        func rowControl(_ element: XCUIElement, row: Int,
+                        matchingSnapshot: ((any XCUIElementSnapshot) -> Bool)? = nil) -> XCUIElement {
             let form = app.collectionViews["change-editor-form-\(row)"]
             let labels = form.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "原本は空欄", "原本　"))
-            return visible(element, navigation: "\(row)行目", scrollLabels: labels)
+            return visible(element, navigation: "\(row)行目", scrollLabels: labels, matchingSnapshot: matchingSnapshot)
         }
         let originalDate = app.collectionViews.staticTexts["原本　2026年11月17日"]
         XCTAssertTrue(rowControl(originalDate, row: 3).exists)
@@ -323,8 +336,11 @@ extension ApplicationChecks {
         enter("2032/7/13", in: 2)
         enter("BLANK-GRADE", in: 6)
         let blankRowExcluded = app.switches["この行を除外"]
-        XCTAssertEqual(rowControl(blankRowExcluded, row: 4).value as? String, "1")
-        tapNativeSwitch(blankRowExcluded, navigation: "4行目", thumbDragDuration: 0.33)
+        let exclusionSwitch: (any XCUIElementSnapshot) -> Bool = {
+            $0.elementType == .switch && ($0.identifier == "この行を除外" || $0.label == "この行を除外")
+        }
+        XCTAssertEqual(rowControl(blankRowExcluded, row: 4, matchingSnapshot: exclusionSwitch).value as? String, "1")
+        tapNativeSwitch(blankRowExcluded, navigation: "4行目", thumbDragDuration: 0.33, matchingSnapshot: exclusionSwitch)
         assertSwitch(blankRowExcluded, now: "0")
         back(to: "除外した行")
         back(to: "修正済み")

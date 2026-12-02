@@ -1,13 +1,14 @@
 # 時間割・今日の予定・授業時刻・授業名
 
 対応関係・宣言名・実行方法のSHA-256：
-`81c3ef3f48831c3fcf70ad354cc16f3012d8cce9e902d7637853a003d7b3d24a`
+`680dcf0e62105bdd20ea5ce6c1d3306691f661052f68926709d7b1232b6439f4`
 
-環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
+環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
 ```bash
 bash tools/test-parsing.sh
 python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -170,3 +171,9 @@ python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
 - `testPartialReplacementAndUnrecordedWholeRangeUseOnlyVerifiedPeriodClocks`
 - `testWholeReplacementRequiresEveryApplicableDocumentToAgree`
 - `testNormalVisualMergesRespectBreaksAndLunchWithDefaultAndDateSpecificClocks`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`

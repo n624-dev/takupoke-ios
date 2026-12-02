@@ -168,28 +168,71 @@ extension ApplicationChecks {
         // Query interactive hittability only when actually operating a control.
         return usable(frame) ? frame : .null
     }
+    private func observeVisibleTarget(matching: (any XCUIElementSnapshot) -> Bool,
+                                      navigation: String?, requiresKeyboard: Bool, includingFooter: Bool = true)
+        -> (app: CGRect, viewport: CGRect, target: (any XCUIElementSnapshot)?)? {
+        guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root) else { return nil }
+        let bars = nodes.filter { node in
+            node.elementType == .navigationBar && (navigation.map { node.identifier == $0 || node.label == $0 } ?? true)
+        }
+        guard let bar = bars.first, navigation == nil || bars.count == 1 else { return nil }
+        let targets = nodes.filter(matching)
+        guard targets.count <= 1 else {
+            XCTFail("Expected one matching control in the current accessibility hierarchy")
+            return nil
+        }
+        let viewport = ObservedScreenGeometry.bodyViewport(
+            app: root.frame, navigation: bar.frame, tab: nodes.first { $0.elementType == .tabBar }?.frame,
+            keyboards: nodes.filter { $0.elementType == .keyboard }.map(\.frame),
+            footers: includingFooter ? nodes.filter { $0.elementType == .button && $0.label == "次へ" }.map(\.frame) : [],
+            requiresKeyboard: requiresKeyboard
+        )
+        return (root.frame, viewport, targets.first)
+    }
     func visible(_ e: XCUIElement, navigation: String? = nil, searchEarlierRows: Bool = false,
                  scrollLabels: XCUIElementQuery? = nil, allowPartiallyVisibleScrollLabels: Bool = false,
-                 requiresKeyboard: Bool = false, preserveNearbyRows: Bool = false) -> XCUIElement {
-        func observedViewport() -> CGRect {
-            bodyViewport(navigation: navigation, requiresKeyboard: requiresKeyboard)
+                 requiresKeyboard: Bool = false, preserveNearbyRows: Bool = false,
+                 matchingSnapshot: ((any XCUIElementSnapshot) -> Bool)? = nil) -> XCUIElement {
+        typealias Observation = (app: CGRect?, viewport: CGRect, target: CGRect?)
+        func observe() -> Observation {
+            if let matchingSnapshot {
+                // A lazy List may omit the target entirely. Treat its absence as
+                // a search state without resolving a missing XCUIElement.
+                guard let observed = observeVisibleTarget(matching: matchingSnapshot, navigation: navigation,
+                                                          requiresKeyboard: requiresKeyboard) else {
+                    return (nil, .null, .null)
+                }
+                return (observed.app, observed.viewport, observed.target?.frame ?? .null)
+            }
+            return (nil, bodyViewport(navigation: navigation, requiresKeyboard: requiresKeyboard), nil)
+        }
+        func isContained(_ observation: Observation) -> Bool {
+            if let frame = observation.target {
+                return ObservedScreenGeometry.contains(frame, in: observation.viewport, scale: UIScreen.main.scale)
+            }
+            return contained(e, in: observation.viewport)
         }
         for _ in 0..<6 {
-            let viewport = observedViewport()
-            if contained(e, in: viewport) { return e }
+            let initial = observe()
+            if isContained(initial) { return e }
             // Do not drag against a navigation transition or a returning
             // scroll bounce. Strict full containment still decides success.
+            let deadline = ProcessInfo.processInfo.systemUptime + 2
             let settled = XCTNSPredicateExpectation(
                 predicate: NSPredicate { _, _ in
-                    self.contained(e, in: observedViewport())
-                }, object: app)
+                    guard matchingSnapshot == nil || ProcessInfo.processInfo.systemUptime < deadline else { return false }
+                    let contained = isContained(observe())
+                    return contained && (matchingSnapshot == nil || ProcessInfo.processInfo.systemUptime <= deadline)
+                }, object: matchingSnapshot == nil ? app : nil)
             if XCTWaiter.wait(for: [settled], timeout: 2) == .completed { return e }
-            let current = observedViewport()
+            let observed = observe()
+            if matchingSnapshot != nil && isContained(observed) { continue }
+            let current = observed.viewport
             guard usable(current) else {
                 print("UI_VISIBLE unresolved-viewport;navigation=\(navigation ?? "current")")
                 continue
             }
-            let frame = e.exists ? e.frame : CGRect.null
+            let frame = observed.target ?? (e.exists ? e.frame : .null)
             print("UI_VISIBLE frame=\(frame);viewport=\(current);navigation=\(navigation ?? "current")")
             if preserveNearbyRows && !usable(frame) {
                 // A lazy List can omit the next heading. Keep an overlapping
@@ -202,7 +245,16 @@ extension ApplicationChecks {
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
                 continue
             }
-            if let drag = ObservedScreenGeometry.scrollDrag(for: frame, in: current) {
+            var boundedDrag = ObservedScreenGeometry.scrollDrag(for: frame, in: current)
+            if matchingSnapshot != nil && boundedDrag == nil {
+                // Even when the target is virtualized, start and end in the
+                // currently observed content above the keyboard or footer.
+                let earlier = usable(frame) ? frame.minY < current.minY : searchEarlierRows
+                let offset = (earlier ? 1 : -1) * current.height / 4
+                let start = CGPoint(x: current.midX, y: current.midY)
+                boundedDrag = (start, CGPoint(x: start.x, y: start.y + offset))
+            }
+            if let drag = boundedDrag {
                 var points = drag
                 if let scrollLabels {
                     // The center of the viewport can be an input or a control.
@@ -233,7 +285,7 @@ extension ApplicationChecks {
                     print("UI_VISIBLE anchor-start=\(points.start);anchor-end=\(points.end)")
                 }
                 let origin = app.coordinate(withNormalizedOffset: .zero)
-                let appFrame = app.frame
+                let appFrame = observed.app ?? app.frame
                 let start = origin.withOffset(CGVector(dx: points.start.x - appFrame.minX, dy: points.start.y - appFrame.minY))
                 let end = origin.withOffset(CGVector(dx: points.end.x - appFrame.minX, dy: points.end.y - appFrame.minY))
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
@@ -241,42 +293,65 @@ extension ApplicationChecks {
                 app.swipeDown()
             } else { app.swipeUp() }
         }
-        let viewport = observedViewport()
+        let final = observe()
+        let frame = final.target ?? (e.exists ? e.frame : .null)
         print(
-            "UI_VISIBLE final-frame=\(e.exists ? e.frame : CGRect.null);viewport=\(viewport);navigation=\(navigation ?? "current")"
+            "UI_VISIBLE final-frame=\(frame);viewport=\(final.viewport);navigation=\(navigation ?? "current")"
         )
-        XCTAssertTrue(
-            contained(e, in: viewport), "Element remains outside the visible content: " + app.debugDescription
-        )
+        XCTAssertTrue(isContained(final), matchingSnapshot == nil
+            ? "Element remains outside the visible content: " + app.debugDescription
+            : "Element remains outside the observed visible content")
         return e
     }
     func tapNativeSwitch(_ row: XCUIElement, navigation: String? = nil, dragThumb: Bool = false,
-                         thumbDragDuration: TimeInterval? = nil) {
-        _ = visible(row, navigation: navigation)
+                         thumbDragDuration: TimeInterval? = nil,
+                         matchingSnapshot: ((any XCUIElementSnapshot) -> Bool)? = nil) {
+        _ = visible(row, navigation: navigation, matchingSnapshot: matchingSnapshot)
         // Observe the surrounding layout before retaining a native identity.
         // Revalidate every safety condition inside the original native deadline.
         var captured: (control: XCUIElement, outer: CGRect, frame: CGRect, state: String, rowState: String)?
         var ambiguous = false
+        let deadline = ProcessInfo.processInfo.systemUptime + 45
+        func withinSwitchDeadline() -> Bool {
+            matchingSnapshot == nil || ProcessInfo.processInfo.systemUptime <= deadline
+        }
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let page = self.app.frame
-            let outer = row.frame
-            guard self.usable(page), self.usable(outer), page.contains(outer),
-                  self.contentViewport(navigation: navigation).contains(outer),
-                  row.isEnabled, row.isHittable,
-                  let rowState = row.value as? String, ["0", "1"].contains(rowState) else { return false }
+            let outer: CGRect, rowState: String
+            if let matchingSnapshot {
+                guard withinSwitchDeadline(),
+                      let screen = self.observeVisibleTarget(matching: matchingSnapshot, navigation: navigation,
+                                                             requiresKeyboard: false, includingFooter: false),
+                      let target = screen.target,
+                      self.usable(screen.app), self.usable(target.frame), screen.app.contains(target.frame),
+                      screen.viewport.contains(target.frame), target.isEnabled,
+                      let value = target.value as? String, ["0", "1"].contains(value),
+                      withinSwitchDeadline(), row.isHittable else { return false }
+                outer = target.frame
+                rowState = value
+            } else {
+                let page = self.app.frame
+                outer = row.frame
+                guard self.usable(page), self.usable(outer), page.contains(outer),
+                      self.contentViewport(navigation: navigation).contains(outer),
+                      row.isEnabled, row.isHittable,
+                      let value = row.value as? String, ["0", "1"].contains(value) else { return false }
+                rowState = value
+            }
+            guard withinSwitchDeadline() else { return false }
             let current = row.descendants(matching: .switch).allElementsBoundByAccessibilityElement
             if current.count > 1 { ambiguous = true; return true }
             // Read this exact child's geometry, state and availability in one AX
             // snapshot. Keep hittability live on the same element used for input.
-            guard let control = current.first, let observed = try? control.snapshot(),
+            guard withinSwitchDeadline(), let control = current.first, let observed = try? control.snapshot(),
                   observed.elementType == .switch else { return false }
             let frame = observed.frame
-            guard self.usable(frame), outer.contains(frame), observed.isEnabled,
+            guard withinSwitchDeadline(), self.usable(frame), outer.contains(frame), observed.isEnabled,
                   let state = observed.value as? String, ["0", "1"].contains(state),
                   rowState == state, control.isHittable else { return false }
+            guard withinSwitchDeadline() else { return false }
             captured = (control, outer, frame, state, rowState)
             return true
-        }, object: app)
+        }, object: matchingSnapshot == nil ? app : nil)
         let outcome = XCTWaiter.wait(for: [ready], timeout: 45)
         guard outcome == .completed, !ambiguous, let proof = captured else {
             XCTFail("The row must expose one operable, fully visible native switch with matching state within 45 seconds")

@@ -104,7 +104,8 @@ extension ManualAssistanceChecks {
         inspectSource(roomKey);edit(input(roomKey),room,id:roomKey)
         acknowledge(subjectKey);assertSubmitEnabled(false)
         acknowledge(teacherKey);assertSubmitEnabled(false)
-        acknowledge(roomKey);assertSubmitEnabled(true)
+        // The room's ID sorts before the teacher's in the draft.
+        acknowledge(roomKey,towardTop:true);assertSubmitEnabled(true)
         tapSubmit();requireReview([subject,teacher,room],comparable:false)
         openReviewPreview();requirePreview()
         let current = "recovery-correction-menu-"+cell+"-"+lesson

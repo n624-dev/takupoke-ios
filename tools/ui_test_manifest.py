@@ -19,6 +19,7 @@ CHECK_SOURCES = (
     "ApplicationChecks+Events.swift",
     "ApplicationChecks+Notifications.swift",
     "ApplicationChecks+WeekAppearance.swift",
+    "ApplicationChecks+Performance.swift",
     "ApplicationFixture+WeekHandoff.swift",
 )
 FIXTURE_SOURCES = (
@@ -32,6 +33,7 @@ FIXTURE_SOURCES = (
     "ApplicationFixture+OCR.swift",
     "ApplicationFixture+NotificationPermission.swift",
     "ApplicationFixture+WeekMotion.swift",
+    "ApplicationFixture+Performance.swift",
     "ApplicationFixture+WeekHandoff.swift",
 )
 
@@ -102,7 +104,19 @@ STATUS_SETTINGS_TESTS = (
     SETTINGS_TEST,
     "testSetupCanBeSkippedAndOffersAllFiles",
 )
+PERFORMANCE_PROBE_TESTS = (
+    "testLargeWorkbookAcceptsInputAndClosesDuringVerification",
+    "testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload",
+    "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+)
+PERFORMANCE_PROBE_GROUPS = {
+    "workbook-performance": (PERFORMANCE_PROBE_TESTS[0],),
+    "status-performance": (PERFORMANCE_PROBE_TESTS[1],),
+    "mapping-performance": (PERFORMANCE_PROBE_TESTS[2],),
+    "mapping-performance-baseline": (PERFORMANCE_PROBE_TESTS[2],),
+}
 PROBE_GROUPS = {
+    **PERFORMANCE_PROBE_GROUPS,
     "status-settings": STATUS_SETTINGS_TESTS,
     "status-settings-overviews": tuple(test for test in STATUS_SETTINGS_TESTS if test not in (SETTINGS_TEST, STATUS_SETTINGS_SCREEN_TEST)),
     "status-settings-screen": (STATUS_SETTINGS_SCREEN_TEST,),
@@ -228,7 +242,9 @@ RESULT = re.compile(
 
 def validate_source(source):
     declared = Counter(re.findall(r"\bfunc\s+(test\w+)\s*\(", source))
-    selected = Counter(test for tests in SHARDS.values() for test in tests)
+    # Explicit performance diagnoses are selectable on both iOS runtimes.
+    # Their environment-dependent measurements do not form a release gate.
+    selected = Counter(test for tests in (*SHARDS.values(), PERFORMANCE_PROBE_TESTS) for test in tests)
     if any(count != 1 for count in selected.values()):
         raise ValueError("UI manifest contains duplicate tests")
     # VoiceOver has one implementation per conditional compilation branch.

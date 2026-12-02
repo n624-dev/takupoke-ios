@@ -49,6 +49,7 @@ final class FixtureNetwork: URLProtocol {
         // Synthetic revision responses exercise saved/empty/update UI states.
         // Every other request is rejected; nothing reaches a production service.
         if let url = request.url, url.host == "fixture.example.test", url.path == "/service-status", request.httpMethod == "GET" {
+            if FixtureServiceStatusPerformance.reply(to: self, url: url) { return }
             let tag = "\"fictional-service-status\""
             let unchanged = request.value(forHTTPHeaderField: "If-None-Match") == tag
             let bytes = Data("""
@@ -137,6 +138,11 @@ struct SimulatorApplication: App {
         WindowGroup {
             ContentView().environment(\.timeZone, JapaneseDateDisplay.timeZone).modifier(MainColorScope())
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--light-theme-probe") ? .light : nil)
+                .overlay(alignment: .topTrailing) {
+                    if FixtureWorkbookPerformance.enabled || FixtureServiceStatusPerformance.enabled || FixtureMappingPerformance.enabled {
+                        FixturePerformanceLabels()
+                    }
+                }
                 .background {
                     if ProcessInfo.processInfo.arguments.contains("--increased-theme-contrast") {
                         FixtureIncreasedContrast().allowsHitTesting(false).accessibilityHidden(true)
@@ -526,7 +532,9 @@ struct SimulatorApplication: App {
                  "teachers":[{"alias":"架空教員A","fullName":"架空教員甲"}],
                  "rooms":[{"alias":"架空教室A","fullName":"架空教室甲"}],"teacherContexts":[]}
                 """ : "{\"subjects\":[],\"teachers\":[],\"rooms\":[],\"teacherContexts\":[]}"
-            let rules = try JSONDecoder().decode(MappingRules.self, from: Data(mappingJSON.utf8))
+            let mappingBytes = try FixtureMappingPerformance.enabled ? FixtureMappingPerformance.fixtureBytes() : Data(mappingJSON.utf8)
+            let rules = try JSONDecoder().decode(MappingRules.self, from: mappingBytes)
+            if FixtureMappingPerformance.enabled { try MappingPackage.validate(rules, schemaVersion: 1) }
             try MappingStore(url: directory.appendingPathComponent("mappings.sqlite")).save(.init(revision: String(repeating: "M", count: 43), version: "fictional", schemaVersion: 1,
                 archiveETag: "\"fictional\"", archiveSHA256: String(repeating: "a", count: 64), publishedAt: "2032-04-01T00:00:00Z", fetchedAt: Date(), rules: rules))
             let timesDate = ProcessInfo.processInfo.arguments.contains("--normal-only") ?
@@ -616,6 +624,9 @@ struct SimulatorApplication: App {
                                           byteCount: updated.count, digest: digest)
             try specialStore.recordFailure(PDFParseError(code: .unsupported, page: 1,
                 stage: .vectorObjects, branch: .b126), kind: .exam)
+        }
+        if FixtureWorkbookPerformance.enabled, ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
+            try SimulatorChangeRowSkipFixture.seedLarge(base)
         }
         if ProcessInfo.processInfo.arguments.contains("--change-row-skip"),
            ProcessInfo.processInfo.arguments.contains("--reset-fixture") {

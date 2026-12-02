@@ -1,12 +1,13 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`3985e68d4eaaa3fef4647d2fdedf82a6b18720b6f6f348bd6ca03dd4246bfe6c`
+`a18333de8abf0e106d9750144f39f615f7534700a6147a7f2b49a296a77c0f88`
 
-環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
+環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
 ```bash
 bash tools/test-parsing.sh
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -124,3 +125,9 @@ bash tools/test-parsing.sh
 - `testWorkbookChangeKindsRemainIndependentOfRemarksAndPersist`
 - `testOoxmlEscapesDecodeOnceAcrossSharedInlineAndRichStrings`
 - `testUnconfirmedTimestampKeepsOriginalAndDoesNotBlockLessonInEitherReadPath`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`
