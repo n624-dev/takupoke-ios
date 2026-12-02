@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`2dad83a2c41de077049ede8f4c8c2361fa960d3b39a88da28ceb361e529d8af9`
+`ca63073fd77ecae872c9fdf98e074c2a4ccfff181d9e6a012a7db0450b594bd6`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -141,6 +141,7 @@ bash tools/test-manual-ui.sh
 - `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
 - `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`
 - `test_link_menu_observes_one_press_before_diagnostics_and_never_accepts_timeout`
+- `test_fixture_ready_marker_is_accessible_without_visible_text`
 - `test_retention_observation_preserves_the_real_automatic_recovery`
 - `test_owned_launch_trace_filters_other_content_and_refuses_symlinks_and_large_files`
 - `test_picker_completion_rejects_missing_failed_skipped_duplicate_and_unknown_cases`

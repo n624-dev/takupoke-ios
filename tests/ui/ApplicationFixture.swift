@@ -289,6 +289,7 @@ struct SimulatorApplication: App {
                     if applicationReady {
                         VStack {
                             Text("準備完了").font(.caption2)
+                                .foregroundStyle(.clear)
                                 .accessibilityIdentifier("fixture-ready")
                                 .allowsHitTesting(false)
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe") {

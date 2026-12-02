@@ -9787,3 +9787,9 @@ Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース
 
 - `792cbcfd` の [iOS 27.0／SDK 27.2 限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958) は、変更対象の日付と所属を結合した `scope` の型が `SQL` と推論され、操作前のビルドで停止した。`SQL|joined(separator:)|TimetableView+WeekSection` でN150と照合した。
 - Debian 13／Swift 6.1.2のSwift 5モードで、固定GRDB `b83108d1` を設置済みSQLiteヘッダでビルドし、旧版と変更後の製品式をそれぞれ抽出して型検査した。旧版では同じ `SQL` から `String` への型エラーを再現し、結果と補間を `String` と指定した候補は成功した。同ファイルの他の結合式は既存の文字列型の文脈を確認した。UIマニフェスト57件、変更したSwiftの構文、テスト台帳507ファイルの検査も成功した。Appleでの再ビルドと撮影は未確認。
+
+### #243 認証失敗の撮影に写った起動マーカー
+
+- `fixture-ready|準備完了|testAuthenticationFailureIsVisibleInSettingsAndSetup|large-light` でN159と同じ実行の小型端末の失敗を照合した。今回はXCTestを通過し、manifestも欠落0件だった。SHA-256が一致した実PNG6枚を開き、リンク一覧・授業時刻・名称データ・配信データの失敗時と復旧時の5枚を、左上のテスト用「準備完了」と戻る矢印の重なりのため要修正と判定した。初期設定の1枚ではマーカーの描画が見えなかった。[46861139154試行1のlarge-light artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15612268759)
+- PR #248の `b7413937` と同じ方法で、通常と手動訂正が共有する生成元の起動マーカーの文字前景を透明にした。既存の `applicationReady` 条件、専用AX ID、操作を受け付けない設定、起動を待つ45秒の実XCTestを保った。同種の起動完了ラベルを通常・手動訂正・撮影用の生成元で調べ、該当したのはこの共通マーカー1か所だった。これで認証失敗の両画面・再起動・復旧の既存XCTestが、引き続き起動完了をAXから検査する。撮影に使う警告・操作、目的別の操作用診断、製品の配色は従来どおり。[PR #248](https://github.com/n624-dev/takupoke-ios/pull/248)
+- Debian 13／Python 3.12.14／Swift 6.1.2で、透明なTextと既存AX IDを要求する新規契約は変更前で失敗し、変更後で成功した。UIマニフェスト58件、アプリランナー19件、手動UIプロジェクト22件、画像台帳と収集15件、公開ゲート13件、テスト台帳507ファイルの基点差分を確認。Foundationによる一時OpenStep変換で通常・手動訂正のプロジェクトを生成し、それぞれアプリのSwift 213ファイルの構文を検査した。修正後の実Simulatorでは iOS 27.0の `large-light` と iOS 26.5の `small-dark` でAXの起動確認と6枚の撮影を照合する。修正後の実画像は未確認。

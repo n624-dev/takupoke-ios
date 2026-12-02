@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`c39fb3bd57bd9015d6e6326684f1f17e5f9fa0ef95215201edd91484141d1070`
+`784a206b35d88408a120cab2836876dd30cc9122d77aa597082debe5c3a6f3c9`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -76,6 +76,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
 - `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`
 - `test_link_menu_observes_one_press_before_diagnostics_and_never_accepts_timeout`
+- `test_fixture_ready_marker_is_accessible_without_visible_text`
 - `test_retention_observation_preserves_the_real_automatic_recovery`
 - `test_owned_launch_trace_filters_other_content_and_refuses_symlinks_and_large_files`
 - `test_picker_completion_rejects_missing_failed_skipped_duplicate_and_unknown_cases`

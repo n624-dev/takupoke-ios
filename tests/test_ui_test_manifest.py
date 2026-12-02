@@ -1482,6 +1482,14 @@ METHOD
                             "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 
+    def test_fixture_ready_marker_is_accessible_without_visible_text(self):
+        fixture = (ROOT / "tests/ui/ApplicationFixture.swift").read_text(encoding="utf-8")
+        readiness = block(fixture, "if applicationReady {")
+        self.assertRegex(readiness, r'Text\([^\n]+\)\.font\(\.caption2\)\s*'
+                                    r'\.foregroundStyle\(\.clear\)\s*'
+                                    r'\.accessibilityIdentifier\("fixture-ready"\)\s*'
+                                    r'\.allowsHitTesting\(false\)')
+
     def test_retention_observation_preserves_the_real_automatic_recovery(self):
         source = (ROOT / "Takupoke/ContentView.swift").read_text(encoding="utf-8")
         self.assertNotIn("FixtureLaunchDiagnostics", source)

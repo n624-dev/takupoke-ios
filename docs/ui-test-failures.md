@@ -7088,3 +7088,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
 - `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
 - Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。
+
+### #243 認証失敗の撮影で起動マーカーが戻るボタンに重なる（2026-12-02）
+
+- `large-light` の撮影manifestに記録されたソース `e673d4b6fab4361ea5ed65b73430bb7dc5f68d48`、実行46861139154・試行1、iPhone 16 Pro Max／iOS 27.0（24A434）／SDK 27.2、ライト、標準文字サイズの最大 `extra-extra-extra-large`。`testAuthenticationFailureIsVisibleInSettingsAndSetup` のmanifestは `passed` で欠落0件。6枚のPNGを直接確認すると、リンク一覧・授業時刻・名称データ・配信データの認証失敗時と更新確認復旧時の5枚で、左上の「準備完了」が戻る矢印に重なっていた。初期設定の1枚には表示されなかった。6枚のSHA-256はmanifestと一致した。[撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15612268759)
+- Debian 13で新しい生成元の契約検査を実行すると、`9da52729` のマーカーの前景が透明でないため1件失敗した。`fixture-ready|準備完了|testAuthenticationFailureIsVisibleInSettingsAndSetup|large-light` で照合した。N159は起動中のAX照会、同じ実行の `small-dark` は設定行の操作前で停止した。今回は起動判定・操作・撮影が成立した後の画素の問題。PR #248の `b7413937` の生成元と同じく、`fixture-ready` のTextだけに `.foregroundStyle(.clear)` を指定し、AXからの照会と入力を通す設定を保つ。[PR #248](https://github.com/n624-dev/takupoke-ios/pull/248)
