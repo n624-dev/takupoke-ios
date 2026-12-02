@@ -319,14 +319,15 @@ SHARDS = {
     ),
 }
 
-# Run the evidence-owning tests on the same shard that exercises them in Japanese.
-# Probes isolate the system permission and iPad compatibility cases as before.
-_evidence_owners = json.loads((ROOT / "tests/ui-warning-evidence.json").read_text(encoding="utf-8"))["captures"]
-_error_partitions = {shard: tests for shard, tests in SHARDS.items() if shard != "W"}
-_warning_split = SHARDS["W"].index("testRecoveryWarningsShowMissingSourceAndFailedOCR")
-_error_partitions.update(W1=SHARDS["W"][:_warning_split], W2=SHARDS["W"][_warning_split:])
-PROBE_GROUPS.update({f"localization-errors-{shard}": tuple(test for test in tests if test in _evidence_owners)
-                     for shard, tests in _error_partitions.items()})
+def probe_groups():
+    # Importing the shared execution-identity validator is independent of
+    # selecting the localization evidence checkpoints.
+    owners = json.loads((ROOT / "tests/ui-warning-evidence.json").read_text(encoding="utf-8"))["captures"]
+    partitions = {shard: tests for shard, tests in SHARDS.items() if shard != "W"}
+    split = SHARDS["W"].index("testRecoveryWarningsShowMissingSourceAndFailedOCR")
+    partitions.update(W1=SHARDS["W"][:split], W2=SHARDS["W"][split:])
+    return PROBE_GROUPS | {f"localization-errors-{shard}": tuple(test for test in tests if test in owners)
+                           for shard, tests in partitions.items()}
 
 
 REQUIRED_JOBS = frozenset(
@@ -465,7 +466,8 @@ def main():
     parser.add_argument("--ios", type=int, choices=(26, 27))
     parser.add_argument("--system-size-only", action="store_true")
     parser.add_argument("--relaunch-probe", action="store_true")
-    parser.add_argument("--probe-case", choices=(*RELAUNCH_PROBE_TESTS, *PROBE_GROUPS))
+    groups = probe_groups()
+    parser.add_argument("--probe-case", choices=(*RELAUNCH_PROBE_TESTS, *groups))
     parser.add_argument("--runner-log", action="store_true")
     args = parser.parse_args()
     validate_source(check_source())
@@ -477,7 +479,7 @@ def main():
         parser.error("A complete runner log is separate from a single system-size check")
     tests = RELAUNCH_PROBE_TESTS if args.relaunch_probe else selected_tests(args.shard)
     if args.probe_case:
-        tests = PROBE_GROUPS.get(args.probe_case, (args.probe_case,))
+        tests = groups.get(args.probe_case, (args.probe_case,))
     if args.phase != "all" and (args.runner_log or args.system_size_only):
         parser.error("Runner and OS size verification require the full selection")
     if args.mode == "phases" and args.phase != "all":

@@ -12,7 +12,7 @@ import check_localization as check
 import localization_test_matrix as native_jobs
 from localization_source_checks import checked_sources
 import review_ui_warning_evidence as review
-from ui_test_manifest import PROBE_GROUPS
+from ui_test_manifest import probe_groups
 from ui_warning_evidence import checkpoints
 
 
@@ -94,6 +94,8 @@ class LocalizationChecks(unittest.TestCase):
             Text("\(count) / 4")
             Button("\(name)に保存") { }
             label.text = "Hardcoded UIKit copy"
+            Text("\(String(localized: "Missing nested translation"))")
+            let _ = NSLocalizedString("%@\u{3000}%@", comment: "Checked English and Japanese format")
             if status.title == "未確認" { }
             if message == String(localized: "更新待ち") { }
             // Text("Ignored comment")
@@ -101,11 +103,11 @@ class LocalizationChecks(unittest.TestCase):
         ''', encoding="utf-8")
         allowed = [dict(file=source.name, role="Text:verbatim", literal="学校由来", kind="school",
                         reason="The parser's exact outgoing source label.")]
-        issues = "\n".join(checked_sources(self.root, allowed, {"設定", "<arg>に保存", "更新待ち"}))
+        issues = "\n".join(checked_sources(self.root, allowed, {"設定", "<arg>に保存", "更新待ち", "%@　%@"}))
         for value in ("Unregistered English", "Wrong literal overload", "Hardcoded UIKit copy",
-                      "state-comparison", "localized-state-comparison"):
+                      "state-comparison", "localized-state-comparison", "Missing nested translation"):
             self.assertIn(value, issues)
-        for value in ("学校由来", "設定", "<arg>に保存", "Ignored", " / 4"):
+        for value in ("学校由来", "設定", "<arg>に保存", "Ignored", " / 4", "%@　%@"):
             self.assertNotIn(value, issues)
         source.write_text('Text("設定")', encoding="utf-8")
         self.assertIn("unused localization exclusion", next(checked_sources(self.root, allowed, {"設定"})))
@@ -127,13 +129,14 @@ class LocalizationChecks(unittest.TestCase):
 
     def test_native_matrix_selects_each_registered_evidence_owner_in_english(self):
         matrix = native_jobs.matrix()
+        groups = probe_groups()
         self.assertEqual(len({job["name"] for job in matrix}), len(matrix))
         self.assertTrue(set(review.LOCALIZED_ARTIFACTS) <= {job["name"] for job in matrix})
         required = {test for test, _ in checkpoints().values() if not test.startswith(("testNative", "testIPad"))}
         for ios in (26, 27):
             counts = Counter(test for job in matrix
                              if job["language"] == "en" and job["ios"] == ios and job["device"] == "iPhone 16"
-                             for test in ([job["case"]] if job["case"] else PROBE_GROUPS[job["probe"]])
+                             for test in ([job["case"]] if job["case"] else groups[job["probe"]])
                              if test in required)
             self.assertEqual(counts, Counter(required))
 

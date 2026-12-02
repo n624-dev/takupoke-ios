@@ -1529,6 +1529,12 @@
         "screen": "Timetable changes",
         "state": "localized-screen",
         "position": "current"
+      },
+      {
+        "id": "localized-week-picker",
+        "screen": "Week selector",
+        "state": "localized-screen",
+        "position": "current"
       }
     ],
     "testNativeLocalizedDataSettingsRoutes": [
@@ -1609,6 +1615,18 @@
         "screen": "Countdown",
         "state": "localized-screen",
         "position": "current"
+      },
+      {
+        "id": "localized-countdown-automatic",
+        "screen": "Automatic Exam Display",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-countdown-editor",
+        "screen": "Countdown editor",
+        "state": "localized-screen",
+        "position": "current"
       }
     ],
     "testNativeLocalizedSupportAndSetupRoutes": [
@@ -1675,6 +1693,36 @@
       {
         "id": "localized-about-licenses",
         "screen": "About licenses",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-start",
+        "screen": "Getting Started",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-timetable",
+        "screen": "View Timetable",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-links",
+        "screen": "Using Links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-updates",
+        "screen": "Updates and Notifications",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help-troubleshooting",
+        "screen": "Troubleshooting",
         "state": "localized-screen",
         "position": "current"
       }
@@ -1968,6 +2016,14 @@
     "localized-unsupported-language",
     "localized-pseudolanguage",
     "localized-ipad-portrait",
-    "localized-ipad-landscape"
+    "localized-ipad-landscape",
+    "localized-week-picker",
+    "localized-countdown-automatic",
+    "localized-countdown-editor",
+    "localized-help-start",
+    "localized-help-timetable",
+    "localized-help-links",
+    "localized-help-updates",
+    "localized-help-troubleshooting"
   ]
 }

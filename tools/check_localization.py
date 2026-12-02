@@ -235,7 +235,7 @@ def main():
     for table in TABLES:
         catalogs[table], failures = check_catalog(args.root / "Takupoke" / f"{table}.xcstrings", terms)
         issues.extend(failures)
-    keys = {FORMAT.sub("<arg>", key) for key in catalogs["Localizable"]}
+    keys = set(catalogs["Localizable"]) | {FORMAT.sub("<arg>", key) for key in catalogs["Localizable"]}
     english = {unit["value"] for entry in catalogs["Localizable"].values()
                if (unit := entry.get("localizations", {}).get("en", {}).get("stringUnit"))}
     if not issues:

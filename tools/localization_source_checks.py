@@ -9,7 +9,7 @@ Text Label Button Toggle Picker Section NavigationLink LabeledContent Menu Link
 ProgressView TextField SecureField ContentUnavailableView SectionHeader
 navigationTitle accessibilityLabel accessibilityHint accessibilityValue
 alert confirmationDialog LoadingRow InlineWarning LocalizedStringKey
-LocalizedStringResource dataLabel
+LocalizedStringResource NSLocalizedString dataLabel
 """.split())
 CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*(?:([a-z][A-Za-z]*)\s*:\s*)?$")
 NESTED_VERBATIM = re.compile(r"\b(Text|Label|Button|Section|InlineWarning|LoadingRow)\s*\(\s*String\s*\(\s*$")
@@ -24,7 +24,7 @@ STRING_OPEN = re.compile(r'(?P<hash>#{0,8})(?P<quote>"""|")')
 CLOSE_CALL = re.compile(r"^\s*\)\s*[!=]=")
 
 
-def quoted(source, match):
+def quoted(source, match, nested_literals):
     """Read one literal and replace interpolation expressions with an argument marker."""
     position = match.end()
     closing = match["quote"] + match["hash"]
@@ -41,11 +41,17 @@ def quoted(source, match):
                 while position < len(source) and depth:
                     nested = STRING_OPEN.match(source, position)
                     if nested:
-                        position, _ = quoted(source, nested)
+                        nested_start = position
+                        position, nested_value = quoted(source, nested, nested_literals)
+                        nested_literals.append((nested_start, position, nested_value))
                     else:
                         depth += (source[position] == "(") - (source[position] == ")")
                         position += 1
                 parts.append("<arg>")
+                continue
+            if unicode_escape := re.match(r"u\{([0-9A-Fa-f]{1,8})}", source[position:position + 11]):
+                parts.append(chr(int(unicode_escape[1], 16)))
+                position += len(unicode_escape[0])
                 continue
             if position < len(source):
                 parts.append({"n": "\n", "r": "\r", "t": "\t", "0": "\0"}.get(source[position], source[position]))
@@ -81,8 +87,10 @@ def literals(source):
         elif source.startswith("/*", position):
             position = comments_end(source, position)
         elif source[position] in '#"' and (match := STRING_OPEN.match(source, position)):
-            end, literal = quoted(source, match)
+            nested_literals = []
+            end, literal = quoted(source, match, nested_literals)
             yield position, end, literal
+            yield from sorted(nested_literals)
             position = end
         else:
             position += 1
@@ -113,7 +121,7 @@ def scan_swift(path, keys, localized_states=None):
                 and (JAPANESE.search(literal) or literal in localized_states)):
             yield (path.name, "state-comparison", literal), line
         if role := known_role(prefix):
-            if role in ("String:localized", "LocalizedStringKey", "LocalizedStringResource") and (
+            if role in ("String:localized", "LocalizedStringKey", "LocalizedStringResource", "NSLocalizedString") and (
                     re.search(r"[!=]=\s*[\w.]*$", prefix[:prefix.rfind(role.split(':')[0])])
                     or CLOSE_CALL.match(text[end:end + 60])):
                 yield (path.name, "localized-state-comparison", literal), line

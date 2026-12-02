@@ -25,7 +25,7 @@ final class ManualAssistanceChecks:SimulatorIdentityTestCase {
         guard launchApplicationOnce() else { return }
         guard pressNativeTabIcon(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout) else { return }
         let selected=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
-            let current=self.app.tabBars.buttons.matching(NSPredicate(format:"label == %@",ui("設定", "Settings"))).allElementsBoundByAccessibilityElement
+            let current=self.app.tabBars.buttons.matching(NSPredicate(format:"label == %@",self.ui("設定", "Settings"))).allElementsBoundByAccessibilityElement
             return current.count==1 && current[0].isSelected
         },object:nil)
         guard XCTWaiter.wait(for:[selected],timeout:nativeStateTimeout) == .completed else {
