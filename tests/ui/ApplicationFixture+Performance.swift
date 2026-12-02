@@ -68,8 +68,9 @@ final class FixtureWorkbookPerformance {
     }
 
     private static func isClosing(_ headers: [String]) -> Bool {
-        // The last column is optional, so editing it still runs the real row review.
-        headers.last?.contains("9") == true
+        // The UI edits the synthetic subject heading at column 6. The
+        // workbook reader appends other optional headings after this column.
+        headers.indices.contains(6) && headers[6].contains("9")
     }
 
     func checkpoint() throws {
