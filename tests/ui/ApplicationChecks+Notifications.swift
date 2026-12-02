@@ -30,7 +30,11 @@ extension ApplicationChecks {
                 XCTFail("Delete confirmation was not uniquely tappable. " + app.debugDescription)
                 return false
             }
-            if capture { captureWarningEvidence("countdown-delete-confirmation", anchor: observed, viewport: app.frame) }
+            if capture {
+                let title = app.staticTexts[ui("この予定を削除しますか？", "Delete This Event?")]
+                XCTAssertTrue(title.waitForExistence(timeout: 10), app.debugDescription)
+                captureWarningEvidence("countdown-delete-confirmation", anchor: title, viewport: app.frame)
+            }
             observed.tap()
             return true
         }
@@ -203,7 +207,11 @@ extension ApplicationChecks {
         tap(ui("予約済み通知を取り消す", "Cancel Scheduled Notifications"))
         let stop = app.buttons[ui("通知を取り消す", "Cancel Notifications")]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), app.debugDescription)
-        captureWarningEvidence("countdown-storage-stop-notices-confirmation", anchor: stop, viewport: app.frame)
+        let stopTitle = app.staticTexts[ui("予約済み通知を取り消しますか？", "Cancel Scheduled Notifications?")]
+        XCTAssertTrue(stopTitle.exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts[ui("カウントダウンの予約済み通知を取り消します。元のファイルは保持します。", "Scheduled countdown notifications will be canceled. The original file will be kept.")].exists,
+                      app.debugDescription)
+        captureWarningEvidence("countdown-storage-stop-notices-confirmation", anchor: stopTitle, viewport: app.frame)
         tapDialog(stop)
         let stopped = app.staticTexts[ui("予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。", "Scheduled Countdown notifications were canceled. The original file was kept.")]
         XCTAssertTrue(stopped.waitForExistence(timeout:10), app.debugDescription)
@@ -214,7 +222,9 @@ extension ApplicationChecks {
         tap(ui("元のファイルを保全して初期化", "Keep Original File and Reset"))
         let confirmation = app.alerts[ui("カウントダウンを初期化しますか？", "Reset Countdown?")]
         XCTAssertTrue(confirmation.waitForExistence(timeout:10),app.debugDescription)
-        captureWarningEvidence("countdown-storage-reset-confirmation", anchor: confirmation, viewport: app.frame)
+        let resetMessage = confirmation.staticTexts[ui("元のファイルを端末内に保全し、空の一覧から再開します。予約済みのカウントダウン通知を確認し、確認できた予約を取り消します。", "The original file is kept on this device and you start with an empty list. Scheduled countdown notifications are checked, and any that can be confirmed are canceled.")]
+        XCTAssertTrue(resetMessage.exists && confirmation.buttons[ui("初期化", "Reset")].exists, app.debugDescription)
+        captureWarningEvidence("countdown-storage-reset-confirmation", anchor: resetMessage, viewport: app.frame)
         tapDialog(confirmation.buttons[ui("キャンセル", "Cancel")])
         XCTAssertTrue(app.staticTexts[warning].exists)
         XCTAssertFalse(added.isEnabled)
@@ -359,10 +369,12 @@ extension ApplicationChecks {
         XCTAssertTrue(touch.waitForNonExistence(timeout: 10), app.debugDescription)
     }
     func testNotificationControlsAndAppearance() {
-        func checkAppearanceSetting(_ title: String, displays value: String) {
+        @discardableResult
+        func checkAppearanceSetting(_ title: String, displays value: String) -> XCUIElement {
             let buttons = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title))
             let row = visible(buttons.firstMatch, navigation: ui("設定", "Settings"))
             XCTAssertTrue(row.exists && row.label.contains(value), app.debugDescription)
+            return row
         }
 
         tab(ui("設定", "Settings"))
@@ -396,25 +408,32 @@ extension ApplicationChecks {
         for name in [ui("デフォルト", "Default"), ui("青", "Blue"), ui("緑", "Green"), ui("黄色", "Yellow"), ui("オレンジ", "Orange"), ui("赤", "Red"), ui("ピンク", "Pink"), ui("紫", "Purple")] {
             XCTAssertTrue(app.buttons[name].exists, app.debugDescription)
         }
+        captureWarningEvidence("localized-main-color-menu", anchor: app.buttons[ui("緑", "Green")], viewport: app.frame)
         tap(ui("緑", "Green"))
         XCTAssertTrue(
             app.buttons.matching(
                 NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", ui("メインカラー", "Main Color"), ui("緑", "Green"))
             ).firstMatch.exists)
         tap(ui("リンクの開き方", "Open Links In"))
+        let browser = app.buttons[ui("デフォルトのブラウザ", "Default Browser")]
+        XCTAssertTrue(browser.waitForExistence(timeout: 10) && browser.isEnabled && browser.isHittable, app.debugDescription)
+        XCTAssertTrue(app.buttons[ui("アプリ内で開く", "Open in App")].exists, app.debugDescription)
+        captureWarningEvidence("localized-link-opening-menu", anchor: browser, viewport: app.frame)
         tap(ui("デフォルトのブラウザ", "Default Browser"))
         app.terminate()
         app.launchArguments = ["--theme-probe"] + NativeUILanguage.launchArguments
         launchReady()
         XCTAssertTrue(app.tabBars.buttons[ui("設定", "Settings")].waitForExistence(timeout: 30))
         tab(ui("設定", "Settings"))
-        checkAppearanceSetting(ui("メインカラー", "Main Color"), displays: ui("緑", "Green"))
-        checkAppearanceSetting(ui("リンクの開き方", "Open Links In"), displays: ui("デフォルトのブラウザ", "Default Browser"))
+        let savedColor = checkAppearanceSetting(ui("メインカラー", "Main Color"), displays: ui("緑", "Green"))
+        captureWarningEvidence("localized-main-color-saved", anchor: savedColor)
+        let savedBrowser = checkAppearanceSetting(ui("リンクの開き方", "Open Links In"), displays: ui("デフォルトのブラウザ", "Default Browser"))
+        captureWarningEvidence("localized-link-opening-saved", anchor: savedBrowser)
         XCTAssertEqual(app.staticTexts["fixture-stored-color"].label, "green")
         tap(ui("メインカラー", "Main Color"), searchEarlierRows: true)
         app.buttons[ui("デフォルト", "Default")].tap()
         let cleared = expectation(
-            for: NSPredicate(format: "label == %@", ui("未設定", "Not Set")),
+            for: NSPredicate(format: "label == %@", "未設定"),
             evaluatedWith: app.staticTexts["fixture-stored-color"])
         wait(for: [cleared], timeout: 10)
         app.terminate()

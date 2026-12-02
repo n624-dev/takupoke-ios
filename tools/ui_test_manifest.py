@@ -153,7 +153,7 @@ SERVICE_WARNING_TESTS = (
 )
 TIMETABLE_WARNING_TEST = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
 LOCALIZED_SCREENS = ("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes",
-                     "testNativeLocalizedSupportAndSetupRoutes")
+                     "testNativeLocalizedSupportAndSetupRoutes", "testNativeLocalizedClassAndDepartmentSettings")
 LOCALIZATION_PROBES = {
     "localization-screens": LOCALIZED_SCREENS,
     "localization-fallback": ("testNativeUnsupportedLanguageFallsBackToJapanese",),

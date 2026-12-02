@@ -426,8 +426,43 @@ extension ApplicationChecks {
     }
 
     func testEmptyDataCanBeConfigured() {
-        XCTAssertTrue(app.tabBars.buttons[ui("設定", "Settings")].waitForExistence(timeout: 30))
-        tab(ui("設定", "Settings"))
+        let home = ui("たくポケ", "Takupoke"), settings = ui("設定", "Settings")
+        let links = ui("一覧", "Links"), hidden = ui("非表示のリンク", "Hidden Links")
+        let timetable = ui("時間割", "Timetable"), events = ui("学校行事", "School Events")
+        let countdown = ui("カウントダウン", "Countdown"), files = ui("時間割ファイル", "Timetable Files")
+        func captureEmptyText(_ id: String, _ text: String, on page: String) {
+            captureWarningEvidence(id, anchor: visible(app.staticTexts[text].firstMatch, navigation: page))
+        }
+
+        XCTAssertTrue(app.tabBars.buttons[settings].waitForExistence(timeout: 30))
+        let selectClass = visible(app.buttons[ui("クラスを選択", "Select Class")], navigation: home)
+        XCTAssertTrue(selectClass.isEnabled && selectClass.isHittable, app.debugDescription)
+        captureWarningEvidence("localized-empty-home-class", anchor: selectClass)
+
+        tab(links)
+        captureEmptyText("localized-empty-links", ui("一覧はまだ取得されていません。", "Links haven’t been downloaded yet."), on: links)
+        tapToolbar(hidden, bar: links)
+        captureEmptyText("localized-empty-hidden-links", ui("非表示のリンクはありません。", "There are no hidden links."), on: hidden)
+        back(to: links)
+
+        tab(timetable)
+        captureEmptyText("localized-empty-timetable", ui("クラスを設定すると時間割を表示します。", "Choose a class to see its timetable."),
+                         on: timetable)
+        tab(settings)
+        tap(events)
+        captureEmptyText("localized-empty-school-events", ui("未取得", "Not Downloaded"), on: events)
+        XCTAssertTrue(app.buttons[ui("学校行事を取得", "Download School Events")].isEnabled, app.debugDescription)
+        back(to: settings)
+
+        tap(countdown)
+        captureEmptyText("localized-empty-countdown", ui("学校行事を選ぶか、日付を入力して予定を追加できます。", "Select a school event or enter a date to add a countdown."),
+                         on: countdown)
+        let schoolEvent = ui("学校行事を選ぶ", "Select School Event")
+        openCountdownAddOption(schoolEvent, opens: schoolEvent)
+        captureEmptyText("localized-empty-countdown-school-events", ui("行事ID付きの学校行事は未取得です。", "School events with event IDs haven’t been downloaded."),
+                         on: schoolEvent)
+        back(to: countdown)
+        back(to: settings)
         tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
         screen(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
         XCTAssertTrue(app.buttons[ui("学校アカウントで取得", "Download with School Account")].waitForExistence(timeout: 5), app.debugDescription)
@@ -448,6 +483,27 @@ extension ApplicationChecks {
             XCTAssertFalse(app.buttons[ui("\(title)の詳細を見る", "View \(title) Details")].exists)
         }
         captureWarningEvidence("files-unselected", anchor: app.buttons[ui("試験返却時間割のファイルを選ぶ", "Select Exam Return Timetable File")])
+        back(to: settings)
+
+        tap(ui("初期設定", "Setup"))
+        let data = ui("データを取得", "Download Data")
+        let acquire = visible(app.buttons[ui("学校アカウントで取得", "Download with School Account")], navigation: data)
+        XCTAssertTrue(acquire.isEnabled && acquire.isHittable)
+        captureWarningEvidence("localized-empty-setup-data", anchor: acquire)
+        tapSetupNext(from: data)
+        let firstFile = visible(app.buttons[ui("通常時間割のファイルを選ぶ", "Select Regular Timetable File")], navigation: files)
+        XCTAssertTrue(firstFile.isEnabled && firstFile.isHittable)
+        captureWarningEvidence("localized-empty-setup-files", anchor: firstFile)
+        tapSetupNext(from: files)
+        let classTitle = ui("クラス", "Class")
+        let unset = ui("クラスを選択", "Select Class")
+        let classPicker = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", unset)).firstMatch
+        let classSelection = visible(classPicker, navigation: classTitle)
+        XCTAssertTrue(classSelection.isEnabled && classSelection.isHittable)
+        captureWarningEvidence("localized-empty-setup-class", anchor: classSelection)
+        tapToolbar(ui("あとで設定", "Set Up Later"), bar: classTitle)
+        XCTAssertTrue(app.navigationBars[classTitle].waitForNonExistence(timeout: 10), app.debugDescription)
+        screen(settings)
     }
     func testChangedAccountDataNoticeOpensSharedAcquisition() {
         XCTAssertTrue(app.tabBars.buttons[ui("ホーム", "Home")].waitForExistence(timeout: 30))
@@ -908,7 +964,9 @@ extension ApplicationChecks {
         for (title, evidence) in materials {
             openSavedPDF(title)
             XCTAssertTrue(unavailable.waitForExistence(timeout: 10), app.debugDescription)
-            captureWarningEvidence(evidence + "-lease-unavailable", anchor: unavailable, viewport: app.frame)
+            let guidance = unavailable.staticTexts[ui("時間割ファイルを再取得するか、選び直してください。", "Download the timetable file again or select it again.")]
+            XCTAssertTrue(guidance.exists, app.debugDescription)
+            captureWarningEvidence(evidence + "-lease-unavailable", anchor: guidance, viewport: app.frame)
             unavailable.buttons[ui("閉じる", "Close")].tap()
             XCTAssertTrue(unavailable.waitForNonExistence(timeout: 10), app.debugDescription)
             back(to: files)
@@ -961,7 +1019,9 @@ extension ApplicationChecks {
         target.tap()
         let failure = app.alerts[ui("リンクを開けませんでした", "Unable to Open Link")]
         XCTAssertTrue(failure.waitForExistence(timeout: 10), app.debugDescription)
-        captureWarningEvidence("links-open-app-failed", anchor: failure, viewport: app.frame)
+        let guidance = failure.staticTexts[ui("対応するアプリが入っているか確認してください。", "Check that a compatible app is installed.")]
+        XCTAssertTrue(guidance.exists, app.debugDescription)
+        captureWarningEvidence("links-open-app-failed", anchor: guidance, viewport: app.frame)
         failure.buttons[ui("閉じる", "Close")].tap()
         XCTAssertTrue(failure.waitForNonExistence(timeout: 10), app.debugDescription)
         screen(ui("一覧", "Links"))
@@ -1041,7 +1101,9 @@ extension ApplicationChecks {
                 let confirmation = app.alerts[ui("\(title)の選択を解除しますか？", "Clear the selection for \(title)?")]
                 XCTAssertTrue(confirmation.waitForExistence(timeout: 10), app.debugDescription)
                 let id = title == exam ? "file-exam-confirm-removal" : "file-exam-return-confirm-removal"
-                captureWarningEvidence(id, anchor: confirmation, viewport: app.frame)
+                let impact = confirmation.staticTexts[ui("端末に保存したこの資料のPDF、解析結果、訂正内容、関連する通知が削除されます。復旧時の退避コピーも、この資料と特定して個別に削除できるものは削除します。OneDriveなどの元ファイルは残ります。", "This deletes the PDF, analysis results, corrections, and related notifications saved on this device. Recovery backups that can be identified and deleted individually for this document are also deleted. The original files in OneDrive or other providers are kept.")]
+                XCTAssertTrue(impact.exists && confirmation.buttons[ui("選択を解除", "Clear Selection")].exists, app.debugDescription)
+                captureWarningEvidence(id, anchor: impact, viewport: app.frame)
                 confirmation.buttons[ui("キャンセル", "Cancel")].tap()
                 XCTAssertTrue(confirmation.waitForNonExistence(timeout: 10), app.debugDescription)
             }
@@ -1174,9 +1236,11 @@ extension ApplicationChecks {
         }
 
         openFiles()
-        tap(ui("すべての更新を確認", "Check All Files for Updates"))
+        let refresh = ui("すべての更新を確認", "Check All Files for Updates")
+        tap(refresh)
         let cancel = visible(app.buttons[ui("処理を中止", "Stop Processing")], navigation: files)
         XCTAssertTrue(cancel.isEnabled && cancel.isHittable, app.debugDescription)
+        XCTAssertTrue(app.buttons[refresh].exists && !app.buttons[refresh].isEnabled, app.debugDescription)
         captureWarningEvidence("files-work-in-progress", anchor: cancel)
         cancel.tap()
         captureWarningEvidence("files-cancellation-awaiting-termination",

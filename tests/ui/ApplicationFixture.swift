@@ -322,6 +322,7 @@ struct SimulatorApplication: App {
                     }
                     if ProcessInfo.processInfo.arguments.contains("--theme-probe") {
                         Text(UserDefaults.standard.string(forKey: MainColor.storageKey) ?? "未設定")
+                            .foregroundStyle(.clear)
                             .id(storedMainColor)
                             .accessibilityIdentifier("fixture-stored-color")
                             .allowsHitTesting(false)

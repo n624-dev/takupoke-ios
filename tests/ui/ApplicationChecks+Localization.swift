@@ -33,6 +33,16 @@ extension ApplicationChecks {
         let changes = ui("時間割変更一覧", "Timetable Changes")
         let changesList = visible(app.staticTexts[changes], navigation: timetable)
         captureWarningEvidence("localized-timetable-changes", anchor: changesList)
+        let target = ui("対象クラス", "Target Classes")
+        let filter = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", target)).firstMatch,
+                             navigation: timetable)
+        XCTAssertTrue(filter.isEnabled && filter.isHittable, app.debugDescription)
+        filter.tap()
+        let classFilter = ui("変更一覧のクラス", "Timetable Changes Classes")
+        screen(classFilter)
+        let apply = app.navigationBars[classFilter].buttons[ui("適用", "Apply")]
+        XCTAssertTrue(apply.waitForExistence(timeout: 10) && apply.isEnabled, app.debugDescription)
+        captureWarningEvidence("localized-timetable-target-classes", anchor: apply, viewport: app.frame)
     }
 
     func testNativeLocalizedDataSettingsRoutes() {
@@ -56,7 +66,18 @@ extension ApplicationChecks {
             back(to: files)
         }
         back(to: settings)
-        enterLocalizedSettings(ui("学校行事", "School Events"), capture: "localized-school-events")
+        let events = ui("学校行事", "School Events")
+        enterLocalizedSettings(events, capture: "localized-school-events")
+        let detailLabel = ui("年度の学校行事の詳細を見る", "View School Events Details for ")
+        let detailFormat = ui("label ENDSWITH %@", "label BEGINSWITH %@")
+        let eventsDetail = visible(app.buttons.matching(NSPredicate(format: detailFormat, detailLabel)).firstMatch,
+                                   navigation: events)
+        XCTAssertTrue(eventsDetail.isEnabled && eventsDetail.isHittable, app.debugDescription)
+        eventsDetail.tap()
+        let savedEvent = visible(app.staticTexts["架空行事A"], navigation: events)
+        captureWarningEvidence("localized-school-events-detail", anchor: savedEvent)
+        back(to: events)
+        XCTAssertTrue(savedEvent.waitForNonExistence(timeout: 10), app.debugDescription)
         back(to: settings)
         let account = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
         enterLocalizedSettings(account, capture: "localized-account-data")
@@ -75,6 +96,32 @@ extension ApplicationChecks {
         let editor = ui("カウントダウンを設定", "Set Up Countdown")
         openCountdownAddOption(ui("自分で入力", "Enter Manually"), opens: editor)
         captureLocalizedScreen("localized-countdown-editor", title: editor)
+    }
+
+    func testNativeLocalizedClassAndDepartmentSettings() {
+        let settings = ui("設定", "Settings")
+        let classTitle = ui("クラス", "Class")
+        tab(settings)
+        let classRow = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", classTitle)).firstMatch,
+                               navigation: settings)
+        XCTAssertTrue(classRow.isEnabled && classRow.isHittable && classRow.label.contains("3-IT"), app.debugDescription)
+        classRow.tap()
+        screen(classTitle)
+        let international = visible(app.switches[ui("留学生向けの授業も表示", "Also Show Lessons for International Students")],
+                                    navigation: classTitle)
+        XCTAssertTrue(international.isEnabled)
+        captureWarningEvidence("localized-class-settings", anchor: international)
+        back(to: settings)
+
+        let department = ui("シラバスの学科", "Syllabus Department")
+        let syllabus = visible(app.buttons["syllabus-department"], navigation: settings)
+        XCTAssertTrue(syllabus.isEnabled && syllabus.isHittable, app.debugDescription)
+        syllabus.tap()
+        screen(department)
+        let noDepartment = ui("学科を選択しない", "No Department Selected")
+        let choice = visible(app.staticTexts[noDepartment].firstMatch, navigation: department)
+        XCTAssertTrue(app.staticTexts["通信ネットワーク工学科（2026年度以降入学者）"].firstMatch.exists, app.debugDescription)
+        captureWarningEvidence("localized-syllabus-department", anchor: choice)
     }
 
     func testNativeLocalizedSupportAndSetupRoutes() {
@@ -107,6 +154,17 @@ extension ApplicationChecks {
         for (key, title) in [("terms", ui("利用規約", "Terms of Use")), ("privacy", ui("プライバシーポリシー", "Privacy Policy")),
                              ("licenses", ui("オープンソースライセンス", "Open Source Licenses"))] {
             enterLocalizedSettings(title, capture: "localized-about-" + key)
+            if key == "licenses" {
+                for (licenseKey, name) in [("zipfoundation", "ZIPFoundation"), ("schedule-csv", "denpa-schedule-csv"),
+                                           ("grdb", "GRDB.swift")] {
+                    tap(name)
+                    screen(name)
+                    let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Copyright")).firstMatch
+                    XCTAssertTrue(text.waitForExistence(timeout: 10), app.debugDescription)
+                    captureLocalizedScreen("localized-license-" + licenseKey, title: name)
+                    back(to: title)
+                }
+            }
             back(to: about)
         }
     }

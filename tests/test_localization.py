@@ -131,6 +131,29 @@ class LocalizationChecks(unittest.TestCase):
         write_plist(self.root / "en.lproj/Localizable.strings", {"ホーム": "ホーム"})
         self.assertEqual(len(check.check_app(self.root, catalogs)), 3)
 
+    def test_empty_settings_and_live_loading_have_bilingual_release_checkpoints(self):
+        catalog = json.loads((Path(__file__).resolve().parent / "ui-warning-evidence.json").read_text())
+        scenes = {
+            "localized-class-settings", "localized-syllabus-department", "localized-timetable-target-classes",
+            "localized-main-color-menu", "localized-link-opening-menu", "localized-main-color-saved",
+            "localized-link-opening-saved", "localized-empty-home-class", "localized-empty-links",
+            "localized-empty-hidden-links", "localized-empty-timetable", "localized-empty-school-events",
+            "localized-empty-countdown", "localized-empty-countdown-school-events", "localized-empty-setup-data",
+            "localized-empty-setup-files", "localized-empty-setup-class", "localized-school-events-detail",
+            "localized-license-zipfoundation", "localized-license-schedule-csv", "localized-license-grdb",
+            "events-fetch-in-progress", "recovery-work-in-progress",
+        }
+        registered = checkpoints()
+        self.assertTrue(scenes <= set(catalog["requiredCheckpoints"]))
+        groups = probe_groups()
+        owners = {registered[scene][0] for scene in scenes if registered[scene][0].startswith("testNative")}
+        for lang in ("ja", "en"):
+            for ios in (26, 27):
+                jobs = [job for job in native_jobs.matrix() if job["language"] == lang and job["ios"] == ios
+                        and job["name"].startswith(f"localization-{ios}-screens-")]
+                self.assertEqual(len(jobs), 1)
+                self.assertTrue(owners <= set(groups[jobs[0]["probe"]]))
+
     def test_native_matrix_selects_each_registered_evidence_owner_in_english(self):
         matrix = native_jobs.matrix()
         groups = probe_groups()

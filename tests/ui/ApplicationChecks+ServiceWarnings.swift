@@ -57,7 +57,10 @@ extension ApplicationChecks {
         let update = app.buttons[ui("学校行事を更新", "Update School Events")]
         tapWarningControl(update, on: eventsPage)
         let loading = app.collectionViews.staticTexts[ui("学校行事を取得中⋯", "Downloading School Events…")]
-        _ = visible(loading, navigation: eventsPage)
+        XCTAssertTrue(loading.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(update.exists && !update.isEnabled, app.debugDescription)
+        let inProgress = visible(loading, navigation: eventsPage)
+        captureWarningEvidence("events-fetch-in-progress", anchor: inProgress)
         tapWarningControl(app.buttons[ui("中止", "Stop")], on: eventsPage)
         XCTAssertTrue(loading.waitForNonExistence(timeout: 10))
         let cancellation = showEventWarning(

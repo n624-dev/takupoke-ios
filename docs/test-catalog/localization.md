@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`2fcedbea140f07c0aaa9b65810ae6842a3da29beda5cd825cfc6c133706812ef`
+`8653e660755498182d596dbf56b8f2d26474d9de19ad0cc9591bf0c28ff840b9`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -29,6 +29,7 @@ bash tools/test-manual-ui.sh
 - `test_duplicate_json_keys_are_rejected`
 - `test_literal_audit_covers_localizable_verbatim_and_state_inputs`
 - `test_compiled_resources_require_native_fallback_identity_and_both_languages`
+- `test_empty_settings_and_live_loading_have_bilingual_release_checkpoints`
 - `test_native_matrix_selects_each_registered_evidence_owner_in_english`
 
 ## [tests/test_ui_warning_evidence.py](../../tests/test_ui_warning_evidence.py)
@@ -55,8 +56,79 @@ bash tools/test-manual-ui.sh
 
 - `testNativeLocalizedTabRoutesKeepSchoolData`
 - `testNativeLocalizedDataSettingsRoutes`
+- `testNativeLocalizedClassAndDepartmentSettings`
 - `testNativeLocalizedSupportAndSetupRoutes`
 - `testNativeUnsupportedLanguageFallsBackToJapanese`
 - `testNativePseudolanguageExpandsRealTabLabels`
 - `testNativeSettingsLanguageChangeKeepsSavedClass`
 - `testNativeIPadCompatibilityInBothOrientations`
+
+## [tests/ui/ApplicationChecks+Notifications.swift](../../tests/ui/ApplicationChecks+Notifications.swift)
+
+- `testCountdownDeleteWriteFailureKeepsDetailAndCanRetry`
+- `testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList`
+- `testSchoolCountdownReservesBothLaterPeriodsWhileCurrentPeriodIsDisplayed`
+- `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration`
+- `testNotificationControlsAndAppearance`
+- `testChangedDataProducesOneLocalNotification`
+- `testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors`
+- `testScheduledCountdownReservationsUseNativeCenterAndCancelOnlyTheirOwnAfterRelaunch`
+
+## [tests/ui/ApplicationChecks+Recovery.swift](../../tests/ui/ApplicationChecks+Recovery.swift)
+
+- `testRecoveryWarningsShowMissingSourceAndFailedOCR`
+- `testRecoveryWarningsShowCancellationAndRestart`
+- `testRecoveryModelAvailabilityAndReadFailureShowGuidance`
+- `testRecoveryModelRuntimeFailureCanRetry`
+- `testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry`
+- `testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption`
+- `testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption`
+- `testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis`
+- `testRecoveryClosingKeepsFormalAndModelManagementIsAccessible`
+- `testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster`
+
+## [tests/ui/ApplicationChecks+ServiceWarnings.swift](../../tests/ui/ApplicationChecks+ServiceWarnings.swift)
+
+- `testTimetableTimesRevisionFailureKeepsSavedTimes`
+- `testSchoolEventsFirstFetchFailureAndRecovery`
+- `testSchoolEventsCachedFetchFailurePreservesResult`
+- `testSchoolEventsCancellationKeepsRetryAvailable`
+- `testSchoolEventsSaveFailureAllowsRetry`
+- `testSchoolEventsSourceUnverifiedPreservesResult`
+- `testStatusShowsDeviceNetworkAndStorageFailures`
+- `testStatusShowsExpiredFunctionWithFreshSibling`
+- `testStatusShowsActiveAndResolvedIncidents`
+- `testStatusMonitoringFailureRetainsPreviousResult`
+- `testStatusShowsPublisherUpdateWaiting`
+
+## [tests/ui/ApplicationChecks+Settings.swift](../../tests/ui/ApplicationChecks+Settings.swift)
+
+- `testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals`
+- `testSettingsAccountDataAndFileDetails`
+- `testUsageHelpIsOrganizedByTask`
+- `testSettingsGroupsAndCompactDataOverviews`
+- `testStatusScreenUsesPublicResourcesAndDataRoutes`
+- `testEmptyDataCanBeConfigured`
+- `testChangedAccountDataNoticeOpensSharedAcquisition`
+- `testFileFailuresKeepResultsAndStayInTheirOwnDetails`
+- `testSettingsClassSelectionSharesTimetablePreference`
+- `testLinkPreferencesSurviveRelaunch`
+- `testLegalDocumentsAndIndividualLicenses`
+- `testSetupCanBeSkippedAndOffersAllFiles`
+- `testDistributedFailuresKeepSavedDataAndClearAfterRetry`
+- `testAuthenticationFailureIsVisibleInSettingsAndSetup`
+- `testUnopenableSavedPDFShowsRecoveryGuidance`
+- `testLinksCacheAndPreferencesWarningsRemainDistinct`
+- `testUnhandledLinkAndBundleErrorsShowTheirOwnMessages`
+- `testFileDetailWarningsDistinguishParseAndAcquisitionFailures`
+- `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
+- `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
+- `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`
+- `testFileOperationShowsCancellationAndSaveFailure`
+- `testSetupAndMaterialsCancelTheNativeFilePicker`
+- `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`
+- `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable`
+- `testFirstTimetableAcquisitionFailureExplainsReselection`
+- `testIPadRunsTheProductWarningInPhoneCompatibilityMode`
+- `testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument`
+- `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails`

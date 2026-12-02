@@ -83,6 +83,9 @@ extension ApplicationChecks {
         openRecoveryWarningSheet()
         let cancel = recoveryList.buttons[ui("中止", "Stop")]
         XCTAssertTrue(cancel.waitForExistence(timeout: 10) && cancel.isHittable && cancel.isEnabled, app.debugDescription)
+        let checking = recoveryList.staticTexts[ui("保存済みのPDFを確認しています⋯", "Checking the saved PDF…")]
+        XCTAssertTrue(checking.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("recovery-work-in-progress", anchor: checking)
         cancel.tap()
         let start = recoveryList.buttons[ui("端末内で復旧を開始", "Start On-Device Recovery")]
         XCTAssertTrue(start.waitForExistence(timeout: 15) && start.isHittable && start.isEnabled, app.debugDescription)
