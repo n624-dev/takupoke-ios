@@ -166,10 +166,17 @@ struct SchoolEventsWarnings: View {
             if let warning = model.cacheWarning {
                 InlineWarning(warning)
             }
-            let warnings = model.saved.keys.sorted().compactMap { year in
-                services.eventsPresentation(model, year: year)?.warningMessage.map { "\(year)年度：\($0)" }
-            }
+            let warnings = services.eventSourceWarnings(for: model).map { "\($0.year)年度：\($0.message)" }
             if !warnings.isEmpty { InlineWarning(warnings.joined(separator: "\n")) }
+        }
+    }
+}
+
+extension ServiceStatusModel {
+    func eventSourceWarnings(for model: SchoolEventsModel) -> [(year: Int, message: String, updateWaiting: Bool)] {
+        model.saved.keys.sorted().compactMap { year in
+            guard let status = eventsPresentation(model, year: year), let message = status.warningMessage else { return nil }
+            return (year, message, status.updateWaiting)
         }
     }
 }

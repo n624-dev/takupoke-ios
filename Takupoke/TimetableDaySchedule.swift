@@ -451,6 +451,21 @@ extension TimetableDaySchedule {
             return message + "正常な解析結果がありません。"
         }
 
+        func weekSummary(for title: String, busy: Bool, hasUncoveredScope: Bool = false) -> String? {
+            switch cause {
+            case .cancelled: return nil
+            case .unselected: return "\(title)の資料は未選択"
+            case .pending: return busy ? nil : "\(title)は未反映"
+            case .acquisitionFailure, .analysisFailure, .previous:
+                if hasUncoveredScope { return "\(title)の一部は未反映" }
+                if hasPrevious { return "\(title)は前回の結果を保持" }
+                if previousTargetsUnknown { return "\(title)の対象は確認待ち" }
+                if cause == .acquisitionFailure { return "\(title)を取得できません" }
+                if cause == .analysisFailure { return "\(title)を解析できません" }
+                return "\(title)は未反映"
+            }
+        }
+
         static func material(_ state: MaterialLibraryState, kind: MaterialKind, changeSchoolYear: Int?) -> Self? {
             let source = state.record(for: kind)
             let attempt = state.attempts[kind.rawValue]

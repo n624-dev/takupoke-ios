@@ -24,6 +24,9 @@ final class SpecialAvailabilityTests: XCTestCase {
                 storedName: kind.rawValue, byteCount: 1, digest: "current", acquiredAt: Date()))
             XCTAssertEqual(state.scheduleWarning(for: kind, changeSchoolYear: 2032),
                 "\(kind.title)の選択した資料はまだ反映されていません。正常な解析結果がありません。")
+            let pending = TimetableDaySchedule.DocumentNotice.material(state, kind: kind, changeSchoolYear: 2032)
+            XCTAssertNil(pending?.weekSummary(for: kind.title, busy: true))
+            XCTAssertEqual(pending?.weekSummary(for: kind.title, busy: false), "\(kind.title)は未反映")
         }
         state.changeAnalysis = ChangeAnalysis(sourceDigest: "current", sourceName: "fixture", defaultYear: 2032,
             parsedAt: Date(), records: [])
@@ -53,6 +56,8 @@ final class SpecialAvailabilityTests: XCTestCase {
             state.attempts[kind.rawValue] = AcquisitionAttempt(date: Date(), failure: MaterialError.cancelled.localizedDescription)
             XCTAssertEqual(state.scheduleWarning(for: kind, changeSchoolYear: 2032),
                            "\(kind.title)の資料の処理を中止しました。正常な解析結果がありません。")
+            let cancellation = TimetableDaySchedule.DocumentNotice.material(state, kind: kind, changeSchoolYear: 2032)
+            XCTAssertNil(cancellation?.weekSummary(for: kind.title, busy: false))
         }
     }
 
@@ -87,6 +92,12 @@ final class SpecialAvailabilityTests: XCTestCase {
             XCTAssertEqual(state(current, sourceOverride: failedSource).state(for: kind), .current)
             XCTAssertEqual(state(current, sourceOverride: failedSource).message(for: kind),
                 "\(kind.title)の資料を解析できませんでした。適用できる範囲には保存済みの正常な解析結果を表示しています。")
+            let failed = TimetableDaySchedule.DocumentNotice.special(state(nil, sourceOverride: failedSource), kind: kind)
+            XCTAssertEqual(failed?.weekSummary(for: kind.title, busy: false), "\(kind.title)を解析できません")
+            let retained = TimetableDaySchedule.DocumentNotice.special(state(current, sourceOverride: failedSource), kind: kind)
+            XCTAssertEqual(retained?.weekSummary(for: kind.title, busy: false), "\(kind.title)は前回の結果を保持")
+            XCTAssertEqual(retained?.weekSummary(for: kind.title, busy: false, hasUncoveredScope: true),
+                           "\(kind.title)の一部は未反映")
             var obsolete = analysis; obsolete.version -= 1
             let previous = SpecialScheduleRecord(kind: kind, originalName: "fictional.pdf", storedName: "fictional.pdf", byteCount: 1, digest: "old", acquiredAt: Date(), analysis: obsolete)
             XCTAssertEqual(state(previous).state(for: kind), .previous)

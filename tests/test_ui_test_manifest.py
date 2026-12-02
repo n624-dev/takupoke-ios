@@ -317,7 +317,8 @@ OBSERVE
         recovery = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
         anchors = recovery.split("let scrollAnchors =", 1)[1].split("let largeHeader =", 1)[0]
         self.assertIn('app.collectionViews.descendants(matching: .any)', anchors)
-        self.assertIn('["週の時間割", examScopeText] + warningRows.map(\\.0)', anchors)
+        self.assertIn('["週の時間割", examScopeText, returnScopeText, overrideScopeText]', anchors)
+        self.assertIn('+ warningRows.map(\\.0)', anchors)
         self.assertIn('NSPredicate(format: "identifier == %@", dayHeaderID)', anchors)
         self.assertIn('scrollLabels: scrollAnchors,', recovery)
         self.assertIn('allowPartiallyVisibleScrollLabels: true', recovery)

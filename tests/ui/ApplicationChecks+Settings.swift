@@ -1337,6 +1337,7 @@ extension ApplicationChecks {
         XCTAssertGreaterThan(headerWidth, 0)
         XCTAssertGreaterThan(headerHeight, 0)
         XCTAssertLessThan(headerHeight, 160)
+        setWeekNoticeExpanded(true)
         let weekWarning = requireWarning("試験時間割の資料を解析できませんでした。正常な解析結果がありません。",
                                          screen: week, earlier: true)
         XCTAssertGreaterThan(weekWarning.frame.width, headerWidth * 2)

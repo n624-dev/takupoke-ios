@@ -1242,6 +1242,78 @@
         "screen": "Timetable week",
         "state": "aggregated-weekday-conflict",
         "position": "current"
+      },
+      {
+        "id": "week-warning-collapsed",
+        "screen": "Timetable week",
+        "state": "warning-collapsed",
+        "position": "initial-viewport"
+      },
+      {
+        "id": "week-warning-collapsed-crop",
+        "screen": "Timetable week",
+        "state": "warning-collapsed-crop",
+        "position": "disclosure-row"
+      },
+      {
+        "id": "week-warning-expanded",
+        "screen": "Timetable week",
+        "state": "warning-expanded",
+        "position": "initial-viewport"
+      },
+      {
+        "id": "week-warning-expanded-crop",
+        "screen": "Timetable week",
+        "state": "warning-expanded-crop",
+        "position": "weekday-conflict-detail"
+      },
+      {
+        "id": "week-warning-collapsed-accessibility",
+        "screen": "Timetable week",
+        "state": "warning-collapsed-accessibility",
+        "position": "notice-viewport"
+      },
+      {
+        "id": "week-warning-collapsed-accessibility-crop",
+        "screen": "Timetable week",
+        "state": "warning-collapsed-accessibility-crop",
+        "position": "disclosure-row"
+      },
+      {
+        "id": "week-warning-expanded-accessibility",
+        "screen": "Timetable week",
+        "state": "warning-expanded-accessibility",
+        "position": "notice-viewport"
+      },
+      {
+        "id": "week-warning-expanded-accessibility-crop",
+        "screen": "Timetable week",
+        "state": "warning-expanded-accessibility-crop",
+        "position": "weekday-conflict-detail"
+      },
+      {
+        "id": "week-warning-material-recovery",
+        "screen": "Exam timetable material",
+        "state": "warning-recovery-route",
+        "position": "error-code"
+      },
+      {
+        "id": "week-warning-recovered-single",
+        "screen": "Timetable week",
+        "state": "recovered-single-weekday-warning",
+        "position": "disclosure-row-in-context"
+      },
+      {
+        "id": "week-warning-recovered-single-crop",
+        "screen": "Timetable week",
+        "state": "recovered-single-weekday-warning-crop",
+        "position": "disclosure-row"
+      },
+      {
+        "id": "week-warning-free",
+        "screen": "Timetable week",
+        "state": "no-actionable-warning",
+        "position": "following-week-first-day"
       }
     ],
     "testChangedOriginalCannotSubmitOrReplaceLastGood": [
@@ -1636,6 +1708,18 @@
     "week-rectangles-overlap",
     "week-selected-class-unavailable",
     "week-shared-change-detail",
+    "week-warning-collapsed",
+    "week-warning-collapsed-accessibility",
+    "week-warning-collapsed-accessibility-crop",
+    "week-warning-collapsed-crop",
+    "week-warning-expanded",
+    "week-warning-expanded-accessibility",
+    "week-warning-expanded-accessibility-crop",
+    "week-warning-expanded-crop",
+    "week-warning-free",
+    "week-warning-material-recovery",
+    "week-warning-recovered-single",
+    "week-warning-recovered-single-crop",
     "week-weekend-makeup-and-event"
   ]
 }

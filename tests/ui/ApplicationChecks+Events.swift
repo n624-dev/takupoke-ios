@@ -44,6 +44,7 @@ extension ApplicationChecks {
         XCTAssertTrue(app.navigationBars["授業詳細"].waitForNonExistence(timeout: 10), app.debugDescription)
         screen("たくポケ")
         tab("時間割")
+        setWeekNoticeExpanded(true)
         checkFailureWarnings()
         captureWarningEvidence("week-auxiliary-special-load-failed", anchor: visible(app.staticTexts[warnings[0]], searchEarlierRows: true))
         captureWarningEvidence("week-auxiliary-events-load-failed", anchor: visible(app.staticTexts[warnings[1]]))
@@ -63,6 +64,9 @@ extension ApplicationChecks {
         XCTAssertTrue(recoveredLesson.exists, app.debugDescription)
         captureWarningEvidence("home-auxiliary-load-recovered", anchor: recoveredLesson)
         tab("時間割")
+        if app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count != 0 {
+            setWeekNoticeExpanded(true)
+        }
         for warning in warnings { XCTAssertFalse(app.staticTexts[warning].exists, app.debugDescription) }
         XCTAssertTrue(lesson().exists, app.debugDescription)
     }
@@ -202,6 +206,9 @@ extension ApplicationChecks {
         func boundaryWeek(hasNotice: Bool) {
             tab("時間割")
             XCTAssertTrue(app.buttons["3月28日から4月3日"].waitForExistence(timeout: 10), app.debugDescription)
+            if hasNotice || app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count != 0 {
+                setWeekNoticeExpanded(true)
+            }
             assertPresence(notice, expected: hasNotice)
         }
         func assertPresence(_ label: String, expected: Bool) {
@@ -394,6 +401,7 @@ extension ApplicationChecks {
         XCTAssertTrue(homeWarning.exists, app.debugDescription)
         captureWarningEvidence("home-events-source-publication-waiting", anchor: homeWarning)
         tab("時間割")
+        setWeekNoticeExpanded(true)
         let weekWarning = visible(matchingWarning())
         XCTAssertTrue(weekWarning.exists, app.debugDescription)
         captureWarningEvidence("week-events-source-publication-waiting", anchor: weekWarning)

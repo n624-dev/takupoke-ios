@@ -29,6 +29,10 @@ TEXT_SIZE_OVERRIDES = {
     "home-file-exam-previous-enlarged": "accessibility-large",
     "week-multi-source-enlarged": "extra-extra-extra-large",
     "week-narrow-header-accessibility": "accessibility-extra-extra-extra-large",
+    "week-warning-collapsed-accessibility": "accessibility-extra-extra-extra-large",
+    "week-warning-collapsed-accessibility-crop": "accessibility-extra-extra-extra-large",
+    "week-warning-expanded-accessibility": "accessibility-extra-extra-extra-large",
+    "week-warning-expanded-accessibility-crop": "accessibility-extra-extra-extra-large",
 }
 MAX_BYTES = 8 * 1024 * 1024
 

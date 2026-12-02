@@ -24,6 +24,7 @@ extension ApplicationChecks {
         dismissLesson(title: "時間割変更")
 
         tab("時間割")
+        setWeekNoticeExpanded(true)
         let grid = app.scrollViews["timetable-week-grid"]
         let weekWarning = pendingTargetWarning("week-change-pending-targets")
         XCTAssertTrue(visible(weekWarning).exists)
@@ -73,6 +74,9 @@ extension ApplicationChecks {
         XCTAssertFalse(homeWarning.exists)
         captureWarningEvidence("change-targets-home-unaffected", anchor: unaffectedHomeChange)
         tab("時間割")
+        if app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count != 0 {
+            setWeekNoticeExpanded(true)
+        }
         XCTAssertTrue(visible(grid.buttons.matching(unaffected).element).exists)
         XCTAssertFalse(weekWarning.exists)
         XCTAssertFalse(listWarning.exists)

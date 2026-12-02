@@ -149,6 +149,12 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             ("week-multi-source-enlarged", merged, "extra-extra-extra-large", "leading-three-days-first-periods"),
             ("week-weekend-makeup-and-event", merged, "large", "far-right-weekend-columns"),
             ("week-overlapping-exam-and-return", recovery, "large", "wednesday-first-period"),
+            ("week-warning-collapsed", recovery, "large", "initial-viewport"),
+            ("week-warning-expanded-crop", recovery, "large", "weekday-conflict-detail"),
+            ("week-warning-collapsed-accessibility-crop", recovery, "accessibility-extra-extra-extra-large", "disclosure-row"),
+            ("week-warning-expanded-accessibility", recovery, "accessibility-extra-extra-extra-large", "notice-viewport"),
+            ("week-warning-material-recovery", recovery, "large", "error-code"),
+            ("week-warning-free", recovery, "large", "following-week-first-day"),
             ("week-rectangles-overlap", overlap, "large", "monday-periods-three-and-four"),
         ]
         for checkpoint, test, size, position in variants:

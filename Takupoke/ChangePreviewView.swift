@@ -6,10 +6,14 @@ struct ChangePendingWarning: View {
 
     var body: some View {
         if !targets.isEmpty {
-            let scopes = Set(targets.map(\.scope.label)).sorted()
-            InlineWarning("時間割変更の対象を確認中です。\(scopes.joined(separator: "、"))。")
+            InlineWarning(Self.message(for: targets))
                 .accessibilityIdentifier(accessibilityID)
         }
+    }
+
+    static func message(for targets: [ChangeUnresolvedTargets]) -> String {
+        let scopes = Set(targets.map(\.scope.label)).sorted()
+        return "時間割変更の対象を確認中です。\(scopes.joined(separator: "、"))。"
     }
 }
 
