@@ -413,6 +413,51 @@ extension ParsingTests {
         }
     }
 
+    func testInvalidWeekdayRescueDoesNotWithdrawThePreviousPersonalSubject() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "曜日", "時限", "変更後"]
+            let date = "2032-06-04"
+            let weekday = try XCTUnwrap(ChangeNormalizer.weekday(date))
+            let wrong = weekday == "月" ? "火" : "月"
+            func stage(_ rows: [[String]], digest: String) throws -> String {
+                let file = library.newStagingURL()
+                try write(workbook([headers] + rows), to: file)
+                try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                    byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                return try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            }
+            func compare(_ baseline: Snapshot, with analysis: ChangeAnalysis) throws -> Snapshot {
+                let rows = Dictionary(uniqueKeysWithValues: analysis.records.map { (Snapshot.Change.from($0), $0) })
+                return try baseline.reconciling(changes: Set(rows.keys), specials: [:],
+                    availability: .init(changes: .available, specials: [:]), today: try XCTUnwrap(SchoolDate(iso8601: date)),
+                    classes: ["3_IT"], changesEnabled: true, specialsEnabled: false, changeDocument: analysis.sourceDigest,
+                    personalEdit: true, scope: .init(visibility: .init(rows: rows, mapping: nil), international: false,
+                        manualEvidence: analysis.manualNoticeEvidence))
+            }
+            let previous = "fictional-before", current = "fictional-after"
+            let oldSource = try stage([["3", "IT", date, weekday, "1", "架空科目A"],
+                ["3", "IT", date, weekday, "2", "架空科目C"]], digest: previous)
+            try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: oldSource,
+                expectedDigest: previous, edits: [2: .init(values: [5: "架空科目B"])], manual: true, check: {})
+            let old = try XCTUnwrap(library.state.changeAnalysis)
+            XCTAssertEqual(old.records.map(\.after_subject), ["架空科目B", "架空科目C"])
+            let baseline = try compare(Snapshot(), with: old)
+
+            let currentSource = try stage([["3", "IT", date, wrong, "1", "架空科目A"],
+                ["3", "IT", date, weekday, "2", "架空科目D"]], digest: current)
+            assertCode(.weekdayMismatch) { try library.reanalyzeChanges(defaultYear: 2032) }
+            try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: currentSource,
+                expectedDigest: current, edits: [2: .init(deriveWeekday: true)], manual: true, check: {})
+            let adopted = try XCTUnwrap(library.state.changeAnalysis)
+            XCTAssertEqual(adopted.records.map(\.after_subject), ["架空科目A", "架空科目D"])
+            let next = try compare(baseline, with: adopted)
+            XCTAssertEqual(next.pending["changes"]?.changeTargets?.map(\.period), ["2"])
+            XCTAssertEqual(next.changes, Set(adopted.records.map(Snapshot.Change.from)))
+        }
+    }
+
     func testFirstPendingOnlyImportExposesOnlyExistingSelectableClasses() throws {
         let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
         let rows = [header, ["3〜6", "全", "2032/6/4", "1", "架空科目A"]]

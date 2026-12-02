@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名
 
 対応関係・宣言名・実行方法のSHA-256：
-`ea1b2d8e35306ad3a2b2f8257fee7cf837f88550be676d0558fea0ea5a66f96f`
+`8b17e3dee43e21b44c7265521fa8fe5f73f24d360f79bc6291ae74e94e3a427c`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -59,6 +59,7 @@ python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
 - `testSharedXLSXRowIsAppliedOnceToTheSameLogicalLessonPerPeriod`
 - `testDifferentLessonsAndDifferentOriginalRowsRetainSeparateApplications`
 - `testSharedLessonInParallelSlotsStillLeavesEachDistinctEffect`
+- `testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson`
 - `testMatchingAdjacentNormalAndExamLessonsBecomeSpanningCards`
 - `testSpecialDocumentsMergeBySlotAndChangesRetainBothOriginals`
 

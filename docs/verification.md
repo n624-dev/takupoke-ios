@@ -9702,3 +9702,7 @@ Pythonの全体382件では、通知状態のテストダブル不足2件、iOS 
 Linux Swift 6.1.2で、修正コミット `4a1fd32d` と一致する製品ソース・テストの全824件が成功した。テスト用の日時固定スタブを追加した後、UIマニフェスト52件も成功した。Runtime準備の先行タイムアウトを個別条件で再検証し、検査の完了を確認した。これらにApple環境での画面検証と実機アップデートは含めない。
 
 追加レビュー後は、Linux Swift 6.1.2で全826件が成功した。同じ時限で未送信の2通知が重なり、一方のOS受付を確認済みの場合も残る通知を再開する。通知の実メソッドを抽出したLinuxテストも成功した。今回のSwiftUIは構文を確認した。
+
+新版の個人修正を含む最終コードは Linux Swift 6.1.2・SQLite 3.53.4 で全827件、対象205件ともに成功した。通知ライフサイクル、変更プレビュー操作、UIマニフェストのPython検査77件も成功した。Swiftの構文、テストカタログ497ファイル、差分の空白を照合した。基点 `f96d67e2` に対する `Takupoke` と `tests` のバイナリ差分SHA-256は `a2c66460c43b1d86de5794ff981c481cdfae06420d3976b8cf0896c0b4c2add8`。
+
+基点 `fe27129e` で2件の追加回帰を再現した。`testInvalidWeekdayRescueDoesNotWithdrawThePreviousPersonalSubject` は原本の科目が変わらない行を曜日訂正して採用し、個人訂正後の以前の科目を撤回通知せず、同時に届いた別の確定変更だけを通知することを検査する。`testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson` は両所属にある同一授業について確定変更を一度適用し、別の並行授業への前回結果と、新しい変更の詳細に載る旧原本の参照を検査する。Linux Swift 6.1.2の対象222件、名称のPython検査2件、Swift構文、テストカタログ497ファイルと空白検査が成功した。`fe27129e` に対する `Takupoke` と `tests` の差分SHA-256は `39c0cd0dd77eca7cad7aee2b0cdb7ac8b8fda30be4d512ca0bd55bb8179dbe3c`。

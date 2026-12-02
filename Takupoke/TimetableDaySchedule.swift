@@ -262,6 +262,30 @@ extension TimetableDaySchedule {
             isInternationalStudent: international, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
     }
 
+    func relatedChanges(for change: ScheduleChange, on day: SchoolDate) -> [ScheduleChange] {
+        let className = change.displayClassName
+        let periods = change.detailPeriods ?? []
+        var related = TimetableSchedule.changes(on: day, className: className, analysis: changes)
+            .filter { $0 != change && !Set($0.detailPeriods ?? []).isDisjoint(with: periods) }
+        guard change.retainedFrom == nil, changes?.isPartial == true else { return related }
+        let counterpartClasses = TimetableSchedule.selectableClasses.filter {
+            TimetableSchedule.compatibleAdditionalClass($0, with: className)
+        }
+        for period in periods {
+            let slot = sourceIndex.slot(on: day, period: period, className: className, includesChanges: true)
+            let lessons = Set(slot.applicationLessons.filter { $0 != .unoccupied })
+            guard !lessons.isEmpty else { continue }
+            for counterpart in counterpartClasses {
+                let other = sourceIndex.slot(on: day, period: period, className: counterpart, includesChanges: true)
+                guard !lessons.isDisjoint(with: other.applicationLessons) else { continue }
+                for retained in other.changes where retained.retainedFrom != nil && !related.contains(retained) {
+                    related.append(retained)
+                }
+            }
+        }
+        return related
+    }
+
     /// Use the same slots, visible changes and special lessons as the timetable.
     func examSubjects(on day: SchoolDate, classes: [String], international: Bool,
                       matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [String] {

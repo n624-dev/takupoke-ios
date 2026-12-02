@@ -3,6 +3,11 @@
 - `f96d67e2` からの作業差分、Linux Swift 6.1.2・SQLite 3.53.4。08:08 UTCに `testChangedWorkbookManualRescueNotifiesOnlyVerifiedSchoolUpdates` が `invalidState` で停止し、再起動後の通知比較に到達しなかった。
 - `invalidState|LibraryLock|testSQLiteAdoptsPartialWorkbookAndKeepsOnlyAffectedPreviousResults` で先行のSQLite検査と比較した。追加ケースは最初の `MaterialLibrary` が排他リースを保持している間に同じライブラリを開いていた。先行ケースと同様に最初の所有者をスコープ内で破棄してから再読込し、実DBの読取と通知の元の検査条件を維持する。
 
+## 部分採用で以前の個人訂正を撤回通知し、同じ授業の前回変更を二重に適用した（2026-12-02）
+
+- 基点 `fe27129e`、Linux Swift 6.1.2・SQLite 3.53.4。08:24 UTC、`testInvalidWeekdayRescueDoesNotWithdrawThePreviousPersonalSubject` は新版の不一致曜日の訂正後に1限と2限を通知対象にした。1限の資料上の科目は前回と同じで、2限だけが学校の変更だった。`testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson` は所属をまたいで一致する授業に前回の休講をなお適用した。
+- `前回結果|通知比較|N183-CI10` と既存のSQLite・並行授業のケースを照合。通知は以前の個人訂正後の科目を新版の原記載と比較していた。前回の検証済み原本の科目を照合に使用する。授業適用はクラス単位で前回変更を先に確定していた。同じ日・時限・科目・教員・教室の授業について、対になる所属で今回確定した変更を優先する。別授業に適用された前回結果と、旧原本の参照を維持する。
+
 ## iOS 26の試験カウントダウンで削除と挿入の直後に入力欄が空と記録された（2026-11-28）
 
 - `d0ab384`、[全体46099518301試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585)、iOS 26.5／SDK 27.2。`testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` は発表前の非表示と自動起点を確認し、ラベル欄の実タップ、キーボード表示、削除と入力のコマンドに到達した。03:42:39 UTC、`ApplicationChecks+Events.swift:239` の直後の `field.value` が空文字と記録され、ケース46.668秒で失敗。編集値の保存・再起動は未実行。失敗PNG1枚（127885バイト）。同じ[iOS 27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794667)のケースは成功した。失敗直後の画面と編集イベントを照合し、入力の実体とAXへの反映を区別する。

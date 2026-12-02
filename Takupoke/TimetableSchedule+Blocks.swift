@@ -40,6 +40,15 @@ extension TimetableSchedule {
             case normal(subject: String, teacher: String, room: String)
             case special(SpecialScheduleKind, subject: String, teacher: String, room: String)
             case unoccupied
+
+            init(_ lesson: PDFLesson) {
+                self = .normal(subject: lesson.names.subject, teacher: lesson.names.teacher, room: lesson.names.room)
+            }
+
+            init(_ item: SpecialItem) {
+                let lesson = item.lesson
+                self = .special(item.kind, subject: lesson.subject, teacher: lesson.teacher, room: lesson.room)
+            }
         }
 
         struct Application {
@@ -54,10 +63,9 @@ extension TimetableSchedule {
 
         func blocks(for className: String, isInternationalStudent: Bool,
                     matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [GridBlock] {
-            TimetableSchedule.blocks(slots: slotsByClass[className] ?? [], isInternationalStudent: isInternationalStudent,
+            TimetableSchedule.blocks(slots: slotsByClass[className] ?? [], className: className, isInternationalStudent: isInternationalStudent,
                 matchedByRule: matchedByRule) { period in
-                    guard let index = applicationIndicesByClass[className]?[period]?.first else { return nil }
-                    return applications[index].memberships[className]
+                    applicationIndicesByClass[className]?[period, default: []].map { applications[$0] } ?? []
                 }
         }
     }
@@ -73,11 +81,14 @@ extension TimetableSchedule {
             let period: Int
             let lesson: DayChangePlan.Lesson
         }
+        struct LessonSlot: Hashable {
+            let period: Int
+            let lesson: DayChangePlan.Lesson
+        }
 
-        var applications: [DayChangePlan.Application] = []
-        var shared = [SharedEffect: Int]()
         var slotsByClass = [String: [Slot]]()
-        var indices = [String: [Int: [Int]]]()
+        var candidates = [(className: String, slot: LessonSlot, change: ScheduleChange)]()
+        var confirmed = [LessonSlot: Set<String>]()
         for className in classes where slotsByClass[className] == nil {
             let slots = (1...8).map { period in
                 slot(on: day, period: period, className: className, timetable: timetable, changes: changes,
@@ -87,23 +98,33 @@ extension TimetableSchedule {
             slotsByClass[className] = slots
             for (offset, slot) in slots.enumerated() {
                 guard let change = effectiveChange(slot.changes) else { continue }
-                let period = offset + 1
                 for lesson in slot.applicationLessons {
-                    let key = change.hasMultipleTargets ? change.sourceRow.map { row in
-                        SharedEffect(row: row, previous: change.retainedFrom, period: period, lesson: lesson)
-                    } : nil
-                    let index: Int
-                    if let key, let previous = shared[key] {
-                        index = previous
-                        applications[index].memberships[className] = change
-                    } else {
-                        index = applications.count
-                        if let key { shared[key] = index }
-                        applications.append(.init(period: period, affectedLesson: lesson, memberships: [className: change]))
-                    }
-                    indices[className, default: [:]][period, default: []].append(index)
+                    let key = LessonSlot(period: offset + 1, lesson: lesson)
+                    candidates.append((className, key, change))
+                    if change.retainedFrom == nil, lesson != .unoccupied { confirmed[key, default: []].insert(className) }
                 }
             }
+        }
+        var applications: [DayChangePlan.Application] = []
+        var shared = [SharedEffect: Int]()
+        var indices = [String: [Int: [Int]]]()
+        for (className, slot, change) in candidates {
+            if change.retainedFrom != nil, confirmed[slot, default: []].contains(where: {
+                compatibleAdditionalClass($0, with: className)
+            }) { continue }
+            let key = change.hasMultipleTargets ? change.sourceRow.map { row in
+                SharedEffect(row: row, previous: change.retainedFrom, period: slot.period, lesson: slot.lesson)
+            } : nil
+            let index: Int
+            if let key, let previous = shared[key] {
+                index = previous
+                applications[index].memberships[className] = change
+            } else {
+                index = applications.count
+                if let key { shared[key] = index }
+                applications.append(.init(period: slot.period, affectedLesson: slot.lesson, memberships: [className: change]))
+            }
+            indices[className, default: [:]][slot.period, default: []].append(index)
         }
         return DayChangePlan(applications: applications, slotsByClass: slotsByClass, applicationIndicesByClass: indices)
     }
@@ -119,13 +140,16 @@ extension TimetableSchedule {
             .blocks(for: className, isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule)
     }
 
-    private static func blocks(slots: [Slot], isInternationalStudent: Bool, matchedByRule: ((String, String, Int?) -> Bool)?,
-                               appliedChange: (Int) -> ScheduleChange?) -> [GridBlock] {
+    private static func blocks(slots: [Slot], className: String, isInternationalStudent: Bool, matchedByRule: ((String, String, Int?) -> Bool)?,
+                               applications: (Int) -> [DayChangePlan.Application]) -> [GridBlock] {
         var result = [GridBlock]()
         for (offset, item) in slots.enumerated() {
             let period = offset + 1
-            let change = appliedChange(period)
-            let displayedLessons = change == nil ? item.baseLessons : []
+            let applied = applications(period)
+            let change = applied.first?.memberships[className]
+            typealias Lesson = DayChangePlan.Lesson
+            let affected = Set(applied.map(\.affectedLesson))
+            let displayedLessons = item.baseLessons.filter { !affected.contains(Lesson($0)) }
             for lesson in displayedLessons where shouldDisplay(lesson, isInternationalStudent: isInternationalStudent,
                                                                     matchedByRule: matchedByRule) {
                 if let previous = result.indices.last(where: { index in
@@ -139,7 +163,7 @@ extension TimetableSchedule {
                     result.append(GridBlock(startPeriod: period, endPeriod: period, content: .normal(lesson)))
                 }
             }
-            let displayedSpecials = change == nil ? item.specialLessons : []
+            let displayedSpecials = item.specialLessons.filter { !affected.contains(Lesson($0)) }
             for special in displayedSpecials where shouldDisplay(special, isInternationalStudent: isInternationalStudent,
                                                                             matchedByRule: matchedByRule) {
                 if let previous = result.indices.last(where: { index in
@@ -182,18 +206,11 @@ extension TimetableSchedule {
     }
 }
 
-private extension TimetableSchedule.Slot {
+extension TimetableSchedule.Slot {
     var applicationLessons: [TimetableSchedule.DayChangePlan.Lesson] {
         typealias Lesson = TimetableSchedule.DayChangePlan.Lesson
-        let normal = baseLessons.map { lesson in
-            Lesson.normal(subject: lesson.names.subject, teacher: lesson.names.teacher, room: lesson.names.room)
-        }
-        let specials = specialLessons.map { special in
-            let lesson = special.lesson
-            return Lesson.special(special.kind, subject: lesson.subject, teacher: lesson.teacher, room: lesson.room)
-        }
         var seen = Set<Lesson>()
-        let lessons = (normal + specials).filter { seen.insert($0).inserted }
+        let lessons = (baseLessons.map(Lesson.init) + specialLessons.map(Lesson.init)).filter { seen.insert($0).inserted }
         return lessons.isEmpty ? [.unoccupied] : lessons
     }
 }

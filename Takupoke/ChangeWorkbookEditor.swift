@@ -251,8 +251,10 @@ private extension ChangeEditTable {
                          protectedPreviousResults: previousRecords.map { NoticeChange.from($0).fingerprint }.sorted(),
                          verifiedOriginals: [:], verifiedExclusions: [])
         }
-        let rawByRow = Dictionary(grouping: originals, by: \.sourceRow).mapValues { $0.map(NoticeChange.from) }
-        let currentSchool = Set(rawByRow.values.flatMap { $0.map(\.fingerprint) })
+        let rawByRow = Dictionary(grouping: originals, by: \.sourceRow).mapValues { records in
+            records.map { (record: $0, identity: NoticeChange.from($0)) }
+        }
+        let currentSchool = Set(rawByRow.values.flatMap { $0.map(\.identity.fingerprint) })
         let priorEvidence = previous?.manualNoticeEvidence
         var priorSchool = Set(priorEvidence?.verifiedExclusions ?? [])
         let unverifiedPrior = Set(priorEvidence?.personalResults ?? [])
@@ -270,18 +272,21 @@ private extension ChangeEditTable {
 
         var personal = Set<String>()
         var verified = [String: String]()
+        var verifiedSubjects = [String: ChangeManualNoticeEvidence.Subjects]()
         var currentApplied = Set<NoticeChange>()
         for record in accepted {
             try check()
             let actual = NoticeChange.from(record)
             currentApplied.insert(actual)
-            let original = rawByRow[record.sourceRow, default: []].first {
-                $0.date == actual.date && $0.className == actual.className && $0.period == actual.period
+            let source = rawByRow[record.sourceRow, default: []].first { row in
+                row.identity.date == actual.date && row.identity.className == actual.className && row.identity.period == actual.period
             }
-            if let original {
+            if let source {
+                let original = source.identity
                 let local = priorSchool.contains(original.fingerprint) && !priorApplied.contains(actual)
                 if original != actual || record.personallyEdited == true || local {
                     verified[actual.fingerprint] = original.fingerprint
+                    verifiedSubjects[actual.fingerprint] = .init(source.record)
                 }
                 if local { personal.insert(actual.fingerprint) }
             } else {
@@ -302,13 +307,17 @@ private extension ChangeEditTable {
                 protected.insert(result.applied.fingerprint)
                 continue
             }
-            let uncertain = byDate[result.record.change_date, default: []].contains { $0.mayDescribe(result.record) } ||
-                unknownDates.contains { $0.mayDescribe(result.record) }
+            // Compare printed values with the previous source, even if the previous display was corrected.
+            let subjects = priorEvidence?.verifiedOriginalSubjects?[result.applied.fingerprint] ??
+                (result.original == result.applied.fingerprint ? .init(result.record) : nil)
+            let uncertain = byDate[result.record.change_date, default: []].contains { $0.mayDescribe(result.record, subjects: subjects) } ||
+                unknownDates.contains { $0.mayDescribe(result.record, subjects: subjects) }
             if uncertain { protected.insert(result.applied.fingerprint) }
         }
         let exclusions = originals.filter { $0.sourceRow.flatMap { edits[$0]?.excluded } == true }
         return .init(personalResults: personal.sorted(), protectedPreviousResults: protected.sorted(),
-                     verifiedOriginals: verified, verifiedExclusions: exclusions.map { NoticeChange.from($0).fingerprint }.sorted())
+                     verifiedOriginals: verified, verifiedExclusions: exclusions.map { NoticeChange.from($0).fingerprint }.sorted(),
+                     verifiedOriginalSubjects: verifiedSubjects.isEmpty ? nil : verifiedSubjects)
     }
 
     struct UnverifiedNoticeRow {
@@ -337,16 +346,18 @@ private extension ChangeEditTable {
             grades = names.firstIndex(of: "学 年").flatMap(value).flatMap { try? Set(ChangeNormalizer.years($0)) }
             classes = names.firstIndex(of: "学科・クラス").flatMap(value).flatMap { try? ChangeNormalizer.classScope($0) }
             periods = optional(.period).flatMap { ScheduleChange.periods(in: $0).map(Set.init) }
-            before = optional(.before)
-            after = optional(.after)
-            subject = optional(.subject)
+            before = optional(.before).map(ScheduleUpdateNotice.digest)
+            after = optional(.after).map(ScheduleUpdateNotice.digest)
+            subject = optional(.subject).map(ScheduleUpdateNotice.digest)
         }
 
-        func mayDescribe(_ record: ScheduleChange) -> Bool {
+        func mayDescribe(_ record: ScheduleChange, subjects: ChangeManualNoticeEvidence.Subjects?) -> Bool {
             if let periods, let recordPeriods = record.detailPeriods, periods.isDisjoint(with: recordPeriods) { return false }
-            if let before, before != record.before_subject { return false }
-            if let after, after != record.after_subject { return false }
-            if before == nil, after == nil, let subject, subject != record.after_subject, subject != record.before_subject { return false }
+            if let subjects {
+                if let before, before != subjects.before { return false }
+                if let after, after != subjects.after { return false }
+                if before == nil, after == nil, let subject, subject != subjects.after, subject != subjects.before { return false }
+            }
             let id = record.displayClassName
             let parts = id.split(separator: "_").map(String.init)
             guard parts.count == 2 else { return true }

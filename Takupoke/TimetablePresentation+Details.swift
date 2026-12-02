@@ -155,6 +155,9 @@ extension TimetablePresentation {
                                 Text(previous.sourceName + "・" + ChangeTimestamp.japan(previous.parsedAt))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
+                            if related.displayClassName != change.displayClassName {
+                                Text(TimetableDisplayText.className(related.displayClassName)).font(.caption)
+                            }
                             Text("時限：" + related.displayPeriod)
                             if !relatedNames.before.detailSubject.isEmpty {
                                 Text("変更前：" + TimetableDisplayText.kana(relatedNames.before.detailSubject))

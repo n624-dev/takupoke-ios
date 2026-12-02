@@ -13,8 +13,6 @@ struct TimetablePresentation {
               record.originalName == analysis.sourceName else { return nil }
         return record.sourceModifiedAt
     }
-    private var changes: ChangeAnalysis? { schedule.changes }
-
     func normalTime(from start: Int, to end: Int) -> String {
         schedule.normalTime(from: start, to: end)
     }
@@ -38,8 +36,7 @@ struct TimetablePresentation {
                     return ChangeBaseCandidate(names: mapped, source: item.kind.title)
                 }
         }
-        let related = TimetableSchedule.changes(on: day, className: change.displayClassName, analysis: changes)
-            .filter { $0 != change && !Set($0.detailPeriods ?? []).isDisjoint(with: periods) }
+        let related = schedule.relatedChanges(for: change, on: day)
         return ChangeSelection(change: change, baseLessons: originals.flatMap(\.baseLessons),
                                baseSpecialLessons: originals.flatMap(\.specialLessons), relatedChanges: related,
                                comparison: ChangeComparison(change: change, names: names, candidates: candidates))
