@@ -779,47 +779,66 @@ extension ApplicationChecks {
     }
 
     func testAuthenticationFailureIsVisibleInSettingsAndSetup() {
+        let settings = "設定"
         let accountPage = "リンク・名称・授業時刻"
         let authenticationFailure = "認証を完了できませんでした。"
         let mappingWarning = authenticationFailure + "保存済みの対応表を使用します。"
-        tab("設定")
-        tap(accountPage)
+
+        func tapRow(_ title: String, on page: String, searchEarlierRows: Bool = false) {
+            let matches = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title))
+            let row = visible(matches.element(boundBy: 0), navigation: page, searchEarlierRows: searchEarlierRows)
+            guard row.waitForExistence(timeout: 5), matches.count == 1,
+                  contained(row, in: bodyViewport(navigation: page)), row.isEnabled, row.isHittable else {
+                XCTFail("Expected one fully visible and operable \(title) button on \(page): " + app.debugDescription)
+                return
+            }
+            row.tap()
+        }
+
+        tab(settings)
+        tapRow(accountPage, on: settings)
         screen(accountPage)
-        tap("更新を確認")
+        tapRow("更新を確認", on: accountPage)
         captureWarningEvidence("settings-acquisition-authentication-failed",
                                anchor: requireWarning(mappingWarning, screen: accountPage))
-        let mapping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "名称データ")).firstMatch
-        let detail = visible(mapping, navigation: accountPage, searchEarlierRows: true)
-        XCTAssertTrue(detail.isHittable, app.debugDescription)
-        detail.tap()
+        tapRow("名称データ", on: accountPage, searchEarlierRows: true)
         screen("名称データ")
         captureWarningEvidence("mapping-authentication-failed-cached",
                                anchor: requireWarning(mappingWarning, screen: "名称データ"))
         back(to: accountPage)
         for (title, identifier) in [("リンク一覧", "data-links-authentication-failed"),
                                     ("授業時刻", "data-times-authentication-failed")] {
-            tap(title, searchEarlierRows: title == "リンク一覧")
+            tapRow(title, on: accountPage, searchEarlierRows: title == "リンク一覧")
             screen(title)
             let warning = requireWarning(authenticationFailure, screen: title)
             captureWarningEvidence(identifier, anchor: warning)
             back(to: accountPage)
         }
-        back(to: "設定")
-        tap("初期設定")
+        back(to: settings)
+
+        // Keep the saved data and start Setup with fresh in-memory account state.
+        app.launchArguments.removeAll { $0 == "--reset-fixture" }
+        launchReady()
+        tab(settings)
+        tapRow("初期設定", on: settings)
         let setup = "データを取得"
         screen(setup)
-        tap("更新を確認")
+        XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
+        tapRow("更新を確認", on: setup)
         captureWarningEvidence("setup-acquisition-authentication-failed",
                                anchor: requireWarning(mappingWarning, screen: setup))
         tapToolbar("あとで設定", bar: setup)
-        XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.navigationBars[setup].waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.tabBars.buttons[settings].waitForExistence(timeout: 10), app.debugDescription)
 
-        app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--warning-authentication-failure" }
+        app.launchArguments.removeAll { $0 == "--warning-authentication-failure" }
         launchReady()
-        tab("設定")
-        tap(accountPage)
+        tab(settings)
+        tapRow(accountPage, on: settings)
         screen(accountPage)
-        tap("更新を確認")
+        tapRow("更新を確認", on: accountPage)
+        let mapping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "名称データ")).firstMatch
+        _ = visible(mapping, navigation: accountPage)
         let confirmed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
                                                         "名称データ", "更新確認済み")).firstMatch
         XCTAssertTrue(confirmed.waitForExistence(timeout: 15), app.debugDescription)

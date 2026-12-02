@@ -85,9 +85,15 @@ final class ObservedScreenGeometryTests: XCTestCase {
     }
 
     func testObservedClippedRowsUseBoundedDragTowardBodyCenter() {
-        let viewport = CGRect(x: 0, y: 129, width: 393, height: 640)
-        for target in [CGRect(x: 16, y: 730.333, width: 361, height: 52.333),
-                       CGRect(x: 16, y: 62.667, width: 361, height: 52.333)] {
+        let standard = CGRect(x: 0, y: 129, width: 393, height: 640)
+        let settings = CGRect(x: 0, y: 135.5, width: 375, height: 448.5)
+        let observations: [(viewport: CGRect, target: CGRect, scale: CGFloat)] = [
+            (standard, CGRect(x: 16, y: 730.333, width: 361, height: 52.333), 3),
+            (standard, CGRect(x: 16, y: 62.667, width: 361, height: 52.333), 3),
+            (settings, CGRect(x: 16, y: 556, width: 343, height: 149.5), 2),
+        ]
+        for (viewport, target, scale) in observations {
+            XCTAssertFalse(ObservedScreenGeometry.contains(target, in: viewport, scale: scale))
             guard let drag = ObservedScreenGeometry.scrollDrag(for: target, in: viewport) else {
                 return XCTFail("Observed clipped row must produce a scroll")
             }
@@ -96,7 +102,7 @@ final class ObservedScreenGeometryTests: XCTestCase {
             let offset = drag.end.y - drag.start.y
             XCTAssertLessThanOrEqual(abs(offset), viewport.height / 3 + 0.001)
             XCTAssertGreaterThan(offset * (viewport.midY - target.midY), 0)
-            XCTAssertTrue(ObservedScreenGeometry.contains(target.offsetBy(dx: 0, dy: offset), in: viewport, scale: 3))
+            XCTAssertTrue(ObservedScreenGeometry.contains(target.offsetBy(dx: 0, dy: offset), in: viewport, scale: scale))
         }
     }
 

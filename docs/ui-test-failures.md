@@ -7033,3 +7033,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - [iOS 27.0の原本変更](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475353) では、原本変更後の最初の送信で前回結果保持の警告を検出し、10:56:25 UTCに同じガードで失敗した。成功時撮影と後続のプレビュー前の拒否検査は未到達。
 - `manual navigation target|ManualAssistanceChecks+Navigation|captureWarningEvidence|persistAndRequireProof` から #205 の `1bdb577e` の実コードと #243 の撮影引数の記録を照合。#205 は採用前の探索で空IDのため16回を消費した。今回は製品の操作後に成功時撮影だけが論理対象を渡さず、探索前に失敗する。撮影の呼び出し7箇所から付ける8つの名前をまとめて点検し、実List内で型・正確な文言・利用できる専用IDから一意な可視対象を観測する。従来の実操作と採用証明を維持し、撮影も観測が成立した場合に限る。
 - Debian 13／Swift 6.1.2の編集中の手動関連検査は53件中1件で、読み込み済みのPython検査と途中で変わったSwiftの撮影呼び出しを比較して不一致になった。実行対象を確定してから手動関連の全件を確認する。
+### #243 小型画面で認証検査が設定の配信データ行を往復して操作前に停止（2026-12-02）
+
+- `8fea9834` の [実行46861139154試行1の small-dark](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475414)、iPhone SE（第3世代）、iOS 26.5／SDK 27.2、ダーク、アクセシビリティの文字サイズ `accessibility-large`。`warning-boundaries` に登録された唯一の `testAuthenticationFailureIsVisibleInSettingsAndSetup` は70.751秒で失敗。設定タブの選択・画面到達と実ボタン「リンク・名称・授業時刻、更新あり」の取得は成功。アプリ全体への上下スワイプを交互に6回送り、11:17:58 UTCに `ApplicationChecks+Navigation.swift:41` の完全包含で停止した。最終AXの行はy=556〜705.5pt、ナビゲーションバーの下端は135.5pt、タブバーの上端は584pt。設定行へのタップ、架空の認証失敗、詳細、初期設定、更新確認、成功側の撮影は未到達。
+- `testAuthenticationFailureIsVisibleInSettingsAndSetup|ApplicationChecks+Navigation|往復|scrollDrag` でN47とN96を照合。N96と同じ旧 `tap` の往復が、今回は最初の設定行で発生した。このケースを既存 `visible` の実枠に基づく有界ドラッグへ移し、一意のボタン、5秒の存在確認、完全包含、有効かつ操作可能な状態と一回のタップを要求する。最終AXの寸法を既存の幾何検査に加え、クリップの拒否と、画面内の上限付きドラッグで補正できることを検査する。
+- `--warning-authentication-failure` は架空の配信版の更新判定を通し、生成したアプリの認証コールバックから失敗を返す。設定と初期設定は同じモデルを使うため、初期設定の前に保存済みデータを保って再起動し、初期設定の実操作から新たに同じ警告が出ることを確認する。既存の警告・詳細・復旧・撮影の確認は維持する。
+- Linux Swift 6.1.2で幾何XCTest 9件と変更したUIテストの構文検査が成功。UIマニフェスト検査53件とテストカタログの整合検査も成功。修正後のSimulatorでの操作・撮影は未確認。
