@@ -9686,3 +9686,9 @@ Linux Swift 6.1.2では810件すべて成功した。移行後の通知対象と
 - 通知日の訂正では、一度の実入力後に10秒以内に同じTextFieldが返す文字列と入力値の一致を確認する。空欄もAXが実際に返した空文字列で確認する。空欄・入力上限で保存できないことと、保存して両エディタを開き直した際の値を検査する。通知予約のアプリ再起動後の保持は `testScheduledCountdownReservationsUseNativeCenterAndCancelOnlyTheirOwnAfterRelaunch` が検査する。先行実行では削除後の画面は空欄で、AXは直前の7を返した。 [先行iOS 27.0通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174845)
 - Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 56件、変更したXCTestの構文検査、カタログ499登録と比較基点の照合に成功した。両方の候補についてiOSの実操作の再確認が残る。
 - 通知日の照会式を取り出したLinux Swift 6.1.2の検査で、取得できない値、文字列以外、古い「7」、欄が見つからない場合を退け、実空文字列と正しい数値文字列で成功することを確認した。XCTestソースでは一度の接触・入力、10秒の照会、保存の既存条件を確認した。Swift構文検査とカタログ499登録の基点比較も成功した。
+
+### 破損カウントダウンの通知取消
+
+- [#245全体46892941993・試行1のiOS 27.0通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830206)の `372f4b18` は、破損警告と再読込を確認した後、実際の「通知を取り消す」接触が届き、再試行の案内が出て47.554秒で停止した。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration|countdown-storage-preparation-pending|pendingStorageRecoveryIdentifiers` で #134・#157・N183-CI3 を照合した。[#244限定46913195868・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46913195868/attempts/1)の `467c862d` は、準備用の実照会を始めて約24秒後、存在待機が「確認中」で返った時点で停止した。 [到達点と過去の比較](ui-test-failures.md#pr-245のios-27通常aで破損カウントダウンの予約取消が完了しない2026-12-02)
+- #244の `467c862d` と `e6a603b1` から、テスト用アプリの初回起動で実保留一覧を一度照会する準備と、同じ静的テキストのID・「応答あり」の完全一致を90秒以内に確認する部分を取り込んだ。準備に失敗した場合は、取消に進む前にケースを失敗させる。取消では製品が改めて6秒以内に実照会する。既存ケースは確定後10秒以内の完了文、元ファイルの保全を示す表示、追加不可、再読込、初期化の取消と確定、実登録と再起動を引き続き検査する。別の `testScheduledCountdownReservationsUseNativeCenterAndCancelOnlyTheirOwnAfterRelaunch` が実通知の予約、対象の取消、別予約の保持を検査する。
+- Linux x86_64／Swift 6.1.2でUI manifest 56件、UIランナー18件、通知ライフサイクル16件、テスト一覧499登録の基点比較が成功した。通知ライフサイクルは製品の処理を抽出し、端末内の元ファイルに書き込まず対象の保留予約だけを取り消すこと、応答がない場合の終了と期限後の応答を採用しないことを確認した。LinuxのFoundationでplistを変換して通常UIと限定 `countdown-storage` のプロジェクトを生成し、テストの参照、fixtureの一致、Swift構文を確認した。どちらの実行経路でも対象ケースを選択できる。候補のiOS 27.0での実応答と、取消から再起動までの操作確認が残る。
