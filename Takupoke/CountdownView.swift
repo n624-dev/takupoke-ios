@@ -337,7 +337,8 @@ private struct CountdownEventPicker: View {
             let listed = model.publicEvents.filter { $0.reference.year == selectedYear &&
                 (query.isEmpty || $0.dates.title.localizedStandardContains(query)) }
             if events.saved[selectedYear]?.payload.identifiedEvents != nil && listed.isEmpty {
-                Text(query.isEmpty ? "この年度の学校行事はありません。" : "検索に一致する行事はありません。")
+                let emptyMessage: LocalizedStringKey = query.isEmpty ? "この年度の学校行事はありません。" : "検索に一致する行事はありません。"
+                Text(emptyMessage)
             }
             ForEach(listed) { event in
                 if let existing = model.library.registrations.first(where: { $0.reference == event.reference }), existing.id != replacing?.id {
@@ -545,7 +546,8 @@ private struct CountdownAutomaticEditor: View {
             if context.key.isPrivate && preview.classProgressUnavailable {
                 InlineWarning("保存した起点日を読み込めないため、確認できる試験情報から自動で計算しています。")
             } else {
-                Button(context.origin.date == nil ? "起点日を設定" : "この試験だけ起点日を変更") {
+                let actionTitle: LocalizedStringKey = context.origin.date == nil ? "起点日を設定" : "この試験だけ起点日を変更"
+                Button(actionTitle) {
                     let suggested = context.origin.date ?? min(model.day, context.goal.addingDays(-1) ?? model.day)
                     originEdit = .change(context.key, date: suggested, useUnlinked: false)
                 }

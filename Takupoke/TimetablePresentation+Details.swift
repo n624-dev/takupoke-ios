@@ -137,8 +137,10 @@ extension TimetablePresentation {
             }
             Section("更新情報") {
                 if let row = change.updated {
-                    LabeledContent(row.hasTime ? "この変更の更新日時" : "この変更の更新日", value: formattedChangeTimestamp(row.display))
-                    Text(change.personalUpdate == true ? "個人修正" : "元の資料").font(.caption)
+                    let updateTitle: LocalizedStringKey = row.hasTime ? "この変更の更新日時" : "この変更の更新日"
+                    LabeledContent(updateTitle, value: formattedChangeTimestamp(row.display))
+                    let sourceTitle: LocalizedStringKey = change.personalUpdate == true ? "個人修正" : "元の資料"
+                    Text(sourceTitle).font(.caption)
                 }
                 if let previous = change.retainedFrom {
                     LabeledContent("前回結果の資料", value: previous.sourceName)

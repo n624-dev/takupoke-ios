@@ -67,13 +67,17 @@ extension TimetableView {
                     }
                 case .change(let change):
                     let names = mappings.names(for: change).after
+                    let wrapsLabels = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
                     HStack(spacing: 1) {
                         Image(systemName: "arrow.triangle.2.circlepath").font(gridFont(8))
                         Text(TimetableDisplayText.changeKind(change))
                             .font(gridFont(11, weight: .semibold))
-                            .fixedSize(horizontal: false, vertical: true)
+                            .fixedSize(horizontal: false, vertical: wrapsLabels)
                     }
-                    if change.retainedFrom != nil { Text("前回結果").font(gridFont(9)).fixedSize(horizontal: false, vertical: true) }
+                    if change.retainedFrom != nil {
+                        Text("前回結果").font(gridFont(9)).lineLimit(wrapsLabels ? nil : 1)
+                            .fixedSize(horizontal: false, vertical: wrapsLabels)
+                    }
                     if !isCancellation {
                         Text(changeCardSubject(change, names: names, width: width))
                             .font(gridFont(11, weight: .semibold))

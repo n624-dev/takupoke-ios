@@ -250,12 +250,13 @@ extension TimetableView {
 
     private func calendarButton(start: SchoolDate, compact: Bool, fitsOwnRow: Bool = false) -> some View {
         let end = start.addingDays(6)!
+        let wrapsLabel = fitsOwnRow && JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
         return Button(action: openWeekPicker) {
             HStack(spacing: 5) {
                 Image(systemName: "calendar").fixedSize().accessibilityHidden(true)
                 Text(start.weekRangeLabel(ending: end, compact: compact))
-                    .lineLimit(fitsOwnRow && JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? nil : 1)
-                    .minimumScaleFactor(fitsOwnRow && !JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? 0.65 : 1)
+                    .lineLimit(wrapsLabel ? nil : 1)
+                    .minimumScaleFactor(fitsOwnRow && !wrapsLabel ? 0.65 : 1)
                     .fixedSize(horizontal: !fitsOwnRow, vertical: true)
             }
             .fixedSize(horizontal: !fitsOwnRow, vertical: true)

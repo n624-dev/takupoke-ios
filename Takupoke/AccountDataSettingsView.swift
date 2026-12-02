@@ -42,15 +42,18 @@ struct AccountDataSettingsView: View {
                 Toggle("リンク一覧", isOn: selectionBinding(.links)).disabled(busy)
                 Toggle("名称データ", isOn: selectionBinding(.mappings)).disabled(busy)
                 Toggle("授業時刻", isOn: selectionBinding(.times)).disabled(busy)
-                Text(selectedData == .links
+                let selectionDescription: LocalizedStringKey = selectedData == .links
                      ? "一覧だけ取得します。学内ネットワークではMicrosoft認証を省略できます。"
-                     : "名称データ・授業時刻には学校アカウントでの認証が必要です。選択したデータを1回の認証で取得します。")
+                     : "名称データ・授業時刻には学校アカウントでの認証が必要です。選択したデータを1回の認証で取得します。"
+                Text(selectionDescription)
                     .font(.caption).foregroundStyle(.secondary)
                 if busy {
                     LoadingRow(title: account.busy ? "取得中⋯" : "更新情報を確認中⋯",
                         cancel: account.busy ? { account.cancel() } : nil)
                 }
-                Button(links.saved == nil || mappings.current == nil || times.current == nil ? "学校アカウントで取得" : "更新を確認") {
+                let actionTitle: LocalizedStringKey = links.saved == nil || mappings.current == nil || times.current == nil ?
+                    "学校アカウントで取得" : "更新を確認"
+                Button(actionTitle) {
                     let selection = selectedData
                     Task { await account.refresh(mappings: mappings, links: links, times: times, selection: selection) }
                 }
@@ -76,7 +79,7 @@ struct AccountDataSettingsView: View {
                 }
             }
         }
-        .navigationTitle(setupMode ? "データを取得" : "リンク・名称・授業時刻")
+        .navigationTitle(setupMode ? String(localized: "データを取得") : String(localized: "リンク・名称・授業時刻"))
         .task { links.loadIfNeeded(); mappings.loadIfNeeded(); times.loadIfNeeded() }
     }
 

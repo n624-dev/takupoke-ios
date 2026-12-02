@@ -22,7 +22,8 @@ struct ChangeAllTargetFields: View {
     let targets: ScheduleChange.AllTargets
 
     var body: some View {
-        LabeledContent(targets.pending == nil ? "「全」の対象" : "「全」の確定済み対象",
+        let title: LocalizedStringKey = targets.pending == nil ? "「全」の対象" : "「全」の確定済み対象"
+        LabeledContent(title,
                        value: TimetableDisplayText.classNames(targets.classes))
         if let pending = targets.pending {
             LabeledContent("確認待ち", value: pending.label)
@@ -152,7 +153,8 @@ struct ChangeGroupEditor: View {
                         .disabled(selected.isDisjoint(with: activeRows) || replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if let carryover = group.carryover {
-                    Button(carryover.offersPriorExclusion ? "選んだ行に以前の除外を適用" : "選んだ行を今回除外") { finish(.exclude) }
+                    let exclusionTitle: LocalizedStringKey = carryover.offersPriorExclusion ? "選んだ行に以前の除外を適用" : "選んだ行を今回除外"
+                    Button(exclusionTitle) { finish(.exclude) }
                         .disabled(selected.isDisjoint(with: activeRows))
                         .accessibilityIdentifier("change-confirm-carryover-exclusion")
                 } else if group.saved != .excluded {

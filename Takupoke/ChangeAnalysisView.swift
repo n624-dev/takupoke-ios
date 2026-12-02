@@ -108,12 +108,14 @@ struct ChangeAnalysisView: View {
             if let analysis = analysis {
                 Section {
                     Text(analysis.sourceName)
-                    LabeledContent(analysis.isPartial ? "部分解析日時" : "最終解析成功") {
+                    let analysisTimeTitle: LocalizedStringKey = analysis.isPartial ? "部分解析日時" : "最終解析成功"
+                    LabeledContent(analysisTimeTitle) {
                         Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp)
                     }
                     LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { String(localized: "\($0)年度") } ?? String(localized: "指定なし"))
                     if !analysis.isPartial || !analysis.records.isEmpty {
-                        LabeledContent(analysis.isPartial ? "確定済みの件数" : "件数",
+                        let countTitle: LocalizedStringKey = analysis.isPartial ? "確定済みの件数" : "件数"
+                        LabeledContent(countTitle,
                             value: String(localized: "\(ScheduleChange.distinctSourceRows(analysis.records).count)件"))
                     }
                     if analysis.isPartial {

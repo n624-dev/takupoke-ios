@@ -71,8 +71,9 @@ struct SchoolEventsSettingsSection: View {
                     Text("未取得")
                         .foregroundStyle(.secondary)
                 }
-                Button(model.failedCacheYears.contains(year) ? "学校行事を再取得" :
-                       model.saved[year] == nil ? "学校行事を取得" : "学校行事を更新") {
+                let actionTitle: LocalizedStringKey = model.failedCacheYears.contains(year) ? "学校行事を再取得" :
+                    model.saved[year] == nil ? "学校行事を取得" : "学校行事を更新"
+                Button(actionTitle) {
                     model.fetch(year: year)
                 }
                     .disabled(!model.ready || model.busy)
@@ -111,7 +112,7 @@ private struct SchoolEventsResultView: View {
         let saved = model.saved[year] ?? original
         List {
             Section("取得結果") {
-                LabeledContent("学校年度", value: String(localized: "\(saved.payload.schoolYear)年度"))
+                LabeledContent("学校年度", value: String(localized: "\(String(saved.payload.schoolYear))年度"))
                 LabeledContent("年度の期間", value: String(localized: "\(saved.payload.schoolYear)年4月1日〜\(saved.payload.schoolYear + 1)年3月31日"))
                 LabeledContent("件数", value: String(localized: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件"))
                 LabeledContent("行事データの最終更新") {
@@ -134,11 +135,11 @@ private struct SchoolEventsResultView: View {
             }
             ForEach(Array(saved.payload.events.enumerated()), id: \.offset) { _, event in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(event.title).font(.headline)
-                    Text(event.startDate == event.endDate ? event.startDate :
+                    Text(verbatim: event.title).font(.headline)
+                    Text(verbatim: event.startDate == event.endDate ? event.startDate :
                          "\(event.startDate)〜\(event.endDate)")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    Text(event.tag).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: event.tag).font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 3)
             }
@@ -166,7 +167,9 @@ struct SchoolEventsWarnings: View {
             if let warning = model.cacheWarning {
                 InlineWarning(verbatim: warning)
             }
-            let warnings = services.eventSourceWarnings(for: model).map { "\($0.year)年度：\($0.message)" }
+            let warnings = services.eventSourceWarnings(for: model).map { warning in
+                String(localized: "\(String(warning.year))年度：\(warning.message)", comment: "A School Events warning tagged with its school year.")
+            }
             if !warnings.isEmpty { InlineWarning(verbatim: warnings.joined(separator: "\n")) }
         }
     }

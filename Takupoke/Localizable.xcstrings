@@ -350,6 +350,24 @@
         }
       }
     },
+    "%@〜": {
+      "comment": "The start date shown during a swipe to the previous or next week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@〜"
+          }
+        }
+      }
+    },
     "%@〜%@": {
       "comment": "Inclusive range of dates for a countdown event.",
       "localizations": {
@@ -16529,6 +16547,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "障害情報"
+          }
+        }
+      }
+    },
+    "離すと前週へ": {
+      "comment": "Timetable swipe guidance when release will show the prior week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Release for Previous Week"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "離すと前週へ"
+          }
+        }
+      }
+    },
+    "離すと翌週へ": {
+      "comment": "Timetable swipe guidance when release will show the next week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Release for Next Week"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "離すと翌週へ"
           }
         }
       }

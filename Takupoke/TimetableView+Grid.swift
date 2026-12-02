@@ -817,13 +817,14 @@ private struct WeekPullBadge: View {
         }.frame(width: 27, height: 27)
     }
     private var label: some View {
-        let releaseTitle = previous ? "離すと前週へ" : "離すと翌週へ"
+        let releaseTitle = previous ? String(localized: "離すと前週へ", comment: "Timetable swipe guidance when release will show the prior week.") :
+            String(localized: "離すと翌週へ", comment: "Timetable swipe guidance when release will show the next week.")
         return VStack(spacing: 3) {
             ZStack {
                 Text(releaseTitle).hidden().accessibilityHidden(true)
                 Text(ready ? releaseTitle : (previous ? String(localized: "前週") : String(localized: "翌週")))
             }
-            Text("\(date.month)/\(date.day)〜").monospacedDigit()
+            Text("\(JapaneseDateDisplay.numeric(date))〜").monospacedDigit()
         }
     }
     var body: some View {

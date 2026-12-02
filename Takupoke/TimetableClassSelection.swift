@@ -82,7 +82,8 @@ struct TimetableChangeClassSelection: View {
                     HStack {
                         Text(title(for: group.year))
                         Spacer()
-                        Button(group.classes.allSatisfy(selected.contains) ? "すべて解除" : "すべて選択") {
+                        let selectionTitle: LocalizedStringKey = group.classes.allSatisfy(selected.contains) ? "すべて解除" : "すべて選択"
+                        Button(selectionTitle) {
                             toggleGroup(group.classes)
                         }
                     }
