@@ -1,3 +1,9 @@
+## #244・#245 限定iOS 27で破損カウントダウンの実保留一覧を待つ準備が停止（2026-12-02）
+
+- `467c862d`、[限定46913195868・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46913195868)のiOS 27.0／XcodeとSDK 27.2、`countdown-storage`。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は設定画面、破損警告、追加不可、再読込を通過した。18:23:13 UTCに同じ所有アプリの `countdown-storage-preparation-pending-start` を記録した。18:23:34 UTCの90秒指定の存在照会は最初の存在確認で終了し、18:23:38 UTCに `ApplicationChecks+Notifications.swift:195` で失敗した。ケース45.998秒。失敗時のAXに準備表示 `確認中` が存在し、破損警告と無効の追加ボタンが残った。準備完了のイベントはなく、通知取消の操作、初期化、新規登録、再起動は未到達。テスト後の通知サービス照会・ログ収集はいずれもタイムアウトした。
+- `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration|countdown-storage-preparation-pending|pendingStorageRecoveryIdentifiers|ApplicationChecks+Notifications.swift:195` で #134・#157・N183-CI3・N544-CI7・N544-CI14 と当時の実装を照合。#134・N183-CI3・N544-CI7は確定後のアプリ内処理、N544-CI14は許可要求後の準備で停止した。今回は実保留一覧の準備照会を出した後、`確認中` の存在を成功とする待機が返り、`応答あり` との一度だけの比較が失敗した。準備照会の開始から約24秒しか観測しておらず、90秒以内の応答有無は未確認。#157では最初の実保留一覧が70.86秒後に返った。`87cf80bf` の限定失敗時に出たアプリの再試行案内は、確定後6秒の実照会が成立しない場合の表示。
+- 同じ静的テキストのIDと `応答あり` の完全一致を、元の90秒以内に同じ照会で確認する。準備側の実照会、製品の確定時の照会、取消対象、10秒以内の取消完了文、元データの保全と登録後の再起動を検査する。実サービスの応答時刻と製品の取消過程はiOSで再確認が必要。
+
 ## #232 限定iOS 27で破損カウントダウンの予約取消が完了しない（2026-12-02）
 
 - `87cf80bf`、[限定46891697338・試行1のiOS 27.0／XcodeとSDK 27.2](https://github.com/n624-dev/takupoke-ios/actions/runs/46891697338/job/143497233649)。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は設定画面、破損警告、追加不可、再読込を通過した。14:51:10 UTCに確認ダイアログの「通知を取り消す」を押し、開始・終了の接触がアプリへ配送された。`ApplicationChecks+Notifications.swift:195` で10秒以内に「予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。」を確認できず、61.952秒で失敗。失敗時のAXと復元したPNG（61047バイト、SHA-256 `5c01e7e085d73a4f8aa2ba561e0b1113a1a0c24da5fdfaae772eaf9c52eef706`）は「予約済みのカウントダウン通知を確認できません。もう一度お試しください。」を表示し、新規追加は無効、再読込・通知取消・初期化の操作行は表示された。初期化、登録、再起動は未到達。テスト後の診断で `usernotificationsd` は稼働、サービスログの取得はタイムアウトした。取消中のコールバック時刻は記録されていない。

@@ -190,8 +190,10 @@ extension ApplicationChecks {
         XCTAssertTrue(app.staticTexts[warning].exists)
         XCTAssertFalse(added.isEnabled)
 
-        let pendingRead = app.staticTexts["fixture-countdown-storage-notification-readiness"]
-        guard pendingRead.waitForExistence(timeout:90), pendingRead.label == "応答あり" else {
+        let pendingResponse = app.staticTexts
+            .matching(identifier: "fixture-countdown-storage-notification-readiness")
+            .matching(NSPredicate(format: "label == %@", "応答あり")).element
+        guard pendingResponse.waitForExistence(timeout: 90) else {
             XCTFail("Notification center did not return the real pending list during preparation.\n\(app.debugDescription)")
             return
         }

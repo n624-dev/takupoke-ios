@@ -1,3 +1,9 @@
+## 2026-12-02 破損カウントダウンで実保留一覧の応答を待つ（#244・#245）
+
+- `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration|countdown-storage-preparation-pending|pendingStorageRecoveryIdentifiers|ApplicationChecks+Notifications.swift:195` で失敗索引を検索し、#134・#157・N183-CI3・N544-CI7・N544-CI14 と比較した。`467c862d` の[限定46913195868・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46913195868)では、実保留一覧の要求から約24秒後に「確認中」を検出してテストが停止した。`3d7ca74c` の[両OSの成功例](https://github.com/n624-dev/takupoke-ios/actions/runs/45053281398)および `ab85c616` の[全体564・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/attempts/1)では、通知取消確定と初期化後に新規登録・再起動まで進んだ。今回は通知取消の前にある準備表示の待機で停止した。
+- `countdown-storage` の既存ケースで、元の90秒以内に同じ静的テキストのIDと「応答あり」の完全一致を確認する。応答を取得できなければ取消を操作する前に失敗する。確定後は既存の6秒の実照会と10秒以内の取消完了文、元ファイルの保全、追加不可、初期化の取消と確定、登録後の再起動を検査する。実通知の選別は既存の製品メソッドの回帰に加え、別の `testScheduledCountdownReservationsUseNativeCenterAndCancelOnlyTheirOwnAfterRelaunch` が実予約・実取消と別予約の維持で検査する。
+- Linux／Swift 6.1.2の標準 `plutil -convert json` はN190と同じOpenStep変換の段階で終了1。LinuxのFoundationで一時的に変換して生成を完了し、生成プロジェクトが変更後のテストを参照すること、生成先 `TakupokeApp.swift` のfixtureが元と一致すること、両Swiftの構文を確認した。UI契約52件・通知ライフサイクル16件・UIランナー18件と検査一覧497ファイルが成功した。XCTestの実画面とOSの実応答は、iOS 27.0／SDK 27.2の `countdown-storage` で準備応答の時刻と取消から再起動までを確認する必要がある。
+
 ## 2026-12-02 認証済みリンクのシラバス指定（#232）
 
 - 認証済み応答の `adjustment: "syllabusDepartmentYear"` だけを識別に使用し、リンクを開く時点で配信されたURLの学科・暦年を置き換える。Linux／Swift 6.1.2の4件で、名称・パスの変更、旧形式と未知の指定、学科・年やHTTPSホストの制約、元のクエリ・フラグメント、旧キャッシュ・お気に入り・非表示・色の保持を確認した。リンクの既存ライフサイクル検査1件と検査一覧も成功した。
