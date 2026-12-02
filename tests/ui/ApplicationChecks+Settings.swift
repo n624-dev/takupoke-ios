@@ -778,31 +778,168 @@ extension ApplicationChecks {
         captureWarningEvidence("status-service-recovered", anchor: recovered)
     }
 
-    func testAuthenticationFailureIsVisibleInSettingsAndSetup() {
+    func testAuthenticationFailureIsVisibleInSettingsAndSetup() throws {
         let settings = "設定"
         let accountPage = "リンク・名称・授業時刻"
         let authenticationFailure = "認証を完了できませんでした。"
         let mappingWarning = authenticationFailure + "保存済みの対応表を使用します。"
+        let dataTitles = ["リンク一覧", "名称データ", "授業時刻"]
+        let needsAttention = "要確認"
+        let upToDate = "更新確認済み"
 
-        func tapRow(_ title: String, on page: String, searchEarlierRows: Bool = false) {
+        @discardableResult
+        func tapRow(_ title: String, on page: String, searchEarlierRows: Bool = false) -> CGFloat {
             let matches = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title))
             let row = visible(matches.element(boundBy: 0), navigation: page, searchEarlierRows: searchEarlierRows)
             guard row.waitForExistence(timeout: 5), matches.count == 1,
-                  contained(row, in: bodyViewport(navigation: page)), row.isEnabled, row.isHittable else {
+                  let observed = try? row.snapshot(), observed.elementType == .button, observed.isEnabled,
+                  ObservedScreenGeometry.contains(observed.frame, in: bodyViewport(navigation: page),
+                                                  scale: UIScreen.main.scale), row.isHittable else {
                 XCTFail("Expected one fully visible and operable \(title) button on \(page): " + app.debugDescription)
-                return
+                return 0
             }
-            row.tap()
+            let frame = observed.frame
+            if dataTitles.contains(title) {
+                // Activate the row in its trailing area, away from its title.
+                let window = app.frame
+                let offset = CGVector(dx: frame.minX + frame.width * 0.75 - window.minX, dy: frame.midY - window.minY)
+                app.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
+            } else {
+                row.tap()
+            }
+            return frame.height
+        }
+
+        func stateLabel(_ title: String, _ status: String) -> String { "\(title), \(status)" }
+
+        @discardableResult
+        func verifyDataRows(_ status: String, on page: String, regularHeight: CGFloat,
+                            searchEarlierRows: Bool = false) throws -> XCUIElement {
+            let labels = dataTitles.map { stateLabel($0, status) }
+            let prefixes = dataTitles.map { stateLabel($0, "") }
+            let exactLabels = NSPredicate(format: "label IN %@", labels)
+            let deadline = ProcessInfo.processInfo.systemUptime + 15
+            let scale = UIScreen.main.scale
+            var drags = 0
+            var observation = "No List observation"
+            var settled: (anchor: XCUIElement, frames: [CGRect], viewport: CGRect)?
+            repeat {
+                let body = bodyViewport(navigation: page)
+                // Read geometry from the native List, including any rows
+                // whose statuses are still being published independently.
+                let candidates = app.collectionViews.allElementsBoundByIndex.compactMap {
+                    list -> (element: XCUIElement, viewport: CGRect, rows: [any XCUIElementSnapshot])? in
+                    guard let snapshot = try? list.snapshot(), let nodes = snapshotNodes(in: snapshot) else { return nil }
+                    let viewport = snapshot.frame.intersection(body)
+                    guard usable(viewport) else { return nil }
+                    let rows = nodes.filter { node in
+                        node.elementType == .button && prefixes.contains { node.label.hasPrefix($0) }
+                    }
+                    return rows.isEmpty ? nil : (list, viewport, rows)
+                }
+                let list = candidates.count == 1 ? candidates.first : nil
+                let viewport = list?.viewport ?? body
+                let rows = list?.rows ?? []
+                let ordered = prefixes.map { prefix -> (any XCUIElementSnapshot)? in
+                    let matches = rows.filter { $0.label.hasPrefix(prefix) }
+                    return matches.count == 1 ? matches.first : nil
+                }
+                let frames = ordered.map { row -> CGRect? in
+                    guard let frame = row?.frame, usable(frame) else { return nil }
+                    return frame
+                }
+                let locatedFrames = frames.compactMap { $0 }
+                let bounds = locatedFrames.reduce(CGRect.null) { $0.union($1) }
+                observation = "lists=\(candidates.count);labels=\(rows.map(\.label));enabled=\(rows.map(\.isEnabled))"
+                    + ";frames=\(frames);viewport=\(viewport);drags=\(drags)"
+                if let list, rows.count == labels.count, ordered.compactMap({ $0?.label }) == labels,
+                   rows.allSatisfy(\.isEnabled), locatedFrames.count == labels.count,
+                   ObservedScreenGeometry.contains(bounds, in: viewport, scale: scale) {
+                    // Resolve live controls only after all three frames fit.
+                    // A List can recycle a row between snapshot and hit test.
+                    let buttons = list.element.buttons.matching(exactLabels).allElementsBoundByAccessibilityElement
+                    let operable = buttons.compactMap { button -> (label: String, element: XCUIElement)? in
+                        guard let bound = try? button.snapshot(), bound.elementType == .button, bound.isEnabled,
+                              rows.contains(where: { $0.label == bound.label && $0.frame == bound.frame }),
+                              button.isHittable else { return nil }
+                        return (bound.label, button)
+                    }
+                    observation += ";operable=\(operable.map(\.label))"
+                    if buttons.count == labels.count, operable.map(\.label).sorted() == labels.sorted(),
+                       let middle = operable.first(where: { $0.label == labels[1] }),
+                       ProcessInfo.processInfo.systemUptime <= deadline {
+                        settled = (middle.element, locatedFrames, viewport)
+                        break
+                    }
+                }
+
+                if drags < 6, ProcessInfo.processInfo.systemUptime < deadline,
+                   usable(viewport), candidates.count <= 1 {
+                    var drag = ObservedScreenGeometry.scrollDrag(for: bounds, in: viewport)
+                    if drag == nil, locatedFrames.count < labels.count {
+                        // Keep the viewports overlapping when an adjacent row
+                        // has no native frame yet. Use the observed group's
+                        // order before falling back to the caller's direction.
+                        let earlier: Bool
+                        if frames[0] == nil, frames[2] != nil { earlier = true }
+                        else if frames[2] == nil, frames[0] != nil { earlier = false }
+                        else if usable(bounds), bounds.midY != viewport.midY { earlier = bounds.midY < viewport.midY }
+                        else { earlier = searchEarlierRows }
+                        let offset = viewport.height / 4 * (earlier ? 1 : -1)
+                        let start = CGPoint(x: viewport.midX, y: viewport.midY)
+                        drag = (start, CGPoint(x: start.x, y: start.y + offset))
+                    }
+                    if let drag {
+                        let origin = app.coordinate(withNormalizedOffset: .zero)
+                        let window = app.frame
+                        let start = origin.withOffset(CGVector(dx: drag.start.x - window.minX, dy: drag.start.y - window.minY))
+                        let end = origin.withOffset(CGVector(dx: drag.end.x - window.minX, dy: drag.end.y - window.minY))
+                        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+                        drags += 1
+                        continue
+                    }
+                }
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+            } while ProcessInfo.processInfo.systemUptime < deadline
+
+            let result = try XCTUnwrap(settled,
+                "Expected three unique, fully visible and operable status rows on \(page): \(labels);\(observation)")
+            // The adjacent action uses the same List and body font. Allow for
+            // the scaled symbol and the disclosure indicator in a status row.
+            let heightLimit = regularHeight + 8
+            print("ACQUISITION_ROWS regularHeight=\(regularHeight);frames=\(result.frames);viewport=\(result.viewport)")
+            for frame in result.frames {
+                XCTAssertGreaterThanOrEqual(frame.height, 44)
+                XCTAssertLessThanOrEqual(frame.height, heightLimit)
+            }
+            // The distance between centers also measures layout outside
+            // the accessibility label, including any empty row space.
+            for (upper, lower) in zip(result.frames, result.frames.dropFirst()) {
+                XCTAssertEqual(lower.midY - upper.midY, regularHeight, accuracy: 8)
+            }
+            return result.anchor
+        }
+
+        func verifyDetailRow(_ title: String, regularHeight: CGFloat) {
+            let rows = app.collectionViews.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@", stateLabel(title, needsAttention)))
+            let row = visible(rows.firstMatch, navigation: title, searchEarlierRows: true)
+            XCTAssertEqual(rows.count, 1)
+            let frame = row.frame
+            XCTAssertTrue(usable(frame))
+            XCTAssertLessThanOrEqual(frame.height, regularHeight + 8)
         }
 
         tab(settings)
         tapRow(accountPage, on: settings)
         screen(accountPage)
-        tapRow("更新を確認", on: accountPage)
+        let settingsRowHeight = tapRow("更新を確認", on: accountPage)
         captureWarningEvidence("settings-acquisition-authentication-failed",
                                anchor: requireWarning(mappingWarning, screen: accountPage))
+        try verifyDataRows(needsAttention, on: accountPage, regularHeight: settingsRowHeight, searchEarlierRows: true)
         tapRow("名称データ", on: accountPage, searchEarlierRows: true)
         screen("名称データ")
+        verifyDetailRow("名称データ", regularHeight: settingsRowHeight)
         captureWarningEvidence("mapping-authentication-failed-cached",
                                anchor: requireWarning(mappingWarning, screen: "名称データ"))
         back(to: accountPage)
@@ -810,6 +947,7 @@ extension ApplicationChecks {
                                     ("授業時刻", "data-times-authentication-failed")] {
             tapRow(title, on: accountPage, searchEarlierRows: title == "リンク一覧")
             screen(title)
+            verifyDetailRow(title, regularHeight: settingsRowHeight)
             let warning = requireWarning(authenticationFailure, screen: title)
             captureWarningEvidence(identifier, anchor: warning)
             back(to: accountPage)
@@ -824,9 +962,10 @@ extension ApplicationChecks {
         let setup = "データを取得"
         screen(setup)
         XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
-        tapRow("更新を確認", on: setup)
+        let setupRowHeight = tapRow("更新を確認", on: setup)
         captureWarningEvidence("setup-acquisition-authentication-failed",
                                anchor: requireWarning(mappingWarning, screen: setup))
+        try verifyDataRows(needsAttention, on: setup, regularHeight: setupRowHeight, searchEarlierRows: true)
         tapToolbar("あとで設定", bar: setup)
         XCTAssertTrue(app.navigationBars[setup].waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons[settings].waitForExistence(timeout: 10), app.debugDescription)
@@ -836,14 +975,10 @@ extension ApplicationChecks {
         tab(settings)
         tapRow(accountPage, on: settings)
         screen(accountPage)
-        tapRow("更新を確認", on: accountPage)
-        let mapping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "名称データ")).firstMatch
-        _ = visible(mapping, navigation: accountPage)
-        let confirmed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
-                                                        "名称データ", "更新確認済み")).firstMatch
-        XCTAssertTrue(confirmed.waitForExistence(timeout: 15), app.debugDescription)
+        let recoveryRowHeight = tapRow("更新を確認", on: accountPage)
+        let compact = try verifyDataRows(upToDate, on: accountPage, regularHeight: recoveryRowHeight)
         XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
-        captureWarningEvidence("settings-authentication-revision-recovered", anchor: visible(confirmed))
+        captureWarningEvidence("settings-authentication-revision-recovered", anchor: compact)
     }
 }
 

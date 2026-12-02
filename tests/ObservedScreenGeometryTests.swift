@@ -14,6 +14,35 @@ final class ObservedScreenGeometryTests: XCTestCase {
         }
     }
 
+    func testIPadCompatibilityUsesTheWindowInTheSameCoordinatesAsItsBarsAndWarning() {
+        let app = CGRect(x: 0, y: 0, width: 410, height: 1180)
+        let window = CGRect(x: 205, y: 0, width: 410, height: 1180)
+        let navigation = CGRect(x: 205, y: 32, width: 410, height: 105.5)
+        let tab = CGRect(x: 205, y: 1097, width: 410, height: 83)
+        let warning = CGRect(x: 225, y: 230.5, width: 370, height: 70.5)
+        let previous = ObservedScreenGeometry.bodyViewport(app: app, navigation: navigation, tab: tab,
+                                                            keyboards: [], footers: [])
+        XCTAssertFalse(ObservedScreenGeometry.contains(warning, in: previous, scale: 2))
+        for bar in [navigation, tab] {
+            XCTAssertFalse(ObservedScreenGeometry.contains(bar, in: app, scale: 2))
+            XCTAssertEqual(ObservedScreenGeometry.windowFrame(containing: bar, app: app,
+                                                               windows: [app, window], scale: 2), window)
+            XCTAssertTrue(ObservedScreenGeometry.windowFrame(containing: bar, app: app,
+                                                             windows: [app], scale: 2).isNull)
+            XCTAssertTrue(ObservedScreenGeometry.windowFrame(containing: bar, app: app,
+                                                             windows: [window, window], scale: 2).isNull)
+        }
+        let observed = ObservedScreenGeometry.windowFrame(containing: navigation, app: app,
+                                                           windows: [window], scale: 2)
+        let viewport = ObservedScreenGeometry.bodyViewport(app: observed, navigation: navigation, tab: tab,
+                                                            keyboards: [], footers: [])
+        XCTAssertEqual(viewport, CGRect(x: 205, y: 137.5, width: 410, height: 959.5))
+        XCTAssertTrue(ObservedScreenGeometry.contains(warning, in: viewport, scale: 2))
+        XCTAssertFalse(ObservedScreenGeometry.contains(warning.offsetBy(dx: -21, dy: 0), in: viewport, scale: 2))
+        XCTAssertEqual(ObservedScreenGeometry.windowFrame(containing: navigation.offsetBy(dx: -205, dy: 0),
+                                                           app: app, windows: [], scale: 2), app)
+    }
+
     func testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry() {
         let app=CGRect(x:0,y:0,width:400,height:800)
         let nav=CGRect(x:0,y:40,width:400,height:60)
