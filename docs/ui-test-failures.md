@@ -1,3 +1,9 @@
+## #232 限定iOS 27で破損カウントダウンの予約取消が完了しない（2026-12-02）
+
+- `87cf80bf`、[限定46891697338・試行1のiOS 27.0／XcodeとSDK 27.2](https://github.com/n624-dev/takupoke-ios/actions/runs/46891697338/job/143497233649)。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は設定画面、破損警告、追加不可、再読込を通過した。14:51:10 UTCに確認ダイアログの「通知を取り消す」を押し、開始・終了の接触がアプリへ配送された。`ApplicationChecks+Notifications.swift:195` で10秒以内に「予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。」を確認できず、61.952秒で失敗。失敗時のAXと復元したPNG（61047バイト、SHA-256 `5c01e7e085d73a4f8aa2ba561e0b1113a1a0c24da5fdfaae772eaf9c52eef706`）は「予約済みのカウントダウン通知を確認できません。もう一度お試しください。」を表示し、新規追加は無効、再読込・通知取消・初期化の操作行は表示された。初期化、登録、再起動は未到達。テスト後の診断で `usernotificationsd` は稼働、サービスログの取得はタイムアウトした。取消中のコールバック時刻は記録されていない。
+- `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration|ApplicationChecks+Notifications.swift:195|予約済みのカウントダウン通知を確認|pendingStorageRecoveryIdentifiers` で #134・N183-CI3・#157 と当時のコードを照合。#134の初回は処理中から戻らず、今回はN183-CI3と同じ再試行案内まで戻った。現行の破損時取消は保留一覧だけを6秒以内に確認し、一覧が取得できる場合にだけカウントダウンの識別子を取り消す。デーモン稼働だけでは応答を証明できない。#157のiOS 27.0／SDK 27.2の保存期間復旧では最初の実保留一覧が70.86秒後に返った。`ab85c616` の全体試行1では両OSで通知取消から再起動まで完了し、試行2はiOS 27で通知取消を通過して新規入力で停止した。`87cf80bf` との製品コード差分はなく、このケースの差分は取消より後の名称入力判定。
+- 候補では、同じ所有アプリが実保留一覧を一度受け取ったことを90秒以内の準備条件とする。準備が不成立なら案内付きでテストを失敗させる。本番の取消確定を一度行い、6秒の実照会と10秒以内の成功文、追加不可、再読込、初期化の取消と確定、保存・再起動を引き続き検査する。今回のログだけでは下位の応答遅延の原因は確定せず、候補でiOS 27の実操作を再確認する。
+
 ## #232 全体CI試行2でカウントダウンの入力直後に末尾が返らない（2026-12-02）
 
 - `ab85c616`、[全体46845439230・試行2のiOS 27.0通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143439267620)、SDK 27.2。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は破損時の操作制限、通知取消、初期化の取消と確定、新規の実編集画面まで通過。12:28:05 UTC、`ApplicationChecks+Notifications.swift:219` の直後のAX値は `Fictional Recover`、期待は `Fictional Recovery`。ケース239.564秒。実欄への18件の編集通知が記録され、最後の通知はAX照会の開始後。失敗PNG（104367バイト、SHA-256 `2d7842c22b3abb82a398fc781c6c7ddc5f8f42abde167d22823546f05984d388`）には末尾の `y` とその直後のカーソルが表示された。保存の実操作と再起動後の照合は未到達。
