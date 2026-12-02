@@ -328,6 +328,16 @@ OBSERVE
         self.assertIn('bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)', recovery)
         self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
 
+    def test_pending_notice_scope_cannot_infer_a_sql_literal(self):
+        source = (ROOT / "Takupoke/TimetableView+WeekSection.swift").read_text()
+        review = block(source, "private func changeNotices(")
+        pending = block(review, "if !pending.isEmpty")
+        self.assertIn("let scopes: [String] = pending.map { day, targets -> String in", pending)
+        self.assertIn('NSLocalizedString("%@（%@）"', pending)
+        self.assertIn("String.localizedStringWithFormat(format, JapaneseDateDisplay.monthDay(day), TimetableDisplayText.classNames(classes))", pending)
+        self.assertIn('let scope: String = scopes.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")', pending)
+        self.assertIn("scope: scope, action: .changes", pending)
+
     def test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling(self):
         fixture = (ROOT / "tests/ui/ApplicationFixture+Grid.swift").read_text()
         lectures = block(fixture, 'if ProcessInfo.processInfo.arguments.contains("--week-warning-layout")')

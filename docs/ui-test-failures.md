@@ -7145,3 +7145,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 2026-12-02、基点 `acdfd9ab` の作業差分、Linux Swift 6.1.2。通知の実メソッドを切り出した検査は、既定クロージャの中括弧を関数本体と見なして `keepsDelivered` の宣言途中で停止した。バックグラウンドのキャンセル検査は同一試行で成功。通知履歴の照合とiOSでの配信には未到達。
 - `keepsDelivered|expected.*body|test_countdown_retries_missing` で生成Swiftを照合した。スコープの照合器は既定値nilで渡し、省略した場合は従来の履歴判定を使う。通知日時を跨ぐ条件と確認項目は維持する。
+
+## #243 週の変更対象範囲を `SQL` と推論してビルド停止（2026-12-02）
+
+- `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
+- `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
+- Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。

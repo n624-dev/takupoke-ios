@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`14114f8d442c71121eee9aae96b3ff4e801753193ff58694af15fa877da17ebe`
+`92e15f95a2e6e9a5f0fcc0de201ced886f8cc0613294ae1c56d36799102fe6db`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -49,6 +49,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
 - `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
 - `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors`
+- `test_pending_notice_scope_cannot_infer_a_sql_literal`
 - `test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling`
 - `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
 - `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
