@@ -7086,3 +7086,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `test_timetable_change_names|SchoolDate|TimetableLessonNames|型検査ダブル` で #242 の `SimulatorChangeRowSkipFixture` 未宣言と照合した。変更の表示だけが利用するAPIは `ChangeAnalysis.swift` に置く。元の試行に日付書式の実装と `SchoolDate` を加え、科目名・原文保持の既存の判定を維持する。
 - 依存追加後の同じ2件は、`periodTime` の入力範囲と表示区切りが同じ変数名で宣言されたため、Swift型検査の再宣言エラーで停止した。上記の型不足とは異なる。表示側の変数名を分け、既存の科目名と原文保持の判定を変えずに再実行する。
 - 同じ候補の独立Foundation XCTestでは、英国地域の数値日付が期待値の `1/4` でなく `01/04` と表示された。実装は標準書式の桁数を採用する。英国の月日順の確認には月名付きの `1 Apr` を使用し、XCTestでは日本語フォールバック、曜日、東京の時刻、年度境界も引き続き照合する。
+
+### #247 統合後の通知許可プローブが比較状態の型を参照できない（2026-12-02）
+
+- `bc5d7816`、Debian 13／Swift 6.1.2。`test_disabled_delivery_never_reads_os_settings_and_enabled_delivery_requires_real_status` は、OS照会を模して製品の通知許可処理を抽出し、生成先 `Probe.swift:136` の `status = nil` で未宣言のため型検査で停止した。許可・配信、画面表示は未到達。
+- `test_disabled_delivery_never_reads|test_actual_apply_keeps_denial|notification-auth-denied` で履歴と両側の実コードを照合した。比較状態に列挙を採用した後も旧プローブだけが文字列の状態を持っていた。同じ本番の列挙を読み込み、保存・読み込み失敗と日本語表示を照合する。既存のOS照会回数、拒否、前景への復帰、後着応答と設定保持の検査を維持する。

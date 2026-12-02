@@ -1377,6 +1377,7 @@ BRIDGE
         permission = block(source, "    func checkPermission() async")
         enable = "\n".join(block(source, name) for name in (
             "func setEnabled(", "func applyPreference(", "func confirmAuthorization()"))
+        status = block(source, "enum Status: Equatable {")
         gate_start = source.index("    private func deliveryAllowed() async -> Bool? {")
         gate_end = source.index("    private func apply(", gate_start)
         program = r'''import Foundation
@@ -1419,7 +1420,9 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     var specialsEnabled: Bool
     var requestingPermission = false
     let center: UNUserNotificationCenter
-    var message: String?
+    STATUS
+    var status: Status?
+    var message: String? { status?.message }
     var permissionMessage: String?
     private var deniedEnableRequest = false
     private var permissionReadSequence = 0, lastAppliedPermissionSequence = 0
@@ -1448,7 +1451,7 @@ ENABLE
                                            currentStatus: Authorization) async {
         let center = UNUserNotificationCenter(nil)
         let harness = Harness(true,false,center)
-        harness.message = "independent storage failure"
+        harness.status = .saveFailed
         let earlier = Task { () -> Bool? in
             if !newerDelivery { return await harness.evaluate() }
             await harness.checkPermission()
@@ -1469,7 +1472,7 @@ ENABLE
         center.complete(0,authorization:earlierStatus)
         let stale = await earlier.value
         precondition(stale == nil && harness.permissionMessage == expected)
-        precondition(harness.message == "independent storage failure" && center.count == 2)
+        precondition(harness.status == .saveFailed && harness.message == "通知の更新確認を保存できませんでした。" && center.count == 2)
     }
 
     @MainActor static func main() async {
@@ -1480,9 +1483,9 @@ ENABLE
         disabled.permissionMessage = "iPhoneの設定で通知を許可してください。"
         await disabled.checkPermission()
         precondition(disabled.permissionMessage == nil && disabled.message == nil && unavailable.count == 0)
-        disabled.message = "unrelated failure"
+        disabled.status = .loadFailed
         await disabled.checkPermission()
-        precondition(disabled.message == "unrelated failure" && unavailable.count == 0)
+        precondition(disabled.status == .loadFailed && disabled.message == "通知の比較データを読み込めませんでした。次の更新確認で再試行します。" && unavailable.count == 0)
 
         let denialCenter = UNUserNotificationCenter(UNNotificationSettings(.denied))
         let denied = Harness(false, false, denialCenter)
@@ -1521,13 +1524,13 @@ ENABLE
                 let harness = Harness(changes, specials, center)
                 for previous in [nil, "iPhoneの設定で通知を許可してください。", "unrelated failure"] {
                     harness.permissionMessage = previous
-                    harness.message = "independent storage failure"
+                    harness.status = .saveFailed
                     await harness.checkPermission()
                     let expected = enabled && status == .denied
                         ? "iPhoneの設定で通知を許可してください。"
                         : nil
                     precondition(harness.permissionMessage == expected)
-                    precondition(harness.message == "independent storage failure")
+                    precondition(harness.status == .saveFailed && harness.message == "通知の更新確認を保存できませんでした。")
                 }
                 precondition(center.count == (enabled ? 4 : 0))
             }
@@ -1540,7 +1543,7 @@ ENABLE
     }
 }
 '''.replace("BRIDGE", bridge).replace("OBSERVED", observed).replace("GATE", source[gate_start:gate_end]).replace(
-    "PERMISSION", permission).replace("ENABLE", enable)
+    "PERMISSION", permission).replace("ENABLE", enable).replace("STATUS", status)
         self.run_probe(compiler, program)
 
     def test_actual_apply_keeps_denial_storage_and_independent_delivery_results_separate(self):
