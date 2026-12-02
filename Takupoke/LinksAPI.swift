@@ -104,14 +104,23 @@ enum SyllabusLinkPolicy {
         .init(id: "19", name: "情報工学科（2018年度以前入学者）")
     ]
 
-    static func resolve(label: String, original: URL, departmentID: String, year: Int) -> URL {
-        guard label == "高専Webシラバス", original.scheme == "https", original.host == "l.n624.jp",
-              original.user == nil, original.password == nil, original.port == nil,
-              ["/gSBBt", "/KCWgd"].contains(original.path),
-              departments.contains(where: { $0.id == departmentID }), (1900...9999).contains(year) else { return original }
-        var url = URLComponents(string: "https://l.n624.jp/KCWgd")!
-        url.queryItems = [.init(name: "department_id", value: departmentID), .init(name: "year", value: String(year))]
-        return url.url ?? original
+    static func resolve(_ link: LinkItem, departmentID: String, year: Int) -> URL? {
+        guard let original = link.url else { return nil }
+        // Match the exact HTTPS authority of the shortener. User information,
+        // explicit ports and encoded or alternate host spellings do not match.
+        guard link.adjustment == "syllabusDepartmentYear",
+              original.absoluteString.hasPrefix("https://l.n624.jp/"),
+              departments.contains(where: { $0.id == departmentID }), (1900...9999).contains(year),
+              var adjusted = URLComponents(url: original, resolvingAgainstBaseURL: false) else { return original }
+        var query = adjusted.percentEncodedQueryItems ?? []
+        query.removeAll {
+            let name = $0.name.removingPercentEncoding
+            return name == "department_id" || name == "year"
+        }
+        query.append(URLQueryItem(name: "department_id", value: departmentID))
+        query.append(URLQueryItem(name: "year", value: String(year)))
+        adjusted.percentEncodedQueryItems = query
+        return adjusted.url ?? original
     }
 }
 
@@ -150,6 +159,7 @@ struct LinkItem: Codable, Equatable, Identifiable, Sendable {
     let recommendationOrder: Int
     let searchAliases: [String]
     let searchTerms: String
+    private(set) var adjustment: String? = nil
 
     var url: URL? { URL(string: href) }
     var displayColor: String { LinksPayload.colors.contains(color) ? color : "gray" }

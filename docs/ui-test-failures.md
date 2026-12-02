@@ -1,3 +1,9 @@
+## #232 リンク検査の単独コンパイルで既存の画面外依存が不足（2026-12-02）
+
+- 基点 `3236cc33` のローカル作業差分、Linux／Swift 6.1.2。旧候補は `LinksAPI.swift` の既定引数から `SchoolDate` を参照したため、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` がテスト用実装をコンパイルする段階で停止した。SwiftUI・Apple SDK・実画面は未実行。
+- `testLinkPreferencesSurviveRelaunch|LinkRow|Safari` でN161・N242などと照合。先例は実Safariの表示とアクセシビリティ照会、今回は独立検査のSwiftコンパイルで停止。既存の `LinkRow` が求めた日本時間の暦年を引き続き解決処理へ渡し、比較・保存の検査とコンパイル入力を維持する。
+- 同環境で4件のローカル抜粋実行を組み立てたとき、`DistributedRevisionCoordinator` が参照する既存の `MappingRevisionResult` をコンパイル入力に含めず停止した。この抜粋に製品と同じ型を含めて再実行する。
+
 ## iOS 26の試験カウントダウンで削除と挿入の直後に入力欄が空と記録された（2026-11-28）
 
 - `d0ab384`、[全体46099518301試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585)、iOS 26.5／SDK 27.2。`testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` は発表前の非表示と自動起点を確認し、ラベル欄の実タップ、キーボード表示、削除と入力のコマンドに到達した。03:42:39 UTC、`ApplicationChecks+Events.swift:239` の直後の `field.value` が空文字と記録され、ケース46.668秒で失敗。編集値の保存・再起動は未実行。失敗PNG1枚（127885バイト）。同じ[iOS 27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794667)のケースは成功した。失敗直後の画面と編集イベントを照合し、入力の実体とAXへの反映を区別する。
