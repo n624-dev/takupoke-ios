@@ -198,6 +198,12 @@ struct ChangeUnresolvedTargets: Codable, Equatable, Identifiable {
 
 }
 
+extension ChangeUnresolvedTargets {
+    static func selectableClasses(in pending: [Self]) -> [String] {
+        SchoolClassCatalog.selectable.filter { name in pending.contains { $0.scope.includes(name) } }
+    }
+}
+
 struct ChangeResolution {
     var records: [ScheduleChange] = []
     var unresolved: [ChangeUnresolvedTargets] = []
@@ -267,6 +273,7 @@ struct RetainedChangeEdition: Codable, Equatable {
     let parsedAt: Date
     let sourceModifiedAt: Date?
     var personalSourceIdentity: String? = nil
+    var sourceSelectionIdentity: String? = nil
     var records: [ScheduleChange]
 
     var provenance: ChangeEditionProvenance {
@@ -284,11 +291,20 @@ struct ChangeEditionProvenance: Codable, Hashable {
     let sourceModifiedAt: Date?
 }
 
+struct ChangeManualNoticeEvidence: Codable, Equatable {
+    var personalResults: [String]
+    var protectedPreviousResults: [String]
+    // Independently verified source values for applied corrections and exclusions.
+    var verifiedOriginals: [String: String]
+    var verifiedExclusions: [String]
+}
+
 struct ChangeAnalysis: Codable {
     static let parserVersion = SchoolClassCatalog.xlsxParserVersion
     var sourceModifiedAt: Date? = nil
     var personalEdit: Bool? = nil
     var personalSourceIdentity: String? = nil
+    var sourceSelectionIdentity: String? = nil
     var version = parserVersion
     var sourceDigest: String
     var sourceName: String
@@ -300,10 +316,12 @@ struct ChangeAnalysis: Codable {
     var unresolvedTargets: [ChangeUnresolvedTargets]? = nil
     var retainedEditions: [RetainedChangeEdition]? = nil
     var undonePersonalNoticeFingerprints: [String]? = nil
+    var manualNoticeEvidence: ChangeManualNoticeEvidence? = nil
     // Only a verified editor save can certify explicitly excluded source rows.
     var excludedSourceRowCount: Int? = nil
 
     var pendingTargets: [ChangeUnresolvedTargets] { unresolvedTargets ?? [] }
+    var pendingSelectableClasses: [String] { ChangeUnresolvedTargets.selectableClasses(in: pendingTargets) }
     var isPartial: Bool { !pendingTargets.isEmpty }
     var retainedRecords: [RetainedChangeEdition] { retainedEditions ?? [] }
     var scheduleRecords: [ScheduleChange] {
@@ -362,6 +380,7 @@ extension ChangeAnalysis {
 
     mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
                                  undoneOriginals: Set<String> = [], excludedRows: Set<Int> = [],
+                                 excludedOriginals: Set<String> = [],
                                  check: () throws -> Void) throws {
         guard isPartial, let previous else { return }
         let coverage = PendingChangeCoverage(pendingTargets)
@@ -369,7 +388,8 @@ extension ChangeAnalysis {
         var editions = previous.retainedRecords
         editions.append(RetainedChangeEdition(sourceDigest: previous.sourceDigest, sourceName: previous.sourceName,
             parserVersion: previous.version, defaultYear: previous.defaultYear, parsedAt: previous.parsedAt,
-            sourceModifiedAt: previous.sourceModifiedAt, personalSourceIdentity: previous.personalSourceIdentity, records: previous.records))
+            sourceModifiedAt: previous.sourceModifiedAt, personalSourceIdentity: previous.personalSourceIdentity,
+            sourceSelectionIdentity: previous.sourceSelectionIdentity, records: previous.records))
         typealias Identity = ScheduleNotificationSnapshot.Change
         // The identity keeps duplicate occurrences separate and can follow a row
         // across file versions. Older evidence can only fill a still-pending period.
@@ -378,6 +398,11 @@ extension ChangeAnalysis {
         let currentIdentities = Set(records.map(Identity.from))
         let retained = try editions.reversed().compactMap { edition -> RetainedChangeEdition? in
             var copy = edition
+            var originalRows = [String: Set<Int>]()
+            for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals.contains(record.raw_text) {
+                try check()
+                if let row = record.sourceRow { originalRows[record.raw_text, default: []].insert(row) }
+            }
             copy.records = try edition.records.compactMap { record in
                 try check()
                 guard coverage.includes(record) else { return nil }
@@ -385,9 +410,13 @@ extension ChangeAnalysis {
                 let matchesRow = edition.sourceDigest == sourceDigest && record.sourceRow.map {
                     excludedRows.contains($0) || (record.personallyEdited == true && undoneTargetRows.contains($0))
                 } == true
-                let samePersonalOriginal = record.personallyEdited == true && personalSourceIdentity != nil &&
+                let uniqueOriginal = originalRows[record.raw_text]?.count == 1
+                let samePersonalOriginal = uniqueOriginal && record.personallyEdited == true && personalSourceIdentity != nil &&
                     edition.personalSourceIdentity == personalSourceIdentity && undoneOriginals.contains(record.raw_text)
-                if matchesRow || samePersonalOriginal {
+                let sameExcludedOriginal = uniqueOriginal && sourceSelectionIdentity != nil &&
+                    (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
+                    excludedOriginals.contains(record.raw_text)
+                if matchesRow || samePersonalOriginal || sameExcludedOriginal {
                     undone.insert(identity.fingerprint)
                     return nil
                 }

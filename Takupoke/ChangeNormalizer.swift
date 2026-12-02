@@ -81,6 +81,14 @@ enum ChangeNormalizer {
         return replace(replace(normalized, "[ \\t\\f\\x0B]+", " "), "\\n+", "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
+
+    static func originalText(cells: [String], headers: [String]) -> String {
+        cells.enumerated().compactMap { column, value -> String? in
+            guard !value.isEmpty else { return nil }
+            let title = headers.indices.contains(column) && !headers[column].isEmpty ? headers[column] : "列\(column + 1)"
+            return "\(title):\(value)"
+        }.joined(separator: " | ")
+    }
     static func token(_ value: String) -> String {
         text(value).replacingOccurrences(of: " ", with: "").uppercased()
     }
@@ -277,11 +285,7 @@ enum ChangeNormalizer {
             }
             let rawCells = sourceRows.flatMap { $0.indices.contains(item.row - 1) ? $0[item.row - 1] : nil } ?? item.cells
             let labels = sourceHeaders ?? headers
-            let raw = rawCells.enumerated().compactMap { column, value -> String? in
-                guard !value.isEmpty else { return nil }
-                let title = labels.indices.contains(column) && !labels[column].isEmpty ? labels[column] : "列\(column + 1)"
-                return "\(title):\(value)"
-            }.joined(separator: " | ")
+            let raw = originalText(cells: rawCells, headers: labels)
             let originalDate: String?
             if let workbook, let year = defaultYear {
                 originalDate = workbook.displayCell(row: item.row, column: dateIndex, year: year)
@@ -559,6 +563,30 @@ extension ChangeEditTable {
         let allExcluded = !sourceRows.isEmpty && sourceRows.allSatisfy { edits[$0]?.excluded == true }
         return try ChangeNormalizer.resolve(table, defaultYear: defaultYear, check: check, allowEmptyPreview: allExcluded,
             sourceRows: rows, sourceHeaders: originalHeaders ?? headers, workbook: self, edits: edits, editions: editions)
+    }
+
+    /// Validate unedited rows independently of the values that let the editor save.
+    func schoolNoticeRecords(defaultYear: Int, check: () throws -> Void) throws -> [ScheduleChange]? {
+        guard sheet == "時間割変更", let originalHeaders, originalHeaders.count <= headers.count,
+              (try? ChangeNormalizer.headerIndex(rows)) == headerRow - 1,
+              headerSources?.isEmpty != false, cellIssues[headerRow]?.isEmpty != false else { return nil }
+        let names = originalHeaders.map(ChangeNormalizer.text).filter { !$0.isEmpty }
+        guard Set(names).count == names.count,
+              names.filter({ ["曜日", "曜"].contains(ChangeNormalizer.token($0)) }).count <= 1,
+              originalHeaders.indices.allSatisfy({ column in
+                  originalHeaders[column].isEmpty ? headers[column] == "列\(column + 1)" :
+                      ChangeNormalizer.text(headers[column]) == ChangeNormalizer.text(originalHeaders[column])
+              }) else { return nil }
+        let invalid = try review(edits: [:], defaultYear: defaultYear, check: check)
+        var exclusions = invalid.compactMapValues { issues -> ChangeRowEdit? in
+            issues.contains(where: { $0.code != .unknownAll }) ? .init(excluded: true) : nil
+        }
+        for row in rowIDs where rows[row - 1].dropFirst(originalHeaders.count).contains(where: { !ChangeNormalizer.text($0).isEmpty }) {
+            try check()
+            exclusions[row] = .init(excluded: true)
+        }
+        do { return try recordsAfterReview(edits: exclusions, defaultYear: defaultYear, check: check).records }
+        catch let error as ChangeParseError where error.code == .limit { return nil }
     }
 }
 

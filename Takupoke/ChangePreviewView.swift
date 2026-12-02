@@ -67,6 +67,10 @@ struct ChangePreviewView: View {
     @State private var selectedClass = ""
     @State private var error: String?
 
+    private var classes: [String] {
+        Set(records.map(\.displayClassName) + ChangeUnresolvedTargets.selectableClasses(in: unresolved)).sorted()
+    }
+
     var body: some View {
         List {
             if !pending.isEmpty {
@@ -76,7 +80,7 @@ struct ChangePreviewView: View {
             ChangePendingWarning(targets: unresolved.filter { selectedClass.isEmpty || $0.scope.includes(selectedClass) })
             Picker("クラス", selection: $selectedClass) {
                 Text("すべて").tag("")
-                ForEach(Set(records.map(\.displayClassName)).sorted(), id: \.self) { name in
+                ForEach(classes, id: \.self) { name in
                     Text(TimetableDisplayText.className(name)).tag(name)
                 }
             }

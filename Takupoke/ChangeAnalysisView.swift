@@ -16,11 +16,8 @@ struct ChangeAnalysisView: View {
     private var analysis: ChangeAnalysis? { model.state.changeAnalysis }
     private var classes: [String] {
         guard let analysis else { return [] }
-        let pending = SchoolClassCatalog.selectable.filter { name in
-            analysis.pendingTargets.contains { $0.scope.includes(name) }
-        }
         let retained = analysis.retainedRecords.flatMap { $0.records.map(\.displayClassName) }
-        return Set(analysis.records.map(\.displayClassName) + pending + retained).sorted()
+        return Set(analysis.records.map(\.displayClassName) + analysis.pendingSelectableClasses + retained).sorted()
     }
     private var visible: [ScheduleChange] {
         ScheduleChange.distinctSourceRows((analysis?.records ?? []).filter { selectedClass.isEmpty || $0.displayClassName == selectedClass })

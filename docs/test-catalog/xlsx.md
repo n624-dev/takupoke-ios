@@ -1,7 +1,7 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`3298540d4533da16ad77bb43c20b5eb4a2c758465a113f33f536eac591c3ddca`
+`5d217bf290428d13408f96fd4626fc4e8ffe870b6314cbaa206ed3b379c6d257`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -75,6 +75,9 @@ bash tools/test-parsing.sh
 - `testRetainedPeriodsFollowUnknownTimesAndCannotReturnAfterWithdrawal`
 - `testExplicitExclusionDoesNotReturnFromTheSamePendingSlot`
 - `testUndoFollowsARestoredPersonalTargetAcrossWorkbookDigests`
+- `testMovedExplicitExclusionDoesNotRestorePreviousConfirmedRowAcrossDigests`
+- `testChangedWorkbookManualRescueNotifiesOnlyVerifiedSchoolUpdates`
+- `testFirstPendingOnlyImportExposesOnlyExistingSelectableClasses`
 - `testPersistenceFailureAndNewSourceKeepLastGoodResult`
 - `testInvalidYearCannotReplaceAcceptedSqliteDatesAndFreshnessUsesYearAndConsents`
 - `testPersonalCorrectionSurvivesInsertedRowsAndYieldsToSchoolCorrection`

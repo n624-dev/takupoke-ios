@@ -127,6 +127,30 @@ final class ScheduleNotificationTests: XCTestCase {
         var partial = try reconcile(waiting, [unknown, new])
         XCTAssertEqual(partial.heldChangeTargets?.count, 1)
         XCTAssertEqual(partial.pending["changes"]?.count, 1)
+        let separateID = try XCTUnwrap(partial.pending["changes"]?.fingerprint)
+
+        // The separate confirmed notice has not been acknowledged in the app.
+        // Either earlier write may already have reached the notification center.
+        let both = try reconcile(partial, [held, new])
+        XCTAssertNil(both.heldChangeTargets)
+        let outgoing = try XCTUnwrap(both.pending["changes"]?.changeTargets)
+        XCTAssertEqual(outgoing.count, 2)
+        XCTAssertEqual(outgoing.map { $0.expectedFingerprints.count }, [2, 2])
+        let resumed = both.undeliveredTargets(outgoing, acceptedRevisions: [separateID])
+        XCTAssertEqual(try Snapshot.notice(resumed).fingerprint, expectedID)
+        let remainingNew = both.undeliveredTargets(outgoing, acceptedRevisions: [expectedID])
+        XCTAssertEqual(try Snapshot.notice(remainingNew).fingerprint, separateID)
+        XCTAssertTrue(both.undeliveredTargets(outgoing, acceptedRevisions: [expectedID, separateID]).isEmpty)
+        let reopened = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(both))
+        let afterRelaunch = try reconcile(reopened, [held, new])
+        XCTAssertEqual(afterRelaunch.pending["changes"]?.fingerprint, both.pending["changes"]?.fingerprint)
+
+        var acceptedBeforeReplacement = partial
+        acceptedBeforeReplacement.acknowledgeHeldChanges(acceptedRevisions: [expectedID])
+        XCTAssertNil(acceptedBeforeReplacement.heldChangeTargets)
+        let afterReplacement = try reconcile(acceptedBeforeReplacement, [held, new])
+        XCTAssertEqual(afterReplacement.pending["changes"]?.fingerprint, separateID)
+
         partial.pending.removeValue(forKey: "changes")
         let resolved = try reconcile(partial, [held, new])
         XCTAssertNil(resolved.heldChangeTargets)
