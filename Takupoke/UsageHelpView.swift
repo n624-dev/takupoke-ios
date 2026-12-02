@@ -3,7 +3,7 @@ import SwiftUI
 enum UsageHelpTopic: String, CaseIterable, Identifiable {
     case gettingStarted, timetable, links, updates, troubleshooting
     var id: String { rawValue }
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .gettingStarted: return "はじめに"
         case .timetable: return "時間割を見る"
@@ -27,7 +27,11 @@ struct UsageHelpView: View {
     var body: some View {
         List(UsageHelpTopic.allCases) { topic in
             NavigationLink { UsageHelpTopicView(topic: topic) } label: {
-                Label(topic.title, systemImage: topic.icon)
+                Label {
+                    Text(topic.title)
+                } icon: {
+                    Image(systemName: topic.icon)
+                }
             }
         }
         .navigationTitle("使い方")
@@ -47,7 +51,7 @@ struct UsageHelpTopicView: View {
             case .troubleshooting: troubleshooting
             }
         }
-        .navigationTitle(topic.title)
+        .navigationTitle(Text(topic.title))
         .navigationBarTitleDisplayMode(.inline)
     }
 
