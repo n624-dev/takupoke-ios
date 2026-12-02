@@ -1,3 +1,8 @@
+## #232 シラバスの指定リンクでパスなしのURLを調整しない（2026-12-02）
+
+- `dc366ff4` の解決処理、Linux／Swift 6.1.2の局所XCTest。07:38 UTCに `testSyllabusAdjustmentAcceptsTheExactAuthorityWithAnEmptyPath` でパスが空の4条件が失敗した。URLを開く前の文字列が元のままで、`/` がある対照と他4件は成功。Apple SDK・実画面は未検査。
+- `LinkRow|testLinkPreferencesSurviveRelaunch|Safari` でN161・N242と照合。今回は画面照会やSafariの接続前に、URLのホスト直後に `/` を要求していた。ホスト直後の `/`、`?`、`#` または終端を許し、資格情報・ポート・別ホストの拒否と既存クエリ・パスの保持を検査する。
+
 ## #232 リンク検査の単独コンパイルで既存の画面外依存が不足（2026-12-02）
 
 - 基点 `3236cc33` のローカル作業差分、Linux／Swift 6.1.2。旧候補は `LinksAPI.swift` の既定引数から `SchoolDate` を参照したため、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` がテスト用実装をコンパイルする段階で停止した。SwiftUI・Apple SDK・実画面は未実行。

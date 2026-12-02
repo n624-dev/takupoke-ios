@@ -1,7 +1,7 @@
 # 名称対応・パッケージ・認証取得
 
 対応関係・宣言名・実行方法のSHA-256：
-`13c1d76b2b4b9a4a5f42fc183d1056c2023b93dce74f4732b0d06a9a2556b742`
+`379c38895a121d61ca0293f0a00ea76246bad6b158ac14ce9b7167e7fd8ba3f3`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -93,6 +93,7 @@ python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v
 - `testMappingAccessTokenCacheKeepsScopeAndExpirySeparate`
 - `testSyllabusAdjustmentPreservesTheDeliveredPathAndUnrelatedQuery`
 - `testSyllabusAdjustmentLeavesUnrecognizedOrIneligibleLinksUnchanged`
+- `testSyllabusAdjustmentAcceptsTheExactAuthorityWithAnEmptyPath`
 - `testSyllabusAdjustmentCanBeAddedToLegacyCacheWithoutChangingLinkPreferences`
 - `testLinkOpeningModeUsesHTTPSOnlyAndKeepsOverrideTemporary`
 - `testRecommendationsRespectVisibilityAndAstroOrdering`

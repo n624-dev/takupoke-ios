@@ -278,12 +278,31 @@ final class LinksTests: XCTestCase {
             "http://l.n624.jp/fictional", "https://example.invalid/fictional",
             "https://l.n624.jp.example.invalid/fictional", "https://L.n624.jp/fictional",
             "https://%6C.n624.jp/fictional", "https://l.n624.jp:443/fictional",
-            "https://l.n624.jp:/fictional", "https://user:password@l.n624.jp/fictional"
+            "https://l.n624.jp:/fictional", "https://user:password@l.n624.jp/fictional",
+            "https://l.n624.jp:443?ref=fictional", "https://l.n624.jp:#fictional",
+            "https://l.n624.jp@other.example.invalid?ref=fictional", "https://l.n624.jp.#fictional"
         ]
         for href in ineligible {
             let link = item(href: href, adjustment: "syllabusDepartmentYear")
             XCTAssertNotNil(link.url)
             XCTAssertEqual(SyllabusLinkPolicy.resolve(link, departmentID: "49", year: 2033), link.url)
+        }
+    }
+
+    func testSyllabusAdjustmentAcceptsTheExactAuthorityWithAnEmptyPath() {
+        let authority = "https://l.n624.jp"
+        let parameters = "department_id=49&year=2033"
+        let examples = [
+            ("", "?" + parameters),
+            ("/", "/?" + parameters),
+            ("?ref=fictional", "?ref=fictional&" + parameters),
+            ("#fictional", "?" + parameters + "#fictional"),
+            ("?year=2032&ref=fictional#anchor", "?ref=fictional&" + parameters + "#anchor")
+        ]
+        for (suffix, expected) in examples {
+            let link = item(href: authority + suffix, adjustment: "syllabusDepartmentYear")
+            XCTAssertEqual(SyllabusLinkPolicy.resolve(link, departmentID: "49", year: 2033)?.absoluteString,
+                           authority + expected)
         }
     }
 

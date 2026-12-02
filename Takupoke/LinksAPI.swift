@@ -106,10 +106,16 @@ enum SyllabusLinkPolicy {
 
     static func resolve(_ link: LinkItem, departmentID: String, year: Int) -> URL? {
         guard let original = link.url else { return nil }
+        let host = "l.n624.jp"
+        let authority = "https://\(host)".utf8
+        let href = link.href.utf8
         // Match the exact HTTPS authority of the shortener. User information,
         // explicit ports and encoded or alternate host spellings do not match.
         guard link.adjustment == "syllabusDepartmentYear",
-              original.absoluteString.hasPrefix("https://l.n624.jp/"),
+              href.starts(with: authority),
+              href.dropFirst(authority.count).first.map({ "/?#".utf8.contains($0) }) ?? true,
+              original.scheme == "https", original.host == host,
+              original.user == nil, original.password == nil, original.port == nil,
               departments.contains(where: { $0.id == departmentID }), (1900...9999).contains(year),
               var adjusted = URLComponents(url: original, resolvingAgainstBaseURL: false) else { return original }
         var query = adjusted.percentEncodedQueryItems ?? []
