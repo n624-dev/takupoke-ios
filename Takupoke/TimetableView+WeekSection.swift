@@ -33,6 +33,7 @@ extension TimetableView {
         let selected = weekStart
         let hasPrevious = selected.addingDays(-7).map { bounds.contains($0) } ?? false
         let hasNext = selected.addingDays(7).map { bounds.contains($0) } ?? false
+        let wrapLongLabels = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
         return ViewThatFits(in: .horizontal) {
             weekControlRow(start: selected, compact: false, hasPrevious: hasPrevious, hasNext: hasNext)
             weekControlRow(start: selected, compact: true, hasPrevious: hasPrevious, hasNext: hasNext)
@@ -42,9 +43,9 @@ extension TimetableView {
                     calendarButton(start: selected, compact: true, fitsOwnRow: true)
                 }
                 HStack {
-                    previousWeekButton(available: hasPrevious)
+                    previousWeekButton(available: hasPrevious, wrapsLabel: wrapLongLabels)
                     Spacer()
-                    nextWeekButton(available: hasNext)
+                    nextWeekButton(available: hasNext, wrapsLabel: wrapLongLabels)
                 }
             }
         }
@@ -230,21 +231,25 @@ extension TimetableView {
         }
     }
 
-    @ViewBuilder private func previousWeekButton(available: Bool) -> some View {
+    @ViewBuilder private func previousWeekButton(available: Bool, wrapsLabel: Bool = false) -> some View {
         if available {
             Button { moveWeek(-7) } label: {
-                Text(String(localized: "前週", comment: "Button moving to the previous timetable week.")).fixedSize().foregroundStyle(weekControlColor)
+                Text("前週", comment: "Button moving to the previous timetable week.")
+                    .fixedSize(horizontal: !wrapsLabel, vertical: true)
+                    .foregroundStyle(weekControlColor)
             }
-            .fixedSize()
+            .fixedSize(horizontal: !wrapsLabel, vertical: true)
         }
     }
 
-    @ViewBuilder private func nextWeekButton(available: Bool) -> some View {
+    @ViewBuilder private func nextWeekButton(available: Bool, wrapsLabel: Bool = false) -> some View {
         if available {
             Button { moveWeek(7) } label: {
-                Text(String(localized: "翌週", comment: "Button moving to the next timetable week.")).fixedSize().foregroundStyle(weekControlColor)
+                Text("翌週", comment: "Button moving to the next timetable week.")
+                    .fixedSize(horizontal: !wrapsLabel, vertical: true)
+                    .foregroundStyle(weekControlColor)
             }
-            .fixedSize()
+            .fixedSize(horizontal: !wrapsLabel, vertical: true)
         }
     }
 
