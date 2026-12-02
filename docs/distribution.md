@@ -47,10 +47,10 @@
 ワークフローは [ios-release.yml](../.github/workflows/ios-release.yml) です。
 
 1. **checks**：架空データで配布スクリプトをテスト。
-2. **Native・simulator・manual**：Native PDF／復旧検査、iOS 26・27の通常UI各2組、手動訂正各5ケースと、警告経路の追加8件を専用Runnerで実行。
-3. **release ジョブ内のビルド**：公開前の全24検査が成功してから、ホストテスト・ファイル選択UI検証・iPhone向けReleaseビルドを実行し、`Payload/Takupoke.app` をIPA化。署名用Secretsは不要。
+2. **Native・simulator・manual**：Native PDF／復旧検査、iOS 26・27の通常UI各2組、手動訂正各5ケースと、警告経路の追加8件を専用Runnerで実行。日本語・英語のローカライズ検査は同じ実行から [ios-localization.yml](../.github/workflows/ios-localization.yml) を呼びます。
+3. **release ジョブ内のビルド**：公開前の全25検査が成功してから、ホストテスト・ファイル選択UI検証・iPhone向けReleaseビルドを実行し、`Payload/Takupoke.app` をIPA化。署名用Secretsは不要。
 4. **Source 生成**：IPA の Info.plist、対象 OS、実行ファイル、サイズを検査して Source を生成。不一致があれば停止。
-5. **公開前の検証確認**：`tools/release_gate.py`が同じ実行ID・再実行回・コミットの配布検査・Native・通常UI・手動訂正・警告経路の追加検査を含む全24検査の成功を確認します。未完了なら60秒間隔で待機し、失敗・中止・想定外のスキップ・APIエラー・時間切れでは公開を停止します。
+5. **公開前の検証確認**：`tools/release_gate.py`が同じ実行ID・再実行回・コミットの配布検査・Native・通常UI・手動訂正・警告経路の追加検査・ローカライズを含む全25検査の成功を確認します。未完了なら60秒間隔で待機し、失敗・中止・想定外のスキップ・APIエラー・時間切れでは公開を停止します。
 6. **同じ release ジョブ内の公開**：撮影台帳、対象コミットと画像集合、Codex・利用者の両方の承認を検証した後、Releaseをdraftとして作成して4個の成果物をアップロード。再ダウンロードした内容のSHA-256が一致した後に公開し、Latestを切り替え。
 
 PR と配布対象外のブランチは、読み取り権限だけの `build-check` ジョブでビルドします。ジョブ間の IPA 受け渡し用 artifact は作成しません。
