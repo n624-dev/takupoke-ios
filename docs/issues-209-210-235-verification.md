@@ -82,4 +82,8 @@ Linux x86_64、Swift 6.1.2、最適化ビルド、同じ架空JSON。デコー�
 - `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は、6行目と7行目を個別に選択して学年を入力し、確定、反映の取消と確定、保存済みの除外と保持、再編集、再起動を検査する。通常UI Aと限定 `rows` の登録は共通。既存ケースで同じ実入力から保存後までを確認できる。
 - 全体46892941993試行1では6行目の入力を実画面で確認し、TextFieldの値の照会が10秒で停止した。失敗索引で `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch|change-group-value|選んだ行に入力|field-edit-changed|typeText` を検索し、最初の値照合を追加した `176cb981`、同一ケースの解析済み照会をsnapshot化した `08cfd671`、試験名の直後照会を変更した `5f7c3c11` と、同じ編集処理で両OS成功の `123ceef3` を比較した。候補は確定前に唯一の実TextFieldの現在値を1回のsnapshotから取り、行に対応する値との完全一致と10秒上限を維持する。 [iOS 27通常Aの失敗](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830206) · [画面と到達点の記録](ui-test-failures.md#pr-245のios-27通常aで変更行グループの学年入力を照合できない2026-12-02)
 - Linux x86_64／Swift 6.1.2でUI manifest 56件、UIランナー18件、変更プレビュー9件、テスト一覧499登録の基点比較が成功した。生成プロジェクトを調べる最初の一時変換コマンドは、変換元の代わりに出力指定 `-` を読んで停止した。引数修正後は通常UIと限定 `rows` の生成、変更ケースの参照、対象Swiftの構文検査が成功した。Linux XCTestと代替のsnapshot型で判定式を型検査した。
-- このLinux検査の後、同じ候補 `2ec1f1e8` の[限定 `rows` 46934024615・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46934024615/attempts/1)はiOS 27.0／XcodeとSDK 27.2で成功した。ケース634.674秒。学年の実入力と確定、反映の取消と確定、除外と保持、再編集と再起動を確認した。今回取り込む破損カウントダウンのテストはこの限定の対象外。
+- このLinux検査の後、同じ候補 `2ec1f1e8` の[限定 `rows` 46934024615・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46934024615/attempts/1)はiOS 27.0／XcodeとSDK 27.2で成功した。ケース634.674秒。学年の実入力と確定、反映の取消と確定、除外と保持、再編集と再起動を確認した。この成功は後から取り込んだ操作前の照会候補を含まない。
+
+### #245 iOS 26.5の週送り
+
+- 全体46892941993試行1の `372f4b18` は往路の高さ調整中に99.6515msを観測し、90msの基準を超えた。iOS 26.5／SDK 27.2の `461c5d15` による着地診断では、実枠から再計算した最大間隔は往路66.370ms、復路49.968ms。両方向の枠欠測は0件、ケース48.541秒。限定1回では先行の停止を再現できず、通常UIの90msの基準を維持する。 [全体のiOS 26.5通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830312) · [着地診断46945152318・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945152318/attempts/1)

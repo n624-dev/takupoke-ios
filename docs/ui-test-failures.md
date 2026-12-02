@@ -6970,3 +6970,14 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - `8f3cf78a` の[専用 `countdown-storage-service` 46952489430・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46952489430/attempts/1)はiOS 27.0／XcodeとSDK 27.2。`countdown-storage` では `027a634a` のネイティブ要求が同期復帰し、アプリ内の記録時刻で53.78秒後に生コールバック、続いて `countdown-storage-preparation-pending-complete` が記録された。その後「予約済み通知を取り消す」の画面照会に進み、19:50:42 UTCに `ApplicationChecks+Navigation.swift:142` のsnapshot照会が時間切れで、359.887秒で失敗した。実取消確定は未到達。
 - 別のシミュレーターの `countdown-school-notices` は、19:49:40と19:49:46 UTCに `6e968a1a`、`ca9c5642` の要求と同期復帰を記録し、観測内に対応するコールバックがなかった。最初の通知状態を照合する `ApplicationChecks+Notifications.swift:149` で19:50:57 UTCに94.488秒で失敗し、4件の予約照合までは未到達。どちらも別条件の専用実行で、#245の通常フローの取消応答時間を示す記録は得ていない。
+
+## iOS 27の変更行と通知日の操作前に可視範囲の照会が停止（2026-12-02）
+
+- `87cf80bf` の[#244全体46891711658・試行1の通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567566)はiOS 27.0／SDK 27.2。変更行ケースで4行目の実入力とキーボード閉鎖の後、「この行を除外」の存在を2回再照会し、アプリ枠の再照会で `ApplicationChecks+Navigation.swift:138` が時間切れ。19:20:28 UTC、ケース647.028秒。4行目の除外解除と二度目の保存は未到達。[同試行の通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567394)は個人予定に数字 `2` を入力し、キーボード表示を確認した後、`countdown-delete-reminder-0` の存在を2回再照会して同じアプリ枠の照会で停止。16:07:35 UTC、ケース371.225秒。削除と保存に未到達。
+- `この行を除外|予約済み通知を取り消す|countdown-delete-reminder-0|Timed out while evaluating UI query` でN153、N239、先行の通知日数のキーボード照会と #245 の学年入力を照合した。N153のキーボード列挙、N239の接触時間、#245の6行目の入力値照会と異なり、今回は後続操作前のアプリ枠またはTabBarの照会で止まった。#244の専用診断での通知取消も、上記のとおり実ボタンへの接触前に停止した。
+- #244の `d6bbbf5d` と `a9f70722` を取り込み、該当する3操作で現在の可視範囲と対象の枠を同じ実スナップショットで読む。4行目の操作準備の45秒以内には、同じ観測でスイッチの外枠・有効状態・値を取り、一意な実内部スイッチの値と照合して0.33秒の操作を送る。通知日の削除は実キーボードの枠を必要とする。通知取消は続く確認ダイアログと製品の実照会・完了表示を引き続き検査する。iOSでの候補の結果は未確認。
+
+## #245 iOS 26.5通常Bの週送りで高さ調整の実枠間隔が99.651ms（2026-12-02）
+
+- `372f4b18` の[全体46892941993・試行1の通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830312)はiOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は17:51:10 UTCに `ApplicationChecks+WeekAppearance.swift:490` で高さ調整中99.6515msを観測し、90msの基準を超えた。26枠で欠測0件。往路で停止し、ケース59.042秒。
+- `461c5d15` の[限定46945152318・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945152318/attempts/1)は同じOSとSDKで着地を計測し、往路の最大66.370ms、復路49.968ms。28／29枠で欠測0件、ケース48.541秒。90msを超えた事象は限定1回では再現しなかった。通常UIは元の90ms基準と既存の計測を使う。
