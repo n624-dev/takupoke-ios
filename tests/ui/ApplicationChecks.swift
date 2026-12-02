@@ -88,12 +88,6 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
                 "--grid-probe", "--first-failed-special", "--week-warning-layout", "--fixture-input-trace",
             ],
             "testTimetableDynamicTypeScalesAndRestoresStandardLayout": ["--grid-probe"],
-            "testSharedTimetableRectanglesFollowVisibleOverlap": [
-                "--grid-probe", "--normal-only", "--week-overlap-layout", "--fixture-input-trace",
-            ],
-            "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery": [
-                "--grid-probe", "--first-failed-special", "--week-warning-layout", "--fixture-input-trace",
-            ],
             "testTimetableUsesSystemTextSize": ["--grid-probe", "--system-text-size", "--fixture-input-trace"],
             "testMergedCardsFromAllSources": ["--fixture-input-trace"],
             "testTimetableCommonClocksAndEventOnlyWeekScale": ["--grid-probe", "--normal-only"],

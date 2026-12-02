@@ -18,11 +18,11 @@ extension ApplicationChecks {
     }
     func testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails() {
         for title in ["試験時間割", "試験返却時間割"] {
-            let warning = title + "の選択した資料をまだ反映できていません。正常な解析結果がありません。"
+            let warning = title + "の資料を解析できませんでした。正常な解析結果がありません。"
             XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 10), app.debugDescription)
         }
         captureWarningEvidence("home-first-special-parse-failure",
-            anchor: visible(app.staticTexts["試験時間割の選択した資料をまだ反映できていません。正常な解析結果がありません。"]))
+            anchor: visible(app.staticTexts["試験時間割の資料を解析できませんでした。正常な解析結果がありません。"]))
         tab("時間割")
         for title in ["試験時間割", "試験返却時間割"] {
             let warning = title + "の資料を解析できませんでした。正常な解析結果がありません。"
@@ -45,7 +45,7 @@ extension ApplicationChecks {
         }
         app.terminate(); app.launchArguments.removeAll { $0 == "--reset-fixture" }
         launchReady()
-        XCTAssertTrue(app.staticTexts["試験時間割の選択した資料をまだ反映できていません。正常な解析結果がありません。"].exists)
+        XCTAssertTrue(app.staticTexts["試験時間割の資料を解析できませんでした。正常な解析結果がありません。"].exists)
     }
 
     private func readyWeekCard(matching matches: @escaping (String) -> Bool) -> CGRect? {

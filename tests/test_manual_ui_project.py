@@ -211,7 +211,10 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertIn('contactRecoveryButton("訂正対象から外す", id:removeID, towardTop:true)',withdrawal)
         self.assertLess(focused.index("requireFourthCorrectionRefused("), focused.index('contactRecoveryButton("訂正対象から外す"'))
         self.assertIn('selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")',withdrawal)
-        self.assertIn('persistAndRequireProof([subjectKey:subject, teacherKey:teacher, replacementKey:replacement])',withdrawal)
+        self.assertRegex(withdrawal, r'persistAndRequireProof\(\[subjectKey:subject, teacherKey:teacher, replacementKey:replacement\],\s+'
+                         r'adoptionEvidence: "recovery-manual-replacement-adopted"\)')
+        self.assertLess(checks.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)'),
+                        checks.index('if let adoptionEvidence { captureWarningEvidence(adoptionEvidence, anchor: adopted) }'))
         self.assertIn('coordinator.removeOptionalCorrection(field, values: manualValues,',changed)
         self.assertIn('.accessibilityIdentifier("manual-remove-" + field.id)',changed)
         self.assertIn('visible(button,knownID:knownID,buttonLabel:title,ownerID:ownerID,barTitle:barTitle).tap()',checks)

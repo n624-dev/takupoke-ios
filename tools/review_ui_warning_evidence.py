@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import zipfile
 
-from ui_test_manifest import MANUAL_CASES
+from ui_test_manifest import IPAD_WARNING_TEST, MANUAL_CASES
 from ui_warning_evidence import (CATALOG, FILE_NAME, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
                                  png_dimensions, read_json)
 
@@ -112,11 +112,12 @@ def check_coverage(images):
     required = set(read_json(CATALOG)["requiredCheckpoints"])
     registered = checkpoints()
     absent = required - registered.keys()
-    standard = required - absent - {"ipad-phone-compatibility-home-warning"}
+    compatibility = {identifier for identifier, (test, _) in registered.items() if test == IPAD_WARNING_TEST}
+    standard = required - absent - compatibility
     missing = sorted(f"{identifier}/iOS {major}" for identifier in standard for major in (26, 27)
                      if (identifier, major, "light", "large", "iPhone 16") not in images)
-    if ("ipad-phone-compatibility-home-warning", 27, "light", "large", "iPad (A16)") not in images:
-        missing.append("ipad-phone-compatibility-home-warning/iPad iPhone mode")
+    missing += sorted(f"{identifier}/iPad iPhone mode" for identifier in compatibility
+                      if (identifier, 27, "light", "large", "iPad (A16)") not in images)
     authentication = "testAuthenticationFailureIsVisibleInSettingsAndSetup"
     timetable = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
     for profile, appearance, size, case in (

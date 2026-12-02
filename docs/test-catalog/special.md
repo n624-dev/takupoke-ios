@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`abba21838eab2e6cc2d8425306792b8b5260af36e59a9f8a7fc4a778055d3d1d`
+`8da25b252965692d0733f50d177f1da838a45888938b1e14fa0e0a171c383c6f`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -116,6 +116,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testFirstAcquisitionFailureWithNoSelectionIsDistinctFromCancellation`
 - `testLoadingFailureAndUnselectedAreDistinctForBothKinds`
 - `testFirstFailedAnalysisAndPreviousSuccessUseDifferentWarnings`
+- `testPreviousPendingOnlyChangeNoticeDoesNotClaimConfirmedEmptyResult`
 
 ## [tests/test_change_preview_actions.py](../../tests/test_change_preview_actions.py)
 

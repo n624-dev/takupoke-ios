@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`e2bd51c51299d3dda5cf2d8d3018f7d6228021b23b74fcebf85f172bb831bd96`
+`2b2dae8283e5d74924ed20e97b831d92a61a2334ec7645d24501cf3954bbc8a5`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -344,6 +344,7 @@ bash tools/test-app-ui.sh
 - `testFirstAcquisitionFailureWithNoSelectionIsDistinctFromCancellation`
 - `testLoadingFailureAndUnselectedAreDistinctForBothKinds`
 - `testFirstFailedAnalysisAndPreviousSuccessUseDifferentWarnings`
+- `testPreviousPendingOnlyChangeNoticeDoesNotClaimConfirmedEmptyResult`
 
 ## [tests/test_prepare_ios27_runtime.py](../../tests/test_prepare_ios27_runtime.py)
 

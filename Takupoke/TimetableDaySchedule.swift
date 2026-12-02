@@ -430,6 +430,7 @@ extension TimetableDaySchedule {
 
         let cause: Cause
         let hasPrevious: Bool
+        var previousTargetsUnknown = false
         var showsWarning: Bool {
             cause == .acquisitionFailure || cause == .analysisFailure || cause == .previous
         }
@@ -445,6 +446,7 @@ extension TimetableDaySchedule {
             case .previous: message = "\(title)の新しい資料はまだ反映されていません。"
             }
             if hasPrevious { return message + "適用できる範囲には保存済みの正常な解析結果を表示しています。" }
+            if previousTargetsUnknown { return message + "前回の結果にも対象クラスの確認が残っています。利用できる変更を確認できません。" }
             if cause == .unselected { return message }
             return message + "正常な解析結果がありません。"
         }
@@ -453,12 +455,14 @@ extension TimetableDaySchedule {
             let source = state.record(for: kind)
             let attempt = state.attempts[kind.rawValue]
             let saved: Bool
+            let previousTargetsUnknown: Bool
             let current: Bool
             let analysisFailed: Bool
             let analysisCancelled: Bool
             if kind == .changes {
                 let analysis = state.changeAnalysis
-                saved = analysis != nil
+                previousTargetsUnknown = analysis.map { $0.isPartial && $0.scheduleRecords.isEmpty } ?? false
+                saved = analysis != nil && !previousTargetsUnknown
                 current = source.map { analysis?.matches(record: $0, defaultYear: changeSchoolYear) == true } ?? false
                 let parsed = state.changeParseAttempt
                 let failure = source.flatMap { parsed?.matches(digest: $0.digest, defaultYear: changeSchoolYear) == true ? parsed?.failure : nil }
@@ -466,6 +470,7 @@ extension TimetableDaySchedule {
                 analysisFailed = failure != nil && !analysisCancelled
             } else {
                 let analysis = state.pdfAnalyses?[kind.rawValue]
+                previousTargetsUnknown = false
                 saved = analysis != nil
                 current = source.map { analysis?.sourceDigest == $0.digest &&
                     analysis?.version == PDFAnalysis.currentVersion(for: kind) } ?? false
@@ -476,7 +481,8 @@ extension TimetableDaySchedule {
             }
             return resolve(selected: source != nil, saved: saved, current: current,
                            acquisitionFailed: attempt?.failedToAcquire == true, analysisFailed: analysisFailed,
-                           cancelled: attempt?.wasCancelled == true || analysisCancelled)
+                           cancelled: attempt?.wasCancelled == true || analysisCancelled,
+                           previousTargetsUnknown: previousTargetsUnknown)
         }
 
         static func special(_ availability: SpecialScheduleAvailability, kind: SpecialScheduleKind) -> Self? {
@@ -492,13 +498,15 @@ extension TimetableDaySchedule {
         }
 
         private static func resolve(selected: Bool, saved: Bool, current: Bool, acquisitionFailed: Bool,
-                                    analysisFailed: Bool, cancelled: Bool) -> Self? {
-            if acquisitionFailed { return .init(cause: .acquisitionFailure, hasPrevious: saved) }
-            if analysisFailed { return .init(cause: .analysisFailure, hasPrevious: saved) }
-            if cancelled { return .init(cause: .cancelled, hasPrevious: saved) }
-            if current { return nil }
-            if saved { return .init(cause: .previous, hasPrevious: true) }
-            return .init(cause: selected ? .pending : .unselected, hasPrevious: false)
+                                    analysisFailed: Bool, cancelled: Bool, previousTargetsUnknown: Bool = false) -> Self? {
+            let cause: Cause
+            if acquisitionFailed { cause = .acquisitionFailure }
+            else if analysisFailed { cause = .analysisFailure }
+            else if cancelled { cause = .cancelled }
+            else if current { return nil }
+            else if saved || previousTargetsUnknown { cause = .previous }
+            else { cause = selected ? .pending : .unselected }
+            return .init(cause: cause, hasPrevious: saved, previousTargetsUnknown: previousTargetsUnknown)
         }
     }
 

@@ -15,7 +15,7 @@
 | 設定トップと配信データ詳細、`SettingsView`・`AccountDataSettingsView`・`LinksDataDetailView`・`TimetableTimesDetailView` | 未取得、複数の更新・確認エラー、認証中・中止、前回結果、読込・保存失敗、実際の更新確認後 | `testEmptyDataCanBeConfigured`、`testDistributedFailuresKeepSavedDataAndClearAfterRetry`、`testAuthenticationFailureIsVisibleInSettingsAndSetup` |
 | ステータス概要・サービス詳細、`AppStatusView`・`ServiceStatusView`・`StatusRow`・`StatusPresentation` | 配信の状態・鮮度・確認、サービス稼働から取得失敗・前回監視結果、機能別未確認、障害報告、端末のネットワークと保存を独立表示 | `testStatusScreenUsesPublicResourcesAndDataRoutes`、`testDistributedFailuresKeepSavedDataAndClearAfterRetry`、`testStatusShowsDeviceNetworkAndStorageFailures`、`testStatusShowsExpiredFunctionWithFreshSibling`、`testStatusShowsActiveAndResolvedIncidents`、`testStatusMonitoringFailureRetainsPreviousResult`、`testStatusShowsPublisherUpdateWaiting` |
 | 時間割ファイルの選択・取得と状態、`MaterialsView`・`MaterialsView+FileSummary`・`FileRefreshControls`・`MaterialDocumentPicker` | 4種の未選択、通常処理と中止・終了待ち、取得・解析・保存・読込の各失敗、部分復旧、ファイル再選択、標準ファイルピッカーの中止、自動確認の休止と再開 | `testEmptyDataCanBeConfigured`、`testSettingsGroupsAndCompactDataOverviews`、`testSetupCanBeSkippedAndOffersAllFiles` |
-| 時間割ファイルの詳細と原本、`PDFAnalysisView`・`ChangeAnalysisView`・`SpecialScheduleAnalysisView`・`SavedPDFView` | 4種の資料別エラー、長文、コードと説明、旧版・保存済み・現在の解析の区別、年度入力、再選択、選択解除アラート、原本を開けない／表示できる | `testFileFailuresKeepResultsAndStayInTheirOwnDetails`、`testUnopenableSavedPDFShowsRecoveryGuidance` |
+| 時間割ファイルの詳細と原本、`PDFAnalysisView`・`ChangeAnalysisView`・`SpecialScheduleAnalysisView`・`SavedPDFView` | 4種の資料別エラー、長文、コードと説明、旧版・保存済み・現在の解析の区別、年度入力、再選択、選択解除アラート、通常・試験・返却の原本を開けない状態、返却授業詳細の位置情報取得失敗 | `testFileFailuresKeepResultsAndStayInTheirOwnDetails`、`testUnopenableSavedPDFShowsRecoveryGuidance` |
 | PDF復旧と端末内モデル、`PDFRecoveryView`・`PDFRecoveryCoordinator`・`LocalAIModelManagementView` | OCR失敗・中止、復旧再試行、端末能力とモデル利用不可、元PDFの変更、要確認入力・検証拒否・件数制限、未採用比較、採用と保存失敗、復旧後 | `testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption`、`testChangedOriginalCannotSubmitOrReplaceLastGood`、`testThreeFieldsRequireEachAcknowledgementAndFourRefuses`、`testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground` |
 | 個人修正、`ChangePreviewView`・`ChangeWorkbookEditorView` | 未解決の行・項目と入力不正、以前の個人修正との競合、列を確認できない案内、読込・保存／反映失敗、確認アラートと取消、反映後 | `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch`、`testChangeReviewShowsInvalidItemAndPreviewFailure`、`testChangeReviewShowsUnusablePreviousEdit`、`testChangeReviewWriteFailureKeepsEditsAndCanRetry` |
 | 時間割変更の対象確認、`HomeTodayView`・`TimetableView+WeekSection`・`TimetableView+Changes`・`TimetablePresentation+Details`・`ChangeAnalysisView`・`ChangeWorkbookEditorView`・`ChangePreviewView` | ホーム・週・変更一覧の確認待ち、日付と対象クラス、前回結果、資料の一部確認待ち、個人修正の確認グループ・対象行・反映前の確認・プレビュー、無関係なクラスの通常利用、対象確定後のホーム | `testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook`、`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope` |
@@ -29,7 +29,7 @@
 
 ## 環境と記録
 
-標準のiPhone 16／ライト／標準文字サイズは通常アプリの既存A・Bと手動訂正を維持して採る。多数の追加経路は同じランナー・同じアプリ生成器を使うWで実行し、既存のテストを追加検査の所要時間と競合させない。iOS 26.5と27.0を使用し、OS 26.0のRuntimeでの実行はこの構成に含まれない。追加の2ジョブではiPhone SE（第3世代）／ダーク／アクセシビリティ大と、iPhone 16 Pro Max／ライト／最大の標準文字サイズで、認証失敗と復旧の長文を採る。週時間割の警告・長い見出し・復旧は別のiPhone SE／ダークジョブで標準サイズと最大アクセシビリティサイズを採る。保存失敗を表示するホームでは同じ端末で標準とアクセシビリティ大を測る。iPad（A16）／iOS 27.0で、現行配布の `TARGETED_DEVICE_FAMILY = 1` を保ったiPhone互換表示を撮る。この配布設定には、ネイティブiPadの全画面・狭いウインドウは含まれない。標準通知の拒否は未許可の専用iPhone 16を両OSに用意し、既存の通知許可・配信シナリオの端末状態から独立させる。
+標準のiPhone 16／ライト／標準文字サイズは通常アプリの既存A・Bと手動訂正を維持して採る。多数の追加経路は同じランナー・同じアプリ生成器を使うWで実行し、既存のテストを追加検査の所要時間と競合させない。iOS 26.5と27.0を使用し、OS 26.0のRuntimeでの実行はこの構成に含まれない。追加の2ジョブではiPhone SE（第3世代）／ダーク／アクセシビリティ大と、iPhone 16 Pro Max／ライト／最大の標準文字サイズで、認証失敗と復旧の長文を採る。週時間割の警告・長い見出し・復旧は別のiPhone SE／ダークジョブで標準サイズと最大アクセシビリティサイズを採る。保存失敗を表示するホームでは同じ端末で標準とアクセシビリティ大を測る。iPad（A16）／iOS 27.0で、現行配布の `TARGETED_DEVICE_FAMILY = 1` を保ち、iPhone互換表示のホーム、週警告の本文幅、日付見出しと週グリッドの実寸を確認して撮る。この配布設定には、ネイティブiPadの全画面・狭いウインドウは含まれない。標準通知の拒否は未許可の専用iPhone 16を両OSに用意し、既存の通知許可・配信シナリオの端末状態から独立させる。
 
 各PNGにコミット、実行ID・試行、テスト、画面・状態・スクロール位置、Simulator機種、iOSの版とビルド番号、SDK、外観、Dynamic Type、寸法とSHA-256を対応付ける。XCTestの正常・異常状態の到達確認後に、実際に表示された要素の測定枠と画面を採る。撮影失敗・必須PNGの欠落・不一致は成功扱いにしない。テスト失敗の既存診断は通常どおり取得し、画像を抽出できた時点でmanifestにも付ける。Apple側の起動失敗などで有効な画像がない場合は、取得不能として記録する。
 
@@ -45,6 +45,6 @@
 
 ## 現時点の検証
 
-この変更の作業環境はLinux。Simulatorでの対象画像の撮影、Apple SDKでのUIのビルド・実操作、直接レビュー、配布、実機確認は未実施。撮影台帳の必須チェックポイント202件を製品画面のXCTestに接続した。#206の独立した任意訂正ケースは、解除後に残した確認、元のOCR値に戻ったプレビュー、差し替えた訂正の採用を撮り、採用記録を再起動前後に照合する。
+この変更の作業環境はLinux。Simulatorでの対象画像の撮影、Apple SDKでのUIのビルド・実操作、直接レビュー、配布、実機確認は未実施。撮影台帳の必須チェックポイント209件を製品画面のXCTestに接続した。#206の独立した任意訂正ケースは、解除後に残した確認、元のOCR値に戻ったプレビュー、差し替えた訂正の採用を撮り、採用記録を再起動前後に照合する。
 
 事前に失敗索引を `ApplicationChecks`、`simulator-failure`、`N187`、`N183-CI26`、`イベントキャッシュ`、`通知`、`iOS 26`・`iOS 27`、`#241` で確認した。N183-CI26のカウントダウン初期化ダイアログは操作期限と実確定を維持する。N187のネイティブ撮影とsimctlフォールバックを維持し、成功画面の登録、画像の保存、直接確認を追加する。#241のSimulator停止・画面非到達や選択タップ未配送は成功に数えない。

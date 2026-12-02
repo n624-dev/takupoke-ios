@@ -1618,7 +1618,12 @@ METHOD
         self.assertIn("return try await acquire(url, only: only, check: check).strictLayouts(check: check)", recognition)
 
     def test_all_source_tests_are_assigned_once_and_both_os_checks_are_required(self):
-        manifest.validate_source(manifest.check_source())
+        source = manifest.check_source()
+        manifest.validate_source(source)
+        scenarios = source.split("let initialConditions: [String: [String]] = [", 1)[1].split("for (method, arguments)", 1)[0]
+        fixture_cases = re.findall(r'^\s+"(test\w+)":', scenarios, re.MULTILINE)
+        self.assertEqual(len(fixture_cases), len(set(fixture_cases)))
+        self.assertTrue(set(fixture_cases) <= set(manifest.selected_tests("all")) | set(manifest.ISOLATED_WARNING_TESTS))
         self.assertEqual(len(manifest.selected_tests("all")), 90)
         self.assertIn("testStatusScreenUsesPublicResourcesAndDataRoutes", manifest.SHARDS["A"])
         self.assertIn(manifest.SCHOOL_COUNTDOWN_NOTIFICATION_TEST, manifest.SHARDS["A"])

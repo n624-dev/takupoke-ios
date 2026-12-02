@@ -471,7 +471,8 @@ extension ApplicationChecks {
         // production warning paths should wrap and scale equally at both sizes.
         let warningLabels = app.collectionViews.staticTexts
         func height(_ title: String, searchEarlier: Bool = false, largerThan baseline: CGFloat? = nil) -> CGFloat {
-            let text = title + "の新しい資料をまだ反映できていません。前回の正常結果を表示しています。"
+            let operation = title == "時間割変更" ? "取得" : "解析"
+            let text = title + "の資料を" + operation + "できませんでした。適用できる範囲には保存済みの正常な解析結果を表示しています。"
             let label = warningLabels[text]
             _ = visible(label, navigation: "たくポケ", searchEarlierRows: searchEarlier)
             if let baseline {
@@ -829,41 +830,67 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testUnopenableSavedPDFShowsRecoveryGuidance() {
-        let title = "通常時間割"
+        let files = "時間割ファイル"
         let warning = "PDFを開けませんでした。元の画面に戻ってファイルを確認してください。"
-        func openSavedPDF() {
+        let materials = [("通常時間割", "file-original"), ("試験時間割", "file-exam-original"),
+                         ("試験返却時間割", "file-return-original")]
+        func openFiles() {
             tab("設定")
-            tap("時間割ファイル")
-            screen("時間割ファイル")
-            tap("通常時間割の詳細を見る")
+            tap(files)
+            screen(files)
+        }
+        func openSavedPDF(_ title: String) {
+            tap(title + "の詳細を見る")
             screen(title)
             tap("保存済みのPDFを見る")
         }
 
-        openSavedPDF()
+        openFiles()
         let failure = app.staticTexts[warning]
-        XCTAssertTrue(failure.waitForExistence(timeout: 10), app.debugDescription)
-        captureWarningEvidence("file-original-pdf-unreadable", anchor: failure, viewport: app.frame)
-        let close = app.navigationBars[title].buttons["閉じる"]
-        XCTAssertTrue(close.isHittable, app.debugDescription)
-        close.tap()
-        XCTAssertTrue(failure.waitForNonExistence(timeout: 10), app.debugDescription)
-        let retry = visible(app.buttons["同じファイルを再取得"], navigation: title)
-        XCTAssertTrue(retry.isEnabled && retry.isHittable, app.debugDescription)
+        for (title, evidence) in materials {
+            openSavedPDF(title)
+            XCTAssertTrue(failure.waitForExistence(timeout: 10), app.debugDescription)
+            captureWarningEvidence(evidence + "-pdf-unreadable", anchor: failure, viewport: app.frame)
+            let close = app.navigationBars[title].buttons["閉じる"]
+            XCTAssertTrue(close.isHittable, app.debugDescription)
+            close.tap()
+            XCTAssertTrue(failure.waitForNonExistence(timeout: 10), app.debugDescription)
+            let recovery = title == "通常時間割" ? "同じファイルを再取得" : title + "のファイルを選び直す"
+            let retry = visible(app.buttons[recovery], navigation: title)
+            XCTAssertTrue(retry.isEnabled && retry.isHittable, app.debugDescription)
+            if title == "試験返却時間割" {
+                tap("架空返却A")
+                let lesson = "授業詳細"
+                screen(lesson)
+                let positions = visible(app.buttons["位置情報を取得"], navigation: lesson)
+                XCTAssertTrue(positions.isEnabled && positions.isHittable)
+                positions.tap()
+                let reportFailure = requireWarning("PDFを読み取れませんでした。", screen: lesson)
+                XCTAssertFalse(app.buttons["位置情報をコピー"].exists)
+                captureWarningEvidence("file-return-diagnostic-retrieval-failed", anchor: reportFailure)
+                back(to: title)
+            }
+            back(to: files)
+        }
 
         app.launchArguments.removeAll { $0 == "--warning-corrupt-original" }
         app.launchArguments.append("--warning-lease-unavailable")
         launchReady()
-        openSavedPDF()
+        openFiles()
         let unavailable = app.alerts["保存したPDFを開けませんでした"]
-        XCTAssertTrue(unavailable.waitForExistence(timeout: 10), app.debugDescription)
-        captureWarningEvidence("file-original-lease-unavailable", anchor: unavailable, viewport: app.frame)
-        unavailable.buttons["閉じる"].tap()
-        XCTAssertTrue(unavailable.waitForNonExistence(timeout: 10), app.debugDescription)
+        for (title, evidence) in materials {
+            openSavedPDF(title)
+            XCTAssertTrue(unavailable.waitForExistence(timeout: 10), app.debugDescription)
+            captureWarningEvidence(evidence + "-lease-unavailable", anchor: unavailable, viewport: app.frame)
+            unavailable.buttons["閉じる"].tap()
+            XCTAssertTrue(unavailable.waitForNonExistence(timeout: 10), app.debugDescription)
+            back(to: files)
+        }
 
         app.launchArguments.removeAll { $0 == "--warning-lease-unavailable" }
         launchReady()
-        openSavedPDF()
+        openFiles()
+        openSavedPDF("通常時間割")
         let document = app.descendants(matching: .any)["saved-pdf-document"].firstMatch
         XCTAssertTrue(document.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(failure.exists, app.debugDescription)
@@ -1261,7 +1288,7 @@ extension ApplicationChecks {
         XCTAssertTrue((reselect.value as? String)?.contains("取得できませんでした") == true, app.debugDescription)
     }
 
-    func testIPadRunsTheProductWarningInPhoneCompatibilityMode() {
+    func testIPadRunsTheProductWarningInPhoneCompatibilityMode() throws {
         let home = "たくポケ"
         let warning = "通常時間割を取得できませんでした。ファイルを選び直してください。"
         let anchor = requireWarning(warning, screen: home)
@@ -1273,6 +1300,33 @@ extension ApplicationChecks {
         XCTAssertGreaterThan(content.frame.width, 0, "Require a measurable iPhone compatibility viewport")
         XCTAssertLessThan(content.frame.width, displayWidth, "Require the iPhone compatibility viewport")
         captureWarningEvidence("ipad-phone-compatibility-home-warning", anchor: anchor, systemScreen: true)
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--warning-first-timetable-acquisition" }
+        app.launchArguments += ["--grid-probe", "--first-failed-special", "--week-warning-layout"]
+        launchReady()
+        let week = "時間割"
+        tab(week)
+        let layout = try gridMetrics()
+        let days = try XCTUnwrap(layout["days"] as? [String])
+        XCTAssertEqual(days.count, 5)
+        let first = try XCTUnwrap(days.first)
+        let frames = try XCTUnwrap(layout["headerFrames"] as? [String: [String: Double]])
+        let firstHeader = try XCTUnwrap(frames[first])
+        let headerWidth = try XCTUnwrap(firstHeader["width"])
+        let headerHeight = try XCTUnwrap(firstHeader["height"])
+        XCTAssertGreaterThan(headerWidth, 0)
+        XCTAssertGreaterThan(headerHeight, 0)
+        XCTAssertLessThan(headerHeight, 160)
+        let weekWarning = requireWarning("試験時間割の資料を解析できませんでした。正常な解析結果がありません。",
+                                         screen: week, earlier: true)
+        XCTAssertGreaterThan(weekWarning.frame.width, headerWidth * 2)
+        XCTAssertLessThanOrEqual(weekWarning.frame.width, content.frame.width)
+        captureWarningEvidence("ipad-phone-compatibility-week-warning", anchor: weekWarning, systemScreen: true)
+        let header = app.descendants(matching: .any)["timetable-day-" + first].firstMatch
+        XCTAssertTrue(visible(header, navigation: week).label.contains("要確認"))
+        XCTAssertLessThan(app.scrollViews["timetable-week-grid"].frame.width, displayWidth)
+        captureWarningEvidence("ipad-phone-compatibility-week-grid", anchor: header, systemScreen: true)
     }
 }
 

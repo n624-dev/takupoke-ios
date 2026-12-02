@@ -691,14 +691,10 @@ struct SimulatorApplication: App {
         if SimulatorHomeBoundaryFixture.enabled { try SimulatorHomeBoundaryFixture.seed(base) }
         if ProcessInfo.processInfo.arguments.contains("--failed-refresh") {
             let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
-            // Replace both selected sources after saving their previous results.
-            // This exercises the two separate warning paths on Home.
+            // A refresh can fail before replacing the retained workbook. The
+            // exam path reaches analysis of a different download.
             let updated = Data("fictional replacement body".utf8)
             let digest = SHA256.hash(data: updated).map { String(format: "%02x", $0) }.joined()
-            let changeFile = library.newStagingURL()
-            try updated.write(to: changeFile)
-            try library.commit(staged: changeFile, kind: .changes, source: .init(grant: nil, childName: nil),
-                               originalName: "fictional.xlsx", byteCount: updated.count, digest: digest, modifiedAt: nil)
             try library.recordFailure(.changes, message: "架空の変更ファイル取得エラー")
             let specialStore = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
             let examFile = specialStore.newStagingURL()

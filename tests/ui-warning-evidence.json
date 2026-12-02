@@ -804,6 +804,36 @@
         "screen": "File detail and original",
         "state": "original-pdf-opened",
         "position": "current"
+      },
+      {
+        "id": "file-exam-original-pdf-unreadable",
+        "screen": "Exam saved PDF",
+        "state": "unreadable-document",
+        "position": "current"
+      },
+      {
+        "id": "file-exam-original-lease-unavailable",
+        "screen": "Exam analysis detail",
+        "state": "original-lease-unavailable",
+        "position": "dialog"
+      },
+      {
+        "id": "file-return-original-pdf-unreadable",
+        "screen": "Exam-return saved PDF",
+        "state": "unreadable-document",
+        "position": "current"
+      },
+      {
+        "id": "file-return-original-lease-unavailable",
+        "screen": "Exam-return analysis detail",
+        "state": "original-lease-unavailable",
+        "position": "dialog"
+      },
+      {
+        "id": "file-return-diagnostic-retrieval-failed",
+        "screen": "Exam-return lesson detail",
+        "state": "position-diagnostic-retrieval-failed",
+        "position": "current"
       }
     ],
     "testLinksCacheAndPreferencesWarningsRemainDistinct": [
@@ -1071,6 +1101,18 @@
         "id": "ipad-phone-compatibility-home-warning",
         "screen": "iPad compatibility mode",
         "state": "phone-compatibility-home-warning",
+        "position": "current"
+      },
+      {
+        "id": "ipad-phone-compatibility-week-warning",
+        "screen": "Week timetable",
+        "state": "compatibility-warning",
+        "position": "current"
+      },
+      {
+        "id": "ipad-phone-compatibility-week-grid",
+        "screen": "Week timetable",
+        "state": "compatibility-compact-header",
         "position": "current"
       }
     ],
@@ -1433,6 +1475,8 @@
     "file-exam-acquisition-failed",
     "file-exam-awaits-application",
     "file-exam-confirm-removal",
+    "file-exam-original-lease-unavailable",
+    "file-exam-original-pdf-unreadable",
     "file-exam-parse-failed-code",
     "file-exam-parse-failed-previous",
     "file-exam-return-acquisition-failed",
@@ -1445,6 +1489,9 @@
     "file-original-lease-unavailable",
     "file-original-pdf-opened",
     "file-original-pdf-unreadable",
+    "file-return-diagnostic-retrieval-failed",
+    "file-return-original-lease-unavailable",
+    "file-return-original-pdf-unreadable",
     "files-access-expired-reselection",
     "files-automatic-refresh-paused",
     "files-automatic-refresh-resumed",
@@ -1474,6 +1521,8 @@
     "home-selected-class-unavailable",
     "home-timetable-acquisition-first-failed",
     "ipad-phone-compatibility-home-warning",
+    "ipad-phone-compatibility-week-grid",
+    "ipad-phone-compatibility-week-warning",
     "links-cache-unreadable",
     "links-network-failed-cached",
     "links-network-first-failed",
