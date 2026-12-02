@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -15,6 +16,8 @@ CATALOG = ROOT / "tests/ui-warning-evidence.json"
 CHECKPOINT_ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 EXPORT_UUID = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
 SCREENSHOT = re.compile(rf"takupoke-warning--({CHECKPOINT_ID})(?:--([a-z0-9-]+))?(?:(?:_[0-9]+_{EXPORT_UUID})?\.png)?")
+SE_WEEK_INITIAL = re.compile(rf"takupoke-diagnostic--se-week-initial(?:(?:_[0-9]+_{EXPORT_UUID})?\.png)?")
+SE_WEEK_TEST = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
 IDENTIFIER = re.compile(r"(?:PickerTapChecks\.)?(?:ApplicationChecks|ManualAssistanceChecks)/(test[A-Za-z0-9_]+)(?:\(\))?")
 FAILED_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.(?:ApplicationChecks|ManualAssistanceChecks) (test\w+)\]' (?:failed|started)")
 FILE_NAME = re.compile(r"[\w.-]{1,200}", re.ASCII)
@@ -97,21 +100,31 @@ def write_image(output, test, settings, data):
             "width": width, "height": height}
 
 
-def export_checkpoints(export_dir, output, selected, registered, text_size):
+def export_checkpoints(export_dir, output, selected, registered, text_size, *, se_initial_diagnostic=False):
     screenshots = []
     seen = set()
+    routes = dict(registered)
+    if se_initial_diagnostic:
+        routes["se-week-initial-diagnostic"] = (SE_WEEK_TEST, {
+            "id": "se-week-initial-diagnostic", "screen": "Timetable week", "state": "diagnostic-before-readiness",
+            "position": "initial-viewport",
+        })
     for group in read_json(export_dir / "manifest.json"):
         test = IDENTIFIER.fullmatch(group.get("testIdentifier", ""))
         for attachment in group.get("attachments", []):
             name = attachment.get("suggestedHumanReadableName", "")
-            if not name.startswith("takupoke-warning--"):
+            if se_initial_diagnostic and SE_WEEK_INITIAL.fullmatch(name):
+                captured = ("se-week-initial-diagnostic", None)
+            elif name.startswith("takupoke-warning--"):
+                match = SCREENSHOT.fullmatch(name)
+                captured = match.groups() if match else None
+            else:
                 continue
-            captured = SCREENSHOT.fullmatch(name)
             if captured is None or test is None:
                 raise ValueError("Malformed named evidence attachment")
-            identifier, override = captured.groups()
+            identifier, override = captured
             case_name = test[1]
-            if identifier not in registered or registered[identifier][0] != case_name or case_name not in selected:
+            if identifier not in routes or routes[identifier][0] != case_name or case_name not in selected:
                 raise ValueError("Unregistered evidence for a selected test: " + identifier)
             if identifier in seen:
                 raise ValueError("Duplicate evidence in this test environment: " + identifier)
@@ -122,7 +135,7 @@ def export_checkpoints(export_dir, output, selected, registered, text_size):
             if override != TEXT_SIZE_OVERRIDES.get(identifier):
                 raise ValueError("Unexpected Dynamic Type override for screenshot: " + identifier)
             contents = image_bytes(export_dir / exported)
-            record = {**registered[identifier][1], "textSize": override or text_size}
+            record = {**routes[identifier][1], "textSize": override or text_size}
             screenshots.append(write_image(output, case_name, record, contents))
     return screenshots
 
@@ -153,7 +166,8 @@ def collect(args):
                 subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(args.xcresult),
                                 "--output-path", str(export_dir)], check=True, timeout=120)
                 if (export_dir / "manifest.json").is_file():
-                    records = export_checkpoints(export_dir, output, selected, registered, args.text_size)
+                    records = export_checkpoints(export_dir, output, selected, registered, args.text_size,
+                        se_initial_diagnostic=os.environ.get("TKPK_SE_WEEK_INITIAL_DIAGNOSTIC") == "1")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         export_error = error
     missing = sorted(expected - {record["id"] for record in records})

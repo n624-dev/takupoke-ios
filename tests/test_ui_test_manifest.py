@@ -336,13 +336,15 @@ OBSERVE
         self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', initial)
         self.assertNotIn('visible(', initial)
         self.assertNotIn('swipe', initial)
-        full_capture = initial.index('saveWarningEvidence("week-warning-collapsed", screenshot: app.screenshot())')
-        geometry = initial.index('ObservedScreenGeometry.contains(control.frame')
-        self.assertLess(initial.index('guard app.state == .runningForeground'), full_capture)
-        self.assertLess(full_capture, geometry)
+        diagnostic = initial.index('firstViewport.name = "takupoke-diagnostic--se-week-initial"')
+        self.assertLess(initial.index('guard app.state == .runningForeground'), diagnostic)
+        self.assertLess(diagnostic, initial.index('XCTWaiter.wait(for: [collapsed]'))
+        geometry = initial.index('guard ObservedScreenGeometry.containsCardContent(renderedContent')
+        full_capture = initial.index('captureWarningEvidence("week-warning-collapsed", anchor: summary, viewport: settledViewport)')
+        self.assertLess(geometry, full_capture)
         crop = initial.index('saveWarningEvidence("week-warning-collapsed-crop", screenshot: summary.screenshot())')
-        self.assertLess(geometry, crop)
-        self.assertIn('let cropViewport = bodyViewport(navigation: "時間割")', initial[geometry:crop])
+        self.assertLess(full_capture, crop)
+        self.assertIn('let cropViewport = bodyViewport(navigation: "時間割")', initial[full_capture:crop])
         self.assertIn('guard contained(summary, in: cropViewport), app.state == .runningForeground',
                       initial[geometry:crop])
         self.assertIn('let fullLesson = visible(firstLesson.element', warning)
@@ -357,7 +359,8 @@ OBSERVE
                                    ("EXPECTED_IOS_SDK", "27.2"), ("UI_EVIDENCE", "1")):
             self.assertIn(f'test "$TKPK_{parameter}" = {setting}', workflow)
         self.assertIn("python3 -B tools/prepare-ios26-runtime.py --hold-export", workflow)
-        self.assertIn("if: inputs.case == 'warning-timetable-boundary'\n        run: bash tools/test-app-ui.sh", workflow)
+        self.assertIn("if: inputs.case == 'warning-timetable-boundary'\n        env:\n"
+                      "          TKPK_SE_WEEK_INITIAL_DIAGNOSTIC: '1'\n        run: bash tools/test-app-ui.sh", workflow)
         self.assertIn("if: always() && env.TKPK_UI_EVIDENCE == '1'", workflow)
         self.assertIn("retention-days: 3", workflow)
 

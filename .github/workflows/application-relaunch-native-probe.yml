@@ -172,6 +172,8 @@ jobs:
           python3 -B tools/ui_test_manifest.py "${selection[@]}" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-relaunch-runner-owned.log"
       - name: Exercise the weekly warning at the release iPhone SE profile
         if: inputs.case == 'warning-timetable-boundary'
+        env:
+          TKPK_SE_WEEK_INITIAL_DIAGNOSTIC: '1'
         run: bash tools/test-app-ui.sh
       - name: Retain the focused fictional screen captures for 3 days
         if: always() && env.TKPK_UI_EVIDENCE == '1'

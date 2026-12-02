@@ -63,6 +63,42 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(list(self.result.iterdir()), [self.result / capture["file"]])
         self.assertEqual((self.result / capture["file"]).read_bytes(), PNG)
 
+    def test_focused_se_initial_diagnostic_is_retained_without_crediting_the_required_capture(self):
+        test = ui_test_manifest.TIMETABLE_WARNING_TEST
+        registered = evidence.checkpoints()
+        attachment = self.attachment | {
+            "suggestedHumanReadableName": "takupoke-diagnostic--se-week-initial_0_01234567-89AB-4CDE-8FAB-0123456789CD.png",
+        }
+        self.export_fixture([attachment], test=test)
+        self.assertEqual(evidence.export_checkpoints(self.export, self.result, {test}, registered, "large"), [])
+        with self.assertRaisesRegex(ValueError, "Unregistered evidence"):
+            evidence.export_checkpoints(self.export, self.result, {TEST}, registered, "large", se_initial_diagnostic=True)
+
+        xcresult = self.root / "owned.xcresult"
+        xcresult.mkdir()
+        log = self.root / "native.log"
+        log.touch()
+        args = argparse.Namespace(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining",
+                                  result="failed", device="iPhone SE (3rd generation)", runtime="26.5", build="23F77",
+                                  sdk="27.2", appearance="dark", text_size="large", xcresult=xcresult,
+                                  log=log, fallback_log=self.root / "fallback.log", output=self.result, tests=[test])
+
+        def export_attachments(command, **_):
+            destination = Path(command[command.index("--output-path") + 1])
+            (destination / "manifest.json").write_bytes((self.export / "manifest.json").read_bytes())
+            (destination / self.png.name).write_bytes(PNG)
+
+        with patch.dict(evidence.os.environ, {"TKPK_SE_WEEK_INITIAL_DIAGNOSTIC": "1"}), \
+                patch.object(evidence.subprocess, "run", side_effect=export_attachments), \
+                patch.object(evidence, "native_image", return_value=PNG):
+            evidence.collect(args)
+        manifest = evidence.read_json(self.result / args.phase / "manifest.json")
+        self.assertIn("week-warning-collapsed", manifest["missing"])
+        self.assertIn("week-warning-collapsed-crop", manifest["missing"])
+        self.assertNotIn("se-week-initial-diagnostic", manifest["missing"])
+        self.assertEqual({capture["id"] for capture in manifest["screenshots"]},
+                         {"se-week-initial-diagnostic", "failure-diagnostic"})
+
     def test_native_attachment_suffix_preserves_the_checkpoint_owner_and_text_size(self):
         checkpoint = "week-narrow-header-accessibility"
         text_size = "accessibility-extra-extra-extra-large"
