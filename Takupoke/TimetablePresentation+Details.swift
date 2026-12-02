@@ -10,7 +10,7 @@ extension TimetablePresentation {
                 LabeledContent("クラス", value: TimetableDisplayText.classNames(
                     selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: TimetableDisplayText.periodLabel(selection.startPeriod, selection.endPeriod))
-                LabeledContent("時刻", value: schedule.normalTime(from: selection.startPeriod, to: selection.endPeriod, on: selection.date))
+                LabeledContent("時刻", value: formattedClockRange(schedule.normalTime(from: selection.startPeriod, to: selection.endPeriod, on: selection.date)))
                 LabeledContent("科目", value: TimetableDisplayText.continuous(names.detailSubject))
                 LabeledContent("教員", value: names.detailTeacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(names.detailTeacher))
                 LabeledContent("教室", value: names.detailRoom.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(names.detailRoom))
@@ -34,7 +34,7 @@ extension TimetablePresentation {
                 LabeledContent("クラス", value: TimetableDisplayText.classNames(
                     selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: TimetableDisplayText.periodLabel(selection.startPeriod, selection.endPeriod))
-                if let time = selection.timeRange { LabeledContent("時刻", value: time) }
+                if let time = selection.timeRange { LabeledContent("時刻", value: formattedClockRange(time)) }
                 LabeledContent("科目", value: TimetableDisplayText.continuous(lesson.subject))
                 LabeledContent("教員", value: lesson.teacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(lesson.teacher))
                 LabeledContent("教室", value: lesson.room.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(lesson.room))
@@ -69,7 +69,7 @@ extension TimetablePresentation {
                 }
                 if times.contains(where: { $0 != nil }) {
                     ForEach(Array(times.enumerated()), id: \.offset) { _, time in
-                        LabeledContent("時刻", value: time ?? String(localized: "時刻未確認"))
+                        LabeledContent("時刻", value: time.map(formattedClockRange) ?? String(localized: "時刻未確認"))
                     }
                 }
                 if change.personallyEdited == true { Text("個人修正を反映").font(.caption) }
@@ -137,20 +137,20 @@ extension TimetablePresentation {
             }
             Section("更新情報") {
                 if let row = change.updated {
-                    LabeledContent(row.hasTime ? "この変更の更新日時" : "この変更の更新日", value: row.display)
+                    LabeledContent(row.hasTime ? "この変更の更新日時" : "この変更の更新日", value: formattedChangeTimestamp(row.display))
                     Text(change.personalUpdate == true ? "個人修正" : "元の資料").font(.caption)
                 }
                 if let previous = change.retainedFrom {
                     LabeledContent("前回結果の資料", value: previous.sourceName)
-                    LabeledContent("前回結果の解析日時", value: ChangeTimestamp.japan(previous.parsedAt))
+                    LabeledContent("前回結果の解析日時", value: formattedChangeTimestamp(ChangeTimestamp.japan(previous.parsedAt)))
                     if let date = previous.sourceModifiedAt {
-                        LabeledContent("前回結果の元ファイル更新日時", value: ChangeTimestamp.japan(date))
+                        LabeledContent("前回結果の元ファイル更新日時", value: formattedChangeTimestamp(ChangeTimestamp.japan(date)))
                     }
                 } else if let file = displayedSourceDate {
-                    LabeledContent("元ファイルの更新日時", value: ChangeTimestamp.japan(file))
+                    LabeledContent("元ファイルの更新日時", value: formattedChangeTimestamp(ChangeTimestamp.japan(file)))
                 } else if change.updated == nil { LabeledContent("更新日時", value: String(localized: "記載なし")) }
                 if change.retainedFrom == nil, let parsed = schedule.changes?.parsedAt {
-                    LabeledContent("端末での解析日時", value: ChangeTimestamp.japan(parsed))
+                    LabeledContent("端末での解析日時", value: formattedChangeTimestamp(ChangeTimestamp.japan(parsed)))
                 }
             }
             Section {
@@ -169,13 +169,13 @@ extension TimetablePresentation {
                                 .font(.headline)
                             if let previous = related.retainedFrom {
                                 Text("前回結果・参考").font(.caption).foregroundStyle(.secondary)
-                                Text(previous.sourceName + "・" + ChangeTimestamp.japan(previous.parsedAt))
+                                Text(previous.sourceName + "・" + formattedChangeTimestamp(ChangeTimestamp.japan(previous.parsedAt)))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             if related.displayClassName != change.displayClassName {
                                 Text(TimetableDisplayText.className(related.displayClassName)).font(.caption)
                             }
-                            Text("時限：\(related.displayPeriod)")
+                            Text("時限：\(TimetableDisplayText.changePeriod(related))")
                             if !relatedNames.before.detailSubject.isEmpty {
                                 Text("変更前：\(TimetableDisplayText.kana(relatedNames.before.detailSubject))")
                             }
@@ -227,4 +227,18 @@ private struct ChangeFieldRow: View {
         .accessibilityIdentifier("change-detail-" + (pair.field == .room ? "room" : pair.field == .teacher ? "teacher" : "subject"))
         .accessibilityValue(pair.source.map { String(localized: "変更前は\($0.title)から補完") } ?? "")
     }
+}
+
+private func formattedClockRange(_ range: String) -> String {
+    JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? TimetableDisplayText.clockRange(range) : range
+}
+
+private func formattedChangeTimestamp(_ value: String) -> String {
+    guard JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) else { return value }
+    // Saved workbook timestamps were already converted to local time in Japan.
+    let token = value.prefix(10).replacingOccurrences(of: "/", with: "-")
+    guard let day = SchoolDate(iso8601: token) else { return value }
+    let time = value.dropFirst(10).trimmingCharacters(in: .whitespacesAndNewlines)
+    let label = JapaneseDateDisplay.dated(day)
+    return time.isEmpty ? label : label + " " + time
 }

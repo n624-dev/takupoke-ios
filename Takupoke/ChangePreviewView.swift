@@ -6,7 +6,7 @@ struct ChangePendingWarning: View {
 
     var body: some View {
         if !targets.isEmpty {
-            InlineWarning(Self.message(for: targets))
+            InlineWarning(verbatim: Self.message(for: targets))
                 .accessibilityIdentifier(accessibilityID)
         }
     }

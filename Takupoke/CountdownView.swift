@@ -16,7 +16,7 @@ struct CountdownHomeSection: View {
                     }
                     .accessibilityIdentifier("countdown-home-card")
                 }
-                if model.homeCards.isEmpty, let status = model.cards.first(where: { $0.availability.label != nil })?.availability.label {
+                if model.homeCards.isEmpty, let status = model.cards.first(where: { $0.availability != .available })?.availability.label {
                     Text(status).foregroundStyle(.secondary)
                 }
                 NavigationLink("すべて見る") { CountdownManagementView(events: events) }
