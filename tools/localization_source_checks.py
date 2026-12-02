@@ -12,10 +12,22 @@ alert confirmationDialog LoadingRow InlineWarning LocalizedStringKey
 LocalizedStringResource NSLocalizedString dataLabel
 """.split())
 CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*(?:([a-z][A-Za-z]*)\s*:\s*)?$")
+CONDITIONAL_CALL = re.compile(
+    r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*(?:([a-z][A-Za-z]*)\s*:\s*)?"
+    r'[^,;{}()\n]*?\?\s*(?:"[^"\n]*"\s*:\s*)?$'
+)
+RESOURCE_DECLARATION = re.compile(
+    r"\b(?:let|var)\s+\w+\s*:\s*(LocalizedStringKey|LocalizedStringResource)\s*=\s*"
+    r'(?:[^;{}()]*?\?\s*(?:"[^"\n]*"\s*:\s*)?)?$'
+)
 NESTED_VERBATIM = re.compile(r"\b(Text|Label|Button|Section|InlineWarning|LoadingRow)\s*\(\s*String\s*\(\s*$")
 ASSIGNMENT = re.compile(r"\.(text|title|message|accessibilityLabel|accessibilityHint|accessibilityValue)\s*=\s*$")
 STATE_COMPARISON = re.compile(
     r"\b([\w.]*?(?:state|status|label|summary|message|title|display(?:Text|Name)?|localizedDescription))\s*(?:[!=]=)\s*$",
+    flags=re.IGNORECASE,
+)
+REVERSE_STATE_COMPARISON = re.compile(
+    r"^\s*(?:[!=]=)\s*[\w.?]*?(?:state|status|label|summary|message|title|display(?:Text|Name)?|localizedDescription)\b",
     flags=re.IGNORECASE,
 )
 STRUCTURAL_LABEL = re.compile(r"(?:<arg>|[\d\s./:–—−…%·+-])+")
@@ -99,7 +111,7 @@ def literals(source):
 def known_role(prefix):
     if match := NESTED_VERBATIM.search(prefix):
         return match[1] + ":verbatim"
-    if match := CALL.search(prefix):
+    if match := (CALL.search(prefix) or CONDITIONAL_CALL.search(prefix)):
         function, argument = match.groups()
         if function in UI_CALLS or (function == "String" and argument == "localized"):
             if argument not in (None, "title", "localized", "verbatim", "label", "placeholder"):
@@ -107,6 +119,8 @@ def known_role(prefix):
             return function + (":" + argument if argument else "")
     if match := ASSIGNMENT.search(prefix):
         return "assignment:" + match[1]
+    if match := RESOURCE_DECLARATION.search(prefix):
+        return match[1]
     return None
 
 
@@ -117,8 +131,9 @@ def scan_swift(path, keys, localized_states=None):
     for start, end, literal in literals(text):
         line = text.count("\n", 0, start) + 1
         prefix = text[max(0, start - 300):start]
-        if (STATE_COMPARISON.search(prefix)
-                and (JAPANESE.search(literal) or literal in localized_states)):
+        suffix = text[end:end + 120]
+        if (STATE_COMPARISON.search(prefix) or REVERSE_STATE_COMPARISON.match(suffix)) and (
+                JAPANESE.search(literal) or literal in localized_states):
             yield (path.name, "state-comparison", literal), line
         if role := known_role(prefix):
             if role in ("String:localized", "LocalizedStringKey", "LocalizedStringResource", "NSLocalizedString") and (

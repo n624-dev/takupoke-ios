@@ -89,6 +89,9 @@ class LocalizationChecks(unittest.TestCase):
         source.write_text(r'''
             Text("設定")
             Text("Unregistered English")
+            Text(ready ? "First missing branch" : "Second missing branch")
+            let title: LocalizedStringKey = "Missing declared resource"
+            if "要確認" == status.label { }
             Text(verbatim: "学校由来")
             Text(String("Wrong literal overload"))
             Text("\(count) / 4")
@@ -105,7 +108,8 @@ class LocalizationChecks(unittest.TestCase):
                         reason="The parser's exact outgoing source label.")]
         issues = "\n".join(checked_sources(self.root, allowed, {"設定", "<arg>に保存", "更新待ち", "%@　%@"}))
         for value in ("Unregistered English", "Wrong literal overload", "Hardcoded UIKit copy",
-                      "state-comparison", "localized-state-comparison", "Missing nested translation"):
+                      "state-comparison", "localized-state-comparison", "Missing nested translation",
+                      "First missing branch", "Second missing branch", "Missing declared resource", "要確認"):
             self.assertIn(value, issues)
         for value in ("学校由来", "設定", "<arg>に保存", "Ignored", " / 4", "%@　%@"):
             self.assertNotIn(value, issues)
