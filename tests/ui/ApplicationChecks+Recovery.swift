@@ -22,138 +22,141 @@ extension ApplicationChecks {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(start).press(forDuration: 0.1, thenDragTo: origin.withOffset(end))
     }
-    private func openRecoveryPreview(material: String = "通常時間割", recovery: String = "時間割の復旧") {
-        tab("設定")
-        tap("時間割ファイル")
-        screen("時間割ファイル")
-        tap("\(material)の詳細を見る")
-        screen(material)
+    private func openRecoveryPreview(material: String? = nil, recovery: String? = nil) {
+        let document = material ?? ui("通常時間割", "Regular Timetable")
+        let recoveryTitle = recovery ?? ui("時間割の復旧", "Timetable Recovery")
+        tab(ui("設定", "Settings"))
+        tap(ui("時間割ファイル", "Timetable Files"))
+        screen(ui("時間割ファイル", "Timetable Files"))
+        tap(ui("\(document)の詳細を見る", "View \(document) Details"))
+        screen(document)
         XCTAssertTrue(
             app.staticTexts["fixture-recovery-formal"].firstMatch.label == "前回の正式結果を保持", app.debugDescription)
-        tap("端末内で復旧する")
-        screen(recovery)
-        tap("端末内で復旧を開始")
-        _ = recoveryVisible(app.staticTexts["採用する資料全体"].firstMatch)
-        _ = recoveryVisible(app.staticTexts["選択クラスだけでなく、以下の資料全体を採用します。元のPDFと読み取り結果を確認してください。"].firstMatch)
+        tap(ui("端末内で復旧する", "Recover on This Device"))
+        screen(recoveryTitle)
+        tap(ui("端末内で復旧を開始", "Start On-Device Recovery"))
+        _ = recoveryVisible(app.staticTexts[ui("採用する資料全体", "Full Document to Apply")].firstMatch)
+        _ = recoveryVisible(app.staticTexts[ui("選択クラスだけでなく、以下の資料全体を採用します。元のPDFと読み取り結果を確認してください。", "The full document below will be used, including classes you haven’t selected. Check the source PDF and reading results.")].firstMatch)
     }
     private func openNormalRecoveryDetail(searchEarlierRows: Bool = false) {
-        tap("時間割ファイル", searchEarlierRows: searchEarlierRows)
-        screen("時間割ファイル")
-        tap("通常時間割の詳細を見る")
-        screen("通常時間割")
+        tap(ui("時間割ファイル", "Timetable Files"), searchEarlierRows: searchEarlierRows)
+        screen(ui("時間割ファイル", "Timetable Files"))
+        tap(ui("通常時間割の詳細を見る", "View Regular Timetable Details"))
+        screen(ui("通常時間割", "Regular Timetable"))
     }
 
     private func openRecoveryWarningSheet() {
-        tap("端末内で復旧する")
-        screen("時間割の復旧")
-        let start = recoveryList.buttons["端末内で復旧を開始"]
+        tap(ui("端末内で復旧する", "Recover on This Device"))
+        screen(ui("時間割の復旧", "Timetable Recovery"))
+        let start = recoveryList.buttons[ui("端末内で復旧を開始", "Start On-Device Recovery")]
         XCTAssertTrue(start.waitForExistence(timeout: 10) && start.isHittable && start.isEnabled, app.debugDescription)
         start.tap()
     }
 
     func testRecoveryWarningsShowMissingSourceAndFailedOCR() {
-        tab("設定")
+        tab(ui("設定", "Settings"))
         openNormalRecoveryDetail()
         openRecoveryWarningSheet()
-        let source = recoveryList.staticTexts["最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。前回の正常結果を保持しています。"]
+        let source = recoveryList.staticTexts[ui("最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。前回の正常結果を保持しています。", "Unable to verify the latest analysis failure. Close this screen and reanalyze the file on its analysis screen before starting recovery. The last successful result is still available.")]
         XCTAssertTrue(source.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-source-missing", anchor: source)
-        XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
+        XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
 
-        tapToolbar("閉じる", bar: "時間割の復旧")
+        tapToolbar(ui("閉じる", "Close"), bar: ui("時間割の復旧", "Timetable Recovery"))
         XCTAssertTrue(recoveryBar.waitForNonExistence(timeout: 10), app.debugDescription)
-        screen("通常時間割")
+        screen(ui("通常時間割", "Regular Timetable"))
         openRecoveryWarningSheet()
-        let ocr = recoveryList.staticTexts["資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は画像からの文字認識が必要（P22）です。前回の正常結果を保持しています。"]
+        let ocr = recoveryList.staticTexts[ui("資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は画像からの文字認識が必要（P22）です。前回の正常結果を保持しています。",
+                                            "Unable to verify the file’s contents and their positions. Unable to verify text recognition from images (P22). The last successful result is still available.")]
         XCTAssertTrue(ocr.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-ocr-failed", anchor: ocr)
-        XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
-        let original = recoveryVisible(recoveryList.buttons["元のPDFを確認"])
+        XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
+        let original = recoveryVisible(recoveryList.buttons[ui("元のPDFを確認", "Check Original PDF")])
         XCTAssertTrue(original.isHittable)
         original.tap()
-        screen("元のPDF")
+        screen(ui("元のPDF", "Original PDF"))
     }
 
     func testRecoveryWarningsShowCancellationAndRestart() {
-        tab("設定")
+        tab(ui("設定", "Settings"))
         openNormalRecoveryDetail()
         openRecoveryWarningSheet()
-        let cancel = recoveryList.buttons["中止"]
+        let cancel = recoveryList.buttons[ui("中止", "Stop")]
         XCTAssertTrue(cancel.waitForExistence(timeout: 10) && cancel.isHittable && cancel.isEnabled, app.debugDescription)
         cancel.tap()
-        let start = recoveryList.buttons["端末内で復旧を開始"]
+        let start = recoveryList.buttons[ui("端末内で復旧を開始", "Start On-Device Recovery")]
         XCTAssertTrue(start.waitForExistence(timeout: 15) && start.isHittable && start.isEnabled, app.debugDescription)
         XCTAssertFalse(cancel.exists)
         captureWarningEvidence("recovery-ocr-user-cancelled",
-                               anchor: recoveryList.staticTexts["復旧を開始してください。"])
+                               anchor: recoveryList.staticTexts[ui("復旧を開始してください。", "Start recovery.")])
         start.tap()
-        let cancelled = recoveryList.staticTexts["復旧を中止しました。前回の正常結果を保持しています。"]
+        let cancelled = recoveryList.staticTexts[ui("復旧を中止しました。前回の正常結果を保持しています。", "Recovery was canceled. The last successful result is still available.")]
         XCTAssertTrue(cancelled.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-ocr-cancelled", anchor: cancelled)
-        XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
+        XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
 
-        let restart = recoveryVisible(recoveryList.buttons["復旧を最初からやり直す"])
+        let restart = recoveryVisible(recoveryList.buttons[ui("復旧を最初からやり直す", "Restart Recovery")])
         XCTAssertTrue(restart.isHittable && restart.isEnabled, app.debugDescription)
         restart.tap()
-        let ready = recoveryList.staticTexts["採用前に元のPDFと内容を確認してください。"]
+        let ready = recoveryList.staticTexts[ui("採用前に元のPDFと内容を確認してください。", "Check the original PDF and its contents before applying the recovery result.")]
         XCTAssertTrue(ready.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertFalse(cancelled.exists)
         captureWarningEvidence("recovery-restart-succeeded", anchor: ready)
-        XCTAssertTrue(recoveryVisible(recoveryList.staticTexts["採用する資料全体"]).exists)
+        XCTAssertTrue(recoveryVisible(recoveryList.staticTexts[ui("採用する資料全体", "Full Document to Apply")]).exists)
     }
 
     func testRecoveryModelAvailabilityAndReadFailureShowGuidance() {
-        tab("設定")
-        tap("端末内AIモデル")
-        screen("端末内AIモデル")
-        let modelRead = app.staticTexts["保存済みAIモデルを確認できませんでした。"]
+        tab(ui("設定", "Settings"))
+        tap(ui("端末内AIモデル", "On-Device AI Models"))
+        screen(ui("端末内AIモデル", "On-Device AI Models"))
+        let modelRead = app.staticTexts[ui("保存済みAIモデルを確認できませんでした。", "Unable to verify the saved AI models.")]
         XCTAssertTrue(modelRead.waitForExistence(timeout: 15), app.debugDescription)
         captureWarningEvidence("recovery-model-failed", anchor: modelRead)
-        back(to: "設定")
+        back(to: ui("設定", "Settings"))
         openNormalRecoveryDetail(searchEarlierRows: true)
         openRecoveryWarningSheet()
-        let unavailable = recoveryList.staticTexts["この端末で利用できる復旧用AIモデルはありません。元のPDFは確認できます。"]
+        let unavailable = recoveryList.staticTexts[ui("この端末で利用できる復旧用AIモデルはありません。元のPDFは確認できます。", "No AI model for recovery is available on this device. You can still view the original PDF.")]
         XCTAssertTrue(unavailable.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-model-unavailable", anchor: unavailable)
-        XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
-        let original = recoveryVisible(recoveryList.buttons["元のPDFを確認"])
+        XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
+        let original = recoveryVisible(recoveryList.buttons[ui("元のPDFを確認", "Check Original PDF")])
         XCTAssertTrue(original.isHittable)
         original.tap()
-        screen("元のPDF")
+        screen(ui("元のPDF", "Original PDF"))
     }
 
     func testRecoveryModelRuntimeFailureCanRetry() {
-        tab("設定")
+        tab(ui("設定", "Settings"))
         openNormalRecoveryDetail()
         openRecoveryWarningSheet()
-        let warning = recoveryList.staticTexts["端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。前回の正常結果を保持しています。"]
+        let warning = recoveryList.staticTexts[ui("端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。前回の正常結果を保持しています。", "On-device AI encountered a temporary problem. Please retry later. The last successful result is still available.")]
         XCTAssertTrue(warning.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-model-runtime-failed", anchor: warning)
 
-        let retry = recoveryVisible(recoveryList.buttons["復旧を再試行"])
+        let retry = recoveryVisible(recoveryList.buttons[ui("復旧を再試行", "Retry Recovery")])
         XCTAssertTrue(retry.isHittable && retry.isEnabled)
         retry.tap()
-        let pending = recoveryList.staticTexts["OSのAIモデルが準備中です。準備が完了してから再試行してください。"]
+        let pending = recoveryList.staticTexts[ui("OSのAIモデルが準備中です。準備が完了してから再試行してください。", "The system AI model is getting ready. Retry once it is ready.")]
         XCTAssertTrue(pending.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertFalse(warning.exists)
         captureWarningEvidence("recovery-model-runtime-retry", anchor: pending)
-        XCTAssertTrue(recoveryVisible(recoveryList.buttons["準備状況を再確認"]).isHittable)
+        XCTAssertTrue(recoveryVisible(recoveryList.buttons[ui("準備状況を再確認", "Check Readiness Again")]).isHittable)
     }
 
     func testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry() {
         openRecoveryPreview()
-        let adoption = recoveryList.buttons["この資料全体の結果を使用"]
+        let adoption = recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")]
         XCTAssertTrue(recoveryVisible(adoption).isHittable)
         adoption.tap()
-        let warning = recoveryList.staticTexts["復旧結果を保存できませんでした。確認済みの内容を保持しています。もう一度採用をお試しください。"]
-        let privacy = recoveryList.staticTexts["学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。"]
+        let warning = recoveryList.staticTexts[ui("復旧結果を保存できませんでした。確認済みの内容を保持しています。もう一度採用をお試しください。", "Unable to save the recovery result. The verified contents are still available. Retry applying the result.")]
+        let privacy = recoveryList.staticTexts[ui("学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。", "School materials, OCR text, and lesson information are processed on this device. Nothing is sent to external AI services.")]
         _ = recoveryVisible(privacy, searchEarlierRows: true)
         XCTAssertTrue(warning.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-adoption-write-failed", anchor: warning)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
         XCTAssertTrue(recoveryVisible(adoption).isHittable)
         adoption.tap()
-        XCTAssertTrue(recoveryList.staticTexts["復旧結果を採用しました。"].waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(recoveryList.staticTexts[ui("復旧結果を採用しました。", "The recovery result was applied.")].waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertFalse(warning.exists)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "確認後に正式採用済み")
     }
@@ -176,7 +179,7 @@ extension ApplicationChecks {
         app.collectionViews["fixture-recovery-list"].firstMatch
     }
     private var recoveryBar: XCUIElement {
-        app.navigationBars.matching(NSPredicate(format: "identifier ENDSWITH %@", "の復旧")).firstMatch
+        app.navigationBars.matching(NSPredicate(format: "identifier ENDSWITH %@", ui("の復旧", " Recovery"))).firstMatch
     }
     private var recoveryViewport: CGRect {
         let list = recoveryList.frame
@@ -194,7 +197,7 @@ extension ApplicationChecks {
             XCTFail("Invalid recovery viewport")
             return
         }
-        let privacy = recoveryList.staticTexts["学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。"].firstMatch
+        let privacy = recoveryList.staticTexts[ui("学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。", "School materials, OCR text, and lesson information are processed on this device. Nothing is sent to external AI services.")].firstMatch
         guard !(earlier && contained(privacy, in: viewport)) else {
             XCTFail("Target was not found before reaching the recovery list top")
             return
@@ -257,38 +260,38 @@ extension ApplicationChecks {
     }
     func testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption() {
         openRecoveryPreview()
-        let adoptionReview = recoveryVisible(app.staticTexts["採用前に元のPDFと内容を確認してください。"].firstMatch,
+        let adoptionReview = recoveryVisible(app.staticTexts[ui("採用前に元のPDFと内容を確認してください。", "Check the original PDF and its contents before applying the recovery result.")].firstMatch,
                                              searchEarlierRows: true)
         captureWarningEvidence("recovery-preview-awaits-adoption", anchor: adoptionReview, viewport: recoveryViewport)
         recoveryScreenshot("ios-recovery-normal-preview")
         let fields = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "教員: 記載なし", "架空教室A")
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", ui("教員: 記載なし", "Teacher: Not Listed"), "架空教室A")
         ).firstMatch
         _ = recoveryVisible(fields)
-        _ = recoveryVisible(app.staticTexts["空欄"].firstMatch)
+        _ = recoveryVisible(app.staticTexts[ui("空欄", "Blank")].firstMatch)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
         // Stop as soon as the original button is visible. Extra downward
         // swipes at the top can dismiss the sheet through its native gesture.
-        let original = recoveryVisible(app.buttons["元のPDFを確認"].firstMatch, searchEarlierRows: true)
+        let original = recoveryVisible(app.buttons[ui("元のPDFを確認", "Check Original PDF")].firstMatch, searchEarlierRows: true)
         XCTAssertTrue(original.isHittable, app.debugDescription)
         original.tap()
-        screen("元のPDF")
-        XCTAssertTrue(app.navigationBars["元のPDF"].exists, app.debugDescription)
+        screen(ui("元のPDF", "Original PDF"))
+        XCTAssertTrue(app.navigationBars[ui("元のPDF", "Original PDF")].exists, app.debugDescription)
         recoveryScreenshot("ios-recovery-original")
-        app.navigationBars["元のPDF"].buttons["閉じる"].tap()
-        screen("時間割の復旧")
-        let adoption = app.buttons["この資料全体の結果を使用"]
+        app.navigationBars[ui("元のPDF", "Original PDF")].buttons[ui("閉じる", "Close")].tap()
+        screen(ui("時間割の復旧", "Timetable Recovery"))
+        let adoption = app.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")]
         _ = recoveryVisible(adoption)
         XCTAssertTrue(adoption.isHittable, app.debugDescription)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
         adoption.tap()
-        XCTAssertTrue(app.staticTexts["復旧結果を採用しました。"].waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[ui("復旧結果を採用しました。", "The recovery result was applied.")].waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-preview-adopted",
-                               anchor: recoveryVisible(app.staticTexts["復旧結果を採用しました。"].firstMatch),
+                               anchor: recoveryVisible(app.staticTexts[ui("復旧結果を採用しました。", "The recovery result was applied.")].firstMatch),
                                viewport: recoveryViewport)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "確認後に正式採用済み")
         app.terminate()
-        app.launchArguments = ["--recovery-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launchArguments = ["--recovery-probe"] + NativeUILanguage.launchArguments
         launchReady()
         XCTAssertEqual(
             app.staticTexts["fixture-recovery-formal"].firstMatch.label, "確認後に正式採用済み", app.debugDescription)
