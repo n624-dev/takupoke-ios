@@ -1,3 +1,9 @@
+## #245 iOS 26.5通常Bの週送りで高さ調整の実枠間隔が99.651ms（2026-12-02）
+
+- `372f4b18595ee5fe9291fd13013f459857b916fc`、全体46892941993試行1、iOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` はXCTestを実行し、17:51:10 UTCに `ApplicationChecks+WeekAppearance.swift:490` で高さ調整中の最大間隔0.0996515秒が0.09秒を超えた（59.042秒）。XCTestが読み出した実枠は26件、枠欠測0件で、往路の高さ検査で停止した。失敗時PNGはログから復元し、393×852、95,703バイト、SHA-256 `fa7461005ba0bc8f6008f906a4b529090205e472ef2ec91e7f29183b11557fc7` と照合した。画像は到着先の12/7〜12/13と授業行を表示しており、高さ調整完了後のもの。 [iOS 26.5通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830312)
+- 横移動着地は離した後0.281364秒。高さ検査の最長間隔は着地から最初の実枠0.381015秒まで。直前の実枠0.281126秒では左右の週のx=-341／20pt、高さ251.667pt。最初の着地後の実枠ではx=-345／16pt、高さ251.667pt。以降の高さは0.431074秒で259.333pt、0.481146秒で339pt、0.531044秒で475.333pt、0.564342秒で591.667pt、0.631109秒で630.667pt。着地のコールバックは着地の約0.478ms後に戻り、元スクロールは約0.883ms後に復帰。最初の構成処理は0.306719～0.306976秒。計測対象の着地後の週内容構築、グリッド実寸の読み取りと書き込みはいずれも0件。原因は未確定。
+- `testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable|Height adjustment must keep drawing frames|horizontal-arrival|configuration-begin|WeekPagesCanvas` でN183-CI22、N185-CI9、限定46071822879の99.634ms、#241全体試行2の100.809msを照合した。#241の `399122d` から週表示・高さ調整・実枠計測の製品とテストに差分はない。今回の実枠間隔99.889msのうちmainスレッドCPUは96.659ms、最初の構成終了後だけで71.368ms。通常の着地コールバックや同期の構成処理だけではこの間隔を説明できず、SwiftUI・UIKit内の作業の内訳は未確定。機能差分との因果は未確認。
+
 ## iOS 26の試験カウントダウンで削除と挿入の直後に入力欄が空と記録された（2026-11-28）
 
 - `d0ab384`、[全体46099518301試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585)、iOS 26.5／SDK 27.2。`testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` は発表前の非表示と自動起点を確認し、ラベル欄の実タップ、キーボード表示、削除と入力のコマンドに到達した。03:42:39 UTC、`ApplicationChecks+Events.swift:239` の直後の `field.value` が空文字と記録され、ケース46.668秒で失敗。編集値の保存・再起動は未実行。失敗PNG1枚（127885バイト）。同じ[iOS 27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794667)のケースは成功した。失敗直後の画面と編集イベントを照合し、入力の実体とAXへの反映を区別する。
