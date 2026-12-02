@@ -142,8 +142,14 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         var priorDeliveryFingerprints: [String]? = nil
         var priorDeliveryPeriod: String? = nil
         var visibilityEvidence: VisibilityEvidence? = nil
+        var earlierNoticeRevisions: [String]? = nil
         var key: String { [date,className,period].joined(separator: "|") }
         fileprivate var slot: Slot { .init(date:date,className:className,period:period) }
+        fileprivate var deliveryTarget: Self {
+            var identity = slot.target(fingerprints: priorDeliveryFingerprints ?? expectedFingerprints)
+            if let priorDeliveryPeriod { identity.period = priorDeliveryPeriod }
+            return identity
+        }
 
         fileprivate func replacingExpectedFingerprints(_ fingerprints: [String]) -> Self {
             var next = self
@@ -160,11 +166,17 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
             return copy
         }
 
-        fileprivate func refreshedAfterHolding(in fingerprints: [String]) -> Self {
+        fileprivate func revalidatedWithAdditionalRows(in fingerprints: [String]) -> Self {
             guard !expectedFingerprints.isEmpty, expectedFingerprints != fingerprints,
                   Set(expectedFingerprints).isSubset(of: fingerprints) else { return self }
             var copy = replacingExpectedFingerprints(fingerprints)
             copy.priorDeliveryFingerprints = priorDeliveryFingerprints ?? expectedFingerprints
+            return copy
+        }
+
+        fileprivate func remembering(_ revision: String) -> Self {
+            var copy = self
+            copy.earlierNoticeRevisions = Set((earlierNoticeRevisions ?? []) + [revision]).sorted()
             return copy
         }
     }
@@ -214,6 +226,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let international: Bool
         var showsChanges = true
         var previousRows: Set<Change> = []
+        var manualEvidence: ChangeManualNoticeEvidence? = nil
     }
     fileprivate struct Slot: Hashable {
         let date: String
@@ -338,13 +351,39 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
 
     static func notice(_ targets: [ChangeTarget]) throws -> Pending {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
-        let identity = targets.map { target in
-            var identified = target.slot.target(fingerprints: target.priorDeliveryFingerprints ?? target.expectedFingerprints)
-            if let prior = target.priorDeliveryPeriod { identified.period = prior }
-            return identified
-        }.sorted { $0.key < $1.key }
+        let identity = targets.map(\.deliveryTarget).sorted(by: targetOrder)
         let hash = SHA256.hash(data: try encoder.encode(identity)).map { String(format: "%02x", $0) }.joined()
         return Pending(fingerprint: hash, count: notificationCount(targets), changeTargets: targets)
+    }
+
+    private static func targetOrder(_ lhs: ChangeTarget, _ rhs: ChangeTarget) -> Bool {
+        if lhs.key != rhs.key { return lhs.key < rhs.key }
+        let left = lhs.deliveryTarget, right = rhs.deliveryTarget
+        if left.key != right.key { return left.key < right.key }
+        return left.expectedFingerprints.lexicographicallyPrecedes(right.expectedFingerprints)
+    }
+
+    func undeliveredTargets(_ targets: [ChangeTarget], acceptedRevisions: Set<String>) -> [ChangeTarget] {
+        targets.filter { acceptedRevisions.isDisjoint(with: $0.earlierNoticeRevisions ?? []) }
+    }
+
+    mutating func acknowledgeHeldChanges(acceptedRevisions: Set<String>) {
+        guard let heldChangeTargets else { return }
+        let remaining = undeliveredTargets(heldChangeTargets, acceptedRevisions: acceptedRevisions)
+        self.heldChangeTargets = remaining.isEmpty ? nil : remaining
+    }
+
+    private static func coalescedTargets(_ targets: [ChangeTarget]) -> [ChangeTarget] {
+        var unique = [ChangeTarget: ChangeTarget]()
+        for target in targets {
+            let key = target.deliveryTarget
+            var chosen = target
+            var revisions = Set(unique[key]?.earlierNoticeRevisions ?? [])
+            revisions.formUnion(target.earlierNoticeRevisions ?? [])
+            chosen.earlierNoticeRevisions = revisions.isEmpty ? nil : revisions.sorted()
+            unique[key] = chosen
+        }
+        return unique.values.sorted(by: targetOrder)
     }
 
     private static func notificationCount(_ targets: [ChangeTarget]) -> Int {
@@ -480,12 +519,19 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 next.changes = projection.previous
                 next.changeVisibility = projection.visibility
                 let comparison = nextChanges.union(projection.held)
-                let active = projection.migrate((pending["changes"]?.changeTargets ?? [])
+                let pendingNotice = pending["changes"]
+                var active = projection.migrate((pendingNotice?.changeTargets ?? [])
                     .compactMap { $0.removingUndonePersonalRows(undonePersonalRows) }, confirmed: nextChanges)
                 let waiting = projection.migrate((heldChangeTargets ?? [])
                     .compactMap { $0.removingUndonePersonalRows(undonePersonalRows) }, confirmed: nextChanges)
                 let fingerprints = Self.fingerprints(for: Set((active + waiting).map(\.slot)), in: nextChanges)
-                let previousTargets = active + waiting.map { $0.refreshedAfterHolding(in: fingerprints[$0.slot, default: []]) }
+                let hasHeldDelivery = !waiting.isEmpty || active.contains { isUnresolved($0.slot) || $0.earlierNoticeRevisions != nil }
+                if hasHeldDelivery, let revision = pendingNotice?.fingerprint {
+                    active = active.map { $0.remembering(revision) }
+                }
+                let previousTargets = (active + waiting).map { target in
+                    hasHeldDelivery ? target.revalidatedWithAdditionalRows(in: fingerprints[target.slot, default: []]) : target
+                }
                 let deferred = Set(previousTargets.filter { target in
                     guard isUnresolved(target.slot) else { return false }
                     return target.expectedFingerprints.isEmpty || target.expectedFingerprints != (fingerprints[target.slot] ?? [])
@@ -500,22 +546,36 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
 
                 // Compare against every last-known row in unresolved coverage.
                 // For delivery use only the fingerprints confirmed by this edition.
-                var bySlot = Dictionary(validTargets(retained, in: nextChanges, today: today, classes: classes, scope: scope)
-                    .map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+                var targets = validTargets(retained, in: nextChanges, today: today, classes: classes, scope: scope)
                 if !rebasePersonalEdit && !reparse {
                     next.pending.removeValue(forKey: "changes")
-                    let updates = next.pendingChangeTargets(in: comparison, today: today, classes: classes, scope: scope)
-                    let confirmed = Self.fingerprints(for: Set(updates.map(\.slot)), in: nextChanges)
-                    for var target in updates {
-                        target = target.replacingExpectedFingerprints(confirmed[target.slot, default: []])
-                        bySlot[target.key] = target
+                    var school = next
+                    if let evidence = scope?.manualEvidence, let previous = school.changes {
+                        let personalResults = Set(evidence.personalResults)
+                        let protectedResults = Set(evidence.protectedPreviousResults)
+                        let localAdds = comparison.subtracting(previous).filter { personalResults.contains($0.fingerprint) }
+                        let localRemovals = previous.subtracting(comparison).filter {
+                            protectedResults.contains($0.fingerprint)
+                        }
+                        school.changes = previous.subtracting(localRemovals).union(localAdds)
                     }
+                    let updates = school.pendingChangeTargets(in: comparison, today: today, classes: classes, scope: scope)
+                    let confirmed = Self.fingerprints(for: Set(updates.map(\.slot)), in: nextChanges)
+                    let updatedSlots = Set(updates.map(\.slot))
+                    targets.removeAll { $0.earlierNoticeRevisions == nil && updatedSlots.contains($0.slot) }
+                    targets += updates.map { $0.replacingExpectedFingerprints(confirmed[$0.slot, default: []]) }
                 }
-                let targets = bySlot.values.sorted { $0.key < $1.key }
+                targets = Self.coalescedTargets(targets)
                 next.changeParserVersion = ChangeAnalysis.parserVersion
                 next.changeDocument = changeDocument
-                if changesEnabled, !targets.isEmpty { next.pending["changes"] = try Self.notice(targets) }
-                else { next.pending.removeValue(forKey: "changes") }
+                if changesEnabled, !targets.isEmpty {
+                    var notice = try Self.notice(targets)
+                    if hasHeldDelivery {
+                        let revision = notice.fingerprint
+                        notice.changeTargets = targets.map { $0.remembering(revision) }
+                    }
+                    next.pending["changes"] = notice
+                } else { next.pending.removeValue(forKey: "changes") }
                 next.heldChangeTargets = changesEnabled && !deferred.isEmpty ? previousTargets.filter(deferred.contains) : nil
                 next.changes = comparison
                 next.changeVisibility = scope?.visibility.retaining(projection.held, from: projection.visibility)
@@ -627,6 +687,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
             var migrated = old.slot.target(fingerprints: rows.map(\.fingerprint).sorted())
             migrated.priorDeliveryFingerprints = old.priorDeliveryFingerprints ?? old.expectedFingerprints
             migrated.priorDeliveryPeriod = old.priorDeliveryPeriod
+            migrated.earlierNoticeRevisions = old.earlierNoticeRevisions
             migrated.visibilityEvidence = old.visibilityEvidence
             let previouslyAdded = Set(old.visibilityEvidence?.updatedRows ?? old.expectedFingerprints)
             let matching = rows.filter { previouslyAdded.contains($0.legacyFingerprint ?? $0.fingerprint) }
@@ -644,10 +705,10 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         let eligible = targets.filter { $0.slot.isRelevant(today:today,classes:classes) }
         let fingerprints = Self.fingerprints(for:Set(eligible.map(\.slot)),in:next)
         let matching = eligible.filter { $0.expectedFingerprints == (fingerprints[$0.slot] ?? []) }
-        guard let scope else { return matching.sorted { $0.key < $1.key } }
+        guard let scope else { return matching.sorted(by: Self.targetOrder) }
         let visible = Self.visibleRows(for: scope)
         return matching.compactMap { Self.visibleTarget($0, rows: visible[$0.slot] ?? [], scope: scope) }
-            .sorted { $0.key < $1.key }
+            .sorted(by: Self.targetOrder)
     }
 
     func pendingChangeTargets(in next: Set<Change>, today: SchoolDate, classes: Set<String>,

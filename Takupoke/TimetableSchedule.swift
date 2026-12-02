@@ -209,8 +209,9 @@ enum TimetableSchedule {
         let lessonClasses = state.pdfAnalyses?[MaterialKind.timetable.rawValue]?.lessons.map(\.className) ?? []
         let coveredClasses = state.pdfAnalyses?[MaterialKind.timetable.rawValue]?.strictTimetableSlots?.map(\.className) ?? []
         let changeClasses = state.changeAnalysis?.scheduleRecords.map(\.displayClassName) ?? []
+        let pendingClasses = state.changeAnalysis?.pendingSelectableClasses ?? []
         let specialClasses = specials.flatMap { $0.coveredClasses + $0.lessons.map(\.className) }
-        return Set(lessonClasses + coveredClasses + changeClasses + specialClasses).sorted()
+        return Set(lessonClasses + coveredClasses + changeClasses + pendingClasses + specialClasses).sorted()
     }
 
     static func termRange(for analysis: PDFAnalysis) -> SchoolDateRange? {

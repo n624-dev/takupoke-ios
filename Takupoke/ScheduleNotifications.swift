@@ -327,12 +327,13 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             }
         }
         let changes = rows.map { Set($0.keys) }
+        let manualEvidence = state.changeAnalysis?.manualNoticeEvidence
         let scope: @MainActor () -> ScheduleNotificationSnapshot.ChangeScope? = { [rows, previousRows] in
             guard let rows else { return nil }
             return .init(visibility: .init(rows: rows, mapping: mapping()),
                          international: UserDefaults.standard.bool(forKey: "timetableInternationalStudent"),
                          showsChanges: UserDefaults.standard.object(forKey: "timetableIncludesChanges") as? Bool ?? true,
-                         previousRows: previousRows)
+                         previousRows: previousRows, manualEvidence: manualEvidence)
         }
         let specials = ScheduleNotificationSnapshot.acceptedSpecialDigests(records: records, sources: sources)
         latestRevision = UUID()
@@ -455,21 +456,26 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 try Task.checkCancellation()
                 guard enabled(kind) else { continue }
                 let delivered = deliveredNotifications.map(\.request)
+                let identifier = "takupoke." + kind
+                let acceptedRevisions = Set((queued + delivered).compactMap { request in
+                    request.identifier == identifier ? request.content.userInfo["revision"] as? String : nil
+                })
                 // Selection or midnight may change while the notification service
                 // suspends. Revalidate the exact slots immediately before delivery.
                 if kind == "changes" {
                     let currentClasses = Set((UserDefaults.standard.string(forKey:"timetableSelectedClasses") ?? "")
                         .split(separator:"|").map { ChangeNormalizer.canonicalClassName(String($0)) })
                     guard latestRevision == input.revision else { return }
-                    let targets = next.validTargets(notice.changeTargets ?? [], in: input.changes ?? [], today: .today(),
+                    // Save any earlier acknowledgement before a new notice takes
+                    // the shared Notification Center identifier.
+                    next.acknowledgeHeldChanges(acceptedRevisions: acceptedRevisions)
+                    let valid = next.validTargets(notice.changeTargets ?? [], in: input.changes ?? [], today: .today(),
                                                     classes: currentClasses, scope: input.changeScope())
+                    let targets = next.undeliveredTargets(valid, acceptedRevisions: acceptedRevisions)
                     if targets.isEmpty { next.pending.removeValue(forKey:kind); try save(next,to:file); continue }
                     notice = try changeNotice(targets); next.pending[kind] = notice; try save(next,to:file)
                 }
-                let identifier = "takupoke." + kind
-                let alreadySent = (queued + delivered).contains {
-                    $0.identifier == identifier && $0.content.userInfo["revision"] as? String == notice.fingerprint
-                }
+                let alreadySent = acceptedRevisions.contains(notice.fingerprint)
                 guard operation == generation, input.period == SchoolDataPeriod.current(),
                       UIApplication.shared.isProtectedDataAvailable else { return }
                 guard latestRevision == input.revision else { return }

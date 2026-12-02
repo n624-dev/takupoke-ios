@@ -1470,6 +1470,8 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  static func load(from file:URL)throws->Self{preconditionFailure("This permission probe starts with an already loaded baseline")}
  func reconciling(changes:Set<Change>?,specials:[String:String],availability:Availability,today:SchoolDate,classes:Set<String>,changesEnabled:Bool,specialsEnabled:Bool,changeDocument:String?,personalEdit:Bool,scope:ChangeScope?,unresolved:PendingChangeCoverage?,undonePersonalRows:Set<String>)throws->Self{var next=self;next.revision+=1;return next}
  func validTargets(_ targets:[ChangeTarget],in changes:Set<Change>,today:SchoolDate,classes:Set<String>,scope:ChangeScope?)->[ChangeTarget]{targets}
+ func undeliveredTargets(_ targets:[ChangeTarget],acceptedRevisions:Set<String>)->[ChangeTarget]{targets}
+ mutating func acknowledgeHeldChanges(acceptedRevisions:Set<String>){}
  mutating func removeSpecialSchedule(_ kind:SpecialScheduleKind){pending.removeValue(forKey:kind.rawValue)}
 }
 @MainActor final class Harness {

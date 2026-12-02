@@ -168,6 +168,11 @@ extension TimetablePresentation {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(TimetableDisplayText.kana(related.note.isEmpty ? "時間割変更" : related.note))
                                 .font(.headline)
+                            if let previous = related.retainedFrom {
+                                Text("前回結果・参考").font(.caption).foregroundStyle(.secondary)
+                                Text(previous.sourceName + "・" + ChangeTimestamp.japan(previous.parsedAt))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                             Text("時限：" + related.displayPeriod)
                             if !relatedNames.before.detailSubject.isEmpty {
                                 Text("変更前：" + TimetableDisplayText.kana(relatedNames.before.detailSubject))
