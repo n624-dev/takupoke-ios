@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`670c9563b162a6fe25bd6202657895b2a8700c029292e37d8e072fe311ba4ced`
+`56e45d29b670ad35953008a6eaec4864e0ab916a1d5e59b9e5e6759488038cca`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -143,6 +143,7 @@ bash tools/test-manual-ui.sh
 - `testChangedOriginalCannotSubmitOrReplaceLastGood`
 - `testThreeFieldsRequireEachAcknowledgementAndFourRefuses`
 - `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`
+- `testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption`
 
 ## [tests/test_manual_ui_runner.py](../../tests/test_manual_ui_runner.py)
 

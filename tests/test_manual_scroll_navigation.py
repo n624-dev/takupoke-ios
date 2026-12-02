@@ -239,7 +239,7 @@ final class GeometryControls:XCTestCase {
         self.assertNotIn("upward=e.frame", visible)
         self.assertNotIn("typeText(", visible)
         self.assertNotIn(".tap()", visible)
-        self.assertEqual(source.count("func test"), 4)
+        self.assertEqual(source.count("func test"), 5)
 
     def test_alternative_rows_reach_native_binding_only_after_snapshot_geometry(self):
         source = manual_check_source()

@@ -92,25 +92,29 @@ extension ManualAssistanceChecks {
         for key in [subjectKey,teacherKey] { XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,false) }
         assertSubmitEnabled(false)
         inspectSource(teacherKey);edit(input(teacherKey),teacher,id:teacherKey)
-        acknowledge(subjectKey);assertSubmitEnabled(false);acknowledge(teacherKey);assertSubmitEnabled(true)
+        acknowledge(subjectKey,towardTop:true);assertSubmitEnabled(false);acknowledge(teacherKey,towardTop:true);assertSubmitEnabled(true)
         tapSubmit();requireReview([subject,teacher],comparable:false)
         openReviewPreview();requirePreview()
         selectCorrectionFromPreview(cell:cell,lesson:lesson,role:"room")
         guard let threeIDs=fieldIDs(expectedCount:3) else { return }
         XCTAssertEqual(Set(threeIDs),Set([subjectKey,teacherKey,roomKey]))
         XCTAssertEqual(visible(input(subjectKey),knownID:"manual-value-"+subjectKey).value as? String,subject)
+        XCTAssertEqual(visibleAcknowledgement(subjectKey)?.isSelected,false)
         XCTAssertEqual(visible(input(teacherKey),knownID:"manual-value-"+teacherKey).value as? String,teacher)
-        for key in [subjectKey,teacherKey,roomKey] { XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,false) }
-        guard let originalRoom = visible(input(roomKey),knownID:"manual-value-"+roomKey).value as? String,
-              !originalRoom.isEmpty, originalRoom != room else {
-            XCTFail("The fixture room must have a distinct original OCR value"); return
-        }
+        XCTAssertEqual(visibleAcknowledgement(teacherKey)?.isSelected,false)
+        XCTAssertEqual(visibleAcknowledgement(roomKey,towardTop:true)?.isSelected,false)
         inspectSource(roomKey);edit(input(roomKey),room,id:roomKey)
-        acknowledge(subjectKey);assertSubmitEnabled(false)
-        acknowledge(teacherKey);assertSubmitEnabled(false)
-        acknowledge(roomKey);assertSubmitEnabled(true)
-        tapSubmit();requireReview([subject,teacher,room],comparable:false)
+        acknowledge(subjectKey,towardTop:true);assertSubmitEnabled(false)
+        acknowledge(teacherKey,towardTop:true);assertSubmitEnabled(false)
+        acknowledge(roomKey,towardTop:true);assertSubmitEnabled(true)
+        tapSubmit();requireReview([room,subject,teacher],comparable:false)
         openReviewPreview();requirePreview()
+        guard requireFourthCorrectionRefused(cell:cell,lesson:lesson, captureLimit:true) != nil else { return }
+        persistAndRequireProof([subjectKey:subject,teacherKey:teacher,roomKey:room])
+    }
+
+    func requireFourthCorrectionRefused(cell: String, lesson: String,
+                                        captureLimit: Bool = false) -> (cell: String, lesson: String)? {
         let current = "recovery-correction-menu-"+cell+"-"+lesson
         // Preview starts at its header; offscreen lesson rows are virtualized.
         // Reveal an actual other lesson before inspecting or operating its menu.
@@ -125,7 +129,7 @@ extension ManualAssistanceChecks {
         let suffix = String(nextID.dropFirst("recovery-correction-menu-".count))
         let divide = suffix.lastIndex(of:"-")
         XCTAssertNotNil(divide)
-        guard let divide else { return }
+        guard let divide else { return nil }
         let nextCell = String(suffix[..<divide]), nextLesson = String(suffix[suffix.index(after:divide)...])
         selectCorrectionFromPreview(cell:nextCell,lesson:nextLesson,role:"room")
         // The menu was in a lesson row; the status is at the top of the List.
@@ -134,46 +138,11 @@ extension ManualAssistanceChecks {
         XCTAssertEqual(visible(status,towardTop:true,knownID:"manual-status").label,
             "訂正できる本文は、確認が必要な項目を含め合計3項目までです。")
         XCTAssertTrue(recoveryList.staticTexts["訂正できる本文は、確認が必要な項目を含め合計3項目までです。"].waitForExistence(timeout:nativeStateTimeout),app.debugDescription)
-        captureWarningEvidence("recovery-manual-explicit-limit", anchor: status)
+        if captureLimit { captureWarningEvidence("recovery-manual-explicit-limit", anchor: status) }
         requirePreview()
         XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した3項目を含みます。"].exists)
         XCTAssertFalse(observation.staticTexts["manual-field-ids"].exists)
-        measuredStep("withdraw-and-replace-optional-correction") {
-            selectCorrectionFromPreview(cell:cell,lesson:lesson,role:"room")
-            guard let reopened = fieldIDs(expectedCount:3) else { return }
-            XCTAssertEqual(Set(reopened),Set([subjectKey,teacherKey,roomKey]))
-            XCTAssertEqual(visible(input(roomKey),knownID:"manual-value-"+roomKey).value as? String,room)
-            acknowledge(subjectKey)
-            acknowledge(teacherKey)
-            assertSubmitEnabled(false)
-
-            let removeID = "manual-remove-"+roomKey
-            tap("訂正対象から外す",knownID:removeID)
-            guard let remaining = fieldIDs(expectedCount:2) else { return }
-            XCTAssertEqual(Set(remaining),Set([subjectKey,teacherKey]))
-            for (key,value) in [(subjectKey,subject),(teacherKey,teacher)] {
-                XCTAssertEqual(visible(input(key),knownID:"manual-value-"+key).value as? String,value)
-                XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,true)
-            }
-            assertSubmitEnabled(true)
-            tapSubmit();requireReview([subject,teacher],comparable:false)
-            openReviewPreview();requirePreview()
-            XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した2項目を含みます。"].exists)
-            let detailsID = "recovery-preview-details-"+cell+"-"+lesson
-            let restoredText = "教員: \(teacher) / 教室: \(originalRoom)"
-            XCTAssertEqual(visible(recoveryList.staticTexts[detailsID],knownID:detailsID).label,restoredText)
-
-            selectCorrectionFromPreview(cell:nextCell,lesson:nextLesson,role:"room")
-            let replacementKey = nextCell+":"+nextLesson+":room", replacement = "架空差替室R8"
-            guard let replacementIDs = fieldIDs(expectedCount:3) else { return }
-            XCTAssertEqual(Set(replacementIDs),Set([subjectKey,teacherKey,replacementKey]))
-            edit(input(replacementKey),replacement,id:replacementKey)
-            for key in [subjectKey,teacherKey,replacementKey] { acknowledge(key) }
-            assertSubmitEnabled(true)
-            tapSubmit();requireReview([subject,teacher,replacement],comparable:false)
-            openReviewPreview();requirePreview()
-            persistAndRequireProof([subjectKey:subject,teacherKey:teacher,replacementKey:replacement])
-        }
+        return (nextCell, nextLesson)
     }
 
     func persistAndRequireProof(_ expected:[String:String], captureAdoption: Bool = false) {

@@ -109,4 +109,85 @@ extension ManualAssistanceChecks {
             selectHighConfidenceFieldsAndRequireThreeFieldLimit(selectedKey,subject:selectedSubject)
         }
     }
+
+    func testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption() {
+        launch(["--manual-two", "--fixture-link-press-trace"])
+        guard let required = fieldIDs(expectedCount: 2),
+              let subjectKey = required.first(where: { $0.hasSuffix(":subject") }) else {
+            XCTFail("Expected the fictional low-confidence subject and teacher"); return
+        }
+        let components = subjectKey.split(separator:":", omittingEmptySubsequences:false)
+        guard components.count >= 3 else { XCTFail("Unexpected subject identifier"); return }
+        let cell = components.dropLast(2).joined(separator:":")
+        let lesson = String(components[components.count-2])
+        let teacherKey = cell + ":" + lesson + ":teacher"
+        let roomKey = cell + ":" + lesson + ":room"
+        XCTAssertEqual(Set(required), Set([subjectKey, teacherKey]))
+        let subject = "架空選択科目", teacher = "架空選択教員", room = "架空選択室R7"
+        let retained = [(subjectKey, subject), (teacherKey, teacher)]
+
+        for (key, value) in retained {
+            edit(input(key), value, id:key)
+            acknowledge(key)
+        }
+        tapSubmit(); requireReview([subject, teacher], comparable:false)
+        openReviewPreview(); requirePreview()
+        selectCorrectionFromPreview(cell:cell, lesson:lesson, role:"room")
+        guard let selected = fieldIDs(expectedCount: 3) else { return }
+        XCTAssertEqual(Set(selected), Set([subjectKey, teacherKey, roomKey]))
+        guard let originalRoom = visible(input(roomKey), knownID:"manual-value-"+roomKey).value as? String,
+              !originalRoom.isEmpty, originalRoom != room else {
+            XCTFail("The fixture room must have a distinct original OCR value"); return
+        }
+        edit(input(roomKey), room, id:roomKey)
+        acknowledge(roomKey)
+        acknowledge(subjectKey)
+        acknowledge(teacherKey)
+        tapSubmit(); requireReview([room, subject, teacher], comparable:false)
+        openReviewPreview(); requirePreview()
+        guard let rejected = requireFourthCorrectionRefused(cell:cell, lesson:lesson) else { return }
+
+        measuredStep("withdraw-and-replace-optional-correction") {
+            selectCorrectionFromPreview(cell:cell, lesson:lesson, role:"room")
+            guard let reopened = fieldIDs(expectedCount: 3) else { return }
+            XCTAssertEqual(Set(reopened), Set(selected))
+            XCTAssertEqual(visible(input(roomKey), knownID:"manual-value-"+roomKey).value as? String, room)
+            acknowledge(subjectKey)
+            XCTAssertTrue(recoveryList.buttons.matching(identifier:"manual-remove-"+subjectKey)
+                .allElementsBoundByAccessibilityElement.isEmpty)
+            acknowledge(teacherKey)
+            XCTAssertTrue(recoveryList.buttons.matching(identifier:"manual-remove-"+teacherKey)
+                .allElementsBoundByAccessibilityElement.isEmpty)
+            assertSubmitEnabled(false)
+
+            let removeID = "manual-remove-" + roomKey
+            contactRecoveryButton("訂正対象から外す", id:removeID, towardTop:true)
+            guard let remaining = fieldIDs(expectedCount: 2) else { return }
+            XCTAssertEqual(Set(remaining), Set(required))
+            for (key, value) in retained {
+                XCTAssertEqual(visible(input(key), knownID:"manual-value-"+key).value as? String, value)
+                XCTAssertEqual(visibleAcknowledgement(key)?.isSelected, true)
+            }
+            assertSubmitEnabled(true)
+            tapSubmit(); requireReview([subject, teacher], comparable:false)
+            openReviewPreview(); requirePreview()
+            XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した2項目を含みます。"].exists)
+            let detailsID = "recovery-preview-details-" + cell + "-" + lesson
+            XCTAssertEqual(visible(recoveryList.staticTexts[detailsID], knownID:detailsID).label,
+                           "教員: \(teacher) / 教室: \(originalRoom)")
+
+            selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")
+            let replacementKey = rejected.cell + ":" + rejected.lesson + ":room"
+            let replacement = "架空差替室R8"
+            guard let replacements = fieldIDs(expectedCount: 3) else { return }
+            XCTAssertEqual(Set(replacements), Set([subjectKey, teacherKey, replacementKey]))
+            edit(input(replacementKey), replacement, id:replacementKey)
+            acknowledge(replacementKey)
+            acknowledge(subjectKey, towardTop:true)
+            acknowledge(teacherKey)
+            tapSubmit(); requireReview([subject, teacher, replacement], comparable:false)
+            openReviewPreview(); requirePreview()
+            persistAndRequireProof([subjectKey:subject, teacherKey:teacher, replacementKey:replacement])
+        }
+    }
 }

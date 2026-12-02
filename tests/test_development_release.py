@@ -33,9 +33,9 @@ class DevelopmentReleaseTests(IPAFixture):
             with self.subTest(job=jobs[index]["name"]), self.assertRaises(ValueError):
                 dev.check_snapshot(run,jobs[:index]+jobs[index+1:],workflow,COMMIT,123)
 
-    def test_all_fifteen_checks_preserve_thirteen_and_require_both_selected_cases(self):
+    def test_all_seventeen_checks_preserve_original_jobs_and_require_every_manual_case(self):
         run,jobs,workflow = self.context()
-        self.assertEqual(len(dev.REQUIRED),15)
+        self.assertEqual(len(dev.REQUIRED),17)
         formal_only = release_gate.WARNING_EVIDENCE_JOBS | manifest.WARNING_ROUTE_JOBS
         self.assertEqual(dev.REQUIRED, (release_gate.REQUIRED - formal_only) | {"Check iPhone build without publishing"})
         ordinary = [job for job in jobs if job["name"] not in manifest.MANUAL_REQUIRED_JOBS]

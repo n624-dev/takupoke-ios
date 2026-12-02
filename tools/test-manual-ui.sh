@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source tools/simulator-ci-trace.sh
-# Exact allowlist only; the unset default requires all four completions.
+# Exact allowlist only; the unset default requires every registered completion.
 manual_case="${TKPK_MANUAL_CASE:-}"
 case "$manual_case" in
     "") only_testing="-only-testing:PickerTapChecks/ManualAssistanceChecks" ;;
-    testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground|testChangedOriginalCannotSubmitOrReplaceLastGood|testThreeFieldsRequireEachAcknowledgementAndFourRefuses|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch)
+    testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground|testChangedOriginalCannotSubmitOrReplaceLastGood|testThreeFieldsRequireEachAcknowledgementAndFourRefuses|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch|testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption)
         only_testing="-only-testing:PickerTapChecks/ManualAssistanceChecks/$manual_case" ;;
     *) printf '%s\n' 'Invalid manual UI case selection' >&2; exit 2 ;;
 esac
@@ -123,9 +123,9 @@ python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime"
 from collections import Counter
 import re,sys
 sys.path.insert(0,'tools')
-from ui_test_manifest import validate_execution_identities
+from ui_test_manifest import MANUAL_CASES,validate_execution_identities
 log=open(sys.argv[1],encoding='utf-8').read()
-expected={'testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground','testChangedOriginalCannotSubmitOrReplaceLastGood','testThreeFieldsRequireEachAcknowledgementAndFourRefuses','testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch'}
+expected=set(MANUAL_CASES)
 selected=sys.argv[2]
 if selected:
     if selected not in expected:raise SystemExit('Invalid manual UI case selection')
@@ -133,7 +133,7 @@ if selected:
 rows=re.findall(r"Test Case '-\[PickerTapChecks\.ManualAssistanceChecks (test\w+)\]' (passed|failed|skipped) \([\d.]+ seconds\)\.",log)
 if Counter(name for name,_ in rows)!=Counter(expected) or any(status!='passed' for _,status in rows):raise SystemExit('Manual UI completion mismatch')
 validate_execution_identities(log,expected,sys.argv[3],sys.argv[4],'ManualAssistanceChecks')
-print('Verified four manual UI XCTest completions.' if not selected else 'Verified selected manual UI XCTest completion: '+selected)
+print(f'Verified {len(expected)} manual UI XCTest completions.' if not selected else 'Verified selected manual UI XCTest completion: '+selected)
 PY
 stage completion-verification-complete
 if [[ -n "$evidence_dir" ]]; then collect_manual_warning_evidence passed large; fi

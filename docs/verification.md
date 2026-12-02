@@ -9708,3 +9708,9 @@ Linux Swift 6.1.2で、修正コミット `4a1fd32d` と一致する製品ソー
 - 既存の `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` に、3項目を確認して4件目の拒否を確認した後、任意の教室訂正を画面の「訂正対象から外す」で解除する操作を追加した。科目・教員の入力と確認状態の保持、プレビューでの教室原文の復元、別の教室を同じ試行で選べることを照合する。採用時と再起動後に3件の訂正値と検証結果を読み戻し、解除した訂正が採用記録に含まれないことを確かめる。
 - 失敗索引で `#206 |ManualAssistanceChecks|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch|高信頼` を検索した。#206の3件成功はSwiftの証拠・件数制約の検証で、この実ボタンを操作していない。PR #238のジョブ140453704349・140453704352は選択候補の画面照会と送信後の確認待機で停止した。今回は既存の実ボタン探索、確認画面の状態照会、保存証拠を使用し、画面から消えかけている旧3項目を解除後の2項目として扱わない。
 - Linux／Swift 6.1.2でUIソースの構文検査、手動訂正関連のPython 52件、テスト一覧の `check --base 3236cc33` が成功した。iOS 26.5・27.0の画面操作は、SDK 27.2の `manual-input-native-probe.yml` で同名ケースを実行して確認する。
+
+限定CI [46827927631・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46827927631/attempts/1) の `c890621c` は両OSの実操作を完走しなかった。iOS 27.0／SDK 27.2は3回目の訂正確認ボタンのヒット点をXCTestが再取得できず停止した。iOS 26.5／同SDKは4項目目の拒否と解除の準備まで進み、準備込みのRunner上限2400秒で停止した。両方とも解除ボタンは未操作。画面・時刻・先行実行との比較は[失敗索引](ui-test-failures.md)に記録した。
+
+候補では従来ケースを両OSの必須に保持し、解除・交換を `testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` へ分けた。架空OCRで必須2項目を実編集し、プレビューで任意項目の実メニューを開いて3項目にする。4項目目は一度拒否され、解除後に同じ項目を選び直せることを確かめる。必須の入力・確認状態、除外した教室の原文、採用時と再起動後の検証済み訂正の完全一致を要求する。既に観測した実ボタンの中央へ一度だけ接触し、プレビューや項目の変化を別に検査する。両OSのケースは公開前の16検査と開発版の17検査に含めた。
+
+Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース関連32件、配布31件、ワークフロー対象6件に失敗・スキップなし。XCTestのソースと実生成関数の出力を構文検査した。Bash構文、既存のRunnerラベルを指定した両ワークフローのactionlint、カタログ497件の `check --base c890621c`、差分の空白検査が成功した。Appleのプロジェクト全生成・ビルドと実接触は、SDK 27.2でiOS 26.5・27.0の新旧ケースを個別に実行して確認する。
