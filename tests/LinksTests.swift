@@ -113,9 +113,10 @@ final class LinksTests: XCTestCase {
     }
     func testStableLinkRowInputsIncludeEveryRenderedValueAndActionOwner() {
         let owner = UUID()
-        func item(_ href:String) -> LinkItem {
+        func item(_ href:String, adjustment: String? = nil) -> LinkItem {
             LinkItem(id:"fictional-row",categoryId:"fictional-category",label:"架空リンク",href:href,
-                color:"sky",visible:true,sortOrder:0,recommended:false,recommendationOrder:0,searchAliases:[],searchTerms:"")
+                color:"sky",visible:true,sortOrder:0,recommended:false,recommendationOrder:0,searchAliases:[],searchTerms:"",
+                adjustment: adjustment)
         }
         let original = item("https://example.invalid/first")
         func value(subtitle:String? = nil,ready:Bool = true,favorite:Bool = false,color:String = "sky",
@@ -125,7 +126,8 @@ final class LinksTests: XCTestCase {
         }
         XCTAssertEqual(value(),value())
         for changed in [value(subtitle:"架空カテゴリ"),value(ready:false),value(favorite:true),value(color:"blue"),
-                        value(override:true),value(actionOwner:UUID()),value(link:item("https://example.invalid/second"))] {
+                        value(override:true),value(actionOwner:UUID()),value(link:item("https://example.invalid/second")),
+                        value(link:item(original.href, adjustment: "syllabusDepartmentYear"))] {
             XCTAssertNotEqual(value(),changed)
         }
     }
@@ -244,19 +246,106 @@ final class LinksTests: XCTestCase {
         XCTAssertNil(cache.usableToken(requiring: ["links.read"], now: now.addingTimeInterval(32)))
     }
 
-    func testSyllabusDepartmentOnlyResolvesKnownLinkAndUsesCalendarYear() throws {
-        let original = try XCTUnwrap(URL(string: "https://l.n624.jp/gSBBt"))
+    func testSyllabusAdjustmentPreservesTheDeliveredPathAndUnrelatedQuery() throws {
+        let adjustment = "syllabusDepartmentYear"
+        let originals = [
+            item(href: "https://l.n624.jp/fictional/first%2Fpart?department_id=17&keep=a+%2f&year=2032&keep=b&%79ear=2031&department%5Fid=18&flag#fictional%20anchor",
+                 label: "架空表示名A", adjustment: adjustment),
+            item(href: "https://l.n624.jp/fictional/renamed-path",
+                 label: "架空表示名B", adjustment: adjustment)
+        ]
+        XCTAssertEqual(originals[0].id, originals[1].id)
         for department in SyllabusLinkPolicy.departments {
-            XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "高専Webシラバス", original: original, departmentID: department.id, year: 2033).absoluteString,
-                           "https://l.n624.jp/KCWgd?department_id=\(department.id)&year=2033")
+            let result = try XCTUnwrap(SyllabusLinkPolicy.resolve(originals[0], departmentID: department.id, year: 2033))
+            XCTAssertEqual(result.absoluteString,
+                "https://l.n624.jp/fictional/first%2Fpart?keep=a+%2f&keep=b&flag&department_id=\(department.id)&year=2033#fictional%20anchor")
         }
-        for department in ["", "unknown"] {
-            XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "高専Webシラバス", original: original, departmentID: department, year: 2033), original)
-        }
-        let unrelated = try XCTUnwrap(URL(string: "https://example.invalid/gSBBt"))
-        XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "高専Webシラバス", original: unrelated, departmentID: "49", year: 2033), unrelated)
-        XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "架空リンク", original: original, departmentID: "49", year: 2033), original)
+        XCTAssertEqual(SyllabusLinkPolicy.resolve(originals[1], departmentID: "49", year: 2033)?.absoluteString,
+                       "https://l.n624.jp/fictional/renamed-path?department_id=49&year=2033")
     }
+
+    func testSyllabusAdjustmentLeavesUnrecognizedOrIneligibleLinksUnchanged() {
+        let href = "https://l.n624.jp/fictional/standard?year=2030&ref=fictional"
+        for marker in [nil, "fictionalFutureAction", "SyllabusDepartmentYear"] {
+            let link = item(id: "fictional-syllabus", href: href, label: "架空シラバス", adjustment: marker)
+            XCTAssertEqual(SyllabusLinkPolicy.resolve(link, departmentID: "49", year: 2033), link.url)
+        }
+        let recognized = item(href: href, adjustment: "syllabusDepartmentYear")
+        for (department, year) in [("", 2033), ("unknown", 2033), ("49", 1899), ("49", 10000)] {
+            XCTAssertEqual(SyllabusLinkPolicy.resolve(recognized, departmentID: department, year: year), recognized.url)
+        }
+        let ineligible = [
+            "http://l.n624.jp/fictional", "https://example.invalid/fictional",
+            "https://l.n624.jp.example.invalid/fictional", "https://L.n624.jp/fictional",
+            "https://%6C.n624.jp/fictional", "https://l.n624.jp:443/fictional",
+            "https://l.n624.jp:/fictional", "https://user:password@l.n624.jp/fictional",
+            "https://l.n624.jp:443?ref=fictional", "https://l.n624.jp:#fictional",
+            "https://l.n624.jp@other.example.invalid?ref=fictional", "https://l.n624.jp.#fictional"
+        ]
+        for href in ineligible {
+            let link = item(href: href, adjustment: "syllabusDepartmentYear")
+            XCTAssertNotNil(link.url)
+            XCTAssertEqual(SyllabusLinkPolicy.resolve(link, departmentID: "49", year: 2033), link.url)
+        }
+    }
+
+    func testSyllabusAdjustmentAcceptsTheExactAuthorityWithAnEmptyPath() {
+        let authority = "https://l.n624.jp"
+        let parameters = "department_id=49&year=2033"
+        let examples = [
+            ("", "?" + parameters),
+            ("/", "/?" + parameters),
+            ("?ref=fictional", "?ref=fictional&" + parameters),
+            ("#fictional", "?" + parameters + "#fictional"),
+            ("?year=2032&ref=fictional#anchor", "?ref=fictional&" + parameters + "#anchor")
+        ]
+        for (suffix, expected) in examples {
+            let link = item(href: authority + suffix, adjustment: "syllabusDepartmentYear")
+            XCTAssertEqual(SyllabusLinkPolicy.resolve(link, departmentID: "49", year: 2033)?.absoluteString,
+                           authority + expected)
+        }
+    }
+
+    func testSyllabusAdjustmentCanBeAddedToLegacyCacheWithoutChangingLinkPreferences() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "fictional-links-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try LinksStore(root: root)
+        let preferences = LinkPreferences(favoriteIDs: ["fictional-syllabus"], hiddenIDs: ["fictional-other"],
+                                          colorOverrides: ["fictional-syllabus": "green"])
+        try LinkPreferencesStore(defaults: defaults).save(preferences)
+        let legacy = item(id: "fictional-syllabus", href: "https://l.n624.jp/fictional/old")
+        let other = item(id: "fictional-other", href: "https://l.n624.jp/fictional/other")
+        try store.save(SavedLinks(payload: payload([legacy, other]), apiETag: tag,
+                                  checkedAt: Date(timeIntervalSince1970: 1)))
+
+        let oldBytes = try Data(contentsOf: store.file)
+        XCTAssertFalse(String(decoding: oldBytes, as: UTF8.self).contains("\"adjustment\""))
+        let oldCache = try XCTUnwrap(LinksStore(root: root).load())
+        let oldLink = try XCTUnwrap(oldCache.payload.categories.first?.buttons.first)
+        XCTAssertEqual(SyllabusLinkPolicy.resolve(oldLink, departmentID: "49", year: 2033), legacy.url)
+        XCTAssertEqual(try Data(contentsOf: store.file), oldBytes)
+
+        let current = item(id: legacy.id, href: "https://l.n624.jp/fictional/current", label: "架空更新名",
+                           adjustment: "syllabusDepartmentYear")
+        let delivered = try JSONEncoder().encode(payload([current, other]))
+        let updated = try LinksResponse.decode(status: 200, data: delivered, receivedETag: "\"fictional-updated\"",
+                                               saved: oldCache, checkedAt: Date(timeIntervalSince1970: 2))
+        try store.save(updated)
+        let restored = try XCTUnwrap(LinksStore(root: root).load())
+        let buttons = try XCTUnwrap(restored.payload.categories.first?.buttons)
+        XCTAssertEqual(buttons, [current, other])
+        XCTAssertEqual(try LinkPreferencesStore(defaults: defaults).load(), preferences)
+        for department in ["49", "50"] {
+            XCTAssertEqual(SyllabusLinkPolicy.resolve(buttons[0], departmentID: department, year: 2033)?.absoluteString,
+                           "https://l.n624.jp/fictional/current?department_id=\(department)&year=2033")
+        }
+        XCTAssertEqual(try store.load(), restored)
+        XCTAssertEqual(try LinkPreferencesStore(defaults: defaults).load(), preferences)
+    }
+
     private let tag = "W/\"fictional-links-etag\""
 
     func testLinkOpeningModeUsesHTTPSOnlyAndKeepsOverrideTemporary() throws {
@@ -273,10 +362,12 @@ final class LinksTests: XCTestCase {
 
     private func item(id: String = "fictional-link", href: String = "https://example.invalid/path",
                       visible: Bool = true, label: String = "架空リンクA", sortOrder: Int = 1,
-                      recommended: Bool = false, recommendationOrder: Int = 0, color: String = "sky") -> LinkItem {
+                      recommended: Bool = false, recommendationOrder: Int = 0, color: String = "sky",
+                      adjustment: String? = nil) -> LinkItem {
         LinkItem(id: id, categoryId: "fictional-category", label: label, href: href,
                  color: color, visible: visible, sortOrder: sortOrder, recommended: recommended,
-                 recommendationOrder: recommendationOrder, searchAliases: ["架空別名A"], searchTerms: "かくうりんく|fictional")
+                 recommendationOrder: recommendationOrder, searchAliases: ["架空別名A"], searchTerms: "かくうりんく|fictional",
+                 adjustment: adjustment)
     }
 
     func testRecommendationsRespectVisibilityAndAstroOrdering() throws {

@@ -1,3 +1,34 @@
+## #232 全体CI試行2でカウントダウンの入力直後に末尾が返らない（2026-12-02）
+
+- `ab85c616`、[全体46845439230・試行2のiOS 27.0通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143439267620)、SDK 27.2。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は破損時の操作制限、通知取消、初期化の取消と確定、新規の実編集画面まで通過。12:28:05 UTC、`ApplicationChecks+Notifications.swift:219` の直後のAX値は `Fictional Recover`、期待は `Fictional Recovery`。ケース239.564秒。実欄への18件の編集通知が記録され、最後の通知はAX照会の開始後。失敗PNG（104367バイト、SHA-256 `2d7842c22b3abb82a398fc781c6c7ddc5f8f42abde167d22823546f05984d388`）には末尾の `y` とその直後のカーソルが表示された。保存の実操作と再起動後の照合は未到達。
+- `countdown-name|field-edit-changed|Fictional progress` で46099518301の進捗ラベルと試行1の通知日数欄を照合。今回は新規予定の名称で、同様に実表示と直後のAX値が食い違った。試行1の同名ケースはiOS 27.0で132.932秒、26.5で104.902秒で完了。既存の進捗ラベルと同じ10秒の完全一致の照会を、同じ `countdown-name` 欄へ使う。実入力と保存は各一回。照会が失敗した場合は保存へ進まず、保存直後と再起動後の完全一致も検査する。
+- 同じ試行2のiOS 27通常Aは他23件が成功し、試行1で止まった時間割変更の再編集は515.974秒で完了した。試行1で起動前に停止した[iOS 27手動1項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143439268175)も成功した。
+
+## #232 全体CI試行1で既存UIと手動訂正が失敗（2026-12-02）
+
+- `ab85c616`、[全体46845439230・試行1のiOS 27.0通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174565)、SDK 27.2。09:31:30 UTC、`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` が `ApplicationChecks+Navigation.swift:138` のアプリ表示枠の照会で `Timed out while evaluating UI query`。初回反映・再起動後の保持検査、3行目の再編集、4行目への実入力と値照会を通過した。失敗PNG（76735バイト、SHA-256照合済み）は「4行目」と入力済みの科目欄を表示。4行目の除外解除以降の保存と二度目の再起動は未到達。701.625秒、スタック診断は `owned-app-unavailable`、残る23件は成功。
+- [同試行のiOS 26.5通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174794)、SDK 27.2。09:49:56 UTC、`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は実接触・横到着・高さ調整後に、`ApplicationChecks+WeekAppearance.swift:490` で99.689msの描画間隔を観測した。基準は90ms、ケースは48.240秒。後段の通常UIケースは未実行。描画間隔が開いた原因は未確定。
+- [同試行のiOS 27.0手動1項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174821)、SDK 27.2。ビルド72.4秒、Simulator起動70.4秒。10:14:27 UTC、`testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground` の開始前に `PickerTapChecks-Runner` が `XCTWaiter(StallHandling) handleStalledWait:` で終了した。実ケースとfixture起動の記録は0件、exit 65。診断に個別のテスト失敗や一致するクラッシュレポートはなかった。
+- [同試行のiOS 27.0通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174845)、SDK 27.2。10:20:43 UTC、`testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors` の最初の自動表示エディタで、数字 `7` の実欄をタップ。編集開始とキーボード表示の後に1文字の削除を送り、`field-edit-changed` を記録した。`ApplicationChecks+Notifications.swift:470` の直後のAX値は `7`、期待は空文字。失敗PNG（133312バイト、SHA-256照合済み）では数値欄が空白で、カーソルとキーボードが表示され、保存ボタンは灰色。ケース126.950秒。空欄時の保存不可を確認するAXアサーション、上限境界、個人予定側は未到達。週送りの独立フェーズは57.117秒で成功し、後続リンクUIも118.329秒で成功。
+- [同試行のiOS 26.5通常UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174811)、SDK 27.2。初回反映と再起動後の保持、3行目の除外をオフにする実操作と値確認を通過した。続く「曜日を日付から補完」の実スイッチで初期値 `0` を取得し、1回のドラッグの開始・移動・終了を受信した。10:29:27 UTC、`ApplicationChecks+Changes.swift:281` で15秒以内に値 `1` を確認できず、308.448秒で失敗。失敗時のAXとPNG（78188バイト、SHA-256照合済み）は、3行目の編集画面から「除外した行」へ戻り、3行目を要確認1項目と表示した。画面が戻った下位原因は未確定。4行目の編集以降は未到達。残る23件は成功。
+- `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch|Navigation.swift:138|Timed out while evaluating UI query` で正式529・N153と照合。正式529は二度目の再起動後の照会、今回は4行目を再編集する途中の照会で停止した。正確な基点 `3236cc33` の [全体563・iOS 27通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/142026474648) は同ケースを559.098秒で完了した。
+- `Height adjustment must keep drawing frames|0.09|N185-CI9` で同じ高さ調整時の100.309msと#241試行2の100.809msを照合。`3236cc33` の [iOS 26通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/142026379449) は試行2で成功した。基点の試行1は失敗だがログが取得できず、今回と同じ停止とは確認できない。
+- `XCTWaiter(StallHandling)|handleStalledWait` で限定46059856436のケース開始前停止と照合。基点の [iOS 27手動1項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/142026383455) は同名ケースの実入力・前景復帰・保存・再起動を592.587秒で完了した。
+- `field-edit-changed|CountdownReminderDay|Native editor must contain` で #130 の空入力仕様と、46099518301の試験カウントダウンで実表示と直後のAX値が異なった事例を照合。今回も画面上の空欄と直後のAX値が一致しない。同じ実欄の値を既存の入力確認と同じ10秒以内で観測する候補には根拠がある。削除の送出、保存不可、境界値、再表示の検査は維持する。基点の [iOS 27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/142026467841) は成功。
+- `曜日を日付から補完|thumb-drag|Changes.swift:281` で限定43966956235の表示枠の失敗と限定44785460957の値確認と照合。今回は接触前の枠照会、同じ画面内で値が変わらなかった先例とも異なり、失敗時に実画面が切り替わっている。基点の [iOS 26通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46447871307/job/142026379962) は同ケースを433.060秒で完了した。
+- 時間割、カウントダウン、復旧の該当実装とUIケース、生成器、ランナーは基点から同一。照会・開始前停止・描画間隔についてはそれぞれ新しいRunnerで同じソースの失敗ジョブを一度比較する根拠がある。再計測は4行目の入力後の照会と後続保存、3行目のドラッグ前後の遷移と実値、週送りの90msと後続B、手動1項目の起動と実完了を個別に確認する。
+
+## #232 シラバスの指定リンクでパスなしのURLを調整しない（2026-12-02）
+
+- `dc366ff4` の解決処理、Linux／Swift 6.1.2の局所XCTest。07:38 UTCに `testSyllabusAdjustmentAcceptsTheExactAuthorityWithAnEmptyPath` でパスが空の4条件が失敗した。URLを開く前の文字列が元のままで、`/` がある対照と他4件は成功。Apple SDK・実画面は未検査。
+- `LinkRow|testLinkPreferencesSurviveRelaunch|Safari` でN161・N242と照合。今回は画面照会やSafariの接続前に、URLのホスト直後に `/` を要求していた。ホスト直後の `/`、`?`、`#` または終端を許し、資格情報・ポート・別ホストの拒否と既存クエリ・パスの保持を検査する。
+
+## #232 リンク検査の単独コンパイルで既存の画面外依存が不足（2026-12-02）
+
+- 基点 `3236cc33` のローカル作業差分、Linux／Swift 6.1.2。旧候補は `LinksAPI.swift` の既定引数から `SchoolDate` を参照したため、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` がテスト用実装をコンパイルする段階で停止した。SwiftUI・Apple SDK・実画面は未実行。
+- `testLinkPreferencesSurviveRelaunch|LinkRow|Safari` でN161・N242などと照合。先例は実Safariの表示とアクセシビリティ照会、今回は独立検査のSwiftコンパイルで停止。既存の `LinkRow` が求めた日本時間の暦年を引き続き解決処理へ渡し、比較・保存の検査とコンパイル入力を維持する。
+- 同環境で4件のローカル抜粋実行を組み立てたとき、`DistributedRevisionCoordinator` が参照する既存の `MappingRevisionResult` をコンパイル入力に含めず停止した。この抜粋に製品と同じ型を含めて再実行する。
+
 ## iOS 26の試験カウントダウンで削除と挿入の直後に入力欄が空と記録された（2026-11-28）
 
 - `d0ab384`、[全体46099518301試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585)、iOS 26.5／SDK 27.2。`testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` は発表前の非表示と自動起点を確認し、ラベル欄の実タップ、キーボード表示、削除と入力のコマンドに到達した。03:42:39 UTC、`ApplicationChecks+Events.swift:239` の直後の `field.value` が空文字と記録され、ケース46.668秒で失敗。編集値の保存・再起動は未実行。失敗PNG1枚（127885バイト）。同じ[iOS 27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794667)のケースは成功した。失敗直後の画面と編集イベントを照合し、入力の実体とAXへの反映を区別する。
