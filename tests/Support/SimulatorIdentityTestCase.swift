@@ -151,10 +151,19 @@ extension SimulatorIdentityTestCase {
     func confirmNativeLocale(in app: XCUIApplication) {
         let ready = app.staticTexts["fixture-ready"]
         XCTAssertTrue(ready.waitForExistence(timeout: 45), app.debugDescription)
-        let expected = "\(NativeUILanguage.appLanguage)|\(NativeUILanguage.locale)"
-        let value = ready.value as? String
-        XCTAssertEqual(value, expected)
-        if value == expected { observedFixtureLocale = value }
+        guard let receipt = ready.value as? String else {
+            return XCTFail("The app did not report its native localization and region")
+        }
+        let values = receipt.components(separatedBy: "|")
+        guard values.count == 4 else { return XCTFail("Invalid native locale observation") }
+        let locale = values[1].components(separatedBy: "@")[0].replacingOccurrences(of: "-", with: "_")
+        let accepted = NativeUILanguage.language == "fr" ? ["fr_FR", "ja_FR"] : [NativeUILanguage.locale]
+        let region = NativeUILanguage.locale.components(separatedBy: "_").last
+        XCTAssertEqual(values[0], NativeUILanguage.appLanguage)
+        XCTAssertTrue(accepted.contains(locale), "Unexpected active locale: \(values[1])")
+        XCTAssertEqual(values[2], region)
+        XCTAssertEqual(values[3], NativeUILanguage.language)
+        observedFixtureLocale = receipt
     }
 
     func saveWarningEvidence(_ id: String, screenshot: XCUIScreenshot, label: String, textSize: String? = nil) {

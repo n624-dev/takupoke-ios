@@ -10,8 +10,8 @@ import tempfile
 import zipfile
 
 from ui_test_manifest import IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES
-from ui_warning_evidence import (CATALOG, FILE_NAME, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
-                                 bounded_label, language_settings, png_dimensions, read_json)
+from ui_warning_evidence import (CATALOG, FILE_NAME, MANIFEST_SCHEMA, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
+                                 bounded_label, language_settings, png_dimensions, read_json, valid_native_locale)
 
 REPO = "n624-dev/takupoke-ios"
 ARTIFACTS = {
@@ -82,7 +82,7 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                 raise ValueError("Screenshot manifest is unexpectedly large")
             raw = bundle.read(name)
             manifest = json.loads(raw)
-            if (manifest.get("schemaVersion") != 2 or any(manifest.get(key) != value for key, value in expected_language.items()) or manifest.get("commit") != commit
+            if (manifest.get("schemaVersion") != MANIFEST_SCHEMA or any(manifest.get(key) != value for key, value in expected_language.items()) or manifest.get("commit") != commit
                     or manifest.get("runID") != run_id or manifest.get("attempt") != attempt
                     or manifest.get("phase") != str(PurePosixPath(name).parent)
                     or manifest.get("result") != "passed" or manifest.get("exportFailed")
@@ -102,7 +102,7 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                 test, catalog_record = registered[identifier]
                 if capture.get("test") != test or test not in manifest["tests"]:
                     raise ValueError("Screenshot not bound to its selected XCTest")
-                if (not bounded_label(capture.get("label"))
+                if (not bounded_label(capture.get("label")) or not valid_native_locale(profile, capture.get("nativeLocale"))
                         or any(capture.get(key) != value for key, value in expected_language.items())):
                     raise ValueError("Screenshot lacks its observed label or belongs to another language environment")
                 if any(capture.get(key) != value for key, value in catalog_record.items()):

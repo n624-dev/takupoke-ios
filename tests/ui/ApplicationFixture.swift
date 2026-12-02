@@ -133,6 +133,14 @@ struct SimulatorApplication: App {
         return arguments.contains("--grid-probe") || arguments.contains("--failed-refresh") || arguments.contains("--countdown-reminder-layout")
     }
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
+    private var localeReceipt: String {
+        let locale = Locale.current
+        let preferred = UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first
+            ?? Locale.preferredLanguages.first
+        let preference = preferred.flatMap { Locale.Language(identifier: $0).languageCode?.identifier } ?? ""
+        return [Bundle.main.preferredLocalizations.first ?? "", locale.identifier,
+                locale.region?.identifier ?? "", preference].joined(separator: "|")
+    }
     init() {
         FixtureCITrace.install()
         FixtureInputDelivery.install()
@@ -291,7 +299,7 @@ struct SimulatorApplication: App {
                         VStack {
                             Text(verbatim: "Fixture ready").font(.caption2).foregroundStyle(.clear)
                                 .accessibilityIdentifier("fixture-ready")
-                                .accessibilityValue((Bundle.main.preferredLocalizations.first ?? "") + "|" + Locale.current.identifier.components(separatedBy: "@")[0])
+                                .accessibilityValue(localeReceipt)
                                 .allowsHitTesting(false)
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe") {
                                 Text(LocalAIFeaturePolicy.enabled ? "1" : "0").id(useAiFeatures)

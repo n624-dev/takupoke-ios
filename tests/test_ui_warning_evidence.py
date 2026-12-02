@@ -54,7 +54,8 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             settings = evidence.language_settings(profile)
             for checkpoint in registered:
                 metadata = {"label": label, "sha256": hashlib.sha256(self.png.read_bytes()).hexdigest(),
-                            "nativeLocale": f"{settings['appLanguage']}|{settings['locale']}"} | (receipt_override or {})
+                            "nativeLocale": (f"{settings['appLanguage']}|{settings['locale']}|"
+                                             f"{settings['locale'][-2:]}|{settings['requestedLanguage']}")} | (receipt_override or {})
                 name = f"{checkpoint}.json"
                 (self.export / name).write_text(json.dumps(metadata), encoding="utf-8")
                 attachments.append({"suggestedHumanReadableName": f"takupoke-label--{checkpoint}.json",
@@ -218,7 +219,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         if capture is None:
             self.export_fixture()
             capture = self.collect()[0]
-        manifest = {"schemaVersion": 2, **evidence.language_settings(profile), "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
+        manifest = {"schemaVersion": evidence.MANIFEST_SCHEMA, **evidence.language_settings(profile), "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
                     "result": "passed", "device": "iPhone 16", "iOS": "26.5", "runtimeBuild": "23F77",
                     "sdk": "27.2", "appearance": "light", "systemTextSize": "large", "tests": [TEST],
                     "missing": [], "exportFailed": False, "screenshots": [capture]} | changes
@@ -244,7 +245,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
 
     def test_missing_native_label_receipt_or_language_is_rejected(self):
         for case in ({"omit_label": True}, {"label": ""}, {"receipt_override": {"sha256": "x" * 64}},
-                     {"receipt_override": {"nativeLocale": "ja|en_US"}}):
+                     {"receipt_override": {"nativeLocale": "ja|en_US|US|ja"}}):
             with self.subTest(case=case), self.assertRaisesRegex(ValueError, "invalid observed label"):
                 self.export_fixture(**case)
                 self.collect()
@@ -260,6 +261,24 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         forged = self.make_archive(capture=capture | {"locale": "ja_JP"}, profile="en")
         with self.assertRaisesRegex(ValueError, "another language environment"):
             review.inspect_archive(forged, profile="en", **requirements)
+
+    def test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region(self):
+        for observed in ("fr_FR", "ja_FR", "ja_FR@calendar=gregorian"):
+            self.assertTrue(evidence.valid_native_locale("fr", f"ja|{observed}|FR|fr"))
+        for wrong in ("en|en_FR|FR|fr", "ja|ja_JP|JP|fr", "ja|ja_FR|JP|fr", "ja|ja_FR|FR|ja"):
+            self.assertFalse(evidence.valid_native_locale("fr", wrong))
+        self.assertFalse(evidence.valid_native_locale("en", "en|en_FR|FR|en"))
+        self.assertFalse(evidence.valid_native_locale("ja", "ja|ja_FR|FR|ja"))
+        receipt = "ja|ja_FR@calendar=gregorian|FR|fr"
+        self.export_fixture(profile="fr", receipt_override={"nativeLocale": receipt})
+        [capture] = evidence.export_checkpoints(self.export, self.result, {TEST}, evidence.checkpoints(), "large", "fr")
+        self.assertEqual(capture["nativeLocale"], receipt)
+        archive = self.make_archive(capture=capture, profile="fr")
+        requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26, profile="fr")
+        digest, _ = review.inspect_archive(archive, **requirements)
+        changed = self.make_archive(capture=capture | {"nativeLocale": "ja|fr_FR|FR|fr"}, profile="fr")
+        changed_digest, _ = review.inspect_archive(changed, **requirements)
+        self.assertNotEqual(digest, changed_digest)
 
     def test_missing_required_route_prevents_review(self):
         with self.assertRaisesRegex(ValueError, "Missing route"):

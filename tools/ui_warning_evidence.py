@@ -22,11 +22,30 @@ LANGUAGE_PROFILES = {
     "fr": ("fr", "ja", "fr_FR", False),
     "pseudo": ("en", "en", "en_US", True),
 }
+MANIFEST_SCHEMA = 3
 LANGUAGE_FIELDS = ("requestedLanguage", "appLanguage", "locale", "pseudolocalized")
 
 
 def language_settings(profile):
     return dict(zip(LANGUAGE_FIELDS, LANGUAGE_PROFILES[profile]))
+
+
+def valid_native_locale(profile, receipt):
+    if not isinstance(receipt, str) or len(receipt) > 128:
+        return False
+    parts = receipt.split("|")
+    if len(parts) != 4:
+        return False
+    app_language, observed, region, preferred_language = parts
+    expected = language_settings(profile)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+(?:@[A-Za-z0-9_=;-]+)?", observed):
+        return False
+    base_locale = observed.split("@", 1)[0].replace("-", "_")
+    allowed_locales = {"fr_FR", "ja_FR"} if profile == "fr" else {expected["locale"]}
+    return (app_language == expected["appLanguage"] and base_locale in allowed_locales
+            and region == expected["locale"].rsplit("_", 1)[1]
+            and preferred_language == expected["requestedLanguage"])
+
 
 IDENTIFIER = re.compile(r"(?:PickerTapChecks\.)?(?:ApplicationChecks|ManualAssistanceChecks)/(test[A-Za-z0-9_]+)(?:\(\))?")
 FAILED_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.(?:ApplicationChecks|ManualAssistanceChecks) (test\w+)\]' (?:failed|started)")
@@ -113,7 +132,6 @@ def write_image(output, test, settings, data, *, dimensions=None):
 def export_checkpoints(export_dir, output, selected, registered, text_size, profile="ja"):
     screenshots = []
     settings = language_settings(profile)
-    locale_receipt = settings["appLanguage"] + "|" + settings["locale"]
     seen = set()
     for group in read_json(export_dir / "manifest.json"):
         test = IDENTIFIER.fullmatch(group.get("testIdentifier", ""))
@@ -155,11 +173,12 @@ def export_checkpoints(export_dir, output, selected, registered, text_size, prof
             dimensions = png_dimensions(contents, element_crop=registered[identifier][1].get("captureKind") == "element-crop")
             description = labels.pop(identifier, None)
             if (not isinstance(description, dict) or set(description) != {"label", "sha256", "nativeLocale"}
-                    or not bounded_label(description["label"]) or description["nativeLocale"] != locale_receipt
+                    or not bounded_label(description["label"]) or not valid_native_locale(profile, description["nativeLocale"])
                     or description["sha256"] != hashlib.sha256(contents).hexdigest()):
                 raise ValueError("Missing or invalid observed label for screenshot: " + identifier)
             record = {**registered[identifier][1], **settings,
-                      "textSize": override or text_size, "label": description["label"]}
+                      "textSize": override or text_size, "label": description["label"],
+                      "nativeLocale": description["nativeLocale"]}
             screenshots.append(write_image(output, case_name, record, contents, dimensions=dimensions))
         if labels:
             raise ValueError("Observed labels have no matching XCTest screenshots")
@@ -216,7 +235,7 @@ def collect(args):
                 "position": "current", "textSize": args.text_size, **language_settings(args.language),
             }, data))
     manifest = {
-        "schemaVersion": 2, **language_settings(args.language), "commit": args.commit, "runID": args.run_id, "attempt": args.attempt,
+        "schemaVersion": MANIFEST_SCHEMA, **language_settings(args.language), "commit": args.commit, "runID": args.run_id, "attempt": args.attempt,
         "phase": args.phase, "result": args.result, "device": args.device, "iOS": args.runtime,
         "runtimeBuild": args.build, "sdk": args.sdk, "appearance": args.appearance,
         "systemTextSize": args.text_size, "tests": sorted(selected), "missing": missing,
