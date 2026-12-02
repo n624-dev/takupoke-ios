@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`2787a32c3107de87a8271046c7469898b0115eae4cbfbfb298caf77072364127`
+`20307018eabae2ebe90146cb27606c242d4e0e474643c248a25ade00a0f70ddf`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -109,6 +109,7 @@ bash tools/test-manual-ui.sh
 
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
+- `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
 - `test_countdown_progress_fixture_uses_matching_confirmed_source_evidence`
 - `test_change_workbook_checks_one_completed_analysis_both_before_and_after_relaunch`
 - `test_notification_navigation_can_reset_timetable_details_from_its_own_file`

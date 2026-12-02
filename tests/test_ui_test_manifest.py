@@ -79,6 +79,32 @@ CALLS
             path.write_text(probe)
             subprocess.run([compiler, "-typecheck", str(path)], check=True, timeout=30)
 
+    def test_localized_pdf_recovery_title_compiles_with_the_real_document_kind(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required to type-check the recovery document kind")
+        source = (ROOT / "Takupoke/RecoveryModels.swift").read_text()
+        kind = block(source, "enum RecoveryDocumentKind:")
+        source = (ROOT / "Takupoke/PDFRecoveryView.swift").read_text()
+        title = block(source, "private var title: String")
+        probe = """
+import Foundation
+#if os(Linux)
+extension String {
+    init(localized key: String) { self = key }
+}
+#endif
+DOCUMENT_KIND
+struct RecoveryTitle {
+    let kind: RecoveryDocumentKind
+    TITLE
+}
+""".replace("DOCUMENT_KIND", kind).replace("TITLE", title)
+        with tempfile.TemporaryDirectory(prefix="recovery-title-kind-") as directory:
+            path = Path(directory) / "RecoveryTitle.swift"
+            path.write_text(probe)
+            subprocess.run([compiler, "-typecheck", str(path)], check=True, timeout=30)
+
     def test_countdown_progress_fixture_uses_matching_confirmed_source_evidence(self):
         fixture = (ROOT / "tests/ui/ApplicationFixture+Events.swift").read_text()
         progress = block(fixture, "static func seedProgress(")

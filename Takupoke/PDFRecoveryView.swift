@@ -18,7 +18,7 @@ struct PDFRecoveryView: View {
         switch kind {
         case .timetable: return String(localized: "時間割の復旧")
         case .exam: return String(localized: "試験時間割の復旧")
-        case .examReturn: return String(localized: "試験返却時間割の復旧")
+        case .return: return String(localized: "試験返却時間割の復旧")
         }
     }
     var body: some View {

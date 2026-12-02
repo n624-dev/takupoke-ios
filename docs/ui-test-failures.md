@@ -1,3 +1,14 @@
+## #247のPDF復旧タイトルで文書種別のcaseが型検査に失敗（2026-12-02）
+
+- `decebcc9`、[実行46890489998・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/attempts/1)、iOS 27.0／Xcode・SDK 27.2。[手動単項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041796) は13:50:23 UTCに生成 `PDFRecoveryView.swift:26:15`、[通常errors-B](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041866) は13:53:31 UTCに同ファイルの21:15で停止。両方の全ログで確認した唯一のコンパイル診断は、`RecoveryDocumentKind` に `.examReturn` がないというエラーだった。`build-for-testing` が65で終了し、操作・撮影には未到達。統合先 `76ed3d37` にも同じ参照があった。
+- `PDFRecoveryView.swift|RecoveryDocumentKind|examReturn` で復旧画面の先行ビルド障害と、モデル・解析画面から復旧画面への呼出しを照合した。復旧の列挙型は既存の `.return` を持ち、試験資料側の別の列挙型は `.examReturn` を持つ。復旧タイトルの分岐を既存の種類に合わせ、日英カタログのキーと保存識別子を維持して型検査する。
+- 生成済みの通常・手動アプリから抽出した修正後の分岐は、Linux Swift 6.1.2で実際の列挙型を使う型検査に成功した。旧式を使う対照の初回は、一時パスをPython unittestがケース名と解釈してSwiftに到達しなかった。テストの指定と一時パスの受け渡しを分けて同じ対照を再実行する。
+
+## #247の通知受入fixtureで既存app-refresh登録の生成検査が失敗（2026-12-02）
+
+- `76ed3d37` と同じ生成器・fixture、Linux／Python 3.12。`test_generated_host_preserves_production_background_task_registration` は、実app-refresh登録の本体が製品と同じ2呼出しから `FixtureNotificationAcceptance.refresh()` に変更されているため停止した。手動生成器の残る21件は成功した。
+- `backgroundTask|app-refresh|FixtureNotificationAcceptance.refresh` で通知の先行検査と製品・生成コードを照合した。実OSが実行する登録とその2呼出しを製品と一致させる。架空の背景遷移からも同じ製品の更新メソッドを呼び、既存の配信・期限・採証の条件を維持する。
+
 ## #247と同じ週警告のスコープでSwiftがSQLを推論した（2026-12-02）
 
 - #243の[実行46881348958・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958/attempts/1)、iOS 27.0／SDK 27.2。13:29 UTC、通常UI生成アプリの `TimetableView+WeekSection.swift:93` で確認待ちの対象を結合した値が `SQL` と推論され、`String` を期待する通知行に渡せずビルドが停止した。実操作と撮影には未到達。
