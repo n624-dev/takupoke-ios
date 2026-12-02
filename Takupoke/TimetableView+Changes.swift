@@ -58,7 +58,7 @@ extension TimetableView {
                 ForEach(Array(visible.enumerated()), id: \.offset) { _, group in
                     if let change = group.first {
                         if group.count == 1 {
-                            let selection = changeSelection(for: change)
+                            let selection = presentation.changeSelection(for: change, classes: listClasses)
                             Button { selectedChange = selection } label: {
                                 changeRowLabel(change, classes: [change.displayClassName], summary: selection.comparison.summary)
                             }
@@ -67,7 +67,7 @@ extension TimetableView {
                             Menu {
                                 ForEach(group, id: \.displayClassName) { member in
                                     Button(TimetableDisplayText.className(member.displayClassName)) {
-                                        selectedChange = changeSelection(for: member)
+                                        selectedChange = presentation.changeSelection(for: member, classes: listClasses)
                                     }
                                 }
                             } label: {
@@ -96,7 +96,7 @@ extension TimetableView {
     }
 
     func changeSelection(for change: ScheduleChange) -> ChangeSelection {
-        presentation.changeSelection(for: change)
+        presentation.changeSelection(for: change, classes: selectedClasses)
     }
 }
 

@@ -221,7 +221,7 @@ struct HomeTodayView: View {
         ChangePendingWarning(targets: pending)
         ForEach(Array(sharedChanges.enumerated()), id: \.offset) { _, change in
             Button(change.displayPeriod + (change.retainedFrom == nil ? "の共通の変更" : "の共通の変更（前回結果）")) {
-                selectedChange = presentation.changeSelection(for: change)
+                selectedChange = presentation.changeSelection(for: change, classes: classes)
             }
             .font(.caption)
         }
@@ -241,7 +241,7 @@ struct HomeTodayView: View {
                 case .special(let item):
                     selectedSpecial = SpecialSelection(item: item, startPeriod: block.startPeriod,
                         endPeriod: block.endPeriod, timeRange: schedule.cardTime(block, on: day, className: className))
-                case .change(let change): selectedChange = presentation.changeSelection(for: change)
+                case .change(let change): selectedChange = presentation.changeSelection(for: change, classes: classes)
                 }
             }
         }
