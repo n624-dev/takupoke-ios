@@ -10,7 +10,7 @@ extension TimetableView {
             }
             .pickerStyle(.segmented)
             if let updateFocus {
-                LabeledContent("通知から表示した日", value: "\(updateFocus.month)月\(updateFocus.day)日")
+                LabeledContent("通知から表示した日", value: String(localized: "\(updateFocus.month)月\(updateFocus.day)日"))
                     .accessibilityIdentifier("timetable-update-day")
             }
             if let updateMessage { Text(updateMessage).font(.caption).foregroundStyle(.secondary) }
@@ -317,7 +317,7 @@ private struct TimetableWeekNoticeDetail: View {
     }
 
     @ViewBuilder private var message: some View {
-        if notice.warning { InlineWarning(notice.message) }
+        if notice.warning { InlineWarning(verbatim: notice.message) }
         else if notice.loading != nil {
             Text(notice.message).font(.caption).foregroundStyle(.secondary)
         } else {
@@ -358,7 +358,7 @@ private struct TimetableWeekNoticeRows: View {
                 isExpanded.toggle()
             } label: {
                 HStack(spacing: 8) {
-                    InlineWarning(summary)
+                    InlineWarning(verbatim: summary)
                     Spacer(minLength: 4)
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)

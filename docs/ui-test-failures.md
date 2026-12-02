@@ -7069,3 +7069,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `4b34cf78` 前後の差分、Linux／Swift 6.1.2。架空アプリのXcodeプロジェクト生成には成功した。追加の構文検査で生成先を再帰的に一括指定し、Vendored Swift Packageの3つの `Package.swift` を同じモジュールに渡したため、同名ファイル診断で停止した。Apple SDKでのビルドや操作はこの試行の対象外。
 - `testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190と限定46850975487の記録を照合した。N190のOpenStep変換はFoundationを使う一時変換で完了した。Swiftの構文検査をアプリのSourcesとUIテストのSourcesに分け、独立する依存パッケージのmanifestをアプリへ混ぜない。最大文字の縦移動では実表示の警告・対象範囲・日付を始点候補にし、日付見出し全体の可視条件を維持した。
+
+### #247 — Linuxのリンク設定回帰テストがFoundationのAPI差で停止
+
+- 2026-12-02、候補 `f559d530` のLinux Swift 6.1.2で、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` が架空データの実行前、生成した `LinksModel.swift` の型検査で停止した。テストはSwiftUIの依存部分を置換し、設定の読込・保存・更新確認に実モデルを使う。差分の `String(localized:)` はこのホストのFoundationでは提供されない。
+- `LinkRow|LinkPreferences|localization|Localization` で索引を検索し、N242の実長押し・メニュー到達と今回のSwiftの型検査を区別した。基点の日本語メッセージと同じ返却経路を持ち、LinuxとAppleの両方で提供されるFoundationの `NSLocalizedString` と書式プレースホルダーを使う。既存の異常経路・確認条件・検索／設定の保存を変更しない。

@@ -95,14 +95,14 @@ final class LinksModel: ObservableObject {
             }
             catch {
                 failed = true
-                storedReadWarning = "保存済みの一覧を読み込めませんでした。更新を試してください。"
+                storedReadWarning = NSLocalizedString("保存済みの一覧を読み込めませんでした。更新を試してください。", comment: "Visible message about link data or preferences.")
                 message = storedReadWarning
             }
             reloadPreferences()
             ready = true
         } catch {
             failed = true
-            message = "一覧の保存先を開けませんでした。再試行してください。"
+            message = NSLocalizedString("一覧の保存先を開けませんでした。再試行してください。", comment: "Visible message about link data or preferences.")
         }
     }
 
@@ -115,11 +115,11 @@ final class LinksModel: ObservableObject {
             if let recovered = try? preferencesStore.recoverReadableValues() {
                 preferences = recovered
                 preferencesReady = true
-                preferencesError = "読み取れた一覧設定を引き継ぎ、元の設定を端末に保全しました。"
+                preferencesError = NSLocalizedString("読み取れた一覧設定を引き継ぎ、元の設定を端末に保全しました。", comment: "Visible message about link data or preferences.")
                 return
             }
             preferencesReady = false
-            preferencesError = "一覧の設定を読み込めませんでした。保存済みの設定は変更していません。"
+            preferencesError = NSLocalizedString("一覧の設定を読み込めませんでした。保存済みの設定は変更していません。", comment: "Visible message about link data or preferences.")
         }
     }
 
@@ -167,8 +167,8 @@ final class LinksModel: ObservableObject {
             updateAvailable = result != .unchanged
             failed = storedReadWarning != nil
             message = storedReadWarning ?? (updateAvailable
-                ? (saved == nil ? "認証して一覧を取得してください。学内ネットワークではMicrosoft認証を省略できます。" : "一覧に更新があります。")
-                : "一覧は最新です。")
+                ? (saved == nil ? NSLocalizedString("認証して一覧を取得してください。学内ネットワークではMicrosoft認証を省略できます。", comment: "Visible message about link data or preferences.") : NSLocalizedString("一覧に更新があります。", comment: "Visible message about link data or preferences."))
+                : NSLocalizedString("一覧は最新です。", comment: "Visible message about link data or preferences."))
             return result
         }
     }
@@ -195,7 +195,7 @@ final class LinksModel: ObservableObject {
         storedReadWarning = nil
         saved = replacement; updateAvailable = false; failed = false
         if let installation { recordConfirmation(.init(adopted: installation, at: replacement.checkedAt)) }
-        message = "一覧を更新しました。"
+        message = NSLocalizedString("一覧を更新しました。", comment: "Visible message about link data or preferences.")
     }
 
     func report(_ error: Error) {
@@ -206,12 +206,13 @@ final class LinksModel: ObservableObject {
             (error as? MappingError)?.authenticationFailureDescription {
             description = failure
         } else if case MappingError.changedDuringDownload = error {
-            description = "取得中に一覧が更新されました。もう一度お試しください。"
+            description = NSLocalizedString("取得中に一覧が更新されました。もう一度お試しください。", comment: "Visible message about link data or preferences.")
         } else {
             description = (error as? LinksError ?? .unavailable).localizedDescription
         }
-        let warning = storedReadWarning.map { $0 + "\n" } ?? ""
-        message = warning + description + (saved == nil ? "" : " 保存済みの一覧を表示しています。")
+        let visibleFailure = saved == nil ? description : String(format: NSLocalizedString(
+            "%@ 保存済みの一覧を表示しています。", comment: "Links error followed by the status of saved links."), description)
+        message = [storedReadWarning, visibleFailure].compactMap { $0 }.joined(separator: "\n")
     }
 
     func resetForRetention() {
@@ -264,7 +265,7 @@ final class LinksModel: ObservableObject {
             preferences = draft
             preferencesError = nil
         } catch {
-            preferencesError = "一覧の設定を保存できませんでした。保存済みの設定は変更していません。"
+            preferencesError = NSLocalizedString("一覧の設定を保存できませんでした。保存済みの設定は変更していません。", comment: "Visible message about link data or preferences.")
         }
     }
 }

@@ -11,7 +11,7 @@ struct ServiceStatusView: View {
         List {
             Section {
                 StatusRow(title: service.title, status: model.cache.presentation(for: service, at: Date()),
-                          date: model.cache.retained[service]?.checkedAt, dateLabel: "このサービスの取得・確認")
+                          date: model.cache.retained[service]?.checkedAt, dateLabel: String(localized: "このサービスの取得・確認"))
                     .accessibilityIdentifier("status-monitor-current")
                 if model.checking { LoadingRow(title: "稼働状況を確認中⋯") }
                 if model.cache.failed {
@@ -26,7 +26,7 @@ struct ServiceStatusView: View {
                     let feature = model.functional[service]?.feature(id)
                     StatusRow(title: FunctionalStatusSnapshot.Feature.title(for: id),
                               status: model.featureStatus(id, for: service, at: Date()),
-                              date: feature?.checkedAt, dateLabel: "最終確認")
+                              date: feature?.checkedAt, dateLabel: String(localized: "最終確認"))
                         .accessibilityIdentifier("status-functional-\(id)")
                 }
             }

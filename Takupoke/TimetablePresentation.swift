@@ -29,11 +29,11 @@ struct TimetablePresentation {
         }
         var candidates: [Int: [ChangeBaseCandidate]] = [:]
         for (period, slot) in zip(periods, originals) {
-            candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: mappings.names(for: $0), source: "通常時間割") }
+            candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: mappings.names(for: $0), source: .regular) }
                 + slot.specialLessons.map { item in
                     let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
                     let mapped = mappings.current?.rules.applying(to: source, className: change.displayClassName) ?? source
-                    return ChangeBaseCandidate(names: mapped, source: item.kind.title)
+                    return ChangeBaseCandidate(names: mapped, source: item.kind == .exam ? .exam : .examReturn)
                 }
         }
         let related = schedule.relatedChanges(for: change, on: day, classes: classes)

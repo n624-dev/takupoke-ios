@@ -644,8 +644,12 @@ extension ChangeEditTable {
         let rowValues = values(at: row, edit: edit, defaultYear: year)
         guard rowValues.indices.contains(column) else { return "" }
         guard ChangeNormalizer.text(headers[column]) == "月日" else { return rowValues[column] }
-        guard let date = normalizedDate(rowValues, row: row, edit: edit, defaultYear: year) else { return "月日を確認" }
-        return ChangeNormalizer.readableDate(date, defaultYear: year) ?? "月日を確認"
+        return displayDate(rowValues, row: row, edit: edit, year: year) ?? "月日を確認"
+    }
+
+    func displayDate(_ values: [String], row: Int, edit: ChangeRowEdit, year: Int) -> String? {
+        guard let date = normalizedDate(values, row: row, edit: edit, defaultYear: year) else { return nil }
+        return ChangeNormalizer.readableDate(date, defaultYear: year)
     }
 
     func timestamp(row: Int, column: Int, edit: ChangeRowEdit) -> ChangeTimestamp? {

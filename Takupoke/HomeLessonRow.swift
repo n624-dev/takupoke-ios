@@ -36,7 +36,7 @@ struct HomeLessonRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Text(time.map(TimetableDisplayText.periodTime) ?? "時刻未確認")
+                Text(time.map(TimetableDisplayText.periodTime) ?? String(localized: "時刻未確認"))
                     .font(.subheadline.monospacedDigit())
                     .multilineTextAlignment(.center)
                     .frame(minWidth: 56)

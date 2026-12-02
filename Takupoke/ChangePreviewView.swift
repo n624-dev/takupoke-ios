@@ -41,14 +41,14 @@ struct ChangeRecordFields: View {
         } else if let targets = record.explicitTargets {
             LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
         }
-        field("時限", record.period.isEmpty ? "" : record.displayPeriod)
-        field("変更前", names.before.detailSubject)
-        field("変更前の教員", names.before.detailTeacher)
-        field("変更前の教室", names.before.detailRoom)
-        field("変更後", names.after.detailSubject)
-        field("変更後の教員", names.after.detailTeacher)
-        field("変更後の教室", names.after.detailRoom)
-        field("備考", record.note)
+        field(String(localized: "時限"), record.period.isEmpty ? "" : record.displayPeriod)
+        field(String(localized: "変更前"), names.before.detailSubject)
+        field(String(localized: "変更前の教員"), names.before.detailTeacher)
+        field(String(localized: "変更前の教室"), names.before.detailRoom)
+        field(String(localized: "変更後"), names.after.detailSubject)
+        field(String(localized: "変更後の教員"), names.after.detailTeacher)
+        field(String(localized: "変更後の教室"), names.after.detailRoom)
+        field(String(localized: "備考"), record.note)
         DisclosureGroup("元の記載") {
             if !record.before_subject.isEmpty { LabeledContent("変更前", value: record.before_subject) }
             if !record.after_subject.isEmpty { LabeledContent("変更後", value: record.after_subject) }
@@ -81,7 +81,7 @@ struct ChangePreviewView: View {
             if !pending.isEmpty {
                 Text("確認中の\(pending.count)行を省いたプレビューです。").foregroundStyle(.secondary)
             }
-            if let error { InlineWarning(error) }
+            if let error { InlineWarning(verbatim: error) }
             ChangePendingWarning(targets: unresolved.filter { selectedClass.isEmpty || $0.scope.includes(selectedClass) },
                                  accessibilityID: "change-preview-pending-targets")
             Picker("クラス", selection: $selectedClass) {
@@ -129,7 +129,7 @@ struct ChangeGroupEditor: View {
                 Text(ChangeReviewGroup.rangeLabel(group.rows))
                 if group.carryover?.offersPriorExclusion == true { Text("以前は除外されていました。") }
                 let allSelected = !activeRows.isEmpty && activeRows.isSubset(of: selected)
-                selectionButton("すべて選択（\(activeRows.count)行）", selected: allSelected) {
+                selectionButton(String(localized: "すべて選択（\(activeRows.count)行）"), selected: allSelected) {
                     selected = allSelected ? [] : activeRows
                 }
                 .disabled(activeRows.isEmpty)
@@ -145,7 +145,7 @@ struct ChangeGroupEditor: View {
                         })
                 }
                 if group.code != .weekdayOnly && table.headers.indices.contains(group.column) {
-                    TextField(table.headers[group.column] + "の修正値", text: $replacement)
+                    TextField("\(table.headers[group.column])の修正値", text: $replacement)
                         .accessibilityIdentifier("change-group-value")
                     Button("選んだ行に入力") { finish(.value(replacement)) }
                         .disabled(selected.isDisjoint(with: activeRows) || replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -160,7 +160,7 @@ struct ChangeGroupEditor: View {
             }
             Section("対象の行") {
                 ForEach(group.rows, id: \.self) { row in
-                    selectionButton("\(row)行目を選択", selected: selected.contains(row)) {
+                    selectionButton(String(localized: "\(row)行目を選択"), selected: selected.contains(row)) {
                         if selected.contains(row) { selected.remove(row) } else { selected.insert(row) }
                     }
                     .disabled(!activeRows.contains(row))

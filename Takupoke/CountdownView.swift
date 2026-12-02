@@ -47,7 +47,7 @@ struct CountdownManagementView: View {
                         CountdownAutomaticEditor(automatic: model.library.automatic)
                     } label: {
                         LabeledContent("試験の自動表示",
-                            value: model.library.automatic.enabled ? model.library.automatic.mode.label : "オフ")
+                            value: model.library.automatic.enabled ? model.library.automatic.mode.label : String(localized: "オフ"))
                     }
                     .accessibilityIdentifier("countdown-automatic")
                     if model.library.automatic.enabled, model.cards.allSatisfy({ $0.id != CountdownAutomatic.identity }) {
@@ -219,7 +219,7 @@ private struct CountdownDetail: View {
                 }
                 Section("出典") {
                     if let reference = card.reference {
-                        LabeledContent("学校行事", value: "\(reference.year)年度")
+                        LabeledContent("学校行事", value: String(localized: "\(reference.year)年度"))
                         if let original = card.dates?.title { LabeledContent("学校公表の名称", value: original) }
                         if card.dates?.title != card.title { LabeledContent("自分用の名称", value: card.title) }
                         if let saved = events.saved[reference.year] {
@@ -240,9 +240,9 @@ private struct CountdownDetail: View {
                     } else { Text("自分で設定した予定") }
                 }
                 Section("表示・通知") {
-                    LabeledContent("ホーム表示", value: card.preferences.showsOnHome ? "オン" : "オフ")
+                    LabeledContent("ホーム表示", value: card.preferences.showsOnHome ? String(localized: "オン") : String(localized: "オフ"))
                     LabeledContent("表示開始", value: card.preferences.lookahead.label)
-                    LabeledContent("通知設定", value: card.preferences.notifications ? "オン" : "オフ")
+                    LabeledContent("通知設定", value: card.preferences.notifications ? String(localized: "オン") : String(localized: "オフ"))
                     if let notice = model.notificationStatuses[card.noticeTarget] {
                         Text(notice).foregroundStyle(.secondary)
                     }
@@ -293,7 +293,7 @@ private struct CountdownDetail: View {
                         }
                     }
                 }
-                if events.failed, let message = events.message { InlineWarning(message) }
+                if events.failed, let message = events.message { InlineWarning(verbatim: message) }
             } else {
                 Text("この予定は削除または変更されました。").foregroundStyle(.secondary)
             }
@@ -331,7 +331,7 @@ private struct CountdownEventPicker: View {
                     Button("この年度の学校行事を取得") { events.fetch(year: selectedYear) }
                         .disabled(events.busy)
                     if events.busy { ProgressView("学校行事を取得中") }
-                    if events.failed, let message = events.message { InlineWarning(message) }
+                    if events.failed, let message = events.message { InlineWarning(verbatim: message) }
                 }
             }
             let listed = model.publicEvents.filter { $0.reference.year == selectedYear &&
@@ -524,14 +524,14 @@ private struct CountdownAutomaticEditor: View {
         if case .change(let key, let date, let usesUnlinked) = originEdit {
             if let context, context.key == key {
                 if let date {
-                    LabeledContent("進捗の起点日", value: "カスタム")
+                    LabeledContent("進捗の起点日", value: String(localized: "カスタム"))
                     DatePicker("この試験に適用する日", selection: Binding(
                         get: { date.dateInJapan() ?? Date() },
                         set: { originEdit = .change(key, date: TimetableDaySchedule.schoolDay(at: $0), useUnlinked: usesUnlinked) }
                     ), displayedComponents: .date)
                     if date >= context.goal { InlineWarning("進捗の起点日は、目標日より前に設定してください。") }
                 } else {
-                    LabeledContent("進捗の起点日", value: "自動に戻す")
+                    LabeledContent("進捗の起点日", value: String(localized: "自動に戻す"))
                 }
             } else {
                 InlineWarning("対象の試験が変わりました。起点日を選び直してください。")
@@ -630,25 +630,25 @@ private struct CountdownOriginSummary: View {
     var body: some View {
         switch origin {
         case .announcement(let date, _):
-            LabeledContent("進捗の起点日", value: "\(date.iso8601)・自動")
+            LabeledContent("進捗の起点日", value: String(localized: "\(date.iso8601)・自動"))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("countdown-origin")
-            LabeledContent("起点日の出典", value: "試験発表")
+            LabeledContent("起点日の出典", value: String(localized: "試験発表"))
             Text("試験開始前1か月以内の「試験発表」を使用しています。").font(.footnote).foregroundStyle(.secondary)
         case .custom(let date):
-            LabeledContent("進捗の起点日", value: "\(date.iso8601)・カスタム")
+            LabeledContent("進捗の起点日", value: String(localized: "\(date.iso8601)・カスタム"))
             Text("この試験に適用").font(.footnote).foregroundStyle(.secondary)
         case .pending:
-            LabeledContent("進捗の起点日", value: "未確定")
+            LabeledContent("進捗の起点日", value: String(localized: "未確定"))
             Text("必要な年度の学校行事を取得・確認すると、起点日が表示されます。").font(.footnote).foregroundStyle(.secondary)
         case .checking:
-            LabeledContent("進捗の起点日", value: "学校行事を確認中")
+            LabeledContent("進捗の起点日", value: String(localized: "学校行事を確認中"))
         case .unavailable:
-            LabeledContent("進捗の起点日", value: "未確定")
+            LabeledContent("進捗の起点日", value: String(localized: "未確定"))
             Text("必要な年度の学校行事を確認できませんでした。学校行事の設定から再試行できます。")
                 .font(.footnote).foregroundStyle(.secondary)
         case .unset:
-            LabeledContent("進捗の起点日", value: "未設定")
+            LabeledContent("進捗の起点日", value: String(localized: "未設定"))
             Text("試験開始前1か月以内に「試験発表」がありません。起点日を指定できます。")
                 .font(.footnote).foregroundStyle(.secondary)
         }

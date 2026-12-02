@@ -78,16 +78,15 @@ struct HomeView: View {
     private var updateNotice: String? {
         let linksUpdated = links.saved != nil && links.updateAvailable
         let mappingsUpdated = mappings.current != nil && mappings.updateAvailable
-        if times.updateAvailable {
-            let names = [(linksUpdated, "一覧"), (mappingsUpdated, "名称データ"), (true, "授業時刻")]
-                .filter { $0.0 }.map { $0.1 }.joined(separator: "・")
-            return "\(names)に更新があります"
-        }
-        switch (linksUpdated, mappingsUpdated) {
-        case (true, true): return "一覧・名称データに更新があります"
-        case (true, false): return "一覧に更新があります"
-        case (false, true): return "名称データに更新があります"
-        case (false, false): return nil
+        switch (linksUpdated, mappingsUpdated, times.updateAvailable) {
+        case (true, true, true): return String(localized: "一覧・名称データ・授業時刻に更新があります")
+        case (true, false, true): return String(localized: "一覧・授業時刻に更新があります")
+        case (false, true, true): return String(localized: "名称データ・授業時刻に更新があります")
+        case (false, false, true): return String(localized: "授業時刻に更新があります")
+        case (true, true, false): return String(localized: "一覧・名称データに更新があります")
+        case (true, false, false): return String(localized: "一覧に更新があります")
+        case (false, true, false): return String(localized: "名称データに更新があります")
+        case (false, false, false): return nil
         }
     }
 }

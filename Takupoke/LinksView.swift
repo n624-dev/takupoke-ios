@@ -37,7 +37,7 @@ struct LinksView: View {
                 LinksPreferencesWarning(model: model)
                 if model.saved != nil, model.failed, let message = model.message {
                     Section {
-                        InlineWarning(message)
+                        InlineWarning(verbatim: message)
                         NavigationLink("リンク一覧の更新を確認") { AccountDataSettingsView() }
                     }
                 }
@@ -46,7 +46,7 @@ struct LinksView: View {
                         if model.busy || account.busy { LoadingRow(title: "一覧を取得中⋯") }
                         else {
                             if model.failed {
-                                InlineWarning(model.message ?? "一覧を取得できませんでした。")
+                                InlineWarning(verbatim: model.message ?? String(localized: "一覧を取得できませんでした。"))
                             } else {
                                 Text("一覧はまだ取得されていません。").foregroundStyle(.secondary)
                             }
@@ -141,7 +141,7 @@ struct LinksPreferencesWarning: View {
     var body: some View {
         if let message = model.preferencesError {
             Section("一覧の個人設定") {
-                InlineWarning(message)
+                InlineWarning(verbatim: message)
                 Button("一覧の個人設定を再読み込み") { model.reloadPreferences() }
             }
         }

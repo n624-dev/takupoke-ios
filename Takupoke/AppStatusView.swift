@@ -74,14 +74,14 @@ struct AppStatusEvidence {
     @MainActor var summary: StatusPresentation {
         let missing = missingRequiredDocuments
         return .dataSummary([
-            ("学校行事", eventsUpdateState),
-            ("リンク一覧", .distributed(acquired: links.saved != nil, updateAvailable: links.updateAvailable,
+            (String(localized: "学校行事"), eventsUpdateState),
+            (String(localized: "リンク一覧"), .distributed(acquired: links.saved != nil, updateAvailable: links.updateAvailable,
                                   failed: links.failed, busy: links.busy || !links.ready && !links.failed,
                                   confirmation: links.revisionConfirmation)),
-            ("名称データ", .distributed(acquired: mappings.current != nil, updateAvailable: mappings.updateAvailable,
+            (String(localized: "名称データ"), .distributed(acquired: mappings.current != nil, updateAvailable: mappings.updateAvailable,
                                   failed: mappings.failed, busy: mappings.busy || !mappings.ready && !mappings.failed,
                                   confirmation: mappings.revisionConfirmation)),
-            ("授業時刻", .distributed(acquired: times.current != nil, updateAvailable: times.updateAvailable,
+            (String(localized: "授業時刻"), .distributed(acquired: times.current != nil, updateAvailable: times.updateAvailable,
                                   failed: times.failed, busy: times.busy || !times.ready && !times.failed,
                                   confirmation: times.revisionConfirmation)),
         ] + materialUpdates(missing: missing) + specialUpdates(missing: missing))
@@ -249,7 +249,7 @@ struct AppStatusView: View {
     var body: some View {
         List {
             Section {
-                StatusRow(title: "利用中のデータの確認状況", status: evidence.summary)
+                StatusRow(title: String(localized: "利用中のデータの確認状況"), status: evidence.summary)
                     .accessibilityIdentifier("status-data-summary")
                 if let checked = services.cache.checkedAt {
                     LabeledContent("稼働情報の取得・確認") { Text(checked, format: JapaneseDateDisplay.timestamp) }
@@ -318,23 +318,23 @@ struct AppStatusView: View {
     private var distributedData: some View {
         Section {
             NavigationLink { SchoolEventsSettingsView(model: schoolEvents) } label: {
-                StatusRow(title: "学校行事", status: evidence.eventsStatus,
+                StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus,
                           subtitle: evidence.year.map { "\($0)年度" },
-                          date: evidence.year.flatMap { schoolEvents.saved[$0]?.lastEventsCheckedAt }, dateLabel: "行事データの更新確認")
+                          date: evidence.year.flatMap { schoolEvents.saved[$0]?.lastEventsCheckedAt }, dateLabel: String(localized: "行事データの更新確認"))
             }.accessibilityIdentifier("status-events")
             NavigationLink { LinksDataDetailView() } label: {
-                StatusRow(title: "リンク一覧", status: evidence.linkStatus, date: links.saved?.checkedAt, dateLabel: "最終取得")
+                StatusRow(title: String(localized: "リンク一覧"), status: evidence.linkStatus, date: links.saved?.checkedAt, dateLabel: String(localized: "最終取得"))
             }.accessibilityIdentifier("status-links")
             NavigationLink { MappingSettingsView(model: mappings) } label: {
-                StatusRow(title: "名称データ", status: evidence.mappingStatus, date: mappings.current?.fetchedAt, dateLabel: "最終取得")
+                StatusRow(title: String(localized: "名称データ"), status: evidence.mappingStatus, date: mappings.current?.fetchedAt, dateLabel: String(localized: "最終取得"))
             }.accessibilityIdentifier("status-mappings")
             NavigationLink { TimetableTimesDetailView() } label: {
-                StatusRow(title: "授業時刻", status: evidence.timesStatus, date: times.current?.fetchedAt, dateLabel: "最終取得")
+                StatusRow(title: String(localized: "授業時刻"), status: evidence.timesStatus, date: times.current?.fetchedAt, dateLabel: String(localized: "最終取得"))
             }.accessibilityIdentifier("status-times")
             NavigationLink("学校アカウントで取得・更新") { AccountDataSettingsView() }
-            StatusRow(title: "行事の内容レビュー", status: evidence.eventsReview,
-                      date: evidence.eventsLastReviewedAt, dateLabel: "最終レビュー")
-            StatusRow(title: "端末に保存した行事", status: evidence.eventsRevision)
+            StatusRow(title: String(localized: "行事の内容レビュー"), status: evidence.eventsReview,
+                      date: evidence.eventsLastReviewedAt, dateLabel: String(localized: "最終レビュー"))
+            StatusRow(title: String(localized: "端末に保存した行事"), status: evidence.eventsRevision)
         } header: { Text("配信データ") } footer: {
             Text("元PDFとの照合、配信元のレビュー、端末保存版の確認結果をそれぞれ表示します。")
         }
@@ -380,22 +380,22 @@ struct AppStatusView: View {
 
     private var deviceData: some View {
         Section("この端末") {
-            StatusRow(title: "ネットワーク", status: evidence.networkStatus)
+            StatusRow(title: String(localized: "ネットワーク"), status: evidence.networkStatus)
                 .accessibilityIdentifier("status-device-network")
             NavigationLink { AccountDataSettingsView() } label: {
-                StatusRow(title: "学内認証", status: .init(title: account.busy ? "取得・認証中" : "データ取得時に認証", tone: account.busy ? .checking : .neutral),
-                          subtitle: "保存済みデータの有無と、現在の認証状態は別に扱います。")
+                StatusRow(title: String(localized: "学内認証"), status: .init(title: account.busy ? "取得・認証中" : "データ取得時に認証", tone: account.busy ? .checking : .neutral),
+                          subtitle: String(localized: "保存済みデータの有無と、現在の認証状態は別に扱います。"))
             }
             NavigationLink { materialSettings } label: {
-                StatusRow(title: "ファイルの自動確認", status: .init(
+                StatusRow(title: String(localized: "ファイルの自動確認"), status: .init(
                     title: materials.fileRefreshQueue.suspended || specialSchedules.fileRefreshQueue.suspended ? "一時停止中" : "有効",
                     tone: .neutral))
             }
             backgroundRefreshStatus
-            StatusRow(title: "ローカル保存データ", status: evidence.storageStatus)
+            StatusRow(title: String(localized: "ローカル保存データ"), status: evidence.storageStatus)
                 .accessibilityIdentifier("status-device-storage")
             NavigationLink { materialSettings } label: {
-                StatusRow(title: "選択ファイルへのアクセス", status: .init(title: "各ファイルの確認結果を参照", tone: .neutral))
+                StatusRow(title: String(localized: "選択ファイルへのアクセス"), status: .init(title: "各ファイルの確認結果を参照", tone: .neutral))
             }
         }
     }
@@ -412,9 +412,9 @@ struct AppStatusView: View {
         return VStack(alignment: .leading, spacing: 5) {
             Text("アプリを閉じている間の更新").font(.headline)
             Text(title).font(.subheadline)
-            backgroundRefreshDate("最後に依頼", record.lastAttemptAt)
-            backgroundRefreshDate("最後に受付", record.lastScheduledAt)
-            backgroundRefreshDate("最後に実行", record.lastExecutionAt)
+            backgroundRefreshDate(String(localized: "最後に依頼"), record.lastAttemptAt)
+            backgroundRefreshDate(String(localized: "最後に受付"), record.lastScheduledAt)
+            backgroundRefreshDate(String(localized: "最後に実行"), record.lastExecutionAt)
             Text("実行する時刻はiPhoneが決めます。").foregroundStyle(.secondary)
         }
         .font(.caption)

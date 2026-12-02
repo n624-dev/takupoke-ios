@@ -63,7 +63,7 @@ MODELS
 @main struct Probe {
     static func main() {
         let mapped = TimetableLessonNames(subject: "架空略A", subjectFullName: "架空正式科目A")
-        let base = ChangeBaseCandidate(names: mapped, source: "通常時間割")
+        let base = ChangeBaseCandidate(names: mapped, source: .regular)
         let names = ChangePresentation(before: .init(subject: ""), after: .init(subject: "架空未登録B"))
         let change = ScheduleChange()
         let inferred = ChangeComparison(change: change, names: names, candidates: [1: [base]])

@@ -821,7 +821,7 @@ private struct WeekPullBadge: View {
         return VStack(spacing: 3) {
             ZStack {
                 Text(releaseTitle).hidden().accessibilityHidden(true)
-                Text(ready ? releaseTitle : (previous ? "前週" : "翌週"))
+                Text(ready ? releaseTitle : (previous ? String(localized: "前週") : String(localized: "翌週")))
             }
             Text("\(date.month)/\(date.day)〜").monospacedDigit()
         }
