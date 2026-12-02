@@ -118,16 +118,16 @@ final class FixtureNotificationAcceptance: ObservableObject {
         let fields = SchoolDate.japanCalendar.dateComponents([.hour, .minute], from: fire)
         guard let hour = fields.hour, let minute = fields.minute else { throw CocoaError(.fileReadCorruptFile) }
         let reminder = CountdownReminder(daysBefore: 0, hour: hour, minute: minute)
-        let range = SchoolDateRange(start: day, end: day)
-        let dates = CountdownDates(title: schoolTitle, ranges: [range])
-        let reference = CountdownEventReference(year: day.schoolYear, eventID: "fictional-native-notice")
+        let event = SchoolEventsPayload.IdentifiedEvent(eventId: "fictional-native-notice", title: schoolTitle,
+            tag: "行事（授業あり）", ranges: [.init(startDate: day.iso8601, endDate: day.iso8601)])
+        guard let dates = CountdownDates(event) else { throw CocoaError(.fileReadCorruptFile) }
+        let reference = CountdownEventReference(year: day.schoolYear, eventID: event.eventId)
         let source = String(repeating: "b", count: 64)
         let version = "sha256-" + String(repeating: "c", count: 64)
         let checked = Date().addingTimeInterval(-5)
         let checkedText = ISO8601DateFormatter().string(from: checked)
         let payload = SchoolEventsPayload(schoolYear: day.schoolYear, sourcePdfSha256: source, sourcePdfETag: nil,
-            identifiedEvents: [.init(eventId: reference.eventID, title: dates.title, tag: "行事（授業あり）",
-                ranges: [.init(startDate: day.iso8601, endDate: day.iso8601)])])
+            identifiedEvents: [event])
         let saved = SavedSchoolEvents(fetchedAt: checked, payload: payload, apiETag: nil, responseDataVersion: version,
             lastEventsCheckedAt: checked)
         let events = try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI"))

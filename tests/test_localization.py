@@ -1,13 +1,18 @@
 """Validate catalog data, compiled bundle resources, and bilingual CI selection."""
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import plistlib
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from test_manual_input_lifecycle import block
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
 import check_localization as check
 import localization_test_matrix as native_jobs
 from localization_source_checks import checked_sources
@@ -28,6 +33,72 @@ def write_plist(path, data):
 class LocalizationChecks(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_school_countdown_fixture_saves_the_exact_notification_day(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required for the school countdown fixture")
+        app = ROOT / "Takupoke"
+        fixture = (ROOT / "tests/ui/ApplicationFixture+NotificationAcceptance.swift").read_text(encoding="utf-8")
+        constants = "\n".join(line for line in fixture.splitlines()
+                              if any(f"let {name} =" in line for name in
+                                     ("schoolTitle", "countdownID", "countdownFireKey", "countdownIdentifierKey")))
+        school_day = block((app / "TimetableDaySchedule.swift").read_text(encoding="utf-8"), "static func schoolDay(at date:")
+        probe = self.root / "SchoolCountdownProbe.swift"
+        probe.write_text(f"""
+import Foundation
+
+enum TimetableDaySchedule {{
+    {school_day}
+}}
+
+@main @MainActor enum SchoolCountdownProbe {{
+{constants}
+    {block(fixture, "static func seedSchoolCountdown(")}
+
+    static func main() throws {{
+        let base = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        defer {{
+            UserDefaults.standard.removeObject(forKey: countdownFireKey)
+            UserDefaults.standard.removeObject(forKey: countdownIdentifierKey)
+        }}
+        try seedSchoolCountdown(in: base)
+        let fire = UserDefaults.standard.object(forKey: countdownFireKey) as! Date
+        let day = TimetableDaySchedule.schoolDay(at: fire)
+        let store = try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI"))
+        let saved = try store.loadAll()[day.schoolYear]!
+        let event = saved.payload.identifiedEvents!.onlyElement()
+        precondition(event.ranges.onlyElement() == .init(startDate: day.iso8601, endDate: day.iso8601))
+        let registration = try CountdownStore(root: base).load().registrations.onlyElement()
+        guard case let .school(reference, dates, _) = registration.target else {{ preconditionFailure("Expected school event") }}
+        precondition(dates.ranges.onlyElement() == .init(start: day, end: day))
+        precondition(reference == .init(year: day.schoolYear, eventID: event.eventId))
+        precondition(dates.title == event.title)
+        let reminder = registration.preferences.reminders.onlyElement()
+        precondition(reminder.daysBefore == 0 && reminder.fireDate(start: dates.start) == fire)
+    }}
+}}
+
+private extension Array {{
+    func onlyElement() -> Element {{
+        precondition(count == 1)
+        return self[0]
+    }}
+}}
+""", encoding="utf-8")
+        countdown = (app / "Countdown.swift").read_text(encoding="utf-8")
+        countdown_models = self.root / "Countdown.swift"
+        countdown_models.write_text(countdown.replace(block(countdown, "static func classExamInputIssue("), "", 1),
+                                    encoding="utf-8")
+        events = (app / "SchoolEventsAPI.swift").read_text(encoding="utf-8")
+        event_models = self.root / "SchoolEventsAPI.swift"
+        # The PDF projection and selected-class diagnostic are independent of the stored event and its reminder.
+        event_models.write_text(events.replace(block(events, "var projectedEvents:"), "", 1), encoding="utf-8")
+        dependencies = [app / name for name in ("SchoolDate.swift", "SchoolDataRetention.swift",
+                        "SchoolEventsSourceStatus.swift", "SchoolEventsStore.swift")]
+        binary = self.root / self.root.name
+        subprocess.run([compiler, "-o", binary, probe, countdown_models, event_models, *dependencies], check=True, timeout=60)
+        subprocess.run([binary, self.root], check=True, timeout=10)
 
     def catalog(self, key, ja, en):
         file = self.root / "Localizable.xcstrings"
