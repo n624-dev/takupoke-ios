@@ -71,7 +71,7 @@ struct SettingsView: View {
                     NavigationLink {
                         TimetablePrimaryClassSelection(classes: TimetableSchedule.selectableClasses, value: $selectedClasses)
                     } label: {
-                        LabeledContent("クラス", value: selectedClasses.isEmpty ? "未選択" :
+                        LabeledContent("クラス", value: selectedClasses.isEmpty ? String(localized: "未選択") :
                             TimetableDisplayText.classNames(selectedClasses.split(separator: "|").map(String.init)))
                     }
                     NavigationLink("カウントダウン") { CountdownManagementView(events: schoolEvents) }

@@ -16,7 +16,7 @@ extension MaterialsView {
             } else {
                 let status = model.fileStatus(kind)
                 Button { fileRequest = FileSelectionRequest(target: .material(kind)) } label: {
-                    StatusRow(title: kind.title, status: status, subtitle: "ファイルを選ぶ")
+                    StatusRow(title: kind.title, status: status, subtitle: String(localized: "ファイルを選ぶ"))
                 }
                 .accessibilityLabel("\(kind.title)のファイルを選ぶ")
                 .accessibilityValue(fileAccessibilityValue(status, name: nil))
@@ -37,7 +37,7 @@ extension MaterialsView {
             } else {
                 let status = specialSchedules.fileStatus(kind)
                 Button { fileRequest = FileSelectionRequest(target: .special(kind)) } label: {
-                    StatusRow(title: kind.title, status: status, subtitle: "ファイルを選ぶ")
+                    StatusRow(title: kind.title, status: status, subtitle: String(localized: "ファイルを選ぶ"))
                 }
                 .accessibilityLabel("\(kind.title)のファイルを選ぶ")
                 .accessibilityValue(fileAccessibilityValue(status, name: nil))

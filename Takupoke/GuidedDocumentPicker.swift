@@ -155,7 +155,10 @@ private final class MaterialPickerChrome: UIView {
         let swipe = UISwipeGestureRecognizer(target: self, action: #selector(close))
         swipe.direction = .down
         instructionView.addGestureRecognizer(swipe)
-        label.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "閉じる", target: self, selector: #selector(accessibilityClose))]
+        label.accessibilityCustomActions = [UIAccessibilityCustomAction(
+            name: String(localized: "閉じる", comment: "VoiceOver action for dismissing the file picker."),
+            target: self, selector: #selector(accessibilityClose)
+        )]
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }

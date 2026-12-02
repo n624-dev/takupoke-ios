@@ -23,8 +23,8 @@ struct PDFRecoveryView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     if coordinator.endingRecovery.contains(kind) {
                         Text("中止しました。端末内復旧の終了を待っています。")
-                    } else if coordinator.running { LoadingRow(title:coordinator.status,cancel:{ coordinator.cancel() }) }
-                    else if let failure = coordinator.failure { InlineWarning(failure) }
+                    } else if coordinator.running { LoadingRow(verbatimTitle:coordinator.status,cancel:{ coordinator.cancel() }) }
+                    else if let failure = coordinator.failure { InlineWarning(verbatim: failure) }
                     else { Text(coordinator.status) }
                 }
                 if let preview = coordinator.preview {
@@ -186,7 +186,7 @@ struct PDFRecoveryView: View {
                 }
             }
             .sheet(item:$sourcePage) { page in
-                SavedPDFView(url:page.url,title:"元のPDF")
+                SavedPDFView(url:page.url,title:String(localized: "元のPDF"))
             }
             .sheet(isPresented:Binding(get:{ zoomedField != nil },set:{ if !$0 { zoomedField = nil } })) {
                 if let id = zoomedField, let image = coordinator.manualContextImages[id] {
@@ -216,9 +216,9 @@ struct PDFRecoveryView: View {
     }
     @ViewBuilder private func previewSections(_ preview:RecoveryPreview) -> some View {
         Section("採用する資料全体") {
-            LabeledContent("年度",value:"\(preview.document.schoolYear)年度")
+            LabeledContent("年度",value:String(localized: "\(preview.document.schoolYear)年度"))
             if let term = preview.document.term { LabeledContent("学期",value:term) }
-            LabeledContent("対象",value:"\(preview.document.classes.count)クラス・\(preview.document.days.count)日分")
+            LabeledContent("対象",value:String(localized: "\(preview.document.classes.count)クラス・\(preview.document.days.count)日分"))
             Text("選択クラスだけでなく、以下の資料全体を採用します。元のPDFと読み取り結果を確認してください。")
                 .font(.caption).foregroundStyle(.secondary)
             Button("元のPDFを確認",systemImage:"doc.richtext") { showSource() }
@@ -254,7 +254,7 @@ struct PDFRecoveryView: View {
                                 LabeledContent("保存先クラス",value:TimetableDisplayText.className(destination))
                                     .font(.caption)
                             }
-                            Text("教員: \(lesson.teacher.state == .empty ? "記載なし" : lesson.teacher.value) / 教室: \(lesson.room.state == .empty ? "記載なし" : lesson.room.value)")
+                            Text("教員: \(lesson.teacher.state == .empty ? String(localized: "記載なし") : lesson.teacher.value) / 教室: \(lesson.room.state == .empty ? String(localized: "記載なし") : lesson.room.value)")
                                 .font(.caption).foregroundStyle(.secondary)
                                 .accessibilityIdentifier("recovery-preview-details-"+cell.id+"-\(lessonIndex)")
                         }
@@ -307,8 +307,8 @@ struct RecoveryModelControls: View {
             Text("モデルの取得には通信します。学校の資料・OCR文字・授業情報は外部へ送信されません。")
                 .font(.caption).foregroundStyle(.secondary)
             if models.isInUse { Text("復旧処理の終了後にモデルを変更できます。").foregroundStyle(.secondary) }
-            if models.busy { LoadingRow(title:models.message ?? "準備中⋯",cancel:{ models.cancel() }) }
-            else if let failure = models.failure { InlineWarning(failure) }
+            if models.busy { LoadingRow(verbatimTitle:models.message ?? String(localized: "準備中⋯"),cancel:{ models.cancel() }) }
+            else if let failure = models.failure { InlineWarning(verbatim: failure) }
             else if let message = models.message { Text(message) }
             if models.catalog.isEmpty { Text("追加モデルは品質評価後に提供します。OSの端末内AIが利用可能な端末では追加ダウンロードは不要です。") }
             if !models.catalog.isEmpty && models.installableCatalog.isEmpty {

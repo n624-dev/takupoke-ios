@@ -35,7 +35,9 @@ struct SetupView: View {
                     Spacer()
                     Text("\(step + 1) / 4").font(.footnote).foregroundStyle(.secondary)
                     Spacer()
-                    Button(step != 3 ? "次へ" : notificationsSetupCompleted ? "はじめる" : "通知をオンにする") {
+                    let nextTitle: LocalizedStringKey =
+                        step != 3 ? "次へ" : notificationsSetupCompleted ? "はじめる" : "通知をオンにする"
+                    Button(nextTitle) {
                         if step < 3 {
                             step += 1
                         } else if notificationsSetupCompleted {

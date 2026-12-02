@@ -70,9 +70,9 @@ struct AccountDataSettingsView: View {
             LinksPreferencesWarning(model: links)
             if links.failed || mappings.failed || times.failed {
                 Section("取得・確認のエラー") {
-                    if links.failed, let message = links.message { InlineWarning(message) }
-                    if mappings.failed, let message = mappings.message { InlineWarning(message) }
-                    if times.failed, let message = times.message { InlineWarning(message) }
+                    if links.failed, let message = links.message { InlineWarning(verbatim: message) }
+                    if mappings.failed, let message = mappings.message { InlineWarning(verbatim: message) }
+                    if times.failed, let message = times.message { InlineWarning(verbatim: message) }
                 }
             }
         }
@@ -88,7 +88,7 @@ struct AccountDataSettingsView: View {
 }
 
 struct AcquisitionStatusRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let status: StatusPresentation
 
     var body: some View {
@@ -119,7 +119,7 @@ struct LinksDataDetailView: View {
                     LabeledContent("最終確認成功") { Text(date, format: JapaneseDateDisplay.timestamp) }
                 }
                 if let message = links.message {
-                    if links.failed { InlineWarning(message) }
+                    if links.failed { InlineWarning(verbatim: message) }
                     else { Text(message).foregroundStyle(.secondary) }
                 }
                 if !links.ready { Button("保存情報を再読み込み") { links.loadIfNeeded() } }
@@ -127,7 +127,7 @@ struct LinksDataDetailView: View {
             if let saved = links.saved {
                 Section("取得情報") {
                     LabeledContent("最終取得") { Text(saved.checkedAt, format: JapaneseDateDisplay.timestamp) }
-                    LabeledContent("件数", value: "\(saved.payload.categories.flatMap(\.buttons).count)件")
+                    LabeledContent("件数", value: String(localized: "\(saved.payload.categories.flatMap(\.buttons).count)件"))
                 }
             }
         }
@@ -146,7 +146,7 @@ struct TimetableTimesDetailView: View {
                     LabeledContent("最終確認成功") { Text(date, format: JapaneseDateDisplay.timestamp) }
                 }
                 if let message = times.message {
-                    if times.failed { InlineWarning(message) }
+                    if times.failed { InlineWarning(verbatim: message) }
                     else { Text(message).foregroundStyle(.secondary) }
                 }
                 if !times.ready { Button("保存情報を再読み込み") { times.loadIfNeeded() } }
@@ -154,7 +154,7 @@ struct TimetableTimesDetailView: View {
             if let current = times.current {
                 Section("取得情報") {
                     LabeledContent("最終取得") { Text(current.fetchedAt, format: JapaneseDateDisplay.timestamp) }
-                    LabeledContent("件数", value: "\(current.data.days.reduce(0) { $0 + $1.periods.count })件")
+                    LabeledContent("件数", value: String(localized: "\(current.data.days.reduce(0) { $0 + $1.periods.count })件"))
                 }
                 ForEach(current.data.days, id: \.date) { day in
                     Section(day.date) {

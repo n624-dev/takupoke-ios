@@ -10,11 +10,11 @@ extension TimetablePresentation {
                 LabeledContent("クラス", value: TimetableDisplayText.classNames(
                     selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
-                               ? "\(selection.startPeriod)限" : "\(selection.startPeriod)〜\(selection.endPeriod)限")
+                               ? String(localized: "\(selection.startPeriod)限") : String(localized: "\(selection.startPeriod)〜\(selection.endPeriod)限"))
                 LabeledContent("時刻", value: schedule.normalTime(from: selection.startPeriod, to: selection.endPeriod, on: selection.date))
                 LabeledContent("科目", value: TimetableDisplayText.continuous(names.detailSubject))
-                LabeledContent("教員", value: names.detailTeacher.isEmpty ? "記載なし" : TimetableDisplayText.continuous(names.detailTeacher))
-                LabeledContent("教室", value: names.detailRoom.isEmpty ? "記載なし" : TimetableDisplayText.continuous(names.detailRoom))
+                LabeledContent("教員", value: names.detailTeacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(names.detailTeacher))
+                LabeledContent("教室", value: names.detailRoom.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(names.detailRoom))
                 if selection.classNames.count > 1 {
                     DisclosureGroup("元のセルの記載") {
                         Text(TimetableDisplayText.kana(lesson.sourceText)).textSelection(.enabled)
@@ -35,11 +35,11 @@ extension TimetablePresentation {
                 LabeledContent("クラス", value: TimetableDisplayText.classNames(
                     selection.classNames.isEmpty ? [lesson.className] : selection.classNames))
                 LabeledContent("時限", value: selection.startPeriod == selection.endPeriod
-                               ? "\(selection.startPeriod)限" : "\(selection.startPeriod)〜\(selection.endPeriod)限")
+                               ? String(localized: "\(selection.startPeriod)限") : String(localized: "\(selection.startPeriod)〜\(selection.endPeriod)限"))
                 if let time = selection.timeRange { LabeledContent("時刻", value: time) }
                 LabeledContent("科目", value: TimetableDisplayText.continuous(lesson.subject))
-                LabeledContent("教員", value: lesson.teacher.isEmpty ? "記載なし" : TimetableDisplayText.continuous(lesson.teacher))
-                LabeledContent("教室", value: lesson.room.isEmpty ? "記載なし" : TimetableDisplayText.continuous(lesson.room))
+                LabeledContent("教員", value: lesson.teacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(lesson.teacher))
+                LabeledContent("教室", value: lesson.room.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(lesson.room))
                 DisclosureGroup("元のセルの記載") {
                     Text(TimetableDisplayText.kana(lesson.lines.joined(separator: "\n"))).textSelection(.enabled)
                 }
@@ -71,7 +71,7 @@ extension TimetablePresentation {
                 }
                 if times.contains(where: { $0 != nil }) {
                     ForEach(Array(times.enumerated()), id: \.offset) { _, time in
-                        LabeledContent("時刻", value: time ?? "時刻未確認")
+                        LabeledContent("時刻", value: time ?? String(localized: "時刻未確認"))
                     }
                 }
                 if change.personallyEdited == true { Text("個人修正を反映").font(.caption) }
@@ -127,7 +127,7 @@ extension TimetablePresentation {
                 }
             }
             Section("変更理由・備考") {
-                LabeledContent("変更理由", value: change.reason ?? "記載なし")
+                LabeledContent("変更理由", value: change.reason ?? String(localized: "記載なし"))
                 if change.reason != nil {
                     Text(change.personalReason == true ? "個人修正" : (change.reasonSource.map { "元の資料の「" + $0 + "」" } ?? "元の資料")).font(.caption)
                 }
@@ -149,7 +149,7 @@ extension TimetablePresentation {
                     }
                 } else if let file = displayedSourceDate {
                     LabeledContent("元ファイルの更新日時", value: ChangeTimestamp.japan(file))
-                } else if change.updated == nil { LabeledContent("更新日時", value: "記載なし") }
+                } else if change.updated == nil { LabeledContent("更新日時", value: String(localized: "記載なし")) }
                 if change.retainedFrom == nil, let parsed = schedule.changes?.parsedAt {
                     LabeledContent("端末での解析日時", value: ChangeTimestamp.japan(parsed))
                 }

@@ -122,7 +122,7 @@ struct TimetableView: View {
                 if !model.ready {
                     Section {
                         if model.failed && !model.busy {
-                            InlineWarning(model.message ?? "データを読み込めませんでした。")
+                            InlineWarning(verbatim: model.message ?? String(localized: "データを読み込めませんでした。"))
                             Button("再試行") { model.loadIfNeeded() }
                                 .buttonStyle(.glass)
                         } else {
@@ -141,7 +141,7 @@ struct TimetableView: View {
                         NavigationLink {
                             TimetablePrimaryClassSelection(classes: classes, value: $selectedClassesValue)
                         } label: {
-                            LabeledContent("クラス", value: savedClasses.isEmpty ? "未選択" : TimetableDisplayText.classNames(savedClasses))
+                            LabeledContent("クラス", value: savedClasses.isEmpty ? String(localized: "未選択") : TimetableDisplayText.classNames(savedClasses))
                         }
                         .accessibilityIdentifier("timetable-class-selection")
                         if savedClasses.contains(where: { !availableClasses.contains($0) }) {

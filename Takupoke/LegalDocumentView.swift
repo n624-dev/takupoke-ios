@@ -3,7 +3,7 @@ import SwiftUI
 struct LegalDocumentView: View {
     enum Document: String {
         case terms, privacy
-        var title: String { self == .terms ? "利用規約" : "プライバシーポリシー" }
+        var title: LocalizedStringKey { self == .terms ? "利用規約" : "プライバシーポリシー" }
     }
     let document: Document
 

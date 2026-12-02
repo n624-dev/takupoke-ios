@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum LinkPalette {
-    static let names: [(id: String, label: String)] = [
+    static let names: [(id: String, label: LocalizedStringKey)] = [
         ("sky", "スカイ"), ("blue", "ブルー"), ("emerald", "エメラルド"),
         ("green", "グリーン"), ("amber", "アンバー"), ("yellow", "イエロー"),
         ("orange", "オレンジ"), ("rose", "ローズ"), ("red", "レッド"),
@@ -73,18 +73,20 @@ struct LinkRow: View, Equatable {
     var body: some View {
         Menu {
             if item.url?.scheme?.lowercased() == "https" {
+                let title: LocalizedStringKey = preferredMode == .external ? "アプリ内で開く" : "デフォルトのブラウザで開く"
                 Button {
                     open(opposite: true)
                 } label: {
-                    Label(preferredMode == .external ? "アプリ内で開く" : "デフォルトのブラウザで開く",
+                    Label(title,
                           systemImage: preferredMode == .external ? "safari" : "arrow.up.right.square")
                 }
             }
             if presentation.preferencesReady {
+                let title: LocalizedStringKey = presentation.favorite ? "お気に入りを解除" : "お気に入りに追加"
                 Button {
                     model.toggleFavorite(item.id)
                 } label: {
-                    Label(presentation.favorite ? "お気に入りを解除" : "お気に入りに追加",
+                    Label(title,
                           systemImage: presentation.favorite ? "star.slash" : "star")
                 }
                 Menu {
@@ -130,13 +132,14 @@ struct LinkRow: View, Equatable {
         .contentShape(.interaction, Rectangle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if presentation.preferencesReady {
+                let title: LocalizedStringKey = presentation.favorite ? "解除" : "お気に入り"
                 Button(role: .destructive) { model.hide(item.id) } label: {
                     Label("非表示", systemImage: "eye.slash")
                 }
                 Button {
                     model.toggleFavorite(item.id)
                 } label: {
-                    Label(presentation.favorite ? "解除" : "お気に入り",
+                    Label(title,
                           systemImage: presentation.favorite ? "star.slash" : "star")
                 }
                 .tint(.yellow)

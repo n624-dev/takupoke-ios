@@ -3,7 +3,7 @@ import SwiftUI
 enum UsageHelpTopic: String, CaseIterable, Identifiable {
     case gettingStarted, timetable, links, updates, troubleshooting
     var id: String { rawValue }
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .gettingStarted: return "はじめに"
         case .timetable: return "時間割を見る"

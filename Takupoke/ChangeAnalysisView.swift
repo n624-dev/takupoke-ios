@@ -50,15 +50,15 @@ struct ChangeAnalysisView: View {
                                cancel: model.cancellationRequested ? nil : { model.cancelCurrentOperation() })
                 }
                 if let message = model.changeFailureMessage {
-                    InlineWarning(message)
+                    InlineWarning(verbatim: message)
                 } else if let attempt = model.state.attempts[MaterialKind.changes.rawValue], let failure = attempt.failure {
                     if attempt.wasCancelled { Text(failure).foregroundStyle(.secondary) }
-                    else { InlineWarning(failure) }
+                    else { InlineWarning(verbatim: failure) }
                 }
                 if model.lastOperationWasCancelled { Text("前回の処理を中止しました。").foregroundStyle(.secondary) }
                 if model.changeFailureMessage == nil, let failure = currentFailure {
                     if failure.code == .cancelled { Text(failure.localizedDescription).foregroundStyle(.secondary) }
-                    else { InlineWarning(failure.localizedDescription) }
+                    else { InlineWarning(verbatim: failure.localizedDescription) }
                 }
             } header: { Text("状態").accessibilityIdentifier("material-state-section") }
             if model.state.record(for: .changes)?.source.weekdayConsent?.matches(digest: model.state.record(for: .changes)?.digest ?? "", defaultYear: defaultYear) == true {
@@ -111,13 +111,13 @@ struct ChangeAnalysisView: View {
                     LabeledContent(analysis.isPartial ? "部分解析日時" : "最終解析成功") {
                         Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp)
                     }
-                    LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { "\($0)年度" } ?? "指定なし")
+                    LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { String(localized: "\($0)年度") } ?? String(localized: "指定なし"))
                     if !analysis.isPartial || !analysis.records.isEmpty {
                         LabeledContent(analysis.isPartial ? "確定済みの件数" : "件数",
-                            value: "\(ScheduleChange.distinctSourceRows(analysis.records).count)件")
+                            value: String(localized: "\(ScheduleChange.distinctSourceRows(analysis.records).count)件"))
                     }
                     if analysis.isPartial {
-                        LabeledContent("確認が残る行", value: "\(analysis.pendingTargets.count)行")
+                        LabeledContent("確認が残る行", value: String(localized: "\(analysis.pendingTargets.count)行"))
                     }
                     if model.state.record(for: .changes).map({ analysis.matches(record: $0, defaultYear: defaultYear) }) != true {
                         InlineWarning("前回の解析結果です。現在のファイルを解析してください。")

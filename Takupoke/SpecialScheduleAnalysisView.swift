@@ -33,7 +33,7 @@ struct SpecialScheduleAnalysisView: View {
                     LoadingRow(title: model.cancellationRequested ? "中止して処理の終了を待っています⋯" : "ファイルを処理中⋯",
                                cancel: model.cancellationRequested ? nil : { model.cancelCurrentOperation() })
                 }
-                if let failure = source?.acquisitionFailure { InlineWarning(failure) }
+                if let failure = source?.acquisitionFailure { InlineWarning(verbatim: failure) }
                 if model.lastOperationWasCancelled { Text("前回の処理を中止しました。").foregroundStyle(.secondary) }
                 if let failure = source?.failure {
                     PDFAnalysisFailureRows(failure: failure, hasPreviousAnalysis: record != nil)
@@ -88,8 +88,8 @@ struct SpecialScheduleAnalysisView: View {
             } header: { Text("操作").accessibilityIdentifier("material-actions-section") }
             if let record {
                 Section {
-                    LabeledContent("学校年度", value: "\(record.analysis.schoolYear)年度")
-                    LabeledContent("件数", value: "\(record.analysis.lessons.count)件")
+                    LabeledContent("学校年度", value: String(localized: "\(record.analysis.schoolYear)年度"))
+                    LabeledContent("件数", value: String(localized: "\(record.analysis.lessons.count)件"))
                     LabeledContent("最終解析成功") {
                         Text(record.analysis.parsedAt, format: JapaneseDateDisplay.timestamp)
                     }
@@ -109,11 +109,11 @@ struct SpecialScheduleAnalysisView: View {
                             List {
                                 LabeledContent("日付", value: lesson.date)
                                 LabeledContent("クラス", value: TimetableDisplayText.className(lesson.className))
-                                LabeledContent("時限", value: "\(lesson.period)限")
+                                LabeledContent("時限", value: String(localized: "\(lesson.period)限"))
                                 if let time = record.analysis.timeRange(for: lesson) { LabeledContent("時刻", value: time) }
                                 LabeledContent("科目", value: PDFDisplayText.continuous(lesson.subject))
-                                LabeledContent("教員", value: lesson.teacher.isEmpty ? "記載なし" : PDFDisplayText.continuous(lesson.teacher))
-                                LabeledContent("教室", value: lesson.room.isEmpty ? "記載なし" : PDFDisplayText.continuous(lesson.room))
+                                LabeledContent("教員", value: lesson.teacher.isEmpty ? String(localized: "記載なし") : PDFDisplayText.continuous(lesson.teacher))
+                                LabeledContent("教室", value: lesson.room.isEmpty ? String(localized: "記載なし") : PDFDisplayText.continuous(lesson.room))
                                 DisclosureGroup("元のセルの記載") {
                                     Text(lesson.lines.joined(separator: "\n")).textSelection(.enabled)
                                 }
@@ -135,7 +135,7 @@ struct SpecialScheduleAnalysisView: View {
                                         }
                                         if model.busy { LoadingRow(title:"位置情報を取得中⋯",cancel:{ model.cancelCurrentOperation() }) }
                                         if let message = model.message, positionsLesson == lesson {
-                                            if model.failed { InlineWarning(message) }
+                                            if model.failed { InlineWarning(verbatim: message) }
                                             else { Text(message).font(.caption) }
                                         }
                                     }

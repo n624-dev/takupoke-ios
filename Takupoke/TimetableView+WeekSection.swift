@@ -10,7 +10,7 @@ extension TimetableView {
             }
             .pickerStyle(.segmented)
             if let updateFocus {
-                LabeledContent("通知から表示した日", value: "\(updateFocus.month)月\(updateFocus.day)日")
+                LabeledContent("通知から表示した日", value: String(localized: "\(updateFocus.month)月\(updateFocus.day)日"))
                     .accessibilityIdentifier("timetable-update-day")
             }
             if let updateMessage { Text(updateMessage).font(.caption).foregroundStyle(.secondary) }
@@ -155,7 +155,7 @@ extension TimetableView {
 
     private func weekNotice(_ message: String, scope: String? = nil, warning: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if warning { InlineWarning(message) }
+            if warning { InlineWarning(verbatim: message) }
             else {
                 Label(message, systemImage: "doc.questionmark")
                     .font(.callout).foregroundStyle(.secondary)

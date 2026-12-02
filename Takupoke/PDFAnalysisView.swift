@@ -14,7 +14,7 @@ struct PDFAnalysisFailureRows: View {
                     Text(failure.userMessage).foregroundStyle(.secondary)
                         .accessibilityIdentifier("pdf-failure-message")
                 } else {
-                    InlineWarning(failure.userMessage)
+                    InlineWarning(verbatim: failure.userMessage)
                         .accessibilityIdentifier("pdf-failure-message")
                 }
                 if hasPreviousAnalysis {
@@ -71,18 +71,18 @@ struct PDFAnalysisView: View {
                 if model.lastOperationWasCancelled { Text("前回の処理を中止しました。").foregroundStyle(.secondary) }
                 if let attempt = model.state.attempts[kind.rawValue], let failure = attempt.failure {
                     if attempt.wasCancelled { Text(failure).foregroundStyle(.secondary) }
-                    else { InlineWarning(failure) }
+                    else { InlineWarning(verbatim: failure) }
                 }
                 if let failure = failure {
                     PDFAnalysisFailureRows(failure: failure, hasPreviousAnalysis: analysis != nil)
                 }
 #if DEBUG && TAKUPOKE_INTERNAL_DIAGNOSTICS
                 if kind == .timetable, let report = model.timetableReadReport {
-                    diagnosticButton(report, title: "読み取り結果をすべてコピー")
+                    diagnosticButton(report, title: String(localized: "読み取り結果をすべてコピー"))
                     Text(copiedDiagnostic == report ? "読み取り結果をコピーしました。" : "PDF本文・教員名などを含む全文と位置情報を、圧縮してコピーします。開発相談へ貼り付けてください。")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if kind == .timetable, let report = failure?.diagnosticReport {
-                    diagnosticButton(report, title: "保存済みのエラー診断をコピー")
+                    diagnosticButton(report, title: String(localized: "保存済みのエラー診断をコピー"))
                     Text("全読み取り結果をコピーするには、保存済みPDFを再解析してください。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -130,10 +130,10 @@ struct PDFAnalysisView: View {
             if let analysis = analysis {
                 Section {
                     Text(analysis.sourceName)
-                    LabeledContent("学校年度", value: "\(analysis.schoolYear)年度")
+                    LabeledContent("学校年度", value: String(localized: "\(analysis.schoolYear)年度"))
                     if let term = analysis.term { LabeledContent("学期", value: term) }
                     LabeledContent("最終解析成功") { Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp) }
-                    LabeledContent("件数", value: "\(analysis.lessons.count + analysis.events.count)件")
+                    LabeledContent("件数", value: String(localized: "\(analysis.lessons.count + analysis.events.count)件"))
                     if separateAnalysisPDF {
                         Button("この解析結果の元PDFを見る") {
                             sourceLease = analysisPDF.flatMap(SavedPDFLease.open)
@@ -183,7 +183,7 @@ struct PDFAnalysisView: View {
                             LabeledContent("対象欄", value: event.scope)
                             if let classification = event.classification {
                                 if classification.needsReview {
-                                    InlineWarning(classification.label)
+                                    InlineWarning(verbatim: classification.label)
                                 } else {
                                     Label(classification.label, systemImage: classification.type == .noClass ? "calendar.badge.minus" : "tag")
                                         .font(.caption).foregroundStyle(.secondary)
@@ -195,7 +195,7 @@ struct PDFAnalysisView: View {
                             }
                             if let endDate = event.endDate {
                                 LabeledContent("期間", value: event.date + " 〜 " + endDate)
-                                Text("終了日を含みます。確認元：" + (event.periodEvidence ?? "PDF"))
+                                Text("終了日を含みます。確認元：\(event.periodEvidence ?? "PDF")")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             if event.periodNeedsReview {

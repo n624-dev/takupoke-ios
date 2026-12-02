@@ -13,6 +13,7 @@
 | Source | `https://github.com/n624-dev/takupoke-ios/releases/latest/download/altstore-source.json` |
 | 元の Bundle ID | `io.github.n624dev.takupoke` |
 | 対象端末 | iOS 26・27のiPhone |
+| アプリの表示言語 | 日本語（開発言語・既定）・英語 |
 | 配布方式 | AltStore Classic が導入時に署名する IPA |
 
 ## Windows と iPhone の準備
@@ -59,6 +60,10 @@ PR と配布対象外のブランチは、読み取り権限だけの `build-che
 Source は IPA と同じ Release を参照します。IPA・アイコンの URL には固有のタグが入り、後の配布で中身を上書きしません。固定 Source URL だけが Latest に追従します。
 
 Sourceは最新の1版を掲載します。過去の IPA と各時点の Source は各 Release に残ります。major / minor や最低 OS の変更時には、旧端末向けの履歴掲載方針を改めて検討します。
+
+## 表示言語の配布前確認
+
+配布用IPAに日本語・英語のアプリ内文言と名称が含まれることを確認します。同じ候補の日本語・英語の画面と通知、iOSのアプリ別言語変更、未対応言語での日本語表示を確認し、結果を[検証記録](verification.md)に残します。画面・エラー・アクセシビリティの確認範囲は[ローカライズの開発手順](localization.md)を参照してください。
 
 ## バージョン・build 番号
 

@@ -52,7 +52,7 @@ struct SchoolEventsSettingsSection: View {
                         Text("学校行事を確認中").font(.caption).foregroundStyle(.secondary)
                     }
                     if let status = services.eventsPresentation(model, year: year) {
-                        LabeledContent("元PDFの確認", value: status.updateWaiting ? "更新待ち" : status.message)
+                        LabeledContent("元PDFの確認", value: status.updateWaiting ? String(localized: "更新待ち") : status.message)
                             .font(.caption)
                         if status.updateWaiting { Text(status.message).font(.caption).foregroundStyle(.secondary) }
                         if status.updateWaiting, let url = status.officialSourceURL {
@@ -87,11 +87,11 @@ struct SchoolEventsSettingsSection: View {
                     StatusLabel(value: .init(title: message, tone: .neutral))
                         .font(.callout)
                 } else if model.failed {
-                    InlineWarning(message)
+                    InlineWarning(verbatim: message)
                 }
             }
             if let warning = model.cacheWarning {
-                InlineWarning(warning)
+                InlineWarning(verbatim: warning)
             }
         }
         .task(id: year) {
@@ -111,9 +111,9 @@ private struct SchoolEventsResultView: View {
         let saved = model.saved[year] ?? original
         List {
             Section("取得結果") {
-                LabeledContent("学校年度", value: "\(saved.payload.schoolYear)年度")
-                LabeledContent("年度の期間", value: "\(saved.payload.schoolYear)年4月1日〜\(saved.payload.schoolYear + 1)年3月31日")
-                LabeledContent("件数", value: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件")
+                LabeledContent("学校年度", value: String(localized: "\(saved.payload.schoolYear)年度"))
+                LabeledContent("年度の期間", value: String(localized: "\(saved.payload.schoolYear)年4月1日〜\(saved.payload.schoolYear + 1)年3月31日"))
+                LabeledContent("件数", value: String(localized: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件"))
                 LabeledContent("行事データの最終更新") {
                     Text(saved.fetchedAt, format: JapaneseDateDisplay.timestamp)
                 }
@@ -164,12 +164,12 @@ struct SchoolEventsWarnings: View {
             }
         } else {
             if let warning = model.cacheWarning {
-                InlineWarning(warning)
+                InlineWarning(verbatim: warning)
             }
             let warnings = model.saved.keys.sorted().compactMap { year in
                 services.eventsPresentation(model, year: year)?.warningMessage.map { "\(year)年度：\($0)" }
             }
-            if !warnings.isEmpty { InlineWarning(warnings.joined(separator: "\n")) }
+            if !warnings.isEmpty { InlineWarning(verbatim: warnings.joined(separator: "\n")) }
         }
     }
 }

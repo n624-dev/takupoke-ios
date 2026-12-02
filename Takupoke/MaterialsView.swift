@@ -27,13 +27,13 @@ struct MaterialsView: View {
             }
             if !model.ready && !model.busy {
                 Section("保存データ") {
-                    if let message = model.message { InlineWarning(message) }
+                    if let message = model.message { InlineWarning(verbatim: message) }
                     Button("保存情報を再読み込み") { model.loadIfNeeded() }
                 }
             }
             if !specialSchedules.ready && !specialSchedules.busy {
                 Section("保存データ") {
-                    if let message = specialSchedules.message { InlineWarning(message) }
+                    if let message = specialSchedules.message { InlineWarning(verbatim: message) }
                     Button("保存情報を再読み込み") { specialSchedules.loadIfNeeded() }
                 }
             }
@@ -43,10 +43,10 @@ struct MaterialsView: View {
                 Text("選択済みの行を開くと、確認日時や解析結果、再取得・選び直しの操作を確認できます。")
             }
             if model.ready && model.failed && !model.lastOperationUsedPipeline, let message = model.message {
-                Section("通常時間割・時間割変更") { InlineWarning(message) }
+                Section("通常時間割・時間割変更") { InlineWarning(verbatim: message) }
             }
             if specialSchedules.ready && specialSchedules.failed && !specialSchedules.lastOperationUsedPipeline, let message = specialSchedules.message {
-                Section("試験・返却時間割") { InlineWarning(message) }
+                Section("試験・返却時間割") { InlineWarning(verbatim: message) }
             }
 
             if setupMode {
