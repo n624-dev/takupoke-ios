@@ -9752,3 +9752,9 @@ Linux／Swift 6.1.2で手動訂正関連52件、UI manifest 52件、リリース
 
 - `test_assertions_completion_guard_and_result_bundle_remain|persistAndRequireProof|captureAdoption` で過去のN18と `136974cc` の [実行46857443828](https://github.com/n624-dev/takupoke-ios/actions/runs/46857443828) を照合した。旧撮影引数の確認を外し、単項目の再確認値、前回正常結果、正式採用直後と再起動後の完全一致を順に確かめる。2つの採用写真の識別子と、保存の照合後かつ再起動前に撮る順序は生成器の既存検査で確認する。値を変える、前回結果の照合を外す、直後の照合を外す、再起動を外す、再起動後の照合を外す5通りの一時変形はすべて拒否された。
 - Debian 13／Python 3.12.14／Swift 6.1.2で配布CIと同じ `python3 -B -m unittest discover -s tests -v` は400件、失敗・エラー0、439.385秒。専用フォント入力を必要とする `CompleteSourceDesignTests` と `FullDocumentSourceTests` の2クラスはスキップした。他に環境起因の失敗はなかった。共有指示の固定バイト・境界、iOSアダプタ、配布CIが指定する9本のBash構文、テスト台帳507ファイル、差分の空白検査にも成功した。実Apple Simulatorの操作は今回のローカル配布検査の対象外。
+
+### #243 iOS 27の直接撮影と後続XCTestの結果
+
+- `c80fa438`、iOS 27.0／SDK 27.2、iPhone 16／ライト／標準文字。直接撮影は架空データの重複カードと週警告をPNG各1枚（1179×2556）記録した。その後のXCTestは高さ測定の浮動小数点差と、最大文字で縦スクロールの始点を得られなかった箇所でそれぞれ停止。標準文字の警告4添付を出力し、最大文字の撮影と復旧には未到達。[実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487) · [直接撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487/artifacts/15592339915)
+- `No visible list label|UI_VISIBLE|ObservedScreenGeometry|testSharedTimetableRectangles` で過去の最大文字の操作を照合。Linux Swift 6.1.2の画面幾何11件で、146pt直下の表現可能な1段だけを許容し、次の値、0.001pt不足、1画素不足を拒否することを確認した。実行ログの見出し枠と本文枠から、架空の可視警告本文と途中まで見えた日付見出しを始点にして移動した場合の端点と最終包含も確認した。修正後の実iOS操作、画像集合の直接レビュー、公開は未確認。
+- LinuxでUIマニフェスト54件、画像照合14件、テスト台帳507ファイル、変更したSwiftの構文と差分の空白検査が成功した。

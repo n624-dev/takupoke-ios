@@ -7020,3 +7020,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `136974cc` の [実行46857443828](https://github.com/n624-dev/takupoke-ios/actions/runs/46857443828) はUbuntu 24.04／Python 3.12の `Distribution tests` 内、`python3 -B -m unittest discover -s tests -v` で失敗。`test_manual_ui_diagnostics.py:284` の `test_assertions_completion_guard_and_result_bundle_remain` が、採用証明の呼び出しに旧 `captureAdoption: true` を要求した。この失敗はApple Simulator・SDKでの訂正操作の結果を示さない。
 - `test_assertions_completion_guard_and_result_bundle_remain|persistAndRequireProof|captureAdoption` でN18と今回の呼び出しを照合。単項目の再確認値、採用前の正常結果、正式採用直後と再起動後の完全一致を、撮影引数とは独立に検査する。単項目と差し替えの撮影名および正式採用後の撮影順は生成器の既存検査で確認する。製品、実XCTestの操作・採用証明、配布ゲートの受入条件は同じ。
+
+### #243 連続カードの丸め誤差と最大文字の縦スクロール（2026-12-02）
+
+- [限定46850975487](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487) の `c80fa438`、試行1、iPhone 16／iOS 27.0 (24A434)／SDK 27.2。`testSharedTimetableRectanglesFollowVisibleOverlap` は初期のカード実枠を取得し、146ptの高さ検査で `145.99999999999997` を観測して31.145秒で終了。その値は146の直前の表現可能な値。後続のカード検査・撮影は未到達。
+- 同じ試行で `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は通常サイズで試験・返却・曜日振替の警告と日付マーカーの4添付を出力。最大サイズの見出しが `(111, 770, 236.667, 406)`、本文領域が `(0, 113, 393, 656)` のとき、単独の `週の時間割` ラベルから接触点を決められず91.227秒で終了。最大文字の撮影と復旧は未到達。
+- 別の直接撮影は、同じ試行の架空データの標準文字・ライトモードを撮った記録で、XCTest完了への加算はしない。出力manifestに `week-live-overlap.png`（SHA-256 `fdc76269fc3c0f7d7a4cb3ef0066130b7491746cf3e91be42a0915bf32b470a6`）と `week-live-warnings.png`（`bc6ee071f34b374d1dd46d8efa17ee6e6d41dd73652b4a7d4d5b9a15199ad7e9`）の2枚、いずれも1179×2556と記録された。[撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487/artifacts/15592339915)
+- `No visible list label|UI_VISIBLE|ObservedScreenGeometry|testSharedTimetableRectangles` で、45140095070での操作始点と現行の画面境界を照合。高さ146ptの直下の浮動小数点値1個だけを同じ測定値として扱う。最大文字の始点候補は同じ画面の警告・範囲の本文と途中まで見えた対象日にも広げ、見えている実枠と端点を確認してから縦ドラッグする。撮影では本文と週グリッドが交わる可視領域に日付見出し全体が収まることを求める。

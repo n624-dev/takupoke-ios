@@ -796,7 +796,8 @@ extension ApplicationChecks {
         for frame in [general, paired, third] {
             XCTAssertEqual(frame.width, baseWidth, accuracy: 1)
         }
-        XCTAssertGreaterThanOrEqual(general.height, 146)
+        XCTAssertTrue(ObservedScreenGeometry.meetsMinimum(general.height, minimum: 146),
+                      "A two-period card requires 146 points, measured \(general.height)")
         XCTAssertEqual(general.height, paired.height, accuracy: 1)
         XCTAssertEqual(general.minY, paired.minY, accuracy: 1)
         XCTAssertGreaterThan(third.minY, general.minY)
@@ -920,7 +921,9 @@ extension ApplicationChecks {
         let headers = try XCTUnwrap(initial["headerFrames"] as? [String: [String: Double]])
         XCTAssertLessThan(halfHeader.height, 160)
         XCTAssertEqual(halfHeader.height, try weekRect(headers[wednesday]).height, accuracy: 1)
-        let dayHeader = app.descendants(matching: .any)["timetable-day-" + morning].firstMatch
+        let grid = app.scrollViews["timetable-week-grid"]
+        let dayHeaderID = "timetable-day-" + morning
+        let dayHeader = grid.descendants(matching: .any)[dayHeaderID].firstMatch
         let marked = visible(dayHeader, navigation: "時間割")
         XCTAssertTrue(marked.label.contains("要確認"))
         captureWarningEvidence("week-header-markers", anchor: marked)
@@ -929,10 +932,18 @@ extension ApplicationChecks {
         let enlarged = try selectTypeSize("最大")
         let expanded = try weekRect((enlarged["headerFrames"] as? [String: [String: Double]])?[morning])
         XCTAssertLessThan(expanded.height, 160 * (try XCTUnwrap(enlarged["scale"] as? Double)))
-        let largeHeader = visible(dayHeader, navigation: "時間割",
-            scrollLabels: app.collectionViews.staticTexts.matching(NSPredicate(format: "label == %@", "週の時間割")),
-            allowPartiallyVisibleScrollLabels: true)
-        captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, textSize: "accessibility-extra-extra-extra-large")
+        // At this size a warning can occupy the whole List viewport and hide the section title.
+        // The visible warning text can start the vertical drag, as can the date once it enters the viewport.
+        let scrollAnchors = app.collectionViews.descendants(matching: .any).matching(NSCompoundPredicate(
+            orPredicateWithSubpredicates: [
+                NSPredicate(format: "label IN %@", ["週の時間割", examScopeText] + warningRows.map(\.0)),
+                NSPredicate(format: "identifier == %@", dayHeaderID),
+            ]))
+        let largeHeader = visible(dayHeader, navigation: "時間割", scrollLabels: scrollAnchors,
+                                  allowPartiallyVisibleScrollLabels: true)
+        let viewport = bodyViewport(navigation: "時間割").intersection(grid.frame)
+        captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,
+                               textSize: "accessibility-extra-extra-extra-large")
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-fixture" }

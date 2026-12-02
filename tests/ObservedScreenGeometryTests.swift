@@ -2,6 +2,18 @@ import Foundation
 import XCTest
 
 final class ObservedScreenGeometryTests: XCTestCase {
+    func testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold() {
+        let minimum: CGFloat = 146
+        let measured: CGFloat = 145.99999999999997
+        XCTAssertEqual(measured, minimum.nextDown)
+        XCTAssertTrue(ObservedScreenGeometry.meetsMinimum(measured, minimum: minimum))
+        XCTAssertTrue(ObservedScreenGeometry.meetsMinimum(minimum, minimum: minimum))
+        XCTAssertTrue(ObservedScreenGeometry.meetsMinimum(146.25, minimum: minimum))
+        for lower: CGFloat in [measured.nextDown, 145.999, 146 - 1.0 / 3, .infinity, .nan] {
+            XCTAssertFalse(ObservedScreenGeometry.meetsMinimum(lower, minimum: minimum))
+        }
+    }
+
     func testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry() {
         let app=CGRect(x:0,y:0,width:400,height:800)
         let nav=CGRect(x:0,y:40,width:400,height:60)
@@ -109,6 +121,28 @@ final class ObservedScreenGeometryTests: XCTestCase {
         XCTAssertTrue(viewport.contains(CGPoint(x: start.x, y: start.y + offset)))
         XCTAssertNil(ObservedScreenGeometry.visibleScrollStart(for: label, in: viewport, offset: 300))
         XCTAssertNil(ObservedScreenGeometry.visibleScrollStart(for: .null, in: viewport, offset: offset))
+    }
+
+    func testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea() throws {
+        let viewport = CGRect(x: 0, y: 113, width: 393, height: 656)
+        let initial = CGRect(x: 111, y: 770, width: 236.667, height: 406)
+        let title = CGRect(x: 16, y: 70, width: 180, height: 30)
+        let warning = CGRect(x: 36, y: 254, width: 315, height: 295)
+        let first = try XCTUnwrap(ObservedScreenGeometry.scrollDrag(for: initial, in: viewport))
+        let firstOffset = first.end.y - first.start.y
+        XCTAssertNil(ObservedScreenGeometry.visibleScrollStart(for: title, in: viewport, offset: firstOffset))
+        let firstStart = try XCTUnwrap(ObservedScreenGeometry.visibleScrollStart(for: warning, in: viewport, offset: firstOffset))
+        XCTAssertTrue(warning.intersection(viewport).contains(firstStart))
+        XCTAssertTrue(viewport.contains(CGPoint(x: firstStart.x, y: firstStart.y + firstOffset)))
+
+        let partiallyVisible = initial.offsetBy(dx: 0, dy: firstOffset)
+        XCTAssertFalse(ObservedScreenGeometry.contains(partiallyVisible, in: viewport, scale: 3))
+        let second = try XCTUnwrap(ObservedScreenGeometry.scrollDrag(for: partiallyVisible, in: viewport))
+        let secondOffset = second.end.y - second.start.y
+        let secondStart = try XCTUnwrap(ObservedScreenGeometry.visibleScrollStart(for: partiallyVisible, in: viewport, offset: secondOffset))
+        XCTAssertTrue(partiallyVisible.intersection(viewport).contains(secondStart))
+        XCTAssertTrue(viewport.contains(CGPoint(x: secondStart.x, y: secondStart.y + secondOffset)))
+        XCTAssertTrue(ObservedScreenGeometry.contains(partiallyVisible.offsetBy(dx: 0, dy: secondOffset), in: viewport, scale: 3))
     }
 
     func testUnresolvedPresentFooterNeverMakesBodyVisible() {

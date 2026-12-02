@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`bcb4afbbdd28e514b6c83aa89106d2f6052b03d72069c759ca9b955e7a9c2ba4`
+`f90a64c08e740c43750cfcb3a3eca4b0a78062fd623279a4cc2aca99865290ca`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -104,6 +104,7 @@ bash tools/test-app-ui.sh
 - `test_countdown_reservation_observer_forwards_exact_requests_and_only_safe_stages`
 - `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
 - `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
+- `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors`
 - `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
 - `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
 - `test_week_column_placement_reuses_only_the_matching_size_measurement`
@@ -241,6 +242,7 @@ bash tools/test-app-ui.sh
 
 ## [tests/ObservedScreenGeometryTests.swift](../../tests/ObservedScreenGeometryTests.swift)
 
+- `testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold`
 - `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
 - `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
 - `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
@@ -248,6 +250,7 @@ bash tools/test-app-ui.sh
 - `testObservedClippedRowsUseBoundedDragTowardBodyCenter`
 - `testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry`
 - `testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible`
+- `testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea`
 - `testUnresolvedPresentFooterNeverMakesBodyVisible`
 - `testAbsentResolvedAndCoveringFooterHaveDifferentVisibleBounds`
 

@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`2623537c9a8e429d88224dec2d6b4a1dc75b3dd6251d4d8454568193c7388076`
+`b4378432b437e186393bbf172759df72afb41cb3a3c45f0acc02aa6b786a1d9a`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -144,6 +144,7 @@ python3 -B -m unittest discover -s tests -v
 
 ## [tests/ObservedScreenGeometryTests.swift](../../tests/ObservedScreenGeometryTests.swift)
 
+- `testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold`
 - `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
 - `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
 - `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
@@ -151,5 +152,6 @@ python3 -B -m unittest discover -s tests -v
 - `testObservedClippedRowsUseBoundedDragTowardBodyCenter`
 - `testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry`
 - `testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible`
+- `testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea`
 - `testUnresolvedPresentFooterNeverMakesBodyVisible`
 - `testAbsentResolvedAndCoveringFooterHaveDifferentVisibleBounds`

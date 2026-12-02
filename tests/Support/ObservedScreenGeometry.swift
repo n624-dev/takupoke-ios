@@ -1,6 +1,11 @@
 import Foundation
 
 enum ObservedScreenGeometry {
+    static func meetsMinimum(_ measured: CGFloat, minimum: CGFloat) -> Bool {
+        // A difference of one representable point can come from subtracting two measured edges.
+        measured.isFinite && minimum.isFinite && measured >= minimum.nextDown
+    }
+
     static func usable(_ rect: CGRect) -> Bool {
         !rect.isNull && !rect.isInfinite && rect.width > 0 && rect.height > 0
             && [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy(\.isFinite)

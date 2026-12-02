@@ -312,6 +312,18 @@ OBSERVE
         self.assertIn("try recoverSpecials(in: base)", recovered)
         self.assertIn("return", recovered)
 
+    def test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
+        recovery = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
+        anchors = recovery.split("let scrollAnchors =", 1)[1].split("let largeHeader =", 1)[0]
+        self.assertIn('app.collectionViews.descendants(matching: .any)', anchors)
+        self.assertIn('["週の時間割", examScopeText] + warningRows.map(\\.0)', anchors)
+        self.assertIn('NSPredicate(format: "identifier == %@", dayHeaderID)', anchors)
+        self.assertIn('scrollLabels: scrollAnchors,', recovery)
+        self.assertIn('allowPartiallyVisibleScrollLabels: true', recovery)
+        self.assertIn('bodyViewport(navigation: "時間割").intersection(grid.frame)', recovery)
+        self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
+
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:
