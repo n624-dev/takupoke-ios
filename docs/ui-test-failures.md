@@ -7045,6 +7045,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - [iOS 27.0の原本変更](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475353) では、原本変更後の最初の送信で前回結果保持の警告を検出し、10:56:25 UTCに同じガードで失敗した。成功時撮影と後続のプレビュー前の拒否検査は未到達。
 - `manual navigation target|ManualAssistanceChecks+Navigation|captureWarningEvidence|persistAndRequireProof` から #205 の `1bdb577e` の実コードと #243 の撮影引数の記録を照合。#205 は採用前の探索で空IDのため16回を消費した。今回は製品の操作後に成功時撮影だけが論理対象を渡さず、探索前に失敗する。撮影の呼び出し7箇所から付ける8つの名前をまとめて点検し、実List内で型・正確な文言・利用できる専用IDから一意な可視対象を観測する。従来の実操作と採用証明を維持し、撮影も観測が成立した場合に限る。
 - Debian 13／Swift 6.1.2の編集中の手動関連検査は53件中1件で、読み込み済みのPython検査と途中で変わったSwiftの撮影呼び出しを比較して不一致になった。実行対象を確定してから手動関連の全件を確認する。
+- 統合候補 `8069724c` のDebian 13／Swift 6.1.2では、手動関連53件のうち `test_actual_xctest_comparison_and_pixel_geometry` がSwift起動前に失敗した。幾何のXCTest名は11件あり、Pythonの起動検査には9件の固定数が残っていた。失敗出力は `11 != 9`。先行の週見出し・カード高さの回帰を含む必須名を保持し、取得した全幾何ケースを起動する。
 ### #243 小型画面で認証検査が設定の配信データ行を往復して操作前に停止（2026-12-02）
 
 - `8fea9834` の [実行46861139154試行1の small-dark](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475414)、iPhone SE（第3世代）、iOS 26.5／SDK 27.2、ダーク、アクセシビリティの文字サイズ `accessibility-large`。`warning-boundaries` に登録された唯一の `testAuthenticationFailureIsVisibleInSettingsAndSetup` は70.751秒で失敗。設定タブの選択・画面到達と実ボタン「リンク・名称・授業時刻、更新あり」の取得は成功。アプリ全体への上下スワイプを交互に6回送り、11:17:58 UTCに `ApplicationChecks+Navigation.swift:41` の完全包含で停止した。最終AXの行はy=556〜705.5pt、ナビゲーションバーの下端は135.5pt、タブバーの上端は584pt。設定行へのタップ、架空の認証失敗、詳細、初期設定、更新確認、成功側の撮影は未到達。
