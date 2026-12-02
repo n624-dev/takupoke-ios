@@ -320,7 +320,7 @@ OBSERVE
         recovery = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
         anchors = recovery.split("let scrollAnchors =", 1)[1].split("let largeHeader =", 1)[0]
         self.assertIn('app.collectionViews.descendants(matching: .any)', anchors)
-        self.assertIn('["週の時間割", examScopeText, returnScopeText, overrideScopeText]', anchors)
+        self.assertIn('[ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText]', anchors)
         self.assertIn('+ warningRows.map(\\.0)', anchors)
         self.assertIn('NSPredicate(format: "identifier == %@", dayHeaderID)', anchors)
         self.assertIn('scrollLabels: scrollAnchors,', recovery)
@@ -792,8 +792,8 @@ enum SimulatorEventsYearFixture {
         source = (ROOT / "tests/ui/ApplicationChecks+Changes.swift").read_text()
         helper, case = source.split("private func assertRetainedChangeRows(", 1)[1].split(
             "func testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch(", 1)
-        self.assertIn('let retainedIsVisible = visible(app.staticTexts["変更後、架空科目C"]).exists', helper)
-        self.assertIn('let excludedExists = app.staticTexts["変更後、架空除外科目B"].exists', helper)
+        self.assertIn('let retainedIsVisible = visible(app.staticTexts[ui("変更後、架空科目C", "After, 架空科目C")]).exists', helper)
+        self.assertIn('let excludedExists = app.staticTexts[ui("変更後、架空除外科目B", "After, 架空除外科目B")].exists', helper)
         self.assertIn(r'visible=\(retainedIsVisible) excluded=\(!excludedExists)', helper)
         self.assertIn('XCTAssertTrue(retainedIsVisible)', helper)
         self.assertIn('XCTAssertFalse(excludedExists)', helper)
@@ -816,9 +816,9 @@ enum SimulatorEventsYearFixture {
         self.assertIn("XCTWaiter.wait(for: [ready], timeout: 10)", helper)
         self.assertEqual(helper.count("NativeTestContacts.send("), 1)
         self.assertEqual(case.count("tapRowReviewApply(in: review)"), 3)
-        self.assertIn('let alert = app.alerts["個人修正を反映しますか？"]', case)
-        self.assertIn('alert.buttons["キャンセル"].tap()', case)
-        self.assertEqual(case.count('alert.buttons["反映する"].tap()'), 2)
+        self.assertIn('let alert = app.alerts[ui("個人修正を反映しますか？", "Apply Personal Edits?")]', case)
+        self.assertIn('alert.buttons[ui("キャンセル", "Cancel")].tap()', case)
+        self.assertEqual(case.count('alert.buttons[ui("反映する", "Apply")].tap()'), 2)
 
     def test_toolbar_tap_checks_one_current_native_button(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Navigation.swift").read_text()
@@ -1096,7 +1096,8 @@ precondition(!absent)
         self.assertIn('selectRows("change-select-row-', rows)
         expected_controls = ["excluded", "derive", "blankRowExcluded"]
         self.assertCountEqual(re.findall(
-            r"tapNativeSwitch\(\s*(\w+)\s*,[^)]*?thumbDragDuration:\s*0\.33\s*\)", rows), expected_controls)
+            r'tapNativeSwitch\(\s*(\w+)\s*,\s*navigation:\s*ui\("[^"]+", "[^"]+"\),'
+            r'\s*thumbDragDuration:\s*0\.33\s*\)', rows), expected_controls)
         self.assertEqual(rows.count("tapNativeSwitch("), len(expected_controls))
         self.assertNotIn(".press(forDuration: 0.1)", switch)
         self.assertNotIn(".doubleTap(", switch)

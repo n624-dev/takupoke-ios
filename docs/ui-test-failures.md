@@ -7114,3 +7114,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 比較用のLinux Swiftインタープリターで `Bundle.main.developmentLocalization` を単独表示すると、Foundationのgetter内でsignal 4になった。先の849件ではこのgetterを呼んでおらず、異なる停止段階。Appleアプリ内の選択言語を尊重しつつ、アプリの言語を持たないホストのフォールバックをこのgetterに依存せず確認する。
 - `時間割文言プローブ|Linux.*Foundation|WeekRangeRetainsBothDates` で、以前はFoundation API不足で止まった検査と今回の実出力を照合した。このホストの `Bundle.main.localizations` は空だが `preferredLocalizations` は `en` を返し、現在地域は `001`。日本語でも地域 `001` の数値日付は日・月の順になった。日本語カタログを持つアプリだけOSの選択言語と地域を使用し、アプリの言語リソースがないホストでは日本語・日本を既定にする。既存の日本語期待値と英語・地域別の書式検査を維持する。
 - 同じlocale修正を含む `a4e70c33` のLinux Python全414件（567.868秒）では、`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` と `partial-verifying-expired-ready` の各子プロセスが15秒で停止し、環境skipは2件。既往の #118 とローカライズ基盤の同条件を照合した。同時にSwiftの検査が進行していたが下位原因は未確定。実Apple Runtimeの結果とは区別し、変更のない準備コードを同じ期限・期待値で単独実行する。
+
+### #247 日英のXCTest移植後に日本語だけの構文照合が停止（2026-12-02）
+
+- `963ea073`、Linux／Python 3.12.14／Swift 6.1.2。追加の言語別画面を統合した後のUIマニフェスト検査56件のうち4件は、最大文字の週警告アンカー、通知準備の待機位置、保存した変更と確認ダイアログのソース照合で失敗した。Simulatorの実操作・撮影は未到達。
+- `test_enlarged_week_warning|test_retained_row_checks|test_row_apply|test_notification_readiness_probe` で旧ケースと同じ観測・保存順を照合。日本語固定の照会と、ネストした `ui(...)` の閉じ括弧で早く終わるSwitch呼び出し検査を修正する。週警告と対象日、元科目と除外科目、実確認の各タップ、3つのSwitchと0.33秒の物理操作を同じ条件で要求する。
