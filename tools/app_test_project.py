@@ -130,7 +130,8 @@ def instrument_performance_probe(filename, text):
                     return try ChangeWorkbookVerification.evaluate(snapshot, edits: requested.edits, year: year,
                                                                    check: { try Task.checkCancellation() })
                 }
-                let probe = FixtureWorkbookPerformance(rowCount: snapshot.table.rows.count, edits: requested.edits)
+                let probe = FixtureWorkbookPerformance(rowCount: snapshot.table.rows.count,
+                                                       headers: requested.headers, edits: requested.edits)
                 return try ChangeWorkbookVerification.evaluate(snapshot, edits: requested.edits, year: year, check: {
                     try Task.checkCancellation()
                     try probe.checkpoint()
@@ -147,8 +148,16 @@ def instrument_performance_probe(filename, text):
             (
                 "verifiedInput = requested",
                 """verifiedInput = requested
-            FixtureWorkbookPerformance.applied(rows: snapshot.table.rows.count, edits: requested.edits,
+            FixtureWorkbookPerformance.applied(rows: snapshot.table.rows.count, headers: requested.headers,
+                                               edits: requested.edits,
                                                viable: result.viable, issues: result.issues.count)""",
+            ),
+            (
+                """text: $view.table.headers[column])
+                                .textFieldStyle(.roundedBorder)""",
+                r"""text: $view.table.headers[column])
+                                .textFieldStyle(.roundedBorder)
+                                .accessibilityIdentifier("fixture-workbook-header-\(column)")""",
             ),
             (
                 "edits[row, default: ChangeRowEdit()].values[column] = value",
@@ -158,6 +167,13 @@ def instrument_performance_probe(filename, text):
             (
                 'Button("閉じる") { dismiss() }',
                 'Button("閉じる") { FixtureWorkbookPerformance.dismissed(); dismiss() }',
+            ),
+        ),
+        "ServiceStatus.swift": (
+            (
+                "static func decode(_ data: Data) throws -> Self {",
+                """static func decode(_ data: Data, probeAtEntry: () -> Void = {}) throws -> Self {
+        probeAtEntry()""",
             ),
         ),
         "ServiceStatusModel.swift": (

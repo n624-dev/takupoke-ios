@@ -33,18 +33,23 @@ struct FixturePerformanceLabels: View {
 private final class FixtureGateSequence: @unchecked Sendable {
     private let lock = NSLock()
     private var latest = 0
-    private var waiting = Set<Int>()
+    private var waiting: [String: Int] = [:]
 
-    func begin() -> Int {
+    func begin(_ name: String) -> Int {
         lock.withLock {
             latest += 1
-            waiting.insert(latest)
+            waiting[name] = latest
             return latest
         }
     }
 
-    func end(_ identifier: Int) { lock.withLock { _ = waiting.remove(identifier) } }
-    var active: Bool { lock.withLock { !waiting.isEmpty } }
+    func end(_ name: String, generation: Int) {
+        lock.withLock {
+            if waiting[name] == generation { waiting[name] = nil }
+        }
+    }
+
+    func active(_ name: String) -> Int? { lock.withLock { waiting[name] } }
 }
 
 final class FixtureWorkbookPerformance {
@@ -56,55 +61,61 @@ final class FixtureWorkbookPerformance {
     private let gate: String?
     private var checkpoints = 0
 
-    init(rowCount: Int, edits: [Int: ChangeRowEdit]) {
+    init(rowCount: Int, headers: [String], edits: [Int: ChangeRowEdit]) {
         guard Self.enabled, rowCount == 9_000 else { gate = nil; return }
-        switch edits[2]?.values[0] {
-        case "0": gate = "obsolete"
-        case "a": gate = "closing"
-        default: gate = nil
-        }
+        if Self.isClosing(headers) { gate = "closing" }
+        else { gate = edits[2]?.values[0] == "0" ? "obsolete" : nil }
+    }
+
+    private static func isClosing(_ headers: [String]) -> Bool {
+        // The last column is optional, so editing it still runs the real row review.
+        headers.last?.contains("9") == true
     }
 
     func checkpoint() throws {
         guard let gate else { return }
         checkpoints += 1
         guard checkpoints == 256 else { return }
-        let id = Self.gates.begin()
-        defer { Self.gates.end(id) }
+        let generation = Self.gates.begin(gate)
+        let receipt = "generation=\(generation)"
         let label = "workbook-" + gate
-        FixturePerformanceReports.record(label + "-waiting")
+        FixturePerformanceReports.record(label + "-waiting", receipt)
         FixtureCITrace.mark(label + "-waiting")
         let deadline = ContinuousClock.now.advanced(by: .seconds(60))
         while !Task.isCancelled, ContinuousClock.now < deadline {
             Thread.sleep(forTimeInterval: 0.01)
         }
-        FixturePerformanceReports.record(label + (Task.isCancelled ? "-cancelled" : "-expired"))
+        Self.gates.end(gate, generation: generation)
+        FixturePerformanceReports.record(label + (Task.isCancelled ? "-cancelled" : "-expired"), receipt)
         try Task.checkCancellation()
     }
 
     @MainActor static func changed(column: Int, value: String) {
-        if enabled, column == 0, value == "1", gates.active {
-            FixturePerformanceReports.record("workbook-input-during-validation")
+        if enabled, column == 0, value == "1", let generation = gates.active("obsolete") {
+            FixturePerformanceReports.record("workbook-input-during-validation", "generation=\(generation)")
             FixtureCITrace.mark("workbook-input-during-validation")
         }
     }
 
     @MainActor static func dismissed() {
-        if enabled, gates.active {
-            FixturePerformanceReports.record("workbook-dismiss-during-validation")
+        if enabled, let generation = gates.active("closing") {
+            FixturePerformanceReports.record("workbook-dismiss-during-validation", "generation=\(generation)")
             FixtureCITrace.mark("workbook-dismiss-during-validation")
         }
     }
 
-    @MainActor static func applied(rows: Int, edits: [Int: ChangeRowEdit], viable: Bool, issues: Int) {
+    @MainActor static func applied(rows: Int, headers: [String], edits: [Int: ChangeRowEdit], viable: Bool, issues: Int) {
         guard enabled else { return }
         let kind: String
-        switch edits[2]?.values[0] {
-        case "0": kind = "obsolete"
-        case "1": kind = "latest"
-        case "a": kind = "closing"
-        case nil: kind = "original"
-        default: return
+        if isClosing(headers) {
+            kind = "closing"
+        } else {
+            switch edits[2]?.values[0] {
+            case "0": kind = "obsolete"
+            case "1": kind = "latest"
+            case nil: kind = "original"
+            default: return
+            }
         }
         FixturePerformanceReports.record("workbook-result-" + kind,
                                          "rows=\(rows);viable=\(viable);issues=\(issues)")
@@ -126,6 +137,21 @@ enum FixtureServiceStatusPerformance {
         }
     }
     private static let requests = RequestCount()
+
+    private final class MainTurn: @unchecked Sendable {
+        private let lock = NSLock()
+        private var observed: (requested: DispatchTime, delivered: DispatchTime)?
+
+        func enqueue() {
+            let requested = DispatchTime.now()
+            DispatchQueue.main.async {
+                let delivered = DispatchTime.now()
+                self.lock.withLock { self.observed = (requested, delivered) }
+            }
+        }
+
+        var timing: (requested: DispatchTime, delivered: DispatchTime)? { lock.withLock { observed } }
+    }
 
     static func reply(to connection: URLProtocol, url: URL) -> Bool {
         guard enabled else { return false }
@@ -175,19 +201,19 @@ enum FixtureServiceStatusPerformance {
 
     static func decode(_ bytes: Data) throws -> ServiceStatusSnapshot {
         guard enabled else { return try ServiceStatusSnapshot.decode(bytes) }
-        let started = DispatchTime.now()
         let mainThread = Thread.isMainThread
-        let availability = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async {
-            FixturePerformanceReports.record("status-main-turn", "ms=\(milliseconds(since: started))")
-            availability.signal()
-        }
-        let snapshot = try ServiceStatusSnapshot.decode(bytes)
-        let completedBeforeMainTurn = availability.wait(timeout: .now()) == .timedOut
+        let turn = MainTurn()
+        let decodeStarted = DispatchTime.now()
+        let snapshot = try ServiceStatusSnapshot.decode(bytes, probeAtEntry: turn.enqueue)
+        let decodeEnded = DispatchTime.now()
+        let decodeMs = milliseconds(since: decodeStarted, until: decodeEnded)
+        let mainTurn = turn.timing
+        let mainTurnMs = mainTurn.map { milliseconds(since: $0.requested, until: $0.delivered) } ?? -1
+        let mainTurnDuringDecode = mainTurn.map { $0.delivered <= decodeEnded } ?? false
         let incidents = snapshot.resources[.api]?.incidents ?? []
         let updateCount = incidents.reduce(0) { $0 + $1.updates.count }
         let details = "bytes=\(bytes.count);updates=\(updateCount);mainThread=\(mainThread);" +
-            "mainTurnDuringDecode=\(!completedBeforeMainTurn);decodeMs=\(milliseconds(since: started))"
+            "mainTurnDuringDecode=\(mainTurnDuringDecode);decodeMs=\(decodeMs);mainTurnMs=\(mainTurnMs)"
         FixturePerformanceReports.record("status-decoded-\(incidents.count)", details)
         guard incidents.count == 400 else { return snapshot }
 
@@ -223,8 +249,8 @@ enum FixtureServiceStatusPerformance {
     }
 }
 
-private func milliseconds(since time: DispatchTime) -> Double {
-    Double(DispatchTime.now().uptimeNanoseconds - time.uptimeNanoseconds) / 1_000_000
+private func milliseconds(since time: DispatchTime, until end: DispatchTime = .now()) -> Double {
+    Double(end.uptimeNanoseconds - time.uptimeNanoseconds) / 1_000_000
 }
 
 @MainActor

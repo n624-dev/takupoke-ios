@@ -874,6 +874,8 @@ enum SimulatorEventsYearFixture {
             source = (ROOT / "Takupoke" / name).read_text()
             return app_test_project.instrument_performance_probe(name, source)
 
+        decoder = generated("ServiceStatus.swift")
+        self.assertIn("probeAtEntry()\n        guard data.count <= maximumBytes", decoder)
         status = generated("ServiceStatusModel.swift")
         worker = "let worker = Task.detached { try FixtureServiceStatusPerformance.decode(bytes) }"
         check = status.index("try Task.checkCancellation()", status.index(worker))
@@ -884,6 +886,9 @@ enum SimulatorEventsYearFixture {
         workbook = generated("ChangeWorkbookEditorView.swift")
         self.assertIn("try ChangeWorkbookVerification.evaluate(snapshot", workbook)
         self.assertIn("try Task.checkCancellation()\n                    try probe.checkpoint()", workbook)
+        self.assertIn("headers: requested.headers, edits: requested.edits", workbook)
+        self.assertIn(r'.accessibilityIdentifier("fixture-workbook-header-\(column)")', workbook)
+        self.assertIn(".onChange(of: view.table.headers) { _, _ in verify() }", workbook)
         self.assertLess(workbook.index("verificationInput == requested else"),
                         workbook.index("FixtureWorkbookPerformance.applied("))
         self.assertIn(".onDisappear { verificationTask?.cancel(); verificationTask = nil }", workbook)
