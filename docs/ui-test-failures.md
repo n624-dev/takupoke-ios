@@ -7163,3 +7163,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
 - `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
 - Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。
+
+### #247 カウントダウン通知のキャンセルと学内データ期限処理の重複
+
+- 2026-12-02、基点 `a00e4d21`、Linux Swift 6.1.2。実際の予約置換の応答を止め、キャンセルと学内資料の期限判定を行う回帰を追加すると、`Probe.swift:1042` の `cancel → expire`、変更なし・個人または公開・未配信で停止した。遅い応答後に有効な予約が取り消された。Appleの配信は未実行。
+- `expirePrivateNotices|cancelNotificationReconciliation|NotificationWriteOwner` で、11月27日の学内資料切替の回帰と、発火日時を跨いだ置換試験を照合した。今回は取り消しと学内期限処理が別々に計画の世代を更新する。期限処理が作用しない個人・公開用の置換に、最新の照合計画を両方の処理にわたって引き継ぐ。時刻が変わった予約、解除済みの予約、期限処理対象の学内通知は引き継がない。

@@ -32,7 +32,7 @@ final class CountdownModel: ObservableObject {
     private var request: NoticePlan?
     private var worker: NotificationWork?
     private var applyingPlan: NoticePlan?
-    private var cancelledPlan: (plan: NoticePlan, invalidation: UUID)?
+    private var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     private var revision = UUID()
     private lazy var initialClassScope = classSelection().scope
     var onChange: (() -> Bool)?
@@ -579,7 +579,11 @@ final class CountdownModel: ObservableObject {
 
     private func invalidatePrivateNotificationPlan() {
         let nextRevision = UUID()
-        if let active = notificationWriter.active, !active.identifier.hasPrefix(CountdownNotice.privatePrefix),
+        let publicWrite = notificationWriter.active.flatMap {
+            $0.identifier.hasPrefix(CountdownNotice.privatePrefix) ? nil : $0
+        }
+        interruptedPlan = publicWrite.flatMap { _ in planBeforeInterruption() }.map { ($0, nextRevision) }
+        if let active = publicWrite,
            active.revision == revision || (retentionPreservedWrite?.write == active && retentionPreservedWrite?.invalidation == revision) {
             retentionPreservedWrite = (active, nextRevision)
         } else {
@@ -615,12 +619,16 @@ final class CountdownModel: ObservableObject {
 
     private func cancelNotificationReconciliation(_ token: UUID) {
         guard revision == token else { return }
-        let interrupted = request ?? applyingPlan.flatMap { $0.revision == token ? $0 : nil }
-            ?? (cancelledPlan?.invalidation == token ? cancelledPlan?.plan : nil)
+        let interrupted = planBeforeInterruption()
         revision = UUID()
-        cancelledPlan = interrupted.map { ($0, revision) }
+        interruptedPlan = interrupted.map { ($0, revision) }
         request = nil
         worker?.cancel()
+    }
+
+    private func planBeforeInterruption() -> NoticePlan? {
+        request ?? applyingPlan.flatMap { $0.revision == revision ? $0 : nil }
+            ?? (interruptedPlan?.invalidation == revision ? interruptedPlan?.plan : nil)
     }
 
     private func startNotificationWorker() {
@@ -633,7 +641,7 @@ final class CountdownModel: ObservableObject {
                 await self.reconcile(plan)
                 self.applyingPlan = nil
             }
-            self.cancelledPlan = nil
+            self.interruptedPlan = nil
             self.worker = nil
             if self.request != nil { self.startNotificationWorker() }
         }
@@ -835,10 +843,9 @@ final class CountdownModel: ObservableObject {
             return false
         }
         if revision != plan.revision {
-            // Cancellation of a worker does not revoke its already accepted
-            // reservations. Replacements can use the superseding plan even
-            // when the canceled worker will no longer reconcile that plan.
-            let interrupted = matchesDelivered != nil && cancelledPlan?.invalidation == revision ? cancelledPlan?.plan : nil
+            // A replacement can use the last applicable plan even if a
+            // cancellation or private retention invalidated its worker.
+            let interrupted = matchesDelivered != nil && interruptedPlan?.invalidation == revision ? interruptedPlan?.plan : nil
             let current = request ?? interrupted
             let stillDesired = current.map(matchesNext) ?? (preservingDuringRetention && !Task.isCancelled)
             if !stillDesired {

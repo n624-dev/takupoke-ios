@@ -548,18 +548,19 @@ struct CountdownNotice {
     let title = "架空通知"
     let fireAt: Date
     let targetID: UUID
-    let targetKey = "fictional"
+    let targetKey: String
     var target: CountdownNoticeTarget { .init(id:targetID,key:targetKey) }
     let classScope: String?
     let publicSourceFreshUntil: Date?
     init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil, classScope: String? = nil,
-         targetID: UUID = UUID(), fireAt: Date? = nil) {
+         targetID: UUID = UUID(), fireAt: Date? = nil, targetKey: String = "fictional") {
         identifier = id
         let minute = ((Date().timeIntervalSince1970 + interval) / 60).rounded(.down)
         self.fireAt = fireAt ?? Date(timeIntervalSince1970: minute * 60)
         publicSourceFreshUntil = freshUntil
         self.classScope = classScope
         self.targetID = targetID
+        self.targetKey = targetKey
     }
     static func holdsWhileLoading(identifier:String, storedScope:String?, currentScope:String,
                                   activeReminderKeys:Set<String>, acceptsLegacy:Bool) -> Bool { false }
@@ -675,7 +676,7 @@ struct Settings {
     var revision = UUID()
     var request: NoticePlan?
     var applyingPlan: NoticePlan?
-    var cancelledPlan: (plan: NoticePlan, invalidation: UUID)?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var worker: NotificationWork?
     var disabledTargets = Set<UUID>()
     var waits = [Duration]()
@@ -715,6 +716,7 @@ LOCALIZE_PENDING
 FINISH_RESERVATION_WRITE
 KEEPS_DELIVERED
 CANCEL_RECONCILIATION
+PLAN_BEFORE_INTERRUPTION
 HOLDS_PENDING_WHILE_LOADING
 UNDO_RESERVATION
 RETENTION_INVALIDATE
@@ -901,10 +903,12 @@ COUNTDOWN_NOTIFICATION_TEXT
             precondition(history.center.delivered.contains { $0.request.identifier == "fictional.external" })
         }
 
-        for selectedClass in [false, true] {
+        for (selectedClass, schoolEvent) in [(false,false), (false,true), (true,false)] {
             let migration = Harness()
-            let id = (selectedClass ? CountdownNotice.privatePrefix : CountdownNotice.prefix) + UUID().uuidString
-            let reminder = CountdownNotice(id, classScope: selectedClass ? "fictional-scope" : nil)
+            let owner = UUID()
+            let id = (selectedClass ? CountdownNotice.privatePrefix : CountdownNotice.prefix + "personal.") + owner.uuidString + ".0-10-0"
+            let reminder = CountdownNotice(id, classScope: selectedClass ? "fictional-scope" : nil, targetID: owner,
+                targetKey: schoolEvent ? "2032:fictional-school-event" : owner.uuidString)
             let content = UNMutableNotificationContent()
             content.title = selectedClass ? "選択クラスの次の試験日" : reminder.title
             content.body = "カウントダウンを確認してください。"
@@ -958,7 +962,8 @@ COUNTDOWN_NOTIFICATION_TEXT
                     late.revision = UUID()
                     let updated = change == "same" ? reminder : CountdownNotice(id,
                         classScope: change == "scope" ? "fictional-reassigned-scope" : reminder.classScope,
-                        targetID: reminder.targetID, fireAt: reminder.fireAt.addingTimeInterval(change == "time" ? 3600 : 0))
+                        targetID: reminder.targetID, fireAt: reminder.fireAt.addingTimeInterval(change == "time" ? 3600 : 0),
+                        targetKey: reminder.targetKey)
                     late.request = .init(revision: late.revision, desired: [updated])
                 }
                 late.center.unfinishedAdd?.resume()
@@ -985,7 +990,8 @@ COUNTDOWN_NOTIFICATION_TEXT
                 let newReminder = CountdownNotice(id,
                     classScope: change == "scope" ? "fictional-reassigned-scope" : reminder.classScope,
                     targetID: reminder.targetID,
-                    fireAt: reminder.fireAt.addingTimeInterval(["time", "cancel-new-time"].contains(change) ? 3600 : 0))
+                    fireAt: reminder.fireAt.addingTimeInterval(["time", "cancel-new-time"].contains(change) ? 3600 : 0),
+                    targetKey: reminder.targetKey)
                 if change == "disable" {
                     late.disabledTargets.insert(reminder.targetID)
                 } else if change == "retention" {
@@ -1007,7 +1013,7 @@ COUNTDOWN_NOTIFICATION_TEXT
                 precondition(late.center.requests.isEmpty && late.center.called == [id])
                 precondition(late.center.delivered.map(\.request.identifier) == (legitimate ? [id] : []), change)
                 precondition(late.center.deliveredRemovals == (legitimate ? [] : [id]))
-                precondition(late.center.removals == (change == "retention" && !selectedClass ? [] : [id]))
+                precondition(late.center.removals == [id])
             }
 
             for (fails, changesTime) in [(false,false), (true,false), (true,true)] {
@@ -1022,7 +1028,7 @@ COUNTDOWN_NOTIFICATION_TEXT
                 }
                 if changesTime {
                     let later = CountdownNotice(id, classScope: reminder.classScope, targetID: reminder.targetID,
-                        fireAt: reminder.fireAt.addingTimeInterval(3600))
+                        fireAt: reminder.fireAt.addingTimeInterval(3600), targetKey: reminder.targetKey)
                     interrupted.revision = UUID()
                     interrupted.request = .init(revision:interrupted.revision,desired:[later],cards:[later.target:FixtureCard(later)])
                 }
@@ -1041,6 +1047,53 @@ COUNTDOWN_NOTIFICATION_TEXT
                 let removed = changesTime ? [id] : []
                 precondition(interrupted.center.removals == removed && interrupted.center.deliveredRemovals == removed)
             }
+
+            let overlapOrders = [["cancel", "expire"], ["expire", "cancel"],
+                                 ["cancel", "expire", "expire", "cancel"], ["expire", "cancel", "cancel", "expire"]]
+            for events in overlapOrders {
+                for edit in ["unchanged", "same-plan", "moved", "disabled"] {
+                    for delivered in [false, true] {
+                        let overlap = Harness()
+                        overlap.center.requests[id] = existing
+                        overlap.center.pausesAdd = true
+                        var clock = reminder.fireAt.addingTimeInterval(-1)
+                        let replacement = overlap.startMigration(existing, notice:reminder, now:{ clock })
+                        let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+                        while overlap.center.unfinishedAdd == nil {
+                            precondition(ContinuousClock.now < deadline); await Task.yield()
+                        }
+                        if delivered {
+                            clock = reminder.fireAt
+                            overlap.center.deliverWaitingRequest()
+                        }
+                        if edit == "moved" || edit == "same-plan" {
+                            let later = CountdownNotice(id, classScope: reminder.classScope, targetID: reminder.targetID,
+                                fireAt: reminder.fireAt.addingTimeInterval(edit == "moved" ? 3600 : 0), targetKey: reminder.targetKey)
+                            overlap.revision = UUID()
+                            let pending = later.canReserve(at: clock) ? [later] : []
+                            overlap.request = .init(revision:overlap.revision,desired:pending,cards:[later.target:FixtureCard(later)])
+                        } else if edit == "disabled" {
+                            overlap.disabledTargets.insert(reminder.targetID)
+                        }
+                        for event in events {
+                            let before = overlap.revision
+                            if event == "cancel" { overlap.interrupt() }
+                            else { overlap.invalidateForTest() }
+                            precondition(overlap.revision != before && overlap.request == nil)
+                        }
+                        precondition(replacement.task.isCancelled)
+                        overlap.center.unfinishedAdd?.resume()
+                        await replacement.value
+                        let kept = ["unchanged", "same-plan"].contains(edit) && !selectedClass
+                        let context = "\(events) edit=\(edit) class=\(selectedClass) school=\(schoolEvent) delivered=\(delivered)"
+                        precondition((overlap.center.requests[id] != nil) == (kept && !delivered), context)
+                        precondition(overlap.center.delivered.map(\.request.identifier) == (kept && delivered ? [id] : []), context)
+                        precondition(overlap.center.deliveredRemovals == (kept ? [] : [id]), context)
+                        precondition(overlap.center.removals == (kept && !delivered ? [] : [id]), context)
+                        precondition(overlap.center.called == [id])
+                    }
+                }
+            }
         }
     }
 }
@@ -1054,6 +1107,7 @@ COUNTDOWN_NOTIFICATION_TEXT
     "FINISH_RESERVATION_WRITE", block(source, "private func finishReservationWrite(")).replace(
     "KEEPS_DELIVERED", block(source, "private func keepsDelivered(")).replace(
     "CANCEL_RECONCILIATION", block(source, "private func cancelNotificationReconciliation(")).replace(
+    "PLAN_BEFORE_INTERRUPTION", block(source, "private func planBeforeInterruption(")).replace(
     "HOLDS_PENDING_WHILE_LOADING", block(source, "private func holdsPendingWhileLoading(")).replace(
     "COUNTDOWN_NOTIFICATION_TEXT", block(source, "private enum CountdownNotificationText {")).replace(
     "MATCH", block(source, "private func matches(")).replace("UNDO_RESERVATION", block(source, "private func undoReservation(")).replace(
@@ -1888,11 +1942,14 @@ struct Card { let isPrivate: Bool }
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    struct NoticePlan { let revision: UUID }
+    var applyingPlan: NoticePlan?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var cards = [Card(isPrivate:true),Card(isPrivate:false)]
     var notificationCards: [Int:Card]? = [0:Card(isPrivate:true),1:Card(isPrivate:false)]
 EXPIRY_STATE
     var revision = UUID()
-    var request: Int? = 0
+    var request: NoticePlan? = .init(revision: UUID())
     var worker: NotificationWork?
     func begin() {
         worker = NotificationWork { [self] in
@@ -1950,7 +2007,8 @@ RETENTION_INVALIDATE
 }
 '''.replace("BRIDGES", bridges).replace("EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE).replace(
             "EXPIRY", block(model, "func expirePrivateNotices(")).replace(
-            "RETENTION_INVALIDATE", block(model, "private func invalidatePrivateNotificationPlan(")) + "\n@MainActor\n" + block(
+            "RETENTION_INVALIDATE", block(model, "private func invalidatePrivateNotificationPlan(") + "\n" +
+            block(model, "private func planBeforeInterruption(")) + "\n@MainActor\n" + block(
             notifications, "final class NotificationWork {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationRemovalOwner {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationWriteOwner {")
@@ -2079,10 +2137,13 @@ RESET_UPDATES
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
+    struct NoticePlan { let revision: UUID }
+    var applyingPlan: NoticePlan?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var cards = [Card(isPrivate:true),Card(isPrivate:false)]
     var notificationCards: [Int:Card]? = [0:Card(isPrivate:true),1:Card(isPrivate:false)]
 EXPIRY_STATE
-    var revision = UUID(), request: Int? = 1
+    var revision = UUID(), request: NoticePlan? = .init(revision: UUID())
     var worker: NotificationWork?
     func start(_ identifier: String) {
         worker = NotificationWork {
@@ -2146,7 +2207,8 @@ RETENTION_INVALIDATE
         program = program.replace("RESET_UPDATES", block(notifications, "func resetForRetention("))
         program = program.replace("EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE)
         program = program.replace("EXPIRE", block(countdown, "func expirePrivateNotices("))
-        program = program.replace("RETENTION_INVALIDATE", block(countdown, "private func invalidatePrivateNotificationPlan("))
+        program = program.replace("RETENTION_INVALIDATE", block(countdown, "private func invalidatePrivateNotificationPlan(") + "\n" +
+                                  block(countdown, "private func planBeforeInterruption("))
         program += "\n@MainActor\n" + block(notifications, "final class NotificationWork {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationRemovalOwner {")
         program += "\n@MainActor\n" + block(notifications, "final class NotificationWriteOwner {")
@@ -2217,7 +2279,7 @@ UPDATE_DRAIN
     struct NoticePlan { let revision: UUID }
     var request: NoticePlan?, worker: NotificationWork?
     var applyingPlan: NoticePlan?
-    var cancelledPlan: (plan: NoticePlan, invalidation: UUID)?
+    var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var revision = UUID()
     var waiting: CheckedContinuation<Void, Never>?
     var applied: [UUID] = []
