@@ -44,7 +44,7 @@ final class JapaneseDateDisplayTests: XCTestCase {
         XCTAssertEqual(JapaneseDateDisplay.full(day, in: english), "Apr 1, 2027")
         XCTAssertEqual(JapaneseDateDisplay.weekday(day, in: english), "Thu")
         XCTAssertEqual(JapaneseDateDisplay.fullWeekday(day, in: english), "Thursday")
-        XCTAssertEqual(JapaneseDateDisplay.numeric(day, in: british), "1/4")
+        XCTAssertEqual(JapaneseDateDisplay.monthDay(day, in: british), "1 Apr")
         XCTAssertEqual(day.schoolYear, 2027)
         XCTAssertEqual(day.iso8601, "2027-04-01")
     }

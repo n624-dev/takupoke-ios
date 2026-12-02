@@ -7085,3 +7085,4 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 基点 `693bce93` の表示文言の作業差分、Debian 13／Swift 6.1.2（Xcodeなし）。`test_timetable_change_names.py` の2件は、`TimetableLessonNames.swift` に追加した表示処理が参照する `ScheduleChange`、`ChangeNormalizer`、`JapaneseDateDisplay` がプローブのコンパイル入力になく停止した。画面表示・解析結果の条件は未実行。
 - `test_timetable_change_names|SchoolDate|TimetableLessonNames|型検査ダブル` で #242 の `SimulatorChangeRowSkipFixture` 未宣言と照合した。変更の表示だけが利用するAPIは `ChangeAnalysis.swift` に置く。元の試行に日付書式の実装と `SchoolDate` を加え、科目名・原文保持の既存の判定を維持する。
 - 依存追加後の同じ2件は、`periodTime` の入力範囲と表示区切りが同じ変数名で宣言されたため、Swift型検査の再宣言エラーで停止した。上記の型不足とは異なる。表示側の変数名を分け、既存の科目名と原文保持の判定を変えずに再実行する。
+- 同じ候補の独立Foundation XCTestでは、英国地域の数値日付が期待値の `1/4` でなく `01/04` と表示された。実装は標準書式の桁数を採用する。英国の月日順の確認には月名付きの `1 Apr` を使用し、XCTestでは日本語フォールバック、曜日、東京の時刻、年度境界も引き続き照合する。
