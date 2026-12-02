@@ -1,7 +1,15 @@
-## PR #244の全体CI試行1で両OSの通常UI Bが失敗（2026-12-02）
+## PR #244の全体CI試行1で通常UIと手動訂正が失敗（2026-12-02）
 
 - ソース `87cf80bf`、[全体46891711658・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/attempts/1)、SDK 27.2。[iOS 27.0の通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567394) は16:26:21 UTC、[iOS 26.5の通常UI B](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567561) は16:53:06 UTCに、どちらもステップ5 `Exercise app screens with synthetic data` が終了コード1で失敗した。
 - GitHubの注記で終了コードを確認した。ジョブログ取得は接続終了、ダウンロード先は環境のプロキシで拒否され、照会時点では試行全体のログも未取得。`通常UI B|通常B|合成データ|Exercise app screens with synthetic data|終了1` でPR #238の同じログ取得制限を照合した。今回の失敗ケース、ケース内の到達点、原因は未確定。
+- 試行完了後に全体ZIPを取得。iOS 27.0通常Bの `testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors` は16:07:35 UTC、371.225秒。個人予定で数字 `2` を入力し、キーボード表示を照会できた。表示範囲を確認する処理で `countdown-delete-reminder-0` の存在を2回再照会した後、t=171.59秒からアプリ枠の照会と内部の再試行2回が続き、`ApplicationChecks+Navigation.swift:138` の `Timed out while evaluating UI query` で終了した。削除とその後の保存検査は未到達。
+- [iOS 27.0通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567566) の `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は19:20:28 UTC、647.028秒。4行目で科目を入力し、キーボードが閉じた。`この行を除外` の存在を2回再照会した後、t=377.18秒から同じアプリ枠の照会と内部の再試行2回を経て、同じ138行で終了した。4行目の除外解除と二度目の保存は未到達。補助スタック採取は `owned-app-unavailable` で、両ジョブの下位原因は未確定。
+- iOS 26.5通常Bの `testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` は16:31:55 UTC、266.095秒。`ApplicationChecks.swift:139` の `app.launch()` が `Timed out while launching application via Xcode`。対象プロセスの `application-ready`、`fixture-ready`、`app-active` とホーム表示の失敗PNG（83202バイト、SHA-256照合済み）がある。XCTestの起動確認を通らず実ケースの操作は未到達。次の通知日数ケースは198.597秒で完了し、iOS 27.0のカレンダーケースは177.817秒で完了した。
+- [iOS 26.5手動訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567715) の `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` は16:38:53 UTCに開始し、16:56:53 UTC、準備と実行を合わせた2400秒の外側期限で終了124。ビルド164.2秒、Simulator起動413.8秒。3項目の確認とレビューを通過し、4項目目選択後に復旧一覧の状態文言を探すドラッグが端末に届いた。拒否文言の照合、採用、再起動検査は未到達。ケース個別のXCTest失敗判定は記録されず、所有端末と作業ファイルは清掃した。同試行のiOS 27.0では1173.106秒で元ケースを完了した。
+
+## 保存期間復旧の限定CIで通知取消の接触直前にタブ枠の照会が停止（2026-12-02）
+
+- `8f3cf78a`、[限定46952489430・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46952489430/job/143717477964)、iOS 27.0／SDK 27.2。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` で保留通知の事前照会に応答があり、「予約済み通知を取り消す」の実Buttonも確認した。接触前に可視範囲を取り直したところ、t=135.80秒のTabBar存在照会が内部で2回再試行され、19:50:42 UTCに `ApplicationChecks+Navigation.swift:142` の `Timed out while evaluating UI query` で終了した。359.887秒。通知取消のタップと確認画面には未到達。
 
 ## #232 全体CI試行2でカウントダウンの入力直後に末尾が返らない（2026-12-02）
 
