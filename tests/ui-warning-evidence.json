@@ -1178,8 +1178,8 @@
       {
         "id": "week-rectangles-overlap",
         "screen": "Timetable week",
-        "state": "rectangles-overlap",
-        "position": "current"
+        "state": "overlapping-general-and-short-and-long-international-subjects",
+        "position": "monday-periods-three-and-four"
       },
       {
         "id": "week-rectangles-balanced",

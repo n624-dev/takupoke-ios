@@ -143,11 +143,13 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         required = set(evidence.read_json(evidence.CATALOG)["requiredCheckpoints"])
         merged = "testMergedCardsFromAllSources"
         recovery = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
+        overlap = "testSharedTimetableRectanglesFollowVisibleOverlap"
         variants = [
             ("week-multi-source-standard", merged, "large", "leading-three-days-first-periods"),
             ("week-multi-source-enlarged", merged, "extra-extra-extra-large", "leading-three-days-first-periods"),
             ("week-weekend-makeup-and-event", merged, "large", "far-right-weekend-columns"),
             ("week-overlapping-exam-and-return", recovery, "large", "wednesday-first-period"),
+            ("week-rectangles-overlap", overlap, "large", "monday-periods-three-and-four"),
         ]
         for checkpoint, test, size, position in variants:
             with self.subTest(checkpoint=checkpoint):

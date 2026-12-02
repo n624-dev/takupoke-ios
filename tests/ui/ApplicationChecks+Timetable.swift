@@ -791,8 +791,10 @@ extension ApplicationChecks {
             XCTAssertEqual(sole.width, mondayHeader.width, accuracy: 1)
         }
         let general = try observedCard("架空重複科目B")
-        let paired = try observedCard("留学生向け架空重複科目C")
-        let third = try observedCard("留学生向け架空重複科目D")
+        let shortInternational = "留架空C"
+        let longInternational = "留学生向け架空重複科目D"
+        let paired = try observedCard(shortInternational)
+        let third = try observedCard(longInternational)
         for frame in [general, paired, third] {
             XCTAssertEqual(frame.width, baseWidth, accuracy: 1)
         }
@@ -824,7 +826,11 @@ extension ApplicationChecks {
         }
 
         let overlap = visible(card(for: "架空重複科目B"), navigation: "時間割")
-        captureWarningEvidence("week-rectangles-overlap", anchor: overlap)
+        let shortCard = card(for: shortInternational)
+        let longCard = card(for: longInternational)
+        XCTAssertTrue(shortCard.label.contains("科目、\(shortInternational)、"))
+        XCTAssertTrue(longCard.label.contains("科目、\(longInternational)、"))
+        captureWeekEvidence("week-rectangles-overlap", showing: [overlap, shortCard, longCard])
         let balanced = visible(card(for: "架空均等科目E"), navigation: "時間割")
         captureWarningEvidence("week-rectangles-balanced", anchor: balanced)
 
@@ -849,7 +855,7 @@ extension ApplicationChecks {
         }
         XCTAssertEqual(try weekRect(compactHeaders[friday]).maxX + 2, gridWidth, accuracy: 1)
         let visibleCards = try XCTUnwrap(hidden["cards"] as? [[String: Any]])
-        XCTAssertFalse(visibleCards.contains { ($0["subject"] as? String)?.hasPrefix("留学生向け") == true })
+        XCTAssertFalse(visibleCards.contains { ($0["subject"] as? String)?.hasPrefix("留") == true })
         let compactLesson = visible(card(for: "架空重複科目B"), navigation: "時間割")
         captureWarningEvidence("week-rectangles-collapsed", anchor: compactLesson)
 

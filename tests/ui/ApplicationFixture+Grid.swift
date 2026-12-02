@@ -181,7 +181,7 @@ enum SimulatorWeekLayoutFixture {
             classes = [
                 (1, [1, 2], homeroom, "架空単独科目A"),
                 (1, [3, 4], homeroom, "架空重複科目B"),
-                (1, [3, 4], department, "留学生向け架空重複科目C"),
+                (1, [3, 4], department, "留架空C"),
                 (1, [4], department, "留学生向け架空重複科目D"),
                 (1, [5], homeroom, "架空均等科目E"),
                 (1, [5], department, "留学生向け架空均等科目F"),
