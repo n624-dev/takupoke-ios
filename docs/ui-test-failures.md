@@ -1,3 +1,11 @@
+## #247の学校行事通知fixtureが日付範囲の引数ラベルでビルド停止（2026-12-02）
+
+- `31d04c23`、[正式実行46909499226・ジョブ143560859863](https://github.com/n624-dev/takupoke-ios/actions/runs/46909499226/job/143560859863) の `localization-27-pseudolanguage`、iOS 27.0／SDK 27.2。20:21:59 UTCに生成アプリの `ApplicationFixture+NotificationAcceptance.swift:121:36` で `incorrect argument label in call (have 'start:end:', expected 'start:endExclusive:')` が出て、`xcodebuild` が終了65。XCTest、実配信、採証は未到達。統合作業の基点 `ec382ddc` にも同じ呼び出しが残っている。
+- 同じ実行の [iOS 26.5 `errors-B`](https://github.com/n624-dev/takupoke-ios/actions/runs/46909499226/job/143560859813) と [iOS 27.0 `notification-language-change`](https://github.com/n624-dev/takupoke-ios/actions/runs/46909499226/job/143560860280) でも同じファイル・位置・診断を確認した。
+- `ApplicationFixture\+NotificationAcceptance|SchoolDateRange|endExclusive|incorrect argument label` と旧イニシャライザの #219、同じ生成アプリの復旧文書種別の #247 を照合した。Debian 13／Swift 6.1.2で基点の架空の予定作成関数を実型と一緒にコンパイルし、同じ診断を再現した。`SchoolDateRange` は時間割適用の半開区間で、同じ両端を受理しない。予定の `CountdownDates` は両端を含む `CountdownRange` を使うため、同じ日本時間の日を両端に持つ架空行事から、製品の変換で登録を作成する。
+- 修正後のLinux型検査は、`Countdown.swift` の `classExamInputIssue` と、学校行事からPDF型への `projectedEvents` に必要な別資料の型を含まず停止した。検査で呼ばないこの2メンバーを一時ソースから除き、行事・予定・保存・通知日時の実処理をそのまま使う。生成ソースの初回比較は、通常生成器が既存の予定リセット失敗用の1行を `Countdown.swift` に挿入するため、ファイル全体の一致判定で止まった。挿入の位置と件数を照合し、行事・予定・予約日時の型とfixtureが両生成器で維持されるかを確認する。
+- Debian 13／Swift 6.1.2でロケール検査11件が成功。実際のキャッシュと予定のストアから、行事と登録の範囲が日本時間の発火日1日だけで、登録から計算した通知日時が架空アプリの記録と一致することを確認した。一時的なFoundationのOpenStep変換を使い、通常・手動の実生成器が同じfixtureをアプリのソースに1回ずつ登録し、同じ予定作成関数を1回呼び出すことと、生成fixtureのSwift構文を確認した。日英カタログ1304件とテスト台帳516ファイルも照合した。Apple SDKの再ビルド、実配信、撮影は未実行。
+
 ## #247 LinuxでPDF表示の変更後にXcodeプロジェクト生成が停止（2026-12-02）
 
 - 基点 `8af76461` の作業差分、Debian 13／Swift 6.1.2。通常UI生成の `app_test_project.py:538` で、PATH上の `plutil -convert json` がPickers用の `project.pbxproj` の変換を終了コード1で止めた。変更対象のSwiftソースの生成後検査、Apple SDKのビルド、実UIは未到達。製品ソース自体のSwift構文検査と日付のホストXCTest6件は成功した。

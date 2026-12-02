@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`ab07b9890b26d9bc273b45f8f99cf0d1a5039cdd5ee90a9c72367c5601d7b1f8`
+`81ce454c29926cc936b4b466cbf6375b9ba882d05fb7051b5319d850ef03531e`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -23,6 +23,7 @@ bash tools/test-manual-ui.sh
 
 ## [tests/test_localization.py](../../tests/test_localization.py)
 
+- `test_school_countdown_fixture_saves_the_exact_notification_day`
 - `test_placeholder_roles_types_and_positions_are_preserved`
 - `test_plural_forms_require_singular_plural_and_original_numeric_types`
 - `test_multiple_plural_variables_have_distinct_correct_positions`
