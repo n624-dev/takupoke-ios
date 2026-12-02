@@ -673,6 +673,8 @@ enum SimulatorEventsYearFixture {
                     self.assertEqual(phases[0], "week-motion")
                     self.assertEqual(manifest.phase_tests(tests, "week-motion"), (manifest.WEEK_MOTION_TEST,))
                     expected = (manifest.WEEK_MOTION_TEST,) + tuple(test for test in expected if test != manifest.WEEK_MOTION_TEST)
+                if "voiceover" in phases:
+                    expected = tuple(test for test in expected if test != manifest.VOICEOVER_TEST) + (manifest.VOICEOVER_TEST,)
                 self.assertEqual(ordered, expected)
                 for phase, test in (("settings", manifest.SETTINGS_TEST),
                                     ("voiceover", manifest.VOICEOVER_TEST)):

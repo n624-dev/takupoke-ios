@@ -316,6 +316,7 @@ SHARDS = {
 REQUIRED_JOBS = frozenset(
     f"Application iOS {ios} UI {shard}" for ios in (26, 27) for shard in SHARDS
 )
+WARNING_ROUTE_JOBS = frozenset(f"Application iOS {ios} UI W" for ios in (26, 27))
 MANUAL_CASES = (
     "testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
     "testChangedOriginalCannotSubmitOrReplaceLastGood",

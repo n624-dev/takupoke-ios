@@ -36,7 +36,8 @@ class DevelopmentReleaseTests(IPAFixture):
     def test_all_fifteen_checks_preserve_thirteen_and_require_both_selected_cases(self):
         run,jobs,workflow = self.context()
         self.assertEqual(len(dev.REQUIRED),15)
-        self.assertEqual(dev.REQUIRED,release_gate.REQUIRED|{"Check iPhone build without publishing"})
+        formal_only = release_gate.WARNING_EVIDENCE_JOBS | manifest.WARNING_ROUTE_JOBS
+        self.assertEqual(dev.REQUIRED, (release_gate.REQUIRED - formal_only) | {"Check iPhone build without publishing"})
         ordinary = [job for job in jobs if job["name"] not in manifest.MANUAL_REQUIRED_JOBS]
         self.assertEqual(len(ordinary),7)
         old_cases={"testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
