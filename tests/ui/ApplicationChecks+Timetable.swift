@@ -377,11 +377,13 @@ extension ApplicationChecks {
         readDetail(from: app.collectionViews.buttons.matching(summary).element)
     }
 
-    func gridMetrics(requiringTextFrames: Bool = false) throws -> [String: Any] {
+    func gridMetrics(requiringTextFrames: Bool = false, allowScrolling: Bool = true) throws -> [String: Any] {
         let probe = app.staticTexts["fixture-grid-metrics"]
-        for _ in 0..<8 {
-            if probe.exists { break }
-            app.swipeUp()
+        if allowScrolling {
+            for _ in 0..<8 {
+                if probe.exists { break }
+                app.swipeUp()
+            }
         }
         XCTAssertTrue(probe.waitForExistence(timeout: 10), app.debugDescription)
         if requiringTextFrames {
@@ -929,20 +931,32 @@ extension ApplicationChecks {
         XCTAssertTrue(ObservedScreenGeometry.contains(control.frame, in: initialViewport, scale: UIScreen.main.scale))
         XCTAssertLessThanOrEqual(control.frame.height, 52)
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
-        // Start with the actual grid within the same viewport, before any vertical scrolling.
-        let regularClass = card(for: "架空通常科目")
-        XCTAssertTrue(regularClass.waitForExistence(timeout: 10))
-        let firstRow = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空通常科目"))
-        let lessonFrames = firstRow.allElementsBoundByIndex.map(\.frame)
-        let initialGridViewport = initialViewport.intersection(grid.frame)
-        XCTAssertTrue(lessonFrames.contains { frame in
-            frame.minY >= control.frame.maxY &&
-                ObservedScreenGeometry.contains(frame, in: initialGridViewport, scale: UIScreen.main.scale)
-        }, "A regular lesson must fit below the collapsed warning row on the initial screen")
-        captureWeekNoticeEvidence("week-warning-collapsed", anchor: summary)
-        let initial = try gridMetrics()
+        // Require the real contents of a single-period lesson below the collapsed row without scrolling.
+        let subject = "架空一限"
+        let firstLesson = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", "科目、\(subject)、"))
+        XCTAssertTrue(firstLesson.element(boundBy: 0).waitForExistence(timeout: 10))
+        XCTAssertEqual(firstLesson.count, 1)
+        let initial = try gridMetrics(requiringTextFrames: true, allowScrolling: false)
         let days = try XCTUnwrap(initial["days"] as? [String])
         XCTAssertEqual(days.count, 5)
+        let cards = try XCTUnwrap(initial["cards"] as? [[String: Any]])
+        let matching = cards.filter { $0["subject"] as? String == subject }
+        XCTAssertEqual(matching.count, 1)
+        let lesson = try XCTUnwrap(matching.first)
+        XCTAssertEqual(lesson["source"] as? String, "normal")
+        XCTAssertEqual(lesson["day"] as? String, days[1])
+        XCTAssertEqual(lesson["start"] as? Int, 1)
+        XCTAssertEqual(lesson["end"] as? Int, 1)
+        let renderedCard = try weekRect(lesson["frame"] as? [String: Double])
+        let renderedContent = try weekRect(lesson["textFrame"] as? [String: Double])
+        let nativeCard = try firstLesson.element.snapshot()
+        XCTAssertTrue(nativeCard.isEnabled)
+        let initialGridViewport = initialViewport.intersection(grid.frame)
+        XCTAssertGreaterThanOrEqual(nativeCard.frame.minY, control.frame.maxY)
+        XCTAssertTrue(ObservedScreenGeometry.containsCardContent(renderedContent, measuredCard: renderedCard,
+            nativeCard: nativeCard.frame, in: initialGridViewport, scale: UIScreen.main.scale),
+            "The standard lesson's rendered contents must be visible below the collapsed warning before scrolling")
+        captureWeekNoticeEvidence("week-warning-collapsed", anchor: summary)
         let morning = days[0], wednesday = days[2], thursday = days[3]
         let examText = "試験時間割の資料を解析できませんでした。正常な解析結果がありません。"
         let returnText = "試験返却時間割の資料を解析できませんでした。正常な解析結果がありません。"
@@ -992,6 +1006,8 @@ extension ApplicationChecks {
         XCTAssertTrue(marked.label.contains("要確認"))
         captureWarningEvidence("week-header-markers", anchor: marked)
         XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains("要確認"))
+        let fullLesson = visible(firstLesson.element, navigation: "時間割")
+        XCTAssertTrue(contained(fullLesson, in: bodyViewport(navigation: "時間割").intersection(grid.frame)))
 
         let route = visible(app.collectionViews.buttons["試験時間割の資料を確認"],
                             navigation: "時間割", searchEarlierRows: true)

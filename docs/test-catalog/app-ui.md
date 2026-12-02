@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`d6106091c335b04f305c4bcd153c7041df07addc2c81c1381edce7562ac4c8b1`
+`50caa79d2dccef35a074818fff745ae4deaa3fca5b23b992e5153a649dd9c559`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -105,6 +105,7 @@ bash tools/test-app-ui.sh
 - `test_week_motion_observation_keeps_real_release_layout_and_animation_unchanged`
 - `test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save`
 - `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors`
+- `test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling`
 - `test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks`
 - `test_prepared_week_content_is_lazy_and_expires_with_its_window_or_revision`
 - `test_week_column_placement_reuses_only_the_matching_size_measurement`
@@ -246,6 +247,7 @@ bash tools/test-app-ui.sh
 - `testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold`
 - `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
 - `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
+- `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
 - `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
 - `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`
 - `testObservedClippedRowsUseBoundedDragTowardBodyCenter`

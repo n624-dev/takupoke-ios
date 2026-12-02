@@ -78,4 +78,12 @@ enum ObservedScreenGeometry {
             && edge(frame.maxX, scale: scale) <= edge(viewport.maxX, scale: scale)
             && edge(frame.maxY, scale: scale) <= edge(viewport.maxY, scale: scale)
     }
+
+    static func containsCardContent(_ content: CGRect, measuredCard: CGRect, nativeCard: CGRect,
+                                    in viewport: CGRect, scale: CGFloat) -> Bool {
+        guard contains(content, in: measuredCard, scale: scale), usable(nativeCard) else { return false }
+        let onScreen = content.offsetBy(dx: nativeCard.minX - measuredCard.minX,
+                                        dy: nativeCard.minY - measuredCard.minY)
+        return contains(onScreen, in: viewport.intersection(nativeCard), scale: scale)
+    }
 }

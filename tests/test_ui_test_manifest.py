@@ -325,6 +325,19 @@ OBSERVE
         self.assertIn('bodyViewport(navigation: "時間割").intersection(grid.frame)', recovery)
         self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
 
+    def test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling(self):
+        fixture = (ROOT / "tests/ui/ApplicationFixture+Grid.swift").read_text()
+        lectures = block(fixture, 'if ProcessInfo.processInfo.arguments.contains("--week-warning-layout")')
+        self.assertIn('(2, [1], homeroom, "架空一限")', lectures)
+        source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
+        warning = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
+        before_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[0]
+        self.assertIn('gridMetrics(requiringTextFrames: true, allowScrolling: false)', before_capture)
+        self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', before_capture)
+        self.assertNotIn('visible(', before_capture)
+        self.assertNotIn('swipe', before_capture)
+        self.assertIn('let fullLesson = visible(firstLesson.element', warning)
+
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:

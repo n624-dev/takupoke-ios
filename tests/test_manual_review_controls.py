@@ -99,6 +99,7 @@ for fields in ["running=false;revalidation=false;revalidations=4", "running=fals
             'testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold',
             'testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry',
             'testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic',
+            'testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset',
             'testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge',
             'testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible',
             'testObservedClippedRowsUseBoundedDragTowardBodyCenter',

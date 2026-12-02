@@ -176,7 +176,8 @@ enum SimulatorWeekLayoutFixture {
         guard enabled else { return nil }
         let classes: [(Int, [Int], String, String)]
         if ProcessInfo.processInfo.arguments.contains("--week-warning-layout") {
-            classes = (1...5).map { ($0, [1, 2], homeroom, "架空通常科目") }
+            classes = (1...5).map { ($0, $0 == 2 ? [2] : [1, 2], homeroom, "架空通常科目") }
+                + [(2, [1], homeroom, "架空一限")]
         } else {
             classes = [
                 (1, [1, 2], homeroom, "架空単独科目A"),
