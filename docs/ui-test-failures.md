@@ -7060,6 +7060,19 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 有効化操作に対する拒否をアプリ起動中の表示に保持する。拒否後の通知画面では現在のOS応答を照合し、許可が確認できたら案内を消す。両方OFFの比較更新はOS照会や配信を行わず、架空の回帰で拒否の案内を保持し続け、照会中止や後着応答で消えず、実装の許可確認で設定を書き換えずに消えることを確認する。実OSダイアログと警告・復旧ボタンの完全包含は既存のXCTestで確認する。
 - Linux Swift 6.1.2で通知ライフサイクル16件、UIマニフェスト53件、Swift構文、テストカタログ検査が成功。元の実行のiOS 27側は11:59 UTCの照会では待機中。修正後のSimulatorでの拒否・画面撮影は未確認。
 
+### #246 iOS 27の通知許可ダイアログを観測できない（2026-12-02）
+
+- `8fea9834`（PRのマージソース `e673d4b6`）の [実行46861139154試行1の permission-ios27](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475598)、iPhone 16／iOS 27.0／SDK 27.2。`testNotificationPermissionPromptAndDenial` は時間割変更の実 `UISwitch` へ49.84msの接触を1回送り、15:02:11 UTCに `notification-auth-request` と `notification-auth-returned` を観測した。45秒内にSpringBoardの許可ダイアログを確認できず、15:03:01 UTCに `ApplicationChecks+CountdownWarnings.swift:235` で失敗。105.206秒。取得できたOS診断では4サービスが稼働し、許可要求のコールバックを確認できなかった。
+- 失敗時の実XCTest PNG（393×852、SHA-256 `77434592ed16ebe20192d08200dcc24ea0a75af33844e2480f736949a2d35c5f`）にもダイアログはなく、通知画面で両スイッチがOFFだった。拒否操作、復帰後の案内と成功時撮影は未到達。[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15620461562)
+- `testNotificationPermissionPromptAndDenial|notification-auth-returned|許可応答を確認できない` でU27・U31・N183-CI20と `8fea9834`／`cb79e3ee` の実要求・描画待ちを照合した。U27・N183-CI20と同じく同期呼出しの復帰後にダイアログとコールバックが観測されなかった。U31にはOSサービス到達の記録があるが、今回の局所ログでは該当イベントの記録を得られず、提示されなかった原因は未確定。`9db506b4` はiOS 26.5で観測した拒否コールバックの後の案内消失を扱う。iOS 27.0では実要求、一回の実接触、45秒、実拒否と復帰後の撮影を維持する。
+
+### #246 iPadのiPhone互換ウインドウと警告の枠が異なる原点で比較される（2026-12-02）
+
+- `8fea9834`（PRのマージソース `e673d4b6`）の [実行46861139154試行1の ipad-compatibility](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475714)、iPad（A16）／iPadOS 27.0／SDK 27.2。`testIPadRunsTheProductWarningInPhoneCompatibilityMode` はホーム警告の実枠 `(225, 230.5, 370, 70.5)` を取得した。AXのメインウインドウ、ナビゲーションバー、本文List、タブバーはいずれもx=205ptだが、比較した本文枠は `(0, 137.5, 410, 959.5)` だった。6回のスワイプで包含は成立せず、14:05:11 UTCに `ApplicationChecks+Navigation.swift:248` で失敗。85.375秒。成功時撮影と後続の週表示は未到達。
+- 失敗時の実XCTest PNG（712×1024、SHA-256 `f4ee29d011556ea0ca1ad4d0bda05d3af4acbefa144d28ea0b1057e62e9fff47`）ではiPadの背景に囲まれた互換ウインドウ内に警告の全文が収まっていた。[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15615408015)
+- `testIPadRunsTheProductWarningInPhoneCompatibilityMode|Element remains outside the visible content|scrollDrag|互換ウインドウ` でN47・N96と `8fea9834`／`cb79e3ee` の本文・タブ取得を照合した。N47・N96は縦方向のはみ出しや探索で、今回の警告は正しいウインドウでは全体が表示済みだった。アプリ枠が実バーを包含しない場合は、実バーを完全に含む一意のAXウインドウ枠を選ぶ。本文の画像条件と、既存の一度の実タブ操作に同じ選択を適用する。実iPadの表示幅、互換表示、警告の完全包含と3枚の撮影の条件を維持する。
+- Debian 13／Swift 6.1.2で、実座標を使った幾何回帰を含む13件、比較用XCTest 10件、UIマニフェスト57件、Swift構文、テストカタログが成功。対象落ち、複数候補、真のクリップの拒否も確認した。修正後のiPad Simulatorでの操作・撮影は未確認。
+
 ### #243 週警告行の拡大画像を全画面用の寸法で拒否（2026-12-02）
 
 - `4dfbc3d6` に対するLinux Python 3.12.14の `test_real_sized_notice_crop_passes_collection_and_archive_review` は、2倍表示の44pt行を模した670×88 PNGの収集で `Screenshot has invalid dimensions` を再現した。週の警告行・詳細の実要素撮影を追加したが、全画面の最小200pxを適用していた。

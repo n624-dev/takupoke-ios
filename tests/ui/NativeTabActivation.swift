@@ -30,7 +30,9 @@ extension SimulatorIdentityTestCase {
             guard icons.count == 1 else { return false }
             // The observed icon belongs to the same current, enabled button.
             let icon = icons[0]
-            let appFrame = root.frame, barFrame = bar.frame, buttonFrame = button.frame, iconFrame = icon.frame
+            let barFrame = bar.frame, buttonFrame = button.frame, iconFrame = icon.frame
+            let appFrame = ObservedScreenGeometry.windowFrame(containing: barFrame, app: root.frame,
+                windows: nodes.filter { $0.elementType == .window }.map(\.frame), scale: scale)
             guard ObservedScreenGeometry.usable(appFrame), ObservedScreenGeometry.usable(barFrame),
                   ObservedScreenGeometry.usable(buttonFrame), ObservedScreenGeometry.usable(iconFrame),
                   ObservedScreenGeometry.contains(barFrame, in: appFrame, scale: scale),

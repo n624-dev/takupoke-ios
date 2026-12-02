@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`3dff3d0750dbea06eb21b801b963c66d8e37e654fd7ec156562915650e54d51f`
+`13006775dea27bac1dbf34b5a247ad28d460af4dd654b2a87147d80168b136fe`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -246,6 +246,7 @@ bash tools/test-app-ui.sh
 ## [tests/ObservedScreenGeometryTests.swift](../../tests/ObservedScreenGeometryTests.swift)
 
 - `testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold`
+- `testIPadCompatibilityUsesTheWindowInTheSameCoordinatesAsItsBarsAndWarning`
 - `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
 - `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
 - `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
