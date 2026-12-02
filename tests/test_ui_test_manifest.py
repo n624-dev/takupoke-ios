@@ -1732,17 +1732,18 @@ METHOD
         self.assertEqual(cases, list(manifest.MANUAL_CASES) * 2)
         declared = re.findall(r"\bfunc\s+(test\w+)\s*\(", manifest.manual_check_source())
         self.assertCountEqual(cases, declared * 2)
-        self.assertEqual(len(declared), 4)
+        self.assertEqual(len(declared), 5)
         original={"testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
                   "testChangedOriginalCannotSubmitOrReplaceLastGood",
                   "testThreeFieldsRequireEachAcknowledgementAndFourRefuses"}
         selected="testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch"
-        self.assertEqual(set(declared),original|{selected})
+        withdrawal="testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption"
+        self.assertEqual(set(declared),original|{selected,withdrawal})
         expanded = {f"Manual correction iOS {ios} / {case}" for ios in (26, 27) for case in cases}
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
-        self.assertEqual(len(expanded), 8)
-        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 12)
-        self.assertEqual(len(release_gate.REQUIRED), 14)  # Main builds its IPA in the publishing job.
+        self.assertEqual(len(expanded), 10)
+        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 14)
+        self.assertEqual(len(release_gate.REQUIRED), 16)  # Main builds its IPA in the publishing job.
         self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
         self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)
@@ -1780,12 +1781,15 @@ METHOD
                              [str(minutes)], (ios, shard))
         self.assertNotIn("test-manual-ui.sh", simulator)
         probe=(ROOT/".github/workflows/manual-input-native-probe.yml").read_text(encoding="utf-8")
-        for case in original|{selected}:
+        for case in original|{selected,withdrawal}:
             self.assertIn("          - "+case+"\n",probe)
-        extended_preparation = f"(matrix.case == '{selected}' || (matrix.ios == 26 && inputs.sdk26 != '26.6'))"
+        extended_preparation = (
+            f"(matrix.case == '{selected}' || matrix.case == '{withdrawal}' || "
+            "(matrix.ios == 26 && inputs.sdk26 != '26.6'))"
+        )
         self.assertIn("timeout-minutes: ${{ " + extended_preparation + " && 45 || 35 }}",probe)
         all_cases=json.loads(re.search(r"inputs.case == 'all' && '([^']+)'",probe).group(1))
-        self.assertCountEqual(all_cases,original|{selected})
+        self.assertCountEqual(all_cases,original|{selected,withdrawal})
         ios_input=probe.split("      ios:\n",1)[1].split("\npermissions:",1)[0]
         self.assertIn("default: both",ios_input)
         self.assertIn("options: ['both', '26', '27']",ios_input)

@@ -131,13 +131,14 @@ extension ManualAssistanceChecks {
             if alternatives==nil,exists,let targetFrame,
                ManualScrollNavigation.usable(targetFrame),viewport.contains(targetFrame) {
                 if reviewAction {
-                    let kind=target.elementType
-                    print("TAKUPOKE-MANUAL-NATIVE-REVIEW type=\(kind.rawValue);frame=\(targetFrame);viewport=\(viewport);attempt=\(attempt)")
-                    guard target.identifier == targetID,target.label == buttonLabel,
-                          kind == .button || kind == .popUpButton,
-                          target.isEnabled,target.isHittable else {
+                    guard let snapshot = buttonSnapshot, let observeButton,
+                          snapshot.identifier == targetID, snapshot.label == buttonLabel,
+                          snapshot.elementType == .button || snapshot.elementType == .popUpButton,
+                          snapshot.isEnabled, target.isHittable else {
                         XCTFail("The review action must be an operable native Button or PopUpButton with its exact label");return e
                     }
+                    print("TAKUPOKE-MANUAL-NATIVE-REVIEW type=\(snapshot.elementType.rawValue);frame=\(targetFrame);viewport=\(viewport);attempt=\(attempt)")
+                    observeButton(.init(frame:targetFrame,viewport:viewport,isSelected:snapshot.isSelected))
                     return target
                 }
                 if let ordinaryButton {
@@ -279,6 +280,25 @@ extension ManualAssistanceChecks {
     func tap(_ title:String,knownID:String="",ownerID:String="manual-recovery-list",barTitle:String="時間割の復旧") {
         let button=app.collectionViews[ownerID].buttons[title]
         visible(button,knownID:knownID,buttonLabel:title,ownerID:ownerID,barTitle:barTitle).tap()
+    }
+
+    func contactRecoveryButton(_ title: String, id: String, towardTop: Bool = false) {
+        let appFrame = app.frame
+        var observed: ManualButtonObservation?
+        _ = visible(recoveryList.buttons[id], towardTop: towardTop, knownID: id, buttonLabel: title) { observed = $0 }
+        guard let observed, ManualScrollNavigation.usable(appFrame), appFrame.contains(observed.frame),
+              app.state == .runningForeground else {
+            XCTFail("The recovery button must be visible on the active screen: " + id)
+            return
+        }
+        let center = CGPoint(x: observed.frame.midX, y: observed.frame.midY)
+        print("TAKUPOKE-MANUAL-CONTACT id=\(id);frame=\(observed.frame);viewport=\(observed.viewport)")
+        do {
+            try NativeTestContacts.send([.init(start: center, end: center, duration: 0.1, pauseAfterLift: 0)],
+                                        named: title)
+        } catch {
+            XCTFail("Native recovery button contact failed: \(error)")
+        }
     }
 
     func chooseFixtureMenuAction(_ action: String) {

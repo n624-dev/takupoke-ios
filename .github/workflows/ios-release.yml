@@ -248,6 +248,7 @@ jobs:
           - testChangedOriginalCannotSubmitOrReplaceLastGood
           - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
           - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
+          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
         include:
           - ios: 27
             runner: xcode-27
@@ -288,6 +289,7 @@ jobs:
           - testChangedOriginalCannotSubmitOrReplaceLastGood
           - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
           - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
+          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
         include:
           - ios: 26
             runner: xcode-27

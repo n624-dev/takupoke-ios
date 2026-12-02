@@ -27,7 +27,10 @@ enum SimulatorManualFixture {
     static var enabled:Bool { ProcessInfo.processInfo.arguments.contains("--manual-ui") }
     static var count:Int {
         let args=ProcessInfo.processInfo.arguments
-        return args.contains("--manual-four") ? 4 : args.contains("--manual-three") ? 3 : 1
+        if args.contains("--manual-four") { return 4 }
+        if args.contains("--manual-three") { return 3 }
+        if args.contains("--manual-two") { return 2 }
+        return 1
     }
     struct Prepared { let source:RecoverySelectedSource; let draft:RecoveryManualDraft; let raster:RecoveryRasterGrid }
     static var requiresAsyncSeed:Bool {
