@@ -56,35 +56,71 @@ struct FixtureActiveGridMetrics: View {
                 .accessibilityIdentifier("fixture-grid-metrics")
                 .accessibilityValue(read())
                 .allowsHitTesting(false)
+                .overlay(alignment: .topLeading) {
+                    if SimulatorWeekLayoutFixture.compactWarningPreview {
+                        FixtureWeekWarningSnapshotProbe(measurements: measurements)
+                            .frame(width: 1, height: 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+    }
+}
+
+private struct FixtureWeekWarningSnapshotProbe: UIViewRepresentable {
+    let measurements: FixtureGridMeasurements
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isAccessibilityElement = true
+        probe.accessibilityTraits = .staticText
+        probe.accessibilityIdentifier = "fixture-week-warning-snapshot"
+        probe.accessibilityLabel = "week warning geometry"
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.measurements = measurements
+    }
+
+    final class Probe: UIView {
+        weak var measurements: FixtureGridMeasurements?
+
+        override var accessibilityValue: String? {
+            get {
+                guard let measurements, let window, window.isKeyWindow else { return nil }
+                let screen = window.screen.coordinateSpace
+                let origin = window.convert(CGPoint.zero, to: screen)
+                func values(_ frame: CGRect) -> [String: Double] {
+                    ["x": Double(frame.minX), "y": Double(frame.minY), "width": Double(frame.width), "height": Double(frame.height)]
+                }
+                let swiftUI = measurements.warningFrames.mapValues {
+                    values($0.offsetBy(dx: origin.x, dy: origin.y))
+                }
+                var ancestor = superview
+                var groups: [[[String: Double]]] = []
+                while let view = ancestor, view !== window {
+                    let cells: [UIView]
+                    if let list = view as? UICollectionView { cells = list.visibleCells }
+                    else if let table = view as? UITableView { cells = table.visibleCells }
+                    else { cells = [] }
+                    let rows = cells.map { $0.convert($0.bounds, to: screen) }
+                        .filter { !$0.isEmpty }
+                        .sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }
+                    if !rows.isEmpty { groups.append(rows.map(values)) }
+                    ancestor = view.superview
+                }
+                let record: [String: Any] = ["swiftUI": swiftUI, "uiKitLists": groups,
+                    "uptime": ProcessInfo.processInfo.systemUptime]
+                guard let data = try? JSONSerialization.data(withJSONObject: record, options: [.sortedKeys]) else { return nil }
+                return String(decoding: data, as: UTF8.self)
+            }
+            set {}
         }
     }
 }
 
 extension TimetableView {
-    @MainActor private func fixtureWeekWarningNativeLists() -> [[CGRect]] {
-        let activeScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
-        let windows = activeScenes.flatMap(\.windows).filter(\.isKeyWindow)
-        guard windows.count == 1, let window = windows.first else { return [] }
-        var pending = window.subviews
-        var groups: [[CGRect]] = []
-        while let view = pending.popLast() {
-            guard !view.isHidden, view.alpha > 0 else { continue }
-            if view.bounds.width >= window.bounds.width / 2 {
-                let cells: [UIView]
-                if let list = view as? UICollectionView { cells = list.visibleCells }
-                else if let table = view as? UITableView { cells = table.visibleCells }
-                else { cells = [] }
-                let frames = cells.map { $0.convert($0.bounds, to: window) }
-                    .filter { !$0.isEmpty && $0.intersects(window.bounds) }
-                    .sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }
-                if !frames.isEmpty { groups.append(frames) }
-            }
-            pending.append(contentsOf: view.subviews)
-        }
-        return groups
-    }
-
     func fixtureCardKey(on day: SchoolDate, entry: TimetableSchedule.DayPlacement) -> String {
         "\(day.iso8601)|\(entry.lane)|\(entry.card.block.startPeriod)|\(entry.card.block.endPeriod)"
     }
@@ -169,7 +205,7 @@ extension TimetableView {
             "extra-extra-extra-large": .extraExtraExtraLarge,
             "accessibility-extra-extra-extra-large": .accessibilityExtraExtraExtraLarge,
         ]
-        var value: [String: Any] = [
+        let value: [String: Any] = [
             "week": weekStart.iso8601, "firstWeek": weekBounds.lowerBound.iso8601, "lastWeek": weekBounds.upperBound.iso8601,
             "scale": gridScale, "width": dayColumnWidth,
             "systemSize": UIApplication.shared.preferredContentSizeCategory.rawValue,
@@ -185,11 +221,6 @@ extension TimetableView {
             "days": days.map(\.iso8601), "eventsOnly": columns.allSatisfy { $0.fullDayEventTitle != nil },
             "commonClocks": (1...8).compactMap { commonPeriodTime($0, days: days) },
         ]
-        if SimulatorWeekLayoutFixture.compactWarningPreview {
-            func observedFrame(_ frame: CGRect) -> [String: Double] { frameValues(frame).mapValues { Double($0) } }
-            value["warningSwiftUIFrames"] = fixtureGridMeasurements.warningFrames.mapValues(observedFrame)
-            value["warningUIKitLists"] = fixtureWeekWarningNativeLists().map { $0.map(observedFrame) }
-        }
         return String(
             data: try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), encoding: .utf8)!
     }

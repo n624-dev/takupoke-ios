@@ -1101,65 +1101,148 @@ extension ApplicationChecks {
     }
 
     private func observeCompactWeekWarningGeometry(in list: XCUIElement, initialFrame: CGRect) -> Bool {
+        let snapshotStarted = ProcessInfo.processInfo.systemUptime
         guard let collection = try? list.snapshot(), let nodes = snapshotNodes(in: collection) else {
-            print("TAKUPOKE_WEEK_WARNING_GEOMETRY snapshot-unavailable")
+            print(#"TAKUPOKE_WEEK_WARNING_GEOMETRY {"axCellStatus":"unavailable","uiKitCellStatus":"unavailable","liveSnapshot":false}"#)
             return false
         }
+        let snapshotFinished = ProcessInfo.processInfo.systemUptime
         func values(_ frame: CGRect) -> [String: Double] {
             ["x": Double(frame.minX), "y": Double(frame.minY), "width": Double(frame.width), "height": Double(frame.height)]
         }
+        func frame(_ values: [String: Double]?) -> CGRect? {
+            guard let x = values?["x"], let y = values?["y"], let width = values?["width"], let height = values?["height"],
+                  [x, y, width, height].allSatisfy(\.isFinite), width > 0, height > 0 else { return nil }
+            return CGRect(x: x, y: y, width: width, height: height)
+        }
+        func center(_ frame: CGRect) -> CGPoint { CGPoint(x: frame.midX, y: frame.midY) }
         let identifier = "timetable-week-notice-disclosure"
         let buttons = nodes.filter { $0.elementType == .button && $0.identifier == identifier }
         let cells = nodes.filter { $0.elementType == .cell && $0.frame.intersects(collection.frame) }
         let warningCells = cells.filter { cell in
             snapshotNodes(in: cell)?.contains { $0.elementType == .button && $0.identifier == identifier } == true
         }
-        let probes = nodes.filter { $0.elementType == .staticText && $0.identifier == "fixture-grid-metrics" }
+        let probes = nodes.filter { $0.identifier == "fixture-week-warning-snapshot" }
         let rendered = (probes.count == 1 ? probes.first?.value as? String : nil).flatMap { json in
             (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
         }
-        let swiftUI = rendered?["warningSwiftUIFrames"] as? [String: [String: Double]] ?? [:]
-        let uiKit = rendered?["warningUIKitLists"] as? [[[String: Double]]] ?? []
+        let sampleTime = rendered?["uptime"] as? Double
+        let liveSample = sampleTime.map { (snapshotStarted...snapshotFinished).contains($0) } ?? false
+        let swiftUI = rendered?["swiftUI"] as? [String: [String: Double]] ?? [:]
+        let uiKit = rendered?["uiKitLists"] as? [[[String: Double]]] ?? []
+        let pixel = 1 / UIScreen.main.scale
+        let label = frame(swiftUI["label"])
+        let button = frame(swiftUI["button"])
+        let displayMode = frame(swiftUI["displayMode"])
+        func containsWarning(_ cell: CGRect) -> Bool {
+            guard let label, let button else { return false }
+            let tolerance = cell.insetBy(dx: -pixel, dy: -pixel)
+            return tolerance.contains(label) && tolerance.contains(center(button)) && tolerance.contains(center(initialFrame))
+        }
+        let axMatches = warningCells.map(\.frame).filter(containsWarning)
+        let uiKitMatches = uiKit.flatMap { list -> [CGRect] in
+            guard let displayMode else { return [] }
+            let rows = list.compactMap { frame($0) }
+            return zip(rows, rows.dropFirst()).compactMap { previous, cell in
+                guard previous.contains(center(displayMode)), previous.maxY <= cell.minY + pixel,
+                      containsWarning(cell) else { return nil }
+                return cell
+            }
+        }
+        func status(observed: Int, matched: Int) -> String {
+            if observed == 0 { return "unavailable" }
+            if matched > 1 { return "ambiguous" }
+            return matched == 1 ? "matched" : "no-match"
+        }
+        let axStatus = status(observed: warningCells.count, matched: axMatches.count)
+        let uiKitStatus = status(observed: uiKit.count, matched: uiKitMatches.count)
+        let agreement: String
+        if axStatus == "matched", uiKitStatus == "matched", let ax = axMatches.first, let ui = uiKitMatches.first {
+            let edgeDifferences = [ax.minX - ui.minX, ax.maxX - ui.maxX, ax.minY - ui.minY, ax.maxY - ui.maxY]
+            agreement = edgeDifferences.allSatisfy { abs($0) <= pixel } ? "same-cell" : "mismatch"
+        } else {
+            agreement = "unavailable"
+        }
         let result: [String: Any] = [
             "checkedButton": values(initialFrame), "axButtons": buttons.map { values($0.frame) },
             "axCellsContainingWarning": warningCells.map { values($0.frame) },
             "axVisibleCells": cells.map { values($0.frame) }, "axList": values(collection.frame),
             "swiftUI": swiftUI, "uiKitVisibleLists": uiKit, "pixelScale": Double(UIScreen.main.scale),
+            "axCellStatus": axStatus, "uiKitCellStatus": uiKitStatus, "cellAgreement": agreement,
+            "axMatchedCells": axMatches.map(values), "uiKitMatchedCells": uiKitMatches.map(values),
+            "snapshotProbeCount": probes.count, "liveSnapshot": liveSample,
+            "snapshotStarted": snapshotStarted, "snapshotFinished": snapshotFinished, "sampleTime": sampleTime as Any? ?? NSNull(),
         ]
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) {
             print("TAKUPOKE_WEEK_WARNING_GEOMETRY " + String(decoding: data, as: UTF8.self))
         }
-        return buttons.count == 1 && buttons.first?.frame == initialFrame
-            && ["label", "button", "displayMode", "weekControls"].allSatisfy { key in (swiftUI[key]?["height"] ?? 0) > 0 }
-            && (!warningCells.isEmpty || !uiKit.isEmpty)
+        let identifiedCell = agreement == "same-cell"
+            || (axStatus == "matched" && uiKitStatus == "unavailable")
+            || (uiKitStatus == "matched" && axStatus == "unavailable")
+        return liveSample && buttons.count == 1 && buttons.first?.frame == initialFrame && identifiedCell
+            && ["label", "button", "displayMode", "weekControls"].allSatisfy { frame(swiftUI[$0]) != nil }
     }
 
     private func observeCompactWeekWarningSeparators(in screenshot: XCUIScreenshot, around frame: CGRect) -> Bool {
+        func unavailable(_ reason: String) -> Bool {
+            print("TAKUPOKE_WEEK_WARNING_SEPARATOR status=unavailable stage=\(reason)")
+            return false
+        }
         let screen = app.frame
-        guard let image = screenshot.image.cgImage, screen.width > 0, screen.height > 0 else { return false }
+        guard let image = screenshot.image.cgImage, screen.width > 0, screen.height > 0 else {
+            return unavailable("image")
+        }
         let scaleX = CGFloat(image.width) / screen.width
         let scaleY = CGFloat(image.height) / screen.height
         let x = Int(((frame.minX + frame.width * 0.55 - screen.minX) * scaleX).rounded())
         let width = Int((frame.width * 0.25 * scaleX).rounded())
-        guard x >= 0, width > 0, x + width <= image.width else { return false }
+        guard x >= 0, width >= 4, x + width <= image.width else { return unavailable("horizontal-band") }
         let radius = Int((4 * scaleY).rounded(.up))
+        var edges: [Double] = []
         for (boundary, edge) in [("top", frame.minY), ("bottom", frame.maxY)] {
             let center = Int(((edge - screen.minY) * scaleY).rounded())
-            guard center >= radius, center + radius < image.height else { return false }
-            var profiles: [String] = []
-            for y in (center - radius)...(center + radius) {
+            guard center >= radius, center + radius < image.height else { return unavailable(boundary + "-vertical-band") }
+            let scan = (center - radius)...(center + radius)
+            var profiles: [(left: Double, right: Double)] = []
+            for y in scan {
                 let region = CGRect(x: x, y: y, width: width, height: 1)
                 guard let crop = image.cropping(to: region),
                       let pixels = try? sRGBPixels(UIImage(cgImage: crop)).bytes,
-                      pixels.count == width * 4 else { return false }
-                let average = (0..<3).map { channel in
-                    stride(from: channel, to: pixels.count, by: 4).reduce(0) { $0 + Int(pixels[$1]) } / width
+                      pixels.count == width * 4 else { return unavailable(boundary + "-pixels") }
+                func intensity(_ columns: Range<Int>) -> Double {
+                    let sum = columns.reduce(0) { total, column in
+                        let offset = column * 4
+                        return total + Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])
+                    }
+                    return Double(sum) / Double(columns.count * 3)
                 }
-                profiles.append("\(y):\(average[0]),\(average[1]),\(average[2])")
+                let split = width / 2
+                profiles.append((intensity(0..<split), intensity(split..<width)))
             }
-            print("TAKUPOKE_WEEK_WARNING_SEPARATOR edge=\(boundary) scaleY=\(scaleY) x=\(x) width=\(width) "
-                + profiles.joined(separator: " "))
+            let background = profiles.prefix(2) + profiles.suffix(2)
+            let leftBackground = background.map(\.left).sorted()[1...2].reduce(0, +) / 2
+            let rightBackground = background.map(\.right).sorted()[1...2].reduce(0, +) / 2
+            let contrasts = profiles.map { profile -> (left: Double, right: Double) in
+                (profile.left - leftBackground, profile.right - rightBackground)
+            }
+            let leftRows = zip(scan, contrasts).compactMap { y, change in abs(change.left) >= 5 ? y : nil }
+            let rightRows = zip(scan, contrasts).compactMap { y, change in abs(change.right) >= 5 ? y : nil }
+            let sameDirection = contrasts.filter { abs($0.left) >= 5 }.allSatisfy { $0.left.sign == $0.right.sign }
+            let record = zip(scan, profiles).map { y, p in
+                "\(y):\(Int(p.left.rounded())),\(Int(p.right.rounded()))"
+            }.joined(separator: " ")
+            let heading = "TAKUPOKE_WEEK_WARNING_SEPARATOR edge=\(boundary) scaleY=\(scaleY) x=\(x) sampleWidth=\(width)"
+            guard leftRows == rightRows, sameDirection, let first = leftRows.first, let last = leftRows.last,
+                  first > scan.lowerBound, last < scan.upperBound, leftRows.count == last - first + 1 else {
+                let status = leftRows.isEmpty && rightRows.isEmpty ? "not-detected" : "ambiguous"
+                print(heading + " status=\(status) " + record)
+                continue
+            }
+            print(heading + " status=detected pixelRows=\(first)...\(last) strokePixels=\(last - first + 1) " + record)
+            edges.append((Double(first) + Double(last)) / 2)
         }
+        guard edges.count == 2, edges[1] > edges[0] else { return false }
+        print("TAKUPOKE_WEEK_WARNING_SEPARATOR_DISTANCE pixels=\(edges[1] - edges[0]) points=\((edges[1] - edges[0]) / scaleY)")
         return true
     }
 
