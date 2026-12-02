@@ -76,3 +76,9 @@ Linux x86_64、Swift 6.1.2、最適化ビルド、同じ架空JSON。デコー�
 - 独立ブランチのLinux／Swift 6.1.2では、期限式の照合を更新した後にUI manifest 54件、UIランナー18件、ワークフロー経路6件、カタログ14件、開発版ゲート19件が成功した。追加したXCTestとfixture、計測用に生成した5つのSwiftソースの構文検査、カタログ499登録の基点比較も成功した。
 - 生成器は明示した4つの限定ケースでだけ計測用の書換えを適用する。`9bece458`ではLinuxのFoundationでXcodeプロジェクトのplistを変換し、通常・手動訂正の両ターゲットで対象8ファイルの生成結果が基点と一致すること、4つの限定ケースでは変更前の生成Swift全ファイルと一致することを確認した。共有fixtureと各ターゲットのXCTest登録を個別に照合し、生成Swiftの構文検査を通した。UI manifest 55件、手動訂正のプロジェクト契約21件、Swift関連28件、変更プレビュー9件、時間割表記2件が成功した。
 - #235の共有fixtureには、限定ワーカーが計測用のデコーダーを渡す。Swift 6.1.2の型検査で実デコーダー・共通fixture・生成ワーカーを組み合わせ、通常・手動訂正の既定構成、`all`、従来の `status-settings`、限定4構成を確認した。通常と稼働情報の限定ワーカーは、同じ架空の160障害・960経過を解析して実デコーダーと同じ結果を返した。限定ワーカーでデコード中のMainキュー応答も観測した。UI manifest 56件、手動訂正のプロジェクト契約21件が成功した。この確認はLinuxで行った。
+
+### #245 iOS 27通常UIの学年入力の照合
+
+- `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は、6行目と7行目を個別に選択して学年を入力し、確定、反映の取消と確定、保存済みの除外と保持、再編集、再起動を検査する。通常UI Aと限定 `rows` の登録は共通。既存ケースで同じ実入力から保存後までを確認できる。
+- 全体46892941993試行1では6行目の入力を実画面で確認し、TextFieldの値の照会が10秒で停止した。失敗索引で `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch|change-group-value|選んだ行に入力|field-edit-changed|typeText` を検索し、最初の値照合を追加した `176cb981`、同一ケースの解析済み照会をsnapshot化した `08cfd671`、試験名の直後照会を変更した `5f7c3c11` と、同じ編集処理で両OS成功の `123ceef3` を比較した。候補は確定前に唯一の実TextFieldの現在値を1回のsnapshotから取り、行に対応する値との完全一致と10秒上限を維持する。 [iOS 27通常Aの失敗](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830206) · [画面と到達点の記録](ui-test-failures.md#pr-245のios-27通常aで変更行グループの学年入力を照合できない2026-12-02)
+- Linux x86_64／Swift 6.1.2でUI manifest 56件、UIランナー18件、変更プレビュー9件、テスト一覧499登録の基点比較が成功した。生成プロジェクトを調べる最初の一時変換コマンドは、変換元の代わりに出力指定 `-` を読んで停止した。引数修正後は通常UIと限定 `rows` の生成、変更ケースの参照、対象Swiftの構文検査が成功した。Linux XCTestと代替のsnapshot型で判定式を型検査した。Apple SDKの型検査とSimulatorでの候補の実操作は未実行。

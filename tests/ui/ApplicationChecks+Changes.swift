@@ -208,6 +208,7 @@ extension ApplicationChecks {
         XCTAssertTrue(visible(group, navigation: review).label.contains("200〜300行目"))
         exclude("change-group-weekdayOnly-3-200", page: "「土」だけの行", selection: "change-select-all")
         XCTAssertFalse(apply.isEnabled)
+        let groupValueField = "change-group-value"
         // The first correction must leave the other grade unresolved.
         for (row, value) in [(6, "1"), (7, "2")] {
             let gradeGroup = app.buttons["change-group-year-0-\(row)"]
@@ -215,11 +216,22 @@ extension ApplicationChecks {
             gradeGroup.tap()
             screen("学年が空欄の変更")
             selectRows("change-select-row-\(row)", on: "学年が空欄の変更")
-            let input = visible(app.textFields["change-group-value"], navigation: "学年が空欄の変更")
+            let input = visible(app.textFields[groupValueField], navigation: "学年が空欄の変更")
             input.tap()
             input.typeText(value + "\n")
-            let entered = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: input)
-            wait(for: [entered], timeout: 10)
+            // Read the committed input from one snapshot after Return closes the keyboard.
+            let deadline = ProcessInfo.processInfo.systemUptime + 10
+            let entered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard ProcessInfo.processInfo.systemUptime < deadline,
+                      let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+                let fields = nodes.filter { $0.elementType == .textField && $0.identifier == groupValueField }
+                guard fields.count == 1 else { return false }
+                return (fields[0].value as? String) == value && ProcessInfo.processInfo.systemUptime <= deadline
+            }, object: nil)
+            guard XCTWaiter.wait(for: [entered], timeout: 10) == .completed else {
+                XCTFail("Row \(row) must show its exact grade in one native text field within 10 seconds")
+                return
+            }
             let applyGrade = visible(app.buttons["選んだ行に入力"], navigation: "学年が空欄の変更", searchEarlierRows: true)
             XCTAssertTrue(applyGrade.exists && applyGrade.isEnabled && applyGrade.isHittable, app.debugDescription)
             applyGrade.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
