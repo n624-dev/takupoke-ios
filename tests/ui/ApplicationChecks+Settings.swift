@@ -823,22 +823,41 @@ extension ApplicationChecks {
             var drags = 0
             var observation = "No List observation"
             var settled: (anchor: XCUIElement, frames: [CGRect], viewport: CGRect)?
-            repeat {
-                let body = bodyViewport(navigation: page)
-                // Read geometry from the native List, including any rows
-                // whose statuses are still being published independently.
-                let candidates = app.collectionViews.allElementsBoundByIndex.compactMap {
-                    list -> (element: XCUIElement, viewport: CGRect, rows: [any XCUIElementSnapshot])? in
-                    guard let snapshot = try? list.snapshot(), let nodes = snapshotNodes(in: snapshot) else { return nil }
-                    let viewport = snapshot.frame.intersection(body)
-                    guard usable(viewport) else { return nil }
-                    let rows = nodes.filter { node in
+
+            typealias ListObservation = (viewport: CGRect, rows: [any XCUIElementSnapshot])
+            func observeLists() -> (appFrame: CGRect, body: CGRect, lists: [ListObservation])? {
+                // Read the bars, List, and rows from the same AX snapshot.
+                // Separate queries use time needed to observe the result of a drag.
+                guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root) else { return nil }
+                let bars = nodes.filter { $0.elementType == .navigationBar && ($0.label == page || $0.identifier == page) }
+                let tabs = nodes.filter { $0.elementType == .tabBar }
+                guard bars.count == 1, let bar = bars.first, tabs.count <= 1 else { return nil }
+                let window = ObservedScreenGeometry.windowFrame(containing: bar.frame, app: root.frame,
+                    windows: nodes.filter { $0.elementType == .window }.map(\.frame), scale: scale)
+                let body = ObservedScreenGeometry.bodyViewport(app: window, navigation: bar.frame, tab: tabs.first?.frame,
+                    keyboards: nodes.filter { $0.elementType == .keyboard }.map(\.frame),
+                    footers: nodes.filter { $0.elementType == .button && $0.label == "次へ" }.map(\.frame))
+                guard usable(body) else { return nil }
+                let lists = nodes.filter { $0.elementType == .collectionView }.compactMap { list -> ListObservation? in
+                    let viewport = list.frame.intersection(body)
+                    guard usable(viewport), let children = snapshotNodes(in: list) else { return nil }
+                    let rows = children.filter { node in
                         node.elementType == .button && prefixes.contains { node.label.hasPrefix($0) }
                     }
-                    return rows.isEmpty ? nil : (list, viewport, rows)
+                    return rows.isEmpty ? nil : (viewport, rows)
                 }
+                return (root.frame, body, lists)
+            }
+
+            while ProcessInfo.processInfo.systemUptime < deadline {
+                guard let observed = observeLists() else {
+                    observation = "No coherent List observation"
+                    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+                    continue
+                }
+                let candidates = observed.lists
                 let list = candidates.count == 1 ? candidates.first : nil
-                let viewport = list?.viewport ?? body
+                let viewport = list?.viewport ?? observed.body
                 let rows = list?.rows ?? []
                 let ordered = prefixes.map { prefix -> (any XCUIElementSnapshot)? in
                     let matches = rows.filter { $0.label.hasPrefix(prefix) }
@@ -851,25 +870,28 @@ extension ApplicationChecks {
                 let locatedFrames = frames.compactMap { $0 }
                 let bounds = locatedFrames.reduce(CGRect.null) { $0.union($1) }
                 observation = "lists=\(candidates.count);labels=\(rows.map(\.label));enabled=\(rows.map(\.isEnabled))"
-                    + ";frames=\(frames);viewport=\(viewport);drags=\(drags)"
-                if let list, rows.count == labels.count, ordered.compactMap({ $0?.label }) == labels,
+                    + ";frames=\(frames);viewport=\(viewport);afterDrags=\(drags)"
+                if list != nil, rows.count == labels.count, ordered.compactMap({ $0?.label }) == labels,
                    rows.allSatisfy(\.isEnabled), locatedFrames.count == labels.count,
                    ObservedScreenGeometry.contains(bounds, in: viewport, scale: scale) {
                     // Resolve live controls only after all three frames fit.
                     // A List can recycle a row between snapshot and hit test.
-                    let buttons = list.element.buttons.matching(exactLabels).allElementsBoundByAccessibilityElement
-                    let operable = buttons.compactMap { button -> (label: String, element: XCUIElement)? in
-                        guard let bound = try? button.snapshot(), bound.elementType == .button, bound.isEnabled,
-                              rows.contains(where: { $0.label == bound.label && $0.frame == bound.frame }),
-                              button.isHittable else { return nil }
-                        return (bound.label, button)
-                    }
-                    observation += ";operable=\(operable.map(\.label))"
-                    if buttons.count == labels.count, operable.map(\.label).sorted() == labels.sorted(),
-                       let middle = operable.first(where: { $0.label == labels[1] }),
-                       ProcessInfo.processInfo.systemUptime <= deadline {
-                        settled = (middle.element, locatedFrames, viewport)
-                        break
+                    let buttons = app.collectionViews.buttons.matching(exactLabels).allElementsBoundByAccessibilityElement
+                    observation += ";matchingButtons=\(buttons.count)"
+                    if buttons.count == labels.count {
+                        let operable = buttons.compactMap { button -> (label: String, element: XCUIElement)? in
+                            guard let bound = try? button.snapshot(), bound.elementType == .button, bound.isEnabled,
+                                  rows.contains(where: { $0.label == bound.label && $0.frame == bound.frame }),
+                                  button.isHittable else { return nil }
+                            return (bound.label, button)
+                        }
+                        observation += ";operable=\(operable.map(\.label))"
+                        if operable.map(\.label).sorted() == labels.sorted(),
+                           let middle = operable.first(where: { $0.label == labels[1] }),
+                           ProcessInfo.processInfo.systemUptime <= deadline {
+                            settled = (middle.element, locatedFrames, viewport)
+                            break
+                        }
                     }
                 }
 
@@ -891,19 +913,20 @@ extension ApplicationChecks {
                     }
                     if let drag {
                         let origin = app.coordinate(withNormalizedOffset: .zero)
-                        let window = app.frame
+                        let window = observed.appFrame
                         let start = origin.withOffset(CGVector(dx: drag.start.x - window.minX, dy: drag.start.y - window.minY))
                         let end = origin.withOffset(CGVector(dx: drag.end.x - window.minX, dy: drag.end.y - window.minY))
-                        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
                         drags += 1
+                        print("ACQUISITION_ROW_SCROLL page=\(page);drag=\(drags);start=\(drag.start);end=\(drag.end);\(observation)")
+                        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
                         continue
                     }
                 }
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
-            } while ProcessInfo.processInfo.systemUptime < deadline
+            }
 
             let result = try XCTUnwrap(settled,
-                "Expected three unique, fully visible and operable status rows on \(page): \(labels);\(observation)")
+                "Expected three unique, fully visible and operable status rows on \(page): \(labels);\(observation);drags=\(drags)")
             // The adjacent action uses the same List and body font. Allow for
             // the scaled symbol and the disclosure indicator in a status row.
             let heightLimit = regularHeight + 8
@@ -963,9 +986,10 @@ extension ApplicationChecks {
         screen(setup)
         XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
         let setupRowHeight = tapRow("更新を確認", on: setup)
+        // The status section sits between the update action and the warnings.
+        try verifyDataRows(needsAttention, on: setup, regularHeight: setupRowHeight)
         captureWarningEvidence("setup-acquisition-authentication-failed",
                                anchor: requireWarning(mappingWarning, screen: setup))
-        try verifyDataRows(needsAttention, on: setup, regularHeight: setupRowHeight, searchEarlierRows: true)
         tapToolbar("あとで設定", bar: setup)
         XCTAssertTrue(app.navigationBars[setup].waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons[settings].waitForExistence(timeout: 10), app.debugDescription)
