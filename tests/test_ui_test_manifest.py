@@ -116,12 +116,13 @@ CALLS
         self.assertIn('$0.identifier == "change-analysis-status"', status)
         self.assertIn('statuses.count > 1 { ambiguous = true; return true }', status)
         self.assertIn('XCTAssertFalse(ambiguous,', status)
-        self.assertIn('status.label.hasSuffix("解析済み") || (status.value as? String) == "解析済み"', status)
+        self.assertIn('let analysed = ui("解析済み", "Analyzed")', status)
+        self.assertIn('status.label.hasSuffix(analysed) || (status.value as? String) == analysed', status)
         self.assertIn('timeout: 15), .completed', status)
         before, after = check.split("launchReady()", 1)
         for phase in (before[before.index('XCTAssertTrue(count.waitForExistence'):], after):
             self.assertIn('requireCompletedAnalysis()', phase)
-            self.assertIn('count.label.contains("103行")', phase)
+            self.assertIn('count.label.contains(ui("103行", "103 rows"))', phase)
             self.assertIn('除外した行：3〜4行目、200〜300行目', phase)
             self.assertIn('assertRetainedChangeRows(stage:', phase)
 
