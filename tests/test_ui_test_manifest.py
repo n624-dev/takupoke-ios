@@ -768,7 +768,7 @@ enum SimulatorEventsYearFixture {
         app = (folder / "ApplicationChecks+Navigation.swift").read_text()
         manual = (folder / "ManualAssistanceChecks.swift").read_text()
         self.assertIn("guard pressNativeTabIcon(title, in: app, timeout: 45)", app)
-        self.assertIn('guard pressNativeTabIcon("設定", in: app, timeout: nativeStateTimeout)', manual)
+        self.assertIn('guard pressNativeTabIcon(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout)', manual)
         self.assertIn("return current.exists && current.isSelected", app)
         self.assertIn("current.count==1 && current[0].isSelected", manual)
         contact = (folder / common).read_text()
@@ -1519,7 +1519,12 @@ METHOD
         recovery = case.split("func testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals()", 1)[1].split("func testSettingsAccountDataAndFileDetails()", 1)[0]
         self.assertIn('notice.waitForExistence(timeout: 45)', recovery)
         self.assertLess(recovery.index('notice.buttons["閉じる"].tap()'), recovery.index('notice.waitForNonExistence(timeout: 10)'))
-        self.assertLess(recovery.index('notice.waitForNonExistence(timeout: 10)'), recovery.index('app.staticTexts["fixture-ready"]'))
+        self.assertLess(recovery.index('notice.waitForNonExistence(timeout: 10)'), recovery.index('confirmNativeLocale(in: app)'))
+        identity = (ROOT / "tests/Support/SimulatorIdentityTestCase.swift").read_text(encoding="utf-8")
+        locale = block(identity, "func confirmNativeLocale(in app:")
+        self.assertIn('app.staticTexts["fixture-ready"]', locale)
+        self.assertIn('XCTAssertTrue(ready.waitForExistence(timeout: 45)', locale)
+        self.assertIn('XCTAssertEqual(value, expected)', locale)
         self.assertIn('marker=1;old=0;prefs=1;public=1;original=1;archive=1', recovery)
         self.assertLess(recovery.index('let fingerprints'), recovery.index('app.terminate()'))
         self.assertIn('XCTAssertFalse(app.alerts["保存期間の復旧"].exists)', recovery)
@@ -1699,7 +1704,7 @@ METHOD
                          "Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
                          "Warning evidence / large-light",
                          "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
-                         "Warning evidence / permission-ios27"})
+                         "Warning evidence / permission-ios27", "Localization checks"})
         self.assertIn(manifest.SYSTEM_SIZE_TEST, manifest.SHARDS["B"])
 
     def test_missing_obsolete_or_duplicate_source_tests_fail(self):
@@ -1761,13 +1766,17 @@ METHOD
         self.assertEqual({name.strip() for name in dependency.group(1).split(",")},
                          {"checks", "native-parsing", "simulator-27-a", "simulator-27-b",
                           "simulator-26-a", "simulator-26-b", "manual-27", "manual-26", "simulator-warning",
-                          "warning-evidence-boundaries"})
+                          "warning-evidence-boundaries", "localization-ready"})
         self.assertIn("actions: read", release)
         self.assertLess(release.index("tools/release_gate.py"), release.index("tools/publish.py"))
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                workflow, re.MULTILINE | re.DOTALL))
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", workflow.split("jobs:\n", 1)[0])
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", jobs["checks"])
+        self.assertIn("uses: ./.github/workflows/ios-localization.yml", jobs["native-localization"])
+        self.assertIn("name: Localization checks", jobs["localization-ready"])
+        self.assertIn("needs: native-localization", jobs["localization-ready"])
+        self.assertNotIn("continue-on-error", jobs["localization-ready"])
         self.assertIn("Xcode_26.6.app", jobs["native-parsing"])
         for job in ("build-check", "release"):
             self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", jobs[job])
@@ -1826,7 +1835,7 @@ METHOD
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
         self.assertEqual(len(expanded), 10)
         self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 16)
-        self.assertEqual(len(release_gate.REQUIRED), 24)  # Includes two W shards and six focused environment checks.
+        self.assertEqual(len(release_gate.REQUIRED), 25)  # Includes both W shards, six environment checks, and localization.
         self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
         self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)

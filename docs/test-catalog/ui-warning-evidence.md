@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`6e8cb3ecf798841998d4ce627c61337543ace1077d9f430e38e9555364a2fc6a`
+`1eae429a6d4283e6a84151ff3924600a2408cd8547546dcfed5d90f0623dde6b`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -31,6 +31,7 @@ bash tools/test-manual-ui.sh
 - `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
+- `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_missing_required_route_prevents_review`
 - `test_passing_xctest_without_its_required_capture_fails_collection`
 - `test_required_both_explicit_distinct_receipts`

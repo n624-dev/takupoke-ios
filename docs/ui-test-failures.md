@@ -7102,3 +7102,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 基点 `bc5d7816` の日英対応作業ツリー、Debian 13／Swift 6.1.2、SDK・Simulator未使用。`test_manual_*.py` 53件の初回で3件が失敗した。背景再照合・手動画像・採用診断のソース検査が、日本語固定のfixtureエラー代入、「等倍」の照会、「この資料全体の結果を使用」の接触を探して停止した。Swiftで実行した既存の確認・幾何XCTestは成功した。
 - `manual navigation target|manual-edit-done|captureWarningEvidence|persistAndRequireProof` で #246 の成功時撮影、N183-CI21、N191と照合した。過去の失敗はApple上の観測・接触に到達した後、今回はその前のソース契約。二言語の正確なラベルとローカライズした代入を検査する。ボタンの役割・識別子・枠の包含、1回の実接触、採用前後と再起動後の照合順を維持する。
 - 該当3件の限定再検査では2件が成功し、同じ手動画像・操作のソース検査に復旧バーの日本語固定照会が残っていた。復旧バーの各言語での正確な識別と、各役割の実メニュー操作名もまとめて照合する。
+
+### #247 統合後に旧UI登録・共通タブ操作の契約が停止（2026-12-02）
+
+- 候補 `9e763c0f`、Debian 13／Python 3.12.14／Swift 6.1.2、SDKとSimulatorなし。`test_all_source_tests_are_assigned_once_and_both_os_checks_are_required` と `test_both_suites_use_the_same_native_tab_contact` が静的なマニフェスト・操作コードの照合で失敗した。iOSの操作・撮影は未到達。
+- 同一候補の56件のUIマニフェスト照合で、公開ゲートの旧24件・依存先一覧、手動タブの日本語リテラル、復旧後のready直接照会で合計4失敗・1エラー。手動runnerの架空実行は、検証時にimportする `ui_test_manifest.py` が証跡台帳を見つけられず、完了・実行識別の判定前に停止した。先行の全件固定数、共通タブ操作、手動撮影の記録と照合した。旧90 UIケース、両OSの手動5ケース、全ての既存ゲートを保持し、追加の言語ゲートと実ロケール確認を固定値・順序の検査に含める。手動runnerの架空作業先には実台帳をコピーする。
