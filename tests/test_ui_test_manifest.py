@@ -263,8 +263,20 @@ OBSERVE
                          (manifest.WEEK_MOTION_TEST, "testTimetableCommonClocksAndEventOnlyWeekScale"))
         self.assertEqual(manifest.PROBE_GROUPS["week-landing"], (manifest.WEEK_MOTION_TEST,))
         generator = (ROOT / "tools/app_test_project.py").read_text()
-        self.assertIn("if probe_case == 'week-landing' and os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1':",
+        self.assertIn("week_landing_cpu = probe_case == 'week-landing' and os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1'",
                       generator)
+        self.assertIn("if week_landing_cpu:\n                text = instrument_week_landing_cpu(text)", generator)
+        self.assertIn("if week_landing_cpu:\n                    settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] += ' TAKUPOKE_WEEK_LANDING_CPU'",
+                      generator)
+        recorder = (ROOT / "tests/ui/ApplicationFixture+WeekMotion.swift").read_text()
+        without_timing = re.sub(r"^ *#if TAKUPOKE_WEEK_LANDING_CPU\n.*?^ *#endif\n", "", recorder,
+                                flags=re.MULTILINE | re.DOTALL)
+        for name in ("LandingStage", "landingRenderCPU", "landingStages", "firstLandingFrameSeen",
+                     "beginLandingCPUObservation"):
+            self.assertIn(name, recorder)
+            self.assertNotIn(name, without_timing)
+        self.assertIn("samples.append(", without_timing)
+        self.assertIn("records.append(record)", without_timing)
 
         contact_file = "NativeTestContacts.swift"
         for files in (manifest.CHECK_SOURCES, manifest.MANUAL_CHECK_SOURCES):

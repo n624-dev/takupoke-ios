@@ -12,11 +12,6 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         weak var view: UIView?
         init(_ view: UIView) { self.view = view }
     }
-    private struct LandingStage {
-        let name: String
-        let startedCPU: TimeInterval
-        var childCPU: TimeInterval = 0
-    }
     @Published private(set) var report = "[]"
     @Published private(set) var isRecording = false
     private var bodies: [String: Reference] = [:]
@@ -34,9 +29,6 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
     private var weekContentBuildsAfterArrival = 0
     private var checkpoints: [[String: Any]] = []
     private var missingFrames: [Double] = []
-    private var firstLandingFrameSeen = false
-    private var landingStages: [LandingStage] = []
-    private var landingRenderCPU: [String: [String: Double]]?
     private var records: [[String: Any]] = []
     private var fingerDown = false
     private var badge: [String: Any] = [:]
@@ -48,6 +40,17 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
     private weak var dragBody: UIView?
     var visible = CGRect.zero
     private var enabled: Bool { ProcessInfo.processInfo.arguments.contains("--week-motion-probe") }
+
+    #if TAKUPOKE_WEEK_LANDING_CPU
+    private struct LandingStage {
+        let name: String
+        let startedCPU: TimeInterval
+        var childCPU: TimeInterval = 0
+    }
+    private var firstLandingFrameSeen = false
+    private var landingStages: [LandingStage] = []
+    private var landingRenderCPU: [String: [String: Double]]?
+    #endif
 
     func register(week: String, body: UIView) {
         guard enabled else { return }
@@ -81,9 +84,11 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         guard enabled else { return }
         self.source = bodies[source]?.view; self.target = bodies[target]?.view
         samples = []; missingFrames = []; checkpoints = []; arrivedAt = nil; finishedAt = nil
+        #if TAKUPOKE_WEEK_LANDING_CPU
         firstLandingFrameSeen = false
         landingStages.removeAll()
         landingRenderCPU = nil
+        #endif
         gridMetricReadsDuringMotion = 0
         gridGeometryWritesDuringMotion = 0
         weekContentBuildsAfterArrival = 0
@@ -119,6 +124,7 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         guard clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0 else { return -1 }
         return Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000
     }
+    #if TAKUPOKE_WEEK_LANDING_CPU
     // The opt-in generator brackets actual calls. SwiftUI may call a layout
     // off the main thread, which cannot explain a gap in main-thread CPU.
     func beginLandingCPUObservation() {
@@ -152,6 +158,8 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
             recorder.landingRenderCPU?[stage.name, default: [:]]["exclusiveCPU", default: 0] += ownCPU
         }
     }
+    #endif
+
     func checkpoint(_ name: String) {
         guard enabled, link != nil else { return }
         if checkpoints.count < 32 {
@@ -174,7 +182,9 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         let now = CACurrentMediaTime()
         let cpu = threadCPUTime()
         if let a = point(source), let b = point(target), let row {
+            #if TAKUPOKE_WEEK_LANDING_CPU
             if arrivedAt != nil { firstLandingFrameSeen = true }
+            #endif
             let height = (row.layer.presentation() ?? row.layer).bounds.height
             samples.append(["t": now - releasedAt, "sourceX": a.x, "sourceY": a.y,
                             "targetX": b.x, "targetY": b.y, "rowHeight": height,
@@ -205,7 +215,9 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
                 "gridMetricReadsDuringMotion": gridMetricReadsDuringMotion,
                 "gridGeometryWritesDuringMotion": gridGeometryWritesDuringMotion,
                 "weekContentBuildsAfterArrival": weekContentBuildsAfterArrival]
+            #if TAKUPOKE_WEEK_LANDING_CPU
             if let landingRenderCPU { record["landingRenderCPU"] = landingRenderCPU }
+            #endif
             if let releasePoint {
                 record["releaseX"] = Double(releasePoint.x)
                 record["releaseY"] = Double(releasePoint.y)

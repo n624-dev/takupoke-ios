@@ -580,6 +580,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
     repo = Path(__file__).resolve().parents[1]
     check_root = repo if check_root is None else Path(check_root)
     destination = Path(destination)
+    week_landing_cpu = probe_case == 'week-landing' and os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1'
     # Reuse the standard UITest target/scheme machinery, not a second app UI.
     generate_picker(destination)
     generated = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(destination/'PickerChecks.xcodeproj/project.pbxproj')]))
@@ -758,7 +759,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
 ''' + marker)
         if path.name == 'TimetableView+Grid.swift':
             text = instrument_week_motion(text)
-            if probe_case == 'week-landing' and os.environ.get('TKPK_UI_WEEK_LANDING_CPU') == '1':
+            if week_landing_cpu:
                 text = instrument_week_landing_cpu(text)
             marker = next(line for line in text.splitlines() if '.modifier(WeekGridAccessibility(' in line)
             assert marker in text, 'Timetable grid probe insertion point missing'
@@ -803,6 +804,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
                 settings['INFOPLIST_FILE']=str(copied/'Info.plist')
                 settings['PRODUCT_BUNDLE_IDENTIFIER']='jp.n624.takupoke.app-checks'
                 settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='DEBUG'
+                if week_landing_cpu:
+                    settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] += ' TAKUPOKE_WEEK_LANDING_CPU'
     # The generated object's IDs are numeric; real project's IDs have A-F/9 prefixes.
     test_target=next(k for k,v in generated['objects'].items() if v.get('productType')=='com.apple.product-type.bundle.ui-testing')
     app_target='D00000000000000000000001'
