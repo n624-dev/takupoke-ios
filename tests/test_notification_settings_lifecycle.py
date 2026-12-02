@@ -249,6 +249,7 @@ DECLARATIONS
     let center = Center()
     var changesEnabled = true, specialsEnabled = true, requestingPermission = false
     var message: String?, permissionMessage: String?
+    private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     var baseline: Snapshot? = Snapshot(), pending: String?
     var reconcileTask: NotificationWork?
@@ -868,6 +869,7 @@ RETENTION_INVALIDATE
     let center = Center()
     var changesEnabled = false, specialsEnabled = false, requestingPermission = false
     var message: String?, permissionMessage: String?
+    private var deniedEnableRequest = false
     var lastAppliedPermissionSequence = 0, permissionReadSequence = 0
     final class Center {
         var requests = 0
@@ -1297,9 +1299,16 @@ BRIDGE
             "notificationSettings(", "notificationQuery"))
         observed = block(source, "    private func readCurrentNotificationSettings(")
         permission = block(source, "    func checkPermission() async")
+        enable = "\n".join(block(source, name) for name in (
+            "func setEnabled(", "func applyPreference(", "func confirmAuthorization()"))
         gate_start = source.index("    private func deliveryAllowed() async -> Bool? {")
         gate_end = source.index("    private func apply(", gate_start)
         program = r'''import Foundation
+@MainActor final class UserDefaults {
+    static let standard = UserDefaults()
+    var values = [String: Bool]()
+    func set(_ value: Bool, forKey key: String) { values[key] = value }
+}
 enum Authorization: Int {
     case notDetermined = 0, denied = 1, authorized = 2, provisional = 3, ephemeral = 4, unknown = 99
 }
@@ -1308,16 +1317,21 @@ final class UNNotificationSettings: @unchecked Sendable {
     init(_ value: Authorization) { authorizationStatus = value }
 }
 final class UNUserNotificationCenter: @unchecked Sendable {
-    let response: UNNotificationSettings?
     private let lock = NSLock()
+    private var response: UNNotificationSettings?
     private var reads = [@Sendable (UNNotificationSettings) -> Void]()
+    @MainActor var requests = 0
     init(_ response: UNNotificationSettings?) { self.response = response }
     var count: Int { lock.lock(); defer { lock.unlock() }; return reads.count }
+    func respond(with status: Authorization?) {
+        lock.lock(); defer { lock.unlock() }
+        response = status.map(UNNotificationSettings.init)
+    }
     func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) {
-        lock.lock(); reads.append(completionHandler); lock.unlock()
+        lock.lock(); reads.append(completionHandler); let current = response; lock.unlock()
         // nil models an OS service that never responds. The disabled branch
         // must complete without touching it, not wait for a synthesized reply.
-        if let response { completionHandler(response) }
+        if let current { completionHandler(current) }
     }
     func complete(_ index: Int, authorization: Authorization) {
         lock.lock(); let callback = reads[index]; lock.unlock()
@@ -1325,11 +1339,13 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     }
 }
 @MainActor final class Harness {
-    let changesEnabled: Bool
-    let specialsEnabled: Bool
+    var changesEnabled: Bool
+    var specialsEnabled: Bool
+    var requestingPermission = false
     let center: UNUserNotificationCenter
     var message: String?
     var permissionMessage: String?
+    private var deniedEnableRequest = false
     private var permissionReadSequence = 0, lastAppliedPermissionSequence = 0
     init(_ changes: Bool, _ specials: Bool, _ center: UNUserNotificationCenter) {
         changesEnabled = changes; specialsEnabled = specials; self.center = center
@@ -1338,6 +1354,12 @@ BRIDGE
 OBSERVED
 GATE
 PERMISSION
+ENABLE
+    static func requestAuthorization(from center: UNUserNotificationCenter) async throws -> Bool {
+        center.requests += 1
+        return false
+    }
+    func disableNotifications(changes: Bool) async { preconditionFailure("Expected no disable operation") }
     func evaluate() async -> Bool? { await deliveryAllowed() }
 }
 @main struct Probe {
@@ -1385,6 +1407,33 @@ PERMISSION
         disabled.message = "unrelated failure"
         await disabled.checkPermission()
         precondition(disabled.message == "unrelated failure" && unavailable.count == 0)
+
+        let denialCenter = UNUserNotificationCenter(UNNotificationSettings(.denied))
+        let denied = Harness(false, false, denialCenter)
+        let warning = "iPhoneの設定で通知を許可してください。"
+        await denied.setEnabled(changes: true, value: true)
+        precondition(denied.permissionMessage == warning && denialCenter.requests == 1 && denialCenter.count == 0)
+        await denied.checkPermission()
+        precondition(denied.permissionMessage == warning, "Foreground refresh must retain the user's actual denial")
+        let deniedDelivery = await denied.evaluate()
+        precondition(deniedDelivery == false && denialCenter.count == 1 && denied.permissionMessage == warning)
+        precondition(!denied.changesEnabled && !denied.specialsEnabled && UserDefaults.standard.values.isEmpty)
+
+        denialCenter.respond(with: nil)
+        let interrupted = Task { await denied.checkPermission() }
+        await waitForReads(2, denialCenter)
+        interrupted.cancel(); await interrupted.value
+        precondition(denied.permissionMessage == warning)
+        denialCenter.complete(1, authorization: .authorized)
+        precondition(denied.permissionMessage == warning, "A cancelled OS read is unconfirmed")
+
+        denialCenter.respond(with: .authorized)
+        await denied.checkPermission()
+        precondition(denied.permissionMessage == nil, "A confirmed grant clears the guidance")
+        await denied.checkPermission()
+        precondition(denialCenter.count == 3 && denialCenter.requests == 1)
+        precondition(!denied.changesEnabled && !denied.specialsEnabled && UserDefaults.standard.values.isEmpty)
+
         for status in [Authorization.notDetermined, .denied, .authorized, .provisional, .ephemeral, .unknown] {
             for (changes, specials) in [(false, false), (true, false), (false, true), (true, true)] {
                 let center = UNUserNotificationCenter(UNNotificationSettings(status))
@@ -1411,11 +1460,11 @@ PERMISSION
             await verifyReadOrder(newerDelivery:newerDelivery,earlierStatus:.denied,currentStatus:.authorized)
             await verifyReadOrder(newerDelivery:newerDelivery,earlierStatus:.authorized,currentStatus:.denied)
         }
-        print("Verified production gate: disabled uses no OS request; older callbacks cannot overwrite confirmed permission.")
+        print("Verified production gate: disabled delivery skips OS reads, explicit denial survives foreground refresh, and stale reads cannot overwrite permission.")
     }
 }
 '''.replace("BRIDGE", bridge).replace("OBSERVED", observed).replace("GATE", source[gate_start:gate_end]).replace(
-    "PERMISSION", permission)
+    "PERMISSION", permission).replace("ENABLE", enable)
         self.run_probe(compiler, program)
 
     def test_actual_apply_keeps_denial_storage_and_independent_delivery_results_separate(self):
@@ -1476,6 +1525,7 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
 }
 @MainActor final class Harness {
  var changesEnabled=true,specialsEnabled=true,message:String?,permissionMessage:String?
+ private var deniedEnableRequest=false
  private var permissionReadSequence=0,lastAppliedPermissionSequence=0
  let center=UNUserNotificationCenter();var generation=UUID(),latestRevision=UUID(),loaded=true
  var baseline:ScheduleNotificationSnapshot?=ScheduleNotificationSnapshot();var failSave=false,saves=0

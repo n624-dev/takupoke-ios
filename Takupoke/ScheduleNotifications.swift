@@ -34,6 +34,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     private var latestRevision = UUID()
     private var permissionReadSequence = 0
     private var lastAppliedPermissionSequence = 0
+    // The system can deny an enable action before any notification preference is saved.
+    private var deniedEnableRequest = false
 
     private struct Input {
         let changeDocument: String?
@@ -105,6 +107,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         message = nil
         if value || (!changesEnabled && !specialsEnabled) {
             lastAppliedPermissionSequence = permissionReadSequence
+            deniedEnableRequest = false
             permissionMessage = nil
         }
     }
@@ -201,6 +204,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         do {
             guard try await Self.requestAuthorization(from: center) else {
                 lastAppliedPermissionSequence = permissionReadSequence
+                deniedEnableRequest = true
                 permissionMessage = "iPhoneの設定で通知を許可してください。"
                 return false
             }
@@ -212,7 +216,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     }
 
     func checkPermission() async {
-        guard changesEnabled || specialsEnabled else {
+        guard changesEnabled || specialsEnabled || deniedEnableRequest else {
             permissionMessage = nil
             return
         }
@@ -379,7 +383,10 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         // Keep the comparison baseline current even when notifications are off.
         // No notification can be delivered in that state, so an OS settings read
         // must not delay saving the baseline or the next input.
-        guard changesEnabled || specialsEnabled else { permissionMessage = nil; return false }
+        guard changesEnabled || specialsEnabled else {
+            if !deniedEnableRequest { permissionMessage = nil }
+            return false
+        }
         guard let settings = await readCurrentNotificationSettings() else { return nil }
         guard changesEnabled || specialsEnabled else { return false }
         return settings.authorizationStatus == .authorized ||
@@ -387,7 +394,9 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     }
 
     private func recordPermission(_ settings: UNNotificationSettings) {
-        permissionMessage = (changesEnabled || specialsEnabled) && settings.authorizationStatus == .denied
+        let denied = settings.authorizationStatus == .denied
+        deniedEnableRequest = deniedEnableRequest && denied
+        permissionMessage = denied && (changesEnabled || specialsEnabled || deniedEnableRequest)
             ? "iPhoneの設定で通知を許可してください。" : nil
     }
 

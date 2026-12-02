@@ -7052,3 +7052,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `testAuthenticationFailureIsVisibleInSettingsAndSetup|ApplicationChecks+Navigation|往復|scrollDrag` でN47とN96を照合。N96と同じ旧 `tap` の往復が、今回は最初の設定行で発生した。このケースを既存 `visible` の実枠に基づく有界ドラッグへ移し、一意のボタン、5秒の存在確認、完全包含、有効かつ操作可能な状態と一回のタップを要求する。最終AXの寸法を既存の幾何検査に加え、クリップの拒否と、画面内の上限付きドラッグで補正できることを検査する。
 - `--warning-authentication-failure` は架空の配信版の更新判定を通し、生成したアプリの認証コールバックから失敗を返す。設定と初期設定は同じモデルを使うため、初期設定の前に保存済みデータを保って再起動し、初期設定の実操作から新たに同じ警告が出ることを確認する。既存の警告・詳細・復旧・撮影の確認は維持する。
 - Linux Swift 6.1.2で幾何XCTest 9件と変更したUIテストの構文検査が成功。UIマニフェスト検査53件とテストカタログの整合検査も成功。修正後のSimulatorでの操作・撮影は未確認。
+
+### #243 iOS 26の通知許可を拒否すると復帰時に案内が消える（2026-12-02）
+
+- `8fea9834` の [実行46861139154試行1の permission-ios26](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475798)、iPhone 16／iOS 26.5／SDK 27.2。165.770秒の `testNotificationPermissionPromptAndDenial` で、時間割変更の実スイッチ操作、SpringBoardの許可ダイアログと撮影、「Don’t Allow」のタップ、OSの `notification-auth-denied` コールバック、ダイアログ消失まで成立した。コールバック直後に画面がactiveへ戻り、`notification-settings-not-requested` が記録された。11:51:46 UTCに `ApplicationChecks+Navigation.swift:248` で終了。警告のAX枠は全6回と最後で未取得。最後の有効な本文枠はy=165〜769ptで、AXには両方OFFのスイッチがあり、案内と「iPhoneの設定を開く」ボタンはなかった。拒否後の画像と復旧ボタンの操作可能性の検査は未到達。
+- `notification-auth-denied|notification-settings-not-requested|checkPermission|permissionMessage` でN118の照合後に警告が消えた経路を比較。今回は通知を有効にする操作が拒否され、通知設定はどちらもOFFのまま。`confirmAuthorization` が出した警告を、前景復帰の `checkPermission` のOFF分岐が消す。Linux Swift 6.1.2でOS境界だけを架空にし、実 `setEnabled` → `checkPermission` を実行した回帰でも候補修正前は同じ箇所で失敗した。
+- 有効化操作に対する拒否をアプリ起動中の表示に保持する。拒否後の通知画面では現在のOS応答を照合し、許可が確認できたら案内を消す。両方OFFの比較更新はOS照会や配信を行わず、架空の回帰で拒否の案内を保持し続け、照会中止や後着応答で消えず、実装の許可確認で設定を書き換えずに消えることを確認する。実OSダイアログと警告・復旧ボタンの完全包含は既存のXCTestで確認する。
+- Linux Swift 6.1.2で通知ライフサイクル16件、UIマニフェスト53件、Swift構文、テストカタログ検査が成功。元の実行のiOS 27側は11:59 UTCの照会では待機中。修正後のSimulatorでの拒否・画面撮影は未確認。
