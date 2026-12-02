@@ -37,7 +37,7 @@ struct StatusRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.headline).foregroundStyle(.primary)
-            if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
+            if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary) }
             StatusLabel(value: status).font(.subheadline)
             if let detail = status.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             if let date {
