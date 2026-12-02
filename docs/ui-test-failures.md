@@ -7015,3 +7015,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `b765d6b5` の撮影追加候補、Linux Swift 6.1.2。UIマニフェスト53件中 `test_generated_week_selection_initialization_respects_actor_isolation` 1件が失敗。型検査用の架空型に、日時の生成式が追加で読む `SimulatorWeekLayoutFixture.multiSourceEvidence` がなかった。実アプリ生成とSwift構文検査には成功し、Appleの操作・撮影は未実施。
 - `generated_week_selection|SimulatorWeekLayoutFixture|N112|testMergedCardsFromAllSources` で、生成式と架空型、および以前の平日入力制約と実授業の詳細検査を照合した。型検査用の定義を揃え、曜日は通常PDFの平日制約を維持して週末の補講を変更資料、行事を学校行事資料から表示する。
+
+### #246 配布検査に残った手動採用の旧撮影引数（2026-12-02）
+
+- `136974cc` の [実行46857443828](https://github.com/n624-dev/takupoke-ios/actions/runs/46857443828) はUbuntu 24.04／Python 3.12の `Distribution tests` 内、`python3 -B -m unittest discover -s tests -v` で失敗。`test_manual_ui_diagnostics.py:284` の `test_assertions_completion_guard_and_result_bundle_remain` が、採用証明の呼び出しに旧 `captureAdoption: true` を要求した。この失敗はApple Simulator・SDKでの訂正操作の結果を示さない。
+- `test_assertions_completion_guard_and_result_bundle_remain|persistAndRequireProof|captureAdoption` でN18と今回の呼び出しを照合。単項目の再確認値、採用前の正常結果、正式採用直後と再起動後の完全一致を、撮影引数とは独立に検査する。単項目と差し替えの撮影名および正式採用後の撮影順は生成器の既存検査で確認する。製品、実XCTestの操作・採用証明、配布ゲートの受入条件は同じ。

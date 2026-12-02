@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import re
 import signal
 from pathlib import Path
 import subprocess
@@ -13,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from ui_test_manifest import manual_check_source
+from test_manual_input_lifecycle import block
 
 spec = importlib.util.spec_from_file_location('diagnostics', ROOT / 'tools/manual_ui_diagnostics.py')
 module = importlib.util.module_from_spec(spec)
@@ -281,11 +283,23 @@ rm() { echo "delete-$*" >> "$CALLS"; }
         self.assertIn('if matches.count>1 { ambiguous=true;return true }', inventory)
         self.assertIn('guard !ambiguous,result == .completed,let ids=observed,ids.count==expectedCount', inventory)
         self.assertIn('!ids.contains(""),Set(ids).count==ids.count', inventory)
-        self.assertIn('persistAndRequireProof([key:value+"再確認"], captureAdoption: true)', checks)
-        proof = checks.split('func persistAndRequireProof(', 1)[1].split('\n    }', 1)[0]
-        self.assertIn(r'let proof="adopted=\(expected.count);valid=true;values="+values', proof)
-        self.assertIn('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)', proof)
-        self.assertLess(proof.index('guard launchApplicationOnce()'), proof.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)'))
+        single = block(checks, 'func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground()')
+        save = block(single, 'measuredStep("save-and-relaunch")')
+        self.assertRegex(save, r'persistAndRequireProof\(\[key\s*:\s*value\s*\+\s*"再確認"\][^\n]*\)')
+        proof = block(checks, 'func persistAndRequireProof(')
+        self.assertRegex(proof, re.escape(r'let proof="adopted=\(expected.count);valid=true;values="') + r'\s*\+\s*values')
+        required_in_order = (
+            'requireLastGood(in:observation)',
+            'tap("この資料全体の結果を使用")',
+            'XCTAssertTrue(adopted.waitForExistence(',
+            'XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)',
+            'guard terminateCurrentFixture()',
+            'guard launchApplicationOnce()',
+            'XCTAssertTrue(root.staticTexts["manual-persisted-proof"].waitForExistence(',
+            'XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)',
+        )
+        positions = [proof.index(step) for step in required_in_order]
+        self.assertEqual(positions, sorted(positions))
         self.assertIn('launch(["--manual-four"])', checks)
         self.assertIn('XCTAssertFalse(submit.exists)', checks)
 

@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from app_test_project import instrument_recovery_fixture
 from recovery_warning_fixture import instrument as instrument_warning_fixture
 from ui_test_manifest import manual_check_source
+from test_manual_input_lifecycle import block
 
 spec=importlib.util.spec_from_file_location("manual_ui_project",ROOT/"tools/manual_ui_project.py")
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
@@ -213,8 +214,13 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertIn('selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")',withdrawal)
         self.assertRegex(withdrawal, r'persistAndRequireProof\(\[subjectKey:subject, teacherKey:teacher, replacementKey:replacement\],\s+'
                          r'adoptionEvidence: "recovery-manual-replacement-adopted"\)')
-        self.assertLess(checks.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)'),
-                        checks.index('if let adoptionEvidence { captureWarningEvidence(adoptionEvidence, anchor: adopted) }'))
+        single = block(cases, 'func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground()')
+        self.assertRegex(single, r'persistAndRequireProof\(\[key\s*:\s*value\s*\+\s*"再確認"\],\s*'
+                         r'adoptionEvidence: "recovery-manual-adopted"\)')
+        proof = block(checks, 'func persistAndRequireProof(')
+        capture = proof.index('captureWarningEvidence(adoptionEvidence, anchor: adopted)')
+        self.assertLess(proof.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)'), capture)
+        self.assertLess(capture, proof.index('guard terminateCurrentFixture()'))
         self.assertIn('coordinator.removeOptionalCorrection(field, values: manualValues,',changed)
         self.assertIn('.accessibilityIdentifier("manual-remove-" + field.id)',changed)
         self.assertIn('visible(button,knownID:knownID,buttonLabel:title,ownerID:ownerID,barTitle:barTitle).tap()',checks)
