@@ -1,12 +1,27 @@
 import XCTest
 import UIKit
 
+enum ManualEvidenceAnchor {
+    case text(label: String, id: String = "")
+    case button(label: String, id: String)
+}
+
 extension ManualAssistanceChecks {
-    func captureWarningEvidence(_ id: String, anchor: XCUIElement) {
-        let target = visible(anchor, towardTop: true)
-        let viewport = recoveryList.frame.intersection(app.frame)
-        guard app.state == .runningForeground, target.exists, viewport.contains(target.frame),
-              ManualScrollNavigation.usable(target.frame) else {
+    func captureWarningEvidence(_ id: String, anchor: ManualEvidenceAnchor) {
+        var observedFrame: CGRect?
+        switch anchor {
+        case let .text(label, targetID):
+            let text = recoveryList.staticTexts[targetID.isEmpty ? label : targetID]
+            _ = visible(text, towardTop: true, knownID: targetID,
+                        textTarget: (label, { observedFrame = $0 }))
+        case let .button(label, targetID):
+            let button = recoveryList.buttons[targetID]
+            _ = visible(button, towardTop: true, knownID: targetID, buttonLabel: label) {
+                observedFrame = $0.frame
+            }
+        }
+        guard let observedFrame, app.state == .runningForeground,
+              ManualScrollNavigation.usable(observedFrame), app.frame.contains(observedFrame) else {
             XCTFail("The manual recovery screenshot state is not visible: " + id)
             return
         }
@@ -49,13 +64,14 @@ extension ManualAssistanceChecks {
     func testChangedOriginalCannotSubmitOrReplaceLastGood() {
         launch()
         guard let key=fieldIDs(expectedCount:1)?.first else { return }
-        let unchanged = recoveryList.staticTexts["原本または入力内容を確認できませんでした。前回の正常結果を保持しています。"]
+        let message = "原本または入力内容を確認できませんでした。前回の正常結果を保持しています。"
+        let unchanged = recoveryList.staticTexts[message]
         edit(input(key),"架空変更前確認",id:key);acknowledge(key)
         chooseFixtureMenuAction("架空原本のハッシュを変更")
         XCTAssertTrue(observation.staticTexts["manual-mutation-complete"].waitForExistence(timeout:10),app.debugDescription)
         tapSubmit()
         XCTAssertTrue(unchanged.waitForExistence(timeout:20),app.debugDescription)
-        captureWarningEvidence("recovery-manual-source-changed-before-submit", anchor: unchanged)
+        captureWarningEvidence("recovery-manual-source-changed-before-submit", anchor: .text(label: message))
         requireLastGood(in:observation)
         XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
         guard terminateCurrentFixture() else { return };launch()
@@ -66,7 +82,7 @@ extension ManualAssistanceChecks {
         XCTAssertTrue(observation.staticTexts["manual-mutation-complete"].waitForExistence(timeout:10),app.debugDescription)
         openReviewPreview()
         XCTAssertTrue(unchanged.waitForExistence(timeout:20),app.debugDescription)
-        captureWarningEvidence("recovery-manual-source-changed-before-preview", anchor: unchanged)
+        captureWarningEvidence("recovery-manual-source-changed-before-preview", anchor: .text(label: message))
         requireLastGood(in:observation)
         XCTAssertFalse(recoveryList.buttons["この資料全体の結果を使用"].exists)
     }
@@ -89,9 +105,10 @@ extension ManualAssistanceChecks {
         close.tap();XCTAssertTrue(navigation.waitForNonExistence(timeout:nativeStateTimeout),app.debugDescription)
         requireLastGood(in:rootObservation)
         guard terminateCurrentFixture() else { return };launch(["--manual-four"])
-        let warning = recoveryList.staticTexts["確認が必要な項目が上限の3件を超えています。元のPDFを確認してください。前回の正常結果を保持しています。"]
+        let message = "確認が必要な項目が上限の3件を超えています。元のPDFを確認してください。前回の正常結果を保持しています。"
+        let warning = recoveryList.staticTexts[message]
         XCTAssertTrue(warning.waitForExistence(timeout:20),app.debugDescription)
-        captureWarningEvidence("recovery-manual-too-many-fields", anchor: warning)
+        captureWarningEvidence("recovery-manual-too-many-fields", anchor: .text(label: message))
         XCTAssertFalse(submit.exists);XCTAssertFalse(observation.staticTexts["manual-field-ids"].exists)
         requireLastGood(in:observation)
     }
@@ -170,15 +187,18 @@ extension ManualAssistanceChecks {
                 XCTAssertEqual(visibleAcknowledgement(key)?.isSelected, true)
             }
             XCTAssertFalse(recoveryList.buttons[removeID].exists)
-            captureWarningEvidence("recovery-manual-withdrawn-slot", anchor: recoveryList.buttons["manual-ack-"+teacherKey])
+            captureWarningEvidence("recovery-manual-withdrawn-slot",
+                                   anchor: .button(label: "原本と一致することを確認", id: "manual-ack-" + teacherKey))
             assertSubmitEnabled(true)
             tapSubmit(); requireReview([subject, teacher], comparable:false)
             openReviewPreview(); requirePreview()
             XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した2項目を含みます。"].exists)
             let detailsID = "recovery-preview-details-" + cell + "-" + lesson
+            let restoredDetails = "教員: \(teacher) / 教室: \(originalRoom)"
             let restoredRoom = visible(recoveryList.staticTexts[detailsID], knownID:detailsID)
-            XCTAssertEqual(restoredRoom.label, "教員: \(teacher) / 教室: \(originalRoom)")
-            captureWarningEvidence("recovery-manual-withdrawn-original-preview", anchor: restoredRoom)
+            XCTAssertEqual(restoredRoom.label, restoredDetails)
+            captureWarningEvidence("recovery-manual-withdrawn-original-preview",
+                                   anchor: .text(label: restoredDetails, id: detailsID))
 
             selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")
             let replacementKey = rejected.cell + ":" + rejected.lesson + ":room"

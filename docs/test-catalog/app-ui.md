@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`f90a64c08e740c43750cfcb3a3eca4b0a78062fd623279a4cc2aca99865290ca`
+`30a9d6c82a803a0240b244c4fc148c2df954531829c603025decd0945cc60c7c`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -263,6 +263,7 @@ bash tools/test-app-ui.sh
 - `test_completion_guard_rejects_missing_duplicate_skipped_failed_or_other_case`
 - `test_coordinator_preserves_actual_submit_adopt_and_source_guards`
 - `test_view_identifiers_do_not_precheck_or_bypass_existing_disabled_gate`
+- `test_manual_screenshots_use_typed_visible_anchors`
 - `test_review_readiness_measures_actual_coordinator_state`
 - `test_background_revalidation_proof_is_generated_after_the_real_file_and_identity_checks`
 - `test_composed_recovery_fixtures_write_only_the_generated_failure_property`

@@ -218,7 +218,7 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertRegex(single, r'persistAndRequireProof\(\[key\s*:\s*value\s*\+\s*"再確認"\],\s*'
                          r'adoptionEvidence: "recovery-manual-adopted"\)')
         proof = block(checks, 'func persistAndRequireProof(')
-        capture = proof.index('captureWarningEvidence(adoptionEvidence, anchor: adopted)')
+        capture = proof.index('captureWarningEvidence(adoptionEvidence, anchor: .text(label: message, id: "manual-status"))')
         self.assertLess(proof.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)'), capture)
         self.assertLess(capture, proof.index('guard terminateCurrentFixture()'))
         self.assertIn('coordinator.removeOptionalCorrection(field, values: manualValues,',changed)
@@ -227,6 +227,35 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertIn('requireLastGood(in:rootObservation)',checks)
         self.assertIn('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)',checks)
         self.assertNotIn('app.staticTexts["manual-persisted-proof"]',checks)
+
+    def test_manual_screenshots_use_typed_visible_anchors(self):
+        checks = manual_check_source()
+        capture = block(checks, 'func captureWarningEvidence(_ id: String, anchor: ManualEvidenceAnchor)')
+        self.assertIn('knownID: targetID,\n                        textTarget: (label, { observedFrame = $0 })', capture)
+        self.assertIn('knownID: targetID, buttonLabel: label', capture)
+        gate = capture[capture.index('guard let observedFrame'):capture.index('saveWarningEvidence(')]
+        self.assertIn('app.state == .runningForeground', gate)
+        self.assertIn('app.frame.contains(observedFrame)', gate)
+        self.assertNotIn('target.exists', capture)
+
+        calls = re.findall(r'captureWarningEvidence\(([^,]+),\s*anchor:\s*(\.\w+)', checks)
+        self.assertCountEqual(calls, [
+            ('"recovery-manual-source-changed-before-submit"', '.text'),
+            ('"recovery-manual-source-changed-before-preview"', '.text'),
+            ('"recovery-manual-too-many-fields"', '.text'),
+            ('"recovery-manual-explicit-limit"', '.text'),
+            ('"recovery-manual-withdrawn-slot"', '.button'),
+            ('"recovery-manual-withdrawn-original-preview"', '.text'),
+            ('adoptionEvidence', '.text'),
+        ])
+        navigation = block(checks, 'func visible(')
+        self.assertIn('list.staticTexts.matching(NSPredicate(format: "label == %@", textLabel))', navigation)
+        self.assertIn('list.staticTexts.matching(identifier: targetID)', navigation)
+        self.assertLess(navigation.index('guard matches.count<=1'), navigation.index('textTarget.observeFrame(targetFrame)'))
+        visible = navigation[navigation.index('viewport.contains(targetFrame)'):navigation.index('textTarget.observeFrame(targetFrame)')]
+        for requirement in ('snapshot.elementType == .staticText', 'snapshot.label == textTarget.label',
+                            'snapshot.identifier == targetID', 'snapshot.isEnabled', 'target.isHittable'):
+            self.assertIn(requirement, visible)
 
     def test_review_readiness_measures_actual_coordinator_state(self):
         changed=module.view((ROOT/"Takupoke/PDFRecoveryView.swift").read_text(encoding="utf-8"))
