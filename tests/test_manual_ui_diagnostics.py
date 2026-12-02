@@ -290,10 +290,11 @@ rm() { echo "delete-$*" >> "$CALLS"; }
         self.assertRegex(proof, re.escape(r'let proof="adopted=\(expected.count);valid=true;values="') + r'\s*\+\s*values')
         required_in_order = (
             'requireLastGood(in:observation)',
-            'tap("この資料全体の結果を使用")',
+            'tap(ui("この資料全体の結果を使用", "Use Results for This Entire Document"))',
             'XCTAssertTrue(adopted.waitForExistence(',
             'XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)',
             'guard terminateCurrentFixture()',
+            'app.launchArguments=["--manual-ui"] + NativeUILanguage.launchArguments',
             'guard launchApplicationOnce()',
             'XCTAssertTrue(root.staticTexts["manual-persisted-proof"].waitForExistence(',
             'XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)',

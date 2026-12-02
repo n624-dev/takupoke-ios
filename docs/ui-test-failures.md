@@ -7096,3 +7096,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `7dc8f8b5`、Linux Swift 6.1.2。 `test_acquisition_acknowledges_only_committed_copy_and_honors_cancellation_during_migration` の `probe.swift` で、抽出した取得処理と `AcquisitionProblem` が参照する `MaterialError.diagnosticMessage` を架空の型が持たず、Swiftの型検査で停止した。実処理・Simulatorには未到達。
 - `provider-commit|test_change_preview_actions|抽出.*型` で #192・#193 の同じ検査を照合。今回は取得エラーの表示言語と保存時の原文を分離した境界が不足。本番の `MaterialError` も抽出し、取消フラグと原文を照合する。既存の原本保持・取消・保存後の応答の条件を維持する。
+
+### #247 手動訂正の日英切替で既存のソース契約が停止（2026-12-02）
+
+- 基点 `bc5d7816` の日英対応作業ツリー、Debian 13／Swift 6.1.2、SDK・Simulator未使用。`test_manual_*.py` 53件の初回で3件が失敗した。背景再照合・手動画像・採用診断のソース検査が、日本語固定のfixtureエラー代入、「等倍」の照会、「この資料全体の結果を使用」の接触を探して停止した。Swiftで実行した既存の確認・幾何XCTestは成功した。
+- `manual navigation target|manual-edit-done|captureWarningEvidence|persistAndRequireProof` で #246 の成功時撮影、N183-CI21、N191と照合した。過去の失敗はApple上の観測・接触に到達した後、今回はその前のソース契約。二言語の正確なラベルとローカライズした代入を検査する。ボタンの役割・識別子・枠の包含、1回の実接触、採用前後と再起動後の照合順を維持する。
+- 該当3件の限定再検査では2件が成功し、同じ手動画像・操作のソース検査に復旧バーの日本語固定照会が残っていた。復旧バーの各言語での正確な識別と、各役割の実メニュー操作名もまとめて照合する。
