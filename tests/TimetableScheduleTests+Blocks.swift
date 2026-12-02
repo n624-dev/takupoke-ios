@@ -234,6 +234,47 @@ extension TimetableScheduleTests {
         XCTAssertTrue(layout(international: false).placements.allSatisfy { $0.lane == 0 && $0.laneSpan == 1 })
     }
 
+    func testInternationalCardsStayRightAcrossStaggeredSpanningOverlaps() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
+        let ordinaryA = "架空科目A", ordinaryB = "架空科目B"
+        let internationalC = "留学生向け架空科目C", internationalD = "留学生向け架空科目D"
+        let spans = [(ordinaryA, 1...4), (ordinaryB, 3...4), (internationalC, 1...2), (internationalD, 2...3)]
+        var normal = timetable(term: "前期")
+        normal.lessons = spans.flatMap { subject, periods in
+            periods.map { period in
+                PDFLesson(className: "1_1", weekday: day.schoolWeekday, period: period,
+                          names: .init(subject: subject), sourceText: subject, page: 1)
+            }
+        }
+        func layout(international: Bool) -> TimetableSchedule.DayLayout {
+            TimetableSchedule.dayLayout(on: day, classes: ["1_1"], timetable: normal,
+                changes: nil, includesChanges: false, events: nil, specials: [], isInternationalStudent: international)
+        }
+        let visible = layout(international: true)
+        XCTAssertEqual(visible.laneCount, 3)
+        XCTAssertEqual(visible.emptyPeriods, [5, 6, 7, 8])
+        XCTAssertEqual(visible.placements.count, 4)
+        var bySubject: [String: TimetableSchedule.DayPlacement] = [:]
+        for entry in visible.placements {
+            guard case .normal(let lesson) = entry.card.block.content else { return XCTFail("Expected a normal card") }
+            bySubject[lesson.names.subject] = entry
+        }
+        for (subject, expected) in spans {
+            let actual = try XCTUnwrap(bySubject[subject]).card.block
+            XCTAssertEqual(actual.startPeriod...actual.endPeriod, expected)
+        }
+        let generalA = try XCTUnwrap(bySubject[ordinaryA])
+        let generalB = try XCTUnwrap(bySubject[ordinaryB])
+        let foreignC = try XCTUnwrap(bySubject[internationalC])
+        let foreignD = try XCTUnwrap(bySubject[internationalD])
+        XCTAssertLessThanOrEqual(generalA.horizontalRange.upperBound, foreignC.horizontalRange.lowerBound)
+        XCTAssertLessThanOrEqual(generalA.horizontalRange.upperBound, foreignD.horizontalRange.lowerBound)
+        XCTAssertLessThanOrEqual(generalB.horizontalRange.upperBound, foreignD.horizontalRange.lowerBound)
+        XCTAssertFalse(foreignC.horizontalRange.overlaps(foreignD.horizontalRange))
+        XCTAssertEqual(layout(international: true), visible)
+        XCTAssertEqual(layout(international: false).laneCount, 2)
+    }
+
     func testTwoCardsUseEqualWidthsWhereTheirFullRectanglesClearTheThirdLane() throws {
         let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
         var normal = timetable(term: "前期")

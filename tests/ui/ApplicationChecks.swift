@@ -124,6 +124,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testChangedRoomInHomeWeekAndList": ["--comparison"],
             "testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch": ["--change-row-skip", "--fixture-input-trace"],
             "testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook": ["--change-target-upgrade", "--fixture-input-trace"],
+            "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope": ["--change-target-upgrade", "--fixture-input-trace"],
             "testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups": ["--change-weekday-carryover", "--fixture-input-trace"],
             "testScheduledCountdownReservationsUseNativeCenterAndCancelOnlyTheirOwnAfterRelaunch": ["--countdown-notifications"],
             "testSchoolCountdownReservesBothLaterPeriodsWhileCurrentPeriodIsDisplayed": ["--countdown-school-notices", "--events-v2"],

@@ -1276,6 +1276,82 @@
         "screen": "Home",
         "state": "resolved-targets",
         "position": "current"
+      },
+      {
+        "id": "change-targets-week-affected-scope",
+        "screen": "Week timetable",
+        "state": "partial-targets-date-and-class",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-list-pending",
+        "screen": "Timetable changes list",
+        "state": "partial-targets-pending",
+        "position": "current"
+      }
+    ],
+    "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope": [
+      {
+        "id": "change-targets-review-pending",
+        "screen": "Personal workbook correction",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-review-group",
+        "screen": "Personal workbook correction group",
+        "state": "unresolved-target-row",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-review-row-scope",
+        "screen": "Personal workbook correction row",
+        "state": "unresolved-target-reason",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-review-partial-confirmation",
+        "screen": "Personal workbook correction",
+        "state": "partial-confirmation",
+        "position": "dialog"
+      },
+      {
+        "id": "change-targets-preview-pending",
+        "screen": "Personal workbook correction preview",
+        "state": "partial-targets-pending",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-preview-affected-class",
+        "screen": "Personal workbook correction preview",
+        "state": "partial-targets-affected-class",
+        "position": "current"
+      },
+      {
+        "id": "change-targets-preview-unaffected-class",
+        "screen": "Personal workbook correction preview",
+        "state": "partial-targets-unaffected-class",
+        "position": "current"
+      }
+    ],
+    "testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption": [
+      {
+        "id": "recovery-manual-withdrawn-slot",
+        "screen": "PDF recovery manual correction",
+        "state": "withdrawn-slot-and-retained-acknowledgments",
+        "position": "current"
+      },
+      {
+        "id": "recovery-manual-withdrawn-original-preview",
+        "screen": "PDF recovery preview",
+        "state": "original-ocr-value-restored",
+        "position": "current"
+      },
+      {
+        "id": "recovery-manual-replacement-adopted",
+        "screen": "PDF recovery",
+        "state": "optional-replacement-adopted",
+        "position": "current"
       }
     ]
   },
@@ -1291,10 +1367,19 @@
     "change-targets-home-pending",
     "change-targets-home-resolved",
     "change-targets-home-unaffected",
+    "change-targets-list-pending",
     "change-targets-list-retained",
+    "change-targets-preview-affected-class",
+    "change-targets-preview-pending",
+    "change-targets-preview-unaffected-class",
     "change-targets-retained-detail",
+    "change-targets-review-group",
+    "change-targets-review-partial-confirmation",
+    "change-targets-review-pending",
+    "change-targets-review-row-scope",
     "change-targets-source-partial",
     "change-targets-source-pending",
+    "change-targets-week-affected-scope",
     "change-targets-week-pending",
     "countdown-delete-confirmation",
     "countdown-delete-recovered",
@@ -1405,9 +1490,12 @@
     "recovery-adoption-write-failed",
     "recovery-manual-adopted",
     "recovery-manual-explicit-limit",
+    "recovery-manual-replacement-adopted",
     "recovery-manual-source-changed-before-preview",
     "recovery-manual-source-changed-before-submit",
     "recovery-manual-too-many-fields",
+    "recovery-manual-withdrawn-original-preview",
+    "recovery-manual-withdrawn-slot",
     "recovery-model-failed",
     "recovery-model-runtime-failed",
     "recovery-model-runtime-retry",

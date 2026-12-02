@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名
 
 対応関係・宣言名・実行方法のSHA-256：
-`f0efccfde63f2f178eba60829f0e4cef1c6406e4c8c6fb3e262ffd39c5be51c2`
+`cbada0364e21ef1d4113939737abe3262eeae1e35480d38ba754d7de6ab0ccb7`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -62,6 +62,7 @@ python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
 - `testMatchingAdjacentNormalAndExamLessonsBecomeSpanningCards`
 - `testSpecialDocumentsMergeBySlotAndChangesRetainBothOriginals`
 - `testSharedDayUsesOnlyTheLanesNeededByVisibleRectangles`
+- `testInternationalCardsStayRightAcrossStaggeredSpanningOverlaps`
 - `testTwoCardsUseEqualWidthsWhereTheirFullRectanglesClearTheThirdLane`
 - `testSharedDayRequiresProvenanceAndRetainsBothSelectedMemberships`
 - `testWeekIssuesAggregateNonconsecutiveDatesAndPreserveClassCoverage`

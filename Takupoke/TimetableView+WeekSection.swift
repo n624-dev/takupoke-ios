@@ -89,7 +89,7 @@ extension TimetableView {
         }
         if !pending.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                ChangePendingWarning(targets: pending.flatMap { $0.1 })
+                ChangePendingWarning(targets: pending.flatMap { $0.1 }, accessibilityID: "week-change-pending-targets")
                 Text(pending.map { day, targets in
                     let classes = selectedClasses.filter { name in targets.contains { $0.scope.includes(name) } }
                     return "\(day.month)月\(day.day)日（\(TimetableDisplayText.classNames(classes))）"

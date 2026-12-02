@@ -315,12 +315,16 @@ extension TimetableSchedule {
             cards.count { $0.block.startPeriod <= period && period <= $0.block.endPeriod }
         }.max()!
         var laneEnds = Array(repeating: 0, count: laneCount)
-        var placements = cards.map { card -> DayPlacement in
+        let initialLanes = cards.map { card in
             let canUse = { (end: Int) in end < card.block.startPeriod }
             // At most laneCount - 1 previous cards meet the first period.
             let lane = (card.isInternational ? laneEnds.lastIndex(where: canUse) : laneEnds.firstIndex(where: canUse))!
             laneEnds[lane] = card.block.endPeriod
-            return DayPlacement(card: card, lane: lane, startLane: Double(lane))
+            return lane
+        }
+        let lanes = orderedLanes(for: cards, count: laneCount, initial: initialLanes)
+        var placements = zip(cards, lanes).map { card, lane in
+            DayPlacement(card: card, lane: lane, startLane: Double(lane))
         }
         for index in placements.indices {
             let entry = placements[index]
@@ -341,6 +345,66 @@ extension TimetableSchedule {
             scaled.startLane *= ratio
             scaled.laneSpan *= ratio
             return scaled
+        }
+    }
+
+    private static func orderedLanes(for cards: [DayCard], count: Int, initial: [Int]) -> [Int] {
+        // Bound the search on unusually crowded inputs.
+        guard cards.count <= 128 else { return initial }
+        let ordinary = cards.indices.filter { !cards[$0].isInternational }
+        let international = cards.indices.filter { cards[$0].isInternational }
+        guard ordinary.contains(where: { left in
+            international.contains { right in
+                initial[left] > initial[right] && cards[left].block.overlaps(cards[right].block)
+            }
+        }) else { return initial }
+
+        // A collision-safe lane count is fixed by the peak concurrency. A
+        // spanning card may need another free lane to preserve the ordering
+        // at a later period.
+        let ordinaryCounts = simultaneousCounts(cards, indices: ordinary)
+        let internationalCounts = simultaneousCounts(cards, indices: international)
+        let bounds = cards.map { card -> (lower: Int, upper: Int) in
+            let periods = card.block.startPeriod...card.block.endPeriod
+            if card.isInternational {
+                return (periods.map { ordinaryCounts[$0] }.max() ?? 0, count - 1)
+            }
+            return (0, count - 1 - (periods.map { internationalCounts[$0] }.max() ?? 0))
+        }
+        var slotEnds = Array(repeating: 0, count: count)
+        var lanes = initial
+        var remainingChoices = 4_096
+        func place(_ index: Int) -> Bool {
+            guard index < cards.count else { return true }
+            let card = cards[index]
+            var (lower, upper) = bounds[index]
+            for earlier in 0..<index where cards[earlier].block.endPeriod >= card.block.startPeriod {
+                guard cards[earlier].isInternational != card.isInternational else { continue }
+                if card.isInternational { lower = max(lower, lanes[earlier] + 1) }
+                else { upper = min(upper, lanes[earlier] - 1) }
+            }
+            guard lower <= upper else { return false }
+            let candidates = card.isInternational ? stride(from: upper, through: lower, by: -1)
+                : stride(from: lower, through: upper, by: 1)
+            for lane in candidates where slotEnds[lane] < card.block.startPeriod {
+                guard remainingChoices > 0 else { return false }
+                remainingChoices -= 1
+                let previousEnd = slotEnds[lane]
+                slotEnds[lane] = card.block.endPeriod
+                lanes[index] = lane
+                if place(index + 1) { return true }
+                slotEnds[lane] = previousEnd
+            }
+            return false
+        }
+        // Some interval chains require more lanes to obey every precedence.
+        // Preserve continuous non-colliding cards at the required width.
+        return place(0) ? lanes : initial
+    }
+
+    private static func simultaneousCounts(_ cards: [DayCard], indices: [Int]) -> [Int] {
+        (0...8).map { period in
+            indices.count { cards[$0].block.startPeriod <= period && period <= cards[$0].block.endPeriod }
         }
     }
 

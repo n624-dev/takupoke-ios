@@ -218,7 +218,7 @@ struct HomeTodayView: View {
         Text(TimetableDisplayText.className(className))
             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
         ForEach(missing, id: \.self) { InlineWarning($0) }
-        ChangePendingWarning(targets: pending)
+        ChangePendingWarning(targets: pending, accessibilityID: "home-change-pending-targets")
         ForEach(Array(sharedChanges.enumerated()), id: \.offset) { _, change in
             Button(change.displayPeriod + (change.retainedFrom == nil ? "の共通の変更" : "の共通の変更（前回結果）")) {
                 selectedChange = presentation.changeSelection(for: change)

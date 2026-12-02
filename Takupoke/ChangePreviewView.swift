@@ -2,12 +2,13 @@ import SwiftUI
 
 struct ChangePendingWarning: View {
     let targets: [ChangeUnresolvedTargets]
+    let accessibilityID: String
 
     var body: some View {
         if !targets.isEmpty {
             let scopes = Set(targets.map(\.scope.label)).sorted()
             InlineWarning("時間割変更の対象を確認中です。\(scopes.joined(separator: "、"))。")
-                .accessibilityIdentifier("change-pending-targets")
+                .accessibilityIdentifier(accessibilityID)
         }
     }
 }
@@ -77,7 +78,8 @@ struct ChangePreviewView: View {
                 Text("確認中の\(pending.count)行を省いたプレビューです。").foregroundStyle(.secondary)
             }
             if let error { InlineWarning(error) }
-            ChangePendingWarning(targets: unresolved.filter { selectedClass.isEmpty || $0.scope.includes(selectedClass) })
+            ChangePendingWarning(targets: unresolved.filter { selectedClass.isEmpty || $0.scope.includes(selectedClass) },
+                                 accessibilityID: "change-preview-pending-targets")
             Picker("クラス", selection: $selectedClass) {
                 Text("すべて").tag("")
                 ForEach(classes, id: \.self) { name in

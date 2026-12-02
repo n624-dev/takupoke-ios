@@ -43,7 +43,7 @@ extension TimetableView {
                 Button("時間割設定に戻す") { changeClassesValue = "" }
             }
             if !includesChanges || changeRange != .week || Set(listClasses) != Set(selectedClasses) {
-                ChangePendingWarning(targets: pending)
+                ChangePendingWarning(targets: pending, accessibilityID: "change-list-pending-targets")
             }
             if listClasses.isEmpty {
                 Text("対象クラスを選んでください。")

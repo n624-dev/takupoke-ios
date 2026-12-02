@@ -7,9 +7,9 @@ extension ApplicationChecks {
         func contains(_ label: String) -> NSPredicate { NSPredicate(format: "label CONTAINS %@", label) }
         let confirmed = contains("架空確定変更D")
         let stale = contains("架空前回変更A")
-        let warning = app.collectionViews.descendants(matching: .any).matching(identifier: "change-pending-targets").firstMatch
-        XCTAssertTrue(visible(warning).exists)
-        captureWarningEvidence("change-targets-home-pending", anchor: warning)
+        let homeWarning = pendingTargetWarning("home-change-pending-targets")
+        XCTAssertTrue(visible(homeWarning).exists)
+        captureWarningEvidence("change-targets-home-pending", anchor: homeWarning)
         XCTAssertTrue(visible(app.collectionViews.buttons.matching(confirmed).element).exists)
         let oldHomeRow = visible(app.collectionViews.buttons.matching(stale).element)
         XCTAssertTrue(oldHomeRow.label.contains("前回結果"))
@@ -22,10 +22,17 @@ extension ApplicationChecks {
 
         tab("時間割")
         let grid = app.scrollViews["timetable-week-grid"]
-        XCTAssertTrue(visible(warning).exists)
-        captureWarningEvidence("change-targets-week-pending", anchor: warning)
+        let weekWarning = pendingTargetWarning("week-change-pending-targets")
+        XCTAssertTrue(visible(weekWarning).exists)
+        captureWarningEvidence("change-targets-week-pending", anchor: weekWarning)
+        let dateAndClass = app.collectionViews.staticTexts["4月5日（3-IT）"]
+        XCTAssertTrue(visible(dateAndClass).exists)
+        captureWarningEvidence("change-targets-week-affected-scope", anchor: dateAndClass)
         XCTAssertTrue(visible(grid.buttons.matching(confirmed).element).exists)
         XCTAssertTrue(visible(grid.buttons.matching(stale).element).label.contains("前回結果"))
+        let listWarning = pendingTargetWarning("change-list-pending-targets")
+        XCTAssertTrue(visible(listWarning).exists)
+        captureWarningEvidence("change-targets-list-pending", anchor: listWarning)
         let retainedChange = app.collectionViews.buttons.matching(contains("前回結果・対象クラス確認待ち")).element
         XCTAssertTrue(visible(retainedChange).exists)
         captureWarningEvidence("change-targets-list-retained", anchor: retainedChange)
@@ -43,7 +50,9 @@ extension ApplicationChecks {
         verifySourceStatus(capture: true)
         let section = app.collectionViews.staticTexts["対象クラスの確認待ち"]
         XCTAssertTrue(visible(section, navigation: "時間割変更").exists)
-        captureWarningEvidence("change-targets-source-pending", anchor: section)
+        let pendingRow = app.collectionViews.buttons.matching(contains("4行目の「全」・2032年度の対象定義なし（学 年 3）")).firstMatch
+        XCTAssertTrue(visible(pendingRow, navigation: "時間割変更").exists)
+        captureWarningEvidence("change-targets-source-pending", anchor: pendingRow)
         let all = contains("「全」の対象")
         XCTAssertTrue(visible(app.collectionViews.staticTexts.matching(all).firstMatch, navigation: "時間割変更").exists)
         app.terminate()
@@ -58,11 +67,12 @@ extension ApplicationChecks {
         let unaffected = contains("架空別クラス変更E")
         let unaffectedHomeChange = app.collectionViews.buttons.matching(unaffected).element
         XCTAssertTrue(visible(unaffectedHomeChange).exists)
-        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(homeWarning.exists)
         captureWarningEvidence("change-targets-home-unaffected", anchor: unaffectedHomeChange)
         tab("時間割")
         XCTAssertTrue(visible(grid.buttons.matching(unaffected).element).exists)
-        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(weekWarning.exists)
+        XCTAssertFalse(listWarning.exists)
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "--change-target-unaffected" }
@@ -72,8 +82,12 @@ extension ApplicationChecks {
         let resolved = app.collectionViews.buttons.matching(contains("架空解決変更C")).element
         XCTAssertTrue(visible(resolved).exists)
         XCTAssertFalse(app.collectionViews.buttons.matching(stale).element.exists)
-        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(homeWarning.exists)
         captureWarningEvidence("change-targets-home-resolved", anchor: resolved)
+    }
+
+    private func pendingTargetWarning(_ identifier: String) -> XCUIElement {
+        app.collectionViews.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
     private var changeReviewTitle: String { "内容を確認・修正" }
@@ -86,6 +100,66 @@ extension ApplicationChecks {
         screen("時間割変更")
         tap(changeReviewTitle)
         screen(changeReviewTitle)
+    }
+
+    func testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope() {
+        let review = changeReviewTitle
+        openChangeReview()
+        let pending = app.staticTexts["change-pending-row-count"]
+        XCTAssertEqual(visible(pending, navigation: review).label, "あと1行の確認が必要です。")
+        XCTAssertTrue(app.staticTexts["確認できた範囲は反映済みです。"].exists)
+        captureWarningEvidence("change-targets-review-pending", anchor: pending)
+
+        let groupTitle = "「全」の対象クラスを確認"
+        let group = visible(app.buttons["change-group-unknownAll-1-4"], navigation: review)
+        XCTAssertTrue(group.isEnabled && group.isHittable)
+        XCTAssertTrue(group.label.contains(groupTitle) && group.label.contains("4行目"), group.label)
+        group.tap()
+        screen(groupTitle)
+        let row = visible(app.buttons["change-editor-row-4"], navigation: groupTitle)
+        XCTAssertTrue(row.isEnabled && row.isHittable)
+        captureWarningEvidence("change-targets-review-group", anchor: row)
+        row.tap()
+        screen("4行目")
+        let scope = "2032年度の対象定義なし（学 年 3）"
+        let rowWarning = app.collectionViews["change-editor-form-4"].staticTexts[
+            "学科・クラス　「全」の一部または全部を確認してください。" + scope + "。"]
+        XCTAssertTrue(visible(rowWarning, navigation: "4行目").exists)
+        captureWarningEvidence("change-targets-review-row-scope", anchor: rowWarning)
+        back(to: groupTitle)
+        back(to: review)
+
+        tapRowReviewApply(in: review)
+        let confirmation = app.alerts["個人修正を反映しますか？"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 15), app.debugDescription)
+        let partialMessage = confirmation.staticTexts["確認できた範囲を時間割に反映します。1行に対象クラスの確認が残ります。"]
+        XCTAssertTrue(partialMessage.exists)
+        captureWarningEvidence("change-targets-review-partial-confirmation", anchor: partialMessage, viewport: app.frame)
+        confirmation.buttons["キャンセル"].tap()
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 10), app.debugDescription)
+
+        let preview = "時間割のプレビュー"
+        tap(preview)
+        screen(preview)
+        let warning = pendingTargetWarning("change-preview-pending-targets")
+        XCTAssertEqual(visible(warning, navigation: preview).label, "時間割変更の対象を確認中です。" + scope + "。")
+        captureWarningEvidence("change-targets-preview-pending", anchor: warning)
+
+        tap("クラス")
+        tap("3-IT")
+        XCTAssertTrue(visible(warning, navigation: preview).exists)
+        captureWarningEvidence("change-targets-preview-affected-class", anchor: warning)
+        let confirmed = app.collectionViews.staticTexts["変更後、架空確定変更D"]
+        XCTAssertTrue(visible(confirmed, navigation: preview).exists)
+        XCTAssertFalse(app.collectionViews.staticTexts["変更後、架空解決変更C"].exists)
+        XCTAssertFalse(app.collectionViews.staticTexts["変更後、架空前回変更A"].exists)
+
+        tap("クラス", searchEarlierRows: true)
+        tap("4-IT")
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 10), app.debugDescription)
+        let unaffected = app.collectionViews.staticTexts["変更後、架空別クラス変更E"]
+        XCTAssertTrue(visible(unaffected, navigation: preview).exists)
+        captureWarningEvidence("change-targets-preview-unaffected-class", anchor: unaffected)
     }
 
     func testChangeReviewShowsInvalidItemAndPreviewFailure() {

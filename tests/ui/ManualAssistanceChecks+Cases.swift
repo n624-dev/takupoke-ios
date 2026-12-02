@@ -2,10 +2,11 @@ import XCTest
 import UIKit
 
 extension ManualAssistanceChecks {
-    func captureManualRecoveryEvidence(_ id: String, text: String) {
-        let target = visible(recoveryList.staticTexts[text], towardTop: true)
+    func captureWarningEvidence(_ id: String, anchor: XCUIElement) {
+        let target = visible(anchor, towardTop: true)
         let viewport = recoveryList.frame.intersection(app.frame)
-        guard target.exists, viewport.contains(target.frame), ManualScrollNavigation.usable(target.frame) else {
+        guard app.state == .runningForeground, target.exists, viewport.contains(target.frame),
+              ManualScrollNavigation.usable(target.frame) else {
             XCTFail("The manual recovery screenshot state is not visible: " + id)
             return
         }
@@ -42,7 +43,7 @@ extension ManualAssistanceChecks {
             return true
         }) else { return }
         measuredStep("save-and-relaunch") {
-            persistAndRequireProof([key:value+"再確認"], captureAdoption: true)
+            persistAndRequireProof([key:value+"再確認"], adoptionEvidence: "recovery-manual-adopted")
         }
     }
     func testChangedOriginalCannotSubmitOrReplaceLastGood() {
@@ -168,13 +169,16 @@ extension ManualAssistanceChecks {
                 XCTAssertEqual(visible(input(key), knownID:"manual-value-"+key).value as? String, value)
                 XCTAssertEqual(visibleAcknowledgement(key)?.isSelected, true)
             }
+            XCTAssertFalse(recoveryList.buttons[removeID].exists)
+            captureWarningEvidence("recovery-manual-withdrawn-slot", anchor: recoveryList.buttons["manual-ack-"+teacherKey])
             assertSubmitEnabled(true)
             tapSubmit(); requireReview([subject, teacher], comparable:false)
             openReviewPreview(); requirePreview()
             XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した2項目を含みます。"].exists)
             let detailsID = "recovery-preview-details-" + cell + "-" + lesson
-            XCTAssertEqual(visible(recoveryList.staticTexts[detailsID], knownID:detailsID).label,
-                           "教員: \(teacher) / 教室: \(originalRoom)")
+            let restoredRoom = visible(recoveryList.staticTexts[detailsID], knownID:detailsID)
+            XCTAssertEqual(restoredRoom.label, "教員: \(teacher) / 教室: \(originalRoom)")
+            captureWarningEvidence("recovery-manual-withdrawn-original-preview", anchor: restoredRoom)
 
             selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")
             let replacementKey = rejected.cell + ":" + rejected.lesson + ":room"
@@ -187,7 +191,8 @@ extension ManualAssistanceChecks {
             acknowledge(teacherKey)
             tapSubmit(); requireReview([subject, teacher, replacement], comparable:false)
             openReviewPreview(); requirePreview()
-            persistAndRequireProof([subjectKey:subject, teacherKey:teacher, replacementKey:replacement])
+            persistAndRequireProof([subjectKey:subject, teacherKey:teacher, replacementKey:replacement],
+                                   adoptionEvidence: "recovery-manual-replacement-adopted")
         }
     }
 }

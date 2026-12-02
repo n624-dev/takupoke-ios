@@ -145,15 +145,15 @@ extension ManualAssistanceChecks {
         return (nextCell, nextLesson)
     }
 
-    func persistAndRequireProof(_ expected:[String:String], captureAdoption: Bool = false) {
+    func persistAndRequireProof(_ expected:[String:String], adoptionEvidence: String? = nil) {
         requireLastGood(in:observation)
         let values=expected.sorted { $0.key < $1.key }.map { $0.key+"="+$0.value }.joined(separator:"|")
         let proof="adopted=\(expected.count);valid=true;values="+values
         tap("この資料全体の結果を使用")
         let adopted = recoveryList.staticTexts["復旧結果を採用しました。"]
         XCTAssertTrue(adopted.waitForExistence(timeout:20),app.debugDescription)
-        if captureAdoption { captureWarningEvidence("recovery-manual-adopted", anchor: adopted) }
         XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)
+        if let adoptionEvidence { captureWarningEvidence(adoptionEvidence, anchor: adopted) }
         guard terminateCurrentFixture() else { return };app.launchArguments=["--manual-ui","-AppleLanguages","(ja)","-AppleLocale","ja_JP"]
         guard launchApplicationOnce() else { return }
         let root=rootObservation

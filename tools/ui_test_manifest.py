@@ -135,6 +135,7 @@ RECOVERY_WARNING_TESTS = (
     "testChangeReviewShowsInvalidItemAndPreviewFailure",
     "testChangeReviewShowsUnusablePreviousEdit",
     "testChangeReviewWriteFailureKeepsEditsAndCanRetry",
+    "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope",
 )
 SERVICE_WARNING_TESTS = (
     "testTimetableTimesRevisionFailureKeepsSavedTimes",
@@ -291,14 +292,7 @@ SHARDS = {
         "testCountdownSourceFetchAndOriginWarnings",
         "testCountdownClassOriginReadFailure",
         "testNotificationWarningAfterAuthorizationErrors",
-        "testRecoveryWarningsShowMissingSourceAndFailedOCR",
-        "testRecoveryWarningsShowCancellationAndRestart",
-        "testRecoveryModelAvailabilityAndReadFailureShowGuidance",
-        "testRecoveryModelRuntimeFailureCanRetry",
-        "testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry",
-        "testChangeReviewShowsInvalidItemAndPreviewFailure",
-        "testChangeReviewShowsUnusablePreviousEdit",
-        "testChangeReviewWriteFailureKeepsEditsAndCanRetry",
+        *RECOVERY_WARNING_TESTS,
         "testUnopenableSavedPDFShowsRecoveryGuidance",
         "testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",
         "testFileDetailWarningsDistinguishParseAndAcquisitionFailures",
