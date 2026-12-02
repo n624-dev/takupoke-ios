@@ -833,7 +833,9 @@ enum SimulatorEventsYearFixture {
         self.assertIn('assertRetainedChangeRows(stage: "after-relaunch")', after)
         workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
         long_runner = "(matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))"
-        self.assertIn("timeout-minutes: ${{ " + long_runner + " && 45 || 30 }}", workflow)
+        long_job = ("(matrix.probe_case == 'rows' || matrix.probe_case == 'warning-timetable-boundary' || "
+                    "(matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))")
+        self.assertIn("timeout-minutes: ${{ " + long_job + " && 45 || 30 }}", workflow)
         self.assertIn("TKPK_RELAUNCH_RUNNER_SECONDS: ${{ " + long_runner + " && 2400 || 1440 }}", workflow)
         self.assertIn('--timeout "$TKPK_RELAUNCH_RUNNER_SECONDS" --cleanup-grace 120', workflow)
 

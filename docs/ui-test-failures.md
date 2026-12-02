@@ -7075,3 +7075,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
 - `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
 - Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。
+
+### #243 iPhone SEの限定ジョブ枠を旧条件で照合
+
+- `f4e28b8e`、Linux／Swift 6.1.2。UIマニフェスト58件のうち `test_retained_row_checks_the_current_visible_screen_before_and_after_relaunch` が、iPhone SE限定ワークフローの45分枠に含まれる `warning-timetable-boundary` を想定していなかったため失敗した。先行 `e19df490` のworkflowとテストを照合し、統合前から同じ差があることを確認した。既存の `rows`・iOS 26の `yellow-contrast`・既定30分とラッパーの秒数を検査し、iPhone SEの専用ジョブ枠も同時に照合する。Simulatorは未実行。
