@@ -1649,6 +1649,17 @@ METHOD
         self.assertLess(strict.index("guard assessment.directLayoutsAllowed"), strict.index("return try makeLayouts(check: check)"))
         self.assertIn("return try await acquire(url, only: only, check: check).strictLayouts(check: check)", recognition)
 
+    def test_countdown_waits_for_the_native_string_even_when_the_field_should_be_empty(self):
+        checks = (ROOT / "tests/ui/ApplicationChecks+Notifications.swift").read_text()
+        editor = block(checks, "func testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors()")
+        entry = block(editor, "func enterDay(")
+        self.assertEqual(entry.count("digits.typeText("), 1)
+        self.assertIn("guard digits.exists, let observed = digits.value as? String else { return false }", entry)
+        self.assertIn("return observed == value", entry)
+        self.assertIn("XCTWaiter.wait(for: [input], timeout: 10), .completed", entry)
+        self.assertIn('enterDay("", replacingDigitCount: 1)\n        expectInvalidReminder()', editor)
+        self.assertIn('showField(in: personal, expected: "1")', editor)
+
     def test_all_source_tests_are_assigned_once_and_both_os_checks_are_required(self):
         manifest.validate_source(manifest.check_source())
         self.assertEqual(len(manifest.selected_tests("all")), 90)

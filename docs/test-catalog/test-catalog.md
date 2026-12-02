@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`b5142410545897fc6a9c6cae2a3b6951d8a6b11538fd1b5dbddc9c865c3d8770`
+`eade64f475770f9a91030812a81de07d39362dc0984f77f51a9d624c8c17267f`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -79,6 +79,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_picker_completion_rejects_missing_failed_skipped_duplicate_and_unknown_cases`
 - `test_event_cache_probe_changes_only_automatic_startup_in_isolated_copy`
 - `test_native_ocr_probe_preserves_actual_multiline_confidence_guard`
+- `test_countdown_waits_for_the_native_string_even_when_the_field_should_be_empty`
 - `test_all_source_tests_are_assigned_once_and_both_os_checks_are_required`
 - `test_missing_obsolete_or_duplicate_source_tests_fail`
 - `test_overlapping_manifest_is_rejected`

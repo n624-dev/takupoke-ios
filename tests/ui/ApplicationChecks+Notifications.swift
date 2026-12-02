@@ -486,7 +486,8 @@ extension ApplicationChecks {
             digits.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
             digits.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + value)
             let input = expectation(for: NSPredicate { _, _ in
-                digits.exists && (digits.value as? String ?? "") == value
+                guard digits.exists, let observed = digits.value as? String else { return false }
+                return observed == value
             }, evaluatedWith: digits)
             XCTAssertEqual(XCTWaiter.wait(for: [input], timeout: 10), .completed,
                            "Native editor must contain the complete input before saving")

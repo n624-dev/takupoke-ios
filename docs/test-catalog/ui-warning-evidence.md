@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`dbbbd74623e6194044d27074ae0eef0301ce87fa1e70e28424692af4d6849aa3`
+`fdc50514f93df8fce0c53aeb6015405b21fec104a1fa5258113930936798ef23`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -143,6 +143,7 @@ bash tools/test-manual-ui.sh
 - `test_picker_completion_rejects_missing_failed_skipped_duplicate_and_unknown_cases`
 - `test_event_cache_probe_changes_only_automatic_startup_in_isolated_copy`
 - `test_native_ocr_probe_preserves_actual_multiline_confidence_guard`
+- `test_countdown_waits_for_the_native_string_even_when_the_field_should_be_empty`
 - `test_all_source_tests_are_assigned_once_and_both_os_checks_are_required`
 - `test_missing_obsolete_or_duplicate_source_tests_fail`
 - `test_overlapping_manifest_is_rejected`

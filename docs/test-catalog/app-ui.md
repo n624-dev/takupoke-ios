@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`30a9d6c82a803a0240b244c4fc148c2df954531829c603025decd0945cc60c7c`
+`d6106091c335b04f305c4bcd153c7041df07addc2c81c1381edce7562ac4c8b1`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -135,6 +135,7 @@ bash tools/test-app-ui.sh
 - `test_picker_completion_rejects_missing_failed_skipped_duplicate_and_unknown_cases`
 - `test_event_cache_probe_changes_only_automatic_startup_in_isolated_copy`
 - `test_native_ocr_probe_preserves_actual_multiline_confidence_guard`
+- `test_countdown_waits_for_the_native_string_even_when_the_field_should_be_empty`
 - `test_all_source_tests_are_assigned_once_and_both_os_checks_are_required`
 - `test_missing_obsolete_or_duplicate_source_tests_fail`
 - `test_overlapping_manifest_is_rejected`
