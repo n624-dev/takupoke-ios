@@ -9,15 +9,18 @@ enum ManualEvidenceAnchor {
 extension ManualAssistanceChecks {
     func captureWarningEvidence(_ id: String, anchor: ManualEvidenceAnchor) {
         var observedFrame: CGRect?
+        var observedLabel = ""
         switch anchor {
         case let .text(label, targetID):
             let text = recoveryList.staticTexts[targetID.isEmpty ? label : targetID]
             _ = visible(text, towardTop: true, knownID: targetID,
                         textTarget: (label, { observedFrame = $0 }))
+            observedLabel = text.label
         case let .button(label, targetID):
             let button = recoveryList.buttons[targetID]
             _ = visible(button, towardTop: true, knownID: targetID, buttonLabel: label) {
                 observedFrame = $0.frame
+                observedLabel = $0.label
             }
         }
         guard let observedFrame, app.state == .runningForeground,
@@ -25,7 +28,7 @@ extension ManualAssistanceChecks {
             XCTFail("The manual recovery screenshot state is not visible: " + id)
             return
         }
-        saveWarningEvidence(id, screenshot: app.screenshot())
+        saveWarningEvidence(id, screenshot: app.screenshot(), label: observedLabel)
     }
 
     func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground() {

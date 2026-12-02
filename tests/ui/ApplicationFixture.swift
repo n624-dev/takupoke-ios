@@ -288,8 +288,9 @@ struct SimulatorApplication: App {
                 .overlay(alignment: .topLeading) {
                     if applicationReady {
                         VStack {
-                            Text("準備完了").font(.caption2)
+                            Text(verbatim: "Fixture ready").font(.caption2).foregroundStyle(.clear)
                                 .accessibilityIdentifier("fixture-ready")
+                                .accessibilityValue((Bundle.main.preferredLocalizations.first ?? "") + "|" + Locale.current.identifier.components(separatedBy: "@")[0])
                                 .allowsHitTesting(false)
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe") {
                                 Text(LocalAIFeaturePolicy.enabled ? "1" : "0").id(useAiFeatures)

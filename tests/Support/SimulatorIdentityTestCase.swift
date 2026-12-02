@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-#if targetEnvironment(simulator) && canImport(UIKit)
+#if canImport(UIKit)
 import CryptoKit
 import UIKit
 #endif
@@ -41,6 +41,27 @@ func simulatorExecutionIdentity(caseName: String) throws -> String {
 }
 
 class SimulatorIdentityTestCase: XCTestCase {
+    #if canImport(UIKit)
+    private var warningObservations: [(id: String, label: String, sha256: String)] = []
+    private var observedFixtureLocale: String?
+
+    override func tearDownWithError() throws {
+        try super.tearDownWithError()
+        guard !warningObservations.isEmpty else { return }
+        guard let observedFixtureLocale else {
+            XCTFail("Screenshot checks require an observed native app language and locale")
+            return
+        }
+        for observation in warningObservations {
+            let record = ["label": observation.label, "sha256": observation.sha256, "nativeLocale": observedFixtureLocale]
+            let description = try JSONSerialization.data(withJSONObject: record, options: .sortedKeys)
+            let metadata = XCTAttachment(data: description, uniformTypeIdentifier: "public.json")
+            metadata.name = "takupoke-label--" + observation.id
+            metadata.lifetime = .keepAlways
+            add(metadata)
+        }
+    }
+    #endif
     #if targetEnvironment(simulator) && canImport(UIKit)
     @MainActor private static var attemptedFailureScreenshot = false
 
@@ -95,13 +116,59 @@ class SimulatorIdentityTestCase: XCTestCase {
 }
 
 #if canImport(UIKit)
+enum NativeUILanguage {
+    #if TAKUPOKE_TEST_ENGLISH
+    static let language = "en"
+    static let locale = "en_US"
+    #elseif TAKUPOKE_TEST_FALLBACK
+    static let language = "fr"
+    static let locale = "fr_FR"
+    #elseif TAKUPOKE_TEST_PSEUDOLOCALIZATION
+    static let language = "en"
+    static let locale = "en_US"
+    #else
+    static let language = "ja"
+    static let locale = "ja_JP"
+    #endif
+
+    static var launchArguments: [String] {
+        var arguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        #if TAKUPOKE_TEST_PSEUDOLOCALIZATION
+        // Xcode's Double Length Pseudolanguage, resolved by Foundation.
+        arguments += ["-NSDoubleLocalizedStrings", "YES"]
+        #endif
+        return arguments
+    }
+
+    static var appLanguage: String { language == "fr" ? "ja" : language }
+}
+
 extension SimulatorIdentityTestCase {
-    func saveWarningEvidence(_ id: String, screenshot: XCUIScreenshot, textSize: String? = nil) {
+    func ui(_ japanese: @autoclosure () -> String, _ english: @autoclosure () -> String) -> String {
+        NativeUILanguage.appLanguage == "en" ? english() : japanese()
+    }
+
+    func confirmNativeLocale(in app: XCUIApplication) {
+        let ready = app.staticTexts["fixture-ready"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 45), app.debugDescription)
+        let expected = "\(NativeUILanguage.appLanguage)|\(NativeUILanguage.locale)"
+        let value = ready.value as? String
+        XCTAssertEqual(value, expected)
+        if value == expected { observedFixtureLocale = value }
+    }
+
+    func saveWarningEvidence(_ id: String, screenshot: XCUIScreenshot, label: String, textSize: String? = nil) {
         let image = screenshot.pngRepresentation
         guard (45...8 * 1024 * 1024).contains(image.count) else {
             XCTFail("The required warning screenshot has an invalid size: " + id)
             return
         }
+        guard !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, label.utf8.count <= 4096 else {
+            XCTFail("The required screenshot has no bounded observed accessibility label: " + id)
+            return
+        }
+        let digest = SHA256.hash(data: image).map { String(format: "%02x", $0) }.joined()
+        warningObservations.append((id: id, label: label, sha256: digest))
         let attachment = XCTAttachment(data: image, uniformTypeIdentifier: "public.png")
         attachment.name = "takupoke-warning--" + id + (textSize.map { "--" + $0 } ?? "")
         attachment.lifetime = .keepAlways

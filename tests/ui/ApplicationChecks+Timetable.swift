@@ -703,13 +703,14 @@ extension ApplicationChecks {
     #if TAKUPOKE_VOICEOVER_AUTOMATION
         @MainActor func testVoiceOverReadsTimetableCard() async throws {
             guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
-            tab("時間割")
+            let timetable = ui("時間割", "Timetable")
+            tab(timetable)
             let service = XCUIDevice.shared.voiceOverService
             try service.enable()
             defer { try? service.disable() }
             print("UI_VOICEOVER phase=enabled;value=\(service.isEnabled ? 1 : 0)")
-            let navigation = app.navigationBars["時間割"]
-            let headings = navigation.staticTexts.matching(identifier: "時間割")
+            let navigation = app.navigationBars[timetable]
+            let headings = navigation.staticTexts.matching(identifier: timetable)
             guard headings.count == 1 else {
                 XCTFail("VoiceOver needs one visible timetable heading")
                 return
@@ -751,7 +752,8 @@ extension ApplicationChecks {
                 utterances.append(output.utterance)
                 if output.utterance.contains("架空科目甲") { break }
             }
-            for name in ["架空科目甲", "架空教員甲", "架空教室甲"] {
+            for name in ["架空科目甲", "架空教員甲", "架空教室甲",
+                         ui("科目", "Subject"), ui("教員", "Teacher"), ui("教室", "Room")] {
                 XCTAssertTrue(utterances.contains { $0.contains(name) }, utterances.joined(separator: " | "))
             }
         }
@@ -786,7 +788,8 @@ extension ApplicationChecks {
 
     private func captureWeekNoticeEvidence(_ id: String, anchor: XCUIElement, textSize: String? = nil) {
         captureWarningEvidence(id, anchor: anchor, viewport: bodyViewport(navigation: "時間割"), textSize: textSize)
-        saveWarningEvidence(id + "-crop", screenshot: anchor.screenshot(), textSize: textSize)
+        saveWarningEvidence(id + "-crop", screenshot: anchor.screenshot(),
+                            label: observedCaptureLabel(anchor), textSize: textSize)
     }
 
     func testSharedTimetableRectanglesFollowVisibleOverlap() throws {

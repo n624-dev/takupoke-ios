@@ -24,7 +24,7 @@ extension ApplicationChecks {
             XCTFail("Native tab tap did not select its current control: " + app.debugDescription)
             return
         }
-        screen(title == "ホーム" ? "たくポケ" : title)
+        screen(title == ui("ホーム", "Home") ? ui("たくポケ", "Takupoke") : title)
     }
     func tap(_ title: String, searchEarlierRows: Bool = false) {
         let e = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).element(boundBy: 0)
@@ -83,7 +83,7 @@ extension ApplicationChecks {
     }
     func tapSetupNext(from title: String) {
         let navigation = app.navigationBars[title]
-        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", "次へ"))
+        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", ui("次へ", "Next")))
         guard navigation.waitForExistence(timeout: 45), buttons.count == 1 else {
             XCTFail("Setup must expose one next button on its current page")
             return
@@ -108,8 +108,9 @@ extension ApplicationChecks {
     }
     func materialSection(_ title: String, on page: String, preserveNearbySections: Bool = false) -> XCUIElement {
         let identifiers = [
-            "状態": "material-state-section", "操作": "material-actions-section",
-            "ファイル情報": "material-file-section", "解析結果": "material-analysis-section",
+            ui("状態", "Status"): "material-state-section", ui("操作", "Actions"): "material-actions-section",
+            ui("ファイル情報", "File Information"): "material-file-section",
+            ui("解析結果", "Analysis Results"): "material-analysis-section",
         ]
         let matches = app.staticTexts.matching(identifier: identifiers[title]!)
         let header = matches.element(boundBy: 0)
@@ -158,7 +159,7 @@ extension ApplicationChecks {
         return ObservedScreenGeometry.excludingFooter(observedSetupFooterFrame(), from: frame)
     }
     private func observedSetupFooterFrame() -> CGRect? {
-        let footers = app.buttons.matching(NSPredicate(format: "label == %@", "次へ"))
+        let footers = app.buttons.matching(NSPredicate(format: "label == %@", ui("次へ", "Next")))
             .allElementsBoundByIndex
         XCTAssertLessThanOrEqual(footers.count, 1, "Setup footer geometry must be unique")
         guard !footers.isEmpty else { return nil }

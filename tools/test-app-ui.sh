@@ -67,7 +67,7 @@ collect_app_warning_evidence() {
     local bundle="$1" log="$2" fallback="$3" phase="$4" result="$5"
     shift 5
     python3 -B tools/ui_warning_evidence.py --xcresult "$bundle" --log "$log" --fallback-log "$fallback" \
-        --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
+        --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
         --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
         --device "$device_name" --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
         --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" "$@"
@@ -200,6 +200,9 @@ while read -r device_type runtime runtime_version runtime_build; do
     create_simulator
     python3 -B tools/timed_command.py "App UI build iOS $ios_major" \
         xcodebuild "${xcode_args[@]}" build-for-testing
+    if [[ "${TKPK_CHECK_LOCALIZATION:-0}" == 1 ]]; then
+        python3 -B tools/check_localization.py --app "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
+    fi
     boot_simulator
     capture_week_badges() {
         local container

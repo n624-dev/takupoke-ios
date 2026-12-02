@@ -45,9 +45,21 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                            "exportedFileName": self.png.name}
         self.unrelated = {"suggestedHumanReadableName": "Test Runner Diagnostics", "exportedFileName": "../../unsafe"}
 
-    def export_fixture(self, entries=None, test=TEST):
-        manifest = [{"testIdentifier": f"ApplicationChecks/{test}()",
-                     "attachments": [self.attachment, self.unrelated] if entries is None else entries}]
+    def export_fixture(self, entries=None, test=TEST, *, profile="ja", label="Observed fictional label",
+                       omit_label=False, receipt_override=None):
+        attachments = [self.attachment, self.unrelated] if entries is None else list(entries)
+        registered = {match[1] for attachment in attachments
+                      if (match := evidence.SCREENSHOT.fullmatch(attachment["suggestedHumanReadableName"]))}
+        if not omit_label:
+            settings = evidence.language_settings(profile)
+            for checkpoint in registered:
+                metadata = {"label": label, "sha256": hashlib.sha256(self.png.read_bytes()).hexdigest(),
+                            "nativeLocale": f"{settings['appLanguage']}|{settings['locale']}"} | (receipt_override or {})
+                name = f"{checkpoint}.json"
+                (self.export / name).write_text(json.dumps(metadata), encoding="utf-8")
+                attachments.append({"suggestedHumanReadableName": f"takupoke-label--{checkpoint}.json",
+                                    "exportedFileName": name})
+        manifest = [{"testIdentifier": f"ApplicationChecks/{test}()", "attachments": attachments}]
         (self.export / "manifest.json").write_text(json.dumps(manifest))
 
     def collect(self):
@@ -59,6 +71,8 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(capture["id"], CAPTURE)
         self.assertEqual(capture["test"], TEST)
         self.assertEqual(capture["textSize"], "large")
+        self.assertEqual(capture["label"], "Observed fictional label")
+        self.assertEqual(capture["locale"], "ja_JP")
         self.assertEqual(capture["sha256"], hashlib.sha256(PNG).hexdigest())
         self.assertEqual(list(self.result.iterdir()), [self.result / capture["file"]])
         self.assertEqual((self.result / capture["file"]).read_bytes(), PNG)
@@ -145,7 +159,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual((capture["width"], capture["height"]), (670, 88))
         result = self.make_archive(capture=capture, png=crop, tests=[test])
         _, observed = review.inspect_archive(result, commit=COMMIT, run_id=123, attempt=2, major=26)
-        self.assertEqual(observed, [(checkpoint, 26, "light", "large", "iPhone 16")])
+        self.assertEqual(observed, [(checkpoint, 26, "light", "large", "iPhone 16", "ja")])
 
         self.export_fixture()
         with self.assertRaisesRegex(ValueError, "invalid dimensions"):
@@ -161,7 +175,8 @@ class ScreenshotEvidenceTests(unittest.TestCase):
     def test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit(self):
         registered = evidence.checkpoints()
         valid_tests = set(ui_test_manifest.selected_tests("all")) | set(ui_test_manifest.MANUAL_CASES) \
-            | set(ui_test_manifest.ISOLATED_WARNING_TESTS)
+            | set(ui_test_manifest.ISOLATED_WARNING_TESTS) \
+            | {test for tests in ui_test_manifest.LOCALIZATION_PROBES.values() for test in tests}
         self.assertTrue({case for case, _ in registered.values()} <= valid_tests)
         expected = evidence.read_json(evidence.CATALOG)["requiredCheckpoints"]
         self.assertEqual(len(set(expected)), len(expected))
@@ -199,11 +214,11 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
                 self.assertEqual((capture["test"], capture["textSize"], capture["position"]), (test, size, position))
 
-    def make_archive(self, *, capture=None, png=PNG, **changes):
+    def make_archive(self, *, capture=None, png=PNG, profile="ja", **changes):
         if capture is None:
             self.export_fixture()
             capture = self.collect()[0]
-        manifest = {"schemaVersion": 1, "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
+        manifest = {"schemaVersion": 2, **evidence.language_settings(profile), "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
                     "result": "passed", "device": "iPhone 16", "iOS": "26.5", "runtimeBuild": "23F77",
                     "sdk": "27.2", "appearance": "light", "systemTextSize": "large", "tests": [TEST],
                     "missing": [], "exportFailed": False, "screenshots": [capture]} | changes
@@ -218,7 +233,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26)
         digest, images = review.inspect_archive(result, **requirements)
         self.assertEqual(len(digest), 64)
-        self.assertEqual(images, [(CAPTURE, 26, "light", "large", "iPhone 16")])
+        self.assertEqual(images, [(CAPTURE, 26, "light", "large", "iPhone 16", "ja")])
         for changes in ({"commit": "b" * 40}, {"run_id": 99}, {"attempt": 3}, {"major": 27}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 review.inspect_archive(result, **(requirements | changes))
@@ -227,9 +242,28 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected files"):
             review.inspect_archive(result, **requirements)
 
+    def test_missing_native_label_receipt_or_language_is_rejected(self):
+        for case in ({"omit_label": True}, {"label": ""}, {"receipt_override": {"sha256": "x" * 64}},
+                     {"receipt_override": {"nativeLocale": "ja|en_US"}}):
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, "invalid observed label"):
+                self.export_fixture(**case)
+                self.collect()
+
+        self.export_fixture(profile="en")
+        [capture] = evidence.export_checkpoints(self.export, self.result, {TEST}, evidence.checkpoints(), "large", "en")
+        archive = self.make_archive(capture=capture, profile="en")
+        requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26)
+        _, observed = review.inspect_archive(archive, profile="en", **requirements)
+        self.assertEqual(observed, [(CAPTURE, 26, "light", "large", "iPhone 16", "en")])
+        with self.assertRaisesRegex(ValueError, "another commit, attempt or environment"):
+            review.inspect_archive(archive, profile="ja", **requirements)
+        forged = self.make_archive(capture=capture | {"locale": "ja_JP"}, profile="en")
+        with self.assertRaisesRegex(ValueError, "another language environment"):
+            review.inspect_archive(forged, profile="en", **requirements)
+
     def test_missing_required_route_prevents_review(self):
         with self.assertRaisesRegex(ValueError, "Missing route"):
-            review.check_coverage([(CAPTURE, 26, "light", "large", "iPhone 16")])
+            review.check_coverage([(CAPTURE, 26, "light", "large", "iPhone 16", "ja")])
 
     def test_passing_xctest_without_its_required_capture_fails_collection(self):
         xcresult = self.root / "owned.xcresult"
@@ -239,7 +273,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                                   result="passed", device="iPhone 16", runtime="26.5", build="23F77",
                                   sdk="27.2", appearance="light", text_size="large", xcresult=xcresult,
                                   log=self.root / "native.log", fallback_log=self.root / "fallback.log",
-                                  output=output, tests=[TEST])
+                                  output=output, tests=[TEST], language="ja")
         with patch.object(evidence.subprocess, "run") as command:
             with self.assertRaisesRegex(ValueError, "Passed UI phase is missing required evidence"):
                 evidence.collect(args)

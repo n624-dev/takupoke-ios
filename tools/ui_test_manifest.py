@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHECK_SOURCES = (
     "ApplicationChecks.swift",
     "ApplicationChecks+Navigation.swift",
+    "ApplicationChecks+Localization.swift",
     "NativeTabActivation.swift",
     "NativeTestContacts.swift",
     "ApplicationChecks+Changes.swift",
@@ -151,7 +152,18 @@ SERVICE_WARNING_TESTS = (
     "testStatusShowsPublisherUpdateWaiting",
 )
 TIMETABLE_WARNING_TEST = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
+LOCALIZED_SCREENS = ("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes",
+                     "testNativeLocalizedSupportAndSetupRoutes")
+LOCALIZATION_PROBES = {
+    "localization-screens": LOCALIZED_SCREENS,
+    "localization-fallback": ("testNativeUnsupportedLanguageFallsBackToJapanese",),
+    "localization-pseudolanguage": ("testNativePseudolanguageExpandsRealTabLabels",),
+    "localization-settings": ("testNativeSettingsLanguageChangeKeepsSavedClass",),
+    "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
+}
 PROBE_GROUPS = {
+    **LOCALIZATION_PROBES,
+    "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
     "warning-network": WARNING_NETWORK_TESTS,
     "warning-original": ("testUnopenableSavedPDFShowsRecoveryGuidance",),
     "warning-materials": ("testFileDetailWarningsDistinguishParseAndAcquisitionFailures",
@@ -307,6 +319,16 @@ SHARDS = {
     ),
 }
 
+# Run the evidence-owning tests on the same shard that exercises them in Japanese.
+# Probes isolate the system permission and iPad compatibility cases as before.
+_evidence_owners = json.loads((ROOT / "tests/ui-warning-evidence.json").read_text(encoding="utf-8"))["captures"]
+_error_partitions = {shard: tests for shard, tests in SHARDS.items() if shard != "W"}
+_warning_split = SHARDS["W"].index("testRecoveryWarningsShowMissingSourceAndFailedOCR")
+_error_partitions.update(W1=SHARDS["W"][:_warning_split], W2=SHARDS["W"][_warning_split:])
+PROBE_GROUPS.update({f"localization-errors-{shard}": tuple(test for test in tests if test in _evidence_owners)
+                     for shard, tests in _error_partitions.items()})
+
+
 REQUIRED_JOBS = frozenset(
     f"Application iOS {ios} UI {shard}" for ios in (26, 27) for shard in SHARDS
 )
@@ -339,7 +361,8 @@ def validate_source(source):
     declared = Counter(re.findall(r"\bfunc\s+(test\w+)\s*\(", source))
     if unknown := sorted(fixture_keys.keys() - declared.keys()):
         raise ValueError(f"Unknown UI launch fixture keys: {unknown}")
-    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS) for test in tests)
+    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS, *LOCALIZATION_PROBES.values())
+                       for test in tests)
     if any(count != 1 for count in selected.values()):
         raise ValueError("UI manifest contains duplicate tests")
     # VoiceOver has one implementation per conditional compilation branch.

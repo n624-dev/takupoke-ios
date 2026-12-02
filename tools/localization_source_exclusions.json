@@ -1,0 +1,23 @@
+[
+  {
+    "file": "ChangeAnalysis.swift",
+    "role": "state-comparison",
+    "literal": "月日",
+    "kind": "parser",
+    "reason": "Exact date header in the source workbook structure."
+  },
+  {
+    "file": "LinksAPI.swift",
+    "role": "state-comparison",
+    "literal": "高専Webシラバス",
+    "kind": "school",
+    "reason": "Classifies the original school link title with the incoming URL."
+  },
+  {
+    "file": "XLSXReader.swift",
+    "role": "state-comparison",
+    "literal": "月日",
+    "kind": "parser",
+    "reason": "Exact worksheet column header used to find the date column."
+  }
+]

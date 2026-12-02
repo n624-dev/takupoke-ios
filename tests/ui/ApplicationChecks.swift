@@ -8,7 +8,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["--reset-fixture", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launchArguments = ["--reset-fixture"] + NativeUILanguage.launchArguments
         let initialConditions: [String: [String]] = [
             "testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch": [
                 "--theme-probe", "--light-theme-probe", "--normal-only", "--fixture-input-trace",
@@ -186,7 +186,8 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             return
         }
         launchReady()
-        XCTAssertTrue(app.tabBars.buttons["ホーム"].waitForExistence(timeout: 30), app.debugDescription)
+        if name.contains("testNativePseudolanguageExpandsRealTabLabels") { return }
+        XCTAssertTrue(app.tabBars.buttons[ui("ホーム", "Home")].waitForExistence(timeout: 30), app.debugDescription)
     }
     override func tearDown() {
         browserFixture?.stop()
@@ -239,11 +240,21 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             return
         }
         if waitForReadyMarker {
-            XCTAssertTrue(app.staticTexts["fixture-ready"].waitForExistence(timeout: 45), app.debugDescription)
+            confirmNativeLocale(in: app)
         }
     }
     func screen(_ title: String) {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    func observedCaptureLabel(_ anchor: XCUIElement) -> String {
+        let label = anchor.label
+        if !label.isEmpty { return label }
+        let text = anchor.staticTexts.firstMatch
+        if text.exists, !text.label.isEmpty { return text.label }
+        let header = app.navigationBars.firstMatch
+        if header.exists, !header.label.isEmpty { return header.label }
+        return ""
     }
 
     func captureWarningEvidence(_ id: String, anchor: XCUIElement, viewport: CGRect? = nil,
@@ -256,6 +267,6 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             return
         }
         let screenshot = systemScreen ? XCUIScreen.main.screenshot() : app.screenshot()
-        saveWarningEvidence(id, screenshot: screenshot, textSize: textSize)
+        saveWarningEvidence(id, screenshot: screenshot, label: observedCaptureLabel(anchor), textSize: textSize)
     }
 }

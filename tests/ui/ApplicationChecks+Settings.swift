@@ -147,7 +147,7 @@ extension ApplicationChecks {
         captureWarningEvidence("retention-recovered-dialog", anchor: notice, viewport: app.frame)
         notice.buttons["閉じる"].tap()
         XCTAssertTrue(notice.waitForNonExistence(timeout: 10), "The recovery completion alert must close")
-        XCTAssertTrue(app.staticTexts["fixture-ready"].waitForExistence(timeout: 45), app.debugDescription)
+        confirmNativeLocale(in: app)
         XCTAssertTrue(app.tabBars.buttons["ホーム"].exists)
         let proof = app.staticTexts["fixture-retention-proof"]
         let preserved = expectation(for: NSPredicate(format: "label == %@", "marker=1;old=0;prefs=1;public=1;original=1;archive=1"),
@@ -1259,6 +1259,7 @@ extension ApplicationChecks {
         later.tap()
         XCTAssertTrue(changed.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons["ホーム"].waitForExistence(timeout: 30), app.debugDescription)
+        confirmNativeLocale(in: app)
         XCTAssertFalse(warning.exists, app.debugDescription)
     }
 }

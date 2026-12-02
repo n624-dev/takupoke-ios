@@ -21,24 +21,24 @@ final class ManualAssistanceChecks:SimulatorIdentityTestCase {
     }
     func launch(_ flags:[String]=[]) {
         completedManualEdits = 0
-        app.launchArguments=["--reset-fixture","--manual-ui","--fixture-input-trace","--fixture-year-input-trace","--manual-integral-rails","-AppleLanguages","(ja)","-AppleLocale","ja_JP"]+flags
+        app.launchArguments=["--reset-fixture","--manual-ui","--fixture-input-trace","--fixture-year-input-trace","--manual-integral-rails"] + NativeUILanguage.launchArguments + flags
         guard launchApplicationOnce() else { return }
-        guard pressNativeTabIcon("設定", in: app, timeout: nativeStateTimeout) else { return }
+        guard pressNativeTabIcon(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout) else { return }
         let selected=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
-            let current=self.app.tabBars.buttons.matching(NSPredicate(format:"label == %@","設定")).allElementsBoundByAccessibilityElement
+            let current=self.app.tabBars.buttons.matching(NSPredicate(format:"label == %@",ui("設定", "Settings"))).allElementsBoundByAccessibilityElement
             return current.count==1 && current[0].isSelected
         },object:nil)
         guard XCTWaiter.wait(for:[selected],timeout:nativeStateTimeout) == .completed else {
             XCTFail("The Settings tab must be selected after one tap");return
         }
-        let files=app.collectionViews["manual-settings-list"].buttons["時間割ファイル"]
-        let fileButton=visible(files,buttonLabel:"時間割ファイル",ownerID:"manual-settings-list",barTitle:"設定")
+        let files=app.collectionViews["manual-settings-list"].buttons[ui("時間割ファイル", "Timetable Files")]
+        let fileButton=visible(files,buttonLabel:ui("時間割ファイル", "Timetable Files"),ownerID:"manual-settings-list",barTitle:ui("設定", "Settings"))
         // The list cancelled a long synthesized contact. Briefly press the
         // same current, fully visible button once.
         fileButton.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.05)
-        tap("通常時間割の詳細を見る",ownerID:"manual-materials-list",barTitle:"時間割ファイル")
-        tap("端末内で復旧する",ownerID:"manual-analysis-list",barTitle:"通常時間割")
-        tap("端末内で復旧を開始")
+        tap(ui("通常時間割の詳細を見る", "View Regular Timetable Details"),ownerID:"manual-materials-list",barTitle:ui("時間割ファイル", "Timetable Files"))
+        tap(ui("端末内で復旧する", "Recover on This Device"),ownerID:"manual-analysis-list",barTitle:ui("通常時間割", "Regular Timetable"))
+        tap(ui("端末内で復旧を開始", "Start On-Device Recovery"))
     }
     func launchApplicationOnce()->Bool {
         // Observe the same cold-launch preconditions as the application suite.
@@ -71,10 +71,7 @@ final class ManualAssistanceChecks:SimulatorIdentityTestCase {
         }
         print("TAKUPOKE-MANUAL-LAUNCH ready;state=\(observedState);frame=\(observedFrame)")
         app.launch()
-        guard app.staticTexts["fixture-ready"].waitForExistence(timeout:45) else {
-            XCTFail("Manual fixture did not become ready: "+app.debugDescription)
-            return false
-        }
+        confirmNativeLocale(in: app)
         return true
     }
 }

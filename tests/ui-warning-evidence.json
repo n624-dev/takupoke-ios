@@ -1498,6 +1498,216 @@
         "state": "optional-replacement-adopted",
         "position": "current"
       }
+    ],
+    "testNativeLocalizedTabRoutesKeepSchoolData": [
+      {
+        "id": "localized-home",
+        "screen": "Home",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-links",
+        "screen": "Links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-hidden-links",
+        "screen": "Hidden links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-timetable",
+        "screen": "Timetable",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-timetable-changes",
+        "screen": "Timetable changes",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativeLocalizedDataSettingsRoutes": [
+      {
+        "id": "localized-settings",
+        "screen": "Settings",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-status",
+        "screen": "Status",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files",
+        "screen": "Files",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-regular",
+        "screen": "Files regular",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-changes",
+        "screen": "Files changes",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-exam",
+        "screen": "Files exam",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-files-return",
+        "screen": "Files return",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-school-events",
+        "screen": "School events",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data",
+        "screen": "Account data",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data-links",
+        "screen": "Account data links",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data-names",
+        "screen": "Account data names",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-account-data-times",
+        "screen": "Account data times",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-countdown",
+        "screen": "Countdown",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativeLocalizedSupportAndSetupRoutes": [
+      {
+        "id": "localized-ai-models",
+        "screen": "Ai models",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-notification-settings",
+        "screen": "Notification settings",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-data",
+        "screen": "Setup data",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-files",
+        "screen": "Setup files",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-class",
+        "screen": "Setup class",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-notifications",
+        "screen": "Setup notifications",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-help",
+        "screen": "Help",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about",
+        "screen": "About",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about-terms",
+        "screen": "About terms",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about-privacy",
+        "screen": "About privacy",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-about-licenses",
+        "screen": "About licenses",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativeUnsupportedLanguageFallsBackToJapanese": [
+      {
+        "id": "localized-unsupported-language",
+        "screen": "Unsupported language",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativePseudolanguageExpandsRealTabLabels": [
+      {
+        "id": "localized-pseudolanguage",
+        "screen": "Pseudolanguage",
+        "state": "localized-screen",
+        "position": "current"
+      }
+    ],
+    "testNativeIPadCompatibilityInBothOrientations": [
+      {
+        "id": "localized-ipad-portrait",
+        "screen": "Ipad portrait",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-ipad-landscape",
+        "screen": "Ipad landscape",
+        "state": "localized-screen",
+        "position": "current"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -1725,6 +1935,39 @@
     "week-warning-material-recovery",
     "week-warning-recovered-single",
     "week-warning-recovered-single-crop",
-    "week-weekend-makeup-and-event"
+    "week-weekend-makeup-and-event",
+    "localized-home",
+    "localized-links",
+    "localized-hidden-links",
+    "localized-timetable",
+    "localized-timetable-changes",
+    "localized-settings",
+    "localized-status",
+    "localized-files",
+    "localized-files-regular",
+    "localized-files-changes",
+    "localized-files-exam",
+    "localized-files-return",
+    "localized-school-events",
+    "localized-account-data",
+    "localized-account-data-links",
+    "localized-account-data-names",
+    "localized-account-data-times",
+    "localized-countdown",
+    "localized-ai-models",
+    "localized-notification-settings",
+    "localized-setup-data",
+    "localized-setup-files",
+    "localized-setup-class",
+    "localized-setup-notifications",
+    "localized-help",
+    "localized-about",
+    "localized-about-terms",
+    "localized-about-privacy",
+    "localized-about-licenses",
+    "localized-unsupported-language",
+    "localized-pseudolanguage",
+    "localized-ipad-portrait",
+    "localized-ipad-landscape"
   ]
 }

@@ -1,0 +1,61 @@
+# 日本語・英語の文言、OS言語選択、実画面と配布リソース
+
+対応関係・宣言名・実行方法のSHA-256：
+`3cdbcd3856961f64a9f326f27d5811b0abd471ab2fef3d9d0c614aca23ebe6c8`
+
+環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
+
+```bash
+python3 -B tools/check_localization.py
+python3 -B -m unittest discover -s tests -p test_localization.py -v
+bash tools/test-app-ui.sh
+bash tools/test-manual-ui.sh
+```
+
+## 変更時に確認するソース
+
+- [.github/workflows/ios-localization.yml](../../.github/workflows/ios-localization.yml)
+- [tools/check_localization.py](../../tools/check_localization.py)
+- [tools/localization_source_checks.py](../../tools/localization_source_checks.py)
+- [tools/localization_source_exclusions.json](../../tools/localization_source_exclusions.json)
+- [tools/localization_test_matrix.py](../../tools/localization_test_matrix.py)
+
+## [tests/test_localization.py](../../tests/test_localization.py)
+
+- `test_placeholder_roles_types_and_positions_are_preserved`
+- `test_plural_forms_require_singular_plural_and_original_numeric_types`
+- `test_multiple_plural_variables_have_distinct_correct_positions`
+- `test_english_glossary_american_spelling_and_missing_localizations`
+- `test_duplicate_json_keys_are_rejected`
+- `test_literal_audit_covers_localizable_verbatim_and_state_inputs`
+- `test_compiled_resources_require_native_fallback_identity_and_both_languages`
+- `test_native_matrix_selects_each_registered_evidence_owner_in_english`
+
+## [tests/test_ui_warning_evidence.py](../../tests/test_ui_warning_evidence.py)
+
+- `test_only_the_registered_synthetic_png_is_exported`
+- `test_native_attachment_suffix_preserves_the_checkpoint_owner_and_text_size`
+- `test_native_attachment_suffix_rejects_non_index_uuid_forms`
+- `test_unknown_checkpoint_unselected_test_and_unsafe_paths_fail_closed`
+- `test_duplicate_checkpoint_fails`
+- `test_default_checkpoints_reject_an_unexpected_text_size_override`
+- `test_bad_png_never_becomes_evidence`
+- `test_middle_corruption_is_rejected_even_with_an_intact_header_and_end`
+- `test_real_sized_notice_crop_passes_collection_and_archive_review`
+- `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
+- `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
+- `test_review_checks_exact_commit_attempt_and_file_bytes`
+- `test_missing_native_label_receipt_or_language_is_rejected`
+- `test_missing_required_route_prevents_review`
+- `test_passing_xctest_without_its_required_capture_fails_collection`
+- `test_required_both_explicit_distinct_receipts`
+
+## [tests/ui/ApplicationChecks+Localization.swift](../../tests/ui/ApplicationChecks+Localization.swift)
+
+- `testNativeLocalizedTabRoutesKeepSchoolData`
+- `testNativeLocalizedDataSettingsRoutes`
+- `testNativeLocalizedSupportAndSetupRoutes`
+- `testNativeUnsupportedLanguageFallsBackToJapanese`
+- `testNativePseudolanguageExpandsRealTabLabels`
+- `testNativeSettingsLanguageChangeKeepsSavedClass`
+- `testNativeIPadCompatibilityInBothOrientations`

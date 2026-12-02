@@ -757,6 +757,15 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
                 settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='DEBUG'
     # The generated object's IDs are numeric; real project's IDs have A-F/9 prefixes.
     test_target=next(k for k,v in generated['objects'].items() if v.get('productType')=='com.apple.product-type.bundle.ui-testing')
+    test_configs = generated['objects'][generated['objects'][test_target]['buildConfigurationList']]['buildConfigurations']
+    language = os.environ.get('TKPK_UI_LANGUAGE', 'ja')
+    language_conditions = {'ja': '', 'en': 'TAKUPOKE_TEST_ENGLISH', 'fr': 'TAKUPOKE_TEST_FALLBACK',
+                           'pseudo': 'TAKUPOKE_TEST_PSEUDOLOCALIZATION'}
+    if language not in language_conditions:
+        raise ValueError('Unsupported native UI test profile')
+    conditions = [language_conditions[language]]
+    if os.environ.get('TKPK_VOICEOVER_AUTOMATION') == '1':
+        conditions.append('TAKUPOKE_VOICEOVER_AUTOMATION')
     app_target='D00000000000000000000001'
     for key,obj in generated['objects'].items():
         if obj.get('isa') in ['PBXProject','PBXNativeTarget','PBXGroup'] and key!=test_target: continue
@@ -769,8 +778,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None):
             obj['remoteInfo']='Takupoke'
         if obj.get('isa')=='XCBuildConfiguration':
             obj['buildSettings']['TEST_TARGET_NAME']='Takupoke'
-            if os.environ.get('TKPK_VOICEOVER_AUTOMATION')=='1':
-                obj['buildSettings']['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='TAKUPOKE_VOICEOVER_AUTOMATION'
+            if key in test_configs:
+                obj['buildSettings']['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = ' '.join(filter(None, conditions))
         real['objects'][key]=obj
     add_swift_sources(real, test_target,
                       (check_root/'tests/ui'/name for name in check_sources[1:]), '9B')

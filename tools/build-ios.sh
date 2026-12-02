@@ -19,7 +19,8 @@ python3 -B tools/parallel_build.py "$scratch_dir"
 app_path="$scratch_dir/DerivedData/Build/Products/Release-iphoneos/Takupoke.app"
 test -f "$app_path/Info.plist"
 test -x "$app_path/Takupoke"
-python3 - "$app_path" <<'PYAPP'
+python3 -B tools/check_localization.py --app "$app_path"
+python3 - "$app_path" <<'PYICON'
 import plistlib
 import sys
 from pathlib import Path
@@ -30,13 +31,8 @@ assert info["MinimumOSVersion"] == "26.0"
 assert info["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait"]
 assert info["CFBundleIcons"]["CFBundlePrimaryIcon"]["CFBundleIconName"] == "AppIcon"
 assert (app / "Assets.car").is_file()
-assert info["CFBundleDevelopmentRegion"] == "ja"
-for language in ("ja", "en"):
-    for table in ("Localizable", "InfoPlist"):
-        resource = app / f"{language}.lproj" / f"{table}.strings"
-        assert resource.is_file() and resource.stat().st_size, f"Missing compiled localization: {resource}"
-print("Verified compiled portrait setting, app icon, and Japanese and English resources.")
-PYAPP
+print("Verified compiled portrait setting and app icon resources.")
+PYICON
 # This initial app has no entitlements. Stop if capabilities are introduced
 # without updating the source generation and permission checks.
 if [[ -e "$app_path/embedded.mobileprovision" ]]; then

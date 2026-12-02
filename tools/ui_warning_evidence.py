@@ -15,6 +15,19 @@ CATALOG = ROOT / "tests/ui-warning-evidence.json"
 CHECKPOINT_ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 EXPORT_UUID = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
 SCREENSHOT = re.compile(rf"takupoke-warning--({CHECKPOINT_ID})(?:--([a-z0-9-]+))?(?:(?:_[0-9]+_{EXPORT_UUID})?\.png)?")
+LABEL = re.compile(rf"takupoke-label--({CHECKPOINT_ID})(?:(?:_[0-9]+_{EXPORT_UUID})?\.json)?")
+LANGUAGE_PROFILES = {
+    "ja": ("ja", "ja", "ja_JP", False),
+    "en": ("en", "en", "en_US", False),
+    "fr": ("fr", "ja", "fr_FR", False),
+    "pseudo": ("en", "en", "en_US", True),
+}
+LANGUAGE_FIELDS = ("requestedLanguage", "appLanguage", "locale", "pseudolocalized")
+
+
+def language_settings(profile):
+    return dict(zip(LANGUAGE_FIELDS, LANGUAGE_PROFILES[profile]))
+
 IDENTIFIER = re.compile(r"(?:PickerTapChecks\.)?(?:ApplicationChecks|ManualAssistanceChecks)/(test[A-Za-z0-9_]+)(?:\(\))?")
 FAILED_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.(?:ApplicationChecks|ManualAssistanceChecks) (test\w+)\]' (?:failed|started)")
 FILE_NAME = re.compile(r"[\w.-]{1,200}", re.ASCII)
@@ -87,8 +100,8 @@ def image_bytes(path):
         return stream.read(MAX_BYTES + 1)
 
 
-def write_image(output, test, settings, data):
-    width, height = png_dimensions(data, element_crop=settings.get("captureKind") == "element-crop")
+def write_image(output, test, settings, data, *, dimensions=None):
+    width, height = dimensions or png_dimensions(data, element_crop=settings.get("captureKind") == "element-crop")
     identifier, size = settings["id"], settings["textSize"]
     file_name = f"{test}--{identifier}--{size}.png"
     with (output / file_name).open("xb") as stream:
@@ -97,12 +110,29 @@ def write_image(output, test, settings, data):
             "width": width, "height": height}
 
 
-def export_checkpoints(export_dir, output, selected, registered, text_size):
+def export_checkpoints(export_dir, output, selected, registered, text_size, profile="ja"):
     screenshots = []
+    settings = language_settings(profile)
+    locale_receipt = settings["appLanguage"] + "|" + settings["locale"]
     seen = set()
     for group in read_json(export_dir / "manifest.json"):
         test = IDENTIFIER.fullmatch(group.get("testIdentifier", ""))
-        for attachment in group.get("attachments", []):
+        labels = {}
+        captures = group.get("attachments", [])
+        for attachment in captures:
+            name = attachment.get("suggestedHumanReadableName", "")
+            if not name.startswith("takupoke-label--"):
+                continue
+            captured = LABEL.fullmatch(name)
+            exported = attachment.get("exportedFileName", "")
+            if (captured is None or captured[1] in labels or not FILE_NAME.fullmatch(exported)
+                    or not exported.endswith(".json")):
+                raise ValueError("Invalid or duplicate observed label attachment")
+            record = export_dir / exported
+            if record.is_symlink() or not record.is_file() or not 0 < record.stat().st_size <= 32768:
+                raise ValueError("Observed label attachment is missing or oversized")
+            labels[captured[1]] = read_json(record)
+        for attachment in captures:
             name = attachment.get("suggestedHumanReadableName", "")
             if not name.startswith("takupoke-warning--"):
                 continue
@@ -122,9 +152,22 @@ def export_checkpoints(export_dir, output, selected, registered, text_size):
             if override != TEXT_SIZE_OVERRIDES.get(identifier):
                 raise ValueError("Unexpected Dynamic Type override for screenshot: " + identifier)
             contents = image_bytes(export_dir / exported)
-            record = {**registered[identifier][1], "textSize": override or text_size}
-            screenshots.append(write_image(output, case_name, record, contents))
+            dimensions = png_dimensions(contents, element_crop=registered[identifier][1].get("captureKind") == "element-crop")
+            description = labels.pop(identifier, None)
+            if (not isinstance(description, dict) or set(description) != {"label", "sha256", "nativeLocale"}
+                    or not bounded_label(description["label"]) or description["nativeLocale"] != locale_receipt
+                    or description["sha256"] != hashlib.sha256(contents).hexdigest()):
+                raise ValueError("Missing or invalid observed label for screenshot: " + identifier)
+            record = {**registered[identifier][1], **settings,
+                      "textSize": override or text_size, "label": description["label"]}
+            screenshots.append(write_image(output, case_name, record, contents, dimensions=dimensions))
+        if labels:
+            raise ValueError("Observed labels have no matching XCTest screenshots")
     return screenshots
+
+
+def bounded_label(label):
+    return isinstance(label, str) and bool(label.strip()) and len(label.encode("utf-8")) <= 4096
 
 
 def collect(args):
@@ -153,7 +196,7 @@ def collect(args):
                 subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(args.xcresult),
                                 "--output-path", str(export_dir)], check=True, timeout=120)
                 if (export_dir / "manifest.json").is_file():
-                    records = export_checkpoints(export_dir, output, selected, registered, args.text_size)
+                    records = export_checkpoints(export_dir, output, selected, registered, args.text_size, args.language)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         export_error = error
     missing = sorted(expected - {record["id"] for record in records})
@@ -170,10 +213,10 @@ def collect(args):
                 diagnostic_case = attempts[-1]
             records.append(write_image(output, diagnostic_case, {
                 "screen": "simulator", "state": "test-failure", "id": "failure-diagnostic",
-                "position": "current", "textSize": args.text_size,
+                "position": "current", "textSize": args.text_size, **language_settings(args.language),
             }, data))
     manifest = {
-        "schemaVersion": 1, "commit": args.commit, "runID": args.run_id, "attempt": args.attempt,
+        "schemaVersion": 2, **language_settings(args.language), "commit": args.commit, "runID": args.run_id, "attempt": args.attempt,
         "phase": args.phase, "result": args.result, "device": args.device, "iOS": args.runtime,
         "runtimeBuild": args.build, "sdk": args.sdk, "appearance": args.appearance,
         "systemTextSize": args.text_size, "tests": sorted(selected), "missing": missing,
@@ -206,6 +249,7 @@ def main():
     parser.add_argument("--sdk", required=True)
     parser.add_argument("--appearance", choices=("light", "dark"), required=True)
     parser.add_argument("--text-size", choices=sorted(TEXT_SIZES), required=True)
+    parser.add_argument("--language", choices=LANGUAGE_PROFILES, required=True)
     parser.add_argument("--result", choices=("passed", "failed"), required=True)
     parser.add_argument("tests", nargs="*")
     collect(parser.parse_args())

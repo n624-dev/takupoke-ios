@@ -11,7 +11,7 @@ WARNING_EVIDENCE_JOBS = {"Warning evidence / small-dark", "Warning evidence / sm
                          "Warning evidence / large-light",
                          "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
                          "Warning evidence / permission-ios27"}
-REQUIRED = ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests"} | WARNING_EVIDENCE_JOBS
+REQUIRED = ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests", "Localization checks"} | WARNING_EVIDENCE_JOBS
 
 
 def api(path, *, pages=False):
