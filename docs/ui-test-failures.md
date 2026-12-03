@@ -7458,3 +7458,4 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iPhone SEの統合週警告で架空の試験返却資料の保存に失敗（2026-12-03）
 
 - `5fe25de4` の [iPhone SE限定47084918078・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47084918078/job/144178298072)、iOS 26.5／SDK 27.2。週警告・クラス行は52.5pt、2倍の画面でスクロール後の授業を確認した。再起動後に実ストアを開き試験資料を保存したが、試験返却資料は `SpecialScheduleStore.save` で `invalidState` を返した。保存前の実検査でスコープと専用時刻日が有効、5日・17クラス・8時刻・1授業を観測した。元資料を登録した段階の記録はなかった。ケース296.343秒。試験返却資料の再読込後に警告が消える確認は未到達。
+- `recoverSpecials|newStagingURL|hasValidConsecutiveTimes|testReturnClockDateAndLegacyRawTimesSurviveSqliteReopen` で、正常起動の架空試験・返却の保存と比較した。再起動の同じUIGraphicsPDFRendererで、同じ文面の展開と保存準備に1回目は約184ms、2回目は約1.4msを記録した。2回目のPDFのバイト数は未観測。通常の開始時と同じく、架空のPDFを一度生成し、各種類の独立したファイル名・作業ファイル・解析結果を実ストアへ保存する。最初にネイティブPDFを1ページ開けることを確認する。専用時刻日・スコープの検証と週画面の再起動後の条件は維持する。
