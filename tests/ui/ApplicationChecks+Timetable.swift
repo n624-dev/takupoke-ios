@@ -683,9 +683,13 @@ extension ApplicationChecks {
                         let originalWeek = calendar.label
                         let next = app.buttons[ui("翌週", "Next Week")].exists
                         XCTAssertTrue(next || app.buttons[ui("前週", "Previous Week")].exists)
-                        // Start the vertical drag on a list label instead of the segmented control above the grid.
-                        let scrollLabels = app.collectionViews.staticTexts.matching(NSPredicate(format:"label IN %@",
-                            [ui("週の時間割", "Weekly Timetable"), ui("時間割変更の選択した資料はまだ反映されていません。正常な解析結果がありません。", "The selected document for Timetable Changes has not been applied yet. No successful analysis result is available.")]))
+                        // The heading can be too high to start an upward drag. A visible part of the day header also scrolls.
+                        let scrollLabels = app.collectionViews.descendants(matching: .any).matching(NSCompoundPredicate(
+                            orPredicateWithSubpredicates: [
+                                NSPredicate(format: "label IN %@",
+                                    [ui("週の時間割", "Weekly Timetable"), ui("時間割変更の選択した資料はまだ反映されていません。正常な解析結果がありません。", "The selected document for Timetable Changes has not been applied yet. No successful analysis result is available.")]),
+                                NSPredicate(format: "identifier == %@", "timetable-day-" + day),
+                            ]))
                         _ = visible(headers[0], navigation: ui("時間割", "Timetable"), scrollLabels: scrollLabels,
                                     allowPartiallyVisibleScrollLabels: true)
                         let aligned = try gridMetrics()
