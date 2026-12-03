@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`f40ef14951aedc33b766dae73836dbfa36ccc7324edbae54f1451eaf95e180d9`
+`2817f02a58b7900dc995f5cac7ba26d1a14ec6c1afad2e78af1eaaec6774d1ed`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -112,7 +112,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `test_successful_notification_probe_observes_os_before_deleting_simulator`
 - `test_headless_runner_keeps_all_selected_ui_cases_and_actual_size_commands`
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
-- `test_both_shards_on_both_os_preserve_selection_and_os_size_checks`
+- `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`

@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`ea0e6feb84705f276519b3cec03c8ae303a45b4d740eeef39368f70017c3a301`
+`407d348a52ea9b28bf8d02fe5f437a41fe28085a56d6cc4adc2a9cc378860d31`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -54,7 +54,7 @@ bash tools/test-manual-ui.sh
 - `test_successful_notification_probe_observes_os_before_deleting_simulator`
 - `test_headless_runner_keeps_all_selected_ui_cases_and_actual_size_commands`
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
-- `test_both_shards_on_both_os_preserve_selection_and_os_size_checks`
+- `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`

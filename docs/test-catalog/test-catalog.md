@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`5e1b0c69c1c18ed494b87eeff7d44713835a5c2100bc04780a343bfad27fdf30`
+`b75cdd13b7e3cb103dab49e2b1650719356998c771b1026bce1b77e277460d68`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -117,7 +117,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_successful_notification_probe_observes_os_before_deleting_simulator`
 - `test_headless_runner_keeps_all_selected_ui_cases_and_actual_size_commands`
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
-- `test_both_shards_on_both_os_preserve_selection_and_os_size_checks`
+- `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`

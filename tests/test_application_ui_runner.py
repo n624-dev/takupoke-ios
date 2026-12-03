@@ -467,10 +467,21 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("exactly one native identity", result.stdout + result.stderr)
 
-    def test_both_shards_on_both_os_preserve_selection_and_os_size_checks(self):
+    def test_all_shards_on_both_os_preserve_selection_and_os_size_checks(self):
+        short_phases = ("remaining", "notifications")
+        expected_phases = {
+            "A": short_phases,
+            "B": ("week-motion", "before-settings", "settings", "after-settings", "voiceover", "notifications"),
+            "W1": short_phases,
+            "W2": ("remaining",),
+        }
+        self.assertEqual(set(expected_phases), set(manifest.SHARDS))
         for ios in (26, 27):
             for shard in manifest.SHARDS:
                 with self.subTest(ios=ios, shard=shard):
+                    phases = expected_phases[shard]
+                    phase_count = len(phases)
+                    separate_notifications = ios == 26 and "notifications" in phases
                     result, calls = self.run_synthetic_runner(ios, shard)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertNotIn("TAKUPOKE_AX_SERVICES ", result.stdout)
@@ -478,14 +489,13 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                     resolutions = [call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" in call]
                     self.assertEqual(len(resolutions), 1)
                     builds = [call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" not in call]
-                    phase_count = 6 if shard == "B" else 2
                     self.assertEqual(len(builds), 1 + phase_count + (3 if shard == "B" else 0))
                     self.assertEqual(builds[0][-1], "build-for-testing")
                     self.assertFalse(any(arg.startswith("-only-testing:") for arg in builds[0]))
                     boot = ["xcrun", "simctl", "boot", "00000000-0000-0000-0000-000000000001"]
                     self.assertLess(calls.index(builds[0]), calls.index(boot))
                     frontends = [call for call in calls if call[0] == "open"]
-                    self.assertEqual(len(frontends), 2)
+                    self.assertEqual(len(frontends), 2 if ios == 27 or separate_notifications else 1)
                     frontend = frontends[0]
                     self.assertEqual(Path(frontend[2]).name, "Simulator.app" if ios == 26 else "DeviceHub.app")
                     self.assertEqual(frontend[3:], ["--args", "-CurrentDeviceUDID", "00000000-0000-0000-0000-000000000001"]
@@ -501,8 +511,6 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                         self.assertLess(calls.index(window), calls.index(builds[1]))
                     self.assertTrue(all(build[-1] == "test-without-building" for build in builds[1:]))
                     batches = builds[1:1 + phase_count]
-                    phases = (("week-motion", "before-settings", "settings", "after-settings", "voiceover", "notifications")
-                              if shard == "B" else ("remaining", "notifications"))
                     selected = []
                     for phase, batch in zip(phases, batches, strict=True):
                         tests = [arg.rsplit("/", 1)[1] for arg in batch if arg.startswith("-only-testing:")]
@@ -510,8 +518,8 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                         selected.extend(tests)
                     self.assertEqual(len(selected), len(manifest.SHARDS[shard]))
                     self.assertEqual(sorted(selected), sorted(manifest.SHARDS[shard]))
-                    notification = batches[-1]
-                    if ios == 26:
+                    if separate_notifications:
+                        notification = batches[-1]
                         retired = ["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000001"]
                         ready = ["xcrun", "simctl", "bootstatus", "00000000-0000-0000-0000-000000000002", "-b"]
                         self.assertLess(calls.index(batches[-2]), calls.index(retired))
@@ -529,7 +537,7 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                                             for build in builds))
                     sizes = [call[-1] for call in calls if call[:2] == ["xcrun", "simctl"]
                              and "content_size" in call]
-                    self.assertEqual(sizes, ["large"] * (2 if ios == 26 else 1) + (["extra-small", "extra-extra-extra-large",
+                    self.assertEqual(sizes, ["large"] * (2 if separate_notifications else 1) + (["extra-small", "extra-extra-extra-large",
                         "accessibility-extra-extra-extra-large"] if shard == "B" else []))
                     for build in builds[1 + phase_count:]:
                         self.assertEqual(build[-1], "test-without-building")
