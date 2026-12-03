@@ -18,17 +18,7 @@ extension ApplicationChecks {
     }
     func requireSelectedTab(_ title: String) {
         let destination = title == ui("ホーム", "Home") ? ui("たくポケ", "Takupoke") : title
-        let selected = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                guard let root = try? self.app.snapshot(),
-                      let nodes = self.snapshotNodes(in: root) else { return false }
-                let tabBars = nodes.filter { $0.elementType == .tabBar && self.usable($0.frame) }
-                guard tabBars.count == 1, let tabBar = tabBars.first,
-                      let controls = self.snapshotNodes(in: tabBar) else { return false }
-                let matches = controls.filter { $0.elementType == .button && $0.label == title && self.usable($0.frame) }
-                return matches.count == 1 && matches[0].isSelected
-            }, object: nil)
-        guard XCTWaiter.wait(for: [selected], timeout: 45) == .completed else {
+        guard waitForSelectedNativeTab(title, in: app, timeout: 45) else {
             recoveryScreenshot("tab-selection-unresolved-" + title)
             XCTFail("Native tab tap did not select its current control: " + app.debugDescription)
             return

@@ -24,11 +24,7 @@ final class ManualAssistanceChecks:SimulatorIdentityTestCase {
         app.launchArguments=["--reset-fixture","--manual-ui","--fixture-input-trace","--fixture-year-input-trace","--manual-integral-rails"] + NativeUILanguage.launchArguments + flags
         guard launchApplicationOnce() else { return }
         guard pressNativeTabIcon(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout) else { return }
-        let selected=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
-            let current=self.app.tabBars.buttons.matching(NSPredicate(format:"label == %@",self.ui("設定", "Settings"))).allElementsBoundByAccessibilityElement
-            return current.count==1 && current[0].isSelected
-        },object:nil)
-        guard XCTWaiter.wait(for:[selected],timeout:nativeStateTimeout) == .completed else {
+        guard waitForSelectedNativeTab(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout) else {
             XCTFail("The Settings tab must be selected after one tap");return
         }
         let files=app.collectionViews["manual-settings-list"].buttons[ui("時間割ファイル", "Timetable Files")]
