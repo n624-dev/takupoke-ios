@@ -39,6 +39,7 @@ on:
           - auxiliary-store
           - event-cache-input
           - release-warning-followup
+          - warning-picker
           - timetable-clocks
           - week-layout
           - week-change-details
@@ -107,7 +108,7 @@ jobs:
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
-      TKPK_UI_EVIDENCE: ${{ (inputs.case == 'release-warning-followup' || (inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout')) && '1' || '0' }}
+      TKPK_UI_EVIDENCE: ${{ (inputs.case == 'warning-picker' || inputs.case == 'release-warning-followup' || (inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout')) && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
@@ -122,6 +123,11 @@ jobs:
         if: inputs.capture_synthetic_screens
         run: |
           test "$TKPK_UI_PROBE_CASE" = week-layout
+          test "$TKPK_TEST_IOS" = 27
+          test "$TKPK_EXPECTED_IOS_SDK" = 27.2
+      - name: Require the original iOS 27 Files comparison
+        if: inputs.case == 'warning-picker'
+        run: |
           test "$TKPK_TEST_IOS" = 27
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
       - name: Select the active Xcode for CLI and GUI services

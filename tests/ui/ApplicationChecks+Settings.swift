@@ -1489,6 +1489,23 @@ extension ApplicationChecks {
             tap(ui("\(file)のファイルを選ぶ", "Select \(file) File"))
             let guide = app.staticTexts[instruction].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 15), app.debugDescription)
+            // The iOS 27 diagnostic compares the real Files Browse tab with
+            // the Recents screen on which the standard Cancel was not present.
+            let tabBar = app.tabBars["DOC.browsingModeTabBar"]
+            let browse = tabBar.buttons[ui("ブラウズ", "Browse")]
+            guard browse.waitForExistence(timeout: 10), contained(browse, in: tabBar.frame),
+                  browse.isEnabled, browse.isHittable else {
+                XCTFail("Require the actual Files Browse tab: " + app.debugDescription)
+                return
+            }
+            if !browse.isSelected { browse.tap() }
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                browse.isSelected
+            }, object: nil)
+            guard XCTWaiter.wait(for: [selected], timeout: 10) == .completed else {
+                XCTFail("Files did not select its actual Browse tab")
+                return
+            }
             let cancelButtons = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@",
                                                                   "Cancel", ["Cancel", "キャンセル"]))
             var foundCancel: XCUIElement?

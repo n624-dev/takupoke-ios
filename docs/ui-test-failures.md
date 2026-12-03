@@ -7556,3 +7556,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 27の英語で学校行事の保存エラー文がXCTestの識別子長を超える（2026-12-03）
 
 - `ffd04b61` の [47116679159・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47116679159/job/144289428863)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。 `testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair` は13:56:39 UTCに保存年2033を含む英語の警告を検索し、128文字の識別子上限で `ApplicationChecks+Events.swift:186` が例外（137.045秒）。表示文そのものの不一致は未確認。同じ版の日本語では行事の保全と修復まで成功し、試験・返却復旧の年度表示は両言語で成功した。
+### iOS 27のFilesに標準キャンセルボタンが見えない試行（2026-12-03）
+
+- `eb89d447` の [47124434212・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/job/144316842163)、iPhone 16／iOS 27.0／SDK 27.2、日本語。通常時間割のファイル選択を実操作で開き、実案内が出た。識別子と日英のラベルを使っても、認識可能なCancelの実ボタンを得られず、15:15:23 UTCに `ApplicationChecks+Settings.swift:1506` で失敗（69.755秒）。失敗PNG（SHA-256 `6e0190fbeaef73d6f0ff068d57cce5423f7409e11bdb4f808fcdc0933df3fe0a`）を直接確認し、案内と「最近使った項目」およびFilesの下部タブは表示されているが、キャンセルボタンは見えなかった。初期設定側とキャンセル後の保存状態は未到達。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/artifacts/15740595782)
+- N53・N140では標準Cancelの不在・照会停滞の両方を記録。今回は画面上にも見えない。先行47079164489のOS階層に `DOC.browsingModeTabBar` と操作可能な「ブラウズ」があったので、同じ実OSでそれを1回選ぶ場合の標準Cancelを比較する。元の実ボタン・2経路・未選択状態の条件と3日保管を維持する。比較は診断ブランチに限る。
