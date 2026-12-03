@@ -489,6 +489,21 @@ def instrument_retention_notifications(text):
         text = text.replace(original, observed)
     return text
 
+COUNTDOWN_PENDING_READ = '            center.getPendingNotificationRequests(completionHandler:callback)\n'
+COUNTDOWN_PENDING_TRACE = '''            let fixturePendingRead = UUID().uuidString.prefix(8).lowercased()
+            FixtureCITrace.mark("countdown-native-pending-request-\\(fixturePendingRead)")
+            center.getPendingNotificationRequests { requests in
+                FixtureCITrace.mark("countdown-native-pending-callback-\\(fixturePendingRead)")
+                callback(requests)
+            }
+            FixtureCITrace.mark("countdown-native-pending-returned-\\(fixturePendingRead)")
+'''
+
+def instrument_countdown_pending_read(text):
+    # Record the native boundary before the timeout bridge takes or discards the response.
+    assert text.count(COUNTDOWN_PENDING_READ) == 1, 'Countdown pending read insertion point missing'
+    return text.replace(COUNTDOWN_PENDING_READ, COUNTDOWN_PENDING_TRACE)
+
 COUNTDOWN_NATIVE_ADD = '                try await center.add(UNNotificationRequest(identifier: notice.identifier, content: content, trigger: trigger))'
 COUNTDOWN_OBSERVED_ADD = ('                try await SimulatorCountdownEventsFixture.observeNativeReservation(center,\n'
                           '                    request: UNNotificationRequest(identifier: notice.identifier, content: content, trigger: trigger),\n'
@@ -685,7 +700,10 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
         if path.name == 'ScheduleNotifications.swift':
             text = instrument_notification_warning_failures(text)
             text = instrument_notification_permission(text)
-            text = instrument_retention_notifications(text)
+            if os.environ.get('TKPK_UI_COUNTDOWN_PENDING_TRACE') == '1':
+                text = instrument_countdown_pending_read(text)
+            else:
+                text = instrument_retention_notifications(text)
         if path.name == 'CountdownModel.swift':
             text = instrument_countdown_notification_center(text)
         if path.name == 'MaterialsModel.swift':
