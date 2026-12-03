@@ -7552,3 +7552,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `testSetupAndMaterialsCancelTheNativeFilePicker` は通常時間割の実ファイルピッカーと案内を表示し、13:45:46 UTCに停止（45.020秒、`ApplicationChecks+Settings.swift:1475`）。OSの階層に `Browse View (Picker)` は存在した。「キャンセル」は幅1ptの `Other` として露出し、テストが検索した `Button` は見つからなかった。実際の閉じる操作と初期設定側の入口には未到達。
 - `testDistributedFailuresKeepSavedDataAndClearAfterRetry` はリンク一覧まで開いたが、13:16:08 UTCに `ApplicationChecks+Navigation.swift:306` で停止（118.191秒）。保存リンクのボタンの実ラベルは「架空リンクA、お気に入り」、子の本文は「架空リンクA」。テストが旧ラベル全体を検索していた。新しいラベルに対応した限定iOS 26.5は合格済み。
 - 変更確認のプレビューと保存再試行、取得と解析の警告の区別、保存領域の読み込みエラー2件、学校行事の取得失敗・中止2件、週の警告と復旧も失敗した。先行する個別記録にあるナビゲーション検索・資料の組み立て・言語観測・表示枠の修正をこの試行は含まない。週の警告ケースでは13:57:39 UTCにアプリのクラッシュを記録し、復旧後の確認には到達しなかった。修正後の日本語iPhone SEの限定47110289173では復旧と翌週の確認まで通過した。
+
+### iOS 27の英語で学校行事の保存エラー文がXCTestの識別子長を超える（2026-12-03）
+
+- `ffd04b61` の [47116679159・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47116679159/job/144289428863)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。 `testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair` は13:56:39 UTCに保存年2033を含む英語の警告を検索し、128文字の識別子上限で `ApplicationChecks+Events.swift:186` が例外（137.045秒）。表示文そのものの不一致は未確認。同じ版の日本語では行事の保全と修復まで成功し、試験・返却復旧の年度表示は両言語で成功した。
