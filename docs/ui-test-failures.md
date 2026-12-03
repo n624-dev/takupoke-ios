@@ -7393,3 +7393,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #243 実iPhone SEが標準iPhone側の初期表示検査へ進む（2026-12-03）
 
 - `ce642fa7faa1034a3e7e0a018fcfbff70b5875f1`、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク、標準文字 `large`。`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は、Xcodeのビルドが報告した `TARGET_DEVICE_MODEL=iPhone14,6` と同じ所有UUIDで実行した。XCTestの実行情報はiOS `26.5.0`。折りたたみ警告と通常クラス選択行は両方52.5pt、実倍率2倍であり、相対高さの検査を通った。06:11:58 UTCの `WEEK_WARNING_HEIGHT` は `scroll=false` を記録し、06:12:04 UTCに `ApplicationChecks+Timetable.swift:984` の標準iPhone向け初期テキスト包含で終了した（51.353秒）。実スクロール・展開には未到達。XCTestから見た端末モデル変数と画面寸法の個別値は観測しておらず、`false` の下位原因は未確定。[限定47045433830・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47045433830/attempts/1)
+
+### 12月3日の公開候補で見つかったビルド・UIランナーの停止
+
+- `dba576dc` の [SE限定47049729874・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47049729874/attempts/1) は iOS 26.5／SDK 27.2のXCTestコンパイル時に停止した。ApplicationChecks+Timetable.swift:1147 の `screen(...)` は、SEの条件にだけ含まれる同名のローカル変数が画面検査メソッドを隠し、`cannot call value of non-function type 'CGSize'` になった。スクロールと撮影は未到達。
+- `79b2b946` の [4カード限定47049120361](https://github.com/n624-dev/takupoke-ios/actions/runs/47049120361/attempts/1)（iOS 27.0）と[行事キャッシュ限定47049306810](https://github.com/n624-dev/takupoke-ios/actions/runs/47049306810/attempts/1)（iOS 26.5）は、どちらもSDK 27.2のビルドを完了した。XCTestの起動前に macOS の Bash が、証跡出力なしの空配列を `result_args[@]: unbound variable` とした。後続の `remaining.log` 不足はこの停止の結果で、アプリやXCTestの合否は未確認。
+- `66203b69` の [英語限定47048896027・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47048896027/attempts/1) は iOS 27.0／SDK 27.2の通常英語画面4件が成功し、独立のVoiceOverケースだけ失敗した。ApplicationChecks+Timetable.swift:793 では最初に対象科目を含んだ発話が時刻の後で終わり、教員・教室までの検査が成立しなかった。最初の発話に続く読み上げの有無はログで確定できない。
+- `d10e3b04` の [週送り計測47047718544・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47047718544/attempts/1)（iOS 26.5／SDK 27.2）は XCTest が最初の週送り操作をする前に Time Profiler の開始通知を確認できず停止した。この実行では着地の描画時間を計測できていない。
