@@ -7459,3 +7459,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `5fe25de4` の [iPhone SE限定47084918078・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47084918078/job/144178298072)、iOS 26.5／SDK 27.2。週警告・クラス行は52.5pt、2倍の画面でスクロール後の授業を確認した。再起動後に実ストアを開き試験資料を保存したが、試験返却資料は `SpecialScheduleStore.save` で `invalidState` を返した。保存前の実検査でスコープと専用時刻日が有効、5日・17クラス・8時刻・1授業を観測した。元資料を登録した段階の記録はなかった。ケース296.343秒。試験返却資料の再読込後に警告が消える確認は未到達。
 - `recoverSpecials|newStagingURL|hasValidConsecutiveTimes|testReturnClockDateAndLegacyRawTimesSurviveSqliteReopen` で、正常起動の架空試験・返却の保存と比較した。再起動の同じUIGraphicsPDFRendererで、同じ文面の展開と保存準備に1回目は約184ms、2回目は約1.4msを記録した。2回目のPDFのバイト数は未観測。通常の開始時と同じく、架空のPDFを一度生成し、各種類の独立したファイル名・作業ファイル・解析結果を実ストアへ保存する。最初にネイティブPDFを1ページ開けることを確認する。専用時刻日・スコープの検証と週画面の再起動後の条件は維持する。
+
+### 統合PRの英語通知でOSの初回許可が応答しない（2026-12-03）
+
+- `bac07ee8` の [英語背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849435)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。実スイッチへの接触、10:52:42 UTCの一回のOS許可要求と同期復帰が記録された。45秒以内にSpringBoardの許可ボタンと許可コールバックが見つからず、`ApplicationChecks+Notifications.swift:379` で失敗した（137.526秒）。SpringBoard、runningboardd、lsd、usernotificationsdの稼働を確認した。終了時はアプリが前景にあり、2種類ともオフ、許可要求は応答待ち。通知の初回基準、1件・複数件の背景配信、通知の文言は未到達。
+- 同じハッシュのアプリと端末全体の失敗PNG（230,664バイト、SHA-256 `d43208f4f3374fd99d2dd498cd873e4e4bc5be4d101068fb83325796eac74238`）をログと照合して、英語の通知画面と、OSの許可ダイアログが出ていない状態を直接確認した。 `notification-auth-returned|permission and enablement|TAKUPOKE_NOTIFICATION_SERVICES` で限られた単独ケースの先行結果と照合する。OS側で応答しなかった下位原因は未確定。
