@@ -7506,3 +7506,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `b6c3a3af` の [SE限定47090615617・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/job/144198269032)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2。検証済みの1ページの架空PDF（480,419バイト）を使い、試験・返却とも実ストアの検証、選択と解析の保存、アプリの再起動に成功した。水曜日に両種類のカードが並ぶ実枠も確認。11:52:49 UTCに `ApplicationChecks+Timetable.swift:1239` が、曜日振替のみを期待したところ週警告2件で停止した（322.810秒）。SHA-256を確認した失敗PNGでは、試験の月・水曜日に警告記号がなく、曜日振替の木曜に警告記号があった。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/artifacts/15715632653)
 - `needsClockValidation|consecutiveTimes|復旧後の週警告` で試験の起動時処理とiOS 26通常Wの試験取得警告を比較した。架空の復旧文書に連続時限の独立した時刻表はない。未確認を意味する `nil` にすると同じ資料を開き直して再解析するため、確認済みの空の表を保存する。試験・返却の実ストア、復旧後の週に曜日振替だけが残ること、次週で警告がなくなることは従来どおり要求する。
+
+### iOS 26の行訂正限定で時間割ファイルへの接触が取り消された（2026-12-03）
+
+- `e7b04781` の [限定47098214424・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47098214424/job/144224756258)、iPhone 16／iOS 26.5／SDK 27.2。`testChangeReviewShowsInvalidItemAndPreviewFailure` は設定タブを選び、本文内の「時間割ファイル」ボタンを確認した。アプリはボタン中央 `(196.67, 358)` の接触開始と約0.18秒後のUIKit `cancelled` を記録した。10秒内に遷移せず、最終AXにも設定バーと同じ有効ボタンが残り、144.945秒で失敗した。訂正とプレビュー警告には未到達。後続 `testChangeReviewWriteFailureKeepsEditsAndCanRetry` は147.417秒で成功。三つ目のケースの途中で限定Runner全体の1440秒の期限に達した。接触が取り消された下位原因は未確定。
