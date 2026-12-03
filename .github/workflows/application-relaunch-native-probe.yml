@@ -40,6 +40,7 @@ on:
           - event-cache-input
           - timetable-clocks
           - week-layout
+          - week-motion
           - week-change-details
           - merged-lesson-cards
           - system-text-size

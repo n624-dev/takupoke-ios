@@ -7431,3 +7431,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `4e5a816b` の [週送り限定47070599114・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47070599114/job/144128727022)、iPhone 16／iOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は09:14:40 UTCに `ApplicationChecks+WeekAppearance.swift:498` の90ms条件で停止した。直前の枠が0.301865秒、次が0.397868秒。欠測・着地後の週本文再作成・計測用グリッドアクセスはいずれも0。スライド終端から次枠までの主スレッドCPU増加は約87.83ms。昇格からスクロール復帰までは0.59ms、最初の配置更新の処理は約0.74ms。ケース46.842秒。共通授業時刻・行事週のケースは253.439秒で成功した。
 - `horizontal-arrival|weekContentBuildsAfterArrival|TimetableWeekNoticeRows` で通常Bの46892941993、先行限定46945152318と現在のListの更新を照合した。授業の再作成が0でも、警告行の親は週IDが変わるたびに別のビューとして扱われていた。週切替時に警告の開閉状態だけをリセットできるようにし、List上の識別は維持する。今回の描画停止の全内訳と修正効果は未確定。90ms・実ドラッグ・週と警告の表示・VoiceOver・復旧後に週を変える警告の既存検査を維持する。
+### iOS 26週送りの計測でTime Profilerの記録開始が成立しない（2026-12-03）
+
+- `5c3af8cd` の [週送り計測47087113398・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47087113398/job/144186047819)、iPhone 16／iOS 26.5／SDK 27.2。ビルドと架空アプリの起動、実時間割に到達した。Time Profilerを起動したが、記録中の通知は得られず、11:28:11 UTCに `time-profiler-recording-start-not-observed`。週移動の実操作・フレーム検査は未到達。外側の停止処理で `os.killpg` の権限エラーも記録された。CPUの内訳や週送りの改善は証明できていない。
+- `weekControls|calendarButton|horizontal-arrival` で候補と先行の両方向の描画値を照合した。到着時に更新する週選択では、同じ週範囲の終了日とVoiceOverの日付範囲を、最大3つの幅候補でその都度生成している。表示用の長短の日付と読み上げ用の日付範囲を、行の更新1回につき各1回作る。サイズ候補、英語矢印、日英の文言、元の実描画検査と90ms条件は保つ。今回の長い停止の全内訳と、この重複削減の効果は未確認。

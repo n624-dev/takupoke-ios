@@ -31,6 +31,10 @@ extension TimetableView {
 
     @ViewBuilder fileprivate func weekControls(within bounds: ClosedRange<SchoolDate>) -> some View {
         let selected = weekStart
+        let end = selected.addingDays(6)!
+        let fullRange = selected.weekRangeLabel(ending: end, compact: false)
+        let compactRange = selected.weekRangeLabel(ending: end, compact: true)
+        let spokenRange = String(localized: "\(JapaneseDateDisplay.monthDay(selected))から\(JapaneseDateDisplay.monthDay(end))", comment: "VoiceOver for the week selector date range. Arguments are start and end dates.")
         let hasPrevious = selected.addingDays(-7).map { bounds.contains($0) } ?? false
         let hasNext = selected.addingDays(7).map { bounds.contains($0) } ?? false
         if JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) {
@@ -38,9 +42,9 @@ extension TimetableView {
                 weekArrow("前週", symbol: "chevron.backward", days: -7, available: hasPrevious)
                 Spacer(minLength: 0)
                 ViewThatFits(in: .horizontal) {
-                    calendarButton(start: selected, compact: false)
-                    calendarButton(start: selected, compact: true)
-                    calendarButton(start: selected, compact: true, fitsOwnRow: true)
+                    calendarButton(fullRange, spokenRange: spokenRange)
+                    calendarButton(compactRange, spokenRange: spokenRange)
+                    calendarButton(compactRange, spokenRange: spokenRange, fitsOwnRow: true)
                 }
                 Spacer(minLength: 0)
                 weekArrow("翌週", symbol: "chevron.forward", days: 7, available: hasNext)
@@ -48,12 +52,12 @@ extension TimetableView {
             .buttonStyle(WeekControlButtonStyle())
         } else {
             ViewThatFits(in: .horizontal) {
-                weekControlRow(start: selected, compact: false, hasPrevious: hasPrevious, hasNext: hasNext)
-                weekControlRow(start: selected, compact: true, hasPrevious: hasPrevious, hasNext: hasNext)
+                weekControlRow(fullRange, spokenRange: spokenRange, hasPrevious: hasPrevious, hasNext: hasNext)
+                weekControlRow(compactRange, spokenRange: spokenRange, hasPrevious: hasPrevious, hasNext: hasNext)
                 VStack(spacing: 8) {
                     ViewThatFits(in: .horizontal) {
-                        calendarButton(start: selected, compact: false)
-                        calendarButton(start: selected, compact: true, fitsOwnRow: true)
+                        calendarButton(fullRange, spokenRange: spokenRange)
+                        calendarButton(compactRange, spokenRange: spokenRange, fitsOwnRow: true)
                     }
                     HStack {
                         previousWeekButton(available: hasPrevious)
@@ -237,11 +241,11 @@ extension TimetableView {
         }
     }
 
-    private func weekControlRow(start: SchoolDate, compact: Bool, hasPrevious: Bool, hasNext: Bool) -> some View {
+    private func weekControlRow(_ range: String, spokenRange: String, hasPrevious: Bool, hasNext: Bool) -> some View {
         HStack(spacing: 0) {
             previousWeekButton(available: hasPrevious)
             Spacer(minLength: 6)
-            calendarButton(start: start, compact: compact)
+            calendarButton(range, spokenRange: spokenRange)
             Spacer(minLength: 6)
             nextWeekButton(available: hasNext)
         }
@@ -288,13 +292,12 @@ extension TimetableView {
         }
     }
 
-    private func calendarButton(start: SchoolDate, compact: Bool, fitsOwnRow: Bool = false) -> some View {
-        let end = start.addingDays(6)!
+    private func calendarButton(_ range: String, spokenRange: String, fitsOwnRow: Bool = false) -> some View {
         let wrapsLabel = fitsOwnRow && JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
         return Button(action: openWeekPicker) {
             HStack(spacing: 5) {
                 Image(systemName: "calendar").fixedSize().accessibilityHidden(true)
-                Text(start.weekRangeLabel(ending: end, compact: compact))
+                Text(range)
                     .lineLimit(wrapsLabel ? nil : 1)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(fitsOwnRow && !wrapsLabel ? 0.65 : 1)
@@ -305,7 +308,7 @@ extension TimetableView {
             .foregroundStyle(weekControlColor)
         }
         .fixedSize(horizontal: !fitsOwnRow, vertical: true)
-        .accessibilityLabel(String(localized: "\(JapaneseDateDisplay.monthDay(start))から\(JapaneseDateDisplay.monthDay(end))", comment: "VoiceOver for the week selector date range. Arguments are start and end dates."))
+        .accessibilityLabel(spokenRange)
         .accessibilityIdentifier("timetable-week-calendar")
         .accessibilityHint(String(localized: "カレンダーで表示する週を選びます", comment: "VoiceOver hint for the timetable calendar button."))
     }
