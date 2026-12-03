@@ -7591,3 +7591,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 27のFilesに標準キャンセルボタンが見えない試行（2026-12-03）
 
 - `eb89d447` の [47124434212・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/job/144316842163)、iPhone 16／iOS 27.0／SDK 27.2、日本語。通常時間割のファイル選択を実操作で開き、実案内が出た。識別子と日英のラベルを使っても、認識可能なCancelの実ボタンを得られず、15:15:23 UTCに `ApplicationChecks+Settings.swift:1506` で失敗（69.755秒）。失敗PNG（SHA-256 `6e0190fbeaef73d6f0ff068d57cce5423f7409e11bdb4f808fcdc0933df3fe0a`）を直接確認し、案内と「最近使った項目」およびFilesの下部タブは表示されているが、キャンセルボタンは見えなかった。初期設定側とキャンセル後の保存状態は未到達。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/artifacts/15740595782)
+
+### 未対応言語のホームに日本語の日付があるがXCTestの述語が解決しない（2026-12-03）
+
+- `d539fce0` の [47122087173・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47122087173/job/144308499379)、iPhone 16／iOS 27.0／SDK 27.2、フランス語・フランス地域。前回止まったバンドル言語と地域の照合を通過し、日本語のホームタブの存在と英語のタブの不在を確認した。15:27:58 UTCに `ApplicationChecks+Localization.swift:212` で日付の述語が対象を取得できず停止（36.035秒）。失敗時のAXには実際に「今日の予定」と「12月4日（金）」がある。正規表現の要素照会の下位原因は未確定。公開用の成功撮影は未到達。
