@@ -230,12 +230,18 @@ extension ApplicationChecks {
         XCTAssertEqual(toggle.value as? String, "0")
         tapNativeSwitch(toggle, navigation: ui("通知", "Notifications"), thumbDragDuration: scheduleSwitchDragDuration)
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let alert = system.alerts.matching(NSPredicate(format:
-            "label CONTAINS %@ AND (label CONTAINS[c] %@ OR label CONTAINS %@)", app.label, "notification", ui("通知", "Notifications"))).firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 45), "Require the actual system prompt on a fresh owned simulator")
-        let deny = alert.buttons.matching(NSPredicate(format: "label == %@ OR label IN %@",
-            "許可しない", ["Don’t Allow", "Don't Allow"])).firstMatch
-        XCTAssertTrue(deny.waitForExistence(timeout: 10) && deny.isEnabled && deny.isHittable, system.debugDescription)
+        let alert = nativeNotificationPermissionAlerts(in: system).element
+        guard alert.waitForExistence(timeout: 45) else {
+            XCTFail("Require the actual system prompt on a fresh owned simulator")
+            return
+        }
+        let deny = alert.buttons.matching(NSPredicate(format: "label IN %@",
+            ["許可しない", "Don’t Allow", "Don't Allow"])).element
+        guard deny.waitForExistence(timeout: 10), contained(deny, in: alert.frame),
+              deny.isEnabled, deny.isHittable else {
+            XCTFail("Require a visible, operable system denial button: " + system.debugDescription)
+            return
+        }
         captureWarningEvidence("schedule-notification-system-prompt", anchor: alert, viewport: system.frame, systemScreen: true)
         deny.tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 10), system.debugDescription)

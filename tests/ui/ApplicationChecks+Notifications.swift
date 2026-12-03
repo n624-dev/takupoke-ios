@@ -273,14 +273,19 @@ extension ApplicationChecks {
         captureWarningEvidence("countdown-storage-recovered", anchor: app.staticTexts["Fictional Recovery"])
     }
 
+    func nativeNotificationPermissionAlerts(in system: XCUIApplication) -> XCUIElementQuery {
+        // The SpringBoard prompt can use the device's app display name
+        // independently of the application's currently selected language.
+        system.alerts.matching(NSPredicate(
+            format: "(label CONTAINS %@ OR label CONTAINS %@) AND (label CONTAINS[c] %@ OR label CONTAINS %@)",
+            "Takupoke", "たくポケ", "notification", "通知"))
+    }
+
     private func permissionAllowButton(_ allowPredicate: NSPredicate) -> XCUIElement? {
         // Resolve the actual system surface afresh; never retain an element
         // belonging to a previous permission alert or accessibility server.
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let alerts = system.alerts.matching(NSPredicate(
-            format: "label CONTAINS %@ AND (label CONTAINS[c] %@ OR label CONTAINS %@)",
-            app.label, "notification", ui("通知", "Notifications")))
-        let current = alerts.allElementsBoundByIndex
+        let current = nativeNotificationPermissionAlerts(in: system).allElementsBoundByIndex
         guard current.count == 1 else { return nil }
         let allow = current[0].buttons.matching(allowPredicate).allElementsBoundByIndex
         guard allow.count == 1 else { return nil }
