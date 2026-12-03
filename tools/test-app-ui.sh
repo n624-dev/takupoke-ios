@@ -228,6 +228,7 @@ PY_BADGES
         capture_failed_simulator_screen "$phase_status" "$simulator_id" "$scratch_dir" "$log_path"
         stop_hang_watch
         if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-appearance" || "${TKPK_UI_PROBE_CASE:-}" == "week-motion" ||
+              "${TKPK_UI_PROBE_CASE:-}" == "week-landing-profile" ||
               "${TKPK_UI_PROBE_CASE:-}" == "week-navigation-and-yellow" ]] &&
             ! capture_week_badges "$log_path" "$phase_status"; then
             if [[ "$phase_status" == "0" ]]; then phase_status=1; fi

@@ -1,4 +1,6 @@
 """Run the actual UI shell orchestration with isolated Apple command doubles."""
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,6 +20,42 @@ import ui_test_manifest as manifest
 
 @unittest.skipUnless(os.name == "posix", "macOS CI Bash runner")
 class ShellRunnerTests(unittest.TestCase):
+    def test_week_landing_profile_reuses_the_actual_two_direction_badge_check(self):
+        source = (ROOT / "tools/test-app-ui.sh").read_text()
+        helper = source.split("    capture_week_badges() {", 1)[1].split("    check_ui() {", 1)[0]
+        check = source.split("    check_ui() {", 1)[1].split("        stop_hang_watch\n", 1)[1]
+        gate = check.split('        if [[ "$phase_status" != "0" ]]; then', 1)[0]
+        script = """set -euo pipefail
+simulator_id=fictional-simulator
+xcrun() {
+    [[ "$*" == "simctl get_app_container fictional-simulator jp.n624.takupoke.app-checks data" ]]
+    printf '%s\n' "$APP_CONTAINER"
+}
+phase_status=0
+log_path="$APP_CONTAINER/motion.log"
+capture_week_badges() {""" + helper + gate + '\nexit "$phase_status"\n'
+        image = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2JUAAAAASUVORK5CYII=")
+        metadata = {"badge": {"pngBytes": len(image), "pngSHA256": hashlib.sha256(image).hexdigest()}}
+        for scenario in ("both", "one-report", "missing-file", "size-changed", "same-size-hash-changed"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "tmp").mkdir()
+                records = [metadata] if scenario == "one-report" else [metadata, metadata]
+                (root / "motion.log").write_text("TAKUPOKE_WEEK_MOTION " + json.dumps(records))
+                (root / "tmp/takupoke-week-badge-0.png").write_bytes(image)
+                if scenario != "missing-file":
+                    second = {"size-changed": image + b"x", "same-size-hash-changed": image[:-1] + b"x"}.get(scenario, image)
+                    (root / "tmp/takupoke-week-badge-1.png").write_bytes(second)
+                result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=5,
+                                        env=os.environ | {"TKPK_UI_PROBE_CASE": "week-landing-profile", "APP_CONTAINER": directory})
+                if scenario == "both":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(result.stdout.count("TAKUPOKE_UI_IMAGE BEGIN week-badge-"), 2)
+                    self.assertEqual(list((root / "tmp").iterdir()), [])
+                else:
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149(self):
         source=(ROOT / "tools/test-app-ui.sh").read_text()
         helper="shutdown_simulator() {"+source.split("shutdown_simulator() {",1)[1].split("collect_launch_trace() {",1)[0]

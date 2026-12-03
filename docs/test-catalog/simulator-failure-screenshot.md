@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`e82dec9beaf2378dab5094cb1404e9952a70461b28f56a03a69990cc8287c2a0`
+`8de8e85c65e17f4faa3cf7cadc0b6d50aebe480836291d6e9f29261e6acdd41f`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -24,6 +24,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 
+- `test_week_landing_profile_reuses_the_actual_two_direction_badge_check`
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`

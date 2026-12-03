@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`81a9e411e3e41ec025edd544387c6c3c5f628501ebfc7850a84b0d68a349d5e0`
+`4d42cebb551b8c49f61058b0b72f6cccdb34661d55350d85b7133e89be918642`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -285,11 +285,14 @@ TKPK_TEST_IOS=26 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=week-landing-profil
 
 - `test_focus_runs_only_the_original_case_in_its_first_phase`
 - `test_matches_owned_trace_clock_and_counts_only_main_thread_stacks_in_each_phase`
+- `test_exports_bounded_xcode_time_ranges_for_each_direction_and_requires_one_thread`
+- `test_owned_fixture_readiness_shares_eight_minutes_across_container_and_ready_observation`
 - `test_rejects_missing_geometry_inconsistent_clock_and_truncated_trace`
 - `test_recording_marker_requires_a_fresh_start_and_still_owned_pid`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 
+- `test_week_landing_profile_reuses_the_actual_two_direction_badge_check`
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`

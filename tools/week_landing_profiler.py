@@ -23,6 +23,10 @@ EVENT = re.compile(
     r"stage=week-motion-([a-z-]+)$", re.M)
 READY = re.compile(r"^TAKUPOKE_LIFECYCLE pid=(\d+) time=\d+(?:\.\d+)? stage=fixture-ready$", re.M)
 PROFILE_TABLE = '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]'
+MAIN_THREAD = re.compile(
+    r"Main Thread (?:\((0x[0-9a-fA-F]+)\)|(0x[0-9a-fA-F]+)) \([^()\r\n]+, pid: ([1-9][0-9]*)\)")
+FIXTURE_READY_LIMIT = 8 * 60
+NANOSECONDS = 1_000_000_000
 FRAMEWORKS = {
     "SwiftUI": "SwiftUI", "SwiftUICore": "SwiftUI", "AttributeGraph": "AttributeGraph",
     "UIKitCore": "UIKit", "AXRuntime": "Accessibility", "Accessibility": "Accessibility",
@@ -46,13 +50,13 @@ def require(condition, stage):
         raise ProfileError(stage)
 
 
-def watch_until(process, limit, query, stage):
+def watch_until(process, limit, query, stage, *, interval=0.1):
     deadline = time.monotonic() + limit
     while process.poll() is None and time.monotonic() < deadline:
         value = query()
         if value:
             return value
-        time.sleep(0.1)
+        time.sleep(interval)
     raise ProfileError(stage)
 
 
@@ -70,7 +74,9 @@ def owns_process(pid, executable):
 
 
 def owned_target(test, simulator):
-    data = watch_until(test, 180, lambda: owned_container(simulator, "data"), "owned-data-container-unavailable")
+    deadline = time.monotonic() + FIXTURE_READY_LIMIT
+    data = watch_until(test, FIXTURE_READY_LIMIT, lambda: owned_container(simulator, "data"),
+                       "owned-data-container-unavailable", interval=1)
     lifecycle = data / "tmp" / "takupoke-fictional-launch-owned.log"
 
     def ready_pid():
@@ -80,7 +86,7 @@ def owned_target(test, simulator):
         require(len(pids) <= 1, "multiple-ready-fixture-processes")
         return next(iter(pids), None)
 
-    pid = watch_until(test, 180, ready_pid, "fixture-ready-pid-unavailable")
+    pid = watch_until(test, deadline - time.monotonic(), ready_pid, "fixture-ready-pid-unavailable")
     app = owned_container(simulator, "app")
     require(app is not None and app.name == "Takupoke.app", "owned-app-bundle-unavailable")
     executable = app / "Takupoke"
@@ -111,7 +117,8 @@ class RecordingStarted:
 def xctrace_export(trace, args, max_bytes):
     export = observe_command(["xcrun", "xctrace", "export", "--input", str(trace), *args],
                              60, max_bytes=max_bytes)
-    require(export.returncode == 0 and 0 < len(export.stdout) <= max_bytes, "trace-export-unavailable-or-limited")
+    require(export.returncode == 0 and 0 < len(export.stdout.encode("utf-8")) <= max_bytes,
+            "trace-export-unavailable-or-limited")
     try:
         return ET.fromstring(export.stdout)
     except ET.ParseError as error:
@@ -159,7 +166,8 @@ def landing_windows(records, events, pid, trace_start, duration):
         require(first is not None and not record["missingGeometryFrames"], "motion-geometry-samples-unavailable")
         offset = release - trace_start
         boundaries = [offset + value for value in (measured_arrival, *configuration, first["t"])]
-        require(0 < contact - trace_start < boundaries[0] <= boundaries[1] <= boundaries[2] <= boundaries[3] <= duration,
+        require(0 < contact - trace_start < boundaries[0] <= boundaries[1] <= boundaries[2] <= boundaries[3] <= duration
+                and boundaries[0] < boundaries[3],
                 "first-landing-window-not-covered")
         windows.append(boundaries)
     return windows
@@ -175,7 +183,7 @@ def frame_group(library, symbol):
     return FRAMEWORKS.get(library)
 
 
-def sample_windows(data, pid, windows):
+def sample_window(data, pid, boundaries):
     table = next((node for node in data.findall("./node")
                   if node.find("./schema[@name='time-profile']") is not None), None)
     require(table is not None, "time-profile-sample-table-missing")
@@ -184,58 +192,73 @@ def sample_windows(data, pid, windows):
     def resolve(node):
         return references.get(node.get("ref"), node) if node is not None else None
 
-    totals = [[Counter() for _ in range(3)] for _ in windows]
-    leaves = [[Counter() for _ in range(3)] for _ in windows]
-    stack_groups = [[Counter() for _ in range(3)] for _ in windows]
+    totals = [Counter() for _ in range(3)]
+    leaves = [Counter() for _ in range(3)]
+    stack_groups = [Counter() for _ in range(3)]
     main_threads = set()
     for row in table.findall("./row"):
         thread = resolve(row.find("thread"))
         process = resolve(row.find("process"))
-        if thread is None or process is None or not thread.get("fmt", "").startswith("Main Thread ("):
+        label = MAIN_THREAD.fullmatch(thread.get("fmt", "")) if thread is not None else None
+        if label is None or label[3] != str(pid) or process is None:
             continue
         sample_pid = resolve(process.find("pid"))
         if sample_pid is None or sample_pid.text != str(pid):
             continue
-        main_threads.add(thread.get("id"))
+        thread_id = int(label[1] or label[2], 16)
+        tid = resolve(thread.find("tid"))
+        if thread_id == 0 or (tid is not None and tid.text != str(thread_id)):
+            continue
         sample_time = resolve(row.find("sample-time"))
-        stamp = int(sample_time.text) / 1_000_000_000
-        for index, boundaries in enumerate(windows):
-            for phase, (begin, end) in enumerate(zip(boundaries, boundaries[1:])):
-                if not begin <= stamp < end:
-                    continue
-                state = resolve(row.find("thread-state"))
-                label = state.text if state is not None and state.text in ("Running", "Waiting", "Runnable") else "Other"
-                totals[index][phase][label] += 1
-                stack = resolve(row.find("tagged-backtrace"))
-                if stack is not None:
-                    backtrace = resolve(stack.find("backtrace"))
-                    groups = set()
-                    leaf = None
-                    for raw in backtrace.findall("frame") if backtrace is not None else ():
-                        frame = resolve(raw)
-                        binary = resolve(frame.find("binary"))
-                        library = binary.get("name", "") if binary is not None else ""
-                        symbol = frame.get("name", "")
-                        group = frame_group(library, symbol)
-                        if group is not None:
-                            if leaf is None:
-                                leaf = group
-                            groups.add(group)
-                    if leaf is not None:
-                        leaves[index][phase][leaf] += 1
-                    stack_groups[index][phase].update(groups)
+        stamp = int(sample_time.text) / NANOSECONDS
+        if not boundaries[0] <= stamp < boundaries[-1]:
+            continue
+        main_threads.add(thread_id)
+        phase = sum(stamp >= edge for edge in boundaries[1:-1])
+        state = resolve(row.find("thread-state"))
+        state_label = state.text if state is not None and state.text in ("Running", "Waiting", "Runnable") else "Other"
+        totals[phase][state_label] += 1
+        stack = resolve(row.find("tagged-backtrace"))
+        if state_label != "Running" or stack is None:
+            continue
+        backtrace = resolve(stack.find("backtrace"))
+        groups = []
+        for raw in backtrace.findall("frame") if backtrace is not None else ():
+            frame = resolve(raw)
+            binary = resolve(frame.find("binary"))
+            library = binary.get("name", "") if binary is not None else ""
+            group = frame_group(library, frame.get("name", ""))
+            if group is not None:
+                groups.append(group)
+        if groups:
+            leaves[phase][groups[0]] += 1
+            stack_groups[phase].update(set(groups))
     require(len(main_threads) == 1, "owned-main-thread-unavailable")
+    require(any(stack_groups), "landing-stack-symbols-unavailable")
+    phases = []
+    for label, begin, end, states, nearest, groups in zip(
+            ("arrival-to-configuration", "configuration", "configuration-to-first-frame"),
+            boundaries, boundaries[1:], totals, leaves, stack_groups):
+        phases.append({"stage": label, "milliseconds": round((end - begin) * 1000, 3),
+                       "sampleStates": dict(states), "leafGroups": dict(nearest), "stackGroups": dict(groups)})
+    return main_threads.pop(), {"arrivalToFirstFrameMs": round((boundaries[-1] - boundaries[0]) * 1000, 3),
+                                "phases": phases}
+
+
+def landing_samples(trace, pid, windows, duration):
     summaries = []
-    for index, (boundaries, counts, stacks) in enumerate(zip(windows, totals, stack_groups)):
-        require(any(stacks), "landing-stack-symbols-unavailable")
-        phases = []
-        for label, begin, end, states, nearest, groups in zip(
-                ("arrival-to-configuration", "configuration", "configuration-to-first-frame"),
-                boundaries, boundaries[1:], counts, leaves[index], stacks):
-            phases.append({"stage": label, "milliseconds": round((end - begin) * 1000, 3),
-                           "sampleStates": dict(states), "leafGroups": dict(nearest), "stackGroups": dict(groups)})
-        summaries.append({"directionIndex": index, "arrivalToFirstFrameMs": round((boundaries[-1] - boundaries[0]) * 1000, 3),
-                          "phases": phases})
+    main_threads = set()
+    for index, boundaries in enumerate(windows):
+        # Export each direction separately so the unmeasured time between pulls cannot fill the export limit.
+        require(0 < boundaries[0] < boundaries[-1] <= duration, "invalid-time-profile-export-window")
+        begin = math.floor(boundaries[0] * NANOSECONDS)
+        end = min(math.ceil(boundaries[-1] * NANOSECONDS), math.floor(duration * NANOSECONDS))
+        require(0 <= begin < end, "invalid-time-profile-export-window")
+        args = ["--xpath", PROFILE_TABLE, "--time-start", f"{begin}ns", "--time-end", f"{end}ns"]
+        thread_id, summary = sample_window(xctrace_export(trace, args, 64 * 1024 * 1024), pid, boundaries)
+        main_threads.add(thread_id)
+        summaries.append({"directionIndex": index, **summary})
+    require(len(main_threads) == 1, "owned-main-thread-unavailable")
     return summaries
 
 
@@ -287,7 +310,7 @@ def run(simulator, directory, test_log, command):
                     records = candidate
         events = (directory / "week-profile-events.log").read_text(encoding="utf-8")
         windows = landing_windows(records, events, pid, start, duration)
-        results = sample_windows(xctrace_export(trace, ["--xpath", PROFILE_TABLE], 64 * 1024 * 1024), pid, windows)
+        results = landing_samples(trace, pid, windows, duration)
         print("TAKUPOKE_WEEK_PROFILE " + json.dumps({"status": "sampled", "directions": results}, sort_keys=True), flush=True)
         return test.returncode
     except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.TimeoutExpired) as error:

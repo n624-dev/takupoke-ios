@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
@@ -35,7 +35,7 @@ class WeekLandingProfileTests(unittest.TestCase):
         samples = ET.fromstring("""
         <trace-query-result><node><schema name="time-profile"/>
           <row><sample-time>3001000000</sample-time>
-            <thread id="1" fmt="Main Thread (0x1) (Takupoke, pid: 123)"/>
+            <thread id="1" fmt="Main Thread (0x10) (Takupoke, pid: 123)"><tid>16</tid></thread>
             <process id="2"><pid>123</pid></process>
             <thread-state id="3">Running</thread-state>
             <tagged-backtrace id="4"><backtrace>
@@ -43,25 +43,71 @@ class WeekLandingProfileTests(unittest.TestCase):
               <frame name="WeekPageMotion.fictionalCaller"><binary name="Takupoke"/></frame>
             </backtrace></tagged-backtrace>
           </row>
-          <row><sample-time>3040000000</sample-time><thread ref="1"/><process ref="2"/>
+          <row><sample-time>3040000000</sample-time>
+            <thread id="5" fmt="Main Thread 0x10 (Takupoke, pid: 123)"><tid>16</tid></thread><process ref="2"/>
             <thread-state ref="3"/><tagged-backtrace ref="4"/></row>
-          <row><sample-time>3080000000</sample-time><thread ref="1"/><process ref="2"/>
+          <row><sample-time>3080000000</sample-time><thread ref="5"/><process ref="2"/>
             <thread-state ref="3"/><tagged-backtrace ref="4"/></row>
+          <row><sample-time>3081000000</sample-time><thread ref="5"/><process ref="2"/>
+            <thread-state>Waiting</thread-state><tagged-backtrace ref="4"/></row>
           <row><sample-time>3050000000</sample-time><thread fmt="A background thread"/><process ref="2"/>
             <thread-state ref="3"/><tagged-backtrace ref="4"/></row>
           <row><sample-time>3090000000</sample-time><thread ref="1"/><process><pid>456</pid></process>
+            <thread-state ref="3"/><tagged-backtrace ref="4"/></row>
+          <row><sample-time>3091000000</sample-time>
+            <thread fmt="Main Thread 0x11 (Takupoke, pid: 1234)"/><process ref="2"/>
+            <thread-state ref="3"/><tagged-backtrace ref="4"/></row>
+          <row><sample-time>3092000000</sample-time>
+            <thread fmt="Main Thread 0x11 (Takupoke, pid: 123)"><tid>999</tid></thread><process ref="2"/>
             <thread-state ref="3"/><tagged-backtrace ref="4"/></row>
           <row><sample-time>3150000000</sample-time><thread ref="1"/><process ref="2"/>
             <thread-state ref="3"/><tagged-backtrace ref="4"/></row>
         </node></trace-query-result>
         """)
-        direction, = profiler.sample_windows(samples, 123, windows)
+        thread_id, direction = profiler.sample_window(samples, 123, windows[0])
+        self.assertEqual(thread_id, 16)
         self.assertEqual(direction["arrivalToFirstFrameMs"], 133)
-        self.assertEqual([phase["sampleStates"] for phase in direction["phases"]], [{"Running": 1}, {}, {"Running": 2}])
+        self.assertEqual([phase["sampleStates"] for phase in direction["phases"]],
+                         [{"Running": 1}, {}, {"Running": 2, "Waiting": 1}])
         self.assertEqual(direction["phases"][2]["stackGroups"], {"SwiftUI": 2, "WeekPageMotion": 2})
         self.assertEqual(direction["phases"][2]["leafGroups"], {"SwiftUI": 2})
         self.assertNotIn("/fictional", repr(direction))
         self.assertNotIn("fictionalCaller", repr(direction))
+
+    def test_exports_bounded_xcode_time_ranges_for_each_direction_and_requires_one_thread(self):
+        trace = Path("fictional.trace")
+        windows = [(3, 3.02, 3.03, 3.133), (7, 7.02, 7.03, 7.1)]
+        with (patch.object(profiler, "xctrace_export", side_effect=["outward XML", "return XML"]) as export,
+              patch.object(profiler, "sample_window", side_effect=[(16, {}), (16, {})]) as sample):
+            self.assertEqual(profiler.landing_samples(trace, 123, windows, 10),
+                             [{"directionIndex": 0}, {"directionIndex": 1}])
+            self.assertEqual(export.call_args_list, [
+                call(trace, ["--xpath", profiler.PROFILE_TABLE, "--time-start", "3000000000ns",
+                             "--time-end", "3133000000ns"], 64 * 1024 * 1024),
+                call(trace, ["--xpath", profiler.PROFILE_TABLE, "--time-start", "7000000000ns",
+                             "--time-end", "7100000000ns"], 64 * 1024 * 1024),
+            ])
+            self.assertEqual(sample.call_args_list, [call("outward XML", 123, windows[0]),
+                                                      call("return XML", 123, windows[1])])
+        with (patch.object(profiler, "xctrace_export") as export,
+              patch.object(profiler, "sample_window", side_effect=[(16, {}), (17, {})])):
+            with self.assertRaisesRegex(profiler.ProfileError, "owned-main-thread-unavailable"):
+                profiler.landing_samples(trace, 123, windows, 10)
+            export.reset_mock()
+            with self.assertRaisesRegex(profiler.ProfileError, "invalid-time-profile-export-window"):
+                profiler.landing_samples(trace, 123, [windows[1]], 7)
+            export.assert_not_called()
+
+    def test_owned_fixture_readiness_shares_eight_minutes_across_container_and_ready_observation(self):
+        path = Path("/fictional/owned")
+        test = Mock()
+        with (patch.object(profiler.time, "monotonic", side_effect=[100, 490]),
+              patch.object(profiler, "watch_until", side_effect=[path, 123]) as watch,
+              patch.object(profiler, "owned_container", return_value=path / "Takupoke.app"),
+              patch.object(profiler, "owns_process", return_value=True)):
+            self.assertEqual(profiler.owned_target(test, "fictional-simulator"),
+                             (123, path / "Takupoke.app/Takupoke", path))
+            self.assertEqual([invocation.args[1] for invocation in watch.call_args_list], [480, 90])
 
     def test_rejects_missing_geometry_inconsistent_clock_and_truncated_trace(self):
         records, events = recorded_motion()

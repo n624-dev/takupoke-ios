@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`c52cf5daa8fbf69b3140862951daa171f2e25177196921482720a3c843d3d932`
+`65f11006f5f58cce9543d57194841710d81d97400f6c60c818f675e695910193`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -98,6 +98,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 
+- `test_week_landing_profile_reuses_the_actual_two_direction_badge_check`
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
