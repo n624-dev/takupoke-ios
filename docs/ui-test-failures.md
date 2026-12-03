@@ -7629,3 +7629,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 英語の手動訂正取り下げで、同意ボタンの個別スナップショットが停止（2026-12-03）
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849493)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` は16:52:04 UTCに `ManualAssistanceChecks+Navigation.swift:135` で、科目欄の `manual-ack-cell-1-0:0:subject` の再解決が内部で3回試みられた後に失敗した（432.191秒）。当該ボタンへの接触・選択の確認は未成立。日本語iOS 26.5で取り下げ後にジョブ全体の時間上限に達した停止とは別段階。
+
+### iOS 27の日本語背景通知ではSwitchに接触しても許可要求に進まない（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849559)、iPhone 16／iOS 27.0／SDK 27.2、日本語GUI。実の通知Switchの0と有効な枠を観測し、17:07:26 UTCにUIKitで接触開始・解放を観測した。設定のBindingは変わらず、45秒の間にOSへの要求もなかったため、17:08:49に `ApplicationChecks+Notifications.swift:379` で停止（176.202秒）。iOS 27の英語背景通知と同じ許可失敗に見えるが、そちらでは実OS要求を出してから応答が停止した。実通知の配信は未確認。
