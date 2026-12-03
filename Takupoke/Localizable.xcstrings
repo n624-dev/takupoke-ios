@@ -19459,19 +19459,19 @@
         }
       }
     },
-    "補完年度（自動：%lld年度）": {
+    "補完年度（自動：%@年度）": {
       "comment": "Input label or placeholder in timetable change analysis.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "School Year for Missing Years (Automatic: %lld)"
+            "value": "School Year for Missing Years (Automatic: %@)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "補完年度（自動：%lld年度）"
+            "value": "補完年度（自動：%@年度）"
           }
         }
       }

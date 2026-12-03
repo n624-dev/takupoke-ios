@@ -36,7 +36,7 @@ struct ChangeAnalysisView: View {
     var body: some View {
         List {
             Section {
-                TextField("補完年度（自動：\(SchoolDate.today().schoolYear)年度）", text: $year)
+                TextField("補完年度（自動：\(String(SchoolDate.today().schoolYear))年度）", text: $year)
                     .keyboardType(.numberPad).disabled(model.busy)
                 if !validYear { InlineWarning("西暦1900〜9998の学校年度を入力してください。") }
                 if let source = model.state.record(for: .changes) {
@@ -112,7 +112,7 @@ struct ChangeAnalysisView: View {
                     LabeledContent(analysisTimeTitle) {
                         Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp)
                     }
-                    LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { String(localized: "\($0)年度") } ?? String(localized: "指定なし"))
+                    LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { String(localized: "\(String($0))年度") } ?? String(localized: "指定なし"))
                     if !analysis.isPartial || !analysis.records.isEmpty {
                         let countTitle: LocalizedStringKey = analysis.isPartial ? "確定済みの件数" : "件数"
                         LabeledContent(countTitle,
