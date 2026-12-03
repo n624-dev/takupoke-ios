@@ -825,6 +825,24 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
 ''')
         if path.name == 'RecoveryVisionCapture.swift':
             text = instrument_native_ocr(text)
+        if path.name == 'SpecialScheduleStore.swift':
+            # Trace the actual saving path of the fictional recovery only.
+            marker = '    private static func valid(_ analysis: SpecialScheduleAnalysis) -> Bool {'
+            assert text.count(marker) == 1, 'Fictional return trace insertion point missing'
+            text = text.replace(marker, marker + '''
+        if ProcessInfo.processInfo.arguments.contains("--week-warning-recovered"), analysis.kind == .examReturn {
+            let scopeValid = analysis.validScopes ? "yes" : "no"
+            let datePresent = analysis.dedicatedTimeDate.map { analysis.coveredDates.contains($0) } == true ? "yes" : "no"
+            FixtureCITrace.mark("week-fixture-return-scope-\\(scopeValid)-date-\\(datePresent)")
+            FixtureCITrace.mark("week-fixture-return-\\(analysis.coveredDates.count)-days-\\(analysis.coveredClasses.count)-classes")
+            FixtureCITrace.mark("week-fixture-return-\\(analysis.periodTimes.count)-clocks-\\(analysis.lessons.count)-lessons")
+        }''')
+            marker = '        try saveAnalysis(analysis)\n    }\n\n    private static func valid'
+            assert text.count(marker) == 1, 'Fictional return selection trace insertion point missing'
+            text = text.replace(marker, '''        if ProcessInfo.processInfo.arguments.contains("--week-warning-recovered"), analysis.kind == .examReturn {
+            FixtureCITrace.mark("week-fixture-return-selection-persisted")
+        }
+''' + marker)
         if path.name == 'TimetableView.swift':
             marker = 'struct TimetableView: View {'
             assert marker in text
