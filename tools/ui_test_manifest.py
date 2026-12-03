@@ -195,11 +195,7 @@ PROBE_GROUPS = {
         "testSchoolEventsCancellationKeepsRetryAvailable",
     ),
     "release-warnings-en": (
-        "testAuthenticationFailureIsVisibleInSettingsAndSetup",
         "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup",
-        "testDistributedFailuresKeepSavedDataAndClearAfterRetry",
-        "testSchoolEventsCachedFetchFailurePreservesResult",
-        "testSchoolEventsCancellationKeepsRetryAvailable",
     ),
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
     "warning-network": WARNING_NETWORK_TESTS,

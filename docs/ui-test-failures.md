@@ -7442,3 +7442,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [英語警告W1・47079164489試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849323)、iPhone 16／iOS 27.0／SDK 27.2。15件が成功。リンク取得の認証失敗は11:07:24 UTCに停止（113.462秒）。実AXの本文には `Links, Needs Attention` があったが、`label BEGINSWITH "Links"` の最初の候補は画面下のタブで、本文外として拒否された。初回取得失敗のケースは、11:16:34から一覧のナビゲーションバーの単独照会が再試行を繰り返し、11:20:52に停止した（324.355秒）。認証への誘導と復旧結果は未到達。
 - iOS 26の通常Wと同様に、復旧した架空リンクの本文にはお気に入り付きのラベルがあり、2件の学校行事警告の境界は同じピクセルで浮動小数点表現だけが異なった。週警告の復旧再起動時に架空PDFの保存でアプリが終了した点も別の限定で確認中。今回の診断は、一覧で現在の画面を一度読んだAXから警告と可視位置を確認し、取得データ行をListの状態付きボタンに限る。撮影・実操作と既定の待機は変えない。
+
+### 英語の一覧の初回取得エラー表示と試験の期待文言が一致しない（2026-12-03）
+
+- `79ba8db5` の [限定47099979728・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47099979728/job/144230887278)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testFirstAcquisitionFailureOpensRecoveryFromListAndSetup` が一覧に到達し、実警告が写った。一方、6回の照会で期待文言の枠を取得できず、12:46:16 UTCに `ApplicationChecks+Navigation.swift:306` で失敗（47.783秒）。直接確認したログのPNG（SHA-256 `293d261142815602dae296c00763e2bbfe1b1d40f940def5601e9e01fd8077e3`）には `Unable to download the links. Check your connection and retry.` と固定の取得ボタンが見える。前後の認証、配信、学校行事の4ケースは成功した。
