@@ -7267,6 +7267,12 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - ステータスでは、AX枠未取得時の1回164pt（本文の4分の1）の移動が6回とも探索に使われ、対象が出現した後に枠で補正する機会がなかった。「この端末」の2行に限って、枠が得られるまでは中央から本文の40%を移動し、次の観測領域に重なりを残す。枠取得後は中心へ向かう既存の3分の1上限のドラッグを行う。N47・N96の実枠を得た後の往復とは停止段階が異なる。探索回数、完全包含、実ラベルと撮影の判定は維持する。
 - カウントダウンの案内はListより外にあるシートの下端の要素。N47の部分行と異なり、Listのドラッグで案内の枠は変わらなかった。シートの実ナビゲーションバーと操作可能な「閉じる」を確認し、実ウインドウ内で同シートのナビゲーションバーより下の完全包含を撮影の条件にする。通知経路の実操作、保存済み予定、再起動後の読込警告、元の待機時間は維持する。
 - 復旧はN60のプレビュー途中の大移動と異なり、最上部の説明の実枠がバー下端と同じ位置だった。シート本文の完全包含を判定してから、実ドラッグに限り従来どおり12ptの余白を取って接触する。復旧シート内での撮影、説明、採用失敗と元の結果、再採用を確認する既存のケースと12回の探索上限を使う。
+
+### #246 正式実行のiOS 27で通知許可ダイアログを再び観測できない（2026-12-03）
+
+- `4e3059827d5939e4f8e7255f622170aa63991b47`（`cb79e3ee` のマージ）、iPhone 16／iOS 27.0の新規所有Simulator、headless、XcodeとSDK 27.2。`testNotificationPermissionPromptAndDenial` は実 `UISwitch` へ接触を1回送り、`notification-on-binding` に続き、23:34:19 UTCに `notification-auth-request` と `notification-auth-returned` を記録した。SpringBoardの許可ダイアログの45秒内の照会が成立せず、23:35:08 UTCに `ApplicationChecks+CountdownWarnings.swift:235` で失敗した。98.819秒、1件中1失敗。拒否とその後の画面確認には未到達。 [正式実行46895096665・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)
+- 実行後の通知診断で4サービスが稼働し、要求時刻周辺の診断は164,678バイト、許可コールバックは未観測。保存された `usernotificationsd` の `failure` などの選別語から通知要求との因果関係は確定できない。失敗時のXCTest撮影マーカーはログにあり、手元のログZIPで画像自体は未確認。同じ実行のiOS 26.5／GUIは121.071秒で成功し、実OSダイアログ、実拒否、拒否コールバック、拒否後の案内と必須2枚の添付名が記録された。 [iOS 27と26.5の実行ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)
+- `testNotificationPermissionPromptAndDenial|notification-auth-returned|SpringBoard` でU27・U31・N183-CI20と46861139154を照合した。46861139154のiOS 27.0は同段階で止まり、失敗画像にも許可ダイアログはなかった。iOS 26.5は実拒否後の案内で止まったが、後発の今回の実行では案内まで確認できた。 [先行実行46861139154・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/attempts/1)
 - Debian 13／Swift 6.1.2のローカル初回では、追加した幾何テスト名が生成済みカタログ `docs/test-catalog/app-ui.md` にないため `check --base 0722ce8f` が失敗した。新しい実測座標による回帰の名前を通常の生成コマンドで登録する。Linux標準の `plutil -convert json` はOpenStep変換に失敗したため、N190で使用したFoundationの一時変換で生成済みSwiftの構文を検査する。
 - Debian 13／Swift 6.1.2で実座標の幾何XCTest 14件、復旧比較10件、UIマニフェスト58件が成功。Xcodeプロジェクトを生成し、生成アプリのSwift 213ファイルと変更したUIテストの構文、生成された3つの架空クラス設定、テストカタログの整合を確認した。修正後のApple SDKでのビルド、両OSの実操作・画像、iPad互換表示の再確認は未実施。
 
