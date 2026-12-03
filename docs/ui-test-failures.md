@@ -6981,3 +6981,14 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - `372f4b18` の[全体46892941993・試行1の通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830312)はiOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は17:51:10 UTCに `ApplicationChecks+WeekAppearance.swift:490` で高さ調整中99.6515msを観測し、90msの基準を超えた。26枠で欠測0件。往路で停止し、ケース59.042秒。
 - `461c5d15` の[限定46945152318・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945152318/attempts/1)は同じOSとSDKで着地を計測し、往路の最大66.370ms、復路49.968ms。28／29枠で欠測0件、ケース48.541秒。90msを超えた事象は限定1回では再現しなかった。通常UIは元の90ms基準と既存の計測を使う。
+
+## #245 iOS 27通常Bでお気に入り追加後のリンク照会が停止（2026-12-03）
+
+- `9260119f`（PRのmerge `50837f3`）、SDK 27.2／iOS 27.0。`testLinkPreferencesSurviveRelaunch` は架空リンクAの実メニューで解除し、前プロセスを終了して一回再起動した。続く実長押しと「お気に入りに追加」のタップを配送し、00:56:04 UTCに `ApplicationChecks+Settings.swift:552` の `Failed to get matching snapshots: Timed out while evaluating UI query` で失敗した。ケース339.701秒。失敗PNG（40,378バイト、SHA-256 `76d98617fd4ba66ecb537f4affea92e006f9ec3a9ba1ef65bf1bb38bdb3fcc95`）には一覧の架空リンクAに黄色の星が表示されている。主操作のタップとSafari本文の検査は未到達。 [通常UIの実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46963815599/attempts/1)
+- `testLinkPreferencesSurviveRelaunch|matching snapshots|LINK_CONTEXT` でU54、N161、N242と当時のコードを照合した。メニューが出なかった事例や、実タップ後にSafari本文を照合できなかった事例より、今回は追加と最初のリンク照会の間に絞られる。`dfb185c2` で導入した「追加」前の `firstMatch` を再使用する照会を、追加後の現行AXスナップショットで実リンクボタンを一意に確認し、観測したラベルから新しく操作可能性を取得する経路に変えた。照会は従来どおり10秒。一回の実タップから実Safariの架空本文30秒、実Close、本文消失と一覧復帰を検査する。既存の解除・終了・再起動・追加も同じ経路を使う。今回のタイムアウトの下位原因は未確定。
+- Linux x86_64／Swift 6.1.2でSwift構文、UI manifest 56件（リンク関連2件の再実行も成功）、UI Runner 18件、catalog 499ファイルと空白検査が成功した。差分確認で元の一回の実主操作、Safari検査、終了・再起動と週送りのコードを照合した。変更後のApple SDKビルドと実UIは未確認。
+
+## #245 iOS 27通常Aで連続週送りのセットアップ中に終了の確認が返らない（2026-12-03）
+
+- 同じ実行・SDK 27.2／iOS 27.0。直前の変更行のケースは成功した。`testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating` のセットアップは00:48:46 UTCにPID 23773の終了を要求し、00:51:03 UTCに `ApplicationChecks.swift:135` で同PIDからPID 0への `Failed to terminate` を記録した。ケース137.422秒。失敗PNG（601,861バイト、SHA-256 `db515c1fecd4806a118616b83598b3a28927eeaf3ff6d6b94c4efbab5770c35f`）はSpringBoardを表示している。XCTestは終了成功を確認できず、新しいプロセスの起動と連続ドラッグは未到達。同じ実行のiOS 26.5通常Aでは同じケースが33.305秒で成功した。 [通常UIの実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46963815599/attempts/1)
+- `ConsecutiveWeekPulls|Failed to terminate|notRunning` でN179、N185、N187-CI6を照合した。N185の手動ケースにも終了要求に対するPID 0のエラーがある。今回は前のケースのプロセスを次のセットアップで終了する箇所に当たり、N179のHome待ちやN187-CI6の実接触不足より前に止まっている。次のケースは同じテストランナーで再度の終了要求を出さず、`Not Running` を確認して一回起動した。終了確認が返らなかった原因と失敗時点のプロセス状態は未確定。終了確認、元の再起動と週送りの判定は従来のコードを使う。
