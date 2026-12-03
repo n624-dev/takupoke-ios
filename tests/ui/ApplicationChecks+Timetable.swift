@@ -809,9 +809,15 @@ extension ApplicationChecks {
                     output = try service.moveForward()
                 } catch {
                     if move == 0 && !speechAvailable {
+                        let timetableError = error as NSError
+                        print("UI_VOICEOVER phase=timetable-move-error;domain=\(timetableError.domain);code=\(timetableError.code)")
+                        let previousFailureSetting = continueAfterFailure
+                        continueAfterFailure = true
+                        defer { continueAfterFailure = previousFailureSetting }
                         let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
                         preferences.activate()
-                        if preferences.wait(for: .runningForeground, timeout: 15), service.isEnabled {
+                        if preferences.wait(for: .runningForeground, timeout: 15),
+                           app.state != .runningForeground, service.isEnabled {
                             print("UI_VOICEOVER phase=system-settings-foreground")
                             do {
                                 let systemSpeech = try service.moveForward()
