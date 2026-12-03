@@ -40,6 +40,7 @@ on:
           - event-cache-input
           - timetable-clocks
           - week-layout
+          - settings-and-export-proof
           - week-change-details
           - merged-lesson-cards
           - system-text-size
@@ -70,7 +71,7 @@ on:
         default: '26.6'
         options: ['26.6', '27.0', '27.1', '27.2']
       capture_synthetic_screens:
-        description: Retain the week-layout probe screenshots and manifest for 3 days
+        description: Retain the selected diagnostic screenshots and manifest for 3 days
         type: boolean
         default: false
 
@@ -82,13 +83,13 @@ env:
 
 jobs:
   focus:
-    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation') && format(' ({0})', matrix.probe_case) || '' }}
+    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'settings-and-export-proof') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
       matrix:
         ios: ${{ fromJSON(inputs.ios == 'both' && '[27,26]' || inputs.ios == '26' && '[26]' || '[27]') }}
         # Keep the longer account/details and the new status screen in their own runner budgets.
-        probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || format('[{0}]', toJSON(inputs.case))) }}
+        probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || inputs.case == 'settings-and-export-proof' && '["localization-settings","warning-boundaries"]' || format('[{0}]', toJSON(inputs.case))) }}
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
     # The mapping measurement seeds each size in a separate process before the
     # measured launches. Allow the existing longer diagnostic runner budget.
@@ -98,13 +99,16 @@ jobs:
         ${{ format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.ios == 26 && inputs.sdk26 || inputs.sdk27) }}
       TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && '26.5' || matrix.ios == 26 && inputs.sdk26 || inputs.sdk27 }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_CHECK_LOCALIZATION: ${{ matrix.probe_case == 'localization-settings' && '1' || '0' }}
+      TKPK_UI_TEST_DEVICE: ${{ matrix.probe_case == 'warning-boundaries' && 'iPhone 16 Pro Max' || 'iPhone 16' }}
+      TKPK_UI_TEST_TEXT_SIZE: ${{ matrix.probe_case == 'warning-boundaries' && 'extra-extra-extra-large' || 'large' }}
       TKPK_UI_PROBE_SDK27: ${{ inputs.sdk27 }}
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
-      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
+      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && (matrix.probe_case == 'week-layout' || inputs.case == 'settings-and-export-proof') && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
@@ -118,7 +122,7 @@ jobs:
       - name: Require the focused capture environment
         if: inputs.capture_synthetic_screens
         run: |
-          test "$TKPK_UI_PROBE_CASE" = week-layout
+          case "$TKPK_UI_PROBE_CASE" in week-layout|localization-settings|warning-boundaries) ;; *) exit 2 ;; esac
           test "$TKPK_TEST_IOS" = 27
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
       - name: Select the active Xcode for CLI and GUI services
@@ -167,7 +171,7 @@ jobs:
         if: always() && env.TKPK_UI_EVIDENCE == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: focused-week-layout-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          name: focused-${{ matrix.probe_case }}-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
