@@ -7564,3 +7564,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### VoiceOverのタイムアウト後に設定アプリの前景を確認できない（2026-12-03）
 
 - `6bd36e9f` の [47115437585・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47115437585/job/144285055991)、iPhone 16／iOS 27.0／SDK 27.2、米国英語、GUI。UIKitとXCTestでVoiceOver有効、同じアプリが前景復帰し見出しへの接触まで確認。45秒間の実発話は0件で、14:25:17 UTCの最初の `moveForward` が同じCode 3を返した（132.813秒）。失敗後に設定アプリをアクティブ化したが、前景化の確認を取れず、設定画面での対照操作は未成立。回収時のAppleサービス4種は稼働していた。アプリのカードだけの問題か、OSのVoiceOver操作サービスの問題かをこの結果からは判定できない。
+
+### iOS 27の正式な通知拒否シナリオがOSのダイアログ前で停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466705)、iPhone 16／iOS 27.0／SDK 27.2、日本語、headless。時間割変更のSwitchに50msの実接触を送り、14:41:40 UTCにBinding、通知許可要求1回、同期の戻りを確認した。14:42:29に `ApplicationChecks+CountdownWarnings.swift:232` で失敗（106.940秒）。OS診断の応答有無は `returned=true;callback=false`。SpringBoardとusernotificationsdは回収時に稼働し、OSログ内の失敗理由は特定できなかった。撮影した画面（SHA-256 `f4dcd1babc9201033c47365530303ac8f1b0d66d53631d8957ed337d6fc4c0ad`）にもダイアログはなく、両スイッチはオフ。拒否と拒否後の案内は未到達。 [架空データの失敗画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15734767867)
+- U37、U22、46861139154の同ケースと同じく、初回の純正ダイアログを観測できない段階で停止した。iOS 27でGUI表示だけを変えた過去の初回許可も応答しなかった。製品の許可取得や判定は変更せず、開始済みの日本語iOS 26.5と英語iOS 27の結果を別に確認する。
