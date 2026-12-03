@@ -9,6 +9,7 @@ on:
         options:
           - all
           - localization-27-pseudolanguage
+          - localization-27-screens-en
           - retention
           - notifications
           - controls
@@ -76,7 +77,7 @@ permissions:
 
 jobs:
   focus:
-    if: inputs.case != 'localization-27-pseudolanguage'
+    if: ${{ !contains(fromJSON('["localization-27-pseudolanguage","localization-27-screens-en"]'), inputs.case) }}
     name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
@@ -175,7 +176,7 @@ jobs:
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
 
   localization-prepare:
-    if: inputs.case == 'localization-27-pseudolanguage'
+    if: contains(fromJSON('["localization-27-pseudolanguage","localization-27-screens-en"]'), inputs.case)
     name: Check localization sources and plan native trials
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -189,6 +190,7 @@ jobs:
       - run: python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
       - id: matrix
         env:
+          REQUESTED_CASE: ${{ inputs.case }}
           REQUESTED_IOS: ${{ inputs.ios }}
           REQUESTED_SDK: ${{ inputs.sdk27 }}
         run: |
@@ -197,10 +199,12 @@ jobs:
           test "$REQUESTED_SDK" = 27.2
           PYTHONPATH=tools python3 -B - "$GITHUB_OUTPUT" <<'PYTHON'
           import json
+          import os
           import sys
           from localization_test_matrix import matrix
 
-          entry, = (entry for entry in matrix() if entry["name"] == "localization-27-pseudolanguage")
+          requested = os.environ["REQUESTED_CASE"]
+          entry, = (entry for entry in matrix() if entry["name"] == requested)
           with open(sys.argv[1], "a", encoding="utf-8") as output:
               output.write("matrix=" + json.dumps({"include": [entry]}, separators=(",", ":")) + "\n")
           PYTHON
