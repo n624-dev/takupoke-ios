@@ -751,6 +751,15 @@ extension ApplicationChecks {
                 XCTFail("The system Home Screen did not come to the foreground with VoiceOver on")
                 return
             }
+            func appIsInBackground() -> Bool {
+                let state = app.state
+                return state == .runningBackground || state == .runningBackgroundSuspended
+            }
+            let inBackground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in appIsInBackground() }, object: nil)
+            guard XCTWaiter.wait(for: [inBackground], timeout: 15) == .completed, appIsInBackground() else {
+                XCTFail("The original timetable app must still be running in the background before activation")
+                return
+            }
             app.activate()
             guard app.wait(for: .runningForeground, timeout: 15), service.isEnabled else {
                 XCTFail("The timetable app did not return to the foreground with VoiceOver on")
