@@ -28,6 +28,7 @@ private final class FixtureCITraceOutput: @unchecked Sendable {
 @MainActor
 enum FixtureCITrace {
     private static var installed = false
+    private static let traceVoiceOver = ProcessInfo.processInfo.arguments.contains("--observe-voiceover-state")
     private static var nextDispatch: UInt64 = 0
     private static var nextTouch: UInt64 = 0
     private static var touches: [ObjectIdentifier: UInt64] = [:]
@@ -60,6 +61,15 @@ enum FixtureCITrace {
     static func install() {
         guard !installed else { return }
         installed = true
+        if traceVoiceOver {
+            mark(UIAccessibility.isVoiceOverRunning ? "voiceover-app-install-on" : "voiceover-app-install-off")
+            _ = NotificationCenter.default.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification,
+                                                       object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    mark(UIAccessibility.isVoiceOverRunning ? "voiceover-app-changed-on" : "voiceover-app-changed-off")
+                }
+            }
+        }
         for (name, stage) in notifications {
             _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
                 mark(stage)
@@ -86,6 +96,9 @@ enum FixtureCITrace {
         let dispatch = nextDispatch
         let output = FixtureCITraceOutput.shared
         if let eventTouches = event.allTouches, !eventTouches.isEmpty {
+            if traceVoiceOver, eventTouches.contains(where: { $0.phase == .ended }) {
+                mark(UIAccessibility.isVoiceOverRunning ? "voiceover-app-contact-on" : "voiceover-app-contact-off")
+            }
             for touch in eventTouches {
                 let identity = ObjectIdentifier(touch)
                 let id: UInt64

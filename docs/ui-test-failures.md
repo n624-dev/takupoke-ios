@@ -7425,3 +7425,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `7f8f1f9f` の [Appleホスト限定47071738959・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47071738959/job/144132648175)、macOS／Xcode 26.6。コンパイルは完了。09:10:10 UTCに `JapaneseDateDisplayTests.swift:50` で、英国地域の `Thu 1 Apr` とLinuxに合わせた期待値 `Thu, 1 Apr` が異なり、976件中1件だけ失敗した。別ジョブのiOS SDKビルドは成功。米国の `Thu, Apr 1` と日本語の曜日括弧書きは同じテスト内で通った。
 - `JapaneseDateDisplayTests|monthDayWithWeekday` で実出力とFoundationの地域書式を照合した。英国の曜日・日・月の順序と各値は固定し、観測した区切り2種類のどちらかを要求する。米国、日本語、日付値の比較、アプリの表示ロジックは維持する。
+### 統合PRの英語画面4件成功、VoiceOver初回の移動に未応答（2026-12-03）
+
+- `bac07ee8` の [英語画面47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849288)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。クラス・学科、データ設定、サポートと初期設定、主要タブと原文データの4ケースが成功した。別のVoiceOver過程では10:52:14 UTCの有効化と、10:52:16の実見出しへの接触を観測した。45秒の間に見出しの発話は得られず、10:53:16に最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` を返した。ケース113.728秒。授業カードの発話を観測できなかった。
+- 終了後にSpringBoard、backboardd、AccessibilityUIServerが動作し、VoiceOverTouchは停止状態で終了コード0。テストは後片付けでVoiceOverをオフにするので、これは読み上げ中のプロセス状態を示さない。`UI_VOICEOVER|VoiceOverTouch|moveForward` でU66・U74、限定47048896027、47069175810、47074867306を照合した。次の限定診断では、実移動・照合を変えずに、アプリが稼働中にUIKitがVoiceOverの有効化を認識したかだけを観測する。

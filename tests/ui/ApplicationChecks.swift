@@ -95,7 +95,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testChangedAccountDataNoticeOpensSharedAcquisition": ["--updated-revisions"],
             "testFileFailuresKeepResultsAndStayInTheirOwnDetails": ["--failed-refresh"],
             "testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails": ["--first-failed-special"],
-            "testVoiceOverReadsTimetableCard": ["--mapped-names"],
+            "testVoiceOverReadsTimetableCard": ["--mapped-names", "--observe-voiceover-state"],
             "testNotificationControlsAndAppearance": ["--theme-probe", "--notification-permission-probe", "--fixture-input-trace"],
             "testChangedDataProducesOneLocalNotification": ["--notification-permission-probe", "--fixture-input-trace"],
             "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges": [
