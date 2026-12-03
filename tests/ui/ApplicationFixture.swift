@@ -512,7 +512,8 @@ struct SimulatorApplication: App {
                 changeRecords.append(ScheduleChange(change_date: day.iso8601, class_name: "3_IT", period: "",
                     before_subject: "", after_subject: "架空時限要確認科目", teacher: "", room: "", note: "補講",
                     raw_text: "架空の時限未記載", canonical_text: ""))
-                defaults.set("4_IT", forKey: "timetableChangeClasses")
+                // Selectable for changes, but outside the seeded special-document scope.
+                defaults.set("1_IT", forKey: "timetableChangeClasses")
             }
             if ProcessInfo.processInfo.arguments.contains("--comparison") {
                 let sample = [["学 年", "学科・クラス", "月日", "時限", "変更後", "教員", "教室", "理由", "更新日時"],
@@ -647,9 +648,9 @@ struct SimulatorApplication: App {
             try library.savePDFAnalysis(previous)
         }
         if arguments.contains("--warning-unavailable-class") {
-            defaults.set("4_IT", forKey: "timetableSelectedClasses")
-            defaults.set("4_IT", forKey: "timetableChangeClasses")
-            defaults.set("4-IT", forKey: "changeAnalysisSelectedClass")
+            defaults.set("1_IT", forKey: "timetableSelectedClasses")
+            defaults.set("1_IT", forKey: "timetableChangeClasses")
+            defaults.set("1-IT", forKey: "changeAnalysisSelectedClass")
         }
         if arguments.contains("--warning-material-parse-failures") {
             let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))

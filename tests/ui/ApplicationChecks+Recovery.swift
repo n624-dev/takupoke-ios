@@ -155,7 +155,7 @@ extension ApplicationChecks {
         let privacy = recoveryList.staticTexts[ui("学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。", "School materials, OCR text, and lesson information are processed on this device. Nothing is sent to external AI services.")]
         _ = recoveryVisible(privacy, searchEarlierRows: true)
         XCTAssertTrue(warning.waitForExistence(timeout: 20), app.debugDescription)
-        captureWarningEvidence("recovery-adoption-write-failed", anchor: warning)
+        captureWarningEvidence("recovery-adoption-write-failed", anchor: warning, viewport: recoveryViewport)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
         XCTAssertTrue(recoveryVisible(adoption).isHittable)
         adoption.tap()
@@ -186,8 +186,11 @@ extension ApplicationChecks {
     }
     private var recoveryViewport: CGRect {
         let list = recoveryList.frame
-        let top = max(list.minY, recoveryBar.frame.maxY) + 12
-        let bottom = min(list.maxY, app.frame.maxY - 34) - 12
+        let navigation = recoveryBar.frame
+        let window = app.frame
+        guard [list, navigation, window].allSatisfy(usable) else { return .null }
+        let top = max(list.minY, navigation.maxY)
+        let bottom = min(list.maxY, window.maxY - 34)
         return CGRect(x: list.minX, y: top, width: list.width, height: max(0, bottom - top))
     }
     private func recoveryDrag(earlier: Bool, distance: CGFloat? = nil) {
@@ -195,13 +198,16 @@ extension ApplicationChecks {
             XCTFail("Recovery sheet disappeared before its gesture")
             return
         }
-        let viewport = recoveryViewport
-        guard usable(viewport) else {
+        let visibleBody = recoveryViewport
+        guard usable(visibleBody), visibleBody.height > 24 else {
             XCTFail("Invalid recovery viewport")
             return
         }
+        // Keep contact away from the sheet edges even when an element reaches
+        // the edge of the visible body.
+        let viewport = visibleBody.insetBy(dx: 0, dy: 12)
         let privacy = recoveryList.staticTexts[ui("学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。", "School materials, OCR text, and lesson information are processed on this device. Nothing is sent to external AI services.")].firstMatch
-        guard !(earlier && contained(privacy, in: viewport)) else {
+        guard !(earlier && contained(privacy, in: visibleBody)) else {
             XCTFail("Target was not found before reaching the recovery list top")
             return
         }

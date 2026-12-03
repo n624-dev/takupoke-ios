@@ -114,7 +114,7 @@ extension ApplicationChecks {
         ]
         let matches = app.staticTexts.matching(identifier: identifiers[title]!)
         let header = matches.element(boundBy: 0)
-        _ = visible(header, navigation: page, preserveNearbyRows: preserveNearbySections)
+        _ = visible(header, navigation: page, missingRowScrollFraction: preserveNearbySections ? 0.25 : nil)
         // A List can omit an offscreen header from AX until it is scrolled in.
         XCTAssertEqual(matches.count, 1, "Require the actual section header, not its row label")
         XCTAssertEqual(header.label, title)
@@ -172,7 +172,7 @@ extension ApplicationChecks {
     }
     func visible(_ e: XCUIElement, navigation: String? = nil, searchEarlierRows: Bool = false,
                  scrollLabels: XCUIElementQuery? = nil, allowPartiallyVisibleScrollLabels: Bool = false,
-                 requiresKeyboard: Bool = false, preserveNearbyRows: Bool = false) -> XCUIElement {
+                 requiresKeyboard: Bool = false, missingRowScrollFraction: CGFloat? = nil) -> XCUIElement {
         func observedViewport() -> CGRect {
             bodyViewport(navigation: navigation, requiresKeyboard: requiresKeyboard)
         }
@@ -193,13 +193,13 @@ extension ApplicationChecks {
             }
             let frame = e.exists ? e.frame : CGRect.null
             print("UI_VISIBLE frame=\(frame);viewport=\(current);navigation=\(navigation ?? "current")")
-            if preserveNearbyRows && !usable(frame) {
-                // A lazy List can omit the next heading. Keep an overlapping
-                // viewport so its preceding heading can still be inspected.
+            if let fraction = missingRowScrollFraction, !usable(frame) {
+                // A lazy List can omit an offscreen row. Keep successive
+                // viewports overlapping until its frame can guide the drag.
                 let appFrame = app.frame
                 let origin = app.coordinate(withNormalizedOffset: .zero)
                 let start = origin.withOffset(CGVector(dx: current.midX - appFrame.minX, dy: current.midY - appFrame.minY))
-                let distance = current.height / 4
+                let distance = current.height * fraction
                 let end = start.withOffset(CGVector(dx: 0, dy: searchEarlierRows ? distance : -distance))
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
                 continue

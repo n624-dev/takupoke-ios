@@ -103,11 +103,13 @@ extension ApplicationChecks {
     func testStatusShowsDeviceNetworkAndStorageFailures() {
         openWarningStatus()
         let network = warningStatusRow("status-device-network")
-        requireWarningLabel(network, includes: [ui("ネットワーク接続なし", "Network Disconnected"), ui("端末の接続状況です。", "This is the device’s connection status.")], on: statusPage)
+        requireWarningLabel(network, includes: [ui("ネットワーク接続なし", "Network Disconnected"), ui("端末の接続状況です。", "This is the device’s connection status.")], on: statusPage,
+                            missingRowScrollFraction: 0.4)
         captureWarningEvidence("status-device-network-unavailable", anchor: network)
 
         let storage = warningStatusRow("status-device-storage")
-        requireWarningLabel(storage, includes: [ui("ローカル保存データ", "Locally Saved Data"), ui("保存データを読み込めません", "Unable to Load Saved Data")], on: statusPage)
+        requireWarningLabel(storage, includes: [ui("ローカル保存データ", "Locally Saved Data"), ui("保存データを読み込めません", "Unable to Load Saved Data")], on: statusPage,
+                            missingRowScrollFraction: 0.4)
         captureWarningEvidence("status-device-storage-unavailable", anchor: storage)
     }
 
@@ -192,7 +194,7 @@ extension ApplicationChecks {
 
     private func openWarningEvents() {
         tab(ui("設定", "Settings"))
-        tap(eventsPage)
+        tapSchoolEventsInSettings()
         screen(eventsPage)
     }
 
@@ -200,8 +202,9 @@ extension ApplicationChecks {
         app.collectionViews.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func requireWarningLabel(_ row: XCUIElement, includes texts: [String], on page: String) {
-        _ = visible(row, navigation: page, preserveNearbyRows: true)
+    private func requireWarningLabel(_ row: XCUIElement, includes texts: [String], on page: String,
+                                     missingRowScrollFraction: CGFloat = 0.25) {
+        _ = visible(row, navigation: page, missingRowScrollFraction: missingRowScrollFraction)
         let ready = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
                 guard row.exists else { return false }

@@ -73,9 +73,22 @@ extension ApplicationChecks {
 
     func testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList() {
         let missingMessage = ui("通知の対象は変更または削除されています。現在の予定を表示しています。", "This notification’s event changed or was deleted. Showing current events.")
+        let countdown = ui("カウントダウン", "Countdown")
+        let management = app.navigationBars[countdown]
+        let closeManagement = management.buttons[ui("閉じる", "Close")]
+        func managementViewport() -> CGRect {
+            guard closeManagement.exists, closeManagement.isHittable else { return .null }
+            let bar = management.frame
+            let window = ObservedScreenGeometry.windowFrame(containing: bar, app: app.frame,
+                windows: app.windows.allElementsBoundByAccessibilityElement.map(\.frame), scale: UIScreen.main.scale)
+            // The notice sits in the modal's bottom safe-area inset. The
+            // presenting screen's tab bar does not cover the modal.
+            return ObservedScreenGeometry.bodyViewport(app: window, navigation: bar, tab: nil,
+                                                        keyboards: [], footers: [])
+        }
         tab(ui("設定", "Settings"))
-        tap(ui("カウントダウン", "Countdown"))
-        screen(ui("カウントダウン", "Countdown"))
+        tap(countdown)
+        screen(countdown)
         XCTAssertTrue(app.staticTexts["架空の通知予定"].waitForExistence(timeout:10),app.debugDescription)
         tab(ui("ホーム", "Home"))
         let existing = app.buttons["fixture-countdown-route-existing"], missing = app.buttons["fixture-countdown-route-missing"]
@@ -98,14 +111,13 @@ extension ApplicationChecks {
         XCTAssertTrue(missing.waitForExistence(timeout:10))
         XCTAssertTrue(missing.isHittable)
         missing.tap()
-        XCTAssertTrue(app.staticTexts[missingMessage].waitForExistence(timeout:10),app.debugDescription)
-        captureWarningEvidence("countdown-notification-target-missing",
-                               anchor: visible(app.staticTexts[missingMessage], navigation: ui("カウントダウン", "Countdown")))
-        let management = app.navigationBars[ui("カウントダウン", "Countdown")]
+        let missingNotice = app.staticTexts[missingMessage]
+        XCTAssertTrue(missingNotice.waitForExistence(timeout:10),app.debugDescription)
+        captureWarningEvidence("countdown-notification-target-missing", anchor: missingNotice,
+                               viewport: managementViewport())
         XCTAssertTrue(management.exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@",
             "countdown-list-card","架空の通知予定")).firstMatch.exists)
-        let closeManagement = management.buttons[ui("閉じる", "Close")]
         XCTAssertTrue(closeManagement.isHittable)
         closeManagement.tap()
         XCTAssertTrue(closeManagement.waitForNonExistence(timeout:10))
@@ -123,11 +135,11 @@ extension ApplicationChecks {
         XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout:10), app.debugDescription)
         XCTAssertTrue(app.buttons[ui("読み込みを再試行", "Retry Loading")].exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts[missingMessage].exists, app.debugDescription)
-        captureWarningEvidence("countdown-notification-storage-unreadable", anchor: app.staticTexts[warning])
-        let closeUnreadable = app.navigationBars[ui("カウントダウン", "Countdown")].buttons[ui("閉じる", "Close")]
-        XCTAssertTrue(closeUnreadable.isHittable, app.debugDescription)
-        closeUnreadable.tap()
-        XCTAssertTrue(closeUnreadable.waitForNonExistence(timeout:10), app.debugDescription)
+        captureWarningEvidence("countdown-notification-storage-unreadable", anchor: app.staticTexts[warning],
+                               viewport: managementViewport())
+        XCTAssertTrue(closeManagement.isHittable, app.debugDescription)
+        closeManagement.tap()
+        XCTAssertTrue(closeManagement.waitForNonExistence(timeout:10), app.debugDescription)
         screen(ui("たくポケ", "Takupoke"))
     }
 
