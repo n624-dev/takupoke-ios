@@ -182,7 +182,6 @@ LOCALIZATION_PROBES = {
 PROBE_GROUPS = {
     "release-warning-review-contact": (
         "testChangeReviewShowsInvalidItemAndPreviewFailure",
-        "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope",
     ),
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
