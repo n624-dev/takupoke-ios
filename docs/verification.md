@@ -10035,3 +10035,4 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - `fffb0adf` のDebian 13／Swift 6.1.2環境でPython全433件を単独で再実行し、431件が成功、固定フォント環境の2件を既定どおりスキップした。Swift全件と同時に実行した際のランタイム準備の時間切れは再発しなかった。
 - `testFirstAcquisitionFailure|一覧を取得できませんでした|Unable to download the links` で英語の限定実画像と、本体の `LinksAPIError.unavailable` の日英文字列を照合した。初回取得ケースではエラーの案内全文を確認する。
 - `gridMetrics|timetable-day-|snapshot timeout` で正式505とiPhone SEの限定47100925822の照会を比較した。iPhone SEでは、3件の警告・対象日を確認した後の実日付見出しだけ、ナビゲーションバーと対象日の枠を同じアクセシビリティスナップショットから取得する。完全包含、対象日と「要確認」のラベル、後続の資料復旧と撮影を維持する。両方とも架空アプリの検査変更。 [失敗索引](ui-test-failures.md)
+- 限定47100925822のSEのPNGを撮影manifestとハッシュで照合した。火曜1限の画像では実スクロール後に科目・教員・教室の全文が見え、上部にはSimulatorのApple Intelligence通知バナーが写り込んでいた。折りたたみ時と展開後の警告画像を確認した。今回の画像は途中失敗の診断用で、公開前の画像確認には使わない。 [架空データの撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/47100925822/artifacts/15720864841)
