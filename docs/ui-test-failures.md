@@ -7437,3 +7437,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `horizontal-arrival|weekContentBuildsAfterArrival|TimetableWeekNoticeRows` で通常Bの46892941993、先行限定46945152318と現在のListの更新を照合した。授業の再作成が0でも、警告行の親は週IDが変わるたびに別のビューとして扱われていた。週切替時に警告の開閉状態だけをリセットできるようにし、List上の識別は維持する。今回の描画停止の全内訳と修正効果は未確定。90ms・実ドラッグ・週と警告の表示・VoiceOver・復旧後に週を変える警告の既存検査を維持する。
 
 - `1de40d75` の [週送り限定47075688845・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47075688845/attempts/1)、同じSDK 27.2ではiOS 27.0の実週送りと行事週、macOS検査は成功した。iOS 26.5は往路を完了した後、復路の着地直後152.510msで停止した。主スレッドCPUの増加は約145.40ms、欠測・着地後の週本文再作成は0。ケース66.559秒。同じiOS 26.5の共通時刻・行事週は195.522秒で成功した。Listの行IDを安定させてもiOS 26.5の停止は残っている。
+
+### 統合PRのiPad互換ウインドウのタブを実接触で選択できない（2026-12-03）
+
+- `bac07ee8` の [統合PRのiPad警告47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849380)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。ホームの警告を確認してアプリを終了・起動した後、`testIPadRunsTheProductWarningInPhoneCompatibilityMode` は10:15:18 UTCに `x=0` 起点のタブバーから `(248.83, 1121)` の画面座標へ1回の接触を送った。10:16:08に `ApplicationChecks+Navigation.swift:24` で選択待機が失敗した（98.518秒）。終了時のAXでは互換ウインドウ内の同じタブバーの画面起点は `x=205`。処理前の実座標系が切り替わるまでの時間と、実UIKitへの接触先は未確定。時間割と警告の撮影は未到達。
+- `NativeTabActivation|互換ウインドウ|native tab tap did not select` で46861139154、46895096665、U63と照合した。互換資料テストのタブだけ、一意の実アイコンを確かめ、接触直前にXCTestで所属ウインドウを解決してアイコン中央に0.1秒の実接触を1度送る。元の45秒の選択条件、遷移先、警告・週グリッドの観察と3枚の撮影を維持する。
+- LinuxのUI契約検査は、最初の案が共通タブ操作に座標照会を持ち込んだため `test_both_suites_use_the_same_native_tab_contact` で拒否した。iPad互換の警告テスト内に操作を限定すると同チェックが成功した。既存iPhoneの接触コードは変更しない。

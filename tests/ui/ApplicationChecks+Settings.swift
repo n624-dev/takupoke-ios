@@ -1588,7 +1588,17 @@ extension ApplicationChecks {
         app.launchArguments += ["--grid-probe", "--first-failed-special", "--week-warning-layout"]
         launchReady()
         let week = ui("時間割", "Timetable")
-        tab(week)
+        let tabs = app.tabBars.buttons.matching(identifier: week)
+        let button = tabs.element(boundBy: 0)
+        XCTAssertTrue(button.waitForExistence(timeout: 45))
+        XCTAssertEqual(tabs.count, 1)
+        XCTAssertTrue(button.isEnabled && button.isHittable)
+        let icon = button.images.element(boundBy: 0)
+        XCTAssertEqual(button.images.count, 1)
+        XCTAssertTrue(icon.exists && icon.isHittable)
+        // The compatibility window can expose local frames immediately after launch.
+        icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
+        requireSelectedTab(week)
         let layout = try gridMetrics()
         let days = try XCTUnwrap(layout["days"] as? [String])
         XCTAssertEqual(days.count, 5)

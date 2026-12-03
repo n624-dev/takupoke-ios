@@ -14,6 +14,9 @@ extension ApplicationChecks {
     }
     func tab(_ title: String) {
         guard pressNativeTabIcon(title, in: app, timeout: 45) else { return }
+        requireSelectedTab(title)
+    }
+    func requireSelectedTab(_ title: String) {
         let selected = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
                 let current = self.app.tabBars.buttons[title]
