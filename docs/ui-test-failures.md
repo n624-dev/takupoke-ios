@@ -7595,3 +7595,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 未対応言語のホームに日本語の日付があるがXCTestの述語が解決しない（2026-12-03）
 
 - `d539fce0` の [47122087173・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47122087173/job/144308499379)、iPhone 16／iOS 27.0／SDK 27.2、フランス語・フランス地域。前回止まったバンドル言語と地域の照合を通過し、日本語のホームタブの存在と英語のタブの不在を確認した。15:27:58 UTCに `ApplicationChecks+Localization.swift:212` で日付の述語が対象を取得できず停止（36.035秒）。失敗時のAXには実際に「今日の予定」と「12月4日（金）」がある。正規表現の要素照会の下位原因は未確定。公開用の成功撮影は未到達。
+
+### 英語の通常時間割の復旧プレビューで架空の状態文だけが日本語（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849350)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption` は実復旧画面、開始操作、「Full Document to Apply」と資料全体を使う説明まで確認した。その上にある採用前の案内を見つけられず15:16:09 UTCに `ApplicationChecks+Recovery.swift:211` で停止（55.578秒）。元PDF、空欄、採用、保存後の撮影は未到達。同じジョブの試験・返却プレビューの撮影は成立した。
+- `tools/app_test_project.py` の架空資料プレビューは採用前の状態を日本語の固定値で代入し、アプリ本体の `PDFRecoveryCoordinator.swift` は同じキーを `NSLocalizedString` で解決する。検索語は「採用前に元のPDFと内容」「check the original PDF」「instrument_recovery_fixture」。架空プレビュー側も既存の翻訳キーを参照させ、英語の全文・採用の条件を保持する。
