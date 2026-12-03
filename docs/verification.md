@@ -10007,3 +10007,10 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 
 - `testMergedCardsFromAllSources|week-multi-source-enlarged|every card` で、[標準文字の先行失敗と拡大時の実枠](ui-test-failures.md#243-文字を拡大した4資料の同時撮影で右端のカードが画面外2026-12-03) を照合した。拡大時に右端が隠れたときだけ、週グリッドを実接触で横に動かせるようにした。4カードすべての完全包含と、撮影後の同じ週の確認を行う。
 - Linux x86_64／Swift 6.1.2で、観測した幅329.67ptのカードグループと幅361ptのグリッドを用いる新規ケースを含め、画面座標の16件が成功した。テスト台帳518ファイルとSwift構文を確認した。変更後のiOS Simulatorの操作とPNGは再確認する。
+
+### 公開候補の限定検査（2026-12-03）
+
+- `4e5a816b` のLinux Swift 6.1.2で853件、Pythonで433件中431件が成功した。残るPythonの2件は、専用の固定フォント環境が必要なため既定でスキップした。iOS 26.5／SDK 27.2の学校行事の期間・キャッシュ破損と再起動の2件も成功した。 [学校行事の限定](https://github.com/n624-dev/takupoke-ios/actions/runs/47069505691/attempts/1)
+- `e4e32787` のXcode 26.6 macOSホストは977件が成功し、別のSDK 27.2ジョブでiOS向けのビルドも成功した。 [Appleホスト・ビルド](https://github.com/n624-dev/takupoke-ios/actions/runs/47074647874/attempts/1)
+- `0052c16c` のiPhone 16／iOS 27.0／SDK 27.2で4種類の授業カードを標準・拡大文字で撮影し、4種類の詳細を開閉した。週末にスクロールし、土曜の補講と日曜の行事を同じ表示範囲に収めて撮影した。 [4資料と週末](https://github.com/n624-dev/takupoke-ios/actions/runs/47076995608/attempts/1)
+- Codexは、日本語SEの標準文字で縦スクロールした後の火曜1限と、英語iPhone 16のホームと時間割をPNGで直接確認した。ホームは `Thu, Dec 3`、時間割は日付ボタンの左右に週送りの矢印を表示する。これらは限定実行の画像で、公開コミットの画像承認には使わない。 [日本語SE](https://github.com/n624-dev/takupoke-ios/actions/runs/47069151401/artifacts/15702807136) · [英語iPhone 16](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/artifacts/15702752774)
