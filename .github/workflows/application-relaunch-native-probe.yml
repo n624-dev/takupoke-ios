@@ -32,6 +32,7 @@ on:
           - countdown-notification-context
           - countdown
           - input-delivery
+          - voiceover
           - file-details
           - status-settings
           - status-settings-screen
@@ -101,7 +102,9 @@ jobs:
       TKPK_UI_PROBE_SDK27: ${{ inputs.sdk27 }}
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'
-      TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
+      TKPK_SIMULATOR_FRONTEND: ${{ (matrix.ios == 26 || matrix.probe_case == 'voiceover') && 'gui' || 'headless' }}
+      TKPK_UI_LANGUAGE: ${{ matrix.probe_case == 'voiceover' && 'en' || 'ja' }}
+      TKPK_CHECK_LOCALIZATION: ${{ matrix.probe_case == 'voiceover' && '1' || '0' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
       TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
@@ -115,6 +118,11 @@ jobs:
           fetch-depth: ${{ matrix.probe_case == 'mapping-performance-baseline' && '0' || '1' }}
       - name: Require exact diagnostic source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Require the same VoiceOver runtime and SDK as the English screen trial
+        if: matrix.probe_case == 'voiceover'
+        run: |
+          test "$TKPK_TEST_IOS" = 27
+          test "$TKPK_EXPECTED_IOS_SDK" = 27.2
       - name: Require the focused capture environment
         if: inputs.capture_synthetic_screens
         run: |

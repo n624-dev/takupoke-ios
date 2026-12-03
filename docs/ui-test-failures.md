@@ -7419,6 +7419,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #247 英語の実画面4件通過後にVoiceOverの最初の移動命令が失敗（2026-12-03）
 
 - `dde94157` の [限定47069175810・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/job/144124210845)、iPhone 16／iOS 27.0／SDK 27.2／英語（米国）。通常画面は4件すべて成功し、英語のホーム日付、週選択の両側の矢印を撮影できた。独立VoiceOverでは、09:05:32 UTCに有効状態、09:05:35に実見出しへの接触と解放の配送を記録した。45秒以内に発話が返らず、09:06:21の最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` で終了した（110.095秒）。カードの発話は未到達。 [英語の撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/artifacts/15702752774)
+- `VoiceOver|moveForward|speech-observed` でU45・U46・U66・U74、直前の47048896027を照合した。直前の試行では実移動24回で対象カードに届き、科目・時刻まで発話した。今回は接触が配送された時点より後で最初の発話さえ得られず、GUIの有無が原因かは分からない。比較では、同じiPhone 16／27.0／SDK 27.2、米国英語で同じVoiceOverケースを新規所有Simulatorの一番目に実行し、既存のGUIを開く。発話、実移動、7項目と45秒の条件、正式のCIと配布条件は変更しない。
 
 ### #247 英国英語の曜日区切りがLinuxとmacOSで異なる（2026-12-03）
 

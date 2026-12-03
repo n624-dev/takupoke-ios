@@ -240,6 +240,7 @@ PROBE_GROUPS = {
     "rows-context": ("testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",
                      "testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch"),
     "input-delivery": ("testSettingsAccountDataAndFileDetails", VOICEOVER_TEST),
+    "voiceover": (VOICEOVER_TEST,),
     "file-details": (
         "testFileFailuresKeepResultsAndStayInTheirOwnDetails",
         "testSetupCanBeSkippedAndOffersAllFiles",
