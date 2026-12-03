@@ -258,7 +258,8 @@ enum SimulatorWeekLayoutFixture {
         let dates = [0, 2, 7, 8, 9].map { monday.addingDays($0)!.iso8601 }
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200))
         for kind in SpecialScheduleKind.allCases {
-            FixtureCITrace.mark("week-fixture-recovery-\(kind.rawValue)-prepare")
+            let stageKind = kind == .exam ? "exam" : "exam-return"
+            FixtureCITrace.mark("week-fixture-recovery-\(stageKind)-prepare")
             let data = renderer.pdfData { context in
                 context.beginPage()
                 ("架空の確認済み資料" as NSString).draw(at: CGPoint(x: 20, y: 20), withAttributes: nil)
@@ -276,9 +277,9 @@ enum SimulatorWeekLayoutFixture {
                 schoolYear: monday.schoolYear, coveredDates: dates, coveredClasses: classes, periodTimes: clocks, lessons: [lesson],
                 dedicatedTimeDate: kind == .examReturn ? dates[1] : nil,
                 scopes: [SpecialScheduleScope(page: 1, classes: classes, dates: dates)])
-            FixtureCITrace.mark("week-fixture-recovery-\(kind.rawValue)-save")
+            FixtureCITrace.mark("week-fixture-recovery-\(stageKind)-save")
             try store.save(staged: file, analysis: analysis, originalName: name, byteCount: data.count, digest: digest)
-            FixtureCITrace.mark("week-fixture-recovery-\(kind.rawValue)-saved")
+            FixtureCITrace.mark("week-fixture-recovery-\(stageKind)-saved")
         }
     }
 }
