@@ -7531,3 +7531,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #247 日本語の復旧画面で西暦の途中に桁区切りが入る（2026-12-03）
 
 - `bac07ee8` の [統合CI47079164489・試行1の日本語画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15722647639)、iPhone 16／iOS 27.0／SDK 27.2。`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` は合格。採用する資料を表示した `recovery-manual-explicit-limit` PNG（SHA-256 `ff8994217f30c9e81f131db7d2fef52e4f1539e7ae30e76fb9e7ff1a02fbbb60`）は、年度を `2,026年度` と表示した。数字の桁区切りは過去のCI24でも観測しており、英語化前の同画面は通常の文字列補間を使用していた。
+
+### iOS 27のアプリ別の言語変更で、OSの「Add Language…」を取得できない（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849446)、iPhone 16／iOS 27.0／SDK 27.2。`testNativeSettingsLanguageChangeKeepsSavedClass` はAppleの設定「General」→「Language & Region」まで実操作し、13:11:55 UTCに `ApplicationChecks+Localization.swift:293` で停止（56.663秒）。検索対象は `StaticText` だったが、終了時のOSのAXに「Add Language…」の `Button` と所有 `Cell` があった。どちらもAppleの `ADD_PREFERRED_LANGUAGE` 識別子。日本語追加とアプリ別言語変更、その後の保存クラスの照合には未到達。
+
+### iOS 27 Pro Maxの認証警告テストは成功、画像の取り出しが時間切れ（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466564)、iPhone 16 Pro Max／iOS 27.0／SDK 27.2／ライト／最大の標準文字。`testAuthenticationFailureIsVisibleInSettingsAndSetup` は213.818秒で成功し、XCTest完了とnative identityの確認も成功した。13:30 UTCに `tools/ui_warning_evidence.py:246` でAppleの `xcresulttool export attachments` が120秒を超え、検証ジョブ全体は失敗。生成された撮影manifestも失敗を示す。PNG、全撮影箇所とハッシュの公開判定は未成立。後のOSサービス診断でも複数のコマンドが時間切れとなったが、画像出力停止の原因は未確定。
