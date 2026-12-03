@@ -207,10 +207,16 @@ extension ApplicationChecks {
         XCTAssertEqual(NativeUILanguage.language, "fr")
         XCTAssertTrue(app.tabBars.buttons["ホーム"].exists)
         XCTAssertFalse(app.tabBars.buttons["Home"].exists)
-        let date = app.collectionViews.staticTexts.matching(NSPredicate(format: "label MATCHES %@",
-                                                                      #"[0-9]{1,2}月[0-9]{1,2}日（[月火水木金土日]）"#))
-        XCTAssertTrue(date.element(boundBy: 0).waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(date.count, 1, app.debugDescription)
+        let pattern = #"^[0-9]{1,2}月[0-9]{1,2}日（[月火水木金土日]）$"#
+        let dateIsVisible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+            let dates = nodes.filter {
+                $0.elementType == .staticText && self.usable($0.frame)
+                && root.frame.contains($0.frame) && $0.label.range(of: pattern, options: .regularExpression) != nil
+            }
+            return dates.count == 1
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [dateIsVisible], timeout: 10), .completed, app.debugDescription)
         captureLocalizedScreen("localized-unsupported-language", title: "たくポケ")
     }
 
