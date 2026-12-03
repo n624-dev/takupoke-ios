@@ -7665,3 +7665,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `bac07ee8` の [47079164489・試行1の英語W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849290)、iPhone 16／iOS 26.5／SDK 27.2。認証失敗・保存済みの取得失敗・初回の取得失敗の3ケースは `Navigation.swift:306` の表示範囲で停止した。学校行事の保存済み更新失敗と取消は `ServiceWarnings.swift:238` で657.6666666666667ptと657.6666666666666ptの比較に失敗した。現候補は両辺を既存の実画素座標で照合する。週警告は再起動時に架空データ準備の `invalidState` で失敗した。同じ原因で発生した先行iPhone SEの失敗と、修正後の限定成功は前項の記録を参照。 [旧W1の画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15760945301)
 - [同じ実行のiOS 26英語B](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849606) はCoreSimulatorランタイムの準備中に `simdiskimaged.SimDiskImageError` code 30となり、XCTestの開始前に停止した。配信用の画像はなく、実画面や機能の結果は未確認。
 - [同じ実行のiOS 27の通知拒否](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849425) は18:32:55 UTCに実OSへの許可要求と同期呼出しの復帰を観測した。18:33:44に `CountdownWarnings.swift:232` で純正ダイアログを取得できず停止（104.164秒）。実拒否と拒否後の画面は未到達で、先行の許可要求から応答が観測されない実行と段階が一致する。
+
+### 統合候補のローカライズ準備でSwiftコンパイルが時間切れ（2026-12-03）
+
+- 統合候補 `6b815d76`（マージソース `743dec8f`）の [47207413642・試行1のローカライズ準備](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756676) は、Ubuntu上で `test_school_countdown_fixture_saves_the_exact_notification_day` のSwift生成コードをコンパイルする子プロセスが60秒で `TimeoutExpired`。11件中10件は成功し、日英1,303件のカタログも通過した。実行ファイルの保存検証と後続のローカライズUIには未到達。コンパイルが時間切れになった下位原因は未確定。
+- 同じソース・試行の [配布検査](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144615286735) では同じケースが成功した。失敗側が出力したコンパイラは `/usr/local/bin/swiftc`。バージョンの実測はログになく、同じUbuntu指定でも実際の実行条件が一致したとは判定しない。

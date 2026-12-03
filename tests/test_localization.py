@@ -97,7 +97,13 @@ private extension Array {{
         dependencies = [app / name for name in ("SchoolDate.swift", "SchoolDataRetention.swift",
                         "SchoolEventsSourceStatus.swift", "SchoolEventsStore.swift")]
         binary = self.root / self.root.name
-        subprocess.run([compiler, "-o", binary, probe, countdown_models, event_models, *dependencies], check=True, timeout=60)
+        # This probe is one small module. Compile unoptimized in one front-end job
+        # to avoid reloading Foundation and the shared types for each primary file.
+        subprocess.run(
+            [compiler, "-whole-module-optimization", "-Onone", "-o", binary,
+             probe, countdown_models, event_models, *dependencies],
+            check=True, timeout=60,
+        )
         subprocess.run([binary, self.root], check=True, timeout=10)
 
     def catalog(self, key, ja, en):
