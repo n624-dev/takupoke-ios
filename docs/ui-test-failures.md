@@ -7609,3 +7609,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849287)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。変更確認のプレビューと保存再試行、取得と解析の警告の区別、資料保存領域の読込失敗、部分変更の確認、通常復旧の元資料とOCR失敗、保管期限の読込失敗、Filesの標準キャンセルで失敗。
 - 通常復旧の `ApplicationChecks+Recovery.swift:60` は、英語の全文を識別子として渡すと128文字を超えると明示した（38.820秒）。長文を同じ全文の `label ==` で照合する修正は本試行の後の候補にある。部分変更はRow 4で本文の対象を取得できず（280.017秒）、実タッチを含む新しい部分変更の日本語限定は通過済み。Filesは16:24 UTCに旧方式で停止し、「ブラウズ」対照とは別の試行。初回解析失敗と復旧成功の他のケースは同じジョブ内でも通過した。
+
+### Filesの別タブを押す対照も、対象タブの取得で停止（2026-12-03）
+
+- `2274dc09` の [47139353227・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47139353227/job/144370263961)、iPhone 16／iOS 27.0／SDK 27.2、日本語。案内表示までは成功したが、既知の `DOC.browsingModeTabBar` 以下の「ブラウズ」を10秒内に取得できず、16:38:00 UTCに `ApplicationChecks+Settings.swift:1498` で停止（62.927秒）。当該ログのアプリAXには通常の4タブとピッカーの案内があった。Filesタブへのタッチも、ブラウズ側でCancelが出るかの観測も未実施。 [失敗撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/47139353227/artifacts/15751310436)
