@@ -437,6 +437,8 @@ struct SimulatorApplication: App {
         }
     }
     private static func seed() throws {
+        let tracingWeekRecovery = ProcessInfo.processInfo.arguments.contains("--week-warning-recovered")
+        if tracingWeekRecovery { FixtureCITrace.mark("week-fixture-recovery-seed-start") }
         let defaults = UserDefaults.standard
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let day = SchoolDate.today()
@@ -462,6 +464,7 @@ struct SimulatorApplication: App {
         defaults.set(!ProcessInfo.processInfo.arguments.contains("--setup"), forKey: "setupPresented")
         if ProcessInfo.processInfo.arguments.contains("--empty-fixture") { return }
         if !FileManager.default.fileExists(atPath: base.appendingPathComponent("fixture-seeded").path) || ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
+            if tracingWeekRecovery { FixtureCITrace.mark("week-fixture-recovery-base-recreated") }
             try SchoolDataRetention(root: base).replace(with: period)
             let onlyDistributedData = ProcessInfo.processInfo.arguments.contains("--only-distributed-data")
             let firstTimetableFailure = ProcessInfo.processInfo.arguments.contains("--warning-first-timetable-acquisition")
@@ -788,7 +791,9 @@ struct SimulatorApplication: App {
                 try SimulatorChangeRowSkipFixture.seedCarryover(base, updated: true)
             }
         }
+        if tracingWeekRecovery { FixtureCITrace.mark("week-fixture-recovery-layout-start") }
         try SimulatorWeekLayoutFixture.seed(base)
+        if tracingWeekRecovery { FixtureCITrace.mark("week-fixture-recovery-layout-saved") }
         try SimulatorServiceWarningsFixture.seed(base)
         try SimulatorAuxiliaryStoreFixture.prepare(base)
         try SimulatorMaterialWarningFixture.prepareRetention(base, period: period)
