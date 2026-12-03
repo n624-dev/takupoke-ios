@@ -41,6 +41,7 @@ on:
           - timetable-clocks
           - week-layout
           - settings-and-export-proof
+          - localization-settings
           - week-change-details
           - merged-lesson-cards
           - system-text-size
@@ -108,7 +109,7 @@ jobs:
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
-      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && (matrix.probe_case == 'week-layout' || inputs.case == 'settings-and-export-proof') && '1' || '0' }}
+      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && contains(fromJSON('["week-layout","localization-settings","warning-boundaries"]'), matrix.probe_case) && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
