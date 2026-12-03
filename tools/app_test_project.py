@@ -574,7 +574,10 @@ def instrument_recovery_fixture(text):
                 do {
                     let prepared = try await SimulatorRecoveryFixture.preview(kind)
                     guard self.operation == fixtureOperation, !Task.isCancelled else { return }
-                    source = prepared.source; preview = prepared; running = false; status = "採用前に元のPDFと内容を確認してください。"
+                    source = prepared.source
+                    preview = prepared
+                    running = false
+                    status = NSLocalizedString("採用前に元のPDFと内容を確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
                 } catch {
                     guard self.operation == fixtureOperation else { return }
                     running = false; fixtureFailure = "架空復旧fixtureを準備できませんでした: " + String(describing: error)
