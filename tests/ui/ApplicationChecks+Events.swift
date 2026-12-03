@@ -86,7 +86,9 @@ extension ApplicationChecks {
 
     func testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair() {
         let warningText = "2033年度の保存済み学校行事を読み取れません。正常な年度の結果は表示しています。該当年度を再取得してください。端末内の結果は削除していません。"
-        func selectYear(_ digits: String, replacing: Bool) {
+        let invalidYearText = "西暦1900〜9998の学校年度を入力してください。"
+        let repairRequiredText = "再取得が必要"
+        func selectYear(_ digits: String, replacing: Bool, dismissKeyboardFrom label: String) {
             let field = app.textFields["学校年度（空欄なら現在の学校年度）"]
             for _ in 0..<6 {
                 if field.exists && field.isHittable
@@ -98,7 +100,8 @@ extension ApplicationChecks {
             }
             XCTAssertTrue(field.exists && field.isHittable, app.debugDescription)
             field.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+            let keyboard = app.keyboards.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10), app.debugDescription)
             field.typeText(
                 (replacing ? String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) : "") + digits)
             let entered = expectation(
@@ -120,7 +123,31 @@ extension ApplicationChecks {
             }
             XCTAssertEqual(enteredResult, .completed, "Actual school-year input must match all four digits")
             XCTAssertEqual(field.value as? String, digits, app.debugDescription)
-            app.swipeUp()  // Dismiss the number pad through the List's standard behavior.
+            if keyboard.exists {
+                let anchor = app.collectionViews.staticTexts[label]
+                guard anchor.waitForExistence(timeout: 5),
+                      contained(anchor, in: bodyViewport(navigation: "学校行事", requiresKeyboard: true)),
+                      anchor.isHittable else {
+                    XCTFail("School Events must expose a visible List label for the keyboard dismissal drag: "
+                            + app.debugDescription)
+                    return
+                }
+                let keyboardFrame = keyboard.frame
+                let window = app.frame
+                let endY = min(keyboardFrame.maxY, window.maxY) - 1
+                let distance = endY - anchor.frame.midY
+                guard usable(keyboardFrame), usable(window), distance >= keyboardFrame.height else {
+                    XCTFail("School Events must have room for a downward keyboard dismissal drag: "
+                            + app.debugDescription)
+                    return
+                }
+                // The List uses interactive dismissal. Start on its visible
+                // label and drag the number pad down toward the screen edge.
+                let start = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                let end = start.withOffset(CGVector(dx: 0, dy: distance))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            }
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), app.debugDescription)
         }
         func openSavedEvent(_ year: Int, title: String) {
             let detail = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "年度の学校行事の詳細を見る"))
@@ -139,13 +166,13 @@ extension ApplicationChecks {
         }
         tab("設定")
         openSchoolEventsFromSettings()
-        selectYear("1899", replacing: false)
-        let invalidYear = app.staticTexts["西暦1900〜9998の学校年度を入力してください。"]
+        selectYear("1899", replacing: false, dismissKeyboardFrom: invalidYearText)
+        let invalidYear = app.staticTexts[invalidYearText]
         let invalidYearRow = visible(invalidYear, navigation: "学校行事")
         XCTAssertTrue(invalidYearRow.exists, app.debugDescription)
         XCTAssertFalse(app.buttons["学校行事を更新"].exists, app.debugDescription)
         captureWarningEvidence("events-invalid-year", anchor: invalidYearRow)
-        selectYear("2032", replacing: true)
+        selectYear("2032", replacing: true, dismissKeyboardFrom: "取得済み")
         let warning = app.staticTexts[warningText].firstMatch
         _ = visible(warning)
         XCTAssertTrue(app.buttons["学校行事を更新"].isEnabled, app.debugDescription)
@@ -160,8 +187,8 @@ extension ApplicationChecks {
         wait(for: [healthyUpdated], timeout: 20)
         openSavedEvent(2032, title: "架空行事更新2032")
         XCTAssertTrue(warning.exists, app.debugDescription)
-        selectYear("2033", replacing: true)
-        _ = heading("再取得が必要")
+        selectYear("2033", replacing: true, dismissKeyboardFrom: repairRequiredText)
+        _ = heading(repairRequiredText)
         XCTAssertTrue(app.buttons["学校行事を再取得"].isEnabled, app.debugDescription)
         tap("学校行事を再取得")
         XCTAssertTrue(warning.waitForNonExistence(timeout: 20), app.debugDescription)
@@ -172,7 +199,7 @@ extension ApplicationChecks {
         tab("設定")
         openSchoolEventsFromSettings()
         XCTAssertFalse(app.staticTexts[warningText].exists, app.debugDescription)
-        XCTAssertFalse(app.staticTexts["再取得が必要"].exists, app.debugDescription)
+        XCTAssertFalse(app.staticTexts[repairRequiredText].exists, app.debugDescription)
         openSavedEvent(2033, title: "架空行事更新2033")
         print(
             "SYNTHETIC_EVENTS_CACHE_UI healthy visible/fetch enabled; other-year fetch kept warning; actual same-year repair and process restart cleared warning"
