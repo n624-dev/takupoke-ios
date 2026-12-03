@@ -144,10 +144,12 @@ if [[ -n "$evidence_dir" ]]; then
     [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
     evidence_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 fi
-python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" "$device_name" > "$scratch_dir/destinations" <<'PY'
+python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" "$device_name" "${TKPK_UI_PROBE_CASE:-}" > "$scratch_dir/destinations" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))
 runtimes = [r for r in s['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-') and int(r['version'].split('.')[0]) in (26,27)]
+if sys.argv[4] == 'week-landing-profile':
+    runtimes = [r for r in runtimes if r['version'] == '26.5']
 if not runtimes: raise SystemExit('No supported iOS simulator runtime installed')
 for major in ([int(sys.argv[2])] if sys.argv[2] else (27,26)):
     candidates=[r for r in runtimes if int(r['version'].split('.')[0])==major and (major != 27 or r['version'] == '27.0')]
@@ -202,7 +204,11 @@ print("Verified the owned iPhone SE Simulator device type and runtime.")' "$simu
         # must not compete with our Swift compilation; all runs reuse this build.
         stage simulator-boot-enter
         bash tools/boot-simulator-ui.sh "$simulator_id" "$runtime" "App simulator boot"
-        start_simulator_ci_trace "$simulator_id"
+        if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-landing-profile" ]]; then
+            start_simulator_ci_trace "$simulator_id" "$scratch_dir/week-profile-events.log"
+        else
+            start_simulator_ci_trace "$simulator_id"
+        fi
         stage simulator-content-size-enter
         content_size="$initial_text_size"
         xcrun simctl ui "$simulator_id" content_size "$content_size"
@@ -290,7 +296,11 @@ PY_OWNED_UI
         local fallback_log="$scratch_dir/$evidence_phase-failure.log"
         local phase_args=("$@")
         if [[ -n "$evidence_dir" ]]; then phase_args=(-resultBundlePath "$result_bundle" "$@"); fi
-        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${phase_args[@]}" 2>&1 \
+        local command=(xcodebuild "${xcode_args[@]}" "${phase_args[@]}")
+        if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-landing-profile" ]]; then
+            command=(python3 -B tools/week_landing_profiler.py "$simulator_id" "$scratch_dir" "$log_path" "${command[@]}")
+        fi
+        python3 -B tools/timed_command.py "App UI $runtime shard $shard" "${command[@]}" 2>&1 \
             | tee "$log_path" | print_simulator_ci_output || phase_status=$?
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
             phase_status=1
@@ -313,6 +323,7 @@ PY_OWNED_UI
             fi
         fi
         if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-appearance" || "${TKPK_UI_PROBE_CASE:-}" == "week-motion" ||
+              "${TKPK_UI_PROBE_CASE:-}" == "week-landing-profile" ||
               "${TKPK_UI_PROBE_CASE:-}" == "week-navigation-and-yellow" ]] &&
             ! capture_week_badges "$log_path" "$phase_status"; then
             if [[ "$phase_status" == "0" ]]; then phase_status=1; fi

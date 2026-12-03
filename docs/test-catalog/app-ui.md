@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`5af6d81566831f39b5dcda39976de977cea754759096047d0363190a8ef257b5`
+`b4769143767526b42541df0f5fd4c776a21cff951935755a2c16b0000a035971`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -11,6 +11,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
 TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh
+TKPK_TEST_IOS=26 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=week-landing-profile bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -71,6 +72,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tools/app_test_project.py](../../tools/app_test_project.py)
 - [tools/notification_service_trace.py](../../tools/notification_service_trace.py)
 - [tools/watch_app_hang.py](../../tools/watch_app_hang.py)
+- [tools/week_landing_profiler.py](../../tools/week_landing_profiler.py)
 - [tools/prepare-ios26-runtime.py](../../tools/prepare-ios26-runtime.py)
 - [tools/test-app-ui.sh](../../tools/test-app-ui.sh)
 - [tools/ui_test_manifest.py](../../tools/ui_test_manifest.py)
@@ -328,6 +330,16 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_only_rows_case_and_at_most_two_owned_processes_are_observed`
 - `test_no_snapshot_or_finished_phase_does_not_sample`
 - `test_normal_runner_collects_current_input_format_without_unrelated_body`
+
+## [tests/test_week_landing_profiler.py](../../tests/test_week_landing_profiler.py)
+
+- `test_focus_runs_only_the_original_case_in_its_first_phase`
+- `test_matches_owned_trace_clock_and_counts_only_main_thread_stacks_in_each_phase`
+- `test_exports_bounded_xcode_time_ranges_for_each_direction_and_requires_one_thread`
+- `test_owned_fixture_readiness_shares_eight_minutes_across_container_and_ready_observation`
+- `test_rejects_missing_geometry_inconsistent_clock_and_truncated_trace`
+- `test_recording_marker_requires_a_fresh_start_and_still_owned_pid`
+- `test_profiler_start_failures_report_only_fixed_categories`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 

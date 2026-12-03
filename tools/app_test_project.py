@@ -647,6 +647,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
     repo = Path(__file__).resolve().parents[1]
     check_root = repo if check_root is None else Path(check_root)
     destination = Path(destination)
+    week_landing_profile = probe_case == "week-landing-profile"
     # Reuse the standard UITest target/scheme machinery, not a second app UI.
     generate_picker(destination)
     generated = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(destination/'PickerChecks.xcodeproj/project.pbxproj')]))
@@ -893,6 +894,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
                 settings['INFOPLIST_FILE']=str(copied/'Info.plist')
                 settings['PRODUCT_BUNDLE_IDENTIFIER']='jp.n624.takupoke.app-checks'
                 settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='DEBUG'
+                if week_landing_profile:
+                    settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] += ' TAKUPOKE_WEEK_LANDING_PROFILE'
     # The generated object's IDs are numeric; real project's IDs have A-F/9 prefixes.
     test_target=next(k for k,v in generated['objects'].items() if v.get('productType')=='com.apple.product-type.bundle.ui-testing')
     test_configs = generated['objects'][generated['objects'][test_target]['buildConfigurationList']]['buildConfigurations']
@@ -906,6 +909,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
         conditions.append('TAKUPOKE_VOICEOVER_AUTOMATION')
     if os.environ.get('TKPK_UI_SMALL_SE') == '1':
         conditions.append('TAKUPOKE_TEST_SMALL_SE')
+    if week_landing_profile:
+        conditions.append('TAKUPOKE_WEEK_LANDING_PROFILE')
     app_target='D00000000000000000000001'
     for key,obj in generated['objects'].items():
         if obj.get('isa') in ['PBXProject','PBXNativeTarget','PBXGroup'] and key!=test_target: continue

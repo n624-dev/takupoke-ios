@@ -25,7 +25,11 @@ capture_failed_simulator_screen() {
 }
 
 start_simulator_ci_trace() {
-    python3 -B tools/simulator_ci_trace.py "$1" &
+    if [[ -n "${2:-}" ]]; then
+        python3 -B tools/simulator_ci_trace.py "$1" > >(tee "$2") &
+    else
+        python3 -B tools/simulator_ci_trace.py "$1" &
+    fi
     simulator_ci_trace_pid=$!
 }
 

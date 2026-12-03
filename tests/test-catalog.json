@@ -493,7 +493,8 @@
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh",
-        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh"
+        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh",
+        "TKPK_TEST_IOS=26 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=week-landing-profile bash tools/test-app-ui.sh"
       ],
       "sources": [
         ".github/workflows/application-relaunch-native-probe.yml",
@@ -552,6 +553,7 @@
         "tools/app_test_project.py",
         "tools/notification_service_trace.py",
         "tools/watch_app_hang.py",
+        "tools/week_landing_profiler.py",
         "tools/prepare-ios26-runtime.py",
         "tools/test-app-ui.sh",
         "tools/ui_test_manifest.py",
@@ -582,6 +584,7 @@
         "tests/test_manual_ui_project.py",
         "tests/test_notification_service_trace.py",
         "tests/test_watch_app_hang.py",
+        "tests/test_week_landing_profiler.py",
         "tests/test_application_ui_runner.py",
         "tests/test_timetable_change_names.py",
         "tests/SchoolDataRecoveryTests.swift",
