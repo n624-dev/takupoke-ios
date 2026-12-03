@@ -7510,3 +7510,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 26の行訂正限定で時間割ファイルへの接触が取り消された（2026-12-03）
 
 - `e7b04781` の [限定47098214424・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47098214424/job/144224756258)、iPhone 16／iOS 26.5／SDK 27.2。`testChangeReviewShowsInvalidItemAndPreviewFailure` は設定タブを選び、本文内の「時間割ファイル」ボタンを確認した。アプリはボタン中央 `(196.67, 358)` の接触開始と約0.18秒後のUIKit `cancelled` を記録した。10秒内に遷移せず、最終AXにも設定バーと同じ有効ボタンが残り、144.945秒で失敗した。訂正とプレビュー警告には未到達。後続 `testChangeReviewWriteFailureKeepsEditsAndCanRetry` は147.417秒で成功。三つ目のケースの途中で限定Runner全体の1440秒の期限に達した。接触が取り消された下位原因は未確定。
+
+### LinuxでSwiftの全件と同時に実行したランタイム準備のPython検査が時間切れ（2026-12-03）
+
+- `8748a493` のDebian 13でSwift全件とPython全433件を並行実行した。Pythonはエラー2件、既定スキップ2件。残った末尾ログでは、`test_prepare_ios27_runtime.py:222` の子プロセスでiOS 26準備の架空入力1件が15秒で終了せず、`TimeoutExpired` となった。もう一つのエラーの詳細は末尾ログから確認できなかった。Swiftの855件は成功。
+- `TimeoutExpired|prepare-ios26-runtime.py|hold-export` で旧準備の期限と候補の変更を確認した。最後の全件成功 `9f0090b9` からこの準備スクリプトと検査に差分はない。Swift停止後の単独Pythonでは、同じ期限で準備の4件が145.338秒で成功。初回時間切れの具体的な負荷の原因は未確定。次に全件を単独で実行する。製品と時間条件は変更していない。
