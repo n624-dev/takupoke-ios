@@ -224,8 +224,12 @@ extension ApplicationChecks {
         dateHeader.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "INVALID\n")
         XCTAssertEqual(dateHeader.value as? String, "INVALID")
         XCTAssertFalse(app.navigationBars[review].buttons[ui("反映する", "Apply")].isEnabled)
-        tap(ui("時間割のプレビュー", "Timetable Preview"))
-        screen(ui("時間割のプレビュー", "Timetable Preview"))
+        let preview = ui("時間割のプレビュー", "Timetable Preview")
+        let link = visible(app.collectionViews.buttons[preview], navigation: review, missingRowScrollFraction: 0.25,
+                           matchingSnapshot: { $0.elementType == .button && $0.label == preview })
+        XCTAssertTrue(link.isEnabled && link.isHittable, app.debugDescription)
+        link.tap()
+        screen(preview)
         let warning = app.staticTexts[ui("必要な見出し（学 年・学科・クラス・月日）がないか、見出しが重複しています。", "The required headers (学 年, 学科, クラス, 月日) are missing or duplicated.")]
         XCTAssertTrue(warning.waitForExistence(timeout: 10), app.debugDescription)
         captureWarningEvidence("change-preview-load-failed", anchor: warning)
