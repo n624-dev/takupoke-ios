@@ -7474,3 +7474,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `57f0a1ea` の [iPad限定47085585182・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47085585182/job/144181096132)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。互換ウインドウのアイコンを1回押して時間割を開き、5日分のグリッドを読み、展開した試験資料の週警告を撮影した。11:00:11 UTCに `ApplicationChecks+Settings.swift:1621` の日付見出しラベルで停止（93.531秒）。直前に11月9日の実見出しに到達した。日付とグリッドの画像証拠は合格扱いにしない。
 - `ipad-phone-compatibility-week-grid|TimetableView+GridHeaders|Needs attention` で製品のカタログとiPhoneの同じ日付警告を照合した。設定の短い状態文言は `Needs Attention`、日付見出しのVoiceOver文言は `Needs attention. Details are above the weekly timetable.`。テストは日付見出しの実ラベルに日英の案内全文を要求する。実際の互換画面の遷移・大きさと撮影条件を維持する。
+
+### iOS 27限定の教室変更と空状態は成功、保存期間の通知確認で停止（2026-12-03）
+
+- `98e1c610` の [4ケース限定47088795166・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47088795166/job/144191928817)、iPhone 16／iOS 27.0／SDK 27.2。ホーム・週・一覧の教室変更は126.484秒、未取得画面の操作・撮影は138.874秒で成功した。
+- 自動復旧は11:12:22 UTCに `ApplicationChecks+Settings.swift:145` のダイアログ表示待ちで停止（60.453秒）。期間変更確認は11:13:57に同ファイル1519行のダイアログ表示待ちで停止（101.424秒）。2件目の最初の読み取りエラー画面では、実言語を観測しPNGを添付できた。どちらのダイアログ待ちでも実画面に「期限切れの通知を確認しています」と出ており、アプリは前回データを削除せずOSの応答を待っていた。自動復旧では旧データ・個人設定・公開行事・原本は残り、保全移行と新しい半期の記録は未到達。
