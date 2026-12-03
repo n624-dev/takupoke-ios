@@ -175,9 +175,23 @@ with patch.object(Path,'exists',observed_exists):
             return actual_import(name,globals,locals,fromlist,level)
         namespace={'__name__':'__main__','__file__':sys.argv[0],
             '__builtins__':dict(vars(builtins),__import__=scoped_import)}
+        from contextlib import redirect_stdout
+        from io import StringIO
         import subprocess
         actual_run=subprocess.run
+        fictional_xcrun=Path(os.environ['MARKER']).with_name('xcrun')
+        runtime_list=compile(fictional_xcrun.read_bytes(),str(fictional_xcrun),'exec')
+        rescanned=fictional_xcrun.with_name('rescanned')
         def timed_run(command,*args,**kwargs):
+            if command==['xcrun','simctl','runtime','list','-j'] and rescanned.exists():
+                # Sample the same fake CLI states without paying for a fresh
+                # Python interpreter for every virtual second after rescanning.
+                assert not args and kwargs['capture_output'] and kwargs['text']
+                assert kwargs['check'] and kwargs['timeout'] > 0
+                output=StringIO()
+                with patch.object(sys,'argv',command),redirect_stdout(output):
+                    exec(runtime_list,{'__name__':'__main__'})
+                return subprocess.CompletedProcess(command,0,output.getvalue(),'')
             result=actual_run(command,*args,**kwargs)
             if command==['xcrun','simctl','runtime','scan-and-mount']:
                 if os.environ['MODE']=='partial-verifying-slow-scan':clock[0]+=150
@@ -253,7 +267,10 @@ with patch.object(Path,'exists',observed_exists):
                         else 0 if mode in ('partial-verifying-duplicate','partial-verifying-lost-asset') else 30)
                     self.assertEqual(float((root/'observed-elapsed').read_text()),expected)
                     if mode=='partial-verifying':self.assertEqual((root/'observations').read_text(),'35')
-                    elif mode in ('partial-verifying-stuck','partial-verifying-expired-ready','partial-verifying-slow-scan','partial-verifying-expired-scan'):self.assertIn('180 seconds',prepared.stderr)
+                    elif mode in ('partial-verifying-stuck','partial-verifying-expired-ready'):
+                        self.assertEqual((root/'observations').read_text(),'180')
+                        self.assertIn('180 seconds',prepared.stderr)
+                    elif mode in ('partial-verifying-slow-scan','partial-verifying-expired-scan'):self.assertIn('180 seconds',prepared.stderr)
                     elif mode=='partial-verifying-duplicate':self.assertIn('ambiguous runtime verification',prepared.stderr)
                     elif mode=='partial-verifying-lost-asset':self.assertIn('lost its owned backing asset',prepared.stderr)
                     elif mode in ('partial-verifying-unverified','partial-verifying-changed-asset'):self.assertIn('unowned re-registered',prepared.stderr)

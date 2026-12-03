@@ -7686,3 +7686,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 最大文字の週警告の共通述語に、ローカルのソース構造検査が追随していなかった（2026-12-03）
 
 - ソース `1d5d1fd1`、Debian 13／Swift 6.1.2。`test_ui_test_manifest.py` の `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors` が、見出しの述語の中に日付・警告ラベルを直書きする条件で失敗。65件中64件成功・1件失敗。実UI用ソースでは同じラベルを `warningScrollLabels` で一度だけ作り、展開した本文と日付見出しの両方から参照する。限定XCTestの実行にはこのLinux検査を使わない。両方の呼出しと元の候補・日付ID・可視範囲・撮影条件を検証するようソース構造検査を合わせる。
+
+### Linux全検査で模擬Runtimeの180秒試験がホスト側の15秒で停止（2026-12-03）
+
+- `1e3d07a5`、Debian 13／Python 3.12／Swift 6.1.2、Python全434件、511.609秒。`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` と `partial-verifying-expired-ready` の子プロセスが15秒で停止。エラー2、環境条件でスキップ2。Swiftの別ジョブや実iOSは同時実行していない。この2モードは仮想時刻を1秒ずつ進めるが、各観測に別の模擬 `xcrun` のPython起動を求めていた。実Appleのカタログ接続失敗とは別。`partial-verifying-stuck|partial-verifying-expired-ready` で旧4e2852f1、6164d371、e32fcd2bの記録と両ソースを照合した。仮想時計の再登録後の読み取りだけを同じ模擬実装で子プロセス内で実行し、回数・180秒の境界・所有・削除・取り込みの判定、実時間30秒の別ケース、ホスト側15秒を維持する。
