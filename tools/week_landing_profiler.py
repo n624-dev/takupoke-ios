@@ -284,10 +284,10 @@ def record(test, simulator, directory):
                         status = diagnostics.read(16384).lower()
                     if any(x in status for x in (b"not permitted", b"not authorized", b"permission denied")):
                         raise ProfileError("time-profiler-authorization-denied") from None
-                    if b"starting recording" in status:
-                        raise ProfileError("time-profiler-launch-acknowledged-without-start-notification") from None
                     if profiler.poll() is not None:
                         raise ProfileError("time-profiler-exited-before-recording") from None
+                    if b"starting recording" in status:
+                        raise ProfileError("time-profiler-launch-acknowledged-without-start-notification") from None
                     raise
                 require(test.poll() is None and owns_process(pid, executable), "recording-app-process-mismatch")
                 marker = data / "tmp" / "takupoke-week-profile-recording"

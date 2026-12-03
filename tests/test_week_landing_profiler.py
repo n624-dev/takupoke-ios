@@ -174,9 +174,13 @@ class WeekLandingProfileTests(unittest.TestCase):
             process.poll.return_value = None
             started = Mock()
             started.name = "fictional-darwin-notification"
-            for text, stage in [(b'Permission denied for fictional path', 'authorization-denied'),
-                                (b'Starting recording with the Time Profiler template', 'launch-acknowledged-without-start-notification'),
-                                (b'Another fictional message', 'recording-start-not-observed')]:
+            for text, exit_code, stage in [
+                (b'Permission denied for fictional path', 1, 'authorization-denied'),
+                (b'Starting recording with the Time Profiler template', 1, 'exited-before-recording'),
+                (b'Starting recording with the Time Profiler template', None, 'launch-acknowledged-without-start-notification'),
+                (b'Another fictional message', None, 'recording-start-not-observed'),
+            ]:
+                process.poll.return_value = exit_code
                 def launch(*args, **kwargs):
                     output = kwargs['stdout']
                     output.write(text)
