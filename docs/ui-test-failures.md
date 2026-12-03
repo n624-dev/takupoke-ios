@@ -7540,3 +7540,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 27 Pro Maxの認証警告テストは成功、画像の取り出しが時間切れ（2026-12-03）
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466564)、iPhone 16 Pro Max／iOS 27.0／SDK 27.2／ライト／最大の標準文字。`testAuthenticationFailureIsVisibleInSettingsAndSetup` は213.818秒で成功し、XCTest完了とnative identityの確認も成功した。13:30 UTCに `tools/ui_warning_evidence.py:246` でAppleの `xcresulttool export attachments` が120秒を超え、検証ジョブ全体は失敗。生成された撮影manifestも失敗を示す。PNG、全撮影箇所とハッシュの公開判定は未成立。後のOSサービス診断でも複数のコマンドが時間切れとなったが、画像出力停止の原因は未確定。
+
+### #247 未対応のフランス語で日本語画面を表示し、Foundationの地域識別子が `en_FR` になる（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849400)、iPhone 16／iOS 27.0／SDK 27.2、要求 `fr`／地域 `FR`。`testNativeUnsupportedLanguageFallsBackToJapanese` は13:54:28 UTC、`SimulatorIdentityTestCase.swift:159` のFoundationの現在ロケール照合で `en_FR` を観測し停止した（32.603秒）。アプリのバンドルが選んだ言語 `ja` の前段階は通った。失敗PNG（SHA-256 `53f8fbc4db3833d3188d331a39aac29a9d63ddf243621825adffc5f42add7eed`）は、ホーム・タブと曜日付き日付を日本語で描画した。通常の成功画像の採取には未到達。 [失敗時の実画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15731765803)
