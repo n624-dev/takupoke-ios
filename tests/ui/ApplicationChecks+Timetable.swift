@@ -787,9 +787,29 @@ extension ApplicationChecks {
                 utterances.append(output.utterance)
                 if output.utterance.contains("架空科目甲") { break }
             }
-            let card = try XCTUnwrap(utterances.first { $0.contains("架空科目甲") }, utterances.joined(separator: " | "))
-            for name in ["架空科目甲", "架空教員甲", "架空教室甲", ui("科目", "Subject"),
-                         ui("時刻", "Time"), ui("教員", "Teacher"), ui("教室", "Room")] {
+            var card = try XCTUnwrap(utterances.first { $0.contains("架空科目甲") }, utterances.joined(separator: " | "))
+            let expected = ["架空科目甲", "架空教員甲", "架空教室甲", ui("科目", "Subject"),
+                            ui("時刻", "Time"), ui("教員", "Teacher"), ui("教室", "Room")]
+            // The first response can end before the currently focused card finishes speaking.
+            // Keep focus on that card and require every field from the native speech service.
+            var observed = Set([card])
+            while Date() < deadline && !expected.allSatisfy({ card.contains($0) }) {
+                do {
+                    let current = try service.currentSpeech().utterance
+                    if observed.insert(current).inserted, Date() <= deadline {
+                        card += " | " + current
+                    }
+                } catch {
+                    let failure = error as NSError
+                    guard failure.domain == XCUIVoiceOverService.Error.errorDomain,
+                          failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
+                    else { throw error }
+                }
+                if Date() < deadline && !expected.allSatisfy({ card.contains($0) }) {
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+            }
+            for name in expected {
                 XCTAssertTrue(card.contains(name), card)
             }
         }

@@ -10001,3 +10001,4 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - 英語のホームでは、学校日付を日本時間のまま、端末の地域に合わせて `Thu, Dec 3`（米国）や `Thu, 3 Dec`（英国）と表示する。日本語と未対応言語のフォールバックは従来の曜日括弧表記。英語の週送りでは日付選択の左右の矢印を使い、VoiceOverに Previous Week／Next Week を渡す。日付ボタンは幅に応じて月名表記、数値表記、折り返しを使う。
 - `weekControls|週送り|testHomeTimetableAndWeekCalendar|testNativeLocalizedTabRoutesKeepSchoolData` で #241 の週選択、#243 の初期表示、および [47048896027](https://github.com/n624-dev/takupoke-ios/actions/runs/47048896027/attempts/1) の通常英語4ケースの成功と独立VoiceOverケースの失敗を照合。既存の英語の実画面ケースに、ホームの日付順と、日付ボタンの左右・同じ高さにある44pt以上の操作枠を確認する検査を加えた。従来の日付ボタンの実タップと週選択を維持する。
 - Linux Swift 6.1.2で日付表示の実XCTest 6件、生成対象のSwift構文、ローカライズ検査11件、日英1,304項目、UIマニフェスト65件、テスト台帳518ファイルを確認した。修正後のApple SDKビルドと英語の撮影は限定CIで確認する。
+- AppleのXCTest APIでは `currentSpeech()` は現在フォーカス中の要素の発話を返す。47048896027の英語VoiceOver失敗で対象の科目と時刻を読み上げた後の部分を確認するため、元の45秒以内で同じカードの発話を追加観測する。科目・時刻・教員・教室の元の照合条件と実VoiceOverを維持し、次の要素へ進んで得た読み上げを合算しない。修正後の実発話は未確認。
