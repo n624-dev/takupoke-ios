@@ -851,7 +851,12 @@ extension ApplicationChecks {
         launchReady()
         tab(links)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", retained)).firstMatch.exists)
-        captureWarningEvidence("links-network-recovered", anchor: visible(app.buttons["架空リンクA"]))
+        let savedLink = app.collectionViews.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "架空リンクA"))
+        XCTAssertEqual(savedLink.count, 1)
+        let savedRow = visible(savedLink.element, navigation: links)
+        XCTAssertTrue(savedRow.staticTexts["架空リンクA"].exists)
+        captureWarningEvidence("links-network-recovered", anchor: savedRow)
         tab(ui("設定", "Settings"))
         visible(app.buttons["settings-status"], navigation: ui("設定", "Settings")).tap()
         screen(status)

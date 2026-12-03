@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`5af6d81566831f39b5dcda39976de977cea754759096047d0363190a8ef257b5`
+`71d22ff7a324416f5c8c8d9c6404347e14c2167afdc8f96d79dd6b6acb10f2c0`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -266,6 +266,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testRowHeightComparisonAllowsOnlyOnePhysicalPixel`
 - `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
 - `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
+- `testAdjacentWarningRowsRejectVisibleOverlapButAcceptPointRounding`
 - `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`
 - `testObservedClippedRowsUseBoundedDragTowardBodyCenter`
 - `testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry`

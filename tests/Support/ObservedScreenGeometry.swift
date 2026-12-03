@@ -113,6 +113,11 @@ enum ObservedScreenGeometry {
             && edge(frame.maxY, scale: scale) <= edge(viewport.maxY, scale: scale)
     }
 
+    static func isAbove(_ upper: CGRect, _ lower: CGRect, scale: CGFloat) -> Bool {
+        guard scale.isFinite, scale >= 1, usable(upper), usable(lower) else { return false }
+        return edge(upper.maxY, scale: scale) <= edge(lower.minY, scale: scale)
+    }
+
     static func containsCardContent(_ content: CGRect, measuredCard: CGRect, nativeCard: CGRect,
                                     in viewport: CGRect, scale: CGFloat) -> Bool {
         guard contains(content, in: measuredCard, scale: scale), usable(nativeCard) else { return false }

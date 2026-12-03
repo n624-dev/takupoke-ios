@@ -235,7 +235,7 @@ extension ApplicationChecks {
         requireWarningControlEnabled(action)
         let viewport = bodyViewport(navigation: eventsPage)
         XCTAssertTrue(contained(action, in: viewport) && action.isHittable)
-        XCTAssertLessThanOrEqual(action.frame.maxY, warning.frame.minY)
+        XCTAssertTrue(ObservedScreenGeometry.isAbove(action.frame, warning.frame, scale: UIScreen.main.scale))
         XCTAssertGreaterThan(warning.frame.width, viewport.width / 2)
         return warning
     }
