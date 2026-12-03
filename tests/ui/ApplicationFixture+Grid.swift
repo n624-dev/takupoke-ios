@@ -278,7 +278,8 @@ enum SimulatorWeekLayoutFixture {
             let analysis = SpecialScheduleAnalysis(kind: kind, sourceDigest: digest, sourceName: name, parsedAt: Date(),
                 schoolYear: monday.schoolYear, coveredDates: dates, coveredClasses: classes, periodTimes: clocks, lessons: [lesson],
                 dedicatedTimeDate: kind == .examReturn ? dates[1] : nil,
-                scopes: [SpecialScheduleScope(page: 1, classes: classes, dates: dates)])
+                scopes: [SpecialScheduleScope(page: 1, classes: classes, dates: dates)],
+                consecutiveTimes: [:])
             FixtureCITrace.mark("week-fixture-recovery-\(stageKind)-save")
             try store.save(staged: file, analysis: analysis, originalName: name, byteCount: data.count, digest: digest)
             FixtureCITrace.mark("week-fixture-recovery-\(stageKind)-saved")

@@ -7439,3 +7439,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `5fe25de4` の [iPhone SE限定47084918078・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47084918078/job/144178298072)、iOS 26.5／SDK 27.2。週警告・クラス行は52.5pt、2倍の画面でスクロール後の授業を確認した。再起動後に実ストアを開き試験資料を保存したが、試験返却資料は `SpecialScheduleStore.save` で `invalidState` を返した。保存前の実検査でスコープと専用時刻日が有効、5日・17クラス・8時刻・1授業を観測した。元資料を登録した段階の記録はなかった。ケース296.343秒。試験返却資料の再読込後に警告が消える確認は未到達。
 - `recoverSpecials|newStagingURL|hasValidConsecutiveTimes|testReturnClockDateAndLegacyRawTimesSurviveSqliteReopen` で、正常起動の架空試験・返却の保存と比較した。再起動の同じUIGraphicsPDFRendererで、同じ文面の展開と保存準備に1回目は約184ms、2回目は約1.4msを記録した。2回目のPDFのバイト数は未観測。通常の開始時と同じく、架空のPDFを一度生成し、各種類の独立したファイル名・作業ファイル・解析結果を実ストアへ保存する。最初にネイティブPDFを1ページ開けることを確認する。専用時刻日・スコープの検証と週画面の再起動後の条件は維持する。
+### iPhone SEの試験・返却資料保存が成立し、復旧後の週警告が2件残った（2026-12-03）
+
+- `b6c3a3af` の [SE限定47090615617・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/job/144198269032)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2。検証済みの1ページの架空PDF（480,419バイト）を使い、試験・返却とも実ストアの検証、選択と解析の保存、アプリの再起動に成功した。水曜日に両種類のカードが並ぶ実枠も確認。11:52:49 UTCに `ApplicationChecks+Timetable.swift:1239` が、曜日振替のみを期待したところ週警告2件で停止した（322.810秒）。SHA-256を確認した失敗PNGでは、試験の月・水曜日に警告記号がなく、曜日振替の木曜に警告記号があった。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/artifacts/15715632653)
+- `needsClockValidation|consecutiveTimes|復旧後の週警告` で試験の起動時処理とiOS 26通常Wの試験取得警告を比較した。架空の復旧文書に連続時限の独立した時刻表はない。未確認を意味する `nil` にすると同じ資料を開き直して再解析するため、確認済みの空の表を保存する。試験・返却の実ストア、復旧後の週に曜日振替だけが残ること、次週で警告がなくなることは従来どおり要求する。
