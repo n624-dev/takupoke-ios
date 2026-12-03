@@ -7526,3 +7526,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 英語の一覧の初回取得エラー表示と試験の期待文言が一致しない（2026-12-03）
 
 - `79ba8db5` の [限定47099979728・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47099979728/job/144230887278)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testFirstAcquisitionFailureOpensRecoveryFromListAndSetup` が一覧に到達し、実警告が写った。一方、6回の照会で期待文言の枠を取得できず、12:46:16 UTCに `ApplicationChecks+Navigation.swift:306` で失敗（47.783秒）。直接確認したログのPNG（SHA-256 `293d261142815602dae296c00763e2bbfe1b1d40f940def5601e9e01fd8077e3`）には `Unable to download the links. Check your connection and retry.` と固定の取得ボタンが見える。前後の認証、配信、学校行事の4ケースは成功した。
+
+### #247 日本語の復旧画面で西暦の途中に桁区切りが入る（2026-12-03）
+
+- `bac07ee8` の [統合CI47079164489・試行1の日本語画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15722647639)、iPhone 16／iOS 27.0／SDK 27.2。`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` は合格。採用する資料を表示した `recovery-manual-explicit-limit` PNG（SHA-256 `ff8994217f30c9e81f131db7d2fef52e4f1539e7ae30e76fb9e7ff1a02fbbb60`）は、年度を `2,026年度` と表示した。数字の桁区切りは過去のCI24でも観測しており、英語化前の同画面は通常の文字列補間を使用していた。
