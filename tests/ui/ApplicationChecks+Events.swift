@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 
 extension ApplicationChecks {
-    func openSchoolEventsFromSettings() {
+    func tapSchoolEventsInSettings() {
         let matches = app.collectionViews.buttons.matching(identifier: "settings-school-events")
         let entry = visible(matches.firstMatch, navigation: "設定", searchEarlierRows: true)
         guard entry.waitForExistence(timeout: 5), matches.count == 1,
@@ -12,7 +12,6 @@ extension ApplicationChecks {
             return
         }
         entry.tap()
-        screen("学校行事")
     }
 
     func testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover() {
@@ -165,7 +164,8 @@ extension ApplicationChecks {
             back(to: "学校行事")
         }
         tab("設定")
-        openSchoolEventsFromSettings()
+        tapSchoolEventsInSettings()
+        screen("学校行事")
         selectYear("1899", replacing: false, dismissKeyboardFrom: invalidYearText)
         let invalidYear = app.staticTexts[invalidYearText]
         let invalidYearRow = visible(invalidYear, navigation: "学校行事")
@@ -197,7 +197,8 @@ extension ApplicationChecks {
         app.launchArguments = ["--events-cache-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
         launchReady()
         tab("設定")
-        openSchoolEventsFromSettings()
+        tapSchoolEventsInSettings()
+        screen("学校行事")
         XCTAssertFalse(app.staticTexts[warningText].exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts[repairRequiredText].exists, app.debugDescription)
         openSavedEvent(2033, title: "架空行事更新2033")
@@ -334,7 +335,8 @@ extension ApplicationChecks {
         }
         func fetchCurrentEvents(initial: Bool) {
             tab("設定")
-            openSchoolEventsFromSettings()
+            tapSchoolEventsInSettings()
+            screen("学校行事")
             tap(initial ? "学校行事を取得" : "学校行事を更新")
             let confirmed = visible(app.staticTexts["行事データの更新確認"])
             XCTAssertTrue(confirmed.waitForExistence(timeout: 25), app.debugDescription)
