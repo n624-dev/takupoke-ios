@@ -7573,3 +7573,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 日本語の画面と英語のOS通知ダイアログでアプリ名が異なる（2026-12-03）
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466700)、iPhone 16／iOS 26.5／SDK 27.2、日本語アプリ、GUI。14:48:48 UTCに実Switchの操作、Binding、許可要求、同期の戻りを確認した。SpringBoardの照会が `ApplicationChecks+CountdownWarnings.swift:232` で失敗（159.109秒）。失敗PNG（SHA-256 `7fc170c74b9f237c75e991570561cb2815def91e9ed2bc2146a1a8746f66374e`）を直接確認すると、日本語の通知画面に重なって実OSの `“Takupoke” Would Like to Send You Notifications` と `Don’t Allow`・`Allow` が見える。日本語アプリの名前だけで探す述語では、この画面に対応しない。表示時刻が45秒以内だったかは未確定。拒否操作は未到達。 [失敗時の実画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15737650321)
+
+### iPhone SEの正式検証でSimulatorがXCTest開始前に停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466670)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2／GUI／ダーク・標準文字。build-for-testingは成功。14:56:18 UTCにbootstatusが完了したが、14:56:21の端末設定操作にCoreSimulatorが `405 Unable to lookup in current state: Shutdown` を返した。後処理の追跡プロセスでも `os.killpg` が `PermissionError`。所有Simulator終了と削除は記録された。XCTestの操作は未到達。生の失敗PNGは取得できず、495 bytesのartifactに公開の証拠はない。端末が停止した理由は未確定。
