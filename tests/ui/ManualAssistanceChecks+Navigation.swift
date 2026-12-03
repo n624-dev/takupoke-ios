@@ -39,6 +39,7 @@ extension ManualAssistanceChecks {
         }
         let recoveryList=app.collectionViews["manual-recovery-list"]
         let inRecovery=ownerID=="manual-recovery-list"
+        let findsAdoptionButton = inRecovery && buttonLabel == ui("この資料全体の結果を使用", "Use Results for This Entire Document")
         if inRecovery { XCTAssertTrue(recoveryList.waitForExistence(timeout:nativeStateTimeout)) }
         var navigationState=ManualScrollNavigation(initiallyUpward:!towardTop)
         let targetID=knownID
@@ -255,10 +256,30 @@ extension ManualAssistanceChecks {
             }
             // Pick a real passive Cell on each attempt, including preview lesson/header rows.
             // Never start a drag on an editor, button, switch, keyboard or outer List gutter.
-            let cells=list.cells.allElementsBoundByIndex
-            typealias PassiveRow = (cell:XCUIElement,frame:CGRect,anchor:String)
+            typealias PassiveRow = (frame:CGRect,anchor:String)
             var rowFrames:[ObjectIdentifier:CGRect]=[:],rowAnchors:[ObjectIdentifier:String]=[:]
+            let adoptionRows = findsAdoptionButton ? (try? list.snapshot()).flatMap { snapshotNodes(in: $0) } : nil
+            var nativeCells: [XCUIElement]?
             func passiveCell(_ upward:Bool)->PassiveRow? {
+                if let adoptionRows {
+                    let cells = adoptionRows.filter { $0.elementType == .cell }
+                    let interactive: Set<XCUIElement.ElementType> = [.button, .popUpButton, .switch, .textField,
+                                                                    .textView, .picker, .pickerWheel]
+                    let row = manualPassiveCell(cells: cells, viewport: viewport, upward: upward,
+                                                frame: { $0.frame }, isPassive: { cell in
+                        guard let nodes = snapshotNodes(in: cell),
+                              !nodes.contains(where: { interactive.contains($0.elementType) ||
+                                  $0.identifier.hasPrefix("manual-reviewed-") }) else { return false }
+                        return nodes.contains { $0.elementType == .staticText || $0.elementType == .image }
+                    })
+                    guard let row, let nodes = snapshotNodes(in: row) else { return nil }
+                    let text = nodes.first { $0.elementType == .staticText }?.label ?? ""
+                    let image = nodes.first { $0.elementType == .image }?.identifier ?? ""
+                    let relative = row.frame.offsetBy(dx: -listFrame.minX, dy: -listFrame.minY)
+                    return (row.frame, "\(row.label);\(text);\(image);\(relative)")
+                }
+                let cells = nativeCells ?? list.cells.allElementsBoundByIndex
+                nativeCells = cells
                 let selected=manualPassiveCell(cells:cells,viewport:viewport,upward:upward,frame:{ cell in
                     let id=ObjectIdentifier(cell)
                     if let frame=rowFrames[id] { return frame }
@@ -281,7 +302,7 @@ extension ManualAssistanceChecks {
                     return true
                 })
                 guard let selected,let frame=rowFrames[ObjectIdentifier(selected)],let anchor=rowAnchors[ObjectIdentifier(selected)] else { return nil }
-                return (selected,frame,anchor)
+                return (frame,anchor)
             }
             let initialDirection=navigationState.upward
             guard let first=passiveCell(initialDirection) else {
