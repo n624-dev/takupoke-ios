@@ -37,7 +37,8 @@ import ZIPFoundation
 enum SimulatorEventsCacheFixture {
     static func resetForIsolatedLaunch(_ base: URL, arguments: [String]) throws -> Bool {
         guard arguments.contains("--reset-fixture"),
-              arguments.contains("--countdown-calendar") || arguments.contains("--only-distributed-data") else { return false }
+              arguments.contains("--countdown-calendar") || arguments.contains("--only-distributed-data")
+              || arguments.contains("--empty-fixture") else { return false }
         let directory = base.appendingPathComponent("SchoolEventsAPI", isDirectory: true)
         guard FileManager.default.fileExists(atPath: directory.path) else { return false }
         try FileManager.default.removeItem(at: directory)

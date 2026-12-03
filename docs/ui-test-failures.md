@@ -7448,3 +7448,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [統合PRの通常B47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466294)、iPhone 16／iOS 27.0／SDK 27.2。`testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch` はオレンジの画面撮影後、10:17:16 UTCに本物の設定タブへ接触し、選択済みを確認した。続く設定の `NavigationBar` の照会が内部で2回再試行し、10:20:41に `ApplicationChecks.swift:256` の `Timed out while evaluating UI query` で終了（287.622秒）。週送り・カウントダウン・リンク設定・復旧など同じ通常Bの他のケースは後続を含め成功した。タブ選択が消失した形跡や下位の待ち先は未確定。
 - `NativeTabActivation|timed out while evaluating UI query|NavigationBar` で44741890239と現行の状態取得を照合した。選択済みタブの先に実遷移先があることを同じ10秒の範囲で確認する。実ウインドウのAXスナップショットから該当する一意のバーを読み、枠の取得と同じ観測で判定する。実タップ・選択判定・色の画素検査は維持する。
+
+### 統合PRのiOS 27通常Aの空状態と保存期間の撮影（2026-12-03）
+
+- `bac07ee8` の [統合PRの通常A47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466198)、iPhone 16／iOS 27.0／SDK 27.2。`testEmptyDataCanBeConfigured` は10:14:56 UTCに `ApplicationChecks+Navigation.swift:306` で停止（67.654秒）。学校行事の「未取得」アンカーが存在せず、実AXには当年度の「取得済み」と詳細・更新のボタンがあった。リンクと時間割の未取得撮影は先に成立した。後続の `testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals` は10:26:27に `SimulatorIdentityTestCase.swift:185` で停止（9.113秒）。架空の保存期間復旧ダイアログ自体は出たが、結果撮影までにその起動の言語を観測していなかった。同じジョブの `testChangedRoomInHomeWeekAndList` は時間割タブが選択されず 155.881秒で停止した。後続と他のジョブは継続した。
+- `testEmptyDataCanBeConfigured|resetForIsolatedLaunch|confirmNativeLocale` で既存の架空年度の分離と46035493275の保存期間の確認順を照合した。空状態を作る場合も、作業用Simulator内の架空行事キャッシュを初回準備時に消去する。期間ダイアログは実表示中に撮り、閉じた直後かつ同じアプリ起動の実言語と照合して添付する。読み取りエラー画面で起動準備が成立しない場合は、同じOS言語・地域を架空アプリの確認専用要素から取得する。製品と実画面の合格条件は維持する。
+- 同じ通常Aの教室変更テストでは10:01:30 UTCに、詳細シートが閉じた後の時間割タブの実アイコン中央 `(237.67, 792.83)` に接触した。10:02:49の失敗時のAXには、時間割のナビゲーションバーと「時間割」の選択済みタブの両方がある。個別照会の期限内に選択まで取得できなかった。通常Bで遷移先の照会も時間切れになったため、タブの選択はタブバー配下の実AXスナップショットで観測する。接触・45秒の選択待機・遷移先・教室の詳細を確認する条件は維持する。

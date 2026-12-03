@@ -144,10 +144,14 @@ extension ApplicationChecks {
         let notice = app.alerts[ui("保存期間の復旧", "Restore Saved Period")]
         XCTAssertTrue(notice.waitForExistence(timeout: 45), app.debugDescription)
         XCTAssertTrue(notice.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", ui("資料は端末に保全", "are kept on this device."))).firstMatch.exists)
-        captureWarningEvidence("retention-recovered-dialog", anchor: notice, viewport: app.frame)
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(contained(notice, in: app.frame))
+        let recoveryLabel = notice.label
+        let recoveryScreenshot = app.screenshot()
         notice.buttons[ui("閉じる", "Close")].tap()
         XCTAssertTrue(notice.waitForNonExistence(timeout: 10), "The recovery completion alert must close")
         confirmNativeLocale(in: app)
+        saveWarningEvidence("retention-recovered-dialog", screenshot: recoveryScreenshot, label: recoveryLabel)
         XCTAssertTrue(app.tabBars.buttons[ui("ホーム", "Home")].exists)
         let proof = app.staticTexts["fixture-retention-proof"]
         let preserved = expectation(for: NSPredicate(format: "label == %@", "marker=1;old=0;prefs=1;public=1;original=1;archive=1"),
@@ -1501,6 +1505,7 @@ extension ApplicationChecks {
         let warning = app.staticTexts[readError]
         XCTAssertTrue(warning.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertFalse(app.tabBars.buttons[ui("ホーム", "Home")].exists, app.debugDescription)
+        confirmNativeLocale(in: app, blockedRetention: true)
         captureWarningEvidence("retention-marker-unreadable", anchor: warning, viewport: app.frame)
         let retry = app.buttons[ui("再試行", "Retry")]
         XCTAssertTrue(retry.isEnabled && retry.isHittable, app.debugDescription)
@@ -1514,11 +1519,15 @@ extension ApplicationChecks {
         XCTAssertTrue(changed.waitForExistence(timeout: 45), app.debugDescription)
         let later = changed.buttons[ui("あとで", "Later")]
         XCTAssertTrue(later.isEnabled && later.isHittable, app.debugDescription)
-        captureWarningEvidence("retention-period-changed-dialog", anchor: changed, viewport: app.frame)
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(contained(changed, in: app.frame))
+        let changeLabel = changed.label
+        let changeScreenshot = app.screenshot()
         later.tap()
         XCTAssertTrue(changed.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons[ui("ホーム", "Home")].waitForExistence(timeout: 30), app.debugDescription)
         confirmNativeLocale(in: app)
+        saveWarningEvidence("retention-period-changed-dialog", screenshot: changeScreenshot, label: changeLabel)
         XCTAssertFalse(warning.exists, app.debugDescription)
     }
 }

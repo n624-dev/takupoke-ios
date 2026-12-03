@@ -313,6 +313,12 @@ struct SimulatorApplication: App {
                     notificationAcceptance.didEnterBackground()
                 }
                 .overlay(alignment: .topLeading) {
+                    if ProcessInfo.processInfo.arguments.contains("--warning-retention-unreadable") {
+                        Text(verbatim: "Fixture locale").font(.caption2).foregroundStyle(.clear)
+                            .accessibilityIdentifier("fixture-blocked-retention-locale")
+                            .accessibilityValue(localeReceipt)
+                            .allowsHitTesting(false)
+                    }
                     if applicationReady {
                         VStack {
                             Text(verbatim: "Fixture ready").font(.caption2).foregroundStyle(.clear)

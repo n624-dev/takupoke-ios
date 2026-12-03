@@ -144,8 +144,8 @@ extension SimulatorIdentityTestCase {
         NativeUILanguage.appLanguage == "en" ? english() : japanese()
     }
 
-    func confirmNativeLocale(in app: XCUIApplication) {
-        let ready = app.staticTexts["fixture-ready"]
+    func confirmNativeLocale(in app: XCUIApplication, blockedRetention: Bool = false) {
+        let ready = blockedRetention ? app.staticTexts["fixture-blocked-retention-locale"] : app.staticTexts["fixture-ready"]
         XCTAssertTrue(ready.waitForExistence(timeout: 45), app.debugDescription)
         guard let receipt = ready.value as? String else {
             return XCTFail("The app did not report its native localization and region")
