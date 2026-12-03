@@ -47,7 +47,9 @@ final class JapaneseDateDisplayTests: XCTestCase {
         XCTAssertEqual(JapaneseDateDisplay.monthDayWithWeekday(day, in: english), "Thu, Apr 1")
         XCTAssertEqual(JapaneseDateDisplay.fullWeekday(day, in: english), "Thursday")
         XCTAssertEqual(JapaneseDateDisplay.monthDay(day, in: british), "1 Apr")
-        XCTAssertEqual(JapaneseDateDisplay.monthDayWithWeekday(day, in: british), "Thu, 1 Apr")
+        let britishDate = JapaneseDateDisplay.monthDayWithWeekday(day, in: british)
+        // Apple and Linux Foundation differ on the separator in en_GB.
+        XCTAssertTrue(["Thu 1 Apr", "Thu, 1 Apr"].contains(britishDate), britishDate)
         XCTAssertEqual(day.schoolYear, 2027)
         XCTAssertEqual(day.iso8601, "2027-04-01")
     }

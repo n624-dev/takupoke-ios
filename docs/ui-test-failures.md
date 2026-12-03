@@ -7419,3 +7419,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #247 英語の実画面4件通過後にVoiceOverの最初の移動命令が失敗（2026-12-03）
 
 - `dde94157` の [限定47069175810・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/job/144124210845)、iPhone 16／iOS 27.0／SDK 27.2／英語（米国）。通常画面は4件すべて成功し、英語のホーム日付、週選択の両側の矢印を撮影できた。独立VoiceOverでは、09:05:32 UTCに有効状態、09:05:35に実見出しへの接触と解放の配送を記録した。45秒以内に発話が返らず、09:06:21の最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` で終了した（110.095秒）。カードの発話は未到達。 [英語の撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/artifacts/15702752774)
+
+### #247 英国英語の曜日区切りがLinuxとmacOSで異なる（2026-12-03）
+
+- `7f8f1f9f` の [Appleホスト限定47071738959・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47071738959/job/144132648175)、macOS／Xcode 26.6。コンパイルは完了。09:10:10 UTCに `JapaneseDateDisplayTests.swift:50` で、英国地域の `Thu 1 Apr` とLinuxに合わせた期待値 `Thu, 1 Apr` が異なり、976件中1件だけ失敗した。別ジョブのiOS SDKビルドは成功。米国の `Thu, Apr 1` と日本語の曜日括弧書きは同じテスト内で通った。
+- `JapaneseDateDisplayTests|monthDayWithWeekday` で実出力とFoundationの地域書式を照合した。英国の曜日・日・月の順序と各値は固定し、観測した区切り2種類のどちらかを要求する。米国、日本語、日付値の比較、アプリの表示ロジックは維持する。
