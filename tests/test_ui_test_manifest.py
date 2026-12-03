@@ -344,13 +344,21 @@ OBSERVE
     def test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
         recovery = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
+        warning_labels = recovery.split("let warningScrollLabels =", 1)[1].split("let largeDetail =", 1)[0]
+        self.assertIn('NSPredicate(format: "label IN %@",', warning_labels)
+        self.assertIn('[ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText]', warning_labels)
+        self.assertIn('+ warningRows.map(\\.0)', warning_labels)
+        detail = recovery.split("let largeDetail =", 1)[1].split('captureWeekNoticeEvidence("week-warning-expanded-accessibility"', 1)[0]
+        self.assertIn('visible(app.collectionViews.staticTexts[overrideText], navigation: timetable,', detail)
+        self.assertIn('scrollLabels: list.staticTexts.matching(warningScrollLabels),', detail)
+        self.assertIn('allowPartiallyVisibleScrollLabels: true', detail)
         anchors = recovery.split("let scrollAnchors =", 1)[1].split("let largeHeader =", 1)[0]
         self.assertIn('app.collectionViews.descendants(matching: .any)', anchors)
-        self.assertIn('[ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText]', anchors)
-        self.assertIn('+ warningRows.map(\\.0)', anchors)
+        self.assertIn('warningScrollLabels,', anchors)
         self.assertIn('NSPredicate(format: "identifier == %@", dayHeaderID)', anchors)
-        self.assertIn('scrollLabels: scrollAnchors,', recovery)
-        self.assertIn('allowPartiallyVisibleScrollLabels: true', recovery)
+        header = recovery.split("let largeHeader =", 1)[1].split("let viewport =", 1)[0]
+        self.assertIn('scrollLabels: scrollAnchors,', header)
+        self.assertIn('allowPartiallyVisibleScrollLabels: true', header)
         self.assertIn('bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)', recovery)
         self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
 

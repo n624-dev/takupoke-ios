@@ -7682,3 +7682,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### ローカライズ限定のiOS 26.5エラー画面AはAppleのランタイム取得の前半で停止（2026-12-03）
 
 - ソース `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065740)、iPhone 16構成／要求iOS 26.5（23F77）／SDK 27.2。22:23:25 UTC、実機種の生成前にAppleのMobileAssetカタログへ接続できず、`DVTDownloadableErrorDomain` 41、`xcodebuild` 終了70。XCTestと画像は未到達。`MobileAssetError.Download|Code 41|23F77` で限定44162262957と全体45714093730試行2を照合した。同じAppleのランタイム取得段階。現時点のログはUIや特定言語の失敗を示していないため、同じ試行の別Runnerの結果を待ち、対象OS・SDKや検査は維持する。
+
+### 最大文字の週警告の共通述語に、ローカルのソース構造検査が追随していなかった（2026-12-03）
+
+- ソース `1d5d1fd1`、Debian 13／Swift 6.1.2。`test_ui_test_manifest.py` の `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors` が、見出しの述語の中に日付・警告ラベルを直書きする条件で失敗。65件中64件成功・1件失敗。実UI用ソースでは同じラベルを `warningScrollLabels` で一度だけ作り、展開した本文と日付見出しの両方から参照する。限定XCTestの実行にはこのLinux検査を使わない。両方の呼出しと元の候補・日付ID・可視範囲・撮影条件を検証するようソース構造検査を合わせる。
