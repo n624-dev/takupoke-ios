@@ -1181,7 +1181,10 @@ extension ApplicationChecks {
         app.buttons["fixture-type-size"].tap()
         app.buttons["最大"].tap()
         let accessibilitySize = "accessibility-extra-extra-extra-large"
-        let largeSummary = visible(summary, navigation: ui("時間割", "Timetable"), searchEarlierRows: true)
+        let classButton = list.buttons["timetable-class-selection"]
+        let classRowIsVisible = contained(classButton, in: bodyViewport(navigation: timetable))
+        let largeSummary = visible(summary, navigation: timetable, searchEarlierRows: !classRowIsVisible,
+                                   missingRowScrollFraction: 0.4)
         XCTAssertEqual(largeSummary.value as? String, ui("折りたたみ", "Collapsed"))
         XCTAssertGreaterThan(largeSummary.frame.height, control.frame.height)
         captureWeekNoticeEvidence("week-warning-collapsed-accessibility", anchor: largeSummary, textSize: accessibilitySize)
