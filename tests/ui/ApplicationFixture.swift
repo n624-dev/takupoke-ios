@@ -151,7 +151,12 @@ struct SimulatorApplication: App {
         FixtureLaunchDiagnostics.record("init-enter")
         URLProtocol.registerClass(FixtureNetwork.self)
         FixtureLaunchDiagnostics.record("seed-enter")
-        do { try Self.seed() } catch { fatalError("Synthetic fixture initialization failed: \(error)") }
+        do { try Self.seed() } catch {
+            if ProcessInfo.processInfo.arguments.contains("--week-warning-recovered") {
+                FixtureCITrace.drainBeforeFixtureFailure()
+            }
+            fatalError("Synthetic fixture initialization failed: \(error)")
+        }
         do { try SimulatorRetentionFixture.prepare() } catch { fatalError("Synthetic retention setup failed") }
         FixtureLaunchDiagnostics.record("seed-complete")
     }

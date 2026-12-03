@@ -10,6 +10,8 @@ private final class FixtureCITraceOutput: @unchecked Sendable {
     private let queue = DispatchQueue(label: "jp.n624.takupoke.ci.output", qos: .userInitiated)
     private var sequence: UInt64 = 0
 
+    func drain() { queue.sync {} }
+
     func emit(_ fields: String) {
         let pid = ProcessInfo.processInfo.processIdentifier
         let time = Date().timeIntervalSince1970
@@ -79,6 +81,10 @@ enum FixtureCITrace {
         guard !stage.isEmpty, stage.utf8.count <= 64,
               stage.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }) else { return }
         FixtureCITraceOutput.shared.emit("stage=\(stage)")
+    }
+
+    nonisolated static func drainBeforeFixtureFailure() {
+        FixtureCITraceOutput.shared.drain()
     }
 
     static func observe(_ event: UIEvent, deliver: () -> Void) {
