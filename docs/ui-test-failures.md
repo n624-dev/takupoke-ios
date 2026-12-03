@@ -7556,3 +7556,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 27の英語で学校行事の保存エラー文がXCTestの識別子長を超える（2026-12-03）
 
 - `ffd04b61` の [47116679159・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47116679159/job/144289428863)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。 `testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair` は13:56:39 UTCに保存年2033を含む英語の警告を検索し、128文字の識別子上限で `ApplicationChecks+Events.swift:186` が例外（137.045秒）。表示文そのものの不一致は未確認。同じ版の日本語では行事の保全と修復まで成功し、試験・返却復旧の年度表示は両言語で成功した。
+
+### iOS 27の「Use English (US)」でアプリ別言語設定の前段が停止（2026-12-03）
+
+- `e5057b5e` の [47118125379・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47118125379/job/144294586872)、iPhone 16／iOS 27.0／SDK 27.2、端末は米国英語。前回止まった「Add Language…」を押し、検索入力から実「日本語」行を押せた。14:13:44 UTCに `ApplicationChecks+Localization.swift:310` で停止（59.025秒）。Appleの優先言語シートの選択肢には「Use Japanese」「Use English (US)」「Cancel」があり、検査が待った「Use English」はなかった。英語を優先したまま日本語を追加する操作とアプリ別言語の切替は未到達。
