@@ -7569,3 +7569,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466705)、iPhone 16／iOS 27.0／SDK 27.2、日本語、headless。時間割変更のSwitchに50msの実接触を送り、14:41:40 UTCにBinding、通知許可要求1回、同期の戻りを確認した。14:42:29に `ApplicationChecks+CountdownWarnings.swift:232` で失敗（106.940秒）。OS診断の応答有無は `returned=true;callback=false`。SpringBoardとusernotificationsdは回収時に稼働し、OSログ内の失敗理由は特定できなかった。撮影した画面（SHA-256 `f4dcd1babc9201033c47365530303ac8f1b0d66d53631d8957ed337d6fc4c0ad`）にもダイアログはなく、両スイッチはオフ。拒否と拒否後の案内は未到達。 [架空データの失敗画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15734767867)
 - U37、U22、46861139154の同ケースと同じく、初回の純正ダイアログを観測できない段階で停止した。iOS 27でGUI表示だけを変えた過去の初回許可も応答しなかった。製品の許可取得や判定は変更せず、開始済みの日本語iOS 26.5と英語iOS 27の結果を別に確認する。
+
+### 日本語の画面と英語のOS通知ダイアログでアプリ名が異なる（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466700)、iPhone 16／iOS 26.5／SDK 27.2、日本語アプリ、GUI。14:48:48 UTCに実Switchの操作、Binding、許可要求、同期の戻りを確認した。SpringBoardの照会が `ApplicationChecks+CountdownWarnings.swift:232` で失敗（159.109秒）。失敗PNG（SHA-256 `7fc170c74b9f237c75e991570561cb2815def91e9ed2bc2146a1a8746f66374e`）を直接確認すると、日本語の通知画面に重なって実OSの `“Takupoke” Would Like to Send You Notifications` と `Don’t Allow`・`Allow` が見える。日本語アプリの名前だけで探す述語では、この画面に対応しない。表示時刻が45秒以内だったかは未確定。拒否操作は未到達。 [失敗時の実画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15737650321)
