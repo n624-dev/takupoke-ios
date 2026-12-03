@@ -7651,3 +7651,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849463)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、米国英語。標準文字の警告と火曜1限への縦移動、警告の展開、資料詳細、最大文字の開閉と日付見出しまで撮影した。18:15:05 UTCの再起動の後、18:15:12に生成アプリの `TakupokeApp.swift:154` で `Synthetic fixture initialization failed: invalidState`。XCTestはアプリのクラッシュを報告して300.255秒で失敗。警告解消後の状態の撮影はこの旧実行では完了していない。
 - 修正後の `e2562f3e` の [英語限定47120094347](https://github.com/n624-dev/takupoke-ios/actions/runs/47120094347/job/144301495443) は同じiPhone・OS・SDKで復旧後まで通った。旧PRの失敗と別に記録する。 [旧実行の部分画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15759116933)
+
+### 英語の手動訂正取り下げの限定が実行中に終了（2026-12-03）
+
+- `e1e27701` の [47161680172・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47161680172/job/144450597394)、iPhone 16／iOS 27.0／SDK 27.2の米国英語を指定。GitHub Actionsでは実テストの段階が17:27:51 UTC開始、18:11:02に `cancelled`、ジョブが18:22:46に `cancelled` となった。完了ログの取得先は404で、撮影artifactもない。範囲待ちの上限以降に停止した事実までを確認した。どのXCTest操作に進んだかは不明で、前回の同意ボタン停止と同じ原因とは判断できない。主担当による取消は行っていない。
