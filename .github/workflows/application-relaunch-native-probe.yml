@@ -8,7 +8,7 @@ on:
         default: all
         options:
           - all
-          - localization-27-screens-en
+          - localization-27-ipad-warning
           - retention
           - notifications
           - controls
@@ -80,7 +80,7 @@ permissions:
 
 jobs:
   focus:
-    if: inputs.case != 'localization-27-screens-en'
+    if: inputs.case != 'localization-27-ipad-warning'
     name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
@@ -182,7 +182,7 @@ jobs:
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
 
   localization-prepare:
-    if: inputs.case == 'localization-27-screens-en'
+    if: inputs.case == 'localization-27-ipad-warning'
     name: Check localization sources and plan native trials
     runs-on: ubuntu-24.04
     timeout-minutes: 10
