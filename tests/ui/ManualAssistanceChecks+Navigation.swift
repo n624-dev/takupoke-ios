@@ -130,7 +130,22 @@ extension ManualAssistanceChecks {
             var targetSnapshot: (any XCUIElementSnapshot)?
             if alternatives != nil { targetFrame=alternativeFrame }
             else if exists, observeButton != nil || textLabel != nil {
-                guard let snapshot = try? target.snapshot() else {
+                let snapshot: (any XCUIElementSnapshot)?
+                if targetID.hasPrefix("manual-ack-") {
+                    // SwiftUI can recycle a row between binding the Button
+                    // and asking for its separate snapshot. Observe the
+                    // acknowledgement control in its current owning List.
+                    let nodes = (try? list.snapshot()).flatMap { snapshotNodes(in: $0) }
+                    let matchingButtons = nodes?.filter { $0.elementType == .button && $0.identifier == targetID } ?? []
+                    guard matchingButtons.count <= 1 else {
+                        XCTFail("The manual acknowledgement must be unique in its List"); return e
+                    }
+                    guard let current = matchingButtons.first else { continue }
+                    snapshot = current
+                } else {
+                    snapshot = try? target.snapshot()
+                }
+                guard let snapshot else {
                     let role = textTarget == nil ? "Button" : "StaticText"
                     XCTFail("Could not observe the current native \(role): " + (textLabel ?? targetID));return e
                 }
