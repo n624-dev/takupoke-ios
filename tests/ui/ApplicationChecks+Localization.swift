@@ -310,13 +310,19 @@ extension ApplicationChecks {
             let japanese = preferences.staticTexts.matching(japaneseLabel).firstMatch
             XCTAssertTrue(japanese.waitForExistence(timeout: 10), preferences.debugDescription)
             japanese.tap()
-            let keepEnglish = preferences.buttons["Use English"].firstMatch
-            XCTAssertTrue(keepEnglish.waitForExistence(timeout: 10), preferences.debugDescription)
+            let primaryLanguage = preferences.sheets["Would you like to use Japanese as your primary language?"]
+            let keepEnglish = primaryLanguage.buttons.matching(NSPredicate(
+                format: "label IN %@", ["Use English (US)", "Use English"])).element
+            guard keepEnglish.waitForExistence(timeout: 10), keepEnglish.isEnabled && keepEnglish.isHittable else {
+                XCTFail("Settings must expose the option to keep the device in English: " + preferences.debugDescription)
+                return
+            }
             keepEnglish.tap()
             XCTAssertTrue(languages.waitForExistence(timeout: 15), preferences.debugDescription)
             XCTAssertTrue(preferredJapanese.element(boundBy: 0).waitForExistence(timeout: 15), preferences.debugDescription)
         }
         XCTAssertEqual(preferredJapanese.count, 1, preferences.debugDescription)
+        XCTAssertEqual(preferences.cells["en-US"].value as? String, "iPhone Language", preferences.debugDescription)
         preferences.terminate()
     }
 
