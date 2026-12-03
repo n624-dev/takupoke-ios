@@ -156,7 +156,6 @@ enum SimulatorAuxiliaryStoreFixture {
 }
 
 @MainActor enum SimulatorCountdownDeletionFixture {
-    private static let writeFailure = "カウントダウンを保存できません。前の設定を保持しています。"
     private static var observation: AnyCancellable?
 
     static func seed(_ base: URL) throws {
@@ -181,6 +180,8 @@ enum SimulatorAuxiliaryStoreFixture {
 
         // Return the untouched store only after the model observes an actual
         // write failure. The test still has to retry through the real detail.
+        let writeFailure = NSLocalizedString("カウントダウンを保存できません。前の設定を保持しています。",
+            comment: "Countdown storage could not save a change")
         observation = model.$feedback.first(where: { $0?.title == writeFailure }).sink { _ in
             do {
                 guard files.fileExists(atPath: marker.path) else { throw CocoaError(.fileNoSuchFile) }
