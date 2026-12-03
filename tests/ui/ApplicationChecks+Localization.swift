@@ -45,7 +45,7 @@ extension ApplicationChecks {
         captureWarningEvidence("localized-timetable-target-classes", anchor: apply, viewport: app.frame)
     }
 
-    func testNativeLocalizedDataSettingsRoutes() {
+    func testNativeLocalizedDataSettingsRoutes() throws {
         let settings = ui("設定", "Settings")
         let files = ui("時間割ファイル", "Timetable Files")
         let status = ui("ステータス", "Status")
@@ -83,7 +83,9 @@ extension ApplicationChecks {
         enterLocalizedSettings(account, capture: "localized-account-data")
         for (key, title) in [("links", ui("リンク一覧", "Links")), ("names", ui("名称データ", "Name Data")),
                              ("times", ui("授業時刻", "Lesson Times"))] {
-            enterLocalizedSettings(title, capture: "localized-account-data-" + key)
+            let detail = try localizedListButton(title, on: account, includesStatus: true)
+            detail.tap()
+            captureLocalizedScreen("localized-account-data-" + key, title: title)
             back(to: account)
         }
         back(to: settings)
@@ -98,7 +100,7 @@ extension ApplicationChecks {
         captureLocalizedScreen("localized-countdown-editor", title: editor)
     }
 
-    func testNativeLocalizedClassAndDepartmentSettings() {
+    func testNativeLocalizedClassAndDepartmentSettings() throws {
         let settings = ui("設定", "Settings")
         let classTitle = ui("クラス", "Class")
         tab(settings)
@@ -119,8 +121,9 @@ extension ApplicationChecks {
         syllabus.tap()
         screen(department)
         let noDepartment = ui("学科を選択しない", "No Department Selected")
-        let choice = visible(app.staticTexts[noDepartment].firstMatch, navigation: department)
-        XCTAssertTrue(app.staticTexts["通信ネットワーク工学科（2026年度以降入学者）"].firstMatch.exists, app.debugDescription)
+        let choice = try localizedListButton(noDepartment, on: department, searchEarlierRows: true)
+        let schoolDepartment = NSPredicate(format: "label == %@", "通信ネットワーク工学科（2026年度以降入学者）")
+        XCTAssertEqual(app.collectionViews.buttons.matching(schoolDepartment).count, 1, app.debugDescription)
         captureWarningEvidence("localized-syllabus-department", anchor: choice)
     }
 
@@ -300,6 +303,21 @@ extension ApplicationChecks {
     private func enterLocalizedSettings(_ title: String, capture: String) {
         tap(title)
         captureLocalizedScreen(capture, title: title)
+    }
+
+    private func localizedListButton(_ title: String, on page: String, includesStatus: Bool = false,
+                                     searchEarlierRows: Bool = false) throws -> XCUIElement {
+        // Acquisition rows combine their localized name and status into the navigation button's label.
+        let label = includesStatus ? "\(title), " : title
+        let predicate = NSPredicate(format: includesStatus ? "label BEGINSWITH %@" : "label == %@", label)
+        let buttons = app.collectionViews.buttons.matching(predicate)
+        let row = visible(buttons.firstMatch, navigation: page, searchEarlierRows: searchEarlierRows,
+            matchingSnapshot: { node in
+                node.elementType == .button && (includesStatus ? node.label.hasPrefix(label) : node.label == label)
+            })
+        let operable = row.waitForExistence(timeout: 5) && buttons.count == 1
+            && contained(row, in: bodyViewport(navigation: page)) && row.isEnabled && row.isHittable
+        return try XCTUnwrap(operable ? row : nil, "Expected one fully visible \(title) list button on \(page): " + app.debugDescription)
     }
 
     private func captureLocalizedScreen(_ checkpoint: String, title: String) {

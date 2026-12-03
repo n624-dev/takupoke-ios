@@ -1,3 +1,10 @@
+## #248 iOS 27の通常英語で学科行とデータ詳細のAX照会が停止（2026-12-03）
+
+- `f64235b4`、[限定実行47045097249・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47045097249/attempts/1) の `localization-27-screens-en`、iPhone 16／iOS 27.0（24A434）／SDK 27.2、英語 `en_US`、標準文字。`testNativeLocalizedClassAndDepartmentSettings` はクラス設定の撮影と「Syllabus Department」への遷移を完了。05:56:59 UTCに `ApplicationChecks+Navigation.swift:250` で `No Department Selected` の `StaticText` を取得できず、最終枠はnull、本文枠はy=113〜769pt。操作の配送後、最終AXには実Listと行のButtonがあり、通信ネットワーク工学科の原文ラベルはy=-6〜66.3pt。学科の撮影は未到達。
+- 同ジョブの `testNativeLocalizedDataSettingsRoutes` は設定、ステータス、通常／変更／試験／返却のファイル詳細と学校行事、「Links, Name Data, and Lesson Times」まで撮影した。05:59:13 UTCに `ApplicationChecks+Navigation.swift:41` の本文内の完全包含で停止。直前の照会は `list.bullet` を識別子とするButton。最終AXは目的の設定画面に留まり、本文には `Links` と `Name Data` のSwitchがy=165〜217ptと217〜269ptに存在した。各データ詳細とカウントダウンの撮影は未到達。
+- `testNativeLocalizedDataSettingsRoutes|testNativeLocalizedClassAndDepartmentSettings|No Department Selected|list.bullet|outside the visible content` でN47・N60・N96・U05と失敗コミットおよび基点 `a37808df` を照合した。学科の失敗PNGは先頭行を通り過ぎた学科一覧を記録し、AXは学科の選択肢をButtonとして公開した。既存の日本語操作検査も同じPickerの各行をButtonとして操作する。英語のデータ設定PNGには選択Switchと右矢印の詳細行が別々にあり、同名のLinksタブもある。一般の前方一致はLinksタブを選んでおり、詳細行の製品ラベルは日英ともデータ名と状態を結合する。学科の先頭は完全一致、データ詳細は区切りまで含めて照合し、どちらも実Listの一意な有効Buttonを現在の本文枠に収める。実詳細への一回のタップ、遷移・スクリーンショット、学科名の原文検査を維持する。
+- Debian 13／Swift 6.1.2で変更の構文検査と、XCUITestの照会境界を代替した補助関数の型検査に成功。日英カタログ1304項目、ロケール11件、撮影契約19件、テスト台帳518ファイルと、既存の対象ケース選択を確認した。限定実行の架空PNG38枚はmanifestのSHA-256とすべて一致した。元の2つのXCTestは誤った照会を検出し、遷移と撮影も必須にするため、同じ実ケースで再確認する。修正後のApple SDKビルド、実遷移、学科とデータ詳細の撮影は未実行。
+
 ## #247の学校行事通知fixtureが日付範囲の引数ラベルでビルド停止（2026-12-02）
 
 - `31d04c23`、[正式実行46909499226・ジョブ143560859863](https://github.com/n624-dev/takupoke-ios/actions/runs/46909499226/job/143560859863) の `localization-27-pseudolanguage`、iOS 27.0／SDK 27.2。20:21:59 UTCに生成アプリの `ApplicationFixture+NotificationAcceptance.swift:121:36` で `incorrect argument label in call (have 'start:end:', expected 'start:endExclusive:')` が出て、`xcodebuild` が終了65。XCTest、実配信、採証は未到達。統合作業の基点 `ec382ddc` にも同じ呼び出しが残っている。
