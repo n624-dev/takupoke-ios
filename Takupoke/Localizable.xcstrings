@@ -1306,6 +1306,23 @@
         }
       }
     },
+    "%@年4月1日〜%@年3月31日": {
+      "comment": "Academic year period in School Events. Each argument is an ungrouped calendar year.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apr 1, %1$@–Mar 31, %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年4月1日〜%@年3月31日"
+          }
+        }
+      }
+    },
     "%@年度": {
       "comment": "Academic year that begins in April in Japan.",
       "localizations": {
@@ -1319,6 +1336,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@年度"
+          }
+        }
+      }
+    },
+    "%@年度の学校行事の詳細を見る": {
+      "comment": "VoiceOver label in School Events. The argument is an ungrouped calendar year.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View School Events Details for %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@年度の学校行事の詳細を見る"
           }
         }
       }
@@ -1918,57 +1952,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld年"
-          }
-        }
-      }
-    },
-    "%lld年4月1日〜%lld年3月31日": {
-      "comment": "Field label in school events.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apr 1, %lld–Mar 31, %lld"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld年4月1日〜%lld年3月31日"
-          }
-        }
-      }
-    },
-    "%lld年度": {
-      "comment": "Field label in countdown. Text in countdown. Field label in PDF analysis. Field label in PDF recovery. Field label in school events. Field label in exam and exam return analysis.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "School Year %lld"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld年度"
-          }
-        }
-      }
-    },
-    "%lld年度の学校行事の詳細を見る": {
-      "comment": "VoiceOver label in school events.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View School Events Details for %lld"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld年度の学校行事の詳細を見る"
           }
         }
       }

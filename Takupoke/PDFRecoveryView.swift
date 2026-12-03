@@ -222,7 +222,7 @@ struct PDFRecoveryView: View {
     }
     @ViewBuilder private func previewSections(_ preview:RecoveryPreview) -> some View {
         Section("採用する資料全体") {
-            LabeledContent("年度",value:String(localized: "\(preview.document.schoolYear)年度"))
+            LabeledContent("年度", value: String(localized: "\(String(preview.document.schoolYear))年度"))
             if let term = preview.document.term { LabeledContent("学期",value:term) }
             LabeledContent("対象",value:String(localized: "\(preview.document.classes.count)クラス・\(preview.document.days.count)日分"))
             Text("選択クラスだけでなく、以下の資料全体を採用します。元のPDFと読み取り結果を確認してください。")

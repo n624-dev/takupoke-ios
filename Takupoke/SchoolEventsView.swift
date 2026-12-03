@@ -39,7 +39,7 @@ struct SchoolEventsSettingsSection: View {
                     NavigationLink("詳細を見る") {
                         SchoolEventsResultView(model: model, year: year, original: saved)
                     }
-                    .accessibilityLabel("\(year)年度の学校行事の詳細を見る")
+                    .accessibilityLabel("\(String(year))年度の学校行事の詳細を見る")
                     if let checked = saved.lastEventsCheckedAt {
                         LabeledContent("行事データの更新確認") {
                             Text(checked, format: JapaneseDateDisplay.timestamp)
@@ -110,10 +110,12 @@ private struct SchoolEventsResultView: View {
 
     var body: some View {
         let saved = model.saved[year] ?? original
+        let startYear = String(saved.payload.schoolYear)
+        let endYear = String(saved.payload.schoolYear + 1)
         List {
             Section("取得結果") {
-                LabeledContent("学校年度", value: String(localized: "\(String(saved.payload.schoolYear))年度"))
-                LabeledContent("年度の期間", value: String(localized: "\(saved.payload.schoolYear)年4月1日〜\(saved.payload.schoolYear + 1)年3月31日"))
+                LabeledContent("学校年度", value: String(localized: "\(startYear)年度"))
+                LabeledContent("年度の期間", value: String(localized: "\(startYear)年4月1日〜\(endYear)年3月31日"))
                 LabeledContent("件数", value: String(localized: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件"))
                 LabeledContent("行事データの最終更新") {
                     Text(saved.fetchedAt, format: JapaneseDateDisplay.timestamp)

@@ -94,7 +94,7 @@ struct SpecialScheduleAnalysisView: View {
             } header: { Text("操作").accessibilityIdentifier("material-actions-section") }
             if let record {
                 Section {
-                    LabeledContent("学校年度", value: String(localized: "\(record.analysis.schoolYear)年度"))
+                    LabeledContent("学校年度", value: String(localized: "\(String(record.analysis.schoolYear))年度"))
                     LabeledContent("件数", value: String(localized: "\(record.analysis.lessons.count)件"))
                     LabeledContent("最終解析成功") {
                         Text(record.analysis.parsedAt, format: JapaneseDateDisplay.timestamp)

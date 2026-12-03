@@ -129,7 +129,7 @@ struct PDFAnalysisView: View {
             if let analysis = analysis {
                 Section {
                     Text(analysis.sourceName)
-                    LabeledContent("学校年度", value: String(localized: "\(analysis.schoolYear)年度"))
+                    LabeledContent("学校年度", value: String(localized: "\(String(analysis.schoolYear))年度"))
                     if let term = analysis.term { LabeledContent("学期", value: term) }
                     LabeledContent("最終解析成功") { Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp) }
                     LabeledContent("件数", value: String(localized: "\(analysis.lessons.count + analysis.events.count)件"))
