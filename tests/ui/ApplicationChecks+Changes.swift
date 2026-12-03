@@ -99,8 +99,12 @@ extension ApplicationChecks {
 
     private var changeReviewTitle: String { ui("内容を確認・修正", "Review and Edit") }
 
-    private func openChangeReview() {
+    private func openChangeReview(useObservedContact: Bool = false) {
         func openRow(_ title: String, on page: String) -> Bool {
+            if !useObservedContact {
+                tap(title)
+                return true
+            }
             let row = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", title)).element
             let match: (any XCUIElementSnapshot) -> Bool = { $0.elementType == .button && $0.label == title }
             _ = visible(row, navigation: page, missingRowScrollFraction: 0.25, matchingSnapshot: match)
@@ -139,7 +143,7 @@ extension ApplicationChecks {
 
     func testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope() {
         let review = changeReviewTitle
-        openChangeReview()
+        openChangeReview(useObservedContact: true)
         let pending = app.staticTexts["change-pending-row-count"]
         XCTAssertEqual(visible(pending, navigation: review).label, ui("あと1行の確認が必要です。", "1 row still needs review."))
         XCTAssertTrue(app.staticTexts[ui("確認できた範囲は反映済みです。", "Confirmed changes have been applied.")].exists)
@@ -199,7 +203,7 @@ extension ApplicationChecks {
 
     func testChangeReviewShowsInvalidItemAndPreviewFailure() {
         let review = changeReviewTitle
-        openChangeReview()
+        openChangeReview(useObservedContact: true)
         let groupTitle = ui("曜日を日付から補完", "Fill In Weekday from Date")
         visible(app.buttons["change-group-weekdayMismatch-3-3"], navigation: review).tap()
         screen(groupTitle)
