@@ -7464,6 +7464,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [英語背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849435)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。実スイッチへの接触、10:52:42 UTCの一回のOS許可要求と同期復帰が記録された。45秒以内にSpringBoardの許可ボタンと許可コールバックが見つからず、`ApplicationChecks+Notifications.swift:379` で失敗した（137.526秒）。SpringBoard、runningboardd、lsd、usernotificationsdの稼働を確認した。終了時はアプリが前景にあり、2種類ともオフ、許可要求は応答待ち。通知の初回基準、1件・複数件の背景配信、通知の文言は未到達。
 - 同じハッシュのアプリと端末全体の失敗PNG（230,664バイト、SHA-256 `d43208f4f3374fd99d2dd498cd873e4e4bc5be4d101068fb83325796eac74238`）をログと照合して、英語の通知画面と、OSの許可ダイアログが出ていない状態を直接確認した。 `notification-auth-returned|permission and enablement|TAKUPOKE_NOTIFICATION_SERVICES` で限られた単独ケースの先行結果と照合する。OS側で応答しなかった下位原因は未確定。
+- `bac07ee8` の [日本語の背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849384)、iPhone 16／iOS 26.5／SDK 27.2でも11:54:04 UTCに実初回許可待ちが失敗（159.687秒）。実通知スイッチ操作から許可要求の同期復帰まで成立し、OSの許可コールバックがなく、背景配信・複数件の文言は未到達。SpringBoard、runningboardd、lsd、usernotificationsdが稼働していた。英語iOS 27の受理未確認と同じ段階だが、下位原因は未確定。
 
 ### 統合PRの英語画面4件成功、VoiceOver初回の移動に未応答（2026-12-03）
 
@@ -7505,5 +7506,3 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `b6c3a3af` の [SE限定47090615617・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/job/144198269032)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2。検証済みの1ページの架空PDF（480,419バイト）を使い、試験・返却とも実ストアの検証、選択と解析の保存、アプリの再起動に成功した。水曜日に両種類のカードが並ぶ実枠も確認。11:52:49 UTCに `ApplicationChecks+Timetable.swift:1239` が、曜日振替のみを期待したところ週警告2件で停止した（322.810秒）。SHA-256を確認した失敗PNGでは、試験の月・水曜日に警告記号がなく、曜日振替の木曜に警告記号があった。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/artifacts/15715632653)
 - `needsClockValidation|consecutiveTimes|復旧後の週警告` で試験の起動時処理とiOS 26通常Wの試験取得警告を比較した。架空の復旧文書に連続時限の独立した時刻表はない。未確認を意味する `nil` にすると同じ資料を開き直して再解析するため、確認済みの空の表を保存する。試験・返却の実ストア、復旧後の週に曜日振替だけが残ること、次週で警告がなくなることは従来どおり要求する。
-
-- `bac07ee8` の [日本語の背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849384)、iPhone 16／iOS 26.5／SDK 27.2でも11:54:04 UTCに実初回許可待ちが失敗（159.687秒）。実通知スイッチ操作から許可要求の同期復帰まで成立し、OSの許可コールバックがなく、背景配信・複数件の文言は未到達。SpringBoard、runningboardd、lsd、usernotificationsdが稼働していた。英語iOS 27の受理未確認と同じ段階だが、下位原因は未確定。
