@@ -56,6 +56,7 @@ struct SettingsView: View {
                     } label: {
                         dataLabel("学校行事", systemImage: "calendar")
                     }
+                    .accessibilityIdentifier("settings-school-events")
                     NavigationLink {
                         AccountDataSettingsView()
                     } label: {

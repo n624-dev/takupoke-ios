@@ -257,7 +257,7 @@ extension ApplicationChecks {
             back(to: "リンク・名称・授業時刻")
         }
         back(to: "設定")
-        tap("学校行事")
+        openSchoolEventsFromSettings()
         XCTAssertTrue(app.buttons["学校行事を更新"].waitForExistence(timeout: 5), app.debugDescription)
         let eventDetails = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "年度の学校行事の詳細を見る"))
             .firstMatch

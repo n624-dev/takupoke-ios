@@ -187,8 +187,7 @@ extension ApplicationChecks {
 
     private func openWarningEvents() {
         tab("設定")
-        tap("学校行事")
-        screen("学校行事")
+        openSchoolEventsFromSettings()
     }
 
     private func warningStatusRow(_ identifier: String) -> XCUIElement {

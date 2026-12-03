@@ -2,6 +2,19 @@ import XCTest
 import UIKit
 
 extension ApplicationChecks {
+    func openSchoolEventsFromSettings() {
+        let matches = app.collectionViews.buttons.matching(identifier: "settings-school-events")
+        let entry = visible(matches.firstMatch, navigation: "設定", searchEarlierRows: true)
+        guard entry.waitForExistence(timeout: 5), matches.count == 1,
+              contained(entry, in: bodyViewport(navigation: "設定")), entry.isEnabled, entry.isHittable
+        else {
+            XCTFail("Settings must expose one operable School Events link: " + app.debugDescription)
+            return
+        }
+        entry.tap()
+        screen("学校行事")
+    }
+
     func testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover() {
         let warnings = [
             "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。",
@@ -125,8 +138,7 @@ extension ApplicationChecks {
             back(to: "学校行事")
         }
         tab("設定")
-        tap("学校行事")
-        screen("学校行事")
+        openSchoolEventsFromSettings()
         selectYear("1899", replacing: false)
         let invalidYear = app.staticTexts["西暦1900〜9998の学校年度を入力してください。"]
         let invalidYearRow = visible(invalidYear, navigation: "学校行事")
@@ -158,8 +170,7 @@ extension ApplicationChecks {
         app.launchArguments = ["--events-cache-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
         launchReady()
         tab("設定")
-        tap("学校行事")
-        screen("学校行事")
+        openSchoolEventsFromSettings()
         XCTAssertFalse(app.staticTexts[warningText].exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts["再取得が必要"].exists, app.debugDescription)
         openSavedEvent(2033, title: "架空行事更新2033")
@@ -296,8 +307,7 @@ extension ApplicationChecks {
         }
         func fetchCurrentEvents(initial: Bool) {
             tab("設定")
-            tap("学校行事")
-            screen("学校行事")
+            openSchoolEventsFromSettings()
             tap(initial ? "学校行事を取得" : "学校行事を更新")
             let confirmed = visible(app.staticTexts["行事データの更新確認"])
             XCTAssertTrue(confirmed.waitForExistence(timeout: 25), app.debugDescription)
