@@ -1300,7 +1300,9 @@ extension ApplicationChecks {
                 let confirmation = app.alerts[ui("\(title)の選択を解除しますか？", "Clear the selection for \(title)?")]
                 XCTAssertTrue(confirmation.waitForExistence(timeout: 10), app.debugDescription)
                 let id = title == exam ? "file-exam-confirm-removal" : "file-exam-return-confirm-removal"
-                let impact = confirmation.staticTexts[ui("端末に保存したこの資料のPDF、解析結果、訂正内容、関連する通知が削除されます。復旧時の退避コピーも、この資料と特定して個別に削除できるものは削除します。OneDriveなどの元ファイルは残ります。", "This deletes the PDF, analysis results, corrections, and related notifications saved on this device. Recovery backups that can be identified and deleted individually for this document are also deleted. The original files in OneDrive or other providers are kept.")]
+                let impactText = ui("端末に保存したこの資料のPDF、解析結果、訂正内容、関連する通知が削除されます。復旧時の退避コピーも、この資料と特定して個別に削除できるものは削除します。OneDriveなどの元ファイルは残ります。",
+                                    "This deletes the PDF, analysis results, corrections, and related notifications saved on this device. Recovery backups that can be identified and deleted individually for this document are also deleted. The original files in OneDrive or other providers are kept.")
+                let impact = confirmation.staticTexts.matching(NSPredicate(format: "label == %@", impactText)).element
                 XCTAssertTrue(impact.exists && confirmation.buttons[ui("選択を解除", "Clear Selection")].exists, app.debugDescription)
                 captureWarningEvidence(id, anchor: impact, viewport: app.frame)
                 confirmation.buttons[ui("キャンセル", "Cancel")].tap()

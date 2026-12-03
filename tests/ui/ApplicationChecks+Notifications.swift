@@ -238,7 +238,9 @@ extension ApplicationChecks {
         tap(ui("元のファイルを保全して初期化", "Keep Original File and Reset"))
         let confirmation = app.alerts[ui("カウントダウンを初期化しますか？", "Reset Countdown?")]
         XCTAssertTrue(confirmation.waitForExistence(timeout:10),app.debugDescription)
-        let resetMessage = confirmation.staticTexts[ui("元のファイルを端末内に保全し、空の一覧から再開します。予約済みのカウントダウン通知を確認し、確認できた予約を取り消します。", "The original file is kept on this device and you start with an empty list. Scheduled countdown notifications are checked, and any that can be confirmed are canceled.")]
+        let resetText = ui("元のファイルを端末内に保全し、空の一覧から再開します。予約済みのカウントダウン通知を確認し、確認できた予約を取り消します。",
+                           "The original file is kept on this device and you start with an empty list. Scheduled countdown notifications are checked, and any that can be confirmed are canceled.")
+        let resetMessage = confirmation.staticTexts.matching(NSPredicate(format: "label == %@", resetText)).element
         XCTAssertTrue(resetMessage.exists && confirmation.buttons[ui("初期化", "Reset")].exists, app.debugDescription)
         captureWarningEvidence("countdown-storage-reset-confirmation", anchor: resetMessage, viewport: app.frame)
         tapDialog(confirmation.buttons[ui("キャンセル", "Cancel")])

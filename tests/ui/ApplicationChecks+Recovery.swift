@@ -57,7 +57,9 @@ extension ApplicationChecks {
         tab(ui("設定", "Settings"))
         openNormalRecoveryDetail()
         openRecoveryWarningSheet()
-        let source = recoveryList.staticTexts[ui("最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。前回の正常結果を保持しています。", "Unable to verify the latest analysis failure. Close this screen and reanalyze the file on its analysis screen before starting recovery. The last successful result is still available.")]
+        let sourceText = ui("最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。前回の正常結果を保持しています。",
+                            "Unable to verify the latest analysis failure. Close this screen and reanalyze the file on its analysis screen before starting recovery. The last successful result is still available.")
+        let source = recoveryList.staticTexts.matching(NSPredicate(format: "label == %@", sourceText)).element
         XCTAssertTrue(source.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-source-missing", anchor: source)
         XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
@@ -66,8 +68,9 @@ extension ApplicationChecks {
         XCTAssertTrue(recoveryBar.waitForNonExistence(timeout: 10), app.debugDescription)
         screen(ui("通常時間割", "Regular Timetable"))
         openRecoveryWarningSheet()
-        let ocr = recoveryList.staticTexts[ui("資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は画像からの文字認識が必要（P22）です。前回の正常結果を保持しています。",
-                                            "Unable to verify the file’s contents and their positions. Unable to verify an area that requires text recognition from images (P22). The last successful result is still available.")]
+        let ocrText = ui("資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は画像からの文字認識が必要（P22）です。前回の正常結果を保持しています。",
+                         "Unable to verify the file’s contents and their positions. Unable to verify an area that requires text recognition from images (P22). The last successful result is still available.")
+        let ocr = recoveryList.staticTexts.matching(NSPredicate(format: "label == %@", ocrText)).element
         XCTAssertTrue(ocr.waitForExistence(timeout: 20), app.debugDescription)
         captureWarningEvidence("recovery-ocr-failed", anchor: ocr)
         XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists)
