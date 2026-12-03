@@ -180,6 +180,8 @@ LOCALIZATION_PROBES = {
     "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
 }
 PROBE_GROUPS = {
+    "release-warning-countdown-editor": ("testCountdownEditorWarningsMatchNativeInputsAndFailedWrite",),
+    "release-warning-event-cache-english": ("testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair",),
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
