@@ -1013,9 +1013,14 @@ extension ApplicationChecks {
         XCTAssertTrue(ObservedScreenGeometry.contains(control.frame, in: initialViewport, scale: scale))
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
         XCTAssertTrue(ObservedScreenGeometry.contains(classRow, in: initialViewport, scale: scale))
-        // The runner assigns its own device name. Use the Simulator model and the real screen instead.
-        let isSmallSE = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone14,6"
-            && UIScreen.main.bounds.size == CGSize(width: 375, height: 667) && scale == 2
+        // The runner checks the owned device type before building the test target.
+        #if TAKUPOKE_TEST_SMALL_SE
+        let screen = app.frame.size
+        let isSmallSE = screen == CGSize(width: 375, height: 667) && scale == 2
+        XCTAssertTrue(isSmallSE, "The verified iPhone SE must have a 375 × 667 point application frame at 2x, observed \(screen) at \(scale)x")
+        #else
+        let isSmallSE = false
+        #endif
         print("WEEK_WARNING_HEIGHT warning=\(warningRow.height);class-selection=\(classRow.height);scale=\(scale);scroll=\(isSmallSE)")
         XCTAssertTrue(ObservedScreenGeometry.rowHeightsMatch(warningRow, reference: classRow, scale: scale),
                       "Warning and class selection row heights must differ by at most one physical pixel")

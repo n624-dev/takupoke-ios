@@ -235,7 +235,9 @@ else: print('Synthetic Xcode version')
             (repo / "tools/app_test_project.py").write_text(
                 "import json, os\n"
                 "with open(os.environ['CALLS'], 'a') as output:\n"
-                "    output.write(json.dumps(['project', os.environ['TKPK_VOICEOVER_AUTOMATION']]) + '\\n')\n")
+                "    output.write(json.dumps(['project', os.environ['TKPK_VOICEOVER_AUTOMATION']]) + '\\n')\n"
+                "    if os.environ.get('TKPK_UI_SMALL_SE') == '1':\n"
+                "        output.write(json.dumps(['small-se-project']) + '\\n')\n")
             fake = "#!" + sys.executable + "\n" + '''
 import base64, json, os, sys
 from pathlib import Path
@@ -271,11 +273,15 @@ elif (Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_DEVICE_WINDOW')
       and any(arg.startswith('devices://') for arg in args)): sys.exit(44)
 elif args[:2] == ['simctl', 'list']:
     major = os.environ['TKPK_TEST_IOS']
-    print(json.dumps({'runtimes': [{'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5'), 'version': major + ('.0' if major == '27' else '.5'), 'buildversion': '24A001' if major == '27' else '23F77'}, {'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1', 'version': '27.1'}],
-                      'devicetypes': [{'name': 'iPhone 16', 'identifier': 'synthetic-device'}],
-                      'devices': {'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5'):
-                          [{'udid': value, 'state': 'Booted'} for value in
-                           ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002']]}}))
+    runtime = 'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5')
+    se = 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation'
+    device_type = se if os.environ.get('TKPK_UI_TEST_DEVICE') == 'iPhone SE (3rd generation)' else 'synthetic-device'
+    actual_type = 'synthetic-device' if os.environ.get('WRONG_OWNED_SE_PROFILE') else device_type
+    print(json.dumps({'runtimes': [{'isAvailable': True, 'identifier': runtime, 'version': major + ('.0' if major == '27' else '.5'), 'buildversion': '24A001' if major == '27' else '23F77'}, {'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1', 'version': '27.1'}],
+                      'devicetypes': [{'name': 'iPhone 16', 'identifier': 'synthetic-device'},
+                                      {'name': 'iPhone SE (3rd generation)', 'identifier': se}],
+                      'devices': {runtime: [{'udid': value, 'state': 'Booted', 'deviceTypeIdentifier': actual_type, 'isAvailable': True}
+                          for value in ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002']]}}))
 elif args[:2] == ['simctl', 'create']:
     creates = sum(json.loads(line)[1:3] == ['simctl', 'create']
                   for line in Path(os.environ['CALLS']).read_text().splitlines())
@@ -355,6 +361,29 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertEqual(capture["test"], "simulator-runner")
                 self.assertEqual((output / capture["file"]).read_bytes(), FICTIONAL_SCREENSHOT)
             return result, calls
+
+    def test_week_warning_se_branch_requires_the_created_device_to_match_its_profile(self):
+        for device, wrong_profile in (("iPhone SE (3rd generation)", ""), ("iPhone SE (3rd generation)", "1"), ("iPhone 16", "")):
+            with self.subTest(device=device, wrong_profile=wrong_profile), patch.dict(os.environ, {
+                "TKPK_UI_TEST_DEVICE": device, "WRONG_OWNED_SE_PROFILE": wrong_profile, "TKPK_UI_SMALL_SE": "1",
+            }):
+                result, calls = self.run_synthetic_runner(26, "all", probe_case="warning-timetable-boundary")
+                self.assertEqual(result.returncode, int(bool(wrong_profile)), result.stdout + result.stderr)
+                is_se = device.startswith("iPhone SE")
+                self.assertEqual(["small-se-project"] in calls, is_se)
+                observed = ["xcrun", "simctl", "list", "devices", "-j"]
+                self.assertEqual(observed in calls, is_se)
+                builds = [call for call in calls if call[0] == "xcodebuild" and "build-for-testing" in call]
+                tests = [call for call in calls if call[0] == "xcodebuild" and "test-without-building" in call]
+                if wrong_profile:
+                    self.assertNotIn("Verified the owned iPhone SE Simulator device type and runtime.", result.stdout)
+                    self.assertFalse(builds or tests)
+                else:
+                    self.assertEqual(len(builds), 1)
+                    self.assertEqual(len(tests), 1)
+                    if is_se:
+                        self.assertLess(calls.index(observed), calls.index(builds[0]))
+                    self.assertIn("-only-testing:PickerTapChecks/ApplicationChecks/" + manifest.TIMETABLE_WARNING_TEST, tests[0])
 
     def test_optional_hang_observer_preserves_phase_results_and_owned_cleanup(self):
         for failed in (False, True):

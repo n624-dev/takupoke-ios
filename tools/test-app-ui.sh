@@ -167,13 +167,28 @@ while read -r device_type runtime runtime_version runtime_build; do
     mkdir -p "$project_dir"
     voiceover="0"
     if [[ "$ios_major" == "27" ]]; then voiceover="1"; fi
-    TKPK_VOICEOVER_AUTOMATION="$voiceover" python3 -B tools/timed_command.py "App test project iOS $ios_major" \
+    small_se=0
+    if [[ "$device_type" == com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation ]]; then small_se=1; fi
+    TKPK_VOICEOVER_AUTOMATION="$voiceover" TKPK_UI_SMALL_SE="$small_se" \
+        python3 -B tools/timed_command.py "App test project iOS $ios_major" \
         python3 -B tools/app_test_project.py "$project_dir"
     bash tools/resolve-xcode-packages.sh "$project_dir/AppChecks.xcodeproj" AppChecks "$scratch_dir"
     create_simulator() {
         stage simulator-create-enter
         simulator_id="$(xcrun simctl create 'Takupoke App Checks' "$device_type" "$runtime")"
         stage simulator-create-complete
+        if [[ "$small_se" == 1 ]]; then
+            # The build's small-screen branch is tied to this actual owned Simulator and its runtime.
+            xcrun simctl list devices -j | python3 -c '
+import json, sys
+identifier, expected_runtime, device_type = sys.argv[1:]
+matches = [(runtime, device) for runtime, devices in json.load(sys.stdin)["devices"].items()
+           for device in devices if device.get("udid") == identifier]
+if (len(matches) != 1 or matches[0][0] != expected_runtime
+        or matches[0][1].get("deviceTypeIdentifier") != device_type or matches[0][1].get("isAvailable") is not True):
+    raise SystemExit("The owned Simulator does not match the selected iPhone SE profile")
+print("Verified the owned iPhone SE Simulator device type and runtime.")' "$simulator_id" "$runtime" "$device_type"
+        fi
         xcode_args=(-project "$project_dir/AppChecks.xcodeproj" -scheme AppChecks
             -destination "platform=iOS Simulator,id=$simulator_id"
             -derivedDataPath "$scratch_dir/DerivedData"

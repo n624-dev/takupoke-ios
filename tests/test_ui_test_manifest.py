@@ -378,8 +378,10 @@ OBSERVE
         self.assertIn('ObservedScreenGeometry.rowHeightsMatch(warningRow, reference: classRow, scale: scale)', before_capture)
         self.assertIn('XCTAssertGreaterThanOrEqual(control.frame.height, 44)', before_capture)
         self.assertIn('if !isSmallSE {', before_capture)
-        self.assertIn('environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone14,6"', before_capture)
-        self.assertIn('UIScreen.main.bounds.size == CGSize(width: 375, height: 667) && scale == 2', before_capture)
+        self.assertIn('#if TAKUPOKE_TEST_SMALL_SE', before_capture)
+        self.assertIn('let screen = app.frame.size', before_capture)
+        self.assertIn('let isSmallSE = screen == CGSize(width: 375, height: 667) && scale == 2', before_capture)
+        self.assertIn('XCTAssertTrue(isSmallSE,', before_capture)
         self.assertNotIn('visible(', before_capture)
         self.assertNotIn('swipe', before_capture)
         after_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[1]
