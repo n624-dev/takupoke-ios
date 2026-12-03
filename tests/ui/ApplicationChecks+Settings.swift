@@ -634,7 +634,8 @@ extension ApplicationChecks {
     }
     func testLinkPreferencesSurviveRelaunch() {
         tab("一覧")
-        let link = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch
+        let linkName = "架空リンクA"
+        let link = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", linkName)).firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 10), app.debugDescription)
         linkContextAction(link, title: "お気に入りを解除")
         app.terminate()
@@ -642,17 +643,30 @@ extension ApplicationChecks {
         launchReady()
         XCTAssertTrue(app.tabBars.buttons["一覧"].waitForExistence(timeout: 30))
         tab("一覧")
-        let restored = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch
+        let restored = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", linkName)).firstMatch
         XCTAssertTrue(restored.waitForExistence(timeout: 10))
         linkContextAction(restored, title: "お気に入りに追加")
-        // The same native control must keep its primary tap action, too.
-        XCTAssertTrue(restored.waitForExistence(timeout: 10))
-        guard restored.isHittable else {
-            XCTFail("Restored link is not hittable after adding its favorite")
+        // Observe the link again in the current list after the menu action redraws its row.
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
+        var primaryLink: XCUIElement?
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard ProcessInfo.processInfo.systemUptime < deadline,
+                  let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+            let rows = nodes.filter { $0.elementType == .button && $0.label.contains(linkName) }
+            guard rows.count == 1, let row = rows.first, row.isEnabled,
+                  self.usable(row.frame), root.frame.contains(row.frame),
+                  ProcessInfo.processInfo.systemUptime < deadline else { return false }
+            let current = self.app.buttons.matching(NSPredicate(format: "label == %@", row.label)).element
+            guard current.isHittable, ProcessInfo.processInfo.systemUptime <= deadline else { return false }
+            primaryLink = current
+            return true
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed, let primaryLink else {
+            XCTFail("Expected one visible, enabled and hittable link button within 10 seconds of adding it to favorites")
             return
         }
         print("BROWSER_FIXTURE primary-tap;time=\(Date().timeIntervalSince1970)")
-        restored.tap()
+        primaryLink.tap()
         // Read the actual fictional page through the real native browser. The
         // old internal BrowserView identifier did not prove its content loaded.
         let browser = app.staticTexts[LoopbackBrowserFixture.pageText]

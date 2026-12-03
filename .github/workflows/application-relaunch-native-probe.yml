@@ -16,6 +16,10 @@ on:
           - material-detail-navigation
           - rows-context
           - weekday-carryover
+          - workbook-performance
+          - status-performance
+          - mapping-performance
+          - mapping-performance-baseline
           - countdown-calendar
           - countdown-progress
           - countdown-notifications
@@ -86,8 +90,9 @@ jobs:
         # Keep the longer account/details and the new status screen in their own runner budgets.
         probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || format('[{0}]', toJSON(inputs.case))) }}
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
-    # The iOS 26 color case includes a simulator relaunch after installing the runtime.
-    timeout-minutes: ${{ (matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
+    # The mapping measurement seeds each size in a separate process before the
+    # measured launches. Allow the existing longer diagnostic runner budget.
+    timeout-minutes: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
     env:
       DEVELOPER_DIR: >-
         ${{ format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.ios == 26 && inputs.sdk26 || inputs.sdk27) }}
@@ -100,12 +105,14 @@ jobs:
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
       TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
-      TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
+      TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
+      TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ matrix.probe_case == 'mapping-performance-baseline' && '0' || '1' }}
       - name: Require exact diagnostic source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Require the focused capture environment

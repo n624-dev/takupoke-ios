@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`48453d2b144e2b3672589bb02a143a76267448932a69a0ed44c46c37ba8e652b`
+`6150fb224b277c70ce4712c333c6937208e0f6ede789cb537d1fff3cafcda5a1`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -139,6 +139,10 @@ bash tools/test-manual-ui.sh
 - `test_manual_split_registers_all_helpers_and_refuses_unknown_files`
 - `test_network_rewrite_preserves_standard_xlsx_identifiers_only`
 - `test_service_status_fixture_changes_only_the_network_endpoint`
+- `test_only_focused_diagnostics_select_performance_probes`
+- `test_performance_probe_rewrites_require_an_explicit_diagnostic`
+- `test_status_fixture_and_worker_typecheck_for_ordinary_and_diagnostic_projects`
+- `test_generated_performance_probes_preserve_worker_and_acceptance_boundaries`
 - `test_status_launch_does_not_inherit_a_previous_events_fixture`
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`

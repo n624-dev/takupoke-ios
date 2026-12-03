@@ -1,13 +1,14 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`7aea6205f62a042859f525413491513fcb4ff87124e4e910d851adf97faaa038`
+`f486f3f59c8d2071776d60b8bb45fa46885c68f9fd7ed271d7b23c45967d41c9`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
 ```bash
 bash tools/test-parsing.sh
 bash tools/test-app-ui.sh
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -60,6 +61,12 @@ bash tools/test-app-ui.sh
 - `testStatusShowsActiveAndResolvedIncidents`
 - `testStatusMonitoringFailureRetainsPreviousResult`
 - `testStatusShowsPublisherUpdateWaiting`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`
 
 ## [tests/ui/ApplicationChecks+Settings.swift](../../tests/ui/ApplicationChecks+Settings.swift)
 

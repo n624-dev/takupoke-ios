@@ -216,7 +216,11 @@ extension ApplicationChecks {
         XCTAssertTrue(app.staticTexts[warning].exists)
         XCTAssertFalse(added.isEnabled)
 
-        tap(ui("予約済み通知を取り消す", "Cancel Scheduled Notifications"))
+        let stopNoticesTitle = ui("予約済み通知を取り消す", "Cancel Scheduled Notifications")
+        let stopNotices = visible(app.buttons[stopNoticesTitle], navigation: management,
+                                  matchingSnapshot: { $0.elementType == .button && $0.label == stopNoticesTitle })
+        XCTAssertTrue(stopNotices.isHittable)
+        stopNotices.tap()
         let stop = app.buttons[ui("通知を取り消す", "Cancel Notifications")]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), app.debugDescription)
         let stopTitle = app.staticTexts[ui("予約済み通知を取り消しますか？", "Cancel Scheduled Notifications?")]
@@ -598,7 +602,8 @@ extension ApplicationChecks {
         showField(in: personal, expected: "0")
         enterDay("2", replacingDigitCount: 1)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        let remove = visible(app.buttons["countdown-delete-reminder-0"], navigation: personal, requiresKeyboard: true)
+        let remove = visible(app.buttons["countdown-delete-reminder-0"], navigation: personal, requiresKeyboard: true,
+                             matchingSnapshot: { $0.elementType == .button && $0.identifier == "countdown-delete-reminder-0" })
         XCTAssertTrue(remove.isHittable)
         remove.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))

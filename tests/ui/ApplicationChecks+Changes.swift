@@ -469,19 +469,32 @@ extension ApplicationChecks {
         XCTAssertTrue(visible(group, navigation: review).label.contains(ui("200〜300行目", "Rows 200–300")))
         exclude("change-group-weekdayOnly-3-200", page: ui("「土」だけの行", "Rows Containing Only “土”"), selection: "change-select-all")
         XCTAssertFalse(apply.isEnabled)
+        let blankYear = ui("学年が空欄の変更", "Changes with a Blank Year")
+        let groupValueField = "change-group-value"
         // The first correction must leave the other grade unresolved.
         for (row, value) in [(6, "1"), (7, "2")] {
             let gradeGroup = app.buttons["change-group-year-0-\(row)"]
             XCTAssertTrue(visible(gradeGroup, navigation: review).label.contains(row == 6 ? ui("2行", "2 rows") : ui("1行", "1 row")))
             gradeGroup.tap()
-            screen(ui("学年が空欄の変更", "Changes with a Blank Year"))
-            selectRows("change-select-row-\(row)", on: ui("学年が空欄の変更", "Changes with a Blank Year"))
-            let input = visible(app.textFields["change-group-value"], navigation: ui("学年が空欄の変更", "Changes with a Blank Year"))
+            screen(blankYear)
+            selectRows("change-select-row-\(row)", on: blankYear)
+            let input = visible(app.textFields[groupValueField], navigation: blankYear)
             input.tap()
             input.typeText(value + "\n")
-            let entered = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: input)
-            wait(for: [entered], timeout: 10)
-            let applyGrade = visible(app.buttons[ui("選んだ行に入力", "Enter Value for Selected Rows")], navigation: ui("学年が空欄の変更", "Changes with a Blank Year"), searchEarlierRows: true)
+            // Read the committed input from one snapshot after Return closes the keyboard.
+            let deadline = ProcessInfo.processInfo.systemUptime + 10
+            let entered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard ProcessInfo.processInfo.systemUptime < deadline,
+                      let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+                let fields = nodes.filter { $0.elementType == .textField && $0.identifier == groupValueField }
+                guard fields.count == 1 else { return false }
+                return (fields[0].value as? String) == value && ProcessInfo.processInfo.systemUptime <= deadline
+            }, object: nil)
+            guard XCTWaiter.wait(for: [entered], timeout: 10) == .completed else {
+                XCTFail("Row \(row) must show its exact grade in one native text field within 10 seconds")
+                return
+            }
+            let applyGrade = visible(app.buttons[ui("選んだ行に入力", "Enter Value for Selected Rows")], navigation: blankYear, searchEarlierRows: true)
             XCTAssertTrue(applyGrade.exists && applyGrade.isEnabled && applyGrade.isHittable, app.debugDescription)
             applyGrade.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
             screen(review)
@@ -544,10 +557,11 @@ extension ApplicationChecks {
             let updated = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: control)
             XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 15), .completed, app.debugDescription)
         }
-        func rowControl(_ element: XCUIElement, row: Int) -> XCUIElement {
+        func rowControl(_ element: XCUIElement, row: Int,
+                        matchingSnapshot: ((any XCUIElementSnapshot) -> Bool)? = nil) -> XCUIElement {
             let form = app.collectionViews["change-editor-form-\(row)"]
             let labels = form.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", ui("原本は空欄", "The original is blank."), ui("原本　", "Original: ")))
-            return visible(element, navigation: ui("\(row)行目", "Row \(row)"), scrollLabels: labels)
+            return visible(element, navigation: ui("\(row)行目", "Row \(row)"), scrollLabels: labels, matchingSnapshot: matchingSnapshot)
         }
         let originalDate = app.collectionViews.staticTexts[ui("原本　2026年11月17日", "Original: 2026年11月17日")]
         XCTAssertTrue(rowControl(originalDate, row: 3).exists)
@@ -586,9 +600,13 @@ extension ApplicationChecks {
         enter("ZZ", in: 1)
         enter("2032/7/13", in: 2)
         enter("BLANK-GRADE", in: 6)
-        let blankRowExcluded = app.switches[ui("この行を除外", "Exclude This Row")]
-        XCTAssertEqual(rowControl(blankRowExcluded, row: 4).value as? String, "1")
-        tapNativeSwitch(blankRowExcluded, navigation: ui("4行目", "Row 4"), thumbDragDuration: 0.33)
+        let exclusionTitle = ui("この行を除外", "Exclude This Row")
+        let blankRowExcluded = app.switches[exclusionTitle]
+        let exclusionSwitch: (any XCUIElementSnapshot) -> Bool = {
+            $0.elementType == .switch && ($0.identifier == exclusionTitle || $0.label == exclusionTitle)
+        }
+        XCTAssertEqual(rowControl(blankRowExcluded, row: 4, matchingSnapshot: exclusionSwitch).value as? String, "1")
+        tapNativeSwitch(blankRowExcluded, navigation: ui("4行目", "Row 4"), thumbDragDuration: 0.33, matchingSnapshot: exclusionSwitch)
         assertSwitch(blankRowExcluded, now: "0")
         back(to: ui("除外した行", "Excluded Rows"))
         back(to: ui("修正済み", "Edited"))

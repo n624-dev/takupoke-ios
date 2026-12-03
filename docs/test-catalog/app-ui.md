@@ -1,12 +1,16 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`ccfe99b6ad0a94eabba2f9626e92cc6bb30e9a08d13c149c4b482912ec109f54`
+`a0437bff5be96f98406fdf4ea82947165eec0ab57522248f9fb5b864e60bb8ef`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
 ```bash
 bash tools/test-app-ui.sh
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
+TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -82,6 +86,7 @@ bash tools/test-app-ui.sh
 - [tests/ui/ApplicationFixture+MaterialWarnings.swift](../../tests/ui/ApplicationFixture+MaterialWarnings.swift)
 - [tests/ui/ApplicationFixture+ServiceWarnings.swift](../../tests/ui/ApplicationFixture+ServiceWarnings.swift)
 - [tools/recovery_warning_fixture.py](../../tools/recovery_warning_fixture.py)
+- [tests/ui/ApplicationFixture+Performance.swift](../../tests/ui/ApplicationFixture+Performance.swift)
 
 ## [tests/MainColorTests.swift](../../tests/MainColorTests.swift)
 
@@ -126,6 +131,10 @@ bash tools/test-app-ui.sh
 - `test_manual_split_registers_all_helpers_and_refuses_unknown_files`
 - `test_network_rewrite_preserves_standard_xlsx_identifiers_only`
 - `test_service_status_fixture_changes_only_the_network_endpoint`
+- `test_only_focused_diagnostics_select_performance_probes`
+- `test_performance_probe_rewrites_require_an_explicit_diagnostic`
+- `test_status_fixture_and_worker_typecheck_for_ordinary_and_diagnostic_projects`
+- `test_generated_performance_probes_preserve_worker_and_acceptance_boundaries`
 - `test_status_launch_does_not_inherit_a_previous_events_fixture`
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
@@ -441,3 +450,9 @@ bash tools/test-app-ui.sh
 - `testStatusShowsActiveAndResolvedIncidents`
 - `testStatusMonitoringFailureRetainsPreviousResult`
 - `testStatusShowsPublisherUpdateWaiting`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`

@@ -702,6 +702,10 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('_ = visible(recoveryList.buttons[identifier], towardTop: towardTop,',checks)
         self.assertIn('knownID: identifier, buttonLabel: ui("原本と一致することを確認", "Matches Original"))',checks)
         self.assertIn('guard let observed = visibleAcknowledgement(id, towardTop: towardTop)',acknowledge)
+        selected=checks.split('func selectHighConfidenceFieldsAndRequireThreeFieldLimit(',1)[1].split('    func ',1)[0]
+        final_acknowledgements=selected.split('edit(input(roomKey),room,id:roomKey)',1)[1].split('tapSubmit()',1)[0]
+        self.assertEqual(re.findall(r'acknowledge\(([^)]+)\)',final_acknowledgements),
+                         ['subjectKey','teacherKey,towardTop:true','roomKey,towardTop:true'])
         self.assertEqual(navigation.count('target.snapshot()'),1)
         self.assertIn('targetFrame = snapshot.frame',navigation)
         self.assertIn('snapshot.elementType == .button, snapshot.identifier == targetID',navigation)

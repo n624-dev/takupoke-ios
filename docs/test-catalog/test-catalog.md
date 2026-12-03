@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`648ddd50f75493bb70ae1436d21cbede22212597e32971bd336560ace1bfcc51`
+`004b9a7451c43050505aa9c769f2d2ebb4cd9bb9cbcbd1cde70b55b4c437a190`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -70,6 +70,10 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_manual_split_registers_all_helpers_and_refuses_unknown_files`
 - `test_network_rewrite_preserves_standard_xlsx_identifiers_only`
 - `test_service_status_fixture_changes_only_the_network_endpoint`
+- `test_only_focused_diagnostics_select_performance_probes`
+- `test_performance_probe_rewrites_require_an_explicit_diagnostic`
+- `test_status_fixture_and_worker_typecheck_for_ordinary_and_diagnostic_projects`
+- `test_generated_performance_probes_preserve_worker_and_acceptance_boundaries`
 - `test_status_launch_does_not_inherit_a_previous_events_fixture`
 - `test_ai_switch_probe_preserves_production_setter_and_rejects_marker_drift`
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`

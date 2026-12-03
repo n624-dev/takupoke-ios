@@ -23,6 +23,7 @@ CHECK_SOURCES = (
     "ApplicationChecks+CountdownWarnings.swift",
     "ApplicationChecks+ServiceWarnings.swift",
     "ApplicationChecks+WeekAppearance.swift",
+    "ApplicationChecks+Performance.swift",
     "ApplicationFixture+WeekHandoff.swift",
 )
 FIXTURE_SOURCES = (
@@ -40,6 +41,7 @@ FIXTURE_SOURCES = (
     "ApplicationFixture+NotificationPermission.swift",
     "ApplicationFixture+NotificationAcceptance.swift",
     "ApplicationFixture+WeekMotion.swift",
+    "ApplicationFixture+Performance.swift",
     "ApplicationFixture+WeekHandoff.swift",
 )
 
@@ -112,6 +114,18 @@ STATUS_SETTINGS_TESTS = (
     SETTINGS_TEST,
     "testSetupCanBeSkippedAndOffersAllFiles",
 )
+PERFORMANCE_PROBE_TESTS = (
+    "testLargeWorkbookAcceptsInputAndClosesDuringVerification",
+    "testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload",
+    "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+)
+PERFORMANCE_PROBE_GROUPS = {
+    "workbook-performance": (PERFORMANCE_PROBE_TESTS[0],),
+    "status-performance": (PERFORMANCE_PROBE_TESTS[1],),
+    "mapping-performance": (PERFORMANCE_PROBE_TESTS[2],),
+    "mapping-performance-baseline": (PERFORMANCE_PROBE_TESTS[2],),
+}
+
 WARNING_NETWORK_TESTS = (
     "testDistributedFailuresKeepSavedDataAndClearAfterRetry",
     "testAuthenticationFailureIsVisibleInSettingsAndSetup",
@@ -166,6 +180,7 @@ LOCALIZATION_PROBES = {
     "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
 }
 PROBE_GROUPS = {
+    **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
     "warning-network": WARNING_NETWORK_TESTS,
@@ -368,7 +383,10 @@ def validate_source(source):
     declared = Counter(re.findall(r"\bfunc\s+(test\w+)\s*\(", source))
     if unknown := sorted(fixture_keys.keys() - declared.keys()):
         raise ValueError(f"Unknown UI launch fixture keys: {unknown}")
-    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS, *LOCALIZATION_PROBES.values())
+    # Explicit performance diagnoses are selectable on both iOS runtimes.
+    # Their environment-dependent measurements do not form a release gate.
+    selected = Counter(test for tests in (*SHARDS.values(), ISOLATED_WARNING_TESTS, *LOCALIZATION_PROBES.values(),
+                                           PERFORMANCE_PROBE_TESTS)
                        for test in tests)
     if any(count != 1 for count in selected.values()):
         raise ValueError("UI manifest contains duplicate tests")

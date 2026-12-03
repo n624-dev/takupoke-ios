@@ -12,7 +12,8 @@ enum SimulatorChangeRowSkipFixture {
     static func owns(_ url: URL) -> Bool {
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains("--change-row-skip") || arguments.contains("--change-weekday-carryover")
-            || arguments.contains("--change-review-warning-conflict") || arguments.contains("--change-review-warning-save"),
+            || arguments.contains("--change-review-warning-conflict") || arguments.contains("--change-review-warning-save")
+            || FixtureWorkbookPerformance.enabled,
             let base = try? FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         else { return false }
@@ -46,6 +47,27 @@ enum SimulatorChangeRowSkipFixture {
             throw NSError(domain: "FictionalRowSkipMustFailStrict", code: 1)
         } catch let failure as ChangeParseError {
             guard failure.code == .weekdayMismatch else { throw failure }
+        }
+    }
+
+    static func seedLarge(_ base: URL) throws {
+        UserDefaults.standard.set("2032", forKey: ChangeNormalizer.schoolYearSettingKey)
+        let directory = base.appendingPathComponent("FictionalChangeRowSkip", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("完全架空変更.xlsx")
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        let headers = ["学 年", "学科・クラス", "月日", "曜日", "時限", "変更内容", "科目(担当教員)"]
+        let rows = [headers, ["", "ZZ", "2032/7/10", "土", "1", "補講", "架空修正対象"]]
+            + (3...9_000).map { ["1", "ZZ", "2032/7/10", "土", "1", "補講", "架空科目\($0)"] }
+        try writeWorkbook(rows, numericDate: false, to: url)
+        let worker = MaterialWorker()
+        try worker.open()
+        try worker.selectFile(ScopedMaterialSelection(url), kind: .changes, control: AcquisitionControl())
+        do {
+            try worker.analyzeChanges(defaultYear: 2032, control: AcquisitionControl())
+            throw NSError(domain: "FictionalLargeWorkbookMustFailStrict", code: 1)
+        } catch let failure as ChangeParseError {
+            guard failure.code == .year, failure.row == 2 else { throw failure }
         }
     }
 
