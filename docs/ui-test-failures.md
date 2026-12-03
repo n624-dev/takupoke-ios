@@ -7471,6 +7471,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [英語画面47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849288)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。クラス・学科、データ設定、サポートと初期設定、主要タブと原文データの4ケースが成功した。別のVoiceOver過程では10:52:14 UTCの有効化と、10:52:16の実見出しへの接触を観測した。45秒の間に見出しの発話は得られず、10:53:16に最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` を返した。ケース113.728秒。授業カードの発話を観測できなかった。
 - 終了後にSpringBoard、backboardd、AccessibilityUIServerが動作し、VoiceOverTouchは停止状態で終了コード0。テストは後片付けでVoiceOverをオフにするので、これは読み上げ中のプロセス状態を示さない。`UI_VOICEOVER|VoiceOverTouch|moveForward` でU66・U74、限定47048896027、47069175810、47074867306を照合した。次の限定診断では、実移動・照合を変えずに、アプリが稼働中にUIKitがVoiceOverの有効化を認識したかだけを観測する。
+- `d500dac0` の [GUI限定47091865556・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47091865556/job/144202616481)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。アプリ側で12:31:18 UTCに `voiceover-app-changed-on`、見出しへの接触終了でも `voiceover-app-contact-on` を確認した。XCTestも `isEnabled=true` を返した。45秒内に見出しの発話がなく、12:32:25に最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3`。103.725秒、失敗1件。診断の時点でVoiceOverTouchを含む4サービスは動作中。OSログの取得自体はタイムアウトした。GUIにしてもこの実行では発話もカードへの移動も成立せず、Apple側の応答停止の下位原因は未確定。
 
 ### iPad互換モードのタブ遷移後、英語の日付警告ラベルの照合に失敗（2026-12-03）
 
