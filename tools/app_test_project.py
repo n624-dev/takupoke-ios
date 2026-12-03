@@ -837,6 +837,12 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
             FixtureCITrace.mark("week-fixture-return-\\(analysis.coveredDates.count)-days-\\(analysis.coveredClasses.count)-classes")
             FixtureCITrace.mark("week-fixture-return-\\(analysis.periodTimes.count)-clocks-\\(analysis.lessons.count)-lessons")
         }''')
+            marker = '        try saveSelection(staged: staged, kind: analysis.kind, originalName: originalName,'
+            assert text.count(marker) == 1, 'Fictional return storage trace insertion point missing'
+            text = text.replace(marker, '''        if ProcessInfo.processInfo.arguments.contains("--week-warning-recovered"), analysis.kind == .examReturn {
+            FixtureCITrace.mark("week-fixture-return-validation-passed")
+        }
+''' + marker)
             marker = '        try saveAnalysis(analysis)\n    }\n\n    private static func valid'
             assert text.count(marker) == 1, 'Fictional return selection trace insertion point missing'
             text = text.replace(marker, '''        if ProcessInfo.processInfo.arguments.contains("--week-warning-recovered"), analysis.kind == .examReturn {

@@ -257,14 +257,16 @@ enum SimulatorWeekLayoutFixture {
         let classes = RecoveryValidator.specialClasses
         let dates = [0, 2, 7, 8, 9].map { monday.addingDays($0)!.iso8601 }
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let data = renderer.pdfData { context in
+            context.beginPage()
+            ("架空の確認済み資料" as NSString).draw(at: CGPoint(x: 20, y: 20), withAttributes: nil)
+        }
+        guard PDFDocument(data: data)?.pageCount == 1 else { throw MaterialError.invalidFile }
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        FixtureCITrace.mark("week-fixture-recovery-pdf-\(data.count)-bytes")
         for kind in SpecialScheduleKind.allCases {
             let stageKind = kind == .exam ? "exam" : "exam-return"
             FixtureCITrace.mark("week-fixture-recovery-\(stageKind)-prepare")
-            let data = renderer.pdfData { context in
-                context.beginPage()
-                ("架空の確認済み資料" as NSString).draw(at: CGPoint(x: 20, y: 20), withAttributes: nil)
-            }
-            let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             let file = store.newStagingURL()
             try data.write(to: file)
             let name = "fictional-recovered-\(kind.rawValue).pdf"
