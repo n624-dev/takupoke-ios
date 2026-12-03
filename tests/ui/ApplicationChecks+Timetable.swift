@@ -745,6 +745,18 @@ extension ApplicationChecks {
             try service.enable()
             defer { try? service.disable() }
             print("UI_VOICEOVER phase=enabled;value=\(service.isEnabled ? 1 : 0)")
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            XCUIDevice.shared.press(.home)
+            guard springboard.wait(for: .runningForeground, timeout: 15) else {
+                XCTFail("The system Home Screen did not come to the foreground with VoiceOver on")
+                return
+            }
+            app.activate()
+            guard app.wait(for: .runningForeground, timeout: 15), service.isEnabled else {
+                XCTFail("The timetable app did not return to the foreground with VoiceOver on")
+                return
+            }
+            print("UI_VOICEOVER phase=app-reactivated;value=1")
             let navigation = app.navigationBars[timetable]
             let headings = navigation.staticTexts.matching(identifier: timetable)
             guard headings.count == 1 else {
