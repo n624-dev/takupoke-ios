@@ -354,8 +354,9 @@ extension ApplicationChecks {
             let schoolMonth = "\(schoolYear)-\(firstHalf ? "04" : "10")"
             let englishMonth = firstHalf ? "Apr" : "Oct"
             openRecoveryPreview(material: document.material, recovery: document.title)
-            let yearLabel = recoveryList.staticTexts[ui("\(schoolYear)年度", "School Year \(schoolYear)")]
-            XCTAssertTrue(recoveryVisible(yearLabel, searchEarlierRows: true).exists, app.debugDescription)
+            let yearLabel = recoveryList.staticTexts["recovery-school-year"]
+            XCTAssertEqual(recoveryVisible(yearLabel, searchEarlierRows: true).label,
+                           ui("年度、\(schoolYear)年度", "Year, School Year \(schoolYear)"), app.debugDescription)
             try captureSpecialRecoveryRow(
                 "recovery-\(document.kind)-preview-merged", title: document.title,
                 heading: ui("\(schoolMonth)-01 · 1・2限", "\(englishMonth) 1, \(schoolYear) · Periods 1–2"),

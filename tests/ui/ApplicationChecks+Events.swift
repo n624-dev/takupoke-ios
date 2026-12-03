@@ -164,9 +164,10 @@ extension ApplicationChecks {
             tap(detail.label)
             let event = app.staticTexts[title]
             XCTAssertTrue(event.waitForExistence(timeout: 10), app.debugDescription)
-            let period = ui("\(year)年4月1日〜\(year + 1)年3月31日", "Apr 1, \(year)–Mar 31, \(year + 1)")
-            let periodLabel = app.collectionViews.staticTexts[period]
-            XCTAssertTrue(visible(periodLabel, searchEarlierRows: true).exists, app.debugDescription)
+            let period = ui("年度の期間、\(year)年4月1日〜\(year + 1)年3月31日",
+                            "School Year Range, Apr 1, \(year)–Mar 31, \(year + 1)")
+            let periodLabel = app.collectionViews.staticTexts["events-school-year-range"]
+            XCTAssertEqual(visible(periodLabel, searchEarlierRows: true).label, period, app.debugDescription)
             if title == "架空行事更新2033", !app.launchArguments.contains("--events-cache-probe") {
                 captureWarningEvidence("events-year-cache-recovered", anchor: visible(event))
             }
