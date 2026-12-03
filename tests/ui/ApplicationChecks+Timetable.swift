@@ -1168,8 +1168,9 @@ extension ApplicationChecks {
         XCTAssertLessThan(halfHeader.height, 160)
         XCTAssertEqual(halfHeader.height, try weekRect(headers[wednesday]).height, accuracy: 1)
         let dayHeaderID = "timetable-day-" + morning
-        let dayHeader = grid.descendants(matching: .any)[dayHeaderID].firstMatch
-        let marked = visible(dayHeader, navigation: ui("時間割", "Timetable"))
+        let dayHeader = grid.descendants(matching: .any).matching(identifier: dayHeaderID).element
+        let marked = visible(dayHeader, navigation: timetable, missingRowScrollFraction: 0.25,
+                             matchingSnapshot: { $0.identifier == dayHeaderID })
         XCTAssertTrue(marked.label.contains(needsAttention), marked.label)
         captureWarningEvidence("week-header-markers", anchor: marked)
         XCTAssertTrue(app.descendants(matching: .any)["timetable-day-" + thursday].firstMatch.label.contains(needsAttention))
