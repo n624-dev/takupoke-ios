@@ -686,7 +686,8 @@ extension ApplicationChecks {
                         // The heading can be too high to start an upward drag. A visible part of the day header also scrolls.
                         let scrollLabels = app.collectionViews.descendants(matching: .any).matching(NSCompoundPredicate(
                             orPredicateWithSubpredicates: [
-                                NSPredicate(format: "label IN %@",
+                                NSPredicate(format: "elementType == %@ AND label IN %@",
+                                    NSNumber(value: XCUIElement.ElementType.staticText.rawValue),
                                     [ui("週の時間割", "Weekly Timetable"), ui("時間割変更の選択した資料はまだ反映されていません。正常な解析結果がありません。", "The selected document for Timetable Changes has not been applied yet. No successful analysis result is available.")]),
                                 NSPredicate(format: "identifier == %@", "timetable-day-" + day),
                             ]))
