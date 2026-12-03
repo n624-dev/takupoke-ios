@@ -258,7 +258,7 @@ struct FixtureRecoveryProbe: View {
         }()
         Text(adopted ? "確認後に正式採用済み" : "前回の正式結果を保持")
             .font(.caption2)
-            .foregroundStyle(exam || examReturn ? Color.clear : Color.primary)
+            .foregroundStyle(Color.clear)
             .accessibilityIdentifier("fixture-recovery-formal")
             .allowsHitTesting(false)
     }
