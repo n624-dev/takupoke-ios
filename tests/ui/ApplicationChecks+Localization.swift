@@ -207,14 +207,18 @@ extension ApplicationChecks {
         XCTAssertEqual(NativeUILanguage.language, "fr")
         XCTAssertTrue(app.tabBars.buttons["ホーム"].exists)
         XCTAssertFalse(app.tabBars.buttons["Home"].exists)
-        let pattern = #"^[0-9]{1,2}月[0-9]{1,2}日（[月火水木金土日]）$"#
+        let pattern = #"\A[0-9]{1,2}月[0-9]{1,2}日（[月火水木金土日]）\z"#
         let dateIsVisible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
-            let dates = nodes.filter {
-                $0.elementType == .staticText && self.usable($0.frame)
-                && root.frame.contains($0.frame) && $0.label.range(of: pattern, options: .regularExpression) != nil
+            guard let root = try? self.app.snapshot(), self.usable(root.frame),
+                  let nodes = self.snapshotNodes(in: root) else { return false }
+            let lists = nodes.filter { $0.elementType == .collectionView && self.usable($0.frame) }
+            guard lists.count == 1, let home = lists.first,
+                  let rows = self.snapshotNodes(in: home) else { return false }
+            let dates = rows.filter {
+                $0.elementType == .staticText && $0.label.range(of: pattern, options: .regularExpression) != nil
             }
-            return dates.count == 1
+            guard dates.count == 1, let date = dates.first else { return false }
+            return self.usable(date.frame) && root.frame.contains(date.frame) && home.frame.contains(date.frame)
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [dateIsVisible], timeout: 10), .completed, app.debugDescription)
         captureLocalizedScreen("localized-unsupported-language", title: "たくポケ")
