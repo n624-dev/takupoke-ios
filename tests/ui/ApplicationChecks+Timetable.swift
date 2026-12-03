@@ -804,7 +804,28 @@ extension ApplicationChecks {
             var utterances: [String] = []
             for move in 0..<60 {
                 print("UI_VOICEOVER phase=move-start;index=\(move)")
-                let output = try service.moveForward()
+                let output: XCUIVoiceOverService.Output
+                do {
+                    output = try service.moveForward()
+                } catch {
+                    if move == 0 && !speechAvailable {
+                        let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+                        preferences.activate()
+                        if preferences.wait(for: .runningForeground, timeout: 15), service.isEnabled {
+                            print("UI_VOICEOVER phase=system-settings-foreground")
+                            do {
+                                let systemSpeech = try service.moveForward()
+                                print("UI_VOICEOVER phase=system-settings-move;spoke=\(systemSpeech.utterance.isEmpty ? 0 : 1)")
+                            } catch {
+                                let systemError = error as NSError
+                                print("UI_VOICEOVER phase=system-settings-move-error;domain=\(systemError.domain);code=\(systemError.code)")
+                            }
+                        } else {
+                            print("UI_VOICEOVER phase=system-settings-foreground-unobserved")
+                        }
+                    }
+                    throw error
+                }
                 print("UI_VOICEOVER phase=move-complete;index=\(move)")
                 utterances.append(output.utterance)
                 if output.utterance.contains("架空科目甲") { break }
