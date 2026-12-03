@@ -7432,3 +7432,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `d500dac0` の [GUI限定47091865556・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47091865556/job/144202616481)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。アプリは12:31:18 UTCに有効化を認識し、実見出しへの接触終了時もVoiceOver有効を記録した。最初の45秒は発話なし、`moveForward` の最初の命令はCode 3、103.725秒で失敗した。VoiceOverTouchを含む4サービスは動作中、詳細ログは時間切れだった。
 - `VoiceOver|currentSpeech|moveForward|復帰` でU66、U74、6122付近の旧限定を照合。今回は一度の実ホーム操作でSpringBoardへ移り、VoiceOverを有効のまま実アプリを前景化する。OSが新たな表示でフォーカスを選ぶ経路だけを比較し、元の実見出しへの接触・45秒・実移動の上限と7つの発話照合を維持する。 [Appleのフォーカス動作](https://developer.apple.com/videos/play/wwdc2021/10119/?time=580)
 - `93a8450a` の [GUI限定47107911394・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47107911394/job/144258529080) は、同じiPhone 16／iOS 27.0／SDK 27.2でアプリPID `11449` のまま前景に戻り、VoiceOver有効で実見出しの接触を受け取った。45秒内に発話がなく、最初の `moveForward` がCode 3で停止（110.634秒）。今度は最初の移動が失敗した場合の診断だけ、同じVoiceOverセッションを保ったままAppleの設定アプリを実際に前景へ出し、同じ命令を1回比較する。設定アプリの発話の有無とエラーコードを記録し、元のアプリの失敗と判定はそのまま戻す。
+
+### VoiceOverの設定画面による対照の順序（2026-12-03）
+
+- [47115437585・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47115437585/job/144285055991) はiOS 27.0／SDK 27.2、米国英語のGUIで実アプリ側のVoiceOverを有効と確認した。時間割の最初の移動はCode 3。失敗後に設定をアクティブ化したが、15秒で実設定が前景の条件を満たさず、対照の発話を確認できなかった。
+- 比較では同じOS・SDK・GUIで、VoiceOver起動前にiOS設定を実起動し、設定だけが前景かつ実Generalが画面内で操作可能と確認する。見出しと同様の接触、45秒以内の実発話、一回の `moveForward` を記録し、成功した場合は従来の時間割の検査へ進む。設定で同じエラーが出た場合はそのまま失敗させる。公開候補やリリース判定へ設定アプリの発話を合算しない。

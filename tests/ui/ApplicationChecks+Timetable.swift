@@ -739,9 +739,69 @@ extension ApplicationChecks {
     #if TAKUPOKE_VOICEOVER_AUTOMATION
         @MainActor func testVoiceOverReadsTimetableCard() async throws {
             guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
+            // This branch is a diagnostic only. Establish the real native
+            // speech service in iOS Settings before starting the timetable case.
+            let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+            let service = XCUIDevice.shared.voiceOverService
+            func heardSpeech(before deadline: Date) async throws -> Bool {
+                while Date() < deadline {
+                    do {
+                        let speech = try service.currentSpeech()
+                        if !speech.utterance.isEmpty { return Date() <= deadline }
+                    } catch {
+                        let failure = error as NSError
+                        guard failure.domain == XCUIVoiceOverService.Error.errorDomain,
+                              failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
+                        else { throw error }
+                    }
+                    if Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
+                }
+                return false
+            }
+            do {
+                preferences.launch()
+                guard preferences.wait(for: .runningForeground, timeout: 15),
+                      app.state != .runningForeground else {
+                    XCTFail("Settings did not become the only foreground app before VoiceOver activation")
+                    return
+                }
+                let general = preferences.staticTexts["General"].firstMatch
+                guard general.waitForExistence(timeout: 10), self.contained(general, in: preferences.frame),
+                      general.isHittable else {
+                    XCTFail("The native Settings control is not visible: " + preferences.debugDescription)
+                    return
+                }
+                try service.enable()
+                defer { try? service.disable() }
+                guard service.isEnabled, preferences.state == .runningForeground else {
+                    XCTFail("VoiceOver and the native Settings control must both remain active")
+                    return
+                }
+                print("UI_VOICEOVER phase=settings-baseline-foreground")
+                general.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
+                let heard = try await heardSpeech(before: Date().addingTimeInterval(45))
+                print("UI_VOICEOVER phase=settings-baseline-speech;value=\(heard ? 1 : 0)")
+                guard preferences.state == .runningForeground, app.state != .runningForeground else {
+                    XCTFail("Settings lost the foreground after the native contact")
+                    return
+                }
+                do {
+                    let output = try service.moveForward()
+                    print("UI_VOICEOVER phase=settings-baseline-move;spoke=\(output.utterance.isEmpty ? 0 : 1)")
+                    XCTAssertFalse(output.utterance.isEmpty, "Require an utterance from native Settings")
+                } catch {
+                    let settingsError = error as NSError
+                    print("UI_VOICEOVER phase=settings-baseline-move-error;domain=\(settingsError.domain);code=\(settingsError.code)")
+                    throw error
+                }
+            }
+            app.activate()
+            guard app.wait(for: .runningForeground, timeout: 15) else {
+                XCTFail("The app did not return from the native system control")
+                return
+            }
             let timetable = ui("時間割", "Timetable")
             tab(timetable)
-            let service = XCUIDevice.shared.voiceOverService
             try service.enable()
             defer { try? service.disable() }
             print("UI_VOICEOVER phase=enabled;value=\(service.isEnabled ? 1 : 0)")
@@ -785,21 +845,7 @@ extension ApplicationChecks {
             heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
             print("UI_VOICEOVER phase=heading-touched")
             let deadline = Date().addingTimeInterval(45)
-            var speechAvailable = false
-            while Date() < deadline && !speechAvailable {
-                do {
-                    _ = try service.currentSpeech()
-                    speechAvailable = Date() <= deadline
-                } catch {
-                    let failure = error as NSError
-                    guard failure.domain == XCUIVoiceOverService.Error.errorDomain,
-                        failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
-                    else { throw error }
-                }
-                if !speechAvailable && Date() < deadline {
-                    try await Task.sleep(for: .milliseconds(100))
-                }
-            }
+            let speechAvailable = try await heardSpeech(before: deadline)
             print("UI_VOICEOVER phase=speech-observed;value=\(speechAvailable ? 1 : 0)")
             var utterances: [String] = []
             for move in 0..<60 {
