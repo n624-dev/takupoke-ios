@@ -7517,3 +7517,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `8748a493` のDebian 13でSwift全件とPython全433件を並行実行した。Pythonはエラー2件、既定スキップ2件。残った末尾ログでは、`test_prepare_ios27_runtime.py:222` の子プロセスでiOS 26準備の架空入力1件が15秒で終了せず、`TimeoutExpired` となった。もう一つのエラーの詳細は末尾ログから確認できなかった。Swiftの855件は成功。
 - `TimeoutExpired|prepare-ios26-runtime.py|hold-export` で旧準備の期限と候補の変更を確認した。最後の全件成功 `9f0090b9` からこの準備スクリプトと検査に差分はない。Swift停止後の単独Pythonでは、同じ期限で準備の4件が145.338秒で成功。初回時間切れの具体的な負荷の原因は未確定。次に全件を単独で実行する。製品と時間条件は変更していない。
+
+### iPhone SEでは警告の対象日を確認した後、日付見出しのためのナビゲーションバー照会が時間切れ（2026-12-03）
+
+- `a97ca349` の [限定47100925822・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47100925822/job/144234167182)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、日本語、ダーク、標準文字。火曜1限への実スクロールと3種類の警告の展開・対象日の照合・個別撮影まで成立した。12:43:17に11月9日の実見出しの探索を開始。ナビゲーションバーなどを個別に複数回照会した後、12:46:51 UTCに `ApplicationChecks+Navigation.swift:140` で失敗（377.568秒）。撮影manifestでは日付記号と試験・返却復旧は未確認。先行の試験ファイル保存や警告件数とは異なり、この試行は復旧前で停止した。失敗PNG（SHA-256 `3f0b9ce2d98d390c2acc27042737bae80cbda0a3a58d960dbbc5f8b53e09994b`）には展開した警告の実画面が残った。 [架空データの撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/47100925822/artifacts/15720864841)
+
+### 英語の一覧の初回取得エラー表示と試験の期待文言が一致しない（2026-12-03）
+
+- `79ba8db5` の [限定47099979728・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47099979728/job/144230887278)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testFirstAcquisitionFailureOpensRecoveryFromListAndSetup` が一覧に到達し、実警告が写った。一方、6回の照会で期待文言の枠を取得できず、12:46:16 UTCに `ApplicationChecks+Navigation.swift:306` で失敗（47.783秒）。直接確認したログのPNG（SHA-256 `293d261142815602dae296c00763e2bbfe1b1d40f940def5601e9e01fd8077e3`）には `Unable to download the links. Check your connection and retry.` と固定の取得ボタンが見える。前後の認証、配信、学校行事の4ケースは成功した。
