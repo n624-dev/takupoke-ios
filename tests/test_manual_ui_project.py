@@ -69,6 +69,9 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertLess(edit.index('e.typeText(value)'), edit.index('editStage("after-type-text",id:id)'))
         self.assertLess(edit.index('editStage("after-type-text",id:id)'), edit.index('guard finishManualEditing()'))
         diagnostic=checks.split('    func editStage(',1)[1].split('    func enterBackground()',1)[0]
+        self.assertLess(diagnostic.index('let uptime = ProcessInfo.processInfo.systemUptime'),
+                        diagnostic.index('print("TAKUPOKE-MANUAL-EDIT'))
+        self.assertIn(r';uptime=\(uptime)', diagnostic)
         for query in ('e.exists','e.isHittable','e.frame','e.debugDescription','observedKeyboardFrame()'):
             self.assertNotIn(query,diagnostic)
         background=(ROOT/'tests/ui/ManualAssistanceChecks+Lifecycle.swift').read_text(encoding='utf-8').split('func enterBackground()',1)[1]

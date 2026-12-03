@@ -4,7 +4,9 @@ import UIKit
 extension ManualAssistanceChecks {
     func editStage(_ stage:String,id:String) {
         // Diagnostics must not add AX queries between verified focus and typing.
-        print("TAKUPOKE-MANUAL-EDIT stage=\(stage);id=manual-value-\(id)")
+        // Use the same monotonic clock as FixtureCITrace, before writing the log.
+        let uptime = ProcessInfo.processInfo.systemUptime
+        print("TAKUPOKE-MANUAL-EDIT stage=\(stage);id=manual-value-\(id);uptime=\(uptime)")
     }
     func enterBackground()->Bool {
         print("TAKUPOKE-MANUAL-APP-STATE before-home=\(app.state.rawValue)")
