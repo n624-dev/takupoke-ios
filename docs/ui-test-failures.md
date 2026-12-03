@@ -7659,3 +7659,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #247 英語の変更カードの状態名が1文字だけ改行される（2026-12-03）
 
 - `e297b02d` の [47171956308・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47171956308/job/144487429603) は iPhone 16／iOS 27.0／SDK 27.2、米国英語で成功（136.255秒）。直接確認した標準文字と週末の画像では、カードの記号横の `Changed` や `Canceled` が語末のdだけ次の行に折り返した。拡大で十分な幅のあるカードでは `Changed` は1行と確認した。3枚のPNGはmanifestのSHA-256と一致した。タップ、4種類の資料詳細、週末の表示は同じ試行で成功した。 [3枚の画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47171956308/artifacts/15760370196)
+
+### 統合PRのiOS 26英語W1の画面停止とW2とは別のBの準備停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1の英語W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849290)、iPhone 16／iOS 26.5／SDK 27.2。認証失敗・保存済みの取得失敗・初回の取得失敗の3ケースは `Navigation.swift:306` の表示範囲で停止した。学校行事の保存済み更新失敗と取消は `ServiceWarnings.swift:238` で657.6666666666667ptと657.6666666666666ptの比較に失敗した。現候補は両辺を既存の実画素座標で照合する。週警告は再起動時に架空データ準備の `invalidState` で失敗した。同じ原因で発生した先行iPhone SEの失敗と、修正後の限定成功は前項の記録を参照。 [旧W1の画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15760945301)
+- [同じ実行のiOS 26英語B](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849606) はCoreSimulatorランタイムの準備中に `simdiskimaged.SimDiskImageError` code 30となり、XCTestの開始前に停止した。配信用の画像はなく、実画面や機能の結果は未確認。
+- [同じ実行のiOS 27の通知拒否](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849425) は18:32:55 UTCに実OSへの許可要求と同期呼出しの復帰を観測した。18:33:44に `CountdownWarnings.swift:232` で純正ダイアログを取得できず停止（104.164秒）。実拒否と拒否後の画面は未到達で、先行の許可要求から応答が観測されない実行と段階が一致する。
