@@ -100,10 +100,34 @@ extension ApplicationChecks {
     private var changeReviewTitle: String { ui("内容を確認・修正", "Review and Edit") }
 
     private func openChangeReview() {
-        tab(ui("設定", "Settings"))
-        tap(ui("時間割ファイル", "Timetable Files"))
-        screen(ui("時間割ファイル", "Timetable Files"))
-        tap(ui("時間割変更の詳細を見る", "View Timetable Changes Details"))
+        func openRow(_ title: String, on page: String) -> Bool {
+            let row = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", title)).element
+            let match: (any XCUIElementSnapshot) -> Bool = { $0.elementType == .button && $0.label == title }
+            _ = visible(row, navigation: page, missingRowScrollFraction: 0.25, matchingSnapshot: match)
+            guard row.isHittable,
+                  let current = observeVisibleTarget(matching: match, navigation: page, requiresKeyboard: false),
+                  let button = current.target, button.isEnabled,
+                  ObservedScreenGeometry.contains(button.frame, in: current.viewport, scale: UIScreen.main.scale) else {
+                XCTFail("No unique, fully visible and enabled row for \(title) on \(page)")
+                return false
+            }
+            let center = CGPoint(x: button.frame.midX, y: button.frame.midY)
+            do {
+                try NativeTestContacts.send([.init(start: center, end: center, duration: 0.1, pauseAfterLift: 0)],
+                                            named: "Open \(title)")
+                return true
+            } catch {
+                XCTFail("The row contact for \(title) failed: \(error)")
+                return false
+            }
+        }
+
+        let settings = ui("設定", "Settings")
+        let files = ui("時間割ファイル", "Timetable Files")
+        tab(settings)
+        guard openRow(files, on: settings) else { return }
+        screen(files)
+        guard openRow(ui("時間割変更の詳細を見る", "View Timetable Changes Details"), on: files) else { return }
         screen(ui("時間割変更", "Timetable Changes"))
         let detail = ui("時間割変更", "Timetable Changes")
         let review = visible(app.collectionViews.buttons[changeReviewTitle], navigation: detail,
