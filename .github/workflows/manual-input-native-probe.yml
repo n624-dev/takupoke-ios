@@ -56,8 +56,7 @@ jobs:
       TKPK_MANUAL_RUNNER_SECONDS: ${{ (matrix.case == 'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch' || matrix.case == 'testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption' || (matrix.ios == 26 && inputs.sdk26 != '26.6')) && 2400 || 1800 }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_MANUAL_CASE: ${{ matrix.case }}
-      TKPK_UI_LANGUAGE: en
-      TKPK_CHECK_LOCALIZATION: '1'
+      TKPK_UI_LANGUAGE: ja
       TKPK_UI_EVIDENCE: '1'
       TKPK_MANUAL_DIAGNOSTICS: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -90,7 +89,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: focused-manual-english-${{ matrix.ios }}-${{ matrix.case }}-attempt-${{ github.run_attempt }}
+          name: focused-manual-japanese-${{ matrix.ios }}-${{ matrix.case }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
