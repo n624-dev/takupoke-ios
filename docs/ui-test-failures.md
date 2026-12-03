@@ -7617,3 +7617,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### アプリ別言語の再試行は「Use English (US)」の操作後にホストが応答しない（2026-12-03）
 
 - `a2ba64c3` の [47125790193・試行2](https://github.com/n624-dev/takupoke-ios/actions/runs/47125790193/job/144360107565)、iPhone 16／iOS 27.0／SDK 27.2。試行1と異なりXCTestが開始し、アプリ起動と実Settings、「Language & Region」「Add Language…」「日本語」を経て `Use English (US)` を押した。16:40:50 UTCにXcodeが `NSPOSIXErrorDomain Code=64 Host is down` とSpringBoardのクラッシュの可能性を報告した。言語一覧への復帰、アプリの言語の切替、保存したクラスの照合は未観測。同じ設定の再試行は一回にとどめる。
+
+### 日本語の背景通知の限定がXcodeのアプリ起動で停止（2026-12-03）
+
+- `afeea012` の [47133167507・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47133167507/job/144348119157)、iPhone 16／iOS 26.5／SDK 27.2、日本語、GUI。`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges` は16:44:09 UTCに開始したが、16:47:10に `ApplicationChecks.swift:246` のXcode経由の起動で時間切れ（197.287秒）。アプリ側は `application-ready` と `fixture-ready` を出した。通知Switch、許可要求、実配信には未到達。同じ試行の拒否ケースは成功。
