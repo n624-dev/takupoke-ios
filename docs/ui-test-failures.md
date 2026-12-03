@@ -7383,3 +7383,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 日英公開候補のPython検査と #245 の競合解消（2026-12-03）
 
 - Debian 13／Python 3.12.14。通知ライフサイクル16件の終了後、次の `test_application_ui_runner` が未解決だった `tools/ui_test_manifest.py:117` を読み込んで停止した。XCTest・アプリの起動には未到達。初回の統合側のPythonプロセスと次の統合作業が同じ作業ツリーを使用したことが原因。両分岐を解消し、現在の台帳で通常UIマニフェストとランナーを再実行する。
+
+### #243 実iPhone SEが標準iPhone側の初期表示検査へ進む（2026-12-03）
+
+- `ce642fa7faa1034a3e7e0a018fcfbff70b5875f1`、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク、標準文字 `large`。`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は、Xcodeのビルドが報告した `TARGET_DEVICE_MODEL=iPhone14,6` と同じ所有UUIDで実行した。XCTestの実行情報はiOS `26.5.0`。折りたたみ警告と通常クラス選択行は両方52.5pt、実倍率2倍であり、相対高さの検査を通った。06:11:58 UTCの `WEEK_WARNING_HEIGHT` は `scroll=false` を記録し、06:12:04 UTCに `ApplicationChecks+Timetable.swift:984` の標準iPhone向け初期テキスト包含で終了した（51.353秒）。実スクロール・展開には未到達。XCTestから見た端末モデル変数と画面寸法の個別値は観測しておらず、`false` の下位原因は未確定。[限定47045433830・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47045433830/attempts/1)
