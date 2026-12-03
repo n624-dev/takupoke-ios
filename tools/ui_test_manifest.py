@@ -180,6 +180,7 @@ LOCALIZATION_PROBES = {
     "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
 }
 PROBE_GROUPS = {
+    "english-countdown-delete": (COUNTDOWN_DELETE_TEST,),
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
