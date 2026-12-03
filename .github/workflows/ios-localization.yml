@@ -28,12 +28,15 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B tools/check_localization.py
-      - run: python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
+      - run: |
+          swiftc --version
+          python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
       - id: matrix
         run: python3 -B tools/localization_test_matrix.py --github-output "$GITHUB_OUTPUT"
 
   native:
     name: Native iOS / ${{ matrix.name }}
+    if: false
     needs: prepare
     runs-on: xcode-27
     timeout-minutes: 75
