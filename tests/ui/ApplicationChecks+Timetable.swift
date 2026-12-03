@@ -1215,7 +1215,12 @@ extension ApplicationChecks {
         XCTAssertGreaterThan(largeSummary.frame.height, control.frame.height)
         captureWeekNoticeEvidence("week-warning-collapsed-accessibility", anchor: largeSummary, textSize: accessibilitySize)
         setWeekNoticeExpanded(true)
-        let largeDetail = visible(app.collectionViews.staticTexts[overrideText], navigation: ui("時間割", "Timetable"))
+        let warningScrollLabels = NSPredicate(format: "label IN %@",
+            [ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText] + warningRows.map(\.0))
+        // The viewport center can be inside the segmented control. Scroll from a passive label.
+        let largeDetail = visible(app.collectionViews.staticTexts[overrideText], navigation: timetable,
+                                  scrollLabels: list.staticTexts.matching(warningScrollLabels),
+                                  allowPartiallyVisibleScrollLabels: true)
         captureWeekNoticeEvidence("week-warning-expanded-accessibility", anchor: largeDetail, textSize: accessibilitySize)
         let enlarged = try gridMetrics()
         let expanded = try weekRect((enlarged["headerFrames"] as? [String: [String: Double]])?[morning])
@@ -1223,8 +1228,7 @@ extension ApplicationChecks {
         // At this size the visible warning, recovery labels or a date can start the vertical drag.
         let scrollAnchors = app.collectionViews.descendants(matching: .any).matching(NSCompoundPredicate(
             orPredicateWithSubpredicates: [
-                NSPredicate(format: "label IN %@", [ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText]
-                    + warningRows.map(\.0)),
+                warningScrollLabels,
                 NSPredicate(format: "identifier == %@", dayHeaderID),
             ]))
         let largeHeader = visible(dayHeader, navigation: timetable, scrollLabels: scrollAnchors,
