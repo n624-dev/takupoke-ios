@@ -7625,3 +7625,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 通常時間割の復旧画像にテスト用の保存状態ラベルが写る（2026-12-03）
 
 - [47142605549・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47142605549/artifacts/15751907348) のiPhone 16／iOS 27.0／SDK 27.2、米国英語、採用前後の2枚のPNG（`b5f924fd289f1c9d7f315f436cc16a378762c4fece92a83ad3d69832f00d6765`、`ce67380e082fbd1abfa0b6bb34ba85c99e4ead72c10d064e7ad542347b4966e2`）にテスト用の日本語状態ラベルが重なっている。既存の試験・返却と同じ透明な描画を通常資料でも使い、AXの状態確認と実アプリの画像を維持する。
+
+### 英語の手動訂正取り下げで、同意ボタンの個別スナップショットが停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849493)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` は16:52:04 UTCに `ManualAssistanceChecks+Navigation.swift:135` で、科目欄の `manual-ack-cell-1-0:0:subject` の再解決が内部で3回試みられた後に失敗した（432.191秒）。当該ボタンへの接触・選択の確認は未成立。日本語iOS 26.5で取り下げ後にジョブ全体の時間上限に達した停止とは別段階。
