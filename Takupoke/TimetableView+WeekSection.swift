@@ -64,7 +64,6 @@ extension TimetableView {
             }
             .buttonStyle(WeekControlButtonStyle())
         }
-        .buttonStyle(WeekControlButtonStyle())
     }
 
     fileprivate func weekNotices(on week: SchoolDate, services: ServiceStatusModel) -> [TimetableWeekNotice] {
