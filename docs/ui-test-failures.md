@@ -7694,3 +7694,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 統合PRのiOS 27.0通常BでUI検査stepが終了1（2026-12-03）
 
 - `6b815d76`（統合ソース `743dec8f`）、[47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756350)、iPhone 16／iOS 27.0／SDK 27.2。`Exercise app screens with synthetic data` が22:10:18 UTCに開始し、22:50:58に終了1。GitHubの注記は終了コードのみ。ジョブの詳細ログはコネクタ接続切れ、直接取得は403、実行全体のCLIログは未完了のため、停止したケース・期待値は未確定。旧iOS 27のVoiceOver・通知失敗と同一とは判断していない。
+
+### 最大文字の週警告が撮影できたが実テキスト要素の切り抜きが左端を欠いた（2026-12-03）
+
+- `f2f41bea`、[限定47217662284・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47217662284/job/144651336425)、iPhone 16／iOS 26.5／SDK 27.2。元の週警告・保存後の復旧検査は286.311秒で成功した。最大文字の全画面PNG `f14deee9d414d4b8d79e698028e24fce18df140044265bfd9db7152ddae9f0b5` には本文の全文があり、切り抜きの `bcbe3abc56884b7969e36e6bf49dddaac58732b05fed18552a7dfcc351032478` は2行目以降の左端が欠けた。`XCUIScreenshot|captureWeekNoticeEvidence|切り出し` で4dfbc3d6の寸法検査と元失敗144618756529の実要素ツリーを照合した。ツリーでは本文の枠 x=45pt、幅275pt、親の実List Cellは x=16pt、幅361pt。アプリの実描画は親の幅を使って回り込むため、展開時の2種類の切り抜きは一意な親の実List Cellにする。本文と親の完全表示、両画像、観測ラベルと復旧確認を維持する。画面の実装は同じ。 [限定画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47217662284/artifacts/15783430435)

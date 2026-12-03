@@ -344,14 +344,24 @@ OBSERVE
     def test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
         recovery = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
-        warning_labels = recovery.split("let warningScrollLabels =", 1)[1].split("let largeDetail =", 1)[0]
+        warning_labels = recovery.split("let warningScrollLabels =", 1)[1].split("let detailLabels =", 1)[0]
         self.assertIn('NSPredicate(format: "label IN %@",', warning_labels)
         self.assertIn('[ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText]', warning_labels)
         self.assertIn('+ warningRows.map(\\.0)', warning_labels)
-        detail = recovery.split("let largeDetail =", 1)[1].split('captureWeekNoticeEvidence("week-warning-expanded-accessibility"', 1)[0]
-        self.assertIn('visible(app.collectionViews.staticTexts[overrideText], navigation: timetable,', detail)
-        self.assertIn('scrollLabels: list.staticTexts.matching(warningScrollLabels),', detail)
-        self.assertIn('allowPartiallyVisibleScrollLabels: true', detail)
+        self.assertIn('list.staticTexts.matching(warningScrollLabels)', warning_labels)
+        self.assertIn('list.cells.containing(.staticText, identifier: "timetable-warning-weekday")', warning_labels)
+        for row, detail, checkpoint in [('overrideRow', 'overrideDetail', 'week-warning-expanded'),
+                                        ('largeRow', 'largeDetail', 'week-warning-expanded-accessibility')]:
+            capture = recovery.split(f"let {row} =", 1)[1].split('\n\n', 1)[0]
+            self.assertIn('visible(weekdayRows.element, navigation: timetable, scrollLabels: warningLabels,', capture)
+            self.assertIn('allowPartiallyVisibleScrollLabels: true', capture)
+            self.assertIn('XCTAssertEqual(weekdayRows.count, 1)', capture)
+            self.assertIn(f'{row}.staticTexts[overrideText]', capture)
+            self.assertIn(f'captureWeekNoticeEvidence("{checkpoint}", anchor: {detail}, cropRow: {row}', capture)
+        crop = block(source, "private func captureWeekNoticeEvidence(")
+        self.assertIn('contained(crop, in: viewport)', crop)
+        self.assertIn('screenshot: crop.screenshot()', crop)
+        self.assertIn('label: observedCaptureLabel(anchor)', crop)
         anchors = recovery.split("let scrollAnchors =", 1)[1].split("let largeHeader =", 1)[0]
         self.assertIn('app.collectionViews.descendants(matching: .any)', anchors)
         self.assertIn('warningScrollLabels,', anchors)

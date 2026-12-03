@@ -891,9 +891,16 @@ extension ApplicationChecks {
         return nil
     }
 
-    private func captureWeekNoticeEvidence(_ id: String, anchor: XCUIElement, textSize: String? = nil) {
-        captureWarningEvidence(id, anchor: anchor, viewport: bodyViewport(navigation: ui("時間割", "Timetable")), textSize: textSize)
-        saveWarningEvidence(id + "-crop", screenshot: anchor.screenshot(),
+    private func captureWeekNoticeEvidence(_ id: String, anchor: XCUIElement, cropRow: XCUIElement? = nil,
+                                           textSize: String? = nil) {
+        let viewport = bodyViewport(navigation: ui("時間割", "Timetable"))
+        captureWarningEvidence(id, anchor: anchor, viewport: viewport, textSize: textSize)
+        let crop = cropRow ?? anchor
+        guard contained(crop, in: viewport) else {
+            XCTFail("The native warning crop is not fully visible: " + id)
+            return
+        }
+        saveWarningEvidence(id + "-crop", screenshot: crop.screenshot(),
                             label: observedCaptureLabel(anchor), textSize: textSize)
     }
 
@@ -1153,11 +1160,18 @@ extension ApplicationChecks {
             (returnText, "week-aggregated-return-days"),
             (overrideText, "week-aggregated-weekday-conflict"),
         ]
+        let warningScrollLabels = NSPredicate(format: "label IN %@",
+            [ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText] + warningRows.map(\.0))
+        let warningLabels = list.staticTexts.matching(warningScrollLabels)
+        let weekdayRows = list.cells.containing(.staticText, identifier: "timetable-warning-weekday")
         let detailLabels = app.collectionViews.staticTexts.matching(NSPredicate(format: "label IN %@", warningRows.map(\.0)))
         XCTAssertEqual(detailLabels.count, 0)
         setWeekNoticeExpanded(true)
-        let overrideDetail = visible(app.collectionViews.staticTexts[overrideText], navigation: ui("時間割", "Timetable"))
-        captureWeekNoticeEvidence("week-warning-expanded", anchor: overrideDetail)
+        let overrideRow = visible(weekdayRows.element, navigation: timetable, scrollLabels: warningLabels,
+                                  allowPartiallyVisibleScrollLabels: true)
+        XCTAssertEqual(weekdayRows.count, 1)
+        let overrideDetail = overrideRow.staticTexts[overrideText]
+        captureWeekNoticeEvidence("week-warning-expanded", anchor: overrideDetail, cropRow: overrideRow)
         for (text, name) in warningRows {
             let seen = app.collectionViews.staticTexts.matching(NSPredicate(format: "label == %@", text))
             let warning = visible(seen.element(boundBy: 0), navigation: ui("時間割", "Timetable"), searchEarlierRows: true)
@@ -1215,13 +1229,13 @@ extension ApplicationChecks {
         XCTAssertGreaterThan(largeSummary.frame.height, control.frame.height)
         captureWeekNoticeEvidence("week-warning-collapsed-accessibility", anchor: largeSummary, textSize: accessibilitySize)
         setWeekNoticeExpanded(true)
-        let warningScrollLabels = NSPredicate(format: "label IN %@",
-            [ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText] + warningRows.map(\.0))
-        // The viewport center can be inside the segmented control. Scroll from a passive label.
-        let largeDetail = visible(app.collectionViews.staticTexts[overrideText], navigation: timetable,
-                                  scrollLabels: list.staticTexts.matching(warningScrollLabels),
-                                  allowPartiallyVisibleScrollLabels: true)
-        captureWeekNoticeEvidence("week-warning-expanded-accessibility", anchor: largeDetail, textSize: accessibilitySize)
+        // The text can draw beyond its accessibility frame when it wraps around the icon.
+        let largeRow = visible(weekdayRows.element, navigation: timetable, scrollLabels: warningLabels,
+                              allowPartiallyVisibleScrollLabels: true)
+        XCTAssertEqual(weekdayRows.count, 1)
+        let largeDetail = largeRow.staticTexts[overrideText]
+        captureWeekNoticeEvidence("week-warning-expanded-accessibility", anchor: largeDetail, cropRow: largeRow,
+                                  textSize: accessibilitySize)
         let enlarged = try gridMetrics()
         let expanded = try weekRect((enlarged["headerFrames"] as? [String: [String: Double]])?[morning])
         XCTAssertLessThan(expanded.height, 160 * (try XCTUnwrap(enlarged["scale"] as? Double)))
