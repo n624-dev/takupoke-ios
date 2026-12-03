@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`e22806bc14374c9814f8cd67be1419e1b16edf9e5cb0c9e284cabc54a8281c18`
+`236f4cd9ba63e081aa6999ddcfadb3a73bd537cf0042437ca253bcdda869c112`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -148,6 +148,7 @@ python3 -B -m unittest discover -s tests -v
 - `testIPadCompatibilityUsesTheWindowInTheSameCoordinatesAsItsBarsAndWarning`
 - `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
 - `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
+- `testRowHeightComparisonAllowsOnlyOnePhysicalPixel`
 - `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
 - `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
 - `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`

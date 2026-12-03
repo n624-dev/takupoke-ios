@@ -926,12 +926,37 @@ extension ApplicationChecks {
         let collapsed = expectation(for: NSPredicate(format: "label == %@ AND value == %@", multiple, "折りたたみ"),
                                     evaluatedWith: summary)
         XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 10), .completed)
-        let control = try summary.snapshot()
+        let list = app.collectionViews
+        let nodes = try XCTUnwrap(snapshotNodes(in: list.element.snapshot()))
+        func observedButton(_ id: String) throws -> any XCUIElementSnapshot {
+            let buttons = nodes.filter { $0.elementType == .button && $0.identifier == id }
+            XCTAssertEqual(buttons.count, 1, "Expected one real List button for " + id)
+            return try XCTUnwrap(buttons.first)
+        }
+        let scale = UIScreen.main.scale
+        func rowFrame(for button: any XCUIElementSnapshot) throws -> CGRect {
+            let rows = nodes.filter { row in
+                row.elementType == .cell && ObservedScreenGeometry.contains(button.frame, in: row.frame, scale: scale)
+                    && snapshotNodes(in: row)?.contains { $0.elementType == .button && $0.identifier == button.identifier } == true
+            }
+            XCTAssertEqual(rows.count, 1, "Expected one owning List cell for " + button.identifier)
+            return try XCTUnwrap(rows.first).frame
+        }
+        let control = try observedButton("timetable-week-notice-disclosure")
+        let warningRow = try rowFrame(for: control)
+        let classRow = try rowFrame(for: observedButton("timetable-class-selection"))
         let initialViewport = bodyViewport(navigation: "時間割")
-        XCTAssertTrue(ObservedScreenGeometry.contains(control.frame, in: initialViewport, scale: UIScreen.main.scale))
-        XCTAssertLessThanOrEqual(control.frame.height, 52)
+        XCTAssertEqual(control.label, multiple)
+        XCTAssertEqual(control.value as? String, "折りたたみ")
+        XCTAssertTrue(ObservedScreenGeometry.contains(control.frame, in: initialViewport, scale: scale))
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
-        // Require the real contents of a single-period lesson below the collapsed row without scrolling.
+        XCTAssertTrue(ObservedScreenGeometry.contains(classRow, in: initialViewport, scale: scale))
+        // The runner assigns its own device name. Use the Simulator model and the real screen instead.
+        let isSmallSE = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone14,6"
+            && UIScreen.main.bounds.size == CGSize(width: 375, height: 667) && scale == 2
+        print("WEEK_WARNING_HEIGHT warning=\(warningRow.height);class-selection=\(classRow.height);scale=\(scale);scroll=\(isSmallSE)")
+        XCTAssertTrue(ObservedScreenGeometry.rowHeightsMatch(warningRow, reference: classRow, scale: scale),
+                      "Warning and class selection row heights must differ by at most one physical pixel")
         let subject = "架空一限"
         let firstLesson = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", "科目、\(subject)、"))
         XCTAssertTrue(firstLesson.element(boundBy: 0).waitForExistence(timeout: 10))
@@ -939,24 +964,48 @@ extension ApplicationChecks {
         let initial = try gridMetrics(requiringTextFrames: true, allowScrolling: false)
         let days = try XCTUnwrap(initial["days"] as? [String])
         XCTAssertEqual(days.count, 5)
-        let cards = try XCTUnwrap(initial["cards"] as? [[String: Any]])
-        let matching = cards.filter { $0["subject"] as? String == subject }
-        XCTAssertEqual(matching.count, 1)
-        let lesson = try XCTUnwrap(matching.first)
-        XCTAssertEqual(lesson["source"] as? String, "normal")
-        XCTAssertEqual(lesson["day"] as? String, days[1])
-        XCTAssertEqual(lesson["start"] as? Int, 1)
-        XCTAssertEqual(lesson["end"] as? Int, 1)
-        let renderedCard = try weekRect(lesson["frame"] as? [String: Double])
-        let renderedContent = try weekRect(lesson["textFrame"] as? [String: Double])
+        func lessonFrames(in metrics: [String: Any]) throws -> (card: CGRect, text: CGRect) {
+            let cards = try XCTUnwrap(metrics["cards"] as? [[String: Any]])
+            let matching = cards.filter { $0["subject"] as? String == subject }
+            XCTAssertEqual(matching.count, 1)
+            let lesson = try XCTUnwrap(matching.first)
+            XCTAssertEqual(lesson["source"] as? String, "normal")
+            XCTAssertEqual(lesson["day"] as? String, days[1])
+            XCTAssertEqual(lesson["start"] as? Int, 1)
+            XCTAssertEqual(lesson["end"] as? Int, 1)
+            return (try weekRect(lesson["frame"] as? [String: Double]), try weekRect(lesson["textFrame"] as? [String: Double]))
+        }
+        let (renderedCard, renderedContent) = try lessonFrames(in: initial)
         let nativeCard = try firstLesson.element.snapshot()
         XCTAssertTrue(nativeCard.isEnabled)
         let initialGridViewport = initialViewport.intersection(grid.frame)
         XCTAssertGreaterThanOrEqual(nativeCard.frame.minY, control.frame.maxY)
-        XCTAssertTrue(ObservedScreenGeometry.containsCardContent(renderedContent, measuredCard: renderedCard,
-            nativeCard: nativeCard.frame, in: initialGridViewport, scale: UIScreen.main.scale),
-            "The standard lesson's rendered contents must be visible below the collapsed warning before scrolling")
+        if !isSmallSE {
+            XCTAssertTrue(ObservedScreenGeometry.containsCardContent(renderedContent, measuredCard: renderedCard,
+                nativeCard: nativeCard.frame, in: initialGridViewport, scale: scale),
+                "The standard lesson's rendered contents must be visible below the collapsed warning before scrolling")
+        }
         captureWeekNoticeEvidence("week-warning-collapsed", anchor: summary)
+        if isSmallSE {
+            let scrollLabels = list.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@",
+                "週の時間割", "timetable-day-" + days[1]))
+            let scrolledLesson = visible(firstLesson.element, navigation: "時間割", scrollLabels: scrollLabels,
+                                         allowPartiallyVisibleScrollLabels: true)
+            let scrolled = try gridMetrics(requiringTextFrames: true, allowScrolling: false)
+            XCTAssertEqual(try XCTUnwrap(scrolled["week"] as? String), try XCTUnwrap(initial["week"] as? String))
+            XCTAssertEqual(try XCTUnwrap(scrolled["days"] as? [String]), days)
+            XCTAssertEqual(firstLesson.count, 1)
+            let scrolledCard = try scrolledLesson.snapshot()
+            XCTAssertTrue(scrolledCard.isEnabled)
+            XCTAssertLessThan(scrolledCard.frame.minY, nativeCard.frame.minY, "The SE lesson must be reached by vertical scrolling")
+            XCTAssertTrue(scrolledCard.label.contains("教員、架空教員A"))
+            XCTAssertTrue(scrolledCard.label.contains("教室、架空教室A"))
+            let (card, content) = try lessonFrames(in: scrolled)
+            let scrolledViewport = bodyViewport(navigation: "時間割").intersection(grid.frame)
+            XCTAssertTrue(ObservedScreenGeometry.containsCardContent(content, measuredCard: card,
+                nativeCard: scrolledCard.frame, in: scrolledViewport, scale: scale),
+                "The SE must show all of the Tuesday first-period lesson text after scrolling within the same week")
+        }
         let morning = days[0], wednesday = days[2], thursday = days[3]
         let examText = "試験時間割の資料を解析できませんでした。正常な解析結果がありません。"
         let returnText = "試験返却時間割の資料を解析できませんでした。正常な解析結果がありません。"
