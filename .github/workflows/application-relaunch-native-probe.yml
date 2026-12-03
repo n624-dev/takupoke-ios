@@ -38,6 +38,7 @@ on:
           - updates
           - auxiliary-store
           - event-cache-input
+          - localized-school-year
           - timetable-clocks
           - week-layout
           - week-change-details
@@ -87,6 +88,7 @@ jobs:
       fail-fast: false
       matrix:
         ios: ${{ fromJSON(inputs.ios == 'both' && '[27,26]' || inputs.ios == '26' && '[26]' || '[27]') }}
+        language: ${{ fromJSON(inputs.case == 'localized-school-year' && '["ja","en"]' || '["ja"]') }}
         # Keep the longer account/details and the new status screen in their own runner budgets.
         probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || format('[{0}]', toJSON(inputs.case))) }}
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
@@ -98,6 +100,8 @@ jobs:
         ${{ format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.ios == 26 && inputs.sdk26 || inputs.sdk27) }}
       TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && '26.5' || matrix.ios == 26 && inputs.sdk26 || inputs.sdk27 }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_UI_LANGUAGE: ${{ matrix.language }}
+      TKPK_CHECK_LOCALIZATION: ${{ matrix.probe_case == 'localized-school-year' && '1' || '0' }}
       TKPK_UI_PROBE_SDK27: ${{ inputs.sdk27 }}
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'

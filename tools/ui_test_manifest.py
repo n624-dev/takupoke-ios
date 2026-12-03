@@ -251,6 +251,8 @@ PROBE_GROUPS = {
     "auxiliary-store": ("testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",),
     "event-cache-input": ("testEventAvailabilityUsesCurrentDayAndAllSevenWeekDates",
                           "testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair"),
+    "localized-school-year": ("testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair",
+                             "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption"),
     "timetable-clocks": ("testTimetableCommonClocksAndEventOnlyWeekScale",),
     "home-boundaries": ("testHomeClockSettingChangesAcrossBoundariesUpdateTheActualInProgressLabel",),
     "home-launch": ("testChangedAccountDataNoticeOpensSharedAcquisition",
