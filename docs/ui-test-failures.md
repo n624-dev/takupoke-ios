@@ -7405,3 +7405,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `4e5a816b` の [週送り限定47070599114・試行1のホスト検査](https://github.com/n624-dev/takupoke-ios/actions/runs/47070599114/job/144128726688) は、Xcode 26.6のmacOSホストで08:56:26 UTCに `TimetableModelTests.swift:382` の `cannot convert value of type 'ChangeBaseCandidate.Source?' to closure result type 'String?'` を記録した。テスト実行には到達していない。同じ候補のLinux Swift 6.1.2の853件は成功した。iOS 26.5と27.0の実描画は別ジョブで確認中。
 - `TimetableModelTests|ChangeBaseCandidate` を検索し、`3236cc33` の既存アサーションと現在の `Pair.source` を照合した。macOS専用のテストで、資料種別の列挙値を期待文字列と比較していた。列挙値の表示名を取り出して、離れた2時限でそれぞれ期待した試験・返却資料の表示名になることを引き続き確認する。
+
+### #243 文字を拡大した4資料の同時撮影で右端のカードが画面外（2026-12-03）
+
+- `4e5a816b`、[4カード限定47069504726・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069504726/job/144124999705)、iPhone 16／iOS 27.0／SDK 27.2。標準文字で4カード同時の画像を添付。拡大後は09:03:27 UTCの縦スクロール後に4カードの上下が表示範囲に収まったが、右の試験返却カードの右端392.67ptがグリッドの右端377ptを15.67pt超えた。グループ幅329.67ptは表示幅361pt以内。`ApplicationChecks+Timetable.swift:855` で条件不成立となり、284.991秒で終了した。失敗PNG（124,576バイト、SHA-256 `667b99e46249b488d30a3bea1c752ff6260affa1014b74b63ff6e80f0e98962f`）で右端の文字の見切れを直接確認した。4詳細と週末表示は未到達。
+- `testMergedCardsFromAllSources|week-multi-source-enlarged|every card` で46895096665と当時の縦スクロールを照合した。製品の拡大時は既存仕様どおり横にスクロールできる。拡大時の撮影に限って、4枠の実測から必要な縦・横の接触を一回ずつ選び直す。横の接触はグリッド内から中央方向へ行い、実測4枠の完全包含、同じ週、探索6回の上限、元の3枚の撮影と各詳細を維持する。

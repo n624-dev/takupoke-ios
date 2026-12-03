@@ -201,6 +201,21 @@ final class ObservedScreenGeometryTests: XCTestCase {
         XCTAssertNil(ObservedScreenGeometry.scrollDrag(for: viewport, in: .null))
     }
 
+    func testHorizontalDragRevealsAllFourEnlargedWeekCardsWithinTheObservedGrid() throws {
+        let viewport = CGRect(x: 16, y: 204 + 1.0 / 3, width: 361, height: 564 + 2.0 / 3)
+        let cards = CGRect(x: 63, y: 279 + 2.0 / 3, width: 329 + 2.0 / 3, height: 382 + 1.0 / 3)
+        XCTAssertFalse(ObservedScreenGeometry.contains(cards, in: viewport, scale: 3))
+        let drag = try XCTUnwrap(ObservedScreenGeometry.horizontalScrollDrag(for: cards, in: viewport))
+        XCTAssertTrue(viewport.contains(drag.start))
+        XCTAssertTrue(viewport.contains(drag.end))
+        XCTAssertEqual(drag.start.y, drag.end.y)
+        let offset = drag.end.x - drag.start.x
+        XCTAssertLessThan(offset, 0)
+        XCTAssertTrue(ObservedScreenGeometry.contains(cards.offsetBy(dx: offset, dy: 0), in: viewport, scale: 3))
+        XCTAssertNil(ObservedScreenGeometry.horizontalScrollDrag(for: cards.offsetBy(dx: offset, dy: 0), in: viewport))
+        XCTAssertNil(ObservedScreenGeometry.horizontalScrollDrag(for: cards.insetBy(dx: -20, dy: 0), in: viewport))
+    }
+
     func testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible() throws {
         let viewport = CGRect(x: 0, y: 113, width: 393, height: 656)
         let label = CGRect(x: 16, y: 563, width: 361, height: 217)

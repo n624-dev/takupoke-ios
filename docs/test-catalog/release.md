@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`7388a32465b999cca4e1265669e69a216c5775950e18354eecd367e616002853`
+`5812d71f3722cc60f9e3ff8ad2f16412bb39d7ce1250627c41905c3cf82a4b26`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -155,6 +155,7 @@ python3 -B -m unittest discover -s tests -v
 - `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`
 - `testObservedClippedRowsUseBoundedDragTowardBodyCenter`
 - `testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry`
+- `testHorizontalDragRevealsAllFourEnlargedWeekCardsWithinTheObservedGrid`
 - `testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible`
 - `testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea`
 - `testUnresolvedPresentFooterNeverMakesBodyVisible`

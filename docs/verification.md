@@ -10002,3 +10002,8 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - `weekControls|週送り|testHomeTimetableAndWeekCalendar|testNativeLocalizedTabRoutesKeepSchoolData` で #241 の週選択、#243 の初期表示、および [47048896027](https://github.com/n624-dev/takupoke-ios/actions/runs/47048896027/attempts/1) の通常英語4ケースの成功と独立VoiceOverケースの失敗を照合。既存の英語の実画面ケースに、ホームの日付順と、日付ボタンの左右・同じ高さにある44pt以上の操作枠を確認する検査を加えた。従来の日付ボタンの実タップと週選択を維持する。
 - Linux Swift 6.1.2で日付表示の実XCTest 6件、生成対象のSwift構文、ローカライズ検査11件、日英1,304項目、UIマニフェスト65件、テスト台帳518ファイルを確認した。修正後のApple SDKビルドと英語の撮影は限定CIで確認する。
 - AppleのXCTest APIでは `currentSpeech()` は現在フォーカス中の要素の発話を返す。47048896027の英語VoiceOver失敗で対象の科目と時刻を読み上げた後の部分を確認するため、元の45秒以内で同じカードの発話を追加観測する。科目・時刻・教員・教室の元の照合条件と実VoiceOverを維持し、次の要素へ進んで得た読み上げを合算しない。修正後の実発話は未確認。
+
+### #243 文字拡大時の4資料撮影で横にスクロールする（2026-12-03）
+
+- `testMergedCardsFromAllSources|week-multi-source-enlarged|every card` で、[標準文字の先行失敗と拡大時の実枠](ui-test-failures.md#243-文字を拡大した4資料の同時撮影で右端のカードが画面外2026-12-03) を照合した。拡大時に右端が隠れたときだけ、週グリッドを実接触で横に動かせるようにした。4カードすべての完全包含と、撮影後の同じ週の確認を行う。
+- Linux x86_64／Swift 6.1.2で、観測した幅329.67ptのカードグループと幅361ptのグリッドを用いる新規ケースを含め、画面座標の16件が成功した。テスト台帳518ファイルとSwift構文を確認した。変更後のiOS Simulatorの操作とPNGは再確認する。

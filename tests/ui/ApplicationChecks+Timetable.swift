@@ -128,7 +128,8 @@ extension ApplicationChecks {
         XCTAssertEqual(enlarged["days"] as? [String], days)
         _ = visible(sourceCards[0], navigation: ui("時間割", "Timetable"))
         captureWeekEvidence("week-multi-source-enlarged", showing: sourceCards,
-                            textSize: "extra-extra-extra-large", scrollVertically: true)
+                            textSize: "extra-extra-extra-large", scrollVertically: true, scrollHorizontally: true)
+        XCTAssertEqual(try gridMetrics()["days"] as? [String], days)
         let restored = try selectTypeSize("標準")
         XCTAssertEqual(restored["scale"] as? Double, standardScale)
 
@@ -834,10 +835,10 @@ extension ApplicationChecks {
     }
 
     private func captureWeekEvidence(_ id: String, showing items: [XCUIElement], textSize: String? = nil,
-                                     scrollVertically: Bool = false) {
+                                     scrollVertically: Bool = false, scrollHorizontally: Bool = false) {
         let grid = app.scrollViews["timetable-week-grid"]
         let timetable = ui("時間割", "Timetable")
-        let limit = scrollVertically ? 6 : 0
+        let limit = scrollVertically || scrollHorizontally ? 6 : 0
         for attempt in 0...limit {
             let body = bodyViewport(navigation: timetable)
             let viewport = body.intersection(grid.frame)
@@ -851,10 +852,12 @@ extension ApplicationChecks {
                 return
             }
             print("UI_WEEK_EVIDENCE checkpoint=\(id);attempt=\(attempt);viewport=\(viewport);frames=\(frames)")
-            guard attempt < limit, let drag = ObservedScreenGeometry.scrollDrag(for: group, in: body) else {
+            let vertical = scrollVertically ? ObservedScreenGeometry.scrollDrag(for: group, in: body) : nil
+            let horizontal = scrollHorizontally ? ObservedScreenGeometry.horizontalScrollDrag(for: group, in: viewport) : nil
+            guard attempt < limit, let drag = vertical ?? horizontal else {
                 return XCTFail("The current week viewport does not contain every card for " + id)
             }
-            // Keep the leading days in place and scroll the outer List vertically.
+            // Use the outer list for vertical movement and the week grid for horizontal movement.
             let frame = app.frame
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let start = origin.withOffset(CGVector(dx: drag.start.x - frame.minX, dy: drag.start.y - frame.minY))

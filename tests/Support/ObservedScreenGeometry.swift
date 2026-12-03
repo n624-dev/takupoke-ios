@@ -62,6 +62,16 @@ enum ObservedScreenGeometry {
         return (start, CGPoint(x: start.x, y: start.y + offset))
     }
 
+    static func horizontalScrollDrag(for target: CGRect, in viewport: CGRect) -> (start: CGPoint, end: CGPoint)? {
+        guard usable(target), usable(viewport), target.width <= viewport.width,
+              target.minY >= viewport.minY, target.maxY <= viewport.maxY,
+              target.minX < viewport.minX || target.maxX > viewport.maxX else { return nil }
+        let limit = viewport.width / 3
+        let distance = max(-limit, min(limit, viewport.midX - target.midX))
+        let start = CGPoint(x: viewport.midX, y: viewport.midY)
+        return (start, CGPoint(x: start.x + distance, y: start.y))
+    }
+
     static func visibleScrollStart(for label: CGRect, in viewport: CGRect, offset: CGFloat) -> CGPoint? {
         guard usable(label), usable(viewport), offset.isFinite else { return nil }
         let area = label.intersection(viewport).intersection(viewport.offsetBy(dx: 0, dy: -offset))
