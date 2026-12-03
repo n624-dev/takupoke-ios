@@ -40,6 +40,7 @@ on:
           - event-cache-input
           - timetable-clocks
           - week-layout
+          - warning-timetable-boundary
           - week-change-details
           - merged-lesson-cards
           - system-text-size
@@ -70,9 +71,14 @@ on:
         default: '26.6'
         options: ['26.6', '27.0', '27.1', '27.2']
       capture_synthetic_screens:
-        description: Retain the week-layout probe screenshots and manifest for 3 days
+        description: Retain the week-layout or SE timetable screens and manifest for 3 days
         type: boolean
         default: false
+      language:
+        description: Native language for the focused SE timetable comparison
+        type: choice
+        default: ja
+        options: [ja, en]
 
 permissions:
   contents: read
@@ -90,9 +96,9 @@ jobs:
         # Keep the longer account/details and the new status screen in their own runner budgets.
         probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || format('[{0}]', toJSON(inputs.case))) }}
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
-    # The mapping measurement seeds each size in a separate process before the
-    # measured launches. Allow the existing longer diagnostic runner budget.
-    timeout-minutes: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
+    # The mapping measurement seeds each size before collecting timings. The SE
+    # capture runs the full timetable warning flow on a fresh GUI simulator.
+    timeout-minutes: ${{ (matrix.probe_case == 'warning-timetable-boundary' || matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
     env:
       DEVELOPER_DIR: >-
         ${{ format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.ios == 26 && inputs.sdk26 || inputs.sdk27) }}
@@ -102,9 +108,13 @@ jobs:
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
+      TKPK_UI_TEST_DEVICE: ${{ matrix.probe_case == 'warning-timetable-boundary' && 'iPhone SE (3rd generation)' || 'iPhone 16' }}
+      TKPK_UI_TEST_APPEARANCE: ${{ matrix.probe_case == 'warning-timetable-boundary' && 'dark' || 'light' }}
+      TKPK_UI_TEST_TEXT_SIZE: large
+      TKPK_UI_LANGUAGE: ${{ matrix.probe_case == 'warning-timetable-boundary' && inputs.language || 'ja' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
-      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
+      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && (matrix.probe_case == 'week-layout' || matrix.probe_case == 'warning-timetable-boundary') && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
@@ -116,11 +126,21 @@ jobs:
       - name: Require exact diagnostic source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Require the focused capture environment
-        if: inputs.capture_synthetic_screens
+        if: inputs.capture_synthetic_screens || inputs.case == 'warning-timetable-boundary'
         run: |
-          test "$TKPK_UI_PROBE_CASE" = week-layout
-          test "$TKPK_TEST_IOS" = 27
+          test "$TKPK_UI_EVIDENCE" = 1
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
+          case "$TKPK_UI_PROBE_CASE" in
+            week-layout) test "$TKPK_TEST_IOS" = 27 ;;
+            warning-timetable-boundary)
+              test "$TKPK_TEST_IOS" = 26
+              test "$TKPK_SIMULATOR_FRONTEND" = gui
+              test "$TKPK_UI_TEST_DEVICE" = 'iPhone SE (3rd generation)'
+              test "$TKPK_UI_TEST_APPEARANCE" = dark
+              test "$TKPK_UI_TEST_TEXT_SIZE" = large
+              case "$TKPK_UI_LANGUAGE" in ja|en) ;; *) exit 2 ;; esac ;;
+            *) exit 2 ;;
+          esac
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
       - name: Prepare shipping iOS 27.0 for the focused comparison
@@ -154,6 +174,7 @@ jobs:
           print("Comparison runtime: iOS 27.0")'
           fi
       - name: Exercise launch, native switches, permission, busy work and relaunch without retry or adoption credit
+        if: inputs.case != 'warning-timetable-boundary'
         run: |
           set -euo pipefail
           python3 -B tools/timed_command.py --timeout "$TKPK_RELAUNCH_RUNNER_SECONDS" --cleanup-grace 120 \
@@ -163,11 +184,28 @@ jobs:
             selection+=(--probe-case "$TKPK_UI_PROBE_CASE")
           fi
           python3 -B tools/ui_test_manifest.py "${selection[@]}" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-relaunch-runner-owned.log"
+      - name: Exercise the weekly warning at the release iPhone SE profile
+        if: inputs.case == 'warning-timetable-boundary'
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          runtimes = [r["version"] for r in json.load(sys.stdin)["runtimes"]
+                      if r.get("isAvailable") and r["version"].startswith("26.")
+                      and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
+          chosen = max(runtimes, key=lambda v: tuple(map(int, v.split("."))), default=None)
+          if chosen != "26.5":
+              raise SystemExit(f"The focused SE profile requires iOS 26.5 as the selected runtime, found {chosen}")
+          print("Focused SE runtime: iOS 26.5")'
+          selection=(--relaunch-probe --probe-case warning-timetable-boundary)
+          test "$(python3 -B tools/ui_test_manifest.py "${selection[@]}" --mode selectors)" = '-only-testing:PickerTapChecks/ApplicationChecks/testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery'
+          bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-relaunch-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py "${selection[@]}" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-relaunch-runner-owned.log"
       - name: Retain the focused fictional screen captures for 3 days
         if: always() && env.TKPK_UI_EVIDENCE == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: focused-week-layout-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          name: focused-${{ matrix.probe_case == 'warning-timetable-boundary' && format('small-dark-timetable-{0}', inputs.language) || 'week-layout' }}-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
