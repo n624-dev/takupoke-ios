@@ -10033,3 +10033,5 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - `e7b04781` のiPhone 16／iOS 26.5／SDK 27.2限定では、配信データのエラーと再試行、資料取得と解析失敗の区別、保存先の読み取り失敗、学校行事の再取得失敗と取消しの5件がすべて成功した。同じ限定の行訂正は保存失敗から再試行するケースまで成功し、入口と確認待ちの2件を別に検証している。 [資料と行事の5件](https://github.com/n624-dev/takupoke-ios/actions/runs/47098214424/job/144224756883) · [行訂正の再検証](https://github.com/n624-dev/takupoke-ios/actions/runs/47104609723)
 - `8748a493` のDebian 13／Swift 6.1.2で解析・保存・通知モデル等の全855件が成功した。行訂正の実Simulatorだけで動く後続のテスト変更ではSwift構文とテスト台帳518ファイル、診断側のUI選択65件を確認した。
 - `fffb0adf` のDebian 13／Swift 6.1.2環境でPython全433件を単独で再実行し、431件が成功、固定フォント環境の2件を既定どおりスキップした。Swift全件と同時に実行した際のランタイム準備の時間切れは再発しなかった。
+- `testFirstAcquisitionFailure|一覧を取得できませんでした|Unable to download the links` で英語の限定実画像と、本体の `LinksAPIError.unavailable` の日英文字列を照合した。初回取得ケースではエラーの案内全文を確認する。
+- `gridMetrics|timetable-day-|snapshot timeout` で正式505とiPhone SEの限定47100925822の照会を比較した。iPhone SEでは、3件の警告・対象日を確認した後の実日付見出しだけ、ナビゲーションバーと対象日の枠を同じアクセシビリティスナップショットから取得する。完全包含、対象日と「要確認」のラベル、後続の資料復旧と撮影を維持する。両方とも架空アプリの検査変更。 [失敗索引](ui-test-failures.md)
