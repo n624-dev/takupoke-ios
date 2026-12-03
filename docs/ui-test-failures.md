@@ -7417,10 +7417,13 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `3b1ff32f` の[SEの限定47069151401・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069151401/job/144123809137)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク日本語。標準文字の警告とクラス行はいずれも52.5pt。実スクロール後に火曜1限の科目・教員・教室を確認し、09:05:17 UTCに撮影した。警告の折りたたみ・展開、資料詳細の撮影も成功。その後、最大文字に変えると週一覧先頭に戻り、警告のAX枠を取得できないまま上方の行を探す操作を繰り返した。09:07:21 UTCに `ApplicationChecks+Navigation.swift:306` で失敗、181.057秒。候補を探す時点では実クラス行が230.5〜391.5pt、本文は147〜584pt。失敗PNGでも週範囲がタブバー付近にあり、警告行はさらに下にある。 [撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/47069151401/artifacts/15702807136)
 - `testTimetableWeekWarnings|最大文字|UI_VISIBLE` で46850975487と大小切替後の表示を照合した。以前は拡大した警告を確認した後の日付見出しで停止していた。今回は警告の枠が得られる前で、クラス選択が画面内にあるときは下方の行を探す。探索時は隣り合う可視範囲を重ね、枠を取得した後は既存の実測に従う。6回の上限、最大文字での実警告の高さ・全文・展開、資料復旧、撮影20枚の条件を維持する。
+- `40294fe9` の[再検証47074180350・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47074180350/job/144140998793)（同じSE／iOS 26.5／SDK 27.2）は、09:34:34 UTCまでに最大文字の折りたたみ、展開、日付見出しを含め15枚を添付した。終了操作を完了し、09:34:38に保存済み復旧資料の検証用の2回目のアプリ起動を一度要求した。その架空アプリのPID40276が `TakupokeApp.swift:154` の `Synthetic fixture initialization failed: invalidState` により09:34:42に停止。XCTestは09:35:02にアプリ停止を記録した（299.281秒）。保存済み資料表示と週移動は未到達。
+- `week-warning-recovered|invalidState|dedicatedTimeDate` で架空復旧資料と保存条件を照合した。返却資料には専用時刻の日付をすでに指定していた。Linux Swift 6.1.2では同じクラス・解析日付・時限・資料属性と架空PDFバイトで2種類の失敗記録を保存し、復旧結果で置き換えて再読込する検証が成功した。iOSのゲストでは終了後の保存処理の位置が分からないため、次の限定比較は架空データの準備、ストアの開閉、各種類の保存前後に固定の段階名だけを記録する。画面操作・合格条件と製品の保存経路を維持する。
 
 ### #247 英語の実画面4件通過後にVoiceOverの最初の移動命令が失敗（2026-12-03）
 
 - `dde94157` の [限定47069175810・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/job/144124210845)、iPhone 16／iOS 27.0／SDK 27.2／英語（米国）。通常画面は4件すべて成功し、英語のホーム日付、週選択の両側の矢印を撮影できた。独立VoiceOverでは、09:05:32 UTCに有効状態、09:05:35に実見出しへの接触と解放の配送を記録した。45秒以内に発話が返らず、09:06:21の最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` で終了した（110.095秒）。カードの発話は未到達。 [英語の撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/artifacts/15702752774)
+- [GUIでの単独比較47074867306・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47074867306/job/144143373609)（`9662e4e2`、同じiPhone 16／iOS 27.0／SDK 27.2／米国英語）も、所有画面を開き、実VoiceOverを有効にし、09:35:42 UTCに時間割見出しへ接触した。45秒内の発話なし、最初の `moveForward` が同じCode 3（113.304秒）。GUIを開くこととケースを単独実行することだけではこの環境で回復しなかった。
 
 ### #247 英国英語の曜日区切りがLinuxとmacOSで異なる（2026-12-03）
 
