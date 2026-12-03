@@ -7587,3 +7587,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 26.5の手動3項目で設定タブ接触後のOS照会が停止（2026-12-03）
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466888)、iPhone 16／iOS 26.5／SDK 27.2、GUI、日本語。アプリの架空資料準備と有効なタブ枠を確認し、15:16:53 UTCに設定タブの実アイコンへ一回接触。UIKitは開始と解放を配送した。直後の `tabBars.buttons` の全要素照会が内部で約86秒止まり、15:18:20に `ManualAssistanceChecks.swift:28` の「Timed out while evaluating UI query」で失敗（156.140秒）。選択済みの照会は戻らず、3項目の同意と4項目目の拒否には未到達。
+
+### iOS 27のFilesに標準キャンセルボタンが見えない試行（2026-12-03）
+
+- `eb89d447` の [47124434212・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/job/144316842163)、iPhone 16／iOS 27.0／SDK 27.2、日本語。通常時間割のファイル選択を実操作で開き、実案内が出た。識別子と日英のラベルを使っても、認識可能なCancelの実ボタンを得られず、15:15:23 UTCに `ApplicationChecks+Settings.swift:1506` で失敗（69.755秒）。失敗PNG（SHA-256 `6e0190fbeaef73d6f0ff068d57cce5423f7409e11bdb4f808fcdc0933df3fe0a`）を直接確認し、案内と「最近使った項目」およびFilesの下部タブは表示されているが、キャンセルボタンは見えなかった。初期設定側とキャンセル後の保存状態は未到達。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/artifacts/15740595782)
