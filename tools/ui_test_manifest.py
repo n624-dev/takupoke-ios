@@ -180,6 +180,7 @@ LOCALIZATION_PROBES = {
     "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
 }
 PROBE_GROUPS = {
+    "english-merged-cards": ("testMergedCardsFromAllSources",),
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),

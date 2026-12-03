@@ -38,6 +38,7 @@ on:
           - updates
           - auxiliary-store
           - event-cache-input
+          - english-merged-cards
           - timetable-clocks
           - week-layout
           - week-change-details
@@ -98,13 +99,15 @@ jobs:
         ${{ format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.ios == 26 && inputs.sdk26 || inputs.sdk27) }}
       TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && '26.5' || matrix.ios == 26 && inputs.sdk26 || inputs.sdk27 }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_UI_LANGUAGE: ${{ matrix.probe_case == 'english-merged-cards' && 'en' || 'ja' }}
+      TKPK_CHECK_LOCALIZATION: ${{ matrix.probe_case == 'english-merged-cards' && '1' || '0' }}
       TKPK_UI_PROBE_SDK27: ${{ inputs.sdk27 }}
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
-      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
+      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && (matrix.probe_case == 'week-layout' || matrix.probe_case == 'english-merged-cards') && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
@@ -118,7 +121,7 @@ jobs:
       - name: Require the focused capture environment
         if: inputs.capture_synthetic_screens
         run: |
-          test "$TKPK_UI_PROBE_CASE" = week-layout
+          case "$TKPK_UI_PROBE_CASE" in week-layout|english-merged-cards) ;; *) exit 2 ;; esac
           test "$TKPK_TEST_IOS" = 27
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
       - name: Select the active Xcode for CLI and GUI services
@@ -167,7 +170,7 @@ jobs:
         if: always() && env.TKPK_UI_EVIDENCE == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: focused-week-layout-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          name: focused-${{ matrix.probe_case }}-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
