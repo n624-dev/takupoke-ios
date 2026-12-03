@@ -156,6 +156,15 @@ final class ObservedScreenGeometryTests: XCTestCase {
         XCTAssertFalse(ObservedScreenGeometry.contains(clipped, in: visible, scale: 3))
     }
 
+    func testAdjacentWarningRowsRejectVisibleOverlapButAcceptPointRounding() {
+        let boundary = CGFloat(676.3333333333333)
+        let warning = CGRect(x: 16, y: boundary, width: 361, height: 53)
+        let action = CGRect(x: 16, y: 0, width: 361, height: boundary.nextUp)
+        XCTAssertTrue(ObservedScreenGeometry.isAbove(action, warning, scale: 3))
+        XCTAssertFalse(ObservedScreenGeometry.isAbove(action.offsetBy(dx: 0, dy: 1.0 / 3), warning, scale: 3))
+        XCTAssertFalse(ObservedScreenGeometry.isAbove(action.offsetBy(dx: 0, dy: 0.001 / 3), warning, scale: 3))
+    }
+
     func testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible() {
         let viewport = CGRect(x: 0, y: 0, width: 100, height: 100)
         for frame in [CGRect.null, CGRect.infinite, .zero, CGRect(x: CGFloat.nan, y: 0, width: 10, height: 10)] {

@@ -182,6 +182,18 @@ LOCALIZATION_PROBES = {
 PROBE_GROUPS = {
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
+    "release-warnings-review": (
+        "testChangeReviewShowsInvalidItemAndPreviewFailure",
+        "testChangeReviewWriteFailureKeepsEditsAndCanRetry",
+        "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope",
+    ),
+    "release-warnings-sources": (
+        "testDistributedFailuresKeepSavedDataAndClearAfterRetry",
+        "testFileDetailWarningsDistinguishParseAndAcquisitionFailures",
+        "testMaterialsStoreReadFailureDoesNotBecomeUnselected",
+        "testSchoolEventsCachedFetchFailurePreservesResult",
+        "testSchoolEventsCancellationKeepsRetryAvailable",
+    ),
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
     "warning-network": WARNING_NETWORK_TESTS,
     "warning-original": ("testUnopenableSavedPDFShowsRecoveryGuidance",),

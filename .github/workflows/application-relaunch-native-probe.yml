@@ -29,6 +29,7 @@ on:
           - countdown-notification-route
           - countdown-and-yellow
           - yellow-contrast
+          - release-warnings
           - countdown-notification-context
           - countdown
           - input-delivery
@@ -88,7 +89,7 @@ jobs:
       matrix:
         ios: ${{ fromJSON(inputs.ios == 'both' && '[27,26]' || inputs.ios == '26' && '[26]' || '[27]') }}
         # Keep the longer account/details and the new status screen in their own runner budgets.
-        probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || format('[{0}]', toJSON(inputs.case))) }}
+        probe_case: ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]' || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]' || inputs.case == 'release-warnings' && '["release-warnings-review","release-warnings-sources"]' || format('[{0}]', toJSON(inputs.case))) }}
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
     # The mapping measurement seeds each size in a separate process before the
     # measured launches. Allow the existing longer diagnostic runner budget.

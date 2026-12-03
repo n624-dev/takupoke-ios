@@ -94,7 +94,7 @@ extension ApplicationChecks {
     }
 
     private func pendingTargetWarning(_ identifier: String) -> XCUIElement {
-        app.collectionViews.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        app.collectionViews.staticTexts.matching(identifier: identifier).element
     }
 
     private var changeReviewTitle: String { ui("内容を確認・修正", "Review and Edit") }
@@ -105,7 +105,11 @@ extension ApplicationChecks {
         screen(ui("時間割ファイル", "Timetable Files"))
         tap(ui("時間割変更の詳細を見る", "View Timetable Changes Details"))
         screen(ui("時間割変更", "Timetable Changes"))
-        tap(changeReviewTitle)
+        let detail = ui("時間割変更", "Timetable Changes")
+        let review = visible(app.collectionViews.buttons[changeReviewTitle], navigation: detail,
+                             missingRowScrollFraction: 0.25)
+        XCTAssertTrue(review.isEnabled && review.isHittable)
+        review.tap()
         screen(changeReviewTitle)
     }
 
@@ -246,9 +250,11 @@ extension ApplicationChecks {
         let alert = app.alerts[ui("個人修正を反映しますか？", "Apply Personal Edits?")]
         XCTAssertTrue(alert.waitForExistence(timeout: 15))
         alert.buttons[ui("反映する", "Apply")].tap()
-        let warning = app.staticTexts[ui("解析結果を保存できません。", "Unable to save the analysis result.")]
+        let message = ui("解析結果を保存できません。", "Unable to save the analysis result.")
+        let warning = app.collectionViews.staticTexts.matching(identifier: "change-review-operation-warning").element
         XCTAssertTrue(warning.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(app.navigationBars[review].exists)
+        XCTAssertEqual(warning.label, message)
         XCTAssertTrue(app.staticTexts[ui("前回の正常結果を表示中です。", "Showing the previous successful results.")].exists)
         captureWarningEvidence("change-review-save-failed", anchor: warning)
 
@@ -258,7 +264,7 @@ extension ApplicationChecks {
         XCTAssertTrue(app.navigationBars[review].waitForNonExistence(timeout: 30), app.debugDescription)
         screen(ui("時間割変更", "Timetable Changes"))
         XCTAssertTrue(visible(app.staticTexts[ui("変更後、架空保存前科目A-EDIT", "After, 架空保存前科目A-EDIT")], navigation: ui("時間割変更", "Timetable Changes")).exists)
-        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label == %@", message)).firstMatch.exists)
     }
 
     func testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups() {

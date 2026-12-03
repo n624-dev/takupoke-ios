@@ -70,6 +70,7 @@ struct ChangeWorkbookEditorView: View {
                 Section {
                     if let message = error ?? model.changeFailureMessage ?? model.changePreviewActionFailure(preview) {
                         InlineWarning(verbatim: message)
+                            .accessibilityIdentifier("change-review-operation-warning")
                     }
                     if model.busy {
                         LoadingRow(title: model.cancellationRequested ? "中止して処理の終了を待っています⋯" : "資料を確認中⋯",

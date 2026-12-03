@@ -391,7 +391,10 @@ struct SimulatorApplication: App {
                             ? (!data.specialSchedules.ready && data.specialSchedules.failed &&
                                !data.schoolEvents.ready && data.schoolEvents.failed)
                             : (data.specialSchedules.ready && data.schoolEvents.ready)
-                        if data.ready && data.materials.ready && auxiliarySettled &&
+                        let unreadableMaterials = ProcessInfo.processInfo.arguments.contains("--warning-material-store-unreadable")
+                        let materialsSettled = unreadableMaterials
+                            ? (!data.materials.ready && data.materials.failed) : data.materials.ready
+                        if data.ready && materialsSettled && auxiliarySettled &&
                             data.links.ready && data.mappings.ready && data.times.ready &&
                             !data.materials.busy && !data.specialSchedules.busy &&
                             !data.schoolEvents.busy && !data.links.busy && !data.mappings.busy && !data.times.busy {
@@ -559,7 +562,9 @@ struct SimulatorApplication: App {
                     periodTimes: Dictionary(uniqueKeysWithValues: (1...(kind == .exam ? 6 : 8)).map {
                         ($0, String(format: "%02d:00〜%02d:40", $0 + 7, $0 + 7))
                     }), lessons: lessons, dedicatedTimeDate: kind == .examReturn ? date : nil,
-                    scopes: [SpecialScheduleScope(page:1,classes:classes,dates:dates)])
+                    scopes: [SpecialScheduleScope(page:1,classes:classes,dates:dates)],
+                    consecutiveTimes: kind == .exam && ProcessInfo.processInfo.arguments
+                        .contains("--warning-material-acquisition-failures") ? [:] : nil)
                 if ProcessInfo.processInfo.arguments.contains("--first-failed-special") {
                     try specialStore.saveSelection(staged: staged, kind: kind, originalName: name, byteCount: raw.count, digest: digest)
                     try specialStore.recordFailure(PDFParseError(code: .unsupported, page: 1, stage: .vectorObjects, branch: .b126), kind: kind)
