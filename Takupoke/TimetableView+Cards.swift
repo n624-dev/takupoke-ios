@@ -68,12 +68,7 @@ extension TimetableView {
                 case .change(let change):
                     let names = mappings.names(for: change).after
                     let wrapsLabels = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
-                    HStack(spacing: 1) {
-                        Image(systemName: "arrow.triangle.2.circlepath").font(gridFont(8))
-                        Text(TimetableDisplayText.changeKind(change))
-                            .font(gridFont(11, weight: .semibold))
-                            .fixedSize(horizontal: false, vertical: wrapsLabels)
-                    }
+                    gridChangeBadge(TimetableDisplayText.changeKind(change), width: width, wrapsLabels: wrapsLabels)
                     if change.retainedFrom != nil {
                         Text("前回結果").font(gridFont(9)).lineLimit(wrapsLabels ? nil : 1)
                             .fixedSize(horizontal: false, vertical: wrapsLabels)
@@ -108,6 +103,23 @@ extension TimetableView {
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel(gridCardAccessibilityLabel(block, on: day, classNames: card.classNames, time: time))
         .accessibilityHint("授業詳細を開きます")
+    }
+
+    @ViewBuilder
+    private func gridChangeBadge(_ title: String, width: CGFloat, wrapsLabels: Bool) -> some View {
+        let icon = Image(systemName: "arrow.triangle.2.circlepath").font(gridFont(8))
+        let label = Text(title).font(gridFont(11, weight: .semibold))
+        if wrapsLabels && changeBadgeNeedsStack(title, width: width) {
+            VStack(spacing: 1) {
+                icon.frame(height: gridUIFont(8).lineHeight)
+                label.fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            HStack(spacing: 1) {
+                icon.frame(width: wrapsLabels ? changeBadgeIconWidth : nil)
+                label.fixedSize(horizontal: wrapsLabels, vertical: wrapsLabels)
+            }
+        }
     }
 
     private func gridCardAccessibilityLabel(_ block: TimetableSchedule.GridBlock, on day: SchoolDate,

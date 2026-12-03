@@ -33,6 +33,15 @@ extension TimetableView {
         .system(size: size * gridScale, weight: weight)
     }
 
+    var changeBadgeIconWidth: CGFloat { 12 * gridScale }
+
+    func changeBadgeNeedsStack(_ title: String, width: CGFloat) -> Bool {
+        // The card has 3 points of padding on each side and 1 between the icon and title.
+        let labelWidth = width - 7 - changeBadgeIconWidth
+        return !ApplicationData.shared.textMeasurements.fits(title, font: gridUIFont(11, weight: .semibold),
+                                                             width: labelWidth, lines: 1)
+    }
+
     func dayLayout(_ day: SchoolDate) -> DayGridLayout {
         let schedule = daySchedule
         let index = schedule.sourceIndex
@@ -84,6 +93,7 @@ extension TimetableView {
                             days: [SchoolDate], width: CGFloat) -> CGFloat {
         let block = card.block
         var parts: [(String, UIFont, Int?)] = []
+        var badgeExtraHeight: CGFloat = 0
         switch block.content {
         case .normal(let lesson):
             parts.append((cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(lesson.names.cellSubject)),
@@ -100,7 +110,11 @@ extension TimetableView {
             }
             if !item.lesson.room.isEmpty { parts.append((cardRoom(item.lesson.room, width: width), gridUIFont(9), 1)) }
         case .change(let change):
-            parts.append((TimetableDisplayText.changeKind(change), gridUIFont(11, weight: .semibold), nil))
+            let kind = TimetableDisplayText.changeKind(change)
+            parts.append((kind, gridUIFont(11, weight: .semibold), nil))
+            if JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) && changeBadgeNeedsStack(kind, width: width) {
+                badgeExtraHeight = gridUIFont(8).lineHeight + 1
+            }
             if change.retainedFrom != nil { parts.append((String(localized: "前回結果", comment: "Badge or VoiceOver description indicating a retained prior timetable change."), gridUIFont(9), nil)) }
             if !change.isCancellation {
                 parts.append((changeCardSubject(change, names: mappings.names(for: change).after, width: width), gridUIFont(11, weight: .semibold), nil))
@@ -128,7 +142,7 @@ extension TimetableView {
             let measured = measuredTextHeight(value, font: font, width: width - 10)
             return total + (limit.map { min(measured, font.lineHeight * CGFloat($0)) } ?? measured)
         }
-        return textHeight + CGFloat(max(0, parts.count - 1)) + 10
+        return textHeight + CGFloat(max(0, parts.count - 1)) + badgeExtraHeight + 10
     }
 
     func measuredTextHeight(_ value: String, font: UIFont, width: CGFloat) -> CGFloat {

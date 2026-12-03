@@ -7655,3 +7655,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 英語の手動訂正取り下げの限定が実行中に終了（2026-12-03）
 
 - `e1e27701` の [47161680172・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47161680172/job/144450597394)、iPhone 16／iOS 27.0／SDK 27.2の米国英語を指定。GitHub Actionsでは実テストの段階が17:27:51 UTC開始、18:11:02に `cancelled`、ジョブが18:22:46に `cancelled` となった。完了ログの取得先は404で、撮影artifactもない。範囲待ちの上限以降に停止した事実までを確認した。どのXCTest操作に進んだかは不明で、前回の同意ボタン停止と同じ原因とは判断できない。主担当による取消は行っていない。
+
+### #247 英語の変更カードの状態名が1文字だけ改行される（2026-12-03）
+
+- `e297b02d` の [47171956308・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47171956308/job/144487429603) は iPhone 16／iOS 27.0／SDK 27.2、米国英語で成功（136.255秒）。直接確認した標準文字と週末の画像では、カードの記号横の `Changed` や `Canceled` が語末のdだけ次の行に折り返した。拡大で十分な幅のあるカードでは `Changed` は1行と確認した。3枚のPNGはmanifestのSHA-256と一致した。タップ、4種類の資料詳細、週末の表示は同じ試行で成功した。 [3枚の画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47171956308/artifacts/15760370196)
