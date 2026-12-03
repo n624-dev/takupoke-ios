@@ -379,7 +379,7 @@ final class TimetableModelTests: XCTestCase {
             let result = TimetablePresentation(schedule: source, mappings: MappingModel()).changeSelection(for: target, classes: classes)
             XCTAssertTrue(result.baseLessons.isEmpty)
             XCTAssertEqual(result.baseSpecialLessons.map { $0.lesson.period }, [1, 3])
-            XCTAssertEqual(result.comparison.groups.compactMap { $0.pairs.first?.source }, [kind.title, kind.title])
+            XCTAssertEqual(result.comparison.groups.compactMap { $0.pairs.first?.source?.title }, [kind.title, kind.title])
         }
         XCTAssertTrue(presentation.changeSelection(for: change("invalid"), classes: classes).baseLessons.isEmpty)
         XCTAssertTrue(presentation.changeSelection(for: change("1", date: "invalid"), classes: classes).relatedChanges.isEmpty)

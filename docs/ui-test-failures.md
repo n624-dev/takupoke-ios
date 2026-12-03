@@ -7400,3 +7400,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `79b2b946` の [4カード限定47049120361](https://github.com/n624-dev/takupoke-ios/actions/runs/47049120361/attempts/1)（iOS 27.0）と[行事キャッシュ限定47049306810](https://github.com/n624-dev/takupoke-ios/actions/runs/47049306810/attempts/1)（iOS 26.5）は、どちらもSDK 27.2のビルドを完了した。XCTestの起動前に macOS の Bash が、証跡出力なしの空配列を `result_args[@]: unbound variable` とした。後続の `remaining.log` 不足はこの停止の結果で、アプリやXCTestの合否は未確認。
 - `66203b69` の [英語限定47048896027・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47048896027/attempts/1) は iOS 27.0／SDK 27.2の通常英語画面4件が成功し、独立のVoiceOverケースだけ失敗した。ApplicationChecks+Timetable.swift:793 では最初に対象科目を含んだ発話が時刻の後で終わり、教員・教室までの検査が成立しなかった。最初の発話に続く読み上げの有無はログで確定できない。
 - `d10e3b04` の [週送り計測47047718544・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47047718544/attempts/1)（iOS 26.5／SDK 27.2）は XCTest が最初の週送り操作をする前に Time Profiler の開始通知を確認できず停止した。この実行では着地の描画時間を計測できていない。
+
+### 統合候補のmacOSホスト検査が変更前の資料種別の比較でコンパイル停止（2026-12-03）
+
+- `4e5a816b` の [週送り限定47070599114・試行1のホスト検査](https://github.com/n624-dev/takupoke-ios/actions/runs/47070599114/job/144128726688) は、Xcode 26.6のmacOSホストで08:56:26 UTCに `TimetableModelTests.swift:382` の `cannot convert value of type 'ChangeBaseCandidate.Source?' to closure result type 'String?'` を記録した。テスト実行には到達していない。同じ候補のLinux Swift 6.1.2の853件は成功した。iOS 26.5と27.0の実描画は別ジョブで確認中。
+- `TimetableModelTests|ChangeBaseCandidate` を検索し、`3236cc33` の既存アサーションと現在の `Pair.source` を照合した。macOS専用のテストで、資料種別の列挙値を期待文字列と比較していた。列挙値の表示名を取り出して、離れた2時限でそれぞれ期待した試験・返却資料の表示名になることを引き続き確認する。
