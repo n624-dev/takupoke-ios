@@ -133,10 +133,14 @@ extension TimetableView {
             "extra-extra-extra-large": .extraExtraExtraLarge,
             "accessibility-extra-extra-extra-large": .accessibilityExtraExtraExtraLarge,
         ]
+        let activeWindows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }.flatMap(\.windows).filter(\.isKeyWindow)
+        let appearance = activeWindows.count == 1 ? activeWindows.first?.traitCollection.userInterfaceStyle : nil
         let value: [String: Any] = [
             "week": weekStart.iso8601, "firstWeek": weekBounds.lowerBound.iso8601, "lastWeek": weekBounds.upperBound.iso8601,
             "scale": gridScale, "width": dayColumnWidth,
             "systemSize": UIApplication.shared.preferredContentSizeCategory.rawValue,
+            "systemAppearance": (appearance ?? .unspecified).rawValue,
             "expectedSystemSize": expectedSizes[requestedSize]?.rawValue ?? "invalid test size",
             "baseWidth": standardDayColumnWidth, "viewport": gridViewportWidth,
             "periodWidth": periodColumnWidth, "basePeriodWidth": standardPeriodColumnWidth,

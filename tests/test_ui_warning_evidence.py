@@ -245,6 +245,76 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 [capture] = evidence.export_checkpoints(self.export, self.result, {test}, registered, "large")
                 self.assertEqual((capture["test"], capture["textSize"], capture["position"]), (test, size, position))
 
+    def test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile(self):
+        test = ui_test_manifest.TIMETABLE_WARNING_TEST
+        checkpoint = "week-se-tuesday-first-period-after-scroll"
+        base = {key for key, (owner, _) in evidence.checkpoints().items() if owner == test} - {checkpoint}
+        self.assertEqual(len(base), 19)
+        xcresult = self.root / "owned.xcresult"
+        xcresult.mkdir()
+        args = dict(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining", result="passed",
+                    device="iPhone SE (3rd generation)", runtime="26.5", build="23F77", sdk="27.2",
+                    appearance="dark", text_size="large", xcresult=xcresult, log=self.root / "native.log",
+                    fallback_log=self.root / "fallback.log", tests=[test])
+
+        def collect(identifiers, *, tag, language="ja", **changes):
+            attachments = []
+            for identifier in sorted(identifiers):
+                size = evidence.TEXT_SIZE_OVERRIDES.get(identifier)
+                name = identifier + (f"--{size}" if size else "")
+                attachments.append(self.attachment | {"suggestedHumanReadableName": f"takupoke-warning--{name}.png"})
+            self.export_fixture(attachments, test=test, profile=language, label="Observed fictional Tuesday first-period lesson")
+
+            def export(command, **kwargs):
+                destination = Path(command[command.index("--output-path") + 1])
+                for file in self.export.iterdir():
+                    (destination / file.name).write_bytes(file.read_bytes())
+
+            output = self.root / tag
+            with patch.object(evidence.subprocess, "run", side_effect=export):
+                evidence.collect(argparse.Namespace(**(args | changes), output=output, language=language))
+            return output / args["phase"]
+
+        for language, group in (("ja", "small-dark-timetable"), ("en", "localization-26-small-timetable")):
+            folder = collect(base | {checkpoint}, tag=language, language=language)
+            archive = self.root / f"{language}.zip"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                for file in folder.iterdir():
+                    bundle.write(file, f"{folder.name}/{file.name}")
+            requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26, expected_device=args["device"],
+                                profile=language, expected_tests=(test,))
+            _, observed = review.inspect_archive(archive, artifact_group=group, **requirements)
+            self.assertEqual({item[0] for item in observed}, base | {checkpoint})
+            with self.subTest(language=language), self.assertRaisesRegex(ValueError, f"missing required evidence: {checkpoint}"):
+                collect(base, tag=f"missing-{language}", language=language)
+            with self.subTest(language=language), self.assertRaisesRegex(ValueError, "outside its required capture profile"):
+                review.inspect_archive(archive, artifact_group="small-dark", **requirements)
+
+        for index, changes in enumerate(({"device": "iPhone 16"}, {"runtime": "27.0"}, {"sdk": "27.1"},
+                                         {"appearance": "light"}, {"text_size": "accessibility-large"}, {"language": "pseudo"})):
+            with self.subTest(changes=changes):
+                folder = collect(base, tag=f"normal-{index}", **changes)
+                manifest = evidence.read_json(folder / "manifest.json")
+                self.assertEqual({item["id"] for item in manifest["screenshots"]}, base)
+                with self.assertRaisesRegex(ValueError, "Could not export owned XCTest screenshot evidence"):
+                    collect(base | {checkpoint}, tag=f"extra-{index}", **changes)
+
+    def test_scrolled_se_lesson_is_required_in_both_small_language_groups_only(self):
+        checkpoint = "week-se-tuesday-first-period-after-scroll"
+        registered = {key: entry for key, entry in evidence.checkpoints().items()
+                      if entry[0] == ui_test_manifest.TIMETABLE_WARNING_TEST}
+        ordinary = {(key, major, "light", "large", "iPhone 16", language) for key in registered.keys() - {checkpoint}
+                    for major in (26, 27) for language in ("ja", "en")}
+        small = {(key, 26, "dark", "large", "iPhone SE (3rd generation)", language) for key in registered
+                 for language in ("ja", "en")}
+        with patch.object(review, "read_json", return_value={"requiredCheckpoints": list(registered)}), \
+                patch.object(review, "checkpoints", return_value=registered):
+            review.check_coverage(ordinary | small)
+            for language in ("ja", "en"):
+                without_lesson = (ordinary | small) - {(checkpoint, 26, "dark", "large", "iPhone SE (3rd generation)", language)}
+                with self.subTest(language=language), self.assertRaisesRegex(ValueError, f"{checkpoint}/small-dark-timetable/{language}"):
+                    review.check_coverage(without_lesson)
+
     def test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions(self):
         test = "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption"
         positions = {"merged": "first-day-merged-periods", "next-day": "second-day-first-period"}

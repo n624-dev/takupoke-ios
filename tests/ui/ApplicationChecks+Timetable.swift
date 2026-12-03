@@ -1051,8 +1051,10 @@ extension ApplicationChecks {
         if isSmallSE {
             let scrollLabels = list.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@",
                 ui("週の時間割", "Weekly Timetable"), "timetable-day-" + days[1]))
+            let scrollStarted = ProcessInfo.processInfo.systemUptime
             let scrolledLesson = visible(firstLesson.element, navigation: timetable, scrollLabels: scrollLabels,
                                          allowPartiallyVisibleScrollLabels: true)
+            let scrollFinished = ProcessInfo.processInfo.systemUptime
             let scrolled = try gridMetrics(requiringTextFrames: true, allowScrolling: false)
             XCTAssertEqual(try XCTUnwrap(scrolled["week"] as? String), try XCTUnwrap(initial["week"] as? String))
             XCTAssertEqual(try XCTUnwrap(scrolled["days"] as? [String]), days)
@@ -1060,6 +1062,7 @@ extension ApplicationChecks {
             let scrolledCard = try scrolledLesson.snapshot()
             XCTAssertTrue(scrolledCard.isEnabled)
             XCTAssertLessThan(scrolledCard.frame.minY, nativeCard.frame.minY, "The SE lesson must be reached by vertical scrolling")
+            print("WEEK_SE_LESSON_SCROLL started=\(scrollStarted);finished=\(scrollFinished);beforeY=\(nativeCard.frame.minY);afterY=\(scrolledCard.frame.minY)")
             XCTAssertTrue(scrolledCard.label.contains(ui("教員、架空教員A", "Teacher, 架空教員A")))
             XCTAssertTrue(scrolledCard.label.contains(ui("教室、架空教室A", "Room, 架空教室A")))
             let (card, content) = try lessonFrames(in: scrolled)
@@ -1067,6 +1070,19 @@ extension ApplicationChecks {
             XCTAssertTrue(ObservedScreenGeometry.containsCardContent(content, measuredCard: card,
                 nativeCard: scrolledCard.frame, in: scrolledViewport, scale: scale),
                 "The SE must show all of the Tuesday first-period lesson text after scrolling within the same week")
+            #if !TAKUPOKE_TEST_PSEUDOLOCALIZATION && !TAKUPOKE_TEST_FALLBACK
+            let runtime = ProcessInfo.processInfo.operatingSystemVersion
+            if runtime.majorVersion == 26, runtime.minorVersion == 5, runtime.patchVersion == 0,
+               scrolled["systemSize"] as? String == UIContentSizeCategory.large.rawValue,
+               scrolled["systemAppearance"] as? Int == UIUserInterfaceStyle.dark.rawValue {
+                guard app.state == .runningForeground,
+                      ObservedScreenGeometry.contains(scrolledCard.frame, in: scrolledViewport, scale: scale) else {
+                    XCTFail("The observed Tuesday first-period lesson is not fully visible for its screenshot")
+                    return
+                }
+                saveWarningEvidence("week-se-tuesday-first-period-after-scroll", screenshot: app.screenshot(), label: scrolledCard.label)
+            }
+            #endif
         }
         let morning = days[0], wednesday = days[2], thursday = days[3]
         let examText = ui("試験時間割の資料を解析できませんでした。正常な解析結果がありません。", "Unable to analyze the document for Exam Timetable. No successful analysis result is available.")

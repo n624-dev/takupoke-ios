@@ -1379,6 +1379,13 @@
         "position": "disclosure-row"
       },
       {
+        "id": "week-se-tuesday-first-period-after-scroll",
+        "screen": "Timetable week",
+        "state": "first-lesson-visible-after-vertical-scroll",
+        "position": "tuesday-first-period",
+        "captureProfile": "small-dark-timetable"
+      },
+      {
         "id": "week-warning-expanded",
         "screen": "Timetable week",
         "state": "warning-expanded",
@@ -2187,6 +2194,7 @@
     "week-rectangles-overlap",
     "week-selected-class-unavailable",
     "week-shared-change-detail",
+    "week-se-tuesday-first-period-after-scroll",
     "week-warning-collapsed",
     "week-warning-collapsed-accessibility",
     "week-warning-collapsed-accessibility-crop",

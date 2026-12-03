@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`6150fb224b277c70ce4712c333c6937208e0f6ede789cb537d1fff3cafcda5a1`
+`500c6c676168d6123b328d490763c5d8b8d4ae606276b68603d246ec4c91343e`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -31,6 +31,8 @@ bash tools/test-manual-ui.sh
 - `test_switched_notifications_bind_each_native_locale_png_and_exact_probe`
 - `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
+- `test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile`
+- `test_scrolled_se_lesson_is_required_in_both_small_language_groups_only`
 - `test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
 - `test_missing_native_label_receipt_or_language_is_rejected`

@@ -388,6 +388,11 @@ OBSERVE
         self.assertIn('XCTAssertLessThan(scrolledCard.frame.minY, nativeCard.frame.minY', small_phone)
         self.assertIn('XCTAssertEqual(try XCTUnwrap(scrolled["week"] as? String), try XCTUnwrap(initial["week"] as? String))', small_phone)
         self.assertIn('ObservedScreenGeometry.containsCardContent(content', small_phone)
+        added_capture = 'saveWarningEvidence("week-se-tuesday-first-period-after-scroll", screenshot: app.screenshot(), label: scrolledCard.label)'
+        self.assertEqual(warning.count(added_capture), 1)
+        self.assertGreater(small_phone.index(added_capture), small_phone.index('ObservedScreenGeometry.containsCardContent(content'))
+        self.assertIn('ObservedScreenGeometry.contains(scrolledCard.frame, in: scrolledViewport, scale: scale)', small_phone)
+        self.assertIn('WEEK_SE_LESSON_SCROLL started=', small_phone)
         self.assertIn('let fullLesson = visible(firstLesson.element', warning)
 
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):

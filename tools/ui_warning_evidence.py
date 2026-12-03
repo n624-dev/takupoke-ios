@@ -9,6 +9,7 @@ import tempfile
 import zlib
 
 from simulator_failure_screenshot import native_image, PNG_END, PNG_START
+from ui_test_manifest import TIMETABLE_WARNING_TEST
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tests/ui-warning-evidence.json"
@@ -24,6 +25,12 @@ LANGUAGE_PROFILES = {
 }
 MANIFEST_SCHEMA = 3
 LANGUAGE_FIELDS = ("requestedLanguage", "appLanguage", "locale", "pseudolocalized")
+SMALL_TIMETABLE_PROFILE = "small-dark-timetable"
+SMALL_TIMETABLE_CONTEXT = {
+    "device": "iPhone SE (3rd generation)", "iOS": "26.5", "sdk": "27.2",
+    "appearance": "dark", "systemTextSize": "large",
+}
+SMALL_TIMETABLE_LANGUAGES = ("ja", "en")
 
 
 def language_settings(profile):
@@ -93,8 +100,17 @@ def checkpoints(catalog_path=CATALOG):
                 raise ValueError("Invalid or duplicate evidence checkpoint: " + identifier)
             if "nativeAppLanguage" in entry and entry["nativeAppLanguage"] not in {"en", "ja"}:
                 raise ValueError("Invalid switched app language for evidence checkpoint: " + identifier)
+            if "captureProfile" in entry and (entry["captureProfile"] != SMALL_TIMETABLE_PROFILE or test != TIMETABLE_WARNING_TEST):
+                raise ValueError("Invalid capture profile for evidence checkpoint: " + identifier)
             by_id[identifier] = test, entry
     return by_id
+
+
+def checkpoint_applies(entry, context, language):
+    if "captureProfile" not in entry:
+        return True
+    return (entry["captureProfile"] == SMALL_TIMETABLE_PROFILE and language in SMALL_TIMETABLE_LANGUAGES
+            and all(context.get(key) == value for key, value in SMALL_TIMETABLE_CONTEXT.items()))
 
 
 def png_dimensions(data, *, element_crop=False):
@@ -214,7 +230,10 @@ def collect(args):
     if not (args.run_id > 0 and args.attempt > 0 and args.device and args.build and args.runtime and args.sdk):
         raise ValueError("Screenshot evidence requires an actual Simulator and CI identity")
     selected = set(args.tests)
-    registered = checkpoints()
+    context = {"device": args.device, "iOS": args.runtime, "sdk": args.sdk,
+               "appearance": args.appearance, "systemTextSize": args.text_size}
+    registered = {identifier: (test, entry) for identifier, (test, entry) in checkpoints().items()
+                  if checkpoint_applies(entry, context, args.language)}
     expected = {identifier for identifier, (case_name, _) in registered.items() if case_name in selected}
     output = args.output / args.phase
     output.mkdir(parents=True)
@@ -248,9 +267,8 @@ def collect(args):
             }, data))
     manifest = {
         "schemaVersion": MANIFEST_SCHEMA, **language_settings(args.language), "commit": args.commit, "runID": args.run_id, "attempt": args.attempt,
-        "phase": args.phase, "result": args.result, "device": args.device, "iOS": args.runtime,
-        "runtimeBuild": args.build, "sdk": args.sdk, "appearance": args.appearance,
-        "systemTextSize": args.text_size, "tests": sorted(selected), "missing": missing,
+        "phase": args.phase, "result": args.result, **context, "runtimeBuild": args.build,
+        "tests": sorted(selected), "missing": missing,
         "exportFailed": export_error is not None,
         "screenshots": sorted(records, key=lambda item: item["id"]),
     }

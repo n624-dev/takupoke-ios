@@ -9,9 +9,10 @@ import subprocess
 import tempfile
 import zipfile
 
-from ui_test_manifest import IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES
+from ui_test_manifest import IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, TIMETABLE_WARNING_TEST
 from ui_warning_evidence import (CATALOG, FILE_NAME, MANIFEST_SCHEMA, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
-                                 bounded_label, language_settings, png_dimensions, read_json, valid_native_locale)
+                                 SMALL_TIMETABLE_LANGUAGES, SMALL_TIMETABLE_PROFILE, bounded_label, checkpoint_applies,
+                                 language_settings, png_dimensions, read_json, valid_native_locale)
 
 REPO = "n624-dev/takupoke-ios"
 ARTIFACTS = {
@@ -51,6 +52,7 @@ LOCALIZED_ARTIFACTS = {
     **BACKGROUND_NOTIFICATION_ARTIFACTS,
     **SWITCH_LANGUAGE_ARTIFACTS,
 }
+SMALL_TIMETABLE_ARTIFACTS = {"ja": SMALL_TIMETABLE_PROFILE, "en": "localization-26-small-timetable"}
 
 
 def gh(path, *, pages=False):
@@ -73,9 +75,11 @@ def validate_run(run, commit, run_id, attempt):
         raise ValueError("Review must reference a successful, completed publication-workflow attempt for this main commit")
 
 
-def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iPhone 16", profile="ja", expected_tests=None):
+def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iPhone 16", profile="ja",
+                    expected_tests=None, artifact_group=None):
     registered = checkpoints()
     expected_language = language_settings(profile)
+    small_timetable_artifact = profile in SMALL_TIMETABLE_ARTIFACTS and artifact_group == SMALL_TIMETABLE_ARTIFACTS[profile]
     images = []
     digest = hashlib.sha256()
     with zipfile.ZipFile(path) as bundle:
@@ -117,6 +121,9 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                 test, catalog_record = registered[identifier]
                 if capture.get("test") != test or test not in manifest["tests"]:
                     raise ValueError("Screenshot not bound to its selected XCTest")
+                if "captureProfile" in catalog_record and (
+                        not small_timetable_artifact or not checkpoint_applies(catalog_record, manifest, profile)):
+                    raise ValueError("Screenshot is outside its required capture profile")
                 switched_language = catalog_record.get("nativeAppLanguage")
                 if (not bounded_label(capture.get("label"))
                         or not valid_native_locale(profile, capture.get("nativeLocale"), switched_language)
@@ -142,7 +149,8 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
         if accounted != paths:
             raise ValueError("Screenshot artifact contains unexpected files or has no manifest")
     if expected_tests is not None:
-        required = {identifier for identifier, (test, _) in registered.items() if test in expected_tests}
+        required = {identifier for identifier, (test, entry) in registered.items() if test in expected_tests
+                    and ("captureProfile" not in entry or small_timetable_artifact)}
         if {item[0] for item in images} != required:
             raise ValueError("A dedicated screenshot artifact lacks a registered native checkpoint")
     return digest.hexdigest(), images
@@ -166,8 +174,8 @@ def check_coverage(images):
     }
     compatibility.update(identifier for identifier, (test, _) in registered.items()
                          if test in LOCALIZATION_PROBES["localization-ipad"])
-    standard = required - absent - compatibility - {identifier for identifier, (test, _) in registered.items()
-                                                        if test in exceptions}
+    standard = required - absent - compatibility - {identifier for identifier, (test, entry) in registered.items()
+                                                        if test in exceptions or "captureProfile" in entry}
     missing = sorted(f"{identifier}/{language}/iOS {major}" for identifier in standard
                      for language in ("ja", "en") for major in (26, 27)
                      if (identifier, major, "light", "large", "iPhone 16", language) not in images)
@@ -177,14 +185,13 @@ def check_coverage(images):
     missing += sorted(f"{identifier}/{exceptions[test][-1]}" for identifier, (test, _) in registered.items()
                       if test in exceptions and (identifier, *exceptions[test]) not in images)
     authentication = "testAuthenticationFailureIsVisibleInSettingsAndSetup"
-    timetable = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
     for profile, appearance, size, case in (
         ("small-dark", "dark", "accessibility-large", authentication),
         ("large-light", "light", "extra-extra-extra-large", authentication),
-        ("small-dark-timetable", "dark", "large", timetable),
+        (SMALL_TIMETABLE_PROFILE, "dark", "large", TIMETABLE_WARNING_TEST),
     ):
         os_version, device = ARTIFACTS[profile]
-        languages = ("ja", "en") if profile == "small-dark-timetable" else ("ja",)
+        languages = SMALL_TIMETABLE_LANGUAGES if profile == SMALL_TIMETABLE_PROFILE else ("ja",)
         for identifier, (test, _) in registered.items():
             for language in languages:
                 if test == case and (identifier, os_version, appearance, size, device, language) not in images:
@@ -199,10 +206,11 @@ def review_digest(commit, run_id, attempt, read=gh):
     validate_run(read(f"{base}/runs/{run_id}"), commit, run_id, attempt)
     pages = read(f"{base}/runs/{run_id}/artifacts?per_page=100", pages=True)
     by_name = {}
-    expected = {evidence_name(group, attempt): (*context, "ja") for group, context in ARTIFACTS.items()}
-    expected.update({evidence_name(group, attempt): context for group, context in LOCALIZED_ARTIFACTS.items()})
+    expected = {evidence_name(group, attempt): (*context, "ja", group) for group, context in ARTIFACTS.items()}
+    expected.update({evidence_name(group, attempt): (*context, group) for group, context in LOCALIZED_ARTIFACTS.items()})
     dedicated_tests = {evidence_name(group, attempt): LOCALIZATION_PROBES[probe]
                        for group, probe in DEDICATED_NATIVE_PROBES.items()}
+    dedicated_tests.update({evidence_name(group, attempt): (TIMETABLE_WARNING_TEST,) for group in SMALL_TIMETABLE_ARTIFACTS.values()})
     for page in pages:
         for item in page["artifacts"]:
             name = item["name"]
@@ -223,10 +231,10 @@ def review_digest(commit, run_id, attempt, read=gh):
             with path.open("wb") as output:
                 subprocess.run(["gh", "api", f"{base}/artifacts/{artifact_id}/zip"], check=True,
                                stdout=output, timeout=60)
-            major, device, profile = expected[name]
+            major, device, profile, group = expected[name]
             digest, observed = inspect_archive(path, commit=commit, run_id=run_id, attempt=attempt,
                                                major=major, expected_device=device, profile=profile,
-                                               expected_tests=dedicated_tests.get(name))
+                                               expected_tests=dedicated_tests.get(name), artifact_group=group)
             evidence[name] = digest
             images.extend(observed)
             path.unlink()
