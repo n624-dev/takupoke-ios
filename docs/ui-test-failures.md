@@ -7613,3 +7613,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### Filesの別タブを押す対照も、対象タブの取得で停止（2026-12-03）
 
 - `2274dc09` の [47139353227・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47139353227/job/144370263961)、iPhone 16／iOS 27.0／SDK 27.2、日本語。案内表示までは成功したが、既知の `DOC.browsingModeTabBar` 以下の「ブラウズ」を10秒内に取得できず、16:38:00 UTCに `ApplicationChecks+Settings.swift:1498` で停止（62.927秒）。当該ログのアプリAXには通常の4タブとピッカーの案内があった。Filesタブへのタッチも、ブラウズ側でCancelが出るかの観測も未実施。 [失敗撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/47139353227/artifacts/15751310436)
+
+### アプリ別言語の再試行は「Use English (US)」の操作後にホストが応答しない（2026-12-03）
+
+- `a2ba64c3` の [47125790193・試行2](https://github.com/n624-dev/takupoke-ios/actions/runs/47125790193/job/144360107565)、iPhone 16／iOS 27.0／SDK 27.2。試行1と異なりXCTestが開始し、アプリ起動と実Settings、「Language & Region」「Add Language…」「日本語」を経て `Use English (US)` を押した。16:40:50 UTCにXcodeが `NSPOSIXErrorDomain Code=64 Host is down` とSpringBoardのクラッシュの可能性を報告した。言語一覧への復帰、アプリの言語の切替、保存したクラスの照合は未観測。同じ設定の再試行は一回にとどめる。
