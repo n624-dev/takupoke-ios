@@ -288,9 +288,9 @@ PY_OWNED_UI
         local phase_status=0
         local result_bundle="$scratch_dir/$evidence_phase.xcresult"
         local fallback_log="$scratch_dir/$evidence_phase-failure.log"
-        local result_args=()
-        if [[ -n "$evidence_dir" ]]; then result_args=(-resultBundlePath "$result_bundle"); fi
-        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${result_args[@]}" "$@" 2>&1 \
+        local phase_args=("$@")
+        if [[ -n "$evidence_dir" ]]; then phase_args=(-resultBundlePath "$result_bundle" "$@"); fi
+        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${phase_args[@]}" 2>&1 \
             | tee "$log_path" | print_simulator_ci_output || phase_status=$?
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
             phase_status=1

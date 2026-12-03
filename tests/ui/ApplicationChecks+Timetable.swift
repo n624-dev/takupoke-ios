@@ -1015,9 +1015,9 @@ extension ApplicationChecks {
         XCTAssertTrue(ObservedScreenGeometry.contains(classRow, in: initialViewport, scale: scale))
         // The runner checks the owned device type before building the test target.
         #if TAKUPOKE_TEST_SMALL_SE
-        let screen = app.frame.size
-        let isSmallSE = screen == CGSize(width: 375, height: 667) && scale == 2
-        XCTAssertTrue(isSmallSE, "The verified iPhone SE must have a 375 × 667 point application frame at 2x, observed \(screen) at \(scale)x")
+        let screenSize = app.frame.size
+        let isSmallSE = screenSize == CGSize(width: 375, height: 667) && scale == 2
+        XCTAssertTrue(isSmallSE, "The verified iPhone SE must have a 375 × 667 point application frame at 2x, observed \(screenSize) at \(scale)x")
         #else
         let isSmallSE = false
         #endif
