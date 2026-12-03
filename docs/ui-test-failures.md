@@ -7437,6 +7437,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `horizontal-arrival|weekContentBuildsAfterArrival|TimetableWeekNoticeRows` で通常Bの46892941993、先行限定46945152318と現在のListの更新を照合した。授業の再作成が0でも、警告行の親は週IDが変わるたびに別のビューとして扱われていた。週切替時に警告の開閉状態だけをリセットできるようにし、List上の識別は維持する。今回の描画停止の全内訳と修正効果は未確定。90ms・実ドラッグ・週と警告の表示・VoiceOver・復旧後に週を変える警告の既存検査を維持する。
 
 - `1de40d75` の [週送り限定47075688845・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47075688845/attempts/1)、同じSDK 27.2ではiOS 27.0の実週送りと行事週、macOS検査は成功した。iOS 26.5は往路を完了した後、復路の着地直後152.510msで停止した。主スレッドCPUの増加は約145.40ms、欠測・着地後の週本文再作成は0。ケース66.559秒。同じiOS 26.5の共通時刻・行事週は195.522秒で成功した。Listの行IDを安定させてもiOS 26.5の停止は残っている。
+- `bac07ee8` の [統合PRのiOS 26.5通常B、47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466239) は、着地後133.240msで90msの条件を超えた（`ApplicationChecks+WeekAppearance.swift:498`、40.493秒）。このジョブのコミットに日付ラベルを共用する変更は入っていない。変更を含む限定47097380696は往路83.320ms、復路66.497msで合格した。正式の次の実行でも90msは維持する。
 
 ### 統合PRのiPad互換ウインドウのタブを実接触で選択できない（2026-12-03）
 
