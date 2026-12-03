@@ -7707,3 +7707,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 統合PRのiOS 27で実通知許可の要求が戻ったがOSのダイアログが出なかった（2026-12-03）
 
 - `6b815d76`（統合ソース `743dec8f`）、[47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756309)、iPhone 16／iOS 27.0／SDK 27.2、日本語、headless。23:19:54 UTCにアプリの実SwitchからBinding、実許可要求、同期復帰を記録。後続コールバックは観測されず、45秒内のOS許可ダイアログを検出できないまま23:20:42にCountdownWarnings.swift:235で停止した。実PNG（`f3a337c748e8732ef4d98becc252baab9a2d1d60ba4bea69fd932b2ba7bddfe0`）を照合し、ダイアログがなく2スイッチともオフであることを直接確認した。拒否後の案内は未到達。通常の端末名表示の照合修正は既に含む。 `permission-ios27|notification-auth-returned` で46861139154、46895096665、47079164489を比較し、同じ未応答段階。別のiOS 26.5の実拒否は同じ統合ソースで成立した。iOS 27での原因は未確定、実許可・拒否の必須条件は維持する。 [架空の失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/artifacts/15782844456)
+
+### iOS 27英語の通常画面は成功し、続くVoiceOver Runnerがテスト開始前に停止（2026-12-03）
+
+- `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065688)、iPhone 16／iOS 27.0／SDK 27.2、`en_US`。実画面の4ケースが全て成功し、44件の撮影を保存した。その直後にVoiceOverフェーズを起動し、23:47:52 UTCに `XCTWaiter(StallHandling) handleStalledWait:` で `PickerTapChecks-Runner` がテスト準備中にクラッシュした（Xcodeの観測210.447秒）。該当ケースの開始、VoiceOver有効化・発話・移動は記録されていない。失敗PNGはSimulatorのホーム画面（`b6952bc7655da56a0531ef2141cd9491e9f2df7a0d948d3c665afcfe0f7a8c8e`）。クラッシュ診断の一時エクスポートはログにあるが、取得した架空画像ZIPに `.ips` はない。`handleStalledWait|VoiceOver|NSPOSIXErrorDomain` で47091865556、47115437585、47125790193を照合。以前の発話待機・移動命令の失敗より前で、読み上げ自体の成否を示さない。
+- 同じ日本語との比較用撮影で、英語 `Select Week` のタイトルは iOS 標準シートの両側のボタンに挟まれて `Select W…`、データ取得の大タイトルは `Links, Name Data, and…` と省略された。実操作とAXの文言は取得でき、描画で生じた問題。上部の英語の見出し・確定文言について本人に確認中。 [撮影画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15786237176)
