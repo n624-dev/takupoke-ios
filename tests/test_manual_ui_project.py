@@ -66,6 +66,8 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertIn('e.typeText(value)',edit)
         self.assertNotIn('sleep(',edit)
         self.assertIn('editStage("after-clear-focus",id:id)',edit)
+        self.assertLess(edit.index('e.typeText(value)'), edit.index('editStage("after-type-text",id:id)'))
+        self.assertLess(edit.index('editStage("after-type-text",id:id)'), edit.index('guard finishManualEditing()'))
         diagnostic=checks.split('    func editStage(',1)[1].split('    func enterBackground()',1)[0]
         for query in ('e.exists','e.isHittable','e.frame','e.debugDescription','observedKeyboardFrame()'):
             self.assertNotIn(query,diagnostic)
@@ -101,7 +103,10 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertNotIn('manualAcknowledged',toolbar)
         generated = module.view(view)
         self.assertEqual(generated.count('manualQACompletedEdits += 1'), 1)
-        self.assertIn('Button("完了") { editingManualField = nil; manualQACompletedEdits += 1 }', generated)
+        self.assertRegex(generated, r'Button\("完了"\) \{\s*FixtureCITrace.mark\("manual-edit-done-action"\)\s*editingManualField = nil\s*manualQACompletedEdits \+= 1\s*\}')
+        self.assertRegex(generated, r'\.onChange\(of: editingManualField\).*?\{ previous, current in')
+        for stage in ('manual-focus-entered', 'manual-focus-cleared', 'manual-focus-moved'):
+            self.assertEqual(generated.count(f'FixtureCITrace.mark("{stage}")'), 1)
         self.assertRegex(generated, r'Text\(String\(manualQACompletedEdits\)\)\s*\.font\(\.system\(size:1\)\)\.accessibilityIdentifier\("manual-fixture-completed-edits"\)\.allowsHitTesting\(false\)')
 
     def test_manual_case_filter_is_exact_and_default_keeps_whole_suite(self):

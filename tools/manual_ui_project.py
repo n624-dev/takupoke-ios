@@ -83,11 +83,23 @@ def view(text):
     @State private var manualQACompletedEdits = 0
     @AppStorage("fixture.manualMutationComplete") private var manualQAMutationComplete = false''')
     text = once(text, 'Button("完了") { editingManualField = nil }',
-                'Button("完了") { editingManualField = nil; manualQACompletedEdits += 1 }')
+                '''Button("完了") {
+                            FixtureCITrace.mark("manual-edit-done-action")
+                            editingManualField = nil
+                            manualQACompletedEdits += 1
+                        }''')
     text = once(text, '.navigationTitle(title)', '''.accessibilityIdentifier("manual-recovery-list")
             .navigationTitle(title)
             .onAppear { FixtureCITrace.mark("manual-screen-appeared") }
             .onDisappear { FixtureCITrace.mark("manual-screen-disappeared") }
+            .onChange(of: editingManualField) { previous, current in
+                switch (previous, current) {
+                case (nil, .some): FixtureCITrace.mark("manual-focus-entered")
+                case (.some, nil): FixtureCITrace.mark("manual-focus-cleared")
+                case (.some, .some): FixtureCITrace.mark("manual-focus-moved")
+                case (nil, nil): break
+                }
+            }
             .dynamicTypeSize(manualQATypeSize)
             .toolbar { ToolbarItem(placement:.topBarTrailing) {
                 Button("架空検証") {

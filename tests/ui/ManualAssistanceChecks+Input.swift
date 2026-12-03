@@ -167,6 +167,7 @@ extension ManualAssistanceChecks {
         let e=editors[0]
         editStage("after-clear-focus",id:id)
         e.typeText(value)
+        editStage("after-type-text",id:id)
         // End the native editor before the independent acknowledgement tap.
         // The product commits text and dismisses the keyboard; it never checks
         // acknowledgement on the user's behalf.
@@ -231,12 +232,13 @@ extension ManualAssistanceChecks {
         guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root),
               ManualScrollNavigation.usable(root.frame) else { return nil }
         let bars = nodes.filter { $0.elementType == .navigationBar && $0.identifier == title }
+        let keyboardCount = nodes.filter { $0.elementType == .keyboard }.count
         let scopes = bars.compactMap { bar in snapshotNodes(in: bar).map { (bar, $0) } }
         guard scopes.count == bars.count else { return nil }
         let candidates = scopes.flatMap { bar, controls in
             controls.filter { $0.elementType == .button && $0.identifier == identifier }.map { (bar: bar, button: $0) }
         }
-        observation = "bars=\(bars.count);snapshot-buttons=\(candidates.count)"
+        observation = "bars=\(bars.count);snapshot-buttons=\(candidates.count);keyboards=\(keyboardCount)"
         guard candidates.count <= 1 else { ambiguous = true; return nil }
         guard let (bar, target) = candidates.first, target.label == label, target.isEnabled,
               ManualScrollNavigation.usable(bar.frame), ManualScrollNavigation.usable(target.frame),
