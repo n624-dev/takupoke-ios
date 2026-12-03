@@ -9,4 +9,4 @@
 
 ・アプリの表示が日本語と英語に対応しました。iOSの言語設定が反映されます。学校資料や入力した名称は原文のまま表示します。
 
-• Takupoke now displays app text in Japanese or English based on your iOS language settings. School materials and the names you enter are shown as written.
+• Takupoke now displays app text in Japanese or English based on your iOS language settings. School materials and the names you enter are shown as written. In English, use the arrows beside the week’s dates to move between weeks.

@@ -1517,7 +1517,7 @@
       }
     },
     "%@（%@）": {
-      "comment": "A date followed by the weekday on Home, or a warning's date scope followed by class names.",
+      "comment": "A warning's date scope followed by class names.",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3290,7 +3290,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use Previous Week and Next Week to move between weeks. Tap the week’s dates to choose a week from the calendar."
+            "value": "Use the left and right arrows to move between weeks. Tap the date range to choose a week from the calendar."
           }
         },
         "ja": {

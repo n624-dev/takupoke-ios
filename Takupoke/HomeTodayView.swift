@@ -110,7 +110,7 @@ struct HomeTodayView: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "\(JapaneseDateDisplay.monthDay(day))（\(JapaneseDateDisplay.weekday(day))）", comment: "Date and short weekday at the top of Home. Arguments are the date and weekday."))
+                Text(JapaneseDateDisplay.monthDayWithWeekday(day))
                     .font(.headline)
                 let titles = TimetableSchedule.events(on: day, analysis: schedule.events).map(\.title)
                 if !titles.isEmpty {

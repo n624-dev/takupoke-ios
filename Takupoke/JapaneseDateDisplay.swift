@@ -41,6 +41,13 @@ enum JapaneseDateDisplay {
         formatted(day, using: style(in: locale).month(.abbreviated).day())
     }
 
+    static func monthDayWithWeekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
+        if isEnglish(locale) {
+            return formatted(day, using: style(in: locale).weekday(.abbreviated).month(.abbreviated).day())
+        }
+        return "\(monthDay(day, in: locale))（\(weekday(day, in: locale))）"
+    }
+
     static func dated(_ day: SchoolDate, in locale: Locale = locale) -> String {
         formatted(day, using: style(in: locale).year().month(.abbreviated).day())
     }

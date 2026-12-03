@@ -9995,3 +9995,9 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - 基点 `1a6bb6fc`。`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery|SIMULATOR_MODEL_IDENTIFIER|52\.5|47045433830` で失敗索引と、旧46895276881、46946417263、診断専用46955918302を照合した。限定47045433830・試行1（`ce642fa7`）ではビルドの端末モデルは `iPhone14,6` で、ビルドとXCTestの実行後照合に使う端末UUIDは一致した。警告行とクラス選択行はともに52.5ptで高さ判定を通り、2倍表示でも `scroll=false` のため通常iPhone向けの初期授業テキスト検査で停止した。XCTest側の従来のモデル環境変数と画面寸法は、失敗ログから個別に判定できない。[失敗索引](ui-test-failures.md#243-実iphone-seが標準iphone側の初期表示検査へ進む2026-12-03)
 - 名前はSimulatorが登録した端末型の選択に使う。iPhone SE（第3世代）の正規型を選択した場合は、ビルド前に `simctl` で新規の所有UUIDに対する実端末型とRuntimeを照合し、生成したテストターゲットのSE分岐を有効にする。XCTestは実アプリ枠375×667ptと2倍の倍率を確認し、不一致なら失敗する。実テストのUUIDとRuntimeを所有端末に照合する既存の完了判定は維持する。通常iPhoneの初期表示、SEの実縦スクロール・同一週・火曜1限の描画文字、日英の専用撮影と台帳、製品側の表示も維持する。
 - Debian 13／Swift 6.1.2で、模擬runnerのSE一致・SE型不一致・通常端末の対照、週警告の構成検査、画像収集・公開レビュー21件、テスト台帳518ファイルの差分検査が成功した。日英のSEと英語の通常機種の3構成を生成し、各215の製品複製と各19のテストSwiftの構文を確認した。SE条件は期待した生成テストターゲットだけに入る。Apple SDKの型検査、所有SEでの実アプリ枠・スクロール・撮影は未確認。
+
+### 英語の曜日付き日付と週送り（2026-12-03）
+
+- 英語のホームでは、学校日付を日本時間のまま、端末の地域に合わせて `Thu, Dec 3`（米国）や `Thu, 3 Dec`（英国）と表示する。日本語と未対応言語のフォールバックは従来の曜日括弧表記。英語の週送りでは日付選択の左右の矢印を使い、VoiceOverに Previous Week／Next Week を渡す。日付ボタンは幅に応じて月名表記、数値表記、折り返しを使う。
+- `weekControls|週送り|testHomeTimetableAndWeekCalendar|testNativeLocalizedTabRoutesKeepSchoolData` で #241 の週選択、#243 の初期表示、および [47048896027](https://github.com/n624-dev/takupoke-ios/actions/runs/47048896027/attempts/1) の通常英語4ケースの成功と独立VoiceOverケースの失敗を照合。既存の英語の実画面ケースに、ホームの日付順と、日付ボタンの左右・同じ高さにある44pt以上の操作枠を確認する検査を加えた。従来の日付ボタンの実タップと週選択を維持する。
+- Linux Swift 6.1.2で日付表示の実XCTest 6件、生成対象のSwift構文、ローカライズ検査11件、日英1,304項目、UIマニフェスト65件、テスト台帳518ファイルを確認した。修正後のApple SDKビルドと英語の撮影は限定CIで確認する。

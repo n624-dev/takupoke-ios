@@ -6,6 +6,11 @@ extension ApplicationChecks {
         let links = ui("一覧", "Links")
         let timetable = ui("時間割", "Timetable")
         captureLocalizedScreen("localized-home", title: ui("たくポケ", "Takupoke"))
+        if NativeUILanguage.language == "en" {
+            let date = app.staticTexts.matching(NSPredicate(
+                format: "label MATCHES %@", #"(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} [0-9]{1,2}"#))
+            XCTAssertEqual(date.count, 1)
+        }
 
         tab(links)
         let schoolLink = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch
@@ -25,6 +30,9 @@ extension ApplicationChecks {
 
         let calendar = visible(app.buttons.matching(identifier: "timetable-week-calendar").firstMatch, navigation: timetable)
         XCTAssertTrue(calendar.isEnabled && calendar.isHittable, app.debugDescription)
+        if NativeUILanguage.language == "en" {
+            verifyEnglishWeekArrows()
+        }
         calendar.tap()
         let weekPicker = ui("週を選ぶ", "Select Week")
         captureLocalizedScreen("localized-week-picker", title: weekPicker)
@@ -43,6 +51,29 @@ extension ApplicationChecks {
         let apply = app.navigationBars[classFilter].buttons[ui("適用", "Apply")]
         XCTAssertTrue(apply.waitForExistence(timeout: 10) && apply.isEnabled, app.debugDescription)
         captureWarningEvidence("localized-timetable-target-classes", anchor: apply, viewport: app.frame)
+    }
+
+    private func verifyEnglishWeekArrows() {
+        guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root),
+              let date = nodes.first(where: { $0.elementType == .button &&
+                  $0.identifier == "timetable-week-calendar" }) else {
+            XCTFail("The English week selector must expose its real calendar button")
+            return
+        }
+        let previous = nodes.filter { $0.elementType == .button && $0.label == "Previous Week" }
+        let next = nodes.filter { $0.elementType == .button && $0.label == "Next Week" }
+        XCTAssertFalse(previous.isEmpty && next.isEmpty, "Expected at least one available week arrow")
+        for arrows in [previous, next] {
+            XCTAssertLessThanOrEqual(arrows.count, 1)
+            for arrow in arrows {
+                XCTAssertTrue(arrow.isEnabled)
+                XCTAssertGreaterThanOrEqual(arrow.frame.width, 44)
+                XCTAssertGreaterThanOrEqual(arrow.frame.height, 44)
+                XCTAssertEqual(arrow.frame.midY, date.frame.midY, accuracy: 1)
+            }
+        }
+        if let arrow = previous.first { XCTAssertLessThanOrEqual(arrow.frame.maxX, date.frame.minX) }
+        if let arrow = next.first { XCTAssertGreaterThanOrEqual(arrow.frame.minX, date.frame.maxX) }
     }
 
     func testNativeLocalizedDataSettingsRoutes() throws {
