@@ -889,7 +889,10 @@ extension ApplicationChecks {
 
         @discardableResult
         func tapRow(_ title: String, on page: String, searchEarlierRows: Bool = false) -> CGFloat {
-            let matches = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title))
+            let dataDetail = dataTitles.contains(title)
+            let matches = dataDetail
+                ? app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(title), "))
+                : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title))
             let row = visible(matches.element(boundBy: 0), navigation: page, searchEarlierRows: searchEarlierRows)
             guard row.waitForExistence(timeout: 5), matches.count == 1,
                   let observed = try? row.snapshot(), observed.elementType == .button, observed.isEnabled,
@@ -899,7 +902,7 @@ extension ApplicationChecks {
                 return 0
             }
             let frame = observed.frame
-            if dataTitles.contains(title) {
+            if dataDetail {
                 // Activate the row in its trailing area, away from its title.
                 let window = app.frame
                 let offset = CGVector(dx: frame.minX + frame.width * 0.75 - window.minX, dy: frame.midY - window.minY)
@@ -1348,7 +1351,12 @@ extension ApplicationChecks {
         let list = ui("一覧", "Links"), data = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
         let network = ui("一覧を取得できませんでした。", "Unable to download links.")
         tab(list)
-        captureWarningEvidence("links-network-first-failed", anchor: requireWarning(network, screen: list))
+        let warnings = app.collectionViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", network))
+        let warning = visible(warnings.element, navigation: list, matchingSnapshot: {
+            $0.elementType == .staticText && $0.label.contains(network)
+        })
+        XCTAssertTrue(warning.exists, app.debugDescription)
+        captureWarningEvidence("links-network-first-failed", anchor: warning)
         tap(ui("リンク一覧を取得", "Download Links"))
         screen(data)
         XCTAssertTrue(visible(app.buttons[ui("学校アカウントで取得", "Download with School Account")], navigation: data).isHittable, app.debugDescription)
