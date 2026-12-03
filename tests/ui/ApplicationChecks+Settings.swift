@@ -1447,7 +1447,8 @@ extension ApplicationChecks {
         let missing = "このクラスの通常時間割がありません。"
         captureWarningEvidence("home-selected-class-unavailable", anchor: requireWarning(missing, screen: home))
         tab(week)
-        let saved = requireWarning("保存したクラス", screen: week)
+        let saved = requireWarning("保存したクラスの一部は現在の資料にありません。選択は保持しています。", screen: week)
+        XCTAssertEqual(app.buttons["timetable-class-selection"].label, "クラス、1-IT")
         captureWarningEvidence("week-selected-class-unavailable", anchor: saved)
         openFiles()
         tap("時間割変更の詳細を見る")
@@ -1477,7 +1478,8 @@ extension ApplicationChecks {
         XCTAssertTrue(content.exists, app.debugDescription)
         XCTAssertGreaterThan(content.frame.width, 0, "Require a measurable iPhone compatibility viewport")
         XCTAssertLessThan(content.frame.width, displayWidth, "Require the iPhone compatibility viewport")
-        captureWarningEvidence("ipad-phone-compatibility-home-warning", anchor: anchor, systemScreen: true)
+        captureWarningEvidence("ipad-phone-compatibility-home-warning", anchor: anchor,
+                               viewport: bodyViewport(navigation: home), systemScreen: true)
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "--warning-first-timetable-acquisition" }
@@ -1501,11 +1503,13 @@ extension ApplicationChecks {
                                          screen: week, earlier: true)
         XCTAssertGreaterThan(weekWarning.frame.width, headerWidth * 2)
         XCTAssertLessThanOrEqual(weekWarning.frame.width, content.frame.width)
-        captureWarningEvidence("ipad-phone-compatibility-week-warning", anchor: weekWarning, systemScreen: true)
+        captureWarningEvidence("ipad-phone-compatibility-week-warning", anchor: weekWarning,
+                               viewport: bodyViewport(navigation: week), systemScreen: true)
         let header = app.descendants(matching: .any)["timetable-day-" + first].firstMatch
         XCTAssertTrue(visible(header, navigation: week).label.contains("要確認"))
         XCTAssertLessThan(app.scrollViews["timetable-week-grid"].frame.width, displayWidth)
-        captureWarningEvidence("ipad-phone-compatibility-week-grid", anchor: header, systemScreen: true)
+        captureWarningEvidence("ipad-phone-compatibility-week-grid", anchor: header,
+                               viewport: bodyViewport(navigation: week), systemScreen: true)
     }
 }
 

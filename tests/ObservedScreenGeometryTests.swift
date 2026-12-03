@@ -69,6 +69,20 @@ final class ObservedScreenGeometryTests: XCTestCase {
         }
     }
 
+    func testPresentedCountdownNoticeFitsItsSheetBelowThePresentingTabBar() {
+        let window = CGRect(x: 0, y: 0, width: 393, height: 852)
+        let navigation = CGRect(x: 0, y: 75, width: 393, height: 106)
+        let presentingTab = CGRect(x: 0, y: 769, width: 393, height: 83)
+        let notice = CGRect(x: 26, y: 768 + 1.0 / 3, width: 341, height: 33 + 2.0 / 3)
+        let presentingBody = ObservedScreenGeometry.bodyViewport(app: window, navigation: navigation,
+                                                                 tab: presentingTab, keyboards: [], footers: [])
+        let sheetBody = ObservedScreenGeometry.bodyViewport(app: window, navigation: navigation,
+                                                            tab: nil, keyboards: [], footers: [])
+        XCTAssertFalse(ObservedScreenGeometry.contains(notice, in: presentingBody, scale: 3))
+        XCTAssertTrue(ObservedScreenGeometry.contains(notice, in: sheetBody, scale: 3))
+        XCTAssertFalse(ObservedScreenGeometry.contains(notice.offsetBy(dx: 0, dy: 51), in: sheetBody, scale: 3))
+    }
+
     func testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic() {
         let observations: [(headerY: CGFloat, viewportY: CGFloat)] = [
             (113, CGFloat(113).nextUp),
@@ -132,10 +146,12 @@ final class ObservedScreenGeometryTests: XCTestCase {
     func testObservedClippedRowsUseBoundedDragTowardBodyCenter() {
         let standard = CGRect(x: 0, y: 129, width: 393, height: 640)
         let settings = CGRect(x: 0, y: 135.5, width: 375, height: 448.5)
+        let status = CGRect(x: 0, y: 113, width: 393, height: 656)
         let observations: [(viewport: CGRect, target: CGRect, scale: CGFloat)] = [
             (standard, CGRect(x: 16, y: 730.333, width: 361, height: 52.333), 3),
             (standard, CGRect(x: 16, y: 62.667, width: 361, height: 52.333), 3),
             (settings, CGRect(x: 16, y: 556, width: 343, height: 149.5), 2),
+            (status, CGRect(x: 16, y: 807 + 1.0 / 3, width: 361, height: 112 + 2.0 / 3), 3),
         ]
         for (viewport, target, scale) in observations {
             XCTAssertFalse(ObservedScreenGeometry.contains(target, in: viewport, scale: scale))

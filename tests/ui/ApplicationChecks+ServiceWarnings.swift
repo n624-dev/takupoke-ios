@@ -96,11 +96,13 @@ extension ApplicationChecks {
     func testStatusShowsDeviceNetworkAndStorageFailures() {
         openWarningStatus()
         let network = warningStatusRow("status-device-network")
-        requireWarningLabel(network, includes: ["ネットワーク接続なし", "端末の接続状況です。"], on: "ステータス")
+        requireWarningLabel(network, includes: ["ネットワーク接続なし", "端末の接続状況です。"], on: "ステータス",
+                            missingRowScrollFraction: 0.4)
         captureWarningEvidence("status-device-network-unavailable", anchor: network)
 
         let storage = warningStatusRow("status-device-storage")
-        requireWarningLabel(storage, includes: ["ローカル保存データ", "保存データを読み込めません"], on: "ステータス")
+        requireWarningLabel(storage, includes: ["ローカル保存データ", "保存データを読み込めません"], on: "ステータス",
+                            missingRowScrollFraction: 0.4)
         captureWarningEvidence("status-device-storage-unavailable", anchor: storage)
     }
 
@@ -193,8 +195,9 @@ extension ApplicationChecks {
         app.collectionViews.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func requireWarningLabel(_ row: XCUIElement, includes texts: [String], on page: String) {
-        _ = visible(row, navigation: page, preserveNearbyRows: true)
+    private func requireWarningLabel(_ row: XCUIElement, includes texts: [String], on page: String,
+                                     missingRowScrollFraction: CGFloat = 0.25) {
+        _ = visible(row, navigation: page, missingRowScrollFraction: missingRowScrollFraction)
         let ready = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
                 guard row.exists else { return false }
