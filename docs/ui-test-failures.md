@@ -7424,3 +7424,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `7f8f1f9f` の [Appleホスト限定47071738959・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47071738959/job/144132648175)、macOS／Xcode 26.6。コンパイルは完了。09:10:10 UTCに `JapaneseDateDisplayTests.swift:50` で、英国地域の `Thu 1 Apr` とLinuxに合わせた期待値 `Thu, 1 Apr` が異なり、976件中1件だけ失敗した。別ジョブのiOS SDKビルドは成功。米国の `Thu, Apr 1` と日本語の曜日括弧書きは同じテスト内で通った。
 - `JapaneseDateDisplayTests|monthDayWithWeekday` で実出力とFoundationの地域書式を照合した。英国の曜日・日・月の順序と各値は固定し、観測した区切り2種類のどちらかを要求する。米国、日本語、日付値の比較、アプリの表示ロジックは維持する。
+
+### 統合候補のiOS 26.5週送りで着地直後の描画が95.897ms（2026-12-03）
+
+- `4e5a816b` の [週送り限定47070599114・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47070599114/job/144128727022)、iPhone 16／iOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は09:14:40 UTCに `ApplicationChecks+WeekAppearance.swift:498` の90ms条件で停止した。直前の枠が0.301865秒、次が0.397868秒。欠測・着地後の週本文再作成・計測用グリッドアクセスはいずれも0。スライド終端から次枠までの主スレッドCPU増加は約87.83ms。昇格からスクロール復帰までは0.59ms、最初の配置更新の処理は約0.74ms。ケース46.842秒。共通授業時刻・行事週のケースは253.439秒で成功した。
+- `horizontal-arrival|weekContentBuildsAfterArrival|TimetableWeekNoticeRows` で通常Bの46892941993、先行限定46945152318と現在のListの更新を照合した。授業の再作成が0でも、警告行の親は週IDが変わるたびに別のビューとして扱われていた。週切替時に警告の開閉状態だけをリセットできるようにし、List上の識別は維持する。今回の描画停止の全内訳と修正効果は未確定。90ms・実ドラッグ・週と警告の表示・VoiceOver・復旧後に週を変える警告の既存検査を維持する。

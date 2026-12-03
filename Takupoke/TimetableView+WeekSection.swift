@@ -376,17 +376,21 @@ private struct TimetableWeekNoticeDetail: View {
 private struct TimetableWeekNotices: View {
     let timetable: TimetableView
     @ObservedObject private var services = ApplicationData.shared.serviceStatus
-    private struct Presentation: Hashable {
-        let week: SchoolDate
-        let hasWarnings: Bool
-    }
+    @State private var expandedWeek: SchoolDate?
 
     var body: some View {
         let week = timetable.weekStart
         let notices = timetable.weekNotices(on: week, services: services)
         let summaries = notices.compactMap(\.summary)
-        TimetableWeekNoticeRows(timetable: timetable, notices: notices, summaries: summaries)
-            .id(Presentation(week: week, hasWarnings: !summaries.isEmpty))
+        let warningWeek = summaries.isEmpty ? nil : week
+        let isExpanded = warningWeek != nil && expandedWeek == warningWeek
+        // Keep the List rows' identity during landing and reset just the disclosure state.
+        TimetableWeekNoticeRows(timetable: timetable, notices: notices, summaries: summaries, isExpanded: isExpanded) {
+            expandedWeek = isExpanded ? nil : warningWeek
+        }
+        .onChange(of: warningWeek) { _, _ in
+            if expandedWeek != nil { expandedWeek = nil }
+        }
     }
 }
 
@@ -396,14 +400,13 @@ private struct TimetableWeekNoticeRows: View {
     let timetable: TimetableView
     let notices: [TimetableWeekNotice]
     let summaries: [String]
-    @State private var isExpanded = false
+    let isExpanded: Bool
+    let toggle: () -> Void
 
     var body: some View {
         if let first = summaries.first {
             let summary = summaries.count == 1 ? first : String(localized: "時間割の警告 \(summaries.count)件", comment: "Collapsed summary of multiple warnings in the weekly timetable.")
-            Button {
-                isExpanded.toggle()
-            } label: {
+            Button(action: toggle) {
                 HStack(spacing: 8) {
                     InlineWarning(verbatim: summary)
                     Spacer(minLength: 4)
