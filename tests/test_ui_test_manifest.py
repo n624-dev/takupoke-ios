@@ -2057,7 +2057,7 @@ METHOD
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
         self.assertEqual(len(expanded), 10)
         self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 18)
-        self.assertEqual(len(release_gate.REQUIRED), 25)  # Includes both W shards, six environment checks, and localization.
+        self.assertEqual(len(release_gate.REQUIRED), 27)  # Includes W1 and W2 on both OSes, six environment checks, and localization.
         self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
         self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)
