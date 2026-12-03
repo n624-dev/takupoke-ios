@@ -175,21 +175,34 @@ extension ApplicationChecks {
         let start = origin.withOffset(CGVector(dx: viewport.maxX - appFrame.minX - 30, dy: viewport.midY - appFrame.minY))
         start.press(forDuration: 0.08, thenDragTo: start.withOffset(CGVector(dx: -movement, dy: 0)),
                     withVelocity: .slow, thenHoldForDuration: 0)
-        let saturday = card(for: "架空土曜補講")
-        let sunday = grid.descendants(matching: .any)["timetable-day-" + days[6]].firstMatch
-        let event = grid.descendants(matching: .any)["timetable-event-架空日曜行事"].firstMatch
+        let sundayID = "timetable-day-" + days[6]
+        var weekend: (saturday: String, event: String)?
         let weekendReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let visible = grid.frame.intersection(self.bodyViewport(navigation: self.ui("時間割", "Timetable")))
-            guard self.contained(saturday, in: visible), self.contained(sunday, in: visible),
-                  event.exists, self.usable(event.frame) else { return false }
+            guard let observation = self.observeVisibleTarget(matching: {
+                $0.elementType == .scrollView && $0.identifier == "timetable-week-grid"
+            }, navigation: self.ui("時間割", "Timetable"), requiresKeyboard: false),
+                let measuredGrid = observation.target, let nodes = self.snapshotNodes(in: measuredGrid) else { return false }
+            let visible = observation.viewport.intersection(measuredGrid.frame)
+            let saturdayCards = nodes.filter { $0.elementType == .button && $0.label.contains("架空土曜補講") }
+            let sundayHeadings = nodes.filter { $0.identifier == sundayID }
+            let sundayEvents = nodes.filter { $0.identifier == "timetable-event-架空日曜行事" }
+            guard saturdayCards.count == 1, sundayHeadings.count == 1, sundayEvents.count == 1,
+                  let saturday = saturdayCards.first, let sunday = sundayHeadings.first, let event = sundayEvents.first,
+                  ObservedScreenGeometry.contains(saturday.frame, in: visible, scale: UIScreen.main.scale),
+                  ObservedScreenGeometry.contains(sunday.frame, in: visible, scale: UIScreen.main.scale),
+                  self.usable(event.frame) else { return false }
             // The full-day card centers its title. Require that point onscreen even when the card extends below it.
-            return visible.contains(CGPoint(x: event.frame.midX, y: event.frame.midY))
+            guard visible.contains(CGPoint(x: event.frame.midX, y: event.frame.midY)) else { return false }
+            weekend = (saturday.label, event.label)
+            return true
         }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [weekendReady], timeout: 10), .completed, app.debugDescription)
-        XCTAssertTrue(saturday.label.contains(ui("補講", "Make-up Lesson")))
-        XCTAssertEqual(event.label, "架空日曜行事")
-        XCTAssertEqual(try gridMetrics()["days"] as? [String], days)
-        captureWeekEvidence("week-weekend-makeup-and-event", showing: [saturday, sunday])
+        let observedWeekend = try XCTUnwrap(weekend)
+        XCTAssertTrue(observedWeekend.saturday.contains(ui("補講", "Make-up Lesson")))
+        XCTAssertEqual(observedWeekend.event, "架空日曜行事")
+        XCTAssertEqual(app.state, .runningForeground)
+        saveWarningEvidence("week-weekend-makeup-and-event", screenshot: app.screenshot(), label: observedWeekend.saturday)
+        XCTAssertEqual(try gridMetrics(allowScrolling: false)["days"] as? [String], days)
     }
     func testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork() {
         let home = ui("ホーム", "Home")

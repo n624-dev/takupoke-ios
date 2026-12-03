@@ -170,8 +170,8 @@ extension ApplicationChecks {
         // Query interactive hittability only when actually operating a control.
         return usable(frame) ? frame : .null
     }
-    private func observeVisibleTarget(matching: (any XCUIElementSnapshot) -> Bool,
-                                      navigation: String?, requiresKeyboard: Bool, includingFooter: Bool = true)
+    func observeVisibleTarget(matching: (any XCUIElementSnapshot) -> Bool,
+                              navigation: String?, requiresKeyboard: Bool, includingFooter: Bool = true)
         -> (app: CGRect, viewport: CGRect, target: (any XCUIElementSnapshot)?)? {
         guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root) else { return nil }
         let bars = nodes.filter { node in
