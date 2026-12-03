@@ -56,7 +56,9 @@ def valid_native_locale(profile, receipt, switched_language=None):
         preferences = {"en", switched_language}
         return (profile == "ja" and switched_language in {"ja", "en"} and app_language == switched_language
                 and base_locale in locales and region == "US" and preferred_language in preferences)
-    allowed_locales = {"fr_FR", "ja_FR"} if profile == "fr" else {expected["locale"]}
+    # Foundation's locale language can reflect the Simulator's system
+    # language. The bundle selection and requested language are separate.
+    allowed_locales = {"fr_FR", "ja_FR", "en_FR"} if profile == "fr" else {expected["locale"]}
     return (app_language == expected["appLanguage"] and base_locale in allowed_locales
             and region == expected["locale"].rsplit("_", 1)[1]
             and preferred_language == expected["requestedLanguage"])

@@ -153,7 +153,9 @@ extension SimulatorIdentityTestCase {
         let values = receipt.components(separatedBy: "|")
         guard values.count == 4 else { return XCTFail("Invalid native locale observation") }
         let locale = values[1].components(separatedBy: "@")[0].replacingOccurrences(of: "-", with: "_")
-        let accepted = NativeUILanguage.language == "fr" ? ["fr_FR", "ja_FR"] : [NativeUILanguage.locale]
+        // Locale.current can retain the Simulator's English language while
+        // the French region and Japanese bundle selection are both active.
+        let accepted = NativeUILanguage.language == "fr" ? ["fr_FR", "ja_FR", "en_FR"] : [NativeUILanguage.locale]
         let region = NativeUILanguage.locale.components(separatedBy: "_").last
         XCTAssertEqual(values[0], NativeUILanguage.appLanguage)
         XCTAssertTrue(accepted.contains(locale), "Unexpected active locale: \(values[1])")

@@ -415,9 +415,10 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             review.inspect_archive(forged, profile="en", **requirements)
 
     def test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region(self):
-        for observed in ("fr_FR", "ja_FR", "ja_FR@calendar=gregorian"):
+        for observed in ("fr_FR", "ja_FR", "en_FR", "ja_FR@calendar=gregorian"):
             self.assertTrue(evidence.valid_native_locale("fr", f"ja|{observed}|FR|fr"))
-        for wrong in ("en|en_FR|FR|fr", "ja|ja_JP|JP|fr", "ja|ja_FR|JP|fr", "ja|ja_FR|FR|ja"):
+        for wrong in ("en|en_FR|FR|fr", "fr|en_FR|FR|fr", "ja|en_FR|FR|en", "ja|en_US|US|fr",
+                      "ja|ja_JP|JP|fr", "ja|ja_FR|JP|fr", "ja|ja_FR|FR|ja"):
             self.assertFalse(evidence.valid_native_locale("fr", wrong))
         self.assertFalse(evidence.valid_native_locale("en", "en|en_FR|FR|en"))
         self.assertFalse(evidence.valid_native_locale("ja", "ja|ja_FR|FR|ja"))
