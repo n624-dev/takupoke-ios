@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`a0437bff5be96f98406fdf4ea82947165eec0ab57522248f9fb5b864e60bb8ef`
+`50e968f3f44ef60bf8c5277304fa364b0c950cebbb540c3d308204ef5c19afcf`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -333,6 +333,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
+- `test_week_warning_se_branch_requires_the_created_device_to_match_its_profile`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
 - `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`
 - `test_year_input_probe_keeps_preceding_case_and_reads_keyboard_settings_without_writes`

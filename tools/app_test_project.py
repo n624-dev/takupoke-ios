@@ -904,6 +904,8 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
     conditions = [language_conditions[language]]
     if os.environ.get('TKPK_VOICEOVER_AUTOMATION') == '1':
         conditions.append('TAKUPOKE_VOICEOVER_AUTOMATION')
+    if os.environ.get('TKPK_UI_SMALL_SE') == '1':
+        conditions.append('TAKUPOKE_TEST_SMALL_SE')
     app_target='D00000000000000000000001'
     for key,obj in generated['objects'].items():
         if obj.get('isa') in ['PBXProject','PBXNativeTarget','PBXGroup'] and key!=test_target: continue
