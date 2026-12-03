@@ -317,6 +317,9 @@ struct SimulatorApplication: App {
                 .overlay {
                     if ProcessInfo.processInfo.arguments.contains("--week-motion-probe") {
                         FixtureWeekMotionStatus()
+                        #if TAKUPOKE_WEEK_LANDING_PROFILE
+                        if applicationReady { FixtureWeekProfileStatus() }
+                        #endif
                     }
                     if ProcessInfo.processInfo.arguments.contains("--week-sequence-probe") {
                         FixtureWeekSequenceStatus()

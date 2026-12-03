@@ -6981,3 +6981,12 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 
 - `372f4b18` の[全体46892941993・試行1の通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830312)はiOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は17:51:10 UTCに `ApplicationChecks+WeekAppearance.swift:490` で高さ調整中99.6515msを観測し、90msの基準を超えた。26枠で欠測0件。往路で停止し、ケース59.042秒。
 - `461c5d15` の[限定46945152318・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945152318/attempts/1)は同じOSとSDKで着地を計測し、往路の最大66.370ms、復路49.968ms。28／29枠で欠測0件、ケース48.541秒。90msを超えた事象は限定1回では再現しなかった。通常UIは元の90ms基準と既存の計測を使う。
+
+## #245・#246 通常Bの週送りで横着地から最初の実枠が90msを超過（2026-12-03）
+
+- #245 head `9260119f`／実行ソース `50837f396ac31986187e7068267f0ae721bfa4cd`、[全体46963815599試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46963815599/attempts/1)、iOS 26.5／SDK 27.2。00:45:43 UTC、`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` が `ApplicationChecks+WeekAppearance.swift:490` で失敗した（51.808秒）。往路で横着地0.281416秒から最初の実枠0.414562秒まで133.147ms。26枠、欠測0件。最初の枠は着地先x=16pt・旧高251.667ptで、後続の高さ変更は最後まで記録された。往路の検査で停止し、復路と後続ケースは未到達。
+- #246 head `cb79e3ee`／実行ソース `4e3059827d5939e4f8e7255f622170aa63991b47` の[全体46895096665試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)、同SDKのiOS 26.5／27.0通常Bも同ケースの同じ往路で失敗した。iOS 26は23:21:38 UTC、46.489秒、100.075ms、32枠。iOS 27は21:04:31 UTC、34.495秒、99.024ms、34枠。両OSとも枠欠測0件で、着地先x=16pt・旧高251.667ptから高さ変更を最後まで記録した。先の#245全体46892941993でも同じ区間で99.652ms。超過した4計測の着地後の週表示内容の構築、診断用グリッド寸法の読取・書込はいずれも0件。原因は未確定。
+- `testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable|Height adjustment must keep drawing frames|horizontal-arrival|configuration-begin|sample-timeout` で N183-CI22、N185-CI9、正式529・試行2、外からの採取45143832553、限定46945152318を照合した。新旧4件の最長間隔は高さの途中ではなく、同じ往路の横着地から最初の実枠まで。配置設定は1.120〜2.455ms（旧#245は0.257ms）で、最後の横枠から最初の着地枠のmain CPUは86.240〜117.321ms。限定では最初の着地枠を33.204／26.907msで取得しており、失敗区間の呼出し別内訳は得られていない。次の計測で区間を逃さない方法と照合条件を[検証記録](verification.md#2026-12-03-通常bの週送りの着地時間245246)に記録した。
+
+- #245週送り診断の作業差分、Linux x86_64／Swift 6.1.2、2026-12-03。UI manifestは56件中1件が失敗。AppChecks生成器内の通常アプリ向けSwift条件の記述を固定文字列で照合する段階で停止した。限定のフラグ追加時に通常のDEBUG代入を条件式に書き換えていた。Appleのビルドと実画面は未到達。
+- 同じ作業差分のローカル `actionlint` 1.7.7は、限定ワークフローに以前からある `macos-26`／`xcode-27` Runnerラベルを未登録として報告した。ランナー設定を変更せず、この2ラベルを検査時の一時設定へ登録する。

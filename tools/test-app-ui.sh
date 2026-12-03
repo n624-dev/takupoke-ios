@@ -116,10 +116,13 @@ if [[ "${TKPK_UI_PROBE_CASE:-all}" != "all" ]]; then
     selection_args+=(--probe-case "$TKPK_UI_PROBE_CASE")
 fi
 system_size_check="$(python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode system-size)"
-python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" > "$scratch_dir/destinations" <<'PY'
+python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" "${TKPK_UI_PROBE_CASE:-}" > "$scratch_dir/destinations" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))
 runtimes = [r for r in s['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-') and int(r['version'].split('.')[0]) in (26,27)]
+if sys.argv[3] == 'week-landing-profile':
+    runtimes = [r for r in runtimes if r['version'] == '26.5']
+    if not runtimes: raise SystemExit('Week landing profile requires the iOS 26.5 simulator runtime')
 if not runtimes: raise SystemExit('No supported iOS simulator runtime installed')
 for major in ([int(sys.argv[2])] if sys.argv[2] else (27,26)):
     candidates=[r for r in runtimes if int(r['version'].split('.')[0])==major and (major != 27 or r['version'] == '27.0')]
@@ -158,7 +161,11 @@ while read -r device_type runtime; do
         # must not compete with our Swift compilation; all runs reuse this build.
         stage simulator-boot-enter
         bash tools/boot-simulator-ui.sh "$simulator_id" "$runtime" "App simulator boot"
-        start_simulator_ci_trace "$simulator_id"
+        if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-landing-profile" ]]; then
+            start_simulator_ci_trace "$simulator_id" "$scratch_dir/week-profile-events.log"
+        else
+            start_simulator_ci_trace "$simulator_id"
+        fi
         stage simulator-content-size-enter
         xcrun simctl ui "$simulator_id" content_size large
         stage simulator-ready
@@ -213,7 +220,11 @@ PY_BADGES
             hang_watch_pid=$!
         fi
         local phase_status=0
-        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "$@" 2>&1 | tee "$log_path" || phase_status=$?
+        local command=(xcodebuild "${xcode_args[@]}" "$@")
+        if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-landing-profile" ]]; then
+            command=(python3 -B tools/week_landing_profiler.py "$simulator_id" "$scratch_dir" "$log_path" "${command[@]}")
+        fi
+        python3 -B tools/timed_command.py "App UI $runtime shard $shard" "${command[@]}" 2>&1 | tee "$log_path" || phase_status=$?
         capture_failed_simulator_screen "$phase_status" "$simulator_id" "$scratch_dir" "$log_path"
         stop_hang_watch
         if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-appearance" || "${TKPK_UI_PROBE_CASE:-}" == "week-motion" ||

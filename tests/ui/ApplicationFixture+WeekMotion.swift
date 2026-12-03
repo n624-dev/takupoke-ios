@@ -217,6 +217,36 @@ struct FixtureWeekRowBounds: UIViewRepresentable {
     }
 }
 
+#if TAKUPOKE_WEEK_LANDING_PROFILE
+struct FixtureWeekProfileStatus: View {
+    @State private var recording = false
+
+    var body: some View {
+        ZStack {
+            Color.clear.accessibilityHidden(true)
+            if recording {
+                Text("Time Profiler").font(.system(size: 1)).foregroundStyle(.clear)
+                    .accessibilityIdentifier("fixture-week-landing-profile-recording")
+            }
+        }
+        .frame(width: 1, height: 1)
+        .allowsHitTesting(false)
+        .task {
+            let marker = FileManager.default.temporaryDirectory.appendingPathComponent("takupoke-week-profile-recording")
+            let expectedPID = String(ProcessInfo.processInfo.processIdentifier)
+            for _ in 0..<450 {
+                if (try? String(contentsOf: marker, encoding: .utf8)) == expectedPID {
+                    recording = true
+                    return
+                }
+                do { try await Task.sleep(for: .milliseconds(100)) }
+                catch { return }
+            }
+        }
+    }
+}
+#endif
+
 struct FixtureWeekMotionStatus: View {
     @ObservedObject private var recorder = FixtureWeekMotionRecorder.shared
     var body: some View {

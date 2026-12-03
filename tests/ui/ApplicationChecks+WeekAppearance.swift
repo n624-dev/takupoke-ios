@@ -342,6 +342,12 @@ extension ApplicationChecks {
 
     func testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable() throws {
         tab("時間割")
+        #if TAKUPOKE_WEEK_LANDING_PROFILE
+        guard app.staticTexts["fixture-week-landing-profile-recording"].waitForExistence(timeout: 45) else {
+            XCTFail("Time Profiler did not confirm recording before the first week pull")
+            return
+        }
+        #endif
         let calendar = app.buttons["timetable-week-calendar"]
         let initialWeek = calendar.label
         let grid = app.scrollViews["timetable-week-grid"]

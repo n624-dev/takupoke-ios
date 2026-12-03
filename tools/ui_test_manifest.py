@@ -128,6 +128,7 @@ PROBE_GROUPS = {
                         "testHomeTimetableAndWeekCalendar"),
     "week-motion": ("testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable",
                     "testTimetableCommonClocksAndEventOnlyWeekScale"),
+    "week-landing-profile": (WEEK_MOTION_TEST,),
     "week-navigation-and-yellow": ("testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable",
                                    "testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating",
                                    "testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch"),

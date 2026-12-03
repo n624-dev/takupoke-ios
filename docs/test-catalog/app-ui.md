@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`f04b622f6e609e7744f63bdff5a8caba491516fa308d1e07b506b25e5b6a3244`
+`81a9e411e3e41ec025edd544387c6c3c5f628501ebfc7850a84b0d68a349d5e0`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -11,6 +11,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
 TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh
+TKPK_TEST_IOS=26 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=week-landing-profile bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -71,6 +72,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tools/app_test_project.py](../../tools/app_test_project.py)
 - [tools/notification_service_trace.py](../../tools/notification_service_trace.py)
 - [tools/watch_app_hang.py](../../tools/watch_app_hang.py)
+- [tools/week_landing_profiler.py](../../tools/week_landing_profiler.py)
 - [tools/prepare-ios26-runtime.py](../../tools/prepare-ios26-runtime.py)
 - [tools/test-app-ui.sh](../../tools/test-app-ui.sh)
 - [tools/ui_test_manifest.py](../../tools/ui_test_manifest.py)
@@ -278,6 +280,13 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_only_rows_case_and_at_most_two_owned_processes_are_observed`
 - `test_no_snapshot_or_finished_phase_does_not_sample`
 - `test_normal_runner_collects_current_input_format_without_unrelated_body`
+
+## [tests/test_week_landing_profiler.py](../../tests/test_week_landing_profiler.py)
+
+- `test_focus_runs_only_the_original_case_in_its_first_phase`
+- `test_matches_owned_trace_clock_and_counts_only_main_thread_stacks_in_each_phase`
+- `test_rejects_missing_geometry_inconsistent_clock_and_truncated_trace`
+- `test_recording_marker_requires_a_fresh_start_and_still_owned_pid`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 

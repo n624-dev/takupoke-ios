@@ -8,7 +8,7 @@ on:
       focus:
         type: choice
         default: week-motion
-        options: [week-motion, week-navigation-and-yellow, yellow-contrast]
+        options: [week-motion, week-navigation-and-yellow, yellow-contrast, week-landing-profile]
 
 permissions:
   contents: read
@@ -24,6 +24,7 @@ env:
 jobs:
   native:
     name: Week regression native logic
+    if: inputs.focus != 'week-landing-profile'
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -38,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ios: [27, 26]
+        ios: ${{ fromJSON(inputs.focus == 'week-landing-profile' && '[26]' || '[27,26]') }}
     runs-on: xcode-27
     timeout-minutes: 30
     env:
