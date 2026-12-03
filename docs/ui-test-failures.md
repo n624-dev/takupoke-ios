@@ -7505,3 +7505,5 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `b6c3a3af` の [SE限定47090615617・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/job/144198269032)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2。検証済みの1ページの架空PDF（480,419バイト）を使い、試験・返却とも実ストアの検証、選択と解析の保存、アプリの再起動に成功した。水曜日に両種類のカードが並ぶ実枠も確認。11:52:49 UTCに `ApplicationChecks+Timetable.swift:1239` が、曜日振替のみを期待したところ週警告2件で停止した（322.810秒）。SHA-256を確認した失敗PNGでは、試験の月・水曜日に警告記号がなく、曜日振替の木曜に警告記号があった。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/artifacts/15715632653)
 - `needsClockValidation|consecutiveTimes|復旧後の週警告` で試験の起動時処理とiOS 26通常Wの試験取得警告を比較した。架空の復旧文書に連続時限の独立した時刻表はない。未確認を意味する `nil` にすると同じ資料を開き直して再解析するため、確認済みの空の表を保存する。試験・返却の実ストア、復旧後の週に曜日振替だけが残ること、次週で警告がなくなることは従来どおり要求する。
+
+- `bac07ee8` の [日本語の背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849384)、iPhone 16／iOS 26.5／SDK 27.2でも11:54:04 UTCに実初回許可待ちが失敗（159.687秒）。実通知スイッチ操作から許可要求の同期復帰まで成立し、OSの許可コールバックがなく、背景配信・複数件の文言は未到達。SpringBoard、runningboardd、lsd、usernotificationsdが稼働していた。英語iOS 27の受理未確認と同じ段階だが、下位原因は未確定。
