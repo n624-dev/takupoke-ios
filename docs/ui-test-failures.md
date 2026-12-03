@@ -7514,6 +7514,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 26の行訂正限定で時間割ファイルへの接触が取り消された（2026-12-03）
 
 - `e7b04781` の [限定47098214424・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47098214424/job/144224756258)、iPhone 16／iOS 26.5／SDK 27.2。`testChangeReviewShowsInvalidItemAndPreviewFailure` は設定タブを選び、本文内の「時間割ファイル」ボタンを確認した。アプリはボタン中央 `(196.67, 358)` の接触開始と約0.18秒後のUIKit `cancelled` を記録した。10秒内に遷移せず、最終AXにも設定バーと同じ有効ボタンが残り、144.945秒で失敗した。訂正とプレビュー警告には未到達。後続 `testChangeReviewWriteFailureKeepsEditsAndCanRetry` は147.417秒で成功。三つ目のケースの途中で限定Runner全体の1440秒の期限に達した。接触が取り消された下位原因は未確定。
+- `2da36483` の [限定47104609723・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47104609723/job/144246970027)、同機種・OS・SDKでは、修正した入口2箇所とも通り、`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope` は285.299秒で成功した。`testChangeReviewShowsInvalidItemAndPreviewFailure` も不正項目、見出し `INVALID` の実入力と反映が無効になるところまで成立。13:37:52 UTC、`ApplicationChecks+Navigation.swift:59` で「時間割のプレビュー」の全枠が可視領域に入らず失敗（156.269秒）。終了時AXに下端798ptのボタン、手前と背後で異なるナビゲーションバーがあった。画面への接触とプレビュー警告の撮影は未到達。XCTestの2件が終わった後、外側の1440秒の期限にも達した。
 
 ### LinuxでSwiftの全件と同時に実行したランタイム準備のPython検査が時間切れ（2026-12-03）
 
