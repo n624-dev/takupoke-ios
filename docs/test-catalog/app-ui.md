@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`f279fcbdd35e2c499524f28f30b50be8dccee7391c67b4791eb18d85dce16f3c`
+`85f91bad4c0abf0272baed89d55accb1559942270f955e4b68a609ca3baaa5e4`
 
 環境：Apple iOS26/27。LinuxはPython契約検査のみ
 
@@ -251,6 +251,7 @@ bash tools/test-app-ui.sh
 - `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
 - `testPresentedCountdownNoticeFitsItsSheetBelowThePresentingTabBar`
 - `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
+- `testRowHeightComparisonAllowsOnlyOnePhysicalPixel`
 - `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
 - `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
 - `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`

@@ -69,14 +69,29 @@ enum ObservedScreenGeometry {
         return CGPoint(x: area.midX, y: area.midY)
     }
 
-    private static func edge(_ value: CGFloat, scale: CGFloat) -> CGFloat {
-        let pixelEdge = (value * scale).rounded() / scale
+    private static func alignedPixel(_ value: CGFloat, scale: CGFloat) -> CGFloat? {
+        let pixel = (value * scale).rounded()
+        let pixelEdge = pixel / scale
         // Measure rounding noise in the observed points. Scaling the difference
         // can turn two representable point steps into three pixel-coordinate steps.
         guard pixelEdge.isFinite, value >= pixelEdge.nextDown.nextDown, value <= pixelEdge.nextUp.nextUp else {
-            return value
+            return nil
         }
-        return pixelEdge
+        return pixel
+    }
+
+    private static func edge(_ value: CGFloat, scale: CGFloat) -> CGFloat {
+        alignedPixel(value, scale: scale).map { $0 / scale } ?? value
+    }
+
+    static func rowHeightsMatch(_ row: CGRect, reference: CGRect, scale: CGFloat) -> Bool {
+        guard scale.isFinite, scale >= 1, usable(row), usable(reference) else { return false }
+        func pixelHeight(_ frame: CGRect) -> CGFloat {
+            let first = alignedPixel(frame.minY, scale: scale) ?? frame.minY * scale
+            let last = alignedPixel(frame.maxY, scale: scale) ?? frame.maxY * scale
+            return last - first
+        }
+        return abs(pixelHeight(row) - pixelHeight(reference)) <= 1
     }
 
     static func contains(_ frame: CGRect, in viewport: CGRect, scale: CGFloat) -> Bool {

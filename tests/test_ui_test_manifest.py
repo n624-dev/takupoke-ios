@@ -342,8 +342,21 @@ OBSERVE
         before_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[0]
         self.assertIn('gridMetrics(requiringTextFrames: true, allowScrolling: false)', before_capture)
         self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', before_capture)
+        self.assertIn('snapshotNodes(in: list.element.snapshot())', before_capture)
+        self.assertIn('let classRow = try rowFrame(for: observedButton("timetable-class-selection"))', before_capture)
+        self.assertIn('ObservedScreenGeometry.rowHeightsMatch(warningRow, reference: classRow, scale: scale)', before_capture)
+        self.assertIn('XCTAssertGreaterThanOrEqual(control.frame.height, 44)', before_capture)
+        self.assertIn('if !isSmallSE {', before_capture)
+        self.assertIn('environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone14,6"', before_capture)
+        self.assertIn('UIScreen.main.bounds.size == CGSize(width: 375, height: 667) && scale == 2', before_capture)
         self.assertNotIn('visible(', before_capture)
         self.assertNotIn('swipe', before_capture)
+        after_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[1]
+        small_phone = block(after_capture, 'if isSmallSE')
+        self.assertIn('visible(firstLesson.element,', small_phone)
+        self.assertIn('XCTAssertLessThan(scrolledCard.frame.minY, nativeCard.frame.minY', small_phone)
+        self.assertIn('XCTAssertEqual(try XCTUnwrap(scrolled["week"] as? String), try XCTUnwrap(initial["week"] as? String))', small_phone)
+        self.assertIn('ObservedScreenGeometry.containsCardContent(content', small_phone)
         self.assertIn('let fullLesson = visible(firstLesson.element', warning)
 
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):

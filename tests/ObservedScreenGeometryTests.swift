@@ -96,6 +96,29 @@ final class ObservedScreenGeometryTests: XCTestCase {
         }
     }
 
+    func testRowHeightComparisonAllowsOnlyOnePhysicalPixel() {
+        let classRow = CGRect(x: 16, y: 205.33333333333331, width: 361, height: 52.333333333333314)
+        let warningRow = CGRect(x: 16, y: 450.66666666666669, width: 361, height: 52.333333333333314)
+        XCTAssertTrue(ObservedScreenGeometry.rowHeightsMatch(warningRow, reference: classRow, scale: 3))
+        for onePixel in [-1.0 / 3, 1.0 / 3] {
+            let nearby = CGRect(x: warningRow.minX, y: warningRow.minY, width: warningRow.width,
+                                height: warningRow.height + onePixel)
+            XCTAssertTrue(ObservedScreenGeometry.rowHeightsMatch(nearby, reference: classRow, scale: 3))
+        }
+        for height in [52.74, 53, 74] {
+            let wider = CGRect(x: warningRow.minX, y: warningRow.minY, width: warningRow.width, height: height)
+            XCTAssertFalse(ObservedScreenGeometry.rowHeightsMatch(wider, reference: classRow, scale: 3))
+        }
+
+        let smallClassRow = CGRect(x: 16, y: 180, width: 343, height: 52)
+        let smallWarningRow = CGRect(x: 16, y: 412, width: 343, height: 52.5)
+        XCTAssertTrue(ObservedScreenGeometry.rowHeightsMatch(smallWarningRow, reference: smallClassRow, scale: 2))
+        XCTAssertFalse(ObservedScreenGeometry.rowHeightsMatch(smallWarningRow, reference: smallClassRow, scale: 3))
+        XCTAssertFalse(ObservedScreenGeometry.rowHeightsMatch(.null, reference: smallClassRow, scale: 2))
+        XCTAssertFalse(ObservedScreenGeometry.rowHeightsMatch(smallWarningRow, reference: .zero, scale: 2))
+        XCTAssertFalse(ObservedScreenGeometry.rowHeightsMatch(smallWarningRow, reference: smallClassRow, scale: 0))
+    }
+
     func testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset() {
         let measuredCard = CGRect(x: 106, y: 89, width: 58, height: 72)
         let content = CGRect(x: 109, y: 106, width: 52, height: 38)
