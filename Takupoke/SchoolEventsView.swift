@@ -115,7 +115,10 @@ private struct SchoolEventsResultView: View {
         List {
             Section("取得結果") {
                 LabeledContent("学校年度", value: String(localized: "\(startYear)年度"))
-                LabeledContent("年度の期間", value: String(localized: "\(startYear)年4月1日〜\(endYear)年3月31日"))
+                LabeledContent("年度の期間") {
+                    Text("\(startYear)年4月1日〜\(endYear)年3月31日")
+                        .accessibilityIdentifier("events-school-year-range")
+                }
                 LabeledContent("件数", value: String(localized: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件"))
                 LabeledContent("行事データの最終更新") {
                     Text(saved.fetchedAt, format: JapaneseDateDisplay.timestamp)
