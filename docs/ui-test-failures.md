@@ -7443,3 +7443,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `bac07ee8` の [統合PRのiPad警告47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849380)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。ホームの警告を確認してアプリを終了・起動した後、`testIPadRunsTheProductWarningInPhoneCompatibilityMode` は10:15:18 UTCに `x=0` 起点のタブバーから `(248.83, 1121)` の画面座標へ1回の接触を送った。10:16:08に `ApplicationChecks+Navigation.swift:24` で選択待機が失敗した（98.518秒）。終了時のAXでは互換ウインドウ内の同じタブバーの画面起点は `x=205`。処理前の実座標系が切り替わるまでの時間と、実UIKitへの接触先は未確定。時間割と警告の撮影は未到達。
 - `NativeTabActivation|互換ウインドウ|native tab tap did not select` で46861139154、46895096665、U63と照合した。互換資料テストのタブだけ、一意の実アイコンを確かめ、接触直前にXCTestで所属ウインドウを解決してアイコン中央に0.1秒の実接触を1度送る。元の45秒の選択条件、遷移先、警告・週グリッドの観察と3枚の撮影を維持する。
 - LinuxのUI契約検査は、最初の案が共通タブ操作に座標照会を持ち込んだため `test_both_suites_use_the_same_native_tab_contact` で拒否した。iPad互換の警告テスト内に操作を限定すると同チェックが成功した。既存iPhoneの接触コードは変更しない。
+
+### 統合PRのiOS 27通常Bで設定画面の照会が時間切れ（2026-12-03）
+
+- `bac07ee8` の [統合PRの通常B47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466294)、iPhone 16／iOS 27.0／SDK 27.2。`testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch` はオレンジの画面撮影後、10:17:16 UTCに本物の設定タブへ接触し、選択済みを確認した。続く設定の `NavigationBar` の照会が内部で2回再試行し、10:20:41に `ApplicationChecks.swift:256` の `Timed out while evaluating UI query` で終了（287.622秒）。週送り・カウントダウン・リンク設定・復旧など同じ通常Bの他のケースは後続を含め成功した。タブ選択が消失した形跡や下位の待ち先は未確定。
+- `NativeTabActivation|timed out while evaluating UI query|NavigationBar` で44741890239と現行の状態取得を照合した。選択済みタブの先に実遷移先があることを同じ10秒の範囲で確認する。実ウインドウのAXスナップショットから該当する一意のバーを読み、枠の取得と同じ観測で判定する。実タップ・選択判定・色の画素検査は維持する。

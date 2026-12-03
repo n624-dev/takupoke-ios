@@ -17,6 +17,7 @@ extension ApplicationChecks {
         requireSelectedTab(title)
     }
     func requireSelectedTab(_ title: String) {
+        let destination = title == ui("ホーム", "Home") ? ui("たくポケ", "Takupoke") : title
         let selected = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
                 let current = self.app.tabBars.buttons[title]
@@ -27,7 +28,16 @@ extension ApplicationChecks {
             XCTFail("Native tab tap did not select its current control: " + app.debugDescription)
             return
         }
-        screen(title == ui("ホーム", "Home") ? ui("たくポケ", "Takupoke") : title)
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+            let bars = nodes.filter { $0.elementType == .navigationBar && ($0.identifier == destination || $0.label == destination) }
+            return bars.count == 1 && self.usable(bars[0].frame)
+        }, object: nil)
+        guard XCTWaiter.wait(for: [opened], timeout: 10) == .completed else {
+            recoveryScreenshot("tab-navigation-unresolved-" + title)
+            XCTFail("The selected tab did not open its current navigation screen: \(destination)")
+            return
+        }
     }
     func tap(_ title: String, searchEarlierRows: Bool = false) {
         let e = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).element(boundBy: 0)
