@@ -216,6 +216,11 @@ PROBE_GROUPS = {
                                    "testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch"),
     "retention": ("testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals",),
     "warning-retention": ("testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation",),
+    "release-app-a": (
+        "testChangedRoomInHomeWeekAndList", "testEmptyDataCanBeConfigured",
+        "testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals",
+        "testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation",
+    ),
     "notifications": NOTIFICATION_PROBE_TESTS,
     "controls": CONTROL_PROBE_TESTS,
     "rows": ("testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch",),

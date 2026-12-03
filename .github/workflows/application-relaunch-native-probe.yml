@@ -29,6 +29,7 @@ on:
           - countdown-notification-route
           - countdown-and-yellow
           - yellow-contrast
+          - release-app-a
           - countdown-notification-context
           - countdown
           - input-delivery
