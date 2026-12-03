@@ -257,6 +257,7 @@ PROBE_GROUPS = {
                     "testHomeTimetableAndWeekCalendar"),
 }
 # Balanced using measured case durations, including the three OS size reruns.
+WARNING_SHARDS = ("W1", "W2")
 SHARDS = {
     "A": (
         "testHomeClockSettingChangesAcrossBoundariesUpdateTheActualInProgressLabel",
@@ -308,7 +309,7 @@ SHARDS = {
         "testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster",
         "testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",
     ),
-    "W": (
+    "W1": (
         "testSharedTimetableRectanglesFollowVisibleOverlap",
         TIMETABLE_WARNING_TEST,
         *SERVICE_WARNING_TESTS,
@@ -323,6 +324,8 @@ SHARDS = {
         "testCountdownSourceFetchAndOriginWarnings",
         "testCountdownClassOriginReadFailure",
         "testNotificationWarningAfterAuthorizationErrors",
+    ),
+    "W2": (
         *RECOVERY_WARNING_TESTS,
         "testUnopenableSavedPDFShowsRecoveryGuidance",
         "testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",
@@ -342,19 +345,16 @@ def probe_groups():
     # Importing the shared execution-identity validator is independent of
     # selecting the localization evidence checkpoints.
     owners = json.loads((ROOT / "tests/ui-warning-evidence.json").read_text(encoding="utf-8"))["captures"]
-    partitions = {shard: tests for shard, tests in SHARDS.items() if shard != "W"}
-    split = SHARDS["W"].index("testRecoveryWarningsShowMissingSourceAndFailedOCR")
-    partitions.update(W1=SHARDS["W"][:split], W2=SHARDS["W"][split:])
     native_delivery = {"testChangedDataProducesOneLocalNotification", COUNTDOWN_NOTIFICATION_TEST,
                        SCHOOL_COUNTDOWN_NOTIFICATION_TEST}
     return PROBE_GROUPS | {f"localization-errors-{shard}": tuple(test for test in tests if test in owners or test in native_delivery)
-                           for shard, tests in partitions.items()}
+                           for shard, tests in SHARDS.items()}
 
 
 REQUIRED_JOBS = frozenset(
     f"Application iOS {ios} UI {shard}" for ios in (26, 27) for shard in SHARDS
 )
-WARNING_ROUTE_JOBS = frozenset(f"Application iOS {ios} UI W" for ios in (26, 27))
+WARNING_ROUTE_JOBS = frozenset(f"Application iOS {ios} UI {shard}" for ios in (26, 27) for shard in WARNING_SHARDS)
 MANUAL_CASES = (
     "testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
     "testChangedOriginalCannotSubmitOrReplaceLastGood",

@@ -1974,7 +1974,7 @@ METHOD
         entries = re.findall(r"- ios: (26|27)\n\s+shard: ([AB])", simulator)
         self.assertEqual(len(entries), 4)
         self.assertEqual({f"Application iOS {ios} UI {shard}" for ios, shard in entries},
-                         manifest.REQUIRED_JOBS - {"Application iOS 26 UI W", "Application iOS 27 UI W"})
+                         manifest.REQUIRED_JOBS - manifest.WARNING_ROUTE_JOBS)
         self.assertIn("name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}", simulator)
         self.assertIn("TKPK_UI_SHARD: ${{ matrix.shard }}", simulator)
         release = workflow.split("  release:\n", 1)[1]
@@ -1988,6 +1988,11 @@ METHOD
         self.assertLess(release.index("tools/release_gate.py"), release.index("tools/publish.py"))
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                workflow, re.MULTILINE | re.DOTALL))
+        warnings = re.findall(r"- ios: (26|27)\n\s+shard: (W[12])\n\s+frontend: (gui|headless)", jobs["simulator-warning"])
+        self.assertEqual(warnings, [(ios, shard, {"26": "gui", "27": "headless"}[ios])
+                                    for ios in ("26", "27") for shard in manifest.WARNING_SHARDS])
+        self.assertEqual({f"Application iOS {ios} UI {shard}" for ios, shard, _ in warnings},
+                         manifest.WARNING_ROUTE_JOBS)
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", workflow.split("jobs:\n", 1)[0])
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", jobs["checks"])
         self.assertIn("uses: ./.github/workflows/ios-localization.yml", jobs["native-localization"])

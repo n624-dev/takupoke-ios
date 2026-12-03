@@ -414,10 +414,16 @@ jobs:
       matrix:
         include:
           - ios: 26
-            shard: W
+            shard: W1
+            frontend: gui
+          - ios: 26
+            shard: W2
             frontend: gui
           - ios: 27
-            shard: W
+            shard: W1
+            frontend: headless
+          - ios: 27
+            shard: W2
             frontend: headless
     runs-on: xcode-27
     timeout-minutes: 75

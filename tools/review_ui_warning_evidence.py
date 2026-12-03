@@ -9,14 +9,14 @@ import subprocess
 import tempfile
 import zipfile
 
-from ui_test_manifest import IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, TIMETABLE_WARNING_TEST
+from ui_test_manifest import IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS, TIMETABLE_WARNING_TEST
 from ui_warning_evidence import (CATALOG, FILE_NAME, MANIFEST_SCHEMA, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
                                  SMALL_TIMETABLE_LANGUAGES, SMALL_TIMETABLE_PROFILE, bounded_label, checkpoint_applies,
                                  language_settings, png_dimensions, read_json, valid_native_locale)
 
 REPO = "n624-dev/takupoke-ios"
 ARTIFACTS = {
-    **{f"ios-{version}-app-{shard}": (version, "iPhone 16") for version in (26, 27) for shard in ("A", "B", "W")},
+    **{f"ios-{version}-app-{shard}": (version, "iPhone 16") for version in (26, 27) for shard in SHARDS},
     **{f"ios-{version}-manual-{case}": (version, "iPhone 16") for version in (26, 27) for case in MANUAL_CASES},
     "small-dark": (26, "iPhone SE (3rd generation)"),
     "small-dark-timetable": (26, "iPhone SE (3rd generation)"),
