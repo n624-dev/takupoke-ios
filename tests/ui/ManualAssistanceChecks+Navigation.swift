@@ -272,11 +272,12 @@ extension ManualAssistanceChecks {
                                   $0.identifier.hasPrefix("manual-reviewed-") }) else { return false }
                         return nodes.contains { $0.elementType == .staticText || $0.elementType == .image }
                     })
-                    guard let row, let nodes = snapshotNodes(in: row) else { return nil }
-                    let text = nodes.first { $0.elementType == .staticText }?.label ?? ""
-                    let image = nodes.first { $0.elementType == .image }?.identifier ?? ""
-                    let relative = row.frame.offsetBy(dx: -listFrame.minX, dy: -listFrame.minY)
-                    return (row.frame, "\(row.label);\(text);\(image);\(relative)")
+                    if let row, let nodes = snapshotNodes(in: row) {
+                        let text = nodes.first { $0.elementType == .staticText }?.label ?? ""
+                        let image = nodes.first { $0.elementType == .image }?.identifier ?? ""
+                        let relative = row.frame.offsetBy(dx: -listFrame.minX, dy: -listFrame.minY)
+                        return (row.frame, "\(row.label);\(text);\(image);\(relative)")
+                    }
                 }
                 let cells = nativeCells ?? list.cells.allElementsBoundByIndex
                 nativeCells = cells
