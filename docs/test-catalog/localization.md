@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`6179ad7bed144c664ce034744d747451cedec938d566d3a0516dfba77c496fea`
+`b8d650d7ff8a54c74cf6d4e251168c4823d79dc4d5e3d368f157d0f7bf182ad1`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -57,6 +57,7 @@ bash tools/test-manual-ui.sh
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`
 - `test_missing_required_route_prevents_review`
 - `test_passing_xctest_without_its_required_capture_fails_collection`
+- `test_timed_out_attachment_export_uses_a_clean_directory_once`
 - `test_required_both_explicit_distinct_receipts`
 
 ## [tests/ui/ApplicationChecks+Localization.swift](../../tests/ui/ApplicationChecks+Localization.swift)

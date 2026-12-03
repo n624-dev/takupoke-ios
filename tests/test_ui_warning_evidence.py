@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 import struct
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -451,6 +452,51 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         manifest = evidence.read_json(output / args.phase / "manifest.json")
         self.assertEqual(manifest["result"], "passed")
         self.assertEqual(set(manifest["missing"]), {"retention-recovered-dialog", "retention-recovered-home"})
+        self.assertEqual(manifest["screenshots"], [])
+
+    def test_timed_out_attachment_export_uses_a_clean_directory_once(self):
+        xcresult = self.root / "owned.xcresult"
+        xcresult.mkdir()
+        expected = {CAPTURE, "retention-recovered-home"}
+        self.export_fixture([self.attachment | {"suggestedHumanReadableName": f"takupoke-warning--{name}.png"}
+                             for name in sorted(expected)])
+        args = argparse.Namespace(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining",
+                                  result="passed", device="iPhone 16", runtime="26.5", build="23F77",
+                                  sdk="27.2", appearance="light", text_size="large", xcresult=xcresult,
+                                  log=self.root / "native.log", fallback_log=self.root / "fallback.log",
+                                  output=self.root / "retry", tests=[TEST], language="ja")
+        destinations = []
+
+        def export(command, *, check, timeout):
+            self.assertTrue(check)
+            self.assertEqual(timeout, 120)
+            destination = Path(command[command.index("--output-path") + 1])
+            destinations.append(destination)
+            self.assertEqual(list(destination.iterdir()), [])
+            if len(destinations) == 1:
+                (destination / "manifest.json").write_text("incomplete export", encoding="utf-8")
+                raise subprocess.TimeoutExpired(command, timeout)
+            self.assertFalse(destinations[0].exists())
+            self.assertNotEqual(destination, destinations[0])
+            for file in self.export.iterdir():
+                (destination / file.name).write_bytes(file.read_bytes())
+
+        with patch.object(evidence.subprocess, "run", side_effect=export) as command:
+            evidence.collect(args)
+        self.assertEqual(command.call_count, 2)
+        manifest = evidence.read_json(args.output / args.phase / "manifest.json")
+        self.assertEqual({image["id"] for image in manifest["screenshots"]}, expected)
+        self.assertFalse(manifest["exportFailed"])
+        self.assertEqual(manifest["missing"], [])
+
+        args.output = self.root / "double-timeout"
+        with patch.object(evidence.subprocess, "run", side_effect=subprocess.TimeoutExpired("xcresulttool", 120)) as command:
+            with self.assertRaisesRegex(ValueError, "Could not export owned XCTest screenshot evidence"):
+                evidence.collect(args)
+        self.assertEqual(command.call_count, 2)
+        manifest = evidence.read_json(args.output / args.phase / "manifest.json")
+        self.assertTrue(manifest["exportFailed"])
+        self.assertEqual(set(manifest["missing"]), expected)
         self.assertEqual(manifest["screenshots"], [])
 
     def test_required_both_explicit_distinct_receipts(self):

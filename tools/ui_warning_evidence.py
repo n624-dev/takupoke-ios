@@ -241,12 +241,21 @@ def collect(args):
     export_error = None
     try:
         if args.xcresult.is_dir():
-            with tempfile.TemporaryDirectory(dir=args.xcresult.parent, prefix="owned-attachments-") as directory:
-                export_dir = Path(directory)
-                subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(args.xcresult),
-                                "--output-path", str(export_dir)], check=True, timeout=120)
-                if (export_dir / "manifest.json").is_file():
-                    records = export_checkpoints(export_dir, output, selected, registered, args.text_size, args.language)
+            attempts = 2 if args.result == "passed" else 1
+            for attempt in range(attempts):
+                with tempfile.TemporaryDirectory(dir=args.xcresult.parent, prefix="owned-attachments-") as directory:
+                    export_dir = Path(directory)
+                    try:
+                        subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(args.xcresult),
+                                        "--output-path", str(export_dir)], check=True, timeout=120)
+                    except subprocess.TimeoutExpired:
+                        if attempt + 1 == attempts:
+                            raise
+                        print("XCTest attachment export timed out; retrying once in a fresh directory.", flush=True)
+                        continue
+                    if (export_dir / "manifest.json").is_file():
+                        records = export_checkpoints(export_dir, output, selected, registered, args.text_size, args.language)
+                    break
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         export_error = error
     missing = sorted(expected - {record["id"] for record in records})

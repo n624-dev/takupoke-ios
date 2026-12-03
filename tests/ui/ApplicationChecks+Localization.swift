@@ -285,24 +285,34 @@ extension ApplicationChecks {
         }
         preferences.launch()
         setting("General").tap()
+        XCTAssertTrue(preferences.navigationBars["General"].waitForExistence(timeout: 10), preferences.debugDescription)
         setting("Language & Region").tap()
-        let japanese = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
-                                                                  "Japanese", "日本語")).firstMatch
-        if !japanese.exists {
-            let add = preferences.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Add Language")).firstMatch
-            XCTAssertTrue(add.isHittable, preferences.debugDescription)
+        let languages = preferences.navigationBars["Language & Region"]
+        XCTAssertTrue(languages.waitForExistence(timeout: 10), preferences.debugDescription)
+        let japaneseLabel = NSPredicate(format: "label == %@ OR label == %@", "Japanese", "日本語")
+        let preferredJapanese = preferences.cells.matching(japaneseLabel)
+        if preferredJapanese.count == 0 {
+            let addButtons = preferences.buttons.matching(identifier: "ADD_PREFERRED_LANGUAGE")
+            let add = addButtons.element(boundBy: 0)
+            XCTAssertTrue(add.waitForExistence(timeout: 10), preferences.debugDescription)
+            XCTAssertEqual(addButtons.count, 1, preferences.debugDescription)
+            XCTAssertEqual(add.label, "Add Language…")
+            XCTAssertTrue(add.isEnabled && add.isHittable, preferences.debugDescription)
             add.tap()
             let search = preferences.searchFields.firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
             search.tap()
             search.typeText("Japanese")
+            let japanese = preferences.staticTexts.matching(japaneseLabel).firstMatch
             XCTAssertTrue(japanese.waitForExistence(timeout: 10), preferences.debugDescription)
             japanese.tap()
             let keepEnglish = preferences.buttons["Use English"].firstMatch
             XCTAssertTrue(keepEnglish.waitForExistence(timeout: 10), preferences.debugDescription)
             keepEnglish.tap()
-            XCTAssertTrue(japanese.waitForExistence(timeout: 15), preferences.debugDescription)
+            XCTAssertTrue(languages.waitForExistence(timeout: 15), preferences.debugDescription)
+            XCTAssertTrue(preferredJapanese.element(boundBy: 0).waitForExistence(timeout: 15), preferences.debugDescription)
         }
+        XCTAssertEqual(preferredJapanese.count, 1, preferences.debugDescription)
         preferences.terminate()
     }
 
