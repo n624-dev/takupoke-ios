@@ -536,8 +536,8 @@ extension ApplicationChecks {
     }
     func testFileFailuresKeepResultsAndStayInTheirOwnDetails() {
         XCTAssertTrue(app.tabBars.buttons[ui("設定", "Settings")].waitForExistence(timeout: 30))
-        // These titles occupy the same number of full-width characters. The two
-        // production warning paths should wrap and scale equally at both sizes.
+        // Check that both production warning paths scale with the same typography.
+        // At accessibility large, the longer English warning wraps one more line.
         let warningLabels = app.collectionViews.staticTexts
         func height(_ title: String, searchEarlier: Bool = false, largerThan baseline: CGFloat? = nil) -> CGFloat {
             let isChange = title == ui("時間割変更", "Timetable Changes")
@@ -569,7 +569,11 @@ extension ApplicationChecks {
         let enlarged = (changes: height(ui("時間割変更", "Timetable Changes"), searchEarlier: true, largerThan: standard.changes),
                         exam: height(ui("試験時間割", "Exam Timetable"), largerThan: standard.exam))
         XCTAssertGreaterThan(enlarged.changes, standard.changes)
-        XCTAssertEqual(enlarged.changes, enlarged.exam, accuracy: 1)
+        XCTAssertGreaterThan(enlarged.exam, standard.exam)
+        let accessibilityLarge = UITraitCollection(preferredContentSizeCategory: .accessibilityLarge)
+        let calloutLineHeight = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: accessibilityLarge).lineHeight
+        let expectedDifference = NativeUILanguage.appLanguage == "en" ? calloutLineHeight : 0
+        XCTAssertEqual(enlarged.changes - enlarged.exam, expectedDifference, accuracy: 1)
         app.buttons["fixture-type-size"].tap()
         app.buttons["標準"].tap()
         tab(ui("設定", "Settings"))
