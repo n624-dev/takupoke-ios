@@ -7690,3 +7690,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### Linux全検査で模擬Runtimeの180秒試験がホスト側の15秒で停止（2026-12-03）
 
 - `1e3d07a5`、Debian 13／Python 3.12／Swift 6.1.2、Python全434件、511.609秒。`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` と `partial-verifying-expired-ready` の子プロセスが15秒で停止。エラー2、環境条件でスキップ2。Swiftの別ジョブや実iOSは同時実行していない。この2モードは仮想時刻を1秒ずつ進めるが、各観測に別の模擬 `xcrun` のPython起動を求めていた。実Appleのカタログ接続失敗とは別。`partial-verifying-stuck|partial-verifying-expired-ready` で旧4e2852f1、6164d371、e32fcd2bの記録と両ソースを照合した。仮想時計の再登録後の読み取りだけを同じ模擬実装で子プロセス内で実行し、回数・180秒の境界・所有・削除・取り込みの判定、実時間30秒の別ケース、ホスト側15秒を維持する。
+
+### 統合PRのiOS 27.0通常BでUI検査stepが終了1（2026-12-03）
+
+- `6b815d76`（統合ソース `743dec8f`）、[47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756350)、iPhone 16／iOS 27.0／SDK 27.2。`Exercise app screens with synthetic data` が22:10:18 UTCに開始し、22:50:58に終了1。GitHubの注記は終了コードのみ。ジョブの詳細ログはコネクタ接続切れ、直接取得は403、実行全体のCLIログは未完了のため、停止したケース・期待値は未確定。旧iOS 27のVoiceOver・通知失敗と同一とは判断していない。
