@@ -1349,7 +1349,8 @@ extension ApplicationChecks {
 extension ApplicationChecks {
     func testFirstAcquisitionFailureOpensRecoveryFromListAndSetup() {
         let list = ui("一覧", "Links"), data = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
-        let network = ui("一覧を取得できませんでした。", "Unable to download links.")
+        let network = ui("一覧を取得できませんでした。通信状態を確認して再試行してください。",
+                         "Unable to download the links. Check your connection and retry.")
         tab(list)
         let warnings = app.collectionViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", network))
         let warning = visible(warnings.element, navigation: list, matchingSnapshot: {
