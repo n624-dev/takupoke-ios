@@ -211,6 +211,7 @@ jobs:
 
           requested = os.environ["REQUESTED_CASE"]
           entry, = (entry for entry in matrix() if entry["name"] == requested)
+          entry = entry | {"name": "localization-27-ipad-warning-ja-diagnostic", "language": "ja"}
           with open(sys.argv[1], "a", encoding="utf-8") as output:
               output.write("matrix=" + json.dumps({"include": [entry]}, separators=(",", ":")) + "\n")
           PYTHON

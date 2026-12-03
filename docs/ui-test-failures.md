@@ -7447,3 +7447,5 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `57f0a1ea` の [iPad限定47085585182・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47085585182/job/144181096132)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。互換ウインドウのアイコンを1回押して時間割を開き、5日分のグリッドを読み、展開した試験資料の週警告を撮影した。11:00:11 UTCに `ApplicationChecks+Settings.swift:1621` の日付見出しラベルで停止（93.531秒）。直前に11月9日の実見出しに到達した。日付とグリッドの画像証拠は合格扱いにしない。
 - `ipad-phone-compatibility-week-grid|TimetableView+GridHeaders|Needs attention` で製品のカタログとiPhoneの同じ日付警告を照合した。設定の短い状態文言は `Needs Attention`、日付見出しのVoiceOver文言は `Needs attention. Details are above the weekly timetable.`。テストは日付見出しの実ラベルに日英の案内全文を要求する。実際の互換画面の遷移・大きさと撮影条件を維持する。
+
+- 同じ `bac07ee8` の [日本語の正式iPad互換47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466653) も、ホームの実警告を撮った後、タブバーを `x=0` の枠として `(248.33, 1121)` に一度接触し、108.894秒で失敗した。終了時のタブバーの実枠は同じく `x=205`。米国英語の正式ジョブと同じ停止段階で、修正済み米国英語の限定47092623388では同じ入口と展開、対象日見出し、撮影に成功している。既存の撮影要件と実ラベルを、日本語の同じiPad互換ウインドウで照合する。
