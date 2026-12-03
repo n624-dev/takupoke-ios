@@ -1489,9 +1489,23 @@ extension ApplicationChecks {
             tap(ui("\(file)のファイルを選ぶ", "Select \(file) File"))
             let guide = app.staticTexts[instruction].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 15), app.debugDescription)
-            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", ui("キャンセル", "Cancel")])).firstMatch
-            XCTAssertTrue(cancel.waitForExistence(timeout: 10), app.debugDescription)
-            XCTAssertTrue(cancel.isEnabled && cancel.isHittable, app.debugDescription)
+            let cancelButtons = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@",
+                                                                  "Cancel", ["Cancel", "キャンセル"]))
+            var foundCancel: XCUIElement?
+            var ambiguous = false
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let matches = cancelButtons.allElementsBoundByAccessibilityElement
+                if matches.count > 1 { ambiguous = true; return true }
+                guard let button = matches.first, self.contained(button, in: self.app.frame),
+                      button.isEnabled, button.isHittable else { return false }
+                foundCancel = button
+                return true
+            }, object: app)
+            guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed,
+                  !ambiguous, let cancel = foundCancel else {
+                XCTFail("Files must expose one visible, enabled Cancel button: " + app.debugDescription)
+                return
+            }
             captureWarningEvidence(checkpoint, anchor: guide, viewport: app.frame, systemScreen: true)
             cancel.tap()
             XCTAssertTrue(guide.waitForNonExistence(timeout: 15), app.debugDescription)

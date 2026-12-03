@@ -38,10 +38,11 @@ extension ApplicationChecks {
         screen(countdownEditor)
     }
 
-    private func setWarningTestSwitch(_ title: String, enabled: Bool, page: String) {
+    private func setWarningTestSwitch(_ title: String, enabled: Bool, page: String,
+                                      thumbDragDuration: TimeInterval? = 0.33) {
         let row = visible(app.switches[title], navigation: page)
         XCTAssertEqual(row.value as? String, enabled ? "0" : "1")
-        tapNativeSwitch(row, navigation: page, thumbDragDuration: 0.33)
+        tapNativeSwitch(row, navigation: page, thumbDragDuration: thumbDragDuration)
         let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", enabled ? "1" : "0"), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 15), .completed, app.debugDescription)
     }
@@ -106,10 +107,12 @@ extension ApplicationChecks {
         openCountdownPlanEditor("架空の進捗編集")
         // The editor initially chooses today's date when progress is enabled.
         // This saved plan began two days ago, so the actual control creates an invalid origin.
-        setWarningTestSwitch(ui("進捗を表示", "Show Progress"), enabled: true, page: countdownEditor)
+        setWarningTestSwitch(ui("進捗を表示", "Show Progress"), enabled: true, page: countdownEditor,
+                             thumbDragDuration: scheduleSwitchDragDuration)
         captureCountdownWarning("countdown-input-progress-origin-invalid", ui("進捗の起点日は、開始日より前に設定してください。", "Set the progress start date before the event start date."),
                                 page: countdownEditor)
-        setWarningTestSwitch(ui("進捗を表示", "Show Progress"), enabled: false, page: countdownEditor)
+        setWarningTestSwitch(ui("進捗を表示", "Show Progress"), enabled: false, page: countdownEditor,
+                             thumbDragDuration: scheduleSwitchDragDuration)
         XCTAssertFalse(app.staticTexts[ui("進捗の起点日は、開始日より前に設定してください。", "Set the progress start date before the event start date.")].exists)
         setWarningTestSwitch(ui("通知を予約", "Schedule Notifications"), enabled: true, page: countdownEditor)
         tapToolbar("countdown-save", bar: countdownEditor)

@@ -10047,3 +10047,9 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - 統合PR `bac07ee8` のiPhone 16／iOS 26.5／SDK 27.2、米国英語の背景通知は許可画面から実Allowを押し、OS許可の応答を受けた。アプリの背景遷移後の架空更新を1件・2件とも通知センターで受信し、153.276秒で成功した。Codexは2枚を直接開き、`Check 1 timetable change.` と `Check 2 timetable changes.`、画像とmanifestのSHA-256を確認した。別のOS標準通知も画面下に写っていた。同じ統合PRの日本語iOS 26.5と英語iOS 27.0の許可停止は別結果として記録する。 [iOS 26英語通知](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849349) · [実通知の画像2枚](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15724779074)
 - 同じiOS 26.5の英語の拒否専用ケースは82.938秒で成功。SpringBoardで実際の「Don’t Allow」を押し、拒否応答、両種類がオフのままの通知画面と「Open iOS Settings」を確認した。撮影した許可ダイアログと拒否後画面の両PNGはCodexが直接確認し、manifestのSHA-256と照合した。 [拒否の実行](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849314) · [画像2枚](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15716623091)
 - `en_FR|fr_FR|testNativeUnsupportedLanguageFallsBackToJapanese` で実画像、Foundationの地域とバンドルの日本語選択を照合した。フランス語指定・フランス地域・日本語バンドルの3条件は維持し、Foundationの現在ロケールに実測した `en_FR` を加える。実画面でも日本語のタブ、ホーム、曜日付き日付を要求する。英語やフランス語のバンドル、他地域、異なる要求言語は拒否する。 [実行](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849400)
+
+### 2026-12-03　日本語・英語の年度表示とiOS 27通常Wの停止点
+
+- iOS 27.0／SDK 27.2の限定47116679159・試行1では、学校行事の年度別保全と復旧は日本語で合格し、試験・返却の復旧にある年度と時刻は日本語・米国英語ともに合格した。英語の学校行事は警告本文がXCTestの識別子上限を超えた。文字列を省略せず、同じ英語・日本語全文を `label ==` で照合する。正常年の更新、異常年の再取得、再起動後の確認を維持する。
+- 失敗索引を「CountdownEditorWarnings」「進捗スイッチ」「Browse View」「Cancel」で確認した。通常Wの進捗操作では実Switchの値と枠を取得でき、0.33秒の横移動後も値0だった。iOS 27の実通知設定で使用している50msの接触を進捗のオンとオフに使う。iOS 26.5と日付・通知の操作は従来どおり。進捗の警告とその消失を引き続き確認する。
+- ファイル選択はN53、N140と照合した。今回のOS階層にはFilesの画面があったが「キャンセル」は幅1ptの別型で、実ボタンの操作には進んでいない。既存の標準Cancelの試験と同じく、OSの識別子も対象にし、一意で表示内にある操作可能な実ボタンを待ってから接触を送る。幅1ptの別型や案内のジェスチャで合格にせず、両入口で案内の消失と未選択の維持を確認する。限定ではファイル選択の失敗時にも架空の画面を3日保存する。

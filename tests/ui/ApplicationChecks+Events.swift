@@ -91,6 +91,7 @@ extension ApplicationChecks {
         let events = ui("学校行事", "School Events")
         let invalidYearText = ui("西暦1900〜9998の学校年度を入力してください。", "Enter a school year from 1900 through 9998.")
         let repairRequiredText = ui("再取得が必要", "Download Again")
+        let warning = app.staticTexts.matching(NSPredicate(format: "label == %@", warningText)).firstMatch
         func selectYear(_ digits: String, replacing: Bool, dismissKeyboardFrom label: String) {
             let field = app.textFields[ui("学校年度（空欄なら現在の学校年度）", "School Year (Blank for Current School Year)")]
             for _ in 0..<6 {
@@ -183,7 +184,6 @@ extension ApplicationChecks {
         XCTAssertFalse(app.buttons[ui("学校行事を更新", "Update School Events")].exists, app.debugDescription)
         captureWarningEvidence("events-invalid-year", anchor: invalidYearRow)
         selectYear("2032", replacing: true, dismissKeyboardFrom: ui("取得済み", "Downloaded"))
-        let warning = app.staticTexts[warningText].firstMatch
         _ = visible(warning)
         XCTAssertTrue(app.buttons[ui("学校行事を更新", "Update School Events")].isEnabled, app.debugDescription)
         recoveryScreenshot("ios-events-cache-warning")
@@ -192,7 +192,7 @@ extension ApplicationChecks {
         tap(ui("学校行事を更新", "Update School Events"))
         let healthyUpdated = expectation(
             for: NSPredicate { _, _ in
-                self.app.buttons[self.ui("学校行事を更新", "Update School Events")].isEnabled && self.app.staticTexts[warningText].firstMatch.exists
+                self.app.buttons[self.ui("学校行事を更新", "Update School Events")].isEnabled && warning.exists
             }, evaluatedWith: app)
         wait(for: [healthyUpdated], timeout: 20)
         openSavedEvent(2032, title: "架空行事更新2032")
@@ -209,7 +209,7 @@ extension ApplicationChecks {
         tab(ui("設定", "Settings"))
         tapSchoolEventsInSettings()
         screen(events)
-        XCTAssertFalse(app.staticTexts[warningText].exists, app.debugDescription)
+        XCTAssertFalse(warning.exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts[repairRequiredText].exists, app.debugDescription)
         openSavedEvent(2033, title: "架空行事更新2033")
         print(
