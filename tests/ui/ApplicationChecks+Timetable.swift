@@ -122,12 +122,13 @@ extension ApplicationChecks {
         XCTAssertEqual(standardScale, 1)
         let sourceCards = [card(for: "架空科目A"), card(for: "架空試験A"), card(for: "架空返却A"), card(for: "架空月曜変更")]
         _ = visible(sourceCards[0], navigation: ui("時間割", "Timetable"))
-        captureWeekEvidence("week-multi-source-standard", showing: sourceCards)
+        captureWeekEvidence("week-multi-source-standard", showing: sourceCards, scrollVertically: true)
         let enlarged = try selectTypeSize("大")
         XCTAssertGreaterThan(try XCTUnwrap(enlarged["scale"] as? Double), standardScale)
         XCTAssertEqual(enlarged["days"] as? [String], days)
         _ = visible(sourceCards[0], navigation: ui("時間割", "Timetable"))
-        captureWeekEvidence("week-multi-source-enlarged", showing: sourceCards, textSize: "extra-extra-extra-large")
+        captureWeekEvidence("week-multi-source-enlarged", showing: sourceCards,
+                            textSize: "extra-extra-extra-large", scrollVertically: true)
         let restored = try selectTypeSize("標準")
         XCTAssertEqual(restored["scale"] as? Double, standardScale)
 
@@ -812,13 +813,34 @@ extension ApplicationChecks {
             .matching(NSPredicate(format: "label CONTAINS %@", subject)).element(boundBy: 0)
     }
 
-    private func captureWeekEvidence(_ id: String, showing items: [XCUIElement], textSize: String? = nil) {
+    private func captureWeekEvidence(_ id: String, showing items: [XCUIElement], textSize: String? = nil,
+                                     scrollVertically: Bool = false) {
         let grid = app.scrollViews["timetable-week-grid"]
-        let viewport = bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)
-        guard let anchor = items.first, items.allSatisfy({ contained($0, in: viewport) }) else {
-            return XCTFail("The current week viewport does not contain every card for " + id)
+        let timetable = ui("時間割", "Timetable")
+        let limit = scrollVertically ? 6 : 0
+        for attempt in 0...limit {
+            let body = bodyViewport(navigation: timetable)
+            let viewport = body.intersection(grid.frame)
+            let frames = items.map { $0.exists ? $0.frame : CGRect.null }
+            guard let anchor = items.first, frames.allSatisfy(usable) else {
+                return XCTFail("The current week did not expose every card for \(id);frames=\(frames)")
+            }
+            let group = frames.reduce(CGRect.null) { $0.union($1) }
+            if ObservedScreenGeometry.contains(group, in: viewport, scale: UIScreen.main.scale) {
+                captureWarningEvidence(id, anchor: anchor, viewport: viewport, textSize: textSize)
+                return
+            }
+            print("UI_WEEK_EVIDENCE checkpoint=\(id);attempt=\(attempt);viewport=\(viewport);frames=\(frames)")
+            guard attempt < limit, let drag = ObservedScreenGeometry.scrollDrag(for: group, in: body) else {
+                return XCTFail("The current week viewport does not contain every card for " + id)
+            }
+            // Keep the leading days in place and scroll the outer List vertically.
+            let frame = app.frame
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: drag.start.x - frame.minX, dy: drag.start.y - frame.minY))
+            let end = origin.withOffset(CGVector(dx: drag.end.x - frame.minX, dy: drag.end.y - frame.minY))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
         }
-        captureWarningEvidence(id, anchor: anchor, viewport: viewport, textSize: textSize)
     }
 
     private func captureWeekNoticeEvidence(_ id: String, anchor: XCUIElement, textSize: String? = nil) {
