@@ -13,6 +13,7 @@ on:
           - controls
           - rows
           - change-target-upgrade
+          - release-warning-review-contact
           - material-detail-navigation
           - rows-context
           - weekday-carryover
@@ -104,7 +105,7 @@ jobs:
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
-      TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout' && '1' || '0' }}
+      TKPK_UI_EVIDENCE: ${{ (matrix.probe_case == 'release-warning-review-contact' || (inputs.capture_synthetic_screens && matrix.probe_case == 'week-layout')) && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
@@ -121,6 +122,12 @@ jobs:
           test "$TKPK_UI_PROBE_CASE" = week-layout
           test "$TKPK_TEST_IOS" = 27
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
+      - name: Require the iOS and SDK of the original review preview failure
+        if: matrix.probe_case == 'release-warning-review-contact'
+        run: |
+          test "$TKPK_TEST_IOS" = 26
+          test "$TKPK_EXPECTED_IOS_SDK" = 27.2
+          test "$TKPK_SIMULATOR_FRONTEND" = gui
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
       - name: Prepare shipping iOS 27.0 for the focused comparison
@@ -167,7 +174,7 @@ jobs:
         if: always() && env.TKPK_UI_EVIDENCE == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: focused-week-layout-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
+          name: focused-${{ matrix.probe_case }}-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
