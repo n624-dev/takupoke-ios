@@ -7443,3 +7443,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `bac07ee8` の [統合PRのiPad警告47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849380)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。ホームの警告を確認してアプリを終了・起動した後、`testIPadRunsTheProductWarningInPhoneCompatibilityMode` は10:15:18 UTCに `x=0` 起点のタブバーから `(248.83, 1121)` の画面座標へ1回の接触を送った。10:16:08に `ApplicationChecks+Navigation.swift:24` で選択待機が失敗した（98.518秒）。終了時のAXでは互換ウインドウ内の同じタブバーの画面起点は `x=205`。処理前の実座標系が切り替わるまでの時間と、実UIKitへの接触先は未確定。時間割と警告の撮影は未到達。
 - `NativeTabActivation|互換ウインドウ|native tab tap did not select` で46861139154、46895096665、U63と照合した。互換資料テストのタブだけ、一意の実アイコンを確かめ、接触直前にXCTestで所属ウインドウを解決してアイコン中央に0.1秒の実接触を1度送る。元の45秒の選択条件、遷移先、警告・週グリッドの観察と3枚の撮影を維持する。
 - LinuxのUI契約検査は、最初の案が共通タブ操作に座標照会を持ち込んだため `test_both_suites_use_the_same_native_tab_contact` で拒否した。iPad互換の警告テスト内に操作を限定すると同チェックが成功した。既存iPhoneの接触コードは変更しない。
+### iPad互換モードのタブ遷移後、英語の日付警告ラベルの照合に失敗（2026-12-03）
+
+- `57f0a1ea` の [iPad限定47085585182・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47085585182/job/144181096132)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。互換ウインドウのアイコンを1回押して時間割を開き、5日分のグリッドを読み、展開した試験資料の週警告を撮影した。11:00:11 UTCに `ApplicationChecks+Settings.swift:1621` の日付見出しラベルで停止（93.531秒）。直前に11月9日の実見出しに到達した。日付とグリッドの画像証拠は合格扱いにしない。
+- `ipad-phone-compatibility-week-grid|TimetableView+GridHeaders|Needs attention` で製品のカタログとiPhoneの同じ日付警告を照合した。設定の短い状態文言は `Needs Attention`、日付見出しのVoiceOver文言は `Needs attention. Details are above the weekly timetable.`。テストは日付見出しの実ラベルに日英の案内全文を要求する。実際の互換画面の遷移・大きさと撮影条件を維持する。

@@ -1618,7 +1618,10 @@ extension ApplicationChecks {
         captureWarningEvidence("ipad-phone-compatibility-week-warning", anchor: weekWarning,
                                viewport: bodyViewport(navigation: week), systemScreen: true)
         let header = app.descendants(matching: .any)["timetable-day-" + first].firstMatch
-        XCTAssertTrue(visible(header, navigation: week).label.contains(ui("要確認", "Needs Attention")))
+        let warningLabel = ui("要確認。詳細は週の時間割の上部にあります",
+                              "Needs attention. Details are above the weekly timetable.")
+        let headerLabel = visible(header, navigation: week).label
+        XCTAssertTrue(headerLabel.contains(warningLabel), headerLabel)
         XCTAssertLessThan(app.scrollViews["timetable-week-grid"].frame.width, displayWidth)
         captureWarningEvidence("ipad-phone-compatibility-week-grid", anchor: header,
                                viewport: bodyViewport(navigation: week), systemScreen: true)
