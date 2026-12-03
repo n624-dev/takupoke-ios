@@ -138,7 +138,9 @@ extension ApplicationChecks {
             let matches = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", subject))
             let candidate = matches.element(boundBy: 0)
             XCTAssertTrue(candidate.waitForExistence(timeout: 10), app.debugDescription)
-            _ = visible(candidate, navigation: ui("時間割", "Timetable"))
+            // Restoring the text size can preserve horizontal scroll from the enlarged capture.
+            guard revealWeekItems([candidate], checkpoint: "merged-lesson-detail",
+                                  scrollVertically: true, scrollHorizontally: true) != nil else { return }
             // Several weekdays can have the same subject. The rendered full label
             // includes the real date, class, period range and subject for this card.
             let label = candidate.label
@@ -849,6 +851,14 @@ extension ApplicationChecks {
 
     private func captureWeekEvidence(_ id: String, showing items: [XCUIElement], textSize: String? = nil,
                                      scrollVertically: Bool = false, scrollHorizontally: Bool = false) {
+        guard let viewport = revealWeekItems(items, checkpoint: id, scrollVertically: scrollVertically,
+                                             scrollHorizontally: scrollHorizontally),
+              let anchor = items.first else { return }
+        captureWarningEvidence(id, anchor: anchor, viewport: viewport, textSize: textSize)
+    }
+
+    private func revealWeekItems(_ items: [XCUIElement], checkpoint: String,
+                                 scrollVertically: Bool, scrollHorizontally: Bool) -> CGRect? {
         let grid = app.scrollViews["timetable-week-grid"]
         let timetable = ui("時間割", "Timetable")
         let limit = scrollVertically || scrollHorizontally ? 6 : 0
@@ -856,19 +866,20 @@ extension ApplicationChecks {
             let body = bodyViewport(navigation: timetable)
             let viewport = body.intersection(grid.frame)
             let frames = items.map { $0.exists ? $0.frame : CGRect.null }
-            guard let anchor = items.first, frames.allSatisfy(usable) else {
-                return XCTFail("The current week did not expose every card for \(id);frames=\(frames)")
+            guard !frames.isEmpty, frames.allSatisfy(usable) else {
+                XCTFail("The current week did not expose every card for \(checkpoint);frames=\(frames)")
+                return nil
             }
             let group = frames.reduce(CGRect.null) { $0.union($1) }
             if ObservedScreenGeometry.contains(group, in: viewport, scale: UIScreen.main.scale) {
-                captureWarningEvidence(id, anchor: anchor, viewport: viewport, textSize: textSize)
-                return
+                return viewport
             }
-            print("UI_WEEK_EVIDENCE checkpoint=\(id);attempt=\(attempt);viewport=\(viewport);frames=\(frames)")
+            print("UI_WEEK_EVIDENCE checkpoint=\(checkpoint);attempt=\(attempt);viewport=\(viewport);frames=\(frames)")
             let vertical = scrollVertically ? ObservedScreenGeometry.scrollDrag(for: group, in: body) : nil
             let horizontal = scrollHorizontally ? ObservedScreenGeometry.horizontalScrollDrag(for: group, in: viewport) : nil
             guard attempt < limit, let drag = vertical ?? horizontal else {
-                return XCTFail("The current week viewport does not contain every card for " + id)
+                XCTFail("The current week viewport does not contain every card for " + checkpoint)
+                return nil
             }
             // Use the outer list for vertical movement and the week grid for horizontal movement.
             let frame = app.frame
@@ -877,6 +888,7 @@ extension ApplicationChecks {
             let end = origin.withOffset(CGVector(dx: drag.end.x - frame.minX, dy: drag.end.y - frame.minY))
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
         }
+        return nil
     }
 
     private func captureWeekNoticeEvidence(_ id: String, anchor: XCUIElement, textSize: String? = nil) {
