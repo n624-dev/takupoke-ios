@@ -216,14 +216,21 @@ extension ApplicationChecks {
 
         back(to: groupTitle)
         back(to: review)
-        tap(ui("シート・見出しの設定", "Sheet and Header Settings"), searchEarlierRows: true)
+        let headerSettings = ui("シート・見出しの設定", "Sheet and Header Settings")
+        tap(headerSettings, searchEarlierRows: true)
         let dateHeader = visible(app.textFields["change-editor-header-2"], navigation: review)
         XCTAssertEqual(dateHeader.value as? String, "月日")
         XCTAssertTrue(dateHeader.isHittable && dateHeader.isEnabled)
         dateHeader.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         dateHeader.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "INVALID\n")
         XCTAssertEqual(dateHeader.value as? String, "INVALID")
-        XCTAssertFalse(app.navigationBars[review].buttons[ui("反映する", "Apply")].isEnabled)
+        let apply = app.navigationBars[review].buttons[ui("反映する", "Apply")]
+        XCTAssertFalse(apply.isEnabled)
+        // Close the expanded settings section before moving to the preview.
+        // Its input fields otherwise occupy the entire visible scrolling area.
+        tap(headerSettings, searchEarlierRows: true)
+        XCTAssertTrue(dateHeader.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(apply.isEnabled)
         let preview = ui("時間割のプレビュー", "Timetable Preview")
         let link = visible(app.collectionViews.buttons[preview], navigation: review, missingRowScrollFraction: 0.25,
                            matchingSnapshot: { $0.elementType == .button && $0.label == preview })
