@@ -7564,6 +7564,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### VoiceOverのタイムアウト後に設定アプリの前景を確認できない（2026-12-03）
 
 - `6bd36e9f` の [47115437585・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47115437585/job/144285055991)、iPhone 16／iOS 27.0／SDK 27.2、米国英語、GUI。UIKitとXCTestでVoiceOver有効、同じアプリが前景復帰し見出しへの接触まで確認。45秒間の実発話は0件で、14:25:17 UTCの最初の `moveForward` が同じCode 3を返した（132.813秒）。失敗後に設定アプリをアクティブ化したが、前景化の確認を取れず、設定画面での対照操作は未成立。回収時のAppleサービス4種は稼働していた。アプリのカードだけの問題か、OSのVoiceOver操作サービスの問題かをこの結果からは判定できない。
+- `67e6e256` の [47128198892・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47128198892/job/144330345947) は設定を先に起動し、14秒後にOSの待ちを抜けた。15:06:58 UTCに `ApplicationChecks+Timetable.swift:765` で、設定だけが前景であることの確認に失敗（50.757秒）。実VoiceOver有効化、Generalへの接触と読み上げは未到達。OS設定で `moveForward` も失敗したとは扱わない。
 
 ### iOS 27の正式な通知拒否シナリオがOSのダイアログ前で停止（2026-12-03）
 
@@ -7582,4 +7583,3 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `ef9836a9` の [47119557586・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47119557586/job/144299613467)、iPhone 16／iOS 26.5／SDK 27.2、日本語。曜日エラーの詳細と撮影、実「月日」の `INVALID` 入力、「反映する」が無効の照合まで成立。シートの本文観測6回ともプレビューはAXに現れず、15:02:50 UTCに `ApplicationChecks+Navigation.swift:324` で失敗（176.803秒）。失敗時PNG（SHA-256 `0dede719784f8d670edac02c2b2d811fa7d58d514550bdb731c59fb4a0314a3f`）は実見出し入力欄と `INVALID` を表示し、プレビューは表示外。スクロールは本文中央の入力欄が並ぶ領域から始まっていたが、各操作の転送先は未確定。
 - [アプリ別言語の限定47125790193・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47125790193/job/144321719736)、iPhone 16／iOS 27.0／SDK 27.2。14:59:23 UTCに `xctrunner` の実起動が `NSPOSIXErrorDomain Code=64 Host is down` で停止し、AppleはSpringBoardのクラッシュの可能性を報告した。XCTestは開始せず、「Use English (US)」の操作は未確認。
-- `67e6e256` の [47128198892・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47128198892/job/144330345947) は設定を先に起動し、14秒後にOSの待ちを抜けた。15:06:58 UTCに `ApplicationChecks+Timetable.swift:765` で、設定だけが前景であることの確認に失敗（50.757秒）。実VoiceOver有効化、Generalへの接触と読み上げは未到達。OS設定で `moveForward` も失敗したとは扱わない。
