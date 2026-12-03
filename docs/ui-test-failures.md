@@ -7646,3 +7646,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 27の言語変更後の通知検査が、言語の設定より前の権限要求で停止（2026-12-03）
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849588)、iPhone 16／iOS 27.0／SDK 27.2。アプリの実Switchから18:06:07 UTCに `notification-on-binding`、`notification-auth-request`、`notification-auth-returned` を観測。45秒後も要求中で、許可ダイアログや応答を確認できず `ApplicationChecks+Notifications.swift:379` で停止（107.384秒）。別の試行2でOS設定の実言語切替後に `Host is down` となった件とは停止点が異なる。言語変更前に予約した通知の配信回数と表示言語は未確認。
+
+### 旧iPhone SE英語の警告検査で拡大撮影後の再起動が架空データ準備で停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849463)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、米国英語。標準文字の警告と火曜1限への縦移動、警告の展開、資料詳細、最大文字の開閉と日付見出しまで撮影した。18:15:05 UTCの再起動の後、18:15:12に生成アプリの `TakupokeApp.swift:154` で `Synthetic fixture initialization failed: invalidState`。XCTestはアプリのクラッシュを報告して300.255秒で失敗。警告解消後の状態の撮影はこの旧実行では完了していない。
+- 修正後の `e2562f3e` の [英語限定47120094347](https://github.com/n624-dev/takupoke-ios/actions/runs/47120094347/job/144301495443) は同じiPhone・OS・SDKで復旧後まで通った。旧PRの失敗と別に記録する。 [旧実行の部分画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15759116933)
