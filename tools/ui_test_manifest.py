@@ -180,6 +180,7 @@ LOCALIZATION_PROBES = {
     "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
 }
 PROBE_GROUPS = {
+    "english-file-warning-scale": ("testFileFailuresKeepResultsAndStayInTheirOwnDetails",),
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
