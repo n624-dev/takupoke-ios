@@ -7544,3 +7544,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### #247 未対応のフランス語で日本語画面を表示し、Foundationの地域識別子が `en_FR` になる（2026-12-03）
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849400)、iPhone 16／iOS 27.0／SDK 27.2、要求 `fr`／地域 `FR`。`testNativeUnsupportedLanguageFallsBackToJapanese` は13:54:28 UTC、`SimulatorIdentityTestCase.swift:159` のFoundationの現在ロケール照合で `en_FR` を観測し停止した（32.603秒）。アプリのバンドルが選んだ言語 `ja` の前段階は通った。失敗PNG（SHA-256 `53f8fbc4db3833d3188d331a39aac29a9d63ddf243621825adffc5f42add7eed`）は、ホーム・タブと曜日付き日付を日本語で描画した。通常の成功画像の採取には未到達。 [失敗時の実画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15731765803)
+
+### iOS 27通常Wの操作停止とジョブの時間切れ（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466483)、iPhone 16／iOS 27.0／SDK 27.2、日本語。75分のジョブ期限付近の14:04:46 UTCに操作中止を記録。32ケース成功、11ケース失敗。残りの通知ケースと成果物の回収は未完了。
+- `testCountdownEditorWarningsMatchNativeInputsAndFailedWrite` は保存失敗表示と再起動後の日付照合を通過した後、13:08:56 UTCに停止（144.288秒、`ApplicationChecks+CountdownWarnings.swift:46`）。進捗スイッチは画面内にあり、操作後も値0のまま。次の起点日警告と通知警告の確認には未到達。
+- `testSetupAndMaterialsCancelTheNativeFilePicker` は通常時間割の実ファイルピッカーと案内を表示し、13:45:46 UTCに停止（45.020秒、`ApplicationChecks+Settings.swift:1475`）。OSの階層に `Browse View (Picker)` は存在した。「キャンセル」は幅1ptの `Other` として露出し、テストが検索した `Button` は見つからなかった。実際の閉じる操作と初期設定側の入口には未到達。
+- `testDistributedFailuresKeepSavedDataAndClearAfterRetry` はリンク一覧まで開いたが、13:16:08 UTCに `ApplicationChecks+Navigation.swift:306` で停止（118.191秒）。保存リンクのボタンの実ラベルは「架空リンクA、お気に入り」、子の本文は「架空リンクA」。テストが旧ラベル全体を検索していた。新しいラベルに対応した限定iOS 26.5は合格済み。
+- 変更確認のプレビューと保存再試行、取得と解析の警告の区別、保存領域の読み込みエラー2件、学校行事の取得失敗・中止2件、週の警告と復旧も失敗した。先行する個別記録にあるナビゲーション検索・資料の組み立て・言語観測・表示枠の修正をこの試行は含まない。週の警告ケースでは13:57:39 UTCにアプリのクラッシュを記録し、復旧後の確認には到達しなかった。修正後の日本語iPhone SEの限定47110289173では復旧と翌週の確認まで通過した。
