@@ -7600,3 +7600,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849350)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption` は実復旧画面、開始操作、「Full Document to Apply」と資料全体を使う説明まで確認した。その上にある採用前の案内を見つけられず15:16:09 UTCに `ApplicationChecks+Recovery.swift:211` で停止（55.578秒）。元PDF、空欄、採用、保存後の撮影は未到達。同じジョブの試験・返却プレビューの撮影は成立した。
 - `tools/app_test_project.py` の架空資料プレビューは採用前の状態を日本語の固定値で代入し、アプリ本体の `PDFRecoveryCoordinator.swift` は同じキーを `NSLocalizedString` で解決する。検索語は「採用前に元のPDFと内容」「check the original PDF」「instrument_recovery_fixture」。架空プレビュー側も既存の翻訳キーを参照させ、英語の全文・採用の条件を保持する。
+
+### iOS 26.5の手動訂正取り下げで準備と実操作が40分の上限に達した（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466673)、iPhone 16／iOS 26.5／SDK 27.2、日本語。`testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` はビルド成功後の端末起動に約9分46秒、XCTest開始後は取り下げ枠と原本表示の2撮影まで進んだ。16:04:02 UTCに準備と実行を合わせた2400秒の上限で停止。XCTestの終端、実採用後の状態と画像の取り出しは未確認。英語の同ケースは同じ統合試行のiOS 26.5で成功。今回の日本語の結果は操作失敗と区別する。
