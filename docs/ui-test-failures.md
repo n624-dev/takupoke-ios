@@ -7583,3 +7583,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `ef9836a9` の [47119557586・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47119557586/job/144299613467)、iPhone 16／iOS 26.5／SDK 27.2、日本語。曜日エラーの詳細と撮影、実「月日」の `INVALID` 入力、「反映する」が無効の照合まで成立。シートの本文観測6回ともプレビューはAXに現れず、15:02:50 UTCに `ApplicationChecks+Navigation.swift:324` で失敗（176.803秒）。失敗時PNG（SHA-256 `0dede719784f8d670edac02c2b2d811fa7d58d514550bdb731c59fb4a0314a3f`）は実見出し入力欄と `INVALID` を表示し、プレビューは表示外。スクロールは本文中央の入力欄が並ぶ領域から始まっていたが、各操作の転送先は未確定。
 - [アプリ別言語の限定47125790193・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47125790193/job/144321719736)、iPhone 16／iOS 27.0／SDK 27.2。14:59:23 UTCに `xctrunner` の実起動が `NSPOSIXErrorDomain Code=64 Host is down` で停止し、AppleはSpringBoardのクラッシュの可能性を報告した。XCTestは開始せず、「Use English (US)」の操作は未確認。
+
+### iOS 26.5の手動3項目で設定タブ接触後のOS照会が停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466888)、iPhone 16／iOS 26.5／SDK 27.2、GUI、日本語。アプリの架空資料準備と有効なタブ枠を確認し、15:16:53 UTCに設定タブの実アイコンへ一回接触。UIKitは開始と解放を配送した。直後の `tabBars.buttons` の全要素照会が内部で約86秒止まり、15:18:20に `ManualAssistanceChecks.swift:28` の「Timed out while evaluating UI query」で失敗（156.140秒）。選択済みの照会は戻らず、3項目の同意と4項目目の拒否には未到達。
