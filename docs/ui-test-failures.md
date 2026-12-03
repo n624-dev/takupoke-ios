@@ -7560,3 +7560,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 27の「Use English (US)」でアプリ別言語設定の前段が停止（2026-12-03）
 
 - `e5057b5e` の [47118125379・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47118125379/job/144294586872)、iPhone 16／iOS 27.0／SDK 27.2、端末は米国英語。前回止まった「Add Language…」を押し、検索入力から実「日本語」行を押せた。14:13:44 UTCに `ApplicationChecks+Localization.swift:310` で停止（59.025秒）。Appleの優先言語シートの選択肢には「Use Japanese」「Use English (US)」「Cancel」があり、検査が待った「Use English」はなかった。英語を優先したまま日本語を追加する操作とアプリ別言語の切替は未到達。
+
+### VoiceOverのタイムアウト後に設定アプリの前景を確認できない（2026-12-03）
+
+- `6bd36e9f` の [47115437585・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47115437585/job/144285055991)、iPhone 16／iOS 27.0／SDK 27.2、米国英語、GUI。UIKitとXCTestでVoiceOver有効、同じアプリが前景復帰し見出しへの接触まで確認。45秒間の実発話は0件で、14:25:17 UTCの最初の `moveForward` が同じCode 3を返した（132.813秒）。失敗後に設定アプリをアクティブ化したが、前景化の確認を取れず、設定画面での対照操作は未成立。回収時のAppleサービス4種は稼働していた。アプリのカードだけの問題か、OSのVoiceOver操作サービスの問題かをこの結果からは判定できない。
