@@ -7464,3 +7464,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `bac07ee8` の [英語背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849435)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。実スイッチへの接触、10:52:42 UTCの一回のOS許可要求と同期復帰が記録された。45秒以内にSpringBoardの許可ボタンと許可コールバックが見つからず、`ApplicationChecks+Notifications.swift:379` で失敗した（137.526秒）。SpringBoard、runningboardd、lsd、usernotificationsdの稼働を確認した。終了時はアプリが前景にあり、2種類ともオフ、許可要求は応答待ち。通知の初回基準、1件・複数件の背景配信、通知の文言は未到達。
 - 同じハッシュのアプリと端末全体の失敗PNG（230,664バイト、SHA-256 `d43208f4f3374fd99d2dd498cd873e4e4bc5be4d101068fb83325796eac74238`）をログと照合して、英語の通知画面と、OSの許可ダイアログが出ていない状態を直接確認した。 `notification-auth-returned|permission and enablement|TAKUPOKE_NOTIFICATION_SERVICES` で限られた単独ケースの先行結果と照合する。OS側で応答しなかった下位原因は未確定。
+
+### 統合PRの英語画面4件成功、VoiceOver初回の移動に未応答（2026-12-03）
+
+- `bac07ee8` の [英語画面47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849288)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。クラス・学科、データ設定、サポートと初期設定、主要タブと原文データの4ケースが成功した。別のVoiceOver過程では10:52:14 UTCの有効化と、10:52:16の実見出しへの接触を観測した。45秒の間に見出しの発話は得られず、10:53:16に最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` を返した。ケース113.728秒。授業カードの発話を観測できなかった。
+- 終了後にSpringBoard、backboardd、AccessibilityUIServerが動作し、VoiceOverTouchは停止状態で終了コード0。テストは後片付けでVoiceOverをオフにするので、これは読み上げ中のプロセス状態を示さない。`UI_VOICEOVER|VoiceOverTouch|moveForward` でU66・U74、限定47048896027、47069175810、47074867306を照合した。次の限定診断では、実移動・照合を変えずに、アプリが稼働中にUIKitがVoiceOverの有効化を認識したかだけを観測する。
