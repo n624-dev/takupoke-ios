@@ -341,7 +341,7 @@ extension ApplicationChecks {
         }
         XCTAssertTrue(app.buttons[ui("初期設定", "Setup")].exists)
         tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"), searchEarlierRows: true)
-        screen(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
+        screen(ui("リンク・名称・授業時刻", "Data & Updates"))
         for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times")] {
             XCTAssertTrue(
                 app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists,
@@ -477,7 +477,7 @@ extension ApplicationChecks {
         back(to: countdown)
         back(to: settings)
         tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
-        screen(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
+        screen(ui("リンク・名称・授業時刻", "Data & Updates"))
         XCTAssertTrue(app.buttons[ui("学校アカウントで取得", "Download with School Account")].waitForExistence(timeout: 5), app.debugDescription)
         for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times")] {
             let row = app.buttons.matching(
@@ -526,7 +526,7 @@ extension ApplicationChecks {
         XCTAssertTrue(notice.waitForExistence(timeout: 10), app.debugDescription)
         captureWarningEvidence("home-data-update-available", anchor: visible(notice))
         notice.tap()
-        XCTAssertTrue(app.navigationBars[ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars[ui("リンク・名称・授業時刻", "Data & Updates")].waitForExistence(timeout: 5))
         for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times")] {
             XCTAssertTrue(
                 app.buttons.matching(
@@ -829,11 +829,11 @@ extension ApplicationChecks {
         screen(links)
         captureWarningEvidence("links-network-failed-cached", anchor: requireWarning(retained, screen: links))
         tap(ui("リンク一覧の更新を確認", "Check for Link Updates"))
-        screen(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
+        screen(ui("リンク・名称・授業時刻", "Data & Updates"))
         let review = app.buttons[ui("更新を確認", "Check for Updates")]
         XCTAssertTrue(visible(review).isHittable, app.debugDescription)
         review.tap()
-        let lookupFailure = requireWarning(ui("保存済みの対応表を使用します。", "Using the saved name mappings."), screen: ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
+        let lookupFailure = requireWarning(ui("保存済みの対応表を使用します。", "Using the saved name mappings."), screen: ui("リンク・名称・授業時刻", "Data & Updates"))
         captureWarningEvidence("settings-distributed-revision-failed", anchor: lookupFailure)
         tap(ui("授業時刻", "Lesson Times"), searchEarlierRows: true)
         screen(ui("授業時刻", "Lesson Times"))
@@ -879,7 +879,8 @@ extension ApplicationChecks {
 
     func testAuthenticationFailureIsVisibleInSettingsAndSetup() throws {
         let settings = ui("設定", "Settings")
-        let accountPage = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
+        let accountEntry = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
+        let accountPage = ui("リンク・名称・授業時刻", "Data & Updates")
         let authenticationFailure = ui("認証を完了できませんでした。", "Unable to complete authentication.")
         let mappingWarning = ui("認証を完了できませんでした。保存済みの対応表を使用します。",
                                 "Unable to complete authentication. Using the saved name mappings.")
@@ -1062,7 +1063,7 @@ extension ApplicationChecks {
         }
 
         tab(settings)
-        tapRow(accountPage, on: settings)
+        tapRow(accountEntry, on: settings)
         screen(accountPage)
         let settingsRowHeight = tapRow(update, on: accountPage)
         captureWarningEvidence("settings-acquisition-authentication-failed",
@@ -1105,7 +1106,7 @@ extension ApplicationChecks {
         app.launchArguments.removeAll { $0 == "--warning-authentication-failure" }
         launchReady()
         tab(settings)
-        tapRow(accountPage, on: settings)
+        tapRow(accountEntry, on: settings)
         screen(accountPage)
         let recoveryRowHeight = tapRow(update, on: accountPage)
         let compact = try verifyDataRows(upToDate, on: accountPage, regularHeight: recoveryRowHeight)
@@ -1354,7 +1355,7 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testFirstAcquisitionFailureOpensRecoveryFromListAndSetup() {
-        let list = ui("一覧", "Links"), data = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
+        let list = ui("一覧", "Links"), data = ui("リンク・名称・授業時刻", "Data & Updates")
         let network = ui("一覧を取得できませんでした。通信状態を確認して再試行してください。",
                          "Unable to download the links. Check your connection and retry.")
         tab(list)
@@ -1386,14 +1387,14 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate() {
-        let account = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"), mapping = ui("名称データ", "Name Data")
+        let account = ui("リンク・名称・授業時刻", "Data & Updates"), mapping = ui("名称データ", "Name Data")
         let invalid = ui("名称データの形式または整合性を確認できませんでした。", "Unable to verify the format or integrity of the name data.")
         let write = ui("名称データを保存できませんでした。", "Unable to save the name data.")
         let read = ui("保存した名称データを読み込めません。", "Unable to load saved name data.")
         let complete = ui("名称データを更新しました。", "The name data was updated.")
         func openAccount() {
             tab(ui("設定", "Settings"))
-            tap(account)
+            tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
             screen(account)
         }
         func launch(_ setup: String) {

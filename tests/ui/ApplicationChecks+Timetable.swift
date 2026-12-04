@@ -352,7 +352,7 @@ extension ApplicationChecks {
             return
         }
         calendar.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
-        let goToWeek = app.buttons[ui("この週へ移動", "Go to This Week")]
+        let goToWeek = app.buttons[ui("この週へ移動", "Go to Selected Week")]
         XCTAssertTrue(goToWeek.waitForExistence(timeout: 5))
         tapToolbar(ui("キャンセル", "Cancel"), bar: ui("週を選ぶ", "Select Week"))
         XCTAssertFalse(goToWeek.exists)

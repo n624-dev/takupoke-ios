@@ -7712,6 +7712,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065688)、iPhone 16／iOS 27.0／SDK 27.2、`en_US`。実画面の4ケースが全て成功し、44件の撮影を保存した。その直後にVoiceOverフェーズを起動し、23:47:52 UTCに `XCTWaiter(StallHandling) handleStalledWait:` で `PickerTapChecks-Runner` がテスト準備中にクラッシュした（Xcodeの観測210.447秒）。該当ケースの開始、VoiceOver有効化・発話・移動は記録されていない。失敗PNGはSimulatorのホーム画面（`b6952bc7655da56a0531ef2141cd9491e9f2df7a0d948d3c665afcfe0f7a8c8e`）。クラッシュ診断の一時エクスポートはログにあるが、取得した架空画像ZIPに `.ips` はない。`handleStalledWait|VoiceOver|NSPOSIXErrorDomain` で47091865556、47115437585、47125790193を照合。以前の発話待機・移動命令の失敗より前で、読み上げ自体の成否を示さない。
 - 同じ日本語との比較用撮影で、英語 `Select Week` のタイトルは iOS 標準シートの両側のボタンに挟まれて `Select W…`、データ取得の大タイトルは `Links, Name Data, and…` と省略された。実操作とAXの文言は取得でき、描画で生じた問題。上部の英語の見出し・確定文言について本人に確認中。 [撮影画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15786237176)
+- 本人が同じ英語撮影の試験自動表示でも `Automatically Show E…` への省略と直下の見出しの重複を確認した。3画面の英語表示について了承を得た文言を適用し、同じiPhone 16の撮影箇所で確認する。VoiceOver停止の再試行とは分け、既存のVoiceOver合格条件には変更を加えない。
 
 ### 英語iOS 27の通知取消の追試で実要求にコールバックが返らない（2026-12-04）
 

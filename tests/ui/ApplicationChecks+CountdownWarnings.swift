@@ -4,7 +4,7 @@ import UIKit
 extension ApplicationChecks {
     private var countdownManagement: String { ui("カウントダウン", "Countdown") }
     private var countdownEditor: String { ui("カウントダウンを設定", "Set Up Countdown") }
-    private var countdownAutomaticEditor: String { ui("試験の自動表示", "Automatically Show Exams") }
+    private var countdownAutomaticEditor: String { ui("試験の自動表示", "Exam Countdown") }
     private var scheduleSwitchDragDuration: TimeInterval? {
         if #available(iOS 27, *) { return nil }
         return 0.33
@@ -170,7 +170,7 @@ extension ApplicationChecks {
                                 page: countdownAutomaticEditor)
         tap(ui("起点日を設定", "Set Start Date"))
         XCTAssertTrue(app.buttons[ui("起点日の変更を取り消す", "Undo Start Date Change")].waitForExistence(timeout: 10), app.debugDescription)
-        setWarningTestSwitch(ui("自動表示を有効にする", "Enable Automatic Display"), enabled: false, page: countdownAutomaticEditor)
+        setWarningTestSwitch(ui("自動表示を有効にする", "Automatic Countdown"), enabled: false, page: countdownAutomaticEditor)
         captureCountdownWarning("countdown-target-changed",
                                 ui("対象の試験が変わりました。起点日を選び直してください。他の編集中の設定は保持しています。", "The target exam changed. Select the start date again. Your other edits were kept."),
                                 page: countdownAutomaticEditor)

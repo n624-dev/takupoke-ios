@@ -576,12 +576,16 @@ private struct CountdownAutomaticEditor: View {
 
     var body: some View {
         Form {
-            Section("試験の自動表示") {
+            Section {
                 Toggle("自動表示を有効にする", isOn: $automatic.enabled)
                 if automatic.enabled {
                     Picker("試験を選ぶ方法", selection: $automatic.mode) {
                         ForEach(CountdownExamMode.allCases) { Text($0.label).tag($0) }
                     }
+                }
+            } header: {
+                if !JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) {
+                    Text("試験の自動表示")
                 }
             }
             if automatic.enabled {
@@ -608,7 +612,7 @@ private struct CountdownAutomaticEditor: View {
         }
         .environment(\.calendar, SchoolDate.japanCalendar)
         .environment(\.timeZone, SchoolDate.japanCalendar.timeZone)
-        .navigationTitle("試験の自動表示")
+        .navigationTitle("countdown.automatic.navigationTitle")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {

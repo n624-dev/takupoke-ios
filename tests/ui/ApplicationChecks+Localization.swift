@@ -35,6 +35,8 @@ extension ApplicationChecks {
         }
         calendar.tap()
         let weekPicker = ui("週を選ぶ", "Select Week")
+        let confirmWeek = app.navigationBars[weekPicker].buttons[ui("この週へ移動", "Go to Selected Week")]
+        XCTAssertTrue(confirmWeek.waitForExistence(timeout: 5) && confirmWeek.isEnabled && confirmWeek.isHittable)
         captureLocalizedScreen("localized-week-picker", title: weekPicker)
         tapToolbar(ui("キャンセル", "Cancel"), bar: weekPicker)
         XCTAssertTrue(app.navigationBars[weekPicker].waitForNonExistence(timeout: 15), app.debugDescription)
@@ -110,8 +112,9 @@ extension ApplicationChecks {
         back(to: events)
         XCTAssertTrue(savedEvent.waitForNonExistence(timeout: 10), app.debugDescription)
         back(to: settings)
-        let account = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
-        enterLocalizedSettings(account, capture: "localized-account-data")
+        let account = ui("リンク・名称・授業時刻", "Data & Updates")
+        tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
+        captureLocalizedScreen("localized-account-data", title: account)
         for (key, title) in [("links", ui("リンク一覧", "Links")), ("names", ui("名称データ", "Name Data")),
                              ("times", ui("授業時刻", "Lesson Times"))] {
             let detail = try localizedListButton(title, on: account, includesStatus: true)
@@ -122,8 +125,14 @@ extension ApplicationChecks {
         back(to: settings)
         let countdown = ui("カウントダウン", "Countdown")
         enterLocalizedSettings(countdown, capture: "localized-countdown")
-        let automatic = ui("試験の自動表示", "Automatically Show Exams")
         visible(app.buttons["countdown-automatic"], navigation: countdown).tap()
+        let automatic = ui("試験の自動表示", "Exam Countdown")
+        screen(automatic)
+        let toggle = app.collectionViews.switches[ui("自動表示を有効にする", "Automatic Countdown")]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isEnabled && toggle.isHittable)
+        if NativeUILanguage.language == "en" {
+            XCTAssertFalse(app.collectionViews.staticTexts["Automatically Show Exams"].exists)
+        }
         captureLocalizedScreen("localized-countdown-automatic", title: automatic)
         back(to: countdown)
         let editor = ui("カウントダウンを設定", "Set Up Countdown")

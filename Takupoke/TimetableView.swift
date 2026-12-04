@@ -200,6 +200,7 @@ struct TimetableView: View {
                             }
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("この週へ移動") { selectPickedWeek() }
+                                    .accessibilityLabel(Text("timetable.weekPicker.confirm.accessibility"))
                                     .disabled(!pickerWeekIsReachable)
                             }
                         }

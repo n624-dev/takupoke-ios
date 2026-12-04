@@ -168,8 +168,9 @@ SERVICE_WARNING_TESTS = (
     "testStatusShowsPublisherUpdateWaiting",
 )
 TIMETABLE_WARNING_TEST = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
-LOCALIZED_SCREENS = ("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes",
-                     "testNativeLocalizedSupportAndSetupRoutes", "testNativeLocalizedClassAndDepartmentSettings")
+LOCALIZED_HEADING_SCREENS = ("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes")
+LOCALIZED_SCREENS = LOCALIZED_HEADING_SCREENS + (
+    "testNativeLocalizedSupportAndSetupRoutes", "testNativeLocalizedClassAndDepartmentSettings")
 LOCALIZATION_PROBES = {
     "localization-screens": LOCALIZED_SCREENS,
     "localization-fallback": ("testNativeUnsupportedLanguageFallsBackToJapanese",),
@@ -183,6 +184,7 @@ PROBE_GROUPS = {
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
+    "localization-english-headings": LOCALIZED_HEADING_SCREENS,
     "warning-network": WARNING_NETWORK_TESTS,
     "warning-original": ("testUnopenableSavedPDFShowsRecoveryGuidance",),
     "warning-materials": ("testFileDetailWarningsDistinguishParseAndAcquisitionFailures",

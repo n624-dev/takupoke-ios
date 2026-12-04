@@ -51,6 +51,10 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
         self.assertEqual(manifest.PROBE_GROUPS[recovery], ("testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",))
         self.assertIn(f"inputs.case == 'release-b-failures' && '[\"countdown-calendar\",\"{recovery}\"]'", matrix)
         self.assertIn(f"exclude:\n          - ios: 26\n            probe_case: {recovery}", matrix)
+        headings = "localization-english-headings"
+        self.assertEqual(manifest.PROBE_GROUPS[headings], (
+            "testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes"))
+        self.assertIn(f"matrix.probe_case == '{headings}' && 'en' || 'ja'", workflow)
         self.assertIn(
             "runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}",
             workflow)
@@ -67,6 +71,8 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
         for probe, ios, sdk, accepted in (("countdown-calendar", "26", "27.2", True),
                                          ("countdown-calendar", "27", "27.2", True),
                                          ("countdown-calendar", "26", "26.5", False),
+                                         (headings, "26", "27.2", True),
+                                         (headings, "27", "27.2", True),
                                          ("week-layout", "27", "27.2", True),
                                          ("week-layout", "26", "27.2", False),
                                          (recovery, "27", "27.2", True),

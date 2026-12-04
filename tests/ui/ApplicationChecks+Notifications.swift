@@ -144,7 +144,7 @@ extension ApplicationChecks {
     }
 
     func testSchoolCountdownReservesBothLaterPeriodsWhileCurrentPeriodIsDisplayed() {
-        let settings = ui("カウントダウン", "Countdown"), editor = ui("試験の自動表示", "Automatically Show Exams")
+        let settings = ui("カウントダウン", "Countdown"), editor = ui("試験の自動表示", "Exam Countdown")
         tab(ui("設定", "Settings"))
         tap(settings)
         screen(settings)
@@ -506,7 +506,7 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors() {
-        let management = ui("カウントダウン", "Countdown"), automatic = ui("試験の自動表示", "Automatically Show Exams"), personal = ui("カウントダウンを設定", "Set Up Countdown")
+        let management = ui("カウントダウン", "Countdown"), automatic = ui("試験の自動表示", "Exam Countdown"), personal = ui("カウントダウンを設定", "Set Up Countdown")
         let digits = app.textFields["countdown-reminder-days-0"]
         let label = app.staticTexts["countdown-reminder-label-0"]
 

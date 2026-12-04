@@ -3143,6 +3143,60 @@
         }
       }
     },
+    "accountData.navigationTitle": {
+      "comment": "Title of the data downloads, updates, and status screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data & Updates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンク・名称・授業時刻"
+          }
+        }
+      }
+    },
+    "countdown.automatic.navigationTitle": {
+      "comment": "Title of the automatic exam countdown editor.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam Countdown"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験の自動表示"
+          }
+        }
+      }
+    },
+    "timetable.weekPicker.confirm.accessibility": {
+      "comment": "Accessibility label for opening the week containing the selected date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Selected Week"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この週へ移動"
+          }
+        }
+      }
+    },
     "、": {
       "comment": "Separator for a list of workbook row numbers or other items.",
       "extractionState": "manual",
@@ -4262,7 +4316,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to This Week"
+            "value": "Go"
           }
         },
         "ja": {
@@ -19014,7 +19068,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enable Automatic Display"
+            "value": "Automatic Countdown"
           }
         },
         "ja": {

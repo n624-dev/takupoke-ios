@@ -39,6 +39,7 @@ on:
           - auxiliary-store
           - event-cache-input
           - release-b-failures
+          - localization-english-headings
           - timetable-clocks
           - week-layout
           - week-change-details
@@ -71,7 +72,7 @@ on:
         default: '26.6'
         options: ['26.6', '27.0', '27.1', '27.2']
       capture_synthetic_screens:
-        description: Retain focused week-layout or release-B screenshots and manifests for 3 days
+        description: Retain supported focused screenshots and manifests for 3 days
         type: boolean
         default: false
 
@@ -112,6 +113,7 @@ jobs:
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
       TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
+      TKPK_UI_LANGUAGE: ${{ matrix.probe_case == 'localization-english-headings' && 'en' || 'ja' }}
       TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
       TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
@@ -129,7 +131,7 @@ jobs:
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
           case "$TKPK_UI_PROBE_CASE" in
             week-layout|parallel-recovery) test "$TKPK_TEST_IOS" = 27 ;;
-            countdown-calendar) ;;
+            countdown-calendar|localization-english-headings) ;;
             *) exit 2 ;;
           esac
       - name: Select the active Xcode for CLI and GUI services
@@ -176,7 +178,7 @@ jobs:
           python3 -B tools/ui_test_manifest.py "${selection[@]}" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-relaunch-runner-owned.log"
       - name: Retain the focused fictional screen captures for 3 days
         if: always() && env.TKPK_UI_EVIDENCE == '1'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: focused-${{ matrix.probe_case }}-ios-${{ matrix.ios }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/

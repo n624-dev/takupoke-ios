@@ -10136,3 +10136,9 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - 限定CIはiPhone 16／SDK 27.2のiOS 26.5と27.0で学校行事ケースのみを個別に実行し、iOS 27.0で並記授業の復旧ケースも別ジョブで実行する。標準文字と3日間の架空画像保管を維持する。公開前には同じ公開候補の全必須検査を改めて確認する。
 - Debian 13／Swift 6.1.2で変更Swiftの構文、限定セレクター2件、撮影契約23件、失敗画面7件、Runnerの対象2件、登録518ファイルを確認した。前の形式のRunner画像も取り込み、後から別ケース名を付けないことを架空ログで確認した。Appleの実スクロール、復旧、撮影の結果は限定CIで確認する。
 - iOS 27の取消は旧46891711658試行1のログで完走（118.219秒）を再確認し、限定47225674757試行1の実一覧要求・同期復帰・コールバック未観測と照合した。許可ダイアログも実機能を確認した過去実行と、実要求に応答がなかった直近の試行がある。`528875a7` の統合CIでは確認時点で関連ジョブが進行中または待機中だったため、同じ条件を重ねて投入せず、製品や合格条件は変更していない。 [取消の成功](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567566) · [取消の限定](https://github.com/n624-dev/takupoke-ios/actions/runs/47225674757/job/144679208170) · [統合CI](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918)
+
+### 2026年12月4日 英語の見出しと撮影Actionの更新
+
+- `Select W…|Links, Name Data|testNativeLocalizedDataSettingsRoutes` で失敗索引の [47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15786237176) と #248 の過去例を照合した。今回は英語の画面見出し3箇所を修正し、実一覧の一意なデータ詳細への遷移は維持する。週選択の表示を `Go`、アクセシビリティラベルを `Go to Selected Week` にする。データ画面は `Data & Updates`、試験の自動表示は `Exam Countdown` と `Automatic Countdown` を使い、英語で重複する見出しを省く。日本語と各機能の操作は従来どおり。
+- Node.js 20の警告に対応し、`actions/upload-artifact` の全10箇所を、公式の `node24` を指定するv7.0.2のコミットに固定した。既存の撮影ファイル名・保存先・3日の保持と、欠落時のエラーを維持する。 [公式Actionの定義](https://github.com/actions/upload-artifact/blob/cf430e030ddbb5b0abf93d22962f4752f3646cd9/action.yml)
+- Linuxで日英カタログ1306項目、ローカライズ11件、撮影契約23件、配布契約32件、開発用配布契約19件、登録518ファイルと対象Swiftの構文を確認した。生成アプリで置換する時間割・カウントダウン・データ画面のSwiftも構文を確認した。限定CIは `localization-english-headings` の2ケースだけをiPhone 16／iOS 26.5と27.0／SDK 27.2／標準文字の英語で実行する。見出しの描画、実操作とNode.js 24でのアップロード結果はApple環境で確認する。

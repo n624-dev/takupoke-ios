@@ -79,7 +79,7 @@ struct AccountDataSettingsView: View {
                 }
             }
         }
-        .navigationTitle(setupMode ? String(localized: "データを取得") : String(localized: "リンク・名称・授業時刻"))
+        .navigationTitle(setupMode ? String(localized: "データを取得") : String(localized: "accountData.navigationTitle"))
         .task { links.loadIfNeeded(); mappings.loadIfNeeded(); times.loadIfNeeded() }
     }
 
