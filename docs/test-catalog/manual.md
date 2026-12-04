@@ -1,11 +1,12 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`099f62e8102df5638671d0d005daf94ca8d10e8a2f8ccdccff676c7d946e2e47`
+`3e6e9a309056c633382776ab831a7c511555bef430ef14f3f8087e9b6870d3d3`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
 ```bash
+python3 -B tools/check_ui_fixture_sources.py manual
 bash tools/test-manual-ui.sh
 ```
 

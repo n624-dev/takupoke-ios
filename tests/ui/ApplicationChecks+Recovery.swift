@@ -219,28 +219,39 @@ extension ApplicationChecks {
         // Keep contact away from the sheet edges even when an element reaches
         // the edge of the visible body.
         let viewport = visibleBody.insetBy(dx: 0, dy: 12)
-        let privacy = recoveryList.staticTexts[ui("学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。", "School materials, OCR text, and lesson information are processed on this device. Nothing is sent to external AI services.")].firstMatch
-        guard !(earlier && contained(privacy, in: visibleBody)) else {
+        guard let list = try? recoveryList.snapshot(), let rows = snapshotNodes(in: list) else {
+            XCTFail("Could not observe the current recovery list for its drag")
+            return
+        }
+        let privacy = ui("学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。",
+                         "School materials, OCR text, and lesson information are processed on this device. Nothing is sent to external AI services.")
+        let reachedTop = rows.contains { $0.elementType == .staticText && $0.label == privacy &&
+            ObservedScreenGeometry.contains($0.frame, in: visibleBody, scale: UIScreen.main.scale) }
+        guard !(earlier && reachedTop) else {
             XCTFail("Target was not found before reaching the recovery list top")
             return
         }
         // Begin on a passive row inside this sheet, never an editor/button,
         // the covered underlying List, or the outer sheet's dismissible gutter.
-        let candidates = recoveryList.cells.allElementsBoundByIndex.filter {
-            let area = $0.frame.intersection(viewport)
-            return usable(area) && area.height > 36 && $0.buttons.count == 0 && $0.switches.count == 0
-                && $0.textFields.count == 0 && $0.textViews.count == 0 && $0.pickers.count == 0
-                && $0.pickerWheels.count == 0 && $0.staticTexts.count > 0
+        let controls: Set<XCUIElement.ElementType> = [.button, .popUpButton, .switch, .textField, .textView, .picker, .pickerWheel]
+        let candidates = rows.compactMap { cell -> CGRect? in
+            let frame = cell.frame
+            let area = frame.intersection(viewport)
+            guard cell.elementType == .cell, usable(area), area.height > 36, area.width > 24,
+                  let children = snapshotNodes(in: cell),
+                  !children.contains(where: { controls.contains($0.elementType) }),
+                  children.contains(where: { $0.elementType == .staticText }) else { return nil }
+            return frame
         }
         guard
             let cell = candidates.max(by: {
-                earlier ? $0.frame.minY > $1.frame.minY : $0.frame.maxY < $1.frame.maxY
+                earlier ? $0.minY > $1.minY : $0.maxY < $1.maxY
             })
         else {
             XCTFail("No passive recovery row for a safe drag")
             return
         }
-        let safe = cell.frame.intersection(viewport)
+        let safe = cell.intersection(viewport)
         let x = max(safe.minX + 12, min(safe.maxX - 12, viewport.minX + 100))
         let y = earlier ? safe.minY + 12 : safe.maxY - 12
         let endY =

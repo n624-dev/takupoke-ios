@@ -7742,3 +7742,18 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - [47207413642試行1の全ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/attempts/1)、統合ソース `743dec8f`、iPhone 16／SDK 27.2、iOS 26.5は00:29:56 UTC、iOS 27.0は22:24:51 UTC。`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` が両方で `Navigation.swift:49` の完全表示判定に失敗した。実「学校行事を更新」は `(16, 827, 361, 52.3)`、タブバーはy=769から。手動更新への接触、設定の警告撮影、その後のホームと週の撮影には未到達。「更新待ち」の画面は実際に表示されていた。`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent|学校行事を更新|Navigation.swift:49` で44444947806の初回取得ボタンが存在しなかった事例と、45527221520の同OS・SDKの通常Bを比較した。今回はボタンが存在し、現在の画面で可視領域の下にある。学校行事画面に絞ったスナップショットでボタンと表示領域を同時に観測し、実スクロール後に完全表示した同じ操作を1回送る。アプリの更新機能と撮影条件は維持する。
 - 同じiOS 27のBには別の失敗が1件あった。`testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis` は復旧開始を実操作後、`Navigation.swift:159` で「採用する資料全体」のXCTest要素照会が時間切れ。22:44:37 UTC、322.867秒。並記授業と採用の確認は未到達。この停止は学校行事の更新操作とは別に扱う。
+
+### 限定の並記復旧はList内のセル照会が繰り返され時間切れ（2026-12-04）
+
+- [47269140268・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47269140268/job/144827134475)、`13468ddc`、iPhone 16／iOS 27.0／SDK 27.2。復旧シートのプレビュー見出しを探す先行の失敗と異なり、実Listのスクロール候補を選ぶため、各Cellの枠と子要素を繰り返し照会する段階で停止した。最後のCell照会に再試行が続き、05:47:53 UTCに準備込み1440秒の上限に達した。`testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis|recoveryDrag|No passive recovery row` で前の通常Bと、採用探索でListのスナップショットを使った `6ac06af4` を照合した。今回も実Listの一意な状態から同じ受動行を選び、実接触、授業2件、保存、再起動と期限を維持する。上限到達前にXCTestが失敗を記録できず、撮影artifactは生成されなかった。学校行事の限定2ジョブは成功。
+- 同じジョブでは `TKPK_UI_EVIDENCE=1` を確認した。上限到達時に外側の計時コマンドがSIGTERMで子を終了し、共通の撮影処理が終了コード143を取消として除外する経路を確認した。取り消し時の終了を維持し、実行ごとの期限到達記録がある場合だけ、所有Simulatorの既存の失敗撮影を試みる。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47269140268/job/144827134475)
+
+### PR #249の統合検証で確認した別の停止（2026-12-04）
+
+`528875a7` と `3236cc33` のPRマージ `25b3ed5`、[47266473918・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/attempts/1)、iPhone 16／SDK 27.2。今回の並記復旧とは別に以下を確認した。
+
+- iOS 26.5通常Bでは `testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` の高さ調整中に99.59msを観測し、90msの条件を超えた。先行の46892941993・47070599114と同じ測定段階。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820274397)
+- iOS 27.0の日本語手動訂正では `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` が Navigation.swift:107 でAX照会の時間切れになった。ケース860.452秒。46837735534は再起動要求まで進んでからジョブ全体の上限に達しており、今回は停止段階が異なる。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820274631)
+- iOS 26.5の英語通常Aでは `testTimetableCommonClocksAndEventOnlyWeekScale` が Navigation.swift:294 で縦ドラッグの始点を選べず停止した。ケース70.119秒。47213442066では同じ停止をiOS 27.0で観測した。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820558670)
+- iOS 26.5の英語手動訂正では `testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` が Review.swift:50 の確認待ちで停止した。ケース242.582秒。47079164489のiOS 27.0は確認前のボタン照会で停止しており、別段階。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820558724)
+- iOS 27.0の通常Bは失敗を確認した。ログの取得が拒否されたため、停止したケースは未確認。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820274430)

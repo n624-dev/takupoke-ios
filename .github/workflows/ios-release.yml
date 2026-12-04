@@ -55,6 +55,10 @@ jobs:
         run: python3 -B tools/test_catalog.py check
       - name: Check release and failure handling
         run: python3 -B -m unittest discover -s tests -v
+      - name: Check generated app and manual UI Swift syntax
+        run: |
+          python3 -B tools/timed_command.py 'Generated app UI Swift syntax' python3 -B tools/check_ui_fixture_sources.py app
+          python3 -B tools/timed_command.py 'Generated manual UI Swift syntax' python3 -B tools/check_ui_fixture_sources.py manual
       - name: Check shell syntax and whitespace
         run: |
           bash -n tools/build-ios.sh

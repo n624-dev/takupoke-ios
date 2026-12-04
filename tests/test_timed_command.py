@@ -16,18 +16,20 @@ class TimedCommandTests(unittest.TestCase):
     def test_deadline_fails_and_reclaims_term_ignoring_child_without_touching_other_groups(self):
         with tempfile.TemporaryDirectory() as directory:
             ready = Path(directory) / "ready"
+            marker = Path(directory) / "deadline"
             child = ("import os,signal,time; from pathlib import Path; "
                      "signal.signal(signal.SIGTERM,signal.SIG_IGN); "
                      "Path(" + repr(str(ready)) + ").write_text(str(os.getpid())); time.sleep(30)")
             unrelated = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"],
                                          start_new_session=True)
-            wrapper = subprocess.Popen([sys.executable, str(TOOL), "--timeout", "2",
+            wrapper = subprocess.Popen([sys.executable, str(TOOL), "--timeout", "2", "--timeout-marker", str(marker),
                 "--cleanup-grace", "0.2", "synthetic deadline", sys.executable, "-c", child],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             try:
                 output, _ = wrapper.communicate(timeout=7)
                 self.assertEqual(wrapper.returncode, 124, output)
                 self.assertTrue(ready.exists(), output)
+                self.assertTrue(marker.is_file(), output)
                 self.assertIn("TIMING timeout: synthetic deadline, limit=2s", output)
                 self.assertIn("TIMING finish", output)
                 state = subprocess.run(["ps", "-o", "stat=", "-p", ready.read_text()],
@@ -117,6 +119,7 @@ class TimedCommandTests(unittest.TestCase):
     def test_cancellation_reaches_child_and_allows_its_cleanup(self):
         with tempfile.TemporaryDirectory() as directory:
             ready, cleaned = Path(directory) / "ready", Path(directory) / "cleaned"
+            marker = Path(directory) / "deadline"
             script = """
 import signal, sys, time
 from pathlib import Path
@@ -127,7 +130,7 @@ signal.signal(signal.SIGTERM, stop)
 Path(sys.argv[1]).touch()
 time.sleep(30)
 """
-            process = subprocess.Popen([sys.executable, str(TOOL), "synthetic cancellation",
+            process = subprocess.Popen([sys.executable, str(TOOL), "--timeout", "30", "--timeout-marker", str(marker), "synthetic cancellation",
                 sys.executable, "-c", script, str(ready), str(cleaned)], stdout=subprocess.DEVNULL)
             try:
                 deadline = time.monotonic() + 5
@@ -137,6 +140,7 @@ time.sleep(30)
                 process.send_signal(signal.SIGTERM)
                 self.assertEqual(process.wait(timeout=5), 143)
                 self.assertTrue(cleaned.exists())
+                self.assertFalse(marker.exists())
             finally:
                 if process.poll() is None:
                     process.terminate()

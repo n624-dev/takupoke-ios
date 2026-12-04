@@ -1,11 +1,12 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`e6d709f9554d8ecaa2af39f64e8829e89ee4c28c75ae767a9e10fb35e7879565`
+`c4d8224eb9d88e6b752730e2ae7b6752b8348f685db54154d960b360739b152b`
 
-環境：Apple iOS26/27。LinuxはPython契約検査のみ
+環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
 ```bash
+python3 -B tools/check_ui_fixture_sources.py app
 bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
@@ -69,6 +70,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tests/ui/ApplicationFixture+Selection.swift](../../tests/ui/ApplicationFixture+Selection.swift)
 - [tests/ui/ApplicationFixture.swift](../../tests/ui/ApplicationFixture.swift)
 - [tools/app_test_project.py](../../tools/app_test_project.py)
+- [tools/check_ui_fixture_sources.py](../../tools/check_ui_fixture_sources.py)
 - [tools/notification_service_trace.py](../../tools/notification_service_trace.py)
 - [tools/watch_app_hang.py](../../tools/watch_app_hang.py)
 - [tools/prepare-ios26-runtime.py](../../tools/prepare-ios26-runtime.py)
@@ -100,6 +102,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 
 ## [tests/test_ui_test_manifest.py](../../tests/test_ui_test_manifest.py)
 
+- `test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure`
 - `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`

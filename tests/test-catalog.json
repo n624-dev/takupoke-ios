@@ -429,6 +429,7 @@
       "title": "確認訂正・画像比較・入力変更・実操作",
       "environment": "Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認",
       "commands": [
+        "python3 -B tools/check_ui_fixture_sources.py manual",
         "bash tools/test-manual-ui.sh"
       ],
       "sources": [
@@ -487,8 +488,9 @@
     {
       "id": "app-ui",
       "title": "通常画面・設定・実Switch・UI fixture・登録一覧",
-      "environment": "Apple iOS26/27。LinuxはPython契約検査のみ",
+      "environment": "Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査",
       "commands": [
+        "python3 -B tools/check_ui_fixture_sources.py app",
         "bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh",
@@ -550,6 +552,7 @@
         "tests/ui/ApplicationFixture+Selection.swift",
         "tests/ui/ApplicationFixture.swift",
         "tools/app_test_project.py",
+        "tools/check_ui_fixture_sources.py",
         "tools/notification_service_trace.py",
         "tools/watch_app_hang.py",
         "tools/prepare-ios26-runtime.py",

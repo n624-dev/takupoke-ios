@@ -250,15 +250,7 @@ def localize_fixture_controls(path):
     path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def generate(destination, source_root=ROOT):
-    source_root = Path(source_root).resolve()
-    spec = importlib.util.spec_from_file_location("app_test_project", source_root / "tools/app_test_project.py")
-    sys.path.insert(0, str(source_root / "tools"))
-    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
-    manual_check_source(ROOT)
-    module.generate(destination, check_sources=MANUAL_CHECK_SOURCES, check_root=ROOT)
-    destination = Path(destination)
-    app = destination / "Takupoke"
+def instrument_manual_sources(app):
     localize_fixture_controls(app / "Localizable.xcstrings")
     for file, title, identifier in (("SettingsView.swift", '"設定"', "manual-settings-list"),
                                     ("MaterialsView.swift", '"時間割ファイル"', "manual-materials-list"),
@@ -274,6 +266,16 @@ def generate(destination, source_root=ROOT):
     path = app / "PDFRecoveryCoordinator.swift"; path.write_text(coordinator(path.read_text(encoding="utf-8")), encoding="utf-8")
     path = app / "PDFRecoveryView.swift"; path.write_text(view(path.read_text(encoding="utf-8")), encoding="utf-8")
     path = app / "TakupokeApp.swift"; path.write_text(application(path.read_text(encoding="utf-8")), encoding="utf-8")
+
+
+def generate(destination, source_root=ROOT):
+    source_root = Path(source_root).resolve()
+    spec = importlib.util.spec_from_file_location("app_test_project", source_root / "tools/app_test_project.py")
+    sys.path.insert(0, str(source_root / "tools"))
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+    manual_check_source(ROOT)
+    module.generate(destination, check_sources=MANUAL_CHECK_SOURCES, check_root=ROOT)
+    instrument_manual_sources(Path(destination) / "Takupoke")
 
 
 if __name__ == "__main__":

@@ -117,15 +117,25 @@ capture_failed_simulator_screen 1 "$1" "$2"
     def test_signal_exit_does_not_wait_for_screenshot_before_cleanup(self):
         script = r'''
 source tools/simulator-ci-trace.sh
-python3() { printf 'Unexpected capture\n'; }
+python3() { printf 'fallback\n'; }
 capture_failed_simulator_screen 130 "$1" "$2"
+capture_failed_simulator_screen 143 "$1" "$2"
+export TKPK_UI_TIMEOUT_MARKER="$2/deadline"
+touch "$TKPK_UI_TIMEOUT_MARKER"
+capture_failed_simulator_screen 143 "$1" "$2"
+[[ "$simulator_ci_failure_screen_attempted" == 0 ]]
+evidence_dir="$2/evidence"
+capture_failed_simulator_screen 130 "$1" "$2"
+[[ "$simulator_ci_failure_screen_attempted" == 0 ]]
+capture_failed_simulator_screen 143 "$1" "$2"
+[[ "$simulator_ci_failure_screen_attempted" == 1 ]]
 capture_failed_simulator_screen 143 "$1" "$2"
 '''
         with tempfile.TemporaryDirectory() as scratch:
             result = subprocess.run(["bash", "-euc", script, "bash", DEVICE, scratch],
                                     cwd=ROOT, capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stdout, "fallback\n")
 
     def test_capture_exact_device_once_with_checksummed_image_and_owned_cleanup(self):
         def run(args, **kwargs):

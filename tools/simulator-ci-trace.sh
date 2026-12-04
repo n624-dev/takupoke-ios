@@ -14,6 +14,10 @@ print_simulator_ci_output() {
 
 capture_failed_simulator_screen() {
     local status="$1" device="$2" scratch="$3" test_log="${4:-}"
+    # The enclosing timer publishes this marker before sending TERM on a deadline.
+    if [[ "$status" == 143 && -n "${evidence_dir:-}" && -f "${TKPK_UI_TIMEOUT_MARKER:-}" ]]; then
+        status=124
+    fi
     if [[ "$status" != 0 && "$status" != 130 && "$status" != 143 &&
           -n "$device" && "$simulator_ci_failure_screen_attempted" == 0 ]]; then
         simulator_ci_failure_screen_attempted=1

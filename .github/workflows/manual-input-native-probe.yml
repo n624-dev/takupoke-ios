@@ -36,7 +36,19 @@ env:
   PYTHONUNBUFFERED: '1'
 
 jobs:
+  source-check:
+    name: Check generated manual UI Swift syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >-
+          python3 -B tools/timed_command.py 'Generated manual UI Swift syntax'
+          python3 -B tools/check_ui_fixture_sources.py manual
   focus:
+    needs: source-check
     name: Native input iOS ${{ matrix.ios }} / ${{ matrix.case }}
     strategy:
       fail-fast: false

@@ -646,23 +646,10 @@ def instrument_timetable_card_text(text):
 ''' + marker)
 
 
-def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None, mapping_baseline=False):
+def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False):
     repo = Path(__file__).resolve().parents[1]
-    check_root = repo if check_root is None else Path(check_root)
-    destination = Path(destination)
-    # Reuse the standard UITest target/scheme machinery, not a second app UI.
-    generate_picker(destination)
-    generated = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(destination/'PickerChecks.xcodeproj/project.pbxproj')]))
-    real = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(repo/'Takupoke.xcodeproj/project.pbxproj')]))
-    copied = destination/'Takupoke'
+    copied = Path(destination) / 'Takupoke'
     shutil.copytree(repo/'Takupoke', copied)
-    # The real project also uses local bridge packages and build phases.
-    # Preserve those relative references in this isolated app; never rely on
-    # the working tree being adjacent to the temporary project.
-    shutil.copytree(repo/'Vendor', destination/'Vendor', ignore=shutil.ignore_patterns('.build', '.swiftpm'))
-    (destination/'tools').mkdir(exist_ok=True)
-    for script in ('prepare-llama-runtime.py', 'prepare-coreai-runtime.py'):
-        shutil.copyfile(repo/'tools'/script, destination/'tools'/script)
     if mapping_baseline:
         if probe_case != "mapping-performance-baseline":
             raise ValueError("Historical mapping sources require the explicit comparison case")
@@ -872,6 +859,25 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
         raise ValueError('UI fixture files differ from registered sources')
     for name in FIXTURE_SOURCES[1:]:
         shutil.copyfile(repo/'tests/ui'/name, copied/name)
+    return copied
+
+
+def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None, mapping_baseline=False):
+    repo = Path(__file__).resolve().parents[1]
+    check_root = repo if check_root is None else Path(check_root)
+    destination = Path(destination)
+    # Reuse the standard UITest target/scheme machinery, not a second app UI.
+    generate_picker(destination)
+    generated = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(destination/'PickerChecks.xcodeproj/project.pbxproj')]))
+    real = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(repo/'Takupoke.xcodeproj/project.pbxproj')]))
+    copied = generate_app_sources(destination, probe_case=probe_case, mapping_baseline=mapping_baseline)
+    # The real project also uses local bridge packages and build phases.
+    # Preserve those relative references in this isolated app; never rely on
+    # the working tree being adjacent to the temporary project.
+    shutil.copytree(repo/'Vendor', destination/'Vendor', ignore=shutil.ignore_patterns('.build', '.swiftpm'))
+    (destination/'tools').mkdir(exist_ok=True)
+    for script in ('prepare-llama-runtime.py', 'prepare-coreai-runtime.py'):
+        shutil.copyfile(repo/'tools'/script, destination/'tools'/script)
     add_swift_sources(real, 'D00000000000000000000001',
                       (copied/name for name in FIXTURE_SOURCES[1:]), '9A')
     fixture_dir = destination/'recovery-fixtures'

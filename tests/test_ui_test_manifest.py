@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import release_gate
 import ui_test_manifest as manifest
 import app_test_project
+import check_ui_fixture_sources
 
 
 def result_line(test, status="passed"):
@@ -25,6 +26,23 @@ def result_line(test, status="passed"):
 
 
 class ManifestTests(unittest.TestCase):
+    def test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure(self):
+        def compile_fixture(command, *, check):
+            self.assertTrue(check)
+            if command[-1] == "--version":
+                return
+            self.assertEqual(command[1:3], ["-frontend", "-parse"])
+            sources = {source.name: source for source in command[3:]}
+            self.assertIn("ApplicationFixture+CITrace.swift", sources)
+            self.assertIn('FixtureCITrace.mark("manual-sheet-dismissed")', sources["PDFAnalysisView.swift"].read_text())
+            raise subprocess.CalledProcessError(1, command)
+
+        with patch.object(check_ui_fixture_sources.shutil, "which", return_value="swiftc"), \
+             patch.object(check_ui_fixture_sources.subprocess, "run", side_effect=compile_fixture) as compiler:
+            with self.assertRaises(subprocess.CalledProcessError):
+                check_ui_fixture_sources.check("manual")
+            self.assertEqual(compiler.call_count, 2)
+
     def test_native_file_picker_cancel_uses_the_observed_remote_button(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()
         case = source.split("func testSetupAndMaterialsCancelTheNativeFilePicker()", 1)[1].split("\nextension ", 1)[0]

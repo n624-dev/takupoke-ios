@@ -2,6 +2,7 @@
 import argparse
 import math
 import os
+from pathlib import Path
 import signal
 import subprocess
 import sys
@@ -33,7 +34,7 @@ def terminate_owned_group(process, grace=15):
     process.wait()
 
 
-def run(label, command, cleanup_grace=15, timeout=None):
+def run(label, command, cleanup_grace=15, timeout=None, timeout_marker=None):
     started = time.monotonic()
     previous = {}
     process = None
@@ -57,6 +58,11 @@ def run(label, command, cleanup_grace=15, timeout=None):
             code = process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             print(f"TIMING timeout: {label}, limit={timeout:g}s", flush=True)
+            if timeout_marker is not None:
+                try:
+                    timeout_marker.touch(exist_ok=False)
+                except OSError as error:
+                    print(f"TIMING timeout marker unavailable: {error.strerror}", file=sys.stderr, flush=True)
             return 124
         return code if code >= 0 else 128 - code
     finally:
@@ -75,6 +81,7 @@ def run(label, command, cleanup_grace=15, timeout=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=float)
+    parser.add_argument("--timeout-marker", type=Path)
     parser.add_argument("--cleanup-grace", type=float, default=15)
     parser.add_argument("label")
     parser.add_argument("command", nargs=argparse.REMAINDER)
@@ -82,4 +89,7 @@ if __name__ == "__main__":
     if not args.command or any(value is not None and (not math.isfinite(value) or value <= 0)
                                for value in (args.timeout, args.cleanup_grace)):
         parser.error("a command and finite positive time limits are required")
-    sys.exit(run(args.label, args.command, timeout=args.timeout, cleanup_grace=args.cleanup_grace))
+    if args.timeout_marker is not None and args.timeout is None:
+        parser.error("--timeout-marker requires --timeout")
+    sys.exit(run(args.label, args.command, timeout=args.timeout, cleanup_grace=args.cleanup_grace,
+                 timeout_marker=args.timeout_marker))

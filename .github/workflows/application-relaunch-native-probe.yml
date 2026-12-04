@@ -39,6 +39,7 @@ on:
           - auxiliary-store
           - event-cache-input
           - release-b-failures
+          - parallel-recovery
           - localization-english-headings
           - timetable-clocks
           - week-layout
@@ -83,7 +84,22 @@ env:
   PYTHONUNBUFFERED: '1'
 
 jobs:
+  source-check:
+    name: Check generated app UI Swift syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ inputs.case == 'mapping-performance-baseline' && '0' || '1' }}
+      - env:
+          TKPK_DIAGNOSTIC_CASE: ${{ inputs.case }}
+        run: >-
+          python3 -B tools/timed_command.py 'Generated app UI Swift syntax'
+          python3 -B tools/check_ui_fixture_sources.py app --probe-case "$TKPK_DIAGNOSTIC_CASE"
   focus:
+    needs: source-check
     name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'release-b-failures') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
@@ -169,7 +185,11 @@ jobs:
       - name: Exercise launch, native switches, permission, busy work and relaunch without retry or adoption credit
         run: |
           set -euo pipefail
+          deadline_dir="$(mktemp -d "$RUNNER_TEMP/takupoke-relaunch-deadline.XXXXXX")"
+          export TKPK_UI_TIMEOUT_MARKER="$deadline_dir/reached"
+          trap 'rm -f "$TKPK_UI_TIMEOUT_MARKER"; rmdir "$deadline_dir"' EXIT
           python3 -B tools/timed_command.py --timeout "$TKPK_RELAUNCH_RUNNER_SECONDS" --cleanup-grace 120 \
+            --timeout-marker "$TKPK_UI_TIMEOUT_MARKER" \
             "Focused relaunch runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-relaunch-runner-owned.log"
           selection=(--relaunch-probe)
           if [[ "$TKPK_UI_PROBE_CASE" != all ]]; then
