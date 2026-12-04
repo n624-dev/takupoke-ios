@@ -135,8 +135,9 @@ WARNING_NETWORK_TESTS = (
 IPAD_WARNING_TEST = "testIPadRunsTheProductWarningInPhoneCompatibilityMode"
 NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
 ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, NOTIFICATION_DENIAL_TEST)
+COUNTDOWN_INPUT_WARNING_TEST = "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite"
 COUNTDOWN_WARNING_TESTS = (
-    "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite",
+    COUNTDOWN_INPUT_WARNING_TEST,
     "testCountdownRecoveryFailuresKeepOriginalStorage",
     "testCountdownLegacyMigrationFailurePreservesSavedOrigin",
     "testCountdownSourceFetchAndOriginWarnings",
@@ -196,6 +197,7 @@ PROBE_GROUPS = {
     "warning-ipad-compatibility": (IPAD_WARNING_TEST,),
     "warning-notification-denial": (NOTIFICATION_DENIAL_TEST,),
     "warning-countdown": COUNTDOWN_WARNING_TESTS,
+    "warning-countdown-input": (COUNTDOWN_INPUT_WARNING_TEST,),
     "warning-recovery": RECOVERY_WARNING_TESTS,
     "warning-service": SERVICE_WARNING_TESTS,
     "warning-picker": ("testSetupAndMaterialsCancelTheNativeFilePicker",),

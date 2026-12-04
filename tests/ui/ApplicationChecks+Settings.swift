@@ -1496,18 +1496,22 @@ extension ApplicationChecks {
             tap(ui("\(file)のファイルを選ぶ", "Select \(file) File"))
             let guide = app.staticTexts[instruction].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 15), app.debugDescription)
+            let navigationBars = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
             var cancelCenter: CGPoint?
             var ambiguous = false
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                // Files owns this button in another process. Retain the real
-                // visible button from the app snapshot without rebinding it.
-                guard let root = try? self.app.snapshot(), self.usable(root.frame),
-                      let nodes = self.snapshotNodes(in: root) else { return false }
-                let matches = nodes.filter {
+                // The picker runs in its own service. Observe the navigation
+                // bar that owns Cancel instead of the app's mirrored surface.
+                let bars = navigationBars.allElementsBoundByAccessibilityElement
+                if bars.count > 1 { ambiguous = true; return true }
+                guard let bar = bars.first, let observed = try? bar.snapshot(),
+                      self.usable(observed.frame), observed.isEnabled else { return false }
+                let matches = observed.children.filter {
                     $0.elementType == .button && ($0.identifier == "Cancel" || ["Cancel", "キャンセル"].contains($0.label))
                 }
                 if matches.count > 1 { ambiguous = true; return true }
-                guard let button = matches.first, self.usable(button.frame), root.frame.contains(button.frame),
+                guard let button = matches.first, self.usable(button.frame), observed.frame.contains(button.frame),
+                      self.app.frame.contains(button.frame),
                       button.isEnabled else { return false }
                 cancelCenter = CGPoint(x: button.frame.midX, y: button.frame.midY)
                 return true
@@ -1518,13 +1522,10 @@ extension ApplicationChecks {
                 return
             }
             captureWarningEvidence(checkpoint, anchor: guide, viewport: app.frame, systemScreen: true)
-            do {
-                try NativeTestContacts.send([.init(start: cancelCenter, end: cancelCenter, duration: 0.1, pauseAfterLift: 0)],
-                                            named: "Cancel native file picker")
-            } catch {
-                XCTFail("Native Files cancellation contact failed: \(error)")
-                return
-            }
+            let origin = app.frame.origin
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: cancelCenter.x - origin.x, dy: cancelCenter.y - origin.y))
+                .press(forDuration: 0.05)
             XCTAssertTrue(guide.waitForNonExistence(timeout: 15), app.debugDescription)
             screen(files)
             XCTAssertFalse(app.buttons[ui("\(file)の詳細を見る", "View \(file) Details")].exists, app.debugDescription)

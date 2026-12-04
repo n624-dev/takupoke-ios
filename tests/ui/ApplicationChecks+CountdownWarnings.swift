@@ -108,11 +108,11 @@ extension ApplicationChecks {
         // The editor initially chooses today's date when progress is enabled.
         // This saved plan began two days ago, so the actual control creates an invalid origin.
         setWarningTestSwitch(ui("進捗を表示", "Show Progress"), enabled: true, page: countdownEditor,
-                             thumbDragDuration: scheduleSwitchDragDuration)
+                             thumbDragDuration: 0.33)
         captureCountdownWarning("countdown-input-progress-origin-invalid", ui("進捗の起点日は、開始日より前に設定してください。", "Set the progress start date before the event start date."),
                                 page: countdownEditor)
         setWarningTestSwitch(ui("進捗を表示", "Show Progress"), enabled: false, page: countdownEditor,
-                             thumbDragDuration: scheduleSwitchDragDuration)
+                             thumbDragDuration: 0.33)
         XCTAssertFalse(app.staticTexts[ui("進捗の起点日は、開始日より前に設定してください。", "Set the progress start date before the event start date.")].exists)
         setWarningTestSwitch(ui("通知を予約", "Schedule Notifications"), enabled: true, page: countdownEditor)
         tapToolbar("countdown-save", bar: countdownEditor)

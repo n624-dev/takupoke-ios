@@ -54,7 +54,8 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
         headings = "localization-english-headings"
         self.assertEqual(manifest.PROBE_GROUPS[headings], (
             "testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes"))
-        self.assertIn(f"matrix.probe_case == '{headings}' && 'en' || 'ja'", workflow)
+        self.assertIn(f"matrix.probe_case == '{headings}' && 'en' || inputs.language", workflow)
+        self.assertEqual(manifest.PROBE_GROUPS["warning-countdown-input"], (manifest.COUNTDOWN_WARNING_TESTS[0],))
         self.assertIn(
             "runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}",
             workflow)
@@ -77,6 +78,9 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
                                          ("week-layout", "26", "27.2", False),
                                          (recovery, "27", "27.2", True),
                                          (recovery, "26", "27.2", False),
+                                         ("warning-picker", "26", "27.2", True),
+                                         ("warning-picker", "27", "27.2", True),
+                                         ("warning-countdown-input", "27", "27.2", True),
                                          ("all", "27", "27.2", False)):
             with self.subTest(capture_probe=probe, ios=ios, sdk=sdk):
                 result = subprocess.run(["bash", "-euc", capture_script], capture_output=True, timeout=5,

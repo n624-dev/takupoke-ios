@@ -3,6 +3,8 @@
 - `ce4b195c` の[限定CI・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47273580055/attempts/1)はiPhone 16／iOS 26.5・27.0で成功した。両OSの `Data & Updates`、`Exam Countdown`、`Select Week` の架空PNGをCodexが直接確認し、同じ6枚について利用者が元のチャットで表示を承認した。承認範囲はこの3画面の表示。 [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/47273580055/artifacts/15815910458)・[iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/47273580055/artifacts/15813354392)
 - Swift 6.1.2で実生成したアプリ各215ファイル、通常UIのXCTest19ファイル、手動訂正のXCTest12ファイルを構文検査した。手動訂正の追加加工後のソースがコンパイラに渡り、その失敗が処理全体を停止させることもPythonで検査した。UIマニフェスト67件、手動生成器22件、通常UIランナー22件、ワークフローの対象パス6件が成功した。並記復旧は、既存の実シミュレーターの同一ケースで授業2件と採用・保存・再起動後を確認する。 [失敗索引](ui-test-failures.md#限定の並記復旧はlist内のセル照会が繰り返され時間切れ2026-12-04)
 - 並記復旧の失敗索引で、制限時間による終了と手動取消が同じ終了コードに見える経路を照合した。期限の到達を確認でき、画像保存を指定した実行だけで、所有Simulatorの失敗時撮影を1回試みる。Linuxの計時と所有プロセス回収5件、撮影処理7件を確認した。Apple側で期限に達した場合の撮影は未確認。
+- `41c9d817` の [並記復旧限定・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47284361003/attempts/1) はiPhone 16／iOS 27.0／SDK 27.2で成功。指定のXCTest一件を160.315秒で完了し、所有Simulatorの実行識別と架空画像の保存を確認した。統合候補の全検査は別に確認する。
+- PR #249の失敗画像とログを `進捗スイッチ|short-contact-50ms|N239`、`Browse View|Interrupted by waiter|testSetupAndMaterialsCancelTheNativeFilePicker` で過去の失敗と照合した。進捗の実操作とFilesの取消の対象確認を調整した。既存の両入口での取消・復帰・未選択と、進捗の実値・警告・保存・再起動を検証するXCTestを使う。Linux Swift 6.1.2で通常生成の各215ファイルとXCTest19ファイルの構文検査を両限定設定で通過した。Appleの結果は限定CIで確認する。 [失敗索引](ui-test-failures.md#pr-249の個別修正前に確認した停止箇所2026-12-04)
 
 ## 2026-12-02 日本語・英語のローカライズ基盤（#247）
 
