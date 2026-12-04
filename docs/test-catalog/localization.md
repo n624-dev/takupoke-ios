@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`b8d650d7ff8a54c74cf6d4e251168c4823d79dc4d5e3d368f157d0f7bf182ad1`
+`a371fde570ab2c5aa06b46625eea79b8f332272f024960fe10e956a77f1dc811`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -56,6 +56,7 @@ bash tools/test-manual-ui.sh
 - `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`
 - `test_missing_required_route_prevents_review`
+- `test_diagnostic_case_is_bound_to_the_captured_image_in_a_multi_case_phase`
 - `test_passing_xctest_without_its_required_capture_fails_collection`
 - `test_timed_out_attachment_export_uses_a_clean_directory_once`
 - `test_required_both_explicit_distinct_receipts`

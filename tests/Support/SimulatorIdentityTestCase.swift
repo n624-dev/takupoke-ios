@@ -63,13 +63,14 @@ class SimulatorIdentityTestCase: XCTestCase {
 
     override func record(_ issue: XCTIssue) {
         if issue.isFailure && Thread.isMainThread {
-            MainActor.assumeIsolated { Self.recordFailureScreenshot() }
+            let caseName = name
+            MainActor.assumeIsolated { Self.recordFailureScreenshot(caseName: caseName) }
         }
         super.record(issue)
     }
 
     @MainActor
-    private static func recordFailureScreenshot() {
+    private static func recordFailureScreenshot(caseName: String) {
         guard !attemptedFailureScreenshot else { return }
         attemptedFailureScreenshot = true
         let screenshot = XCUIScreen.main.screenshot().image
@@ -89,7 +90,9 @@ class SimulatorIdentityTestCase: XCTestCase {
         let encoded = Array(image.base64EncodedString())
         let chunkSize = 6000
         let name = "simulator-failure"
-        print("TAKUPOKE_UI_IMAGE BEGIN \(name) \(hash) \(image.count)")
+        let method = caseName.range(of: #"(?<= )test[A-Za-z0-9_]{1,160}(?=\]$)"#, options: .regularExpression)
+        let owner = method.map { " " + caseName[$0] } ?? ""
+        print("TAKUPOKE_UI_IMAGE BEGIN \(name) \(hash) \(image.count)\(owner)")
         for offset in stride(from: 0, to: encoded.count, by: chunkSize) {
             let chunk = String(encoded[offset..<min(offset + chunkSize, encoded.count)])
             print("TAKUPOKE_UI_IMAGE DATA \(name) \(offset / chunkSize) \(chunk)")

@@ -38,9 +38,9 @@ def png_problem(data):
     return None
 
 
-def native_image(log):
+def native_failure_screenshot(log):
     prefix = "TAKUPOKE_UI_IMAGE "
-    header = re.compile(r"BEGIN simulator-failure ([0-9a-f]{64}) ([1-9][0-9]{0,6})")
+    header = re.compile(r"BEGIN simulator-failure ([0-9a-f]{64}) ([1-9][0-9]{0,6})(?: (test[A-Za-z0-9_]{1,160}))?")
     data_line = re.compile(r"DATA simulator-failure ([0-9]{1,3}) ([A-Za-z0-9+/=]{1,6000})")
     trailer = re.compile(r"END simulator-failure ([1-9][0-9]{0,2})")
     expected = None
@@ -60,18 +60,19 @@ def native_image(log):
                     chunks.append(match[2])
             elif expected is not None and (match := trailer.fullmatch(frame)):
                 if int(match[1]) == len(chunks):
+                    digest, size, case_name = expected
                     try:
                         data = base64.b64decode("".join(chunks), validate=True)
                     except binascii.Error:
                         return None
-                    if len(data) == int(expected[1]) and png_problem(data) is None and hashlib.sha256(data).hexdigest() == expected[0]:
-                        return data
+                    if len(data) == int(size) and png_problem(data) is None and hashlib.sha256(data).hexdigest() == digest:
+                        return data, case_name
                 expected = None
     return None
 
 
 def has_native_image(log):
-    return native_image(log) is not None
+    return native_failure_screenshot(log) is not None
 
 
 def capture(simulator, scratch):

@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`35f9ffd2b604830f7971dbc35aba2ee43ff61902b33c93731901fb80fd9b9a0d`
+`20a75d381fbafb1f65c598e6f2462378b44665752cae36211dca3610856f8d1b`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -38,6 +38,7 @@ bash tools/test-manual-ui.sh
 - `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`
 - `test_missing_required_route_prevents_review`
+- `test_diagnostic_case_is_bound_to_the_captured_image_in_a_multi_case_phase`
 - `test_passing_xctest_without_its_required_capture_fails_collection`
 - `test_timed_out_attachment_export_uses_a_clean_directory_once`
 - `test_required_both_explicit_distinct_receipts`

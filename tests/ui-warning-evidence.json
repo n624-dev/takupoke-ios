@@ -432,6 +432,14 @@
         "position": "current"
       }
     ],
+    "testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis": [
+      {
+        "id": "recovery-parallel-preview",
+        "screen": "Timetable recovery preview",
+        "state": "parallel-lessons-before-adoption",
+        "position": "parallel-lesson-pair"
+      }
+    ],
     "testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption": [
       {
         "id": "recovery-preview-awaits-adoption",
@@ -2135,6 +2143,7 @@
     "recovery-ocr-failed",
     "recovery-ocr-user-cancelled",
     "recovery-preview-adopted",
+    "recovery-parallel-preview",
     "recovery-preview-awaits-adoption",
     "recovery-restart-succeeded",
     "recovery-return-preview-merged",

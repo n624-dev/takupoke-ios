@@ -1,5 +1,6 @@
 """Contracts for owned XCTest captures and the release review gate."""
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -436,6 +437,34 @@ class ScreenshotEvidenceTests(unittest.TestCase):
     def test_missing_required_route_prevents_review(self):
         with self.assertRaisesRegex(ValueError, "Missing route"):
             review.check_coverage([(CAPTURE, 26, "light", "large", "iPhone 16", "ja")])
+
+    def test_diagnostic_case_is_bound_to_the_captured_image_in_a_multi_case_phase(self):
+        later = "testLaterCase"
+        log = self.root / "native.log"
+        fallback = self.root / "fallback.log"
+        def frames(owner):
+            return (f"TAKUPOKE_UI_IMAGE BEGIN simulator-failure {hashlib.sha256(PNG).hexdigest()} {len(PNG)}{owner}\n"
+                    f"TAKUPOKE_UI_IMAGE DATA simulator-failure 0 {base64.b64encode(PNG).decode('ascii')}\n"
+                    "TAKUPOKE_UI_IMAGE END simulator-failure 1\n")
+        args = argparse.Namespace(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining",
+                                  result="failed", device="iPhone 16", runtime="26.5", build="23F77",
+                                  sdk="27.2", appearance="light", text_size="large", xcresult=self.root / "absent",
+                                  log=log, fallback_log=fallback, tests=[TEST, later], language="ja")
+        for index, (image_log, owner, expected) in enumerate(((log, " " + TEST, TEST),
+                (log, " testUnselectedCase", "xctest"), (fallback, "", "simulator-runner"))):
+            with self.subTest(owner=owner, source=image_log.name):
+                log.write_text(f"Test Case '-[PickerTapChecks.ApplicationChecks {later}]' started\n")
+                fallback.write_text("")
+                with image_log.open("a") as output:
+                    output.write(frames(owner))
+                    output.write(f"Test Case '-[PickerTapChecks.ApplicationChecks {later}]' failed\n")
+                args.output = self.root / f"diagnostic-{index}"
+                evidence.collect(args)
+                directory = args.output / args.phase
+                manifest = evidence.read_json(directory / "manifest.json")
+                [capture] = manifest["screenshots"]
+                self.assertEqual((capture["id"], capture["test"]), ("failure-diagnostic", expected))
+                self.assertEqual((directory / capture["file"]).read_bytes(), PNG)
 
     def test_passing_xctest_without_its_required_capture_fails_collection(self):
         xcresult = self.root / "owned.xcresult"

@@ -230,6 +230,7 @@ PROBE_GROUPS = {
     "countdown-and-yellow": (COUNTDOWN_REMINDER_LAYOUT_TEST, "testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch"),
     "countdown-notification-context": (SETTINGS_TEST, "testNotificationControlsAndAppearance", COUNTDOWN_NOTIFICATION_TEST),
     "countdown-calendar": ("testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent",),
+    "parallel-recovery": ("testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",),
     "countdown-progress": (COUNTDOWN_PROGRESS_TEST,),
     "countdown": ("testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent",
                   COUNTDOWN_NOTIFICATION_TEST, COUNTDOWN_REMINDER_LAYOUT_TEST),

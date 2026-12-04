@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import zlib
 
-from simulator_failure_screenshot import native_image, PNG_END, PNG_START
+from simulator_failure_screenshot import native_failure_screenshot, PNG_END, PNG_START
 from ui_test_manifest import TIMETABLE_WARNING_TEST
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,7 +65,6 @@ def valid_native_locale(profile, receipt, switched_language=None):
 
 
 IDENTIFIER = re.compile(r"(?:PickerTapChecks\.)?(?:ApplicationChecks|ManualAssistanceChecks)/(test[A-Za-z0-9_]+)(?:\(\))?")
-FAILED_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.(?:ApplicationChecks|ManualAssistanceChecks) (test\w+)\]' (?:failed|started)")
 FILE_NAME = re.compile(r"[\w.-]{1,200}", re.ASCII)
 TEXT_SIZES = {
     "extra-small", "small", "medium", "large", "extra-large", "extra-extra-large",
@@ -264,18 +263,16 @@ def collect(args):
     if args.result == "failed":
         # Reuse the established verified XCTest/host diagnostic without
         # exporting its logs, arbitrary attachments or the result bundle.
-        data = next((image for path in (args.log, args.fallback_log)
-                     if path.is_file() and (image := native_image(path))), None)
-        if data:
-            log = args.log.read_text(encoding="utf-8", errors="replace") if args.log.is_file() else ""
-            attempts = FAILED_CASE.findall(log)
-            diagnostic_case = "xctest" if selected else "simulator-runner"
-            if attempts and attempts[-1] in selected:
-                diagnostic_case = attempts[-1]
+        for path, unidentified in ((args.log, "xctest"), (args.fallback_log, "simulator-runner")):
+            if not path.is_file() or not (capture := native_failure_screenshot(path)):
+                continue
+            data, owner = capture
+            diagnostic_case = owner if owner in selected else unidentified
             records.append(write_image(output, diagnostic_case, {
                 "screen": "simulator", "state": "test-failure", "id": "failure-diagnostic",
                 "position": "current", "textSize": args.text_size, **language_settings(args.language),
             }, data))
+            break
     manifest = {
         "schemaVersion": MANIFEST_SCHEMA, **language_settings(args.language), "commit": args.commit, "runID": args.run_id, "attempt": args.attempt,
         "phase": args.phase, "result": args.result, **context, "runtimeBuild": args.build,

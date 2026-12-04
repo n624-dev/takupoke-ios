@@ -28,7 +28,7 @@ class SimulatorFailureScreenshotTests(unittest.TestCase):
         trace = "state: failed\n"
         log = (
             trace
-            + f"TAKUPOKE_UI_IMAGE BEGIN simulator-failure {hashlib.sha256(IMAGE).hexdigest()} {len(IMAGE)}\n"
+            + f"TAKUPOKE_UI_IMAGE BEGIN simulator-failure {hashlib.sha256(IMAGE).hexdigest()} {len(IMAGE)} testFictionalFailure\n"
             + f"TAKUPOKE_UI_IMAGE DATA simulator-failure 0 {encoded}\n"
             + "TAKUPOKE_UI_IMAGE END simulator-failure 1\n"
         )
@@ -43,7 +43,7 @@ tee "$2" | print_simulator_ci_output
                 result = subprocess.run(["bash", "-euc", script, "bash", destination, str(owned)],
                                         cwd=ROOT, input=log, capture_output=True, text=True, check=True, timeout=5)
                 self.assertEqual(result.stdout, expected)
-                self.assertEqual(screenshot.native_image(owned), IMAGE)
+                self.assertEqual(screenshot.native_failure_screenshot(owned), (IMAGE, "testFictionalFailure"))
 
     def test_xctest_warning_does_not_consume_the_single_failure_capture(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
@@ -57,12 +57,14 @@ tee "$2" | print_simulator_ci_output
 struct XCTIssue { let isFailure: Bool }
 class Base {
     var received: [Bool] = []
+    let name = "-[Hook testFictionalFailure]"
     func record(_ issue: XCTIssue) { received.append(issue.isFailure) }
 }
 final class Hook: Base {
     private static var captured = 0
     private static var attempted = false
-    @MainActor private static func recordFailureScreenshot() {
+    @MainActor private static func recordFailureScreenshot(caseName: String) {
+        precondition(caseName == "-[Hook testFictionalFailure]")
         if !attempted { captured += 1; attempted = true }
     }
     @MainActor static func run() {

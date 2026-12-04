@@ -346,9 +346,28 @@ extension ApplicationChecks {
         func fetchCurrentEvents(initial: Bool) {
             tab(ui("設定", "Settings"))
             tapSchoolEventsInSettings()
-            screen(ui("学校行事", "School Events"))
-            tap(initial ? ui("学校行事を取得", "Download School Events") : ui("学校行事を更新", "Update School Events"))
-            let confirmed = visible(app.staticTexts[ui("行事データの更新確認", "School Events Update Check")])
+            let events = ui("学校行事", "School Events")
+            screen(events)
+            let action = initial ? ui("学校行事を取得", "Download School Events") : ui("学校行事を更新", "Update School Events")
+            let control = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", action)).firstMatch
+            let match: (any XCUIElementSnapshot) -> Bool = { $0.elementType == .button && $0.label == action }
+            _ = visible(control, navigation: events, missingRowScrollFraction: 0.25, matchingSnapshot: match)
+            guard let current = observeVisibleTarget(matching: match, navigation: events, requiresKeyboard: false),
+                  let button = current.target, button.isEnabled, control.isHittable,
+                  ObservedScreenGeometry.contains(button.frame, in: current.viewport, scale: UIScreen.main.scale) else {
+                XCTFail("School Events must expose a fully visible and enabled download or update button")
+                return
+            }
+            let point = CGPoint(x: button.frame.midX, y: button.frame.midY)
+            do {
+                try NativeTestContacts.send([.init(start: point, end: point, duration: 0.1, pauseAfterLift: 0)],
+                                            named: "Update school events")
+            } catch {
+                XCTFail("School Events contact failed: \(error)")
+                return
+            }
+            let confirmed = visible(app.staticTexts[ui("行事データの更新確認", "School Events Update Check")],
+                                    navigation: events, searchEarlierRows: true)
             XCTAssertTrue(confirmed.waitForExistence(timeout: 25), app.debugDescription)
         }
         func saveNamed(_ name: String) {
@@ -398,7 +417,8 @@ extension ApplicationChecks {
         app.launchArguments += ["--countdown-calendar-update", "--countdown-different-source"]
         launchReady()
         fetchCurrentEvents(initial: false)
-        let current = visible(matchingWarning())
+        let currentWarning = app.collectionViews.staticTexts.matching(NSPredicate(format: "label == %@", warning)).element
+        let current = visible(currentWarning, navigation: ui("学校行事", "School Events"))
         XCTAssertTrue(current.waitForExistence(timeout: 25), app.debugDescription)
         captureWarningEvidence("events-source-publication-waiting", anchor: current)
         let sourceStatus = app.staticTexts[ui("元PDFの確認、更新待ち", "Source PDF Check, Awaiting Update")]

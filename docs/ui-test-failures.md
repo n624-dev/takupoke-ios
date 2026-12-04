@@ -7732,3 +7732,12 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 英語の時間割変更・行警告の期待文末がローカライズと異なる（2026-12-04）
 
 - `c4f37ac1`、[47213442066・試行1の英語W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065712)、iPhone 16／iOS 27.0／SDK 27.2。`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope` で `Row 4` に到達後、警告の照会が `(inf, inf, 0, 0)` を返し、`Navigation.swift:314` で停止した。`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope|No target classes are defined` で47104609723の成功記録と比較。今回は英語で、完全一致の期待文が日本語の句点で終わる一方、実装の英語カタログは二つの警告文ともピリオドで終わる。行の警告と後続のプレビューで、それぞれの言語の完全一致・可視性・撮影を保つ。アプリの文言は変更しない。
+
+### 通常UI Bの失敗画像に別ケース名が付いた（2026-12-04）
+
+- 統合ソース `743dec8f`、47207413642・試行1、iPhone 16／SDK 27.2。iOS 26.5と27.0の `before-settings` の診断PNGはどちらも設定の学校行事にある「更新待ち」を写していた。SHA-256はそれぞれ `accfef5af13a745cf9596578e7551dc830d7b19f1b95a554f393a4557e76a1f1` と `37f1a4a77984296b790ab8ed3308dc01c32175ee664c6d00a39cfe9084b9f0c8`。両方とも所定の設定・ホーム・週時間割の3画像が欠ける一方、失敗画像のファイル名は後段の復旧ケースだった。`failure-diagnostic|TAKUPOKE_UI_IMAGE|testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` で、起動前に停止した旧Runnerの画像と現在の撮影コードを照合した。最初に復元できたPNGに最後のケース開始・失敗行から名前を付けていたため、撮影と同時に得たXCTest名を同じ画像フレームへ記録する。ケース名のないRunner画像はケースに割り当てない。 [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/artifacts/15791271159) · [iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/artifacts/15782707368)
+
+### 通常UI Bの学校行事更新ボタンが両OSでタブバーの下に残った（2026-12-04）
+
+- [47207413642試行1の全ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/attempts/1)、統合ソース `743dec8f`、iPhone 16／SDK 27.2、iOS 26.5は00:29:56 UTC、iOS 27.0は22:24:51 UTC。`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent` が両方で `Navigation.swift:49` の完全表示判定に失敗した。実「学校行事を更新」は `(16, 827, 361, 52.3)`、タブバーはy=769から。手動更新への接触、設定の警告撮影、その後のホームと週の撮影には未到達。「更新待ち」の画面は実際に表示されていた。`testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent|学校行事を更新|Navigation.swift:49` で44444947806の初回取得ボタンが存在しなかった事例と、45527221520の同OS・SDKの通常Bを比較した。今回はボタンが存在し、現在の画面で可視領域の下にある。学校行事画面に絞ったスナップショットでボタンと表示領域を同時に観測し、実スクロール後に完全表示した同じ操作を1回送る。アプリの更新機能と撮影条件は維持する。
+- 同じiOS 27のBには別の失敗が1件あった。`testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis` は復旧開始を実操作後、`Navigation.swift:159` で「採用する資料全体」のXCTest要素照会が時間切れ。22:44:37 UTC、322.867秒。並記授業と採用の確認は未到達。この停止は学校行事の更新操作とは別に扱う。

@@ -35,8 +35,18 @@ extension ApplicationChecks {
         tap(ui("端末内で復旧する", "Recover on This Device"))
         screen(recoveryTitle)
         tap(ui("端末内で復旧を開始", "Start On-Device Recovery"))
-        _ = recoveryVisible(app.staticTexts[ui("採用する資料全体", "Full Document to Apply")].firstMatch)
-        _ = recoveryVisible(app.staticTexts[ui("選択クラスだけでなく、以下の資料全体を採用します。元のPDFと読み取り結果を確認してください。", "The full document below will be used, including classes you haven’t selected. Check the source PDF and reading results.")].firstMatch)
+        let title = ui("採用する資料全体", "Full Document to Apply")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let list = try? self.recoveryList.snapshot(),
+                  let nodes = self.snapshotNodes(in: list) else { return false }
+            return nodes.filter { $0.elementType == .staticText && $0.label == title }.count == 1
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 20) == .completed else {
+            XCTFail("The recovery preview header did not appear in the active recovery list")
+            return
+        }
+        _ = recoveryVisible(recoveryList.staticTexts[title])
+        _ = recoveryVisible(recoveryList.staticTexts[ui("選択クラスだけでなく、以下の資料全体を採用します。元のPDFと読み取り結果を確認してください。", "The full document below will be used, including classes you haven’t selected. Check the source PDF and reading results.")])
     }
     private func openNormalRecoveryDetail(searchEarlierRows: Bool = false) {
         tap(ui("時間割ファイル", "Timetable Files"), searchEarlierRows: searchEarlierRows)
@@ -442,7 +452,7 @@ extension ApplicationChecks {
                 previousBottom = field.frame.maxY
             }
         }
-        recoveryScreenshot("ios-recovery-parallel", marker: "TAKUPOKE_PARALLEL_UI_IMAGE")
+        captureWarningEvidence("recovery-parallel-preview", anchor: pairedFields[0], viewport: recoveryViewport)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
         let adoption = app.buttons["この資料全体の結果を使用"]
         _ = recoveryVisible(adoption)

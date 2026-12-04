@@ -47,6 +47,10 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
         self.assertIn("inputs.ios == 'both'", matrix)
         self.assertIn("inputs.ios == '26'", matrix)
         self.assertNotIn("include:", matrix)
+        recovery = "parallel-recovery"
+        self.assertEqual(manifest.PROBE_GROUPS[recovery], ("testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",))
+        self.assertIn(f"inputs.case == 'release-b-failures' && '[\"countdown-calendar\",\"{recovery}\"]'", matrix)
+        self.assertIn(f"exclude:\n          - ios: 26\n            probe_case: {recovery}", matrix)
         self.assertIn(
             "runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}",
             workflow)
@@ -57,6 +61,22 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
         sdk26 = workflow.split("      sdk26:\n", 1)[1].split("\npermissions:", 1)[0]
         self.assertIn("default: '26.6'", sdk26)
         self.assertIn("options: ['26.6', '27.0', '27.1', '27.2']", sdk26)
+
+        capture_step = workflow.split("- name: Require the focused capture environment\n", 1)[1]
+        capture_script = textwrap.dedent(capture_step.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        for probe, ios, sdk, accepted in (("countdown-calendar", "26", "27.2", True),
+                                         ("countdown-calendar", "27", "27.2", True),
+                                         ("countdown-calendar", "26", "26.5", False),
+                                         ("week-layout", "27", "27.2", True),
+                                         ("week-layout", "26", "27.2", False),
+                                         (recovery, "27", "27.2", True),
+                                         (recovery, "26", "27.2", False),
+                                         ("all", "27", "27.2", False)):
+            with self.subTest(capture_probe=probe, ios=ios, sdk=sdk):
+                result = subprocess.run(["bash", "-euc", capture_script], capture_output=True, timeout=5,
+                                        env=os.environ | {"TKPK_UI_PROBE_CASE": probe, "TKPK_TEST_IOS": ios,
+                                                          "TKPK_EXPECTED_IOS_SDK": sdk})
+                self.assertEqual(result.returncode == 0, accepted)
 
     def test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime(self):
         workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
