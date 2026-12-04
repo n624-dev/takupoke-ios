@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`b75cdd13b7e3cb103dab49e2b1650719356998c771b1026bce1b77e277460d68`
+`4d3eb91650ce9bbb848d702016b27d76e242b50db2ef1d714afa5341114ed930`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -39,6 +39,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 
 ## [tests/test_ui_test_manifest.py](../../tests/test_ui_test_manifest.py)
 
+- `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
 - `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
@@ -110,6 +111,8 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
+- `test_app_language_probes_prepare_only_the_owned_device_before_boot`
+- `test_english_voiceover_uses_a_fresh_device_after_screen_checks`
 - `test_week_warning_se_branch_requires_the_created_device_to_match_its_profile`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
 - `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`

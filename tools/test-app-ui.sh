@@ -200,6 +200,46 @@ print("Verified the owned iPhone SE Simulator device type and runtime.")' "$simu
     boot_simulator() {
         # Finish compilation before booting the owned Simulator. Its first startup
         # must not compete with our Swift compilation; all runs reuse this build.
+        case "${TKPK_UI_PROBE_CASE:-all}" in
+            localization-settings|localization-notification-language-change)
+                stage simulator-preferred-languages-enter
+                xcrun simctl list devices -j > "$scratch_dir/preferred-language-devices.json"
+                python3 -B - "$simulator_id" "$runtime" "$scratch_dir/preferred-language-devices.json" <<'PY_LANGUAGES'
+import json
+import plistlib
+from pathlib import Path
+import sys
+from uuid import UUID
+
+# Prepare the owned device before SpringBoard starts. Changing the entire
+# device's language in Settings mid-test can disconnect XCTest on iOS 27.
+identifier, runtime, inventory = sys.argv[1:]
+if str(UUID(identifier)).upper() != identifier.upper():
+    raise SystemExit("Invalid owned Simulator UUID")
+devices = json.loads(Path(inventory).read_text())["devices"].get(runtime, [])
+matches = [device for device in devices if device.get("udid") == identifier]
+if len(matches) != 1 or matches[0].get("state") != "Shutdown" or matches[0].get("isAvailable") is not True:
+    raise SystemExit("Expected the owned Simulator to be shut down")
+default_data = Path.home().resolve() / "Library/Developer/CoreSimulator/Devices" / identifier / "data"
+device_data = Path(matches[0].get("dataPath", default_data))
+if device_data.name != "data" or device_data.parent.name.upper() != identifier.upper():
+    raise SystemExit("Unexpected owned Simulator data directory")
+if not device_data.is_dir() or device_data.resolve() != device_data:
+    raise SystemExit("Missing owned Simulator data directory")
+preferences = device_data / "Library/Preferences"
+if preferences.resolve() != preferences:
+    raise SystemExit("Invalid owned Simulator preferences directory")
+preferences.mkdir(parents=True, exist_ok=True)
+path = preferences / ".GlobalPreferences.plist"
+if path.is_symlink():
+    raise SystemExit("Invalid owned Simulator preferences file")
+values = plistlib.loads(path.read_bytes()) if path.exists() else {}
+values.update(AppleLanguages=["en-US", "ja"], AppleLocale="en_US")
+path.write_bytes(plistlib.dumps(values, fmt=plistlib.FMT_BINARY))
+PY_LANGUAGES
+                stage simulator-preferred-languages-complete
+                ;;
+        esac
         stage simulator-boot-enter
         bash tools/boot-simulator-ui.sh "$simulator_id" "$runtime" "App simulator boot"
         start_simulator_ci_trace "$simulator_id"
@@ -337,9 +377,11 @@ PY_OWNED_UI
         selected_checks=()
         while IFS= read -r selector; do selected_checks+=("$selector"); done < "$scratch_dir/selectors"
         if [[ "${#selected_checks[@]}" == "0" ]]; then continue; fi
-        if [[ "$ios_major" == "26" && "$phase" == "notifications" && -s "$scratch_dir/suite.log" ]]; then
-            # U40: the second Runner lost the app during launch after a long
-            # successful batch. Isolate its device state, without retrying tests.
+        if [[ -s "$scratch_dir/suite.log" ]] &&
+           [[ ( "$ios_major" == "26" && "$phase" == "notifications" ) ||
+              ( "${TKPK_UI_PROBE_CASE:-all}" == "localization-screens-and-voiceover" && "$phase" == "voiceover" ) ]]; then
+            # The next Runner has lost its host after a successful UI batch.
+            # Give the untouched phase a clean device without rerunning tests.
             collect_launch_trace
             stop_simulator_ci_trace
             shutdown_simulator

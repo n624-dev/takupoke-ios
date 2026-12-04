@@ -254,6 +254,16 @@ final class GeometryControls:XCTestCase {
         self.assertIn("bound.frame==candidate.frame", alternatives)
         self.assertIn("element.isHittable", alternatives)
 
+    def test_manual_submit_state_is_observed_without_a_contact_lookup(self):
+        source = manual_check_source()
+        visible = source.split("func visible(", 1)[1].split("func tap(", 1)[0]
+        state = 'let observesSubmitState = targetID == "manual-submit" && buttonLabel == nil'
+        self.assertIn(state, visible)
+        body = visible.split("ManualScrollNavigation.usable(targetFrame),viewport.contains(targetFrame) {", 1)[1]
+        self.assertLess(body.index("if observesSubmitState { return target }"), body.index("target.isHittable"))
+        self.assertIn('visible(submit,knownID:"manual-submit")', source)
+        self.assertIn('predicate:NSPredicate(format:"enabled == %@",NSNumber(value:expected))', source)
+
 
 if __name__ == "__main__":
     unittest.main()

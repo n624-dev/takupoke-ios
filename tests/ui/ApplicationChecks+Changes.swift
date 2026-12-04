@@ -162,7 +162,8 @@ extension ApplicationChecks {
         screen(ui("4行目", "Row 4"))
         let scope = ui("2032年度の対象定義なし（学 年 3）", "No target classes are defined for school year 2032 (year groups 3)")
         let rowWarning = app.collectionViews["change-editor-form-4"].staticTexts[
-            ui("学科・クラス　「全」の一部または全部を確認してください。", "学科・クラス: Check some or all of the classes included in “全.” ") + scope + "。"]
+            ui("学科・クラス　「全」の一部または全部を確認してください。\(scope)。",
+               "学科・クラス: Check some or all of the classes included in “全.” \(scope).")]
         XCTAssertTrue(visible(rowWarning, navigation: ui("4行目", "Row 4")).exists)
         captureWarningEvidence("change-targets-review-row-scope", anchor: rowWarning)
         back(to: groupTitle)
@@ -181,7 +182,8 @@ extension ApplicationChecks {
         tap(preview)
         screen(preview)
         let warning = pendingTargetWarning("change-preview-pending-targets")
-        XCTAssertEqual(visible(warning, navigation: preview).label, ui("時間割変更の対象を確認中です。", "The target classes for these timetable changes need review. ") + scope + "。")
+        XCTAssertEqual(visible(warning, navigation: preview).label,
+                       ui("時間割変更の対象を確認中です。\(scope)。", "The target classes for these timetable changes need review. \(scope)."))
         captureWarningEvidence("change-targets-preview-pending", anchor: warning)
 
         tap(ui("クラス", "Class"))

@@ -82,6 +82,7 @@ extension ManualAssistanceChecks {
                 "manual-comparison-available","manual-comparison-unavailable","manual-change-before","manual-change-after"]
             let reviewAction=targetID=="manual-review-submit"
             let ordinaryButton=reviewAction ? nil : buttonLabel
+            let observesSubmitState = targetID == "manual-submit" && buttonLabel == nil
             let query:XCUIElementQuery
             if let textLabel {
                 query = targetID.isEmpty
@@ -98,7 +99,7 @@ extension ManualAssistanceChecks {
             }
             let matches:[XCUIElement]
             if alternatives != nil { matches=[] }
-            else if ordinaryButton != nil || reviewAction || textLabel != nil {
+            else if ordinaryButton != nil || reviewAction || textLabel != nil || observesSubmitState {
                 // The review action can appear as Button or PopUpButton.
                 // Avoid index rebinding when it reappears after a reload.
                 matches=query.allElementsBoundByAccessibilityElement
@@ -161,6 +162,9 @@ extension ManualAssistanceChecks {
             // Indexed controls bind their current physical identity here.
             if alternatives==nil,exists,let targetFrame,
                ManualScrollNavigation.usable(targetFrame),viewport.contains(targetFrame) {
+                // A disabled submit button is still visible and inspectable.
+                // Only tapSubmit needs an activation point before real input.
+                if observesSubmitState { return target }
                 if let textTarget {
                     guard let snapshot = targetSnapshot, snapshot.elementType == .staticText,
                           snapshot.label == textTarget.label, targetID.isEmpty || snapshot.identifier == targetID,

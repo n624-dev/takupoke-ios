@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`432dc487d7f860a254870bf189044549f2973731b90e3d127caeab608578c5cf`
+`099f62e8102df5638671d0d005daf94ca8d10e8a2f8ccdccff676c7d946e2e47`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -96,6 +96,7 @@ bash tools/test-manual-ui.sh
 - `test_actual_navigation_state_on_offscreen_virtualized_and_keyboard_frames`
 - `test_qa_only_owner_resolution_and_existing_caps_are_preserved`
 - `test_alternative_rows_reach_native_binding_only_after_snapshot_geometry`
+- `test_manual_submit_state_is_observed_without_a_contact_lookup`
 
 ## [tests/test_manual_ui_diagnostics.py](../../tests/test_manual_ui_diagnostics.py)
 

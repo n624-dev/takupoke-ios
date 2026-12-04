@@ -239,7 +239,7 @@ else: print('Synthetic Xcode version')
                 "    if os.environ.get('TKPK_UI_SMALL_SE') == '1':\n"
                 "        output.write(json.dumps(['small-se-project']) + '\\n')\n")
             fake = "#!" + sys.executable + "\n" + '''
-import base64, json, os, sys
+import base64, json, os, plistlib, sys
 from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as output:
@@ -280,12 +280,24 @@ elif args[:2] == ['simctl', 'list']:
     print(json.dumps({'runtimes': [{'isAvailable': True, 'identifier': runtime, 'version': major + ('.0' if major == '27' else '.5'), 'buildversion': '24A001' if major == '27' else '23F77'}, {'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1', 'version': '27.1'}],
                       'devicetypes': [{'name': 'iPhone 16', 'identifier': 'synthetic-device'},
                                       {'name': 'iPhone SE (3rd generation)', 'identifier': se}],
-                      'devices': {runtime: [{'udid': value, 'state': 'Booted', 'deviceTypeIdentifier': actual_type, 'isAvailable': True}
+                      'devices': {runtime: [{'udid': value, 'state': 'Shutdown' if args[2:3] == ['devices'] else 'Booted',
+                          'dataPath': str(Path(os.environ['TAKUPOKE_FAKE_SIMULATOR_DEVICES']) / value / 'data'),
+                          'deviceTypeIdentifier': actual_type, 'isAvailable': True}
                           for value in ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002']]}}))
 elif args[:2] == ['simctl', 'create']:
     creates = sum(json.loads(line)[1:3] == ['simctl', 'create']
                   for line in Path(os.environ['CALLS']).read_text().splitlines())
-    print('00000000-0000-0000-0000-000000000001' if creates == 1 else '00000000-0000-0000-0000-000000000002')
+    udid = f'00000000-0000-0000-0000-{creates:012d}'
+    preferences = Path(os.environ['TAKUPOKE_FAKE_SIMULATOR_DEVICES']) / udid / 'data/Library/Preferences'
+    preferences.mkdir(parents=True)
+    (preferences / '.GlobalPreferences.plist').write_bytes(plistlib.dumps({'UnrelatedSetting': 42}))
+    print(udid)
+elif args[:2] == ['simctl', 'boot']:
+    path = Path(os.environ['TAKUPOKE_FAKE_SIMULATOR_DEVICES']) / args[2] / 'data/Library/Preferences/.GlobalPreferences.plist'
+    expected = {'UnrelatedSetting': 42}
+    if os.environ.get('TKPK_UI_PROBE_CASE') in ('localization-settings', 'localization-notification-language-change'):
+        expected.update(AppleLanguages=['en-US', 'ja'], AppleLocale='en_US')
+    assert plistlib.loads(path.read_bytes()) == expected
 elif (args[:3] == ['simctl', 'bootstatus', '00000000-0000-0000-0000-000000000002']
       and os.environ.get('FAIL_NOTIFICATION_BOOT')): sys.exit(47)
 elif args[:2] == ['simctl', 'io'] and args[3] == 'screenshot' and os.environ.get('FAKE_FAILURE_SCREENSHOT'):
@@ -305,6 +317,7 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             calls_file = repo / "calls"
             environment = os.environ | {
                 "PATH": str(repo / "bin") + os.pathsep + os.environ["PATH"],
+                "TAKUPOKE_FAKE_SIMULATOR_DEVICES": str(repo.resolve() / "simulator-devices"),
                 "TMPDIR": str(repo / "scratch"), "TKPK_TEST_IOS": str(ios),
                 "TKPK_UI_SHARD": shard, "CALLS": str(calls_file),
                 "APP_CONTAINER": str(repo / "container"), "SYNTHETIC_DEVELOPER": str(developer), "DEVELOPER_DIR": str(developer),
@@ -361,6 +374,41 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertEqual(capture["test"], "simulator-runner")
                 self.assertEqual((output / capture["file"]).read_bytes(), FICTIONAL_SCREENSHOT)
             return result, calls
+
+    def test_app_language_probes_prepare_only_the_owned_device_before_boot(self):
+        for probe, test in (
+            ("localization-settings", "testNativeSettingsLanguageChangeKeepsSavedClass"),
+            ("localization-notification-language-change", "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"),
+            ("localization-screens", "testNativeLocalizedDataSettingsRoutes"),
+        ):
+            with self.subTest(probe=probe):
+                result, calls = self.run_synthetic_runner(27, "all", probe_case=probe)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                selectors = [arg.rsplit("/", 1)[1] for call in calls if "test-without-building" in call
+                             for arg in call if arg.startswith("-only-testing:")]
+                self.assertIn(test, selectors)
+                prepared = "simulator-preferred-languages-complete" in result.stderr
+                self.assertEqual(prepared, probe != "localization-screens")
+
+    def test_english_voiceover_uses_a_fresh_device_after_screen_checks(self):
+        probe = "localization-screens-and-voiceover"
+        result, calls = self.run_synthetic_runner(27, "all", probe_case=probe)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        screens, voiceover = [call for call in calls if "test-without-building" in call]
+        command = "-only-testing:PickerTapChecks/ApplicationChecks/"
+        self.assertEqual([arg.removeprefix(command) for arg in screens if arg.startswith(command)],
+                         list(manifest.LOCALIZED_SCREENS))
+        self.assertEqual([arg.removeprefix(command) for arg in voiceover if arg.startswith(command)],
+                         [manifest.VOICEOVER_TEST])
+        first = "00000000-0000-0000-0000-000000000001"
+        second = "00000000-0000-0000-0000-000000000002"
+        retired = ["xcrun", "simctl", "delete", first]
+        ready = ["xcrun", "simctl", "bootstatus", second, "-b"]
+        self.assertIn(f"platform=iOS Simulator,id={first}", screens)
+        self.assertIn(f"platform=iOS Simulator,id={second}", voiceover)
+        self.assertLess(calls.index(screens), calls.index(retired))
+        self.assertLess(calls.index(retired), calls.index(ready))
+        self.assertLess(calls.index(ready), calls.index(voiceover))
 
     def test_week_warning_se_branch_requires_the_created_device_to_match_its_profile(self):
         for device, wrong_profile in (("iPhone SE (3rd generation)", ""), ("iPhone SE (3rd generation)", "1"), ("iPhone 16", "")):

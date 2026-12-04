@@ -7720,3 +7720,15 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### iOS 27のアプリ別言語検査で端末全体の優先言語の確定後に実OSが応答しなくなる（2026-12-04）
 
 - `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065880)、iPhone 16／iOS 27.0／SDK 27.2。ケースは00:00:30 UTCに開始し、00:01:52に実Settingsの `Use English (US)` をタップした。後続のXcodeの操作は00:03:31から `NSPOSIXErrorDomain Code=64 Host is down`、SpringBoardのクラッシュの可能性を報告。言語一覧に戻る操作、アプリ別設定とクラス保存の照合は未到達。`Use English (US)|Host is down|NativeSettingsLanguageChangeKeepsSavedClass` で47118125379と47125790193試行1・2を照合。試行2も同じ端末全体の言語確認後に停止した。#247の確認対象はiOSのアプリ別言語変更。新規所有Simulatorの端末側だけに英語・日本語の優先言語を用意し、既存画面での確認と実Settingsのアプリ別英語・日本語操作、クラス編集・保存照合を保つ。アプリへ言語値を注入しない。 [診断画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15788180127)
+
+### 英語の手動訂正で操作しないボタンの接触点照会が失敗（2026-12-04）
+
+- `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065733)、iPhone 16／iOS 26.5／SDK 27.2。`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` の最初の訂正で送信とレビューが成功した後、3項目の下書きで科目を再確認。`manual-submit` のボタン枠 `(16, 734, 361, 64.3)` は本文 `(0, 141, 393, 699)` に収まっていたが、02:23 UTCごろの無効状態の照合で `Navigation.swift:232` が `Activation point invalid and no suggested hit points` を返した。提出を押す段階ではなく、無効を観測する前に停止した。`manual-submit|Activation point invalid` でN126などを照合し、今回は無接触の状態確認なので接触点に依存させず、実List内の一意な実ボタンの完全表示と期待する有効・無効を引き続き要求する。送信時の実接触と結果の確認は維持する。
+
+### iOS 27のFilesの取消でOSの別プロセスの要素照会が中断（2026-12-04）
+
+- 統合 `6b815d76`（試行ソース `743dec8f`）の [47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756596) と `c4f37ac1` の [47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065712)、iPhone 16／iOS 27.0／SDK 27.2。`testSetupAndMaterialsCancelTheNativeFilePicker` はFilesの案内到達後、`Settings.swift:1503` の取消ボタンの個別要素照会で `Failed to resolve remote element`、`Interrupted by waiter`。取消の実接触と元画面復帰は未観測。`testSetupAndMaterialsCancelTheNativeFilePicker|Interrupted by waiter|Browse View` を検索し、47118125379でボタン自体が出なかった段階、同じ統合ソースで実際に取消できたiOS 26.5のW2と比較した。iOS 27で取得できた実画面のスナップショットから、一意で有効かつ表示内に収まるCancelボタンを選び、一回だけ接触する候補とする。両方の入口、案内、撮影、取消後の復帰・ファイル未選択を維持する。
+
+### 英語の時間割変更・行警告の期待文末がローカライズと異なる（2026-12-04）
+
+- `c4f37ac1`、[47213442066・試行1の英語W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065712)、iPhone 16／iOS 27.0／SDK 27.2。`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope` で `Row 4` に到達後、警告の照会が `(inf, inf, 0, 0)` を返し、`Navigation.swift:314` で停止した。`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope|No target classes are defined` で47104609723の成功記録と比較。今回は英語で、完全一致の期待文が日本語の句点で終わる一方、実装の英語カタログは二つの警告文ともピリオドで終わる。行の警告と後続のプレビューで、それぞれの言語の完全一致・可視性・撮影を保つ。アプリの文言は変更しない。

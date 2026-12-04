@@ -1495,25 +1495,35 @@ extension ApplicationChecks {
             tap(ui("\(file)のファイルを選ぶ", "Select \(file) File"))
             let guide = app.staticTexts[instruction].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 15), app.debugDescription)
-            let cancelButtons = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@",
-                                                                  "Cancel", ["Cancel", "キャンセル"]))
-            var foundCancel: XCUIElement?
+            var cancelCenter: CGPoint?
             var ambiguous = false
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                let matches = cancelButtons.allElementsBoundByAccessibilityElement
+                // Files owns this button in another process. Retain the real
+                // visible button from the app snapshot without rebinding it.
+                guard let root = try? self.app.snapshot(), self.usable(root.frame),
+                      let nodes = self.snapshotNodes(in: root) else { return false }
+                let matches = nodes.filter {
+                    $0.elementType == .button && ($0.identifier == "Cancel" || ["Cancel", "キャンセル"].contains($0.label))
+                }
                 if matches.count > 1 { ambiguous = true; return true }
-                guard let button = matches.first, self.contained(button, in: self.app.frame),
-                      button.isEnabled, button.isHittable else { return false }
-                foundCancel = button
+                guard let button = matches.first, self.usable(button.frame), root.frame.contains(button.frame),
+                      button.isEnabled else { return false }
+                cancelCenter = CGPoint(x: button.frame.midX, y: button.frame.midY)
                 return true
             }, object: app)
             guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed,
-                  !ambiguous, let cancel = foundCancel else {
+                  !ambiguous, let cancelCenter else {
                 XCTFail("Files must expose one visible, enabled Cancel button: " + app.debugDescription)
                 return
             }
             captureWarningEvidence(checkpoint, anchor: guide, viewport: app.frame, systemScreen: true)
-            cancel.tap()
+            do {
+                try NativeTestContacts.send([.init(start: cancelCenter, end: cancelCenter, duration: 0.1, pauseAfterLift: 0)],
+                                            named: "Cancel native file picker")
+            } catch {
+                XCTFail("Native Files cancellation contact failed: \(error)")
+                return
+            }
             XCTAssertTrue(guide.waitForNonExistence(timeout: 15), app.debugDescription)
             screen(files)
             XCTAssertFalse(app.buttons[ui("\(file)の詳細を見る", "View \(file) Details")].exists, app.debugDescription)
