@@ -55,12 +55,15 @@ extension ManualAssistanceChecks {
         // position. A virtualized header has no usable frame; start toward the
         // top until actual offscreen geometry can determine a direction.
         let list=app.collectionViews["manual-recovery-list"]
-        let header = visible(list.staticTexts["manual-review-header"].firstMatch,
-                             towardTop:true, knownID:"manual-review-header")
-        XCTAssertEqual(header.label, ui(
+        let reviewHeaderID = "manual-review-header"
+        let reviewHeader = ui(
             "この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。",
             "Nothing is applied yet. Review your entries and changes from any comparable previous results."
-        ))
+        )
+        let header = visible(list.staticTexts[reviewHeaderID].firstMatch, towardTop:true, alternatives: {
+            $0.identifier == reviewHeaderID && $0.label == reviewHeader
+        })
+        XCTAssertEqual(header.label, reviewHeader)
         for value in expected {
             let reviewed=list.staticTexts.matching(NSPredicate(
                 format:"identifier BEGINSWITH %@ AND label == %@","manual-reviewed-",value))

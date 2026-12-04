@@ -2195,8 +2195,14 @@ METHOD
         self.assertIn("TKPK_FOCUS_SDK26: ${{ inputs.sdk26 }}",probe)
         self.assertIn("TKPK_FOCUS_SDK27: ${{ inputs.sdk27 }}",probe)
         self.assertIn("TKPK_MANUAL_RUNNER_SECONDS: ${{ " + extended_preparation + " && 2400 || 1800 }}",probe)
-        budget='python3 -B tools/timed_command.py --timeout "$TKPK_MANUAL_RUNNER_SECONDS" --cleanup-grace 120 "Focused manual preparation and UI runner" bash -euo pipefail -c'
+        budget='python3 -B tools/timed_command.py --timeout "$TKPK_MANUAL_RUNNER_SECONDS" --cleanup-grace 120'
         self.assertIn(budget,probe)
+        self.assertIn('--timeout-marker "$TKPK_UI_TIMEOUT_MARKER" "Focused manual preparation and UI runner" bash -euo pipefail -c',probe)
+        upload = probe.split("- name: Retain fictional manual screen captures\n", 1)[1].split("- name:", 1)[0]
+        cleanup_screens = probe.split("- name: Remove the owned manual screenshot staging directory\n", 1)[1].split("- name:", 1)[0]
+        self.assertIn("if: always() && inputs.capture_synthetic_screens",upload)
+        self.assertIn("if: always() && inputs.capture_synthetic_screens",cleanup_screens)
+        self.assertIn("retention-days: 3",upload)
         self.assertLess(probe.index(budget),probe.index('python3 -B tools/select-ci-xcode.py'))
         self.assertLess(probe.index('python3 -B tools/prepare-ios26-runtime.py --hold-export'),probe.index('bash tools/test-manual-ui.sh'))
         preflight=probe.split("      - name: Validate focused OS and toolchain selection\n        run: |\n",1)[1].split("      - name:",1)[0]

@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`3e6e9a309056c633382776ab831a7c511555bef430ef14f3f8087e9b6870d3d3`
+`a42bf9462f60702f1a9631ccf74f502eefafe30b34a6ee2d9f4f9949ddb9286d`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -89,6 +89,7 @@ bash tools/test-manual-ui.sh
 
 ## [tests/test_manual_review_controls.py](../../tests/test_manual_review_controls.py)
 
+- `test_review_heading_is_discovered_in_the_current_list_with_exact_text`
 - `test_actual_review_readiness_requires_one_coherent_state_with_original_deadline`
 - `test_actual_xctest_comparison_and_pixel_geometry`
 

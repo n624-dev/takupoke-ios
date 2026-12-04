@@ -4,6 +4,14 @@ import os,re,shutil,subprocess,tempfile,unittest
 ROOT=Path(__file__).resolve().parents[1]
 
 class ManualReviewControlTests(unittest.TestCase):
+    def test_review_heading_is_discovered_in_the_current_list_with_exact_text(self):
+        source = (ROOT / "tests/ui/ManualAssistanceChecks+Review.swift").read_text()
+        review = source.split("    func requireReview(", 1)[1].split("        for value in expected", 1)[0]
+        self.assertIn('let reviewHeaderID = "manual-review-header"', review)
+        self.assertIn("towardTop:true, alternatives: {", review)
+        self.assertIn("$0.identifier == reviewHeaderID && $0.label == reviewHeader", review)
+        self.assertIn("XCTAssertEqual(header.label, reviewHeader)", review)
+
     def test_actual_review_readiness_requires_one_coherent_state_with_original_deadline(self):
         compiler=os.environ.get('SWIFTC') or shutil.which('swiftc')
         if not compiler: self.skipTest('Swift unavailable')

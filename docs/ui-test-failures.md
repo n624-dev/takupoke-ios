@@ -7782,3 +7782,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `e41c7232`、試行1、iPhone 16／iOS 27.0／SDK 27.2、日本語。`testSetupAndMaterialsCancelTheNativeFilePicker` は案内を表示した後、Filesのナビゲーションバーを `allElementsBoundByAccessibilityElement` で照会する段階で `Failed to resolve remote element` と `Interrupted by waiter` が発生した。15:32:09 UTC、54.971秒。取消に接触する前で、端末の失敗画像は保存できた。`FullDocumentManagerViewControllerNavigationBar|Failed to resolve remote element|Browse View` で47207413642の個別ボタン照会と25b3ed5の全体スナップショットからの取消探索を照合した。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47363862838/job/145148482407)・[画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47363862838/artifacts/15857026070)
 - SHA-256 `62871523872ebbaa5f276e61126223dcbf6417f93f23b5e7a2fcf593a565e1cc` の画像は、失敗後にRunnerが撮ったホーム画面だった。取消の有無はこの画像から判断しない。次の確認ではリモートバーの再解決を省き、同じ実スナップショットでFilesのバー内のボタンを特定する。不成立時はバーとボタンの件数を記録する。10秒の探索、可視で有効な実ボタンの一回の操作、両入口での復帰・未選択と撮影を維持する。
+
+### 高信頼の手動訂正はレビュー到達後の見出し探索で停止（2026-12-04）
+
+- `25b3ed5` の試行1、iPhone 16／iOS 27.0／SDK 27.2、日本語。`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` は3項目の確認と実送信の後、05:34:18 UTCに `review=true;preview=false` を確認した。スクロール後に画面外の `manual-review-header` をIndexで複数回照会し、05:38:12 UTCの `Navigation.swift:107` でAXの時間切れになった。860.452秒。4項目目・保存・復帰は未到達。`manual-review-header|manual-review-submit|Timed out while evaluating UI query` で45448844241と46827927631を確認した。これらは確認ボタンや次のプレビューの前の停止で、今回成立した送信とは区別する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820274631)

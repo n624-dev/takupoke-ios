@@ -3,6 +3,7 @@
 - `currentSpeech|moveForward|U50|47048896027` を照合した。英語の実カード到達は見出しに触れてから56.69秒後で、従来の初回発話用45秒を既に過ぎていた。初回45秒と移動最大60回を維持し、対象カードを見つけた後に最大15秒だけ、フォーカスを動かさずに同じカードの発話を照合する。科目・時刻・教員・教室の判定とAppleの実VoiceOverを維持する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820558759)
 - Filesの限定失敗を `FullDocumentManagerViewControllerNavigationBar|Failed to resolve remote element|Browse View` で過去の停止と照合した。取消の実ボタンは所有するFilesバーに限定し、現在のアプリのスナップショットから再解決せず取得する。Simulatorの発話・操作は限定CIで確認する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47363862838/job/145148482407)
 - 英語のカウントダウンの警告と保存失敗は `e41c7232`、iOS 27.0／SDK 27.2の限定CIで成功した。 [実行](https://github.com/n624-dev/takupoke-ios/actions/runs/47363905416)
+- 高信頼の手動訂正の失敗は、実送信でレビューへ進んだ後の見出し照会だった。既存のListスナップショット探索で、この見出しを正確な識別子と表示文で探す。元のレビュー・採用・保存・再起動の確認と探索回数は維持する。限定workflowで架空画面を指定したときは3日保存できる。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820274631)
 
 ## 2026-12-04 英語の大きな文字での時間割スクロール検査
 
