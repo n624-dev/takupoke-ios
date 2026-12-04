@@ -1,0 +1,40 @@
+{
+  "sourceLanguage": "ja",
+  "strings": {
+    "CFBundleDisplayName": {
+      "comment": "App name on the Home Screen and in system alerts.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takupoke"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "たくポケ"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "comment": "Short app name, used by the system when a display name is unavailable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takupoke"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "たくポケ"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -8,6 +8,7 @@ extension TimetableSchedule {
                               sourceIndex:SourceIndex? = nil) -> [SchoolDate] {
         (0..<7).compactMap { weekStart.addingDays($0) }.filter { day in
             if day.schoolWeekday <= 5 { return true }
+            if includesChanges && hasPendingChanges(on: day, classes: classes, changes: changes, sourceIndex: sourceIndex) { return true }
             let plan = sourceIndex?.plan(on:day) ?? dayPlan(on: day, events: events)
             if !plan.weekendEventLabels.isEmpty { return true }
             if plan.isNoClass && !plan.apiNoClass { return false }
@@ -76,6 +77,7 @@ extension TimetableSchedule {
         guard !classes.isEmpty else { return false }
         return (0..<7).compactMap { start.addingDays($0) }.contains { day in
             if !Self.events(on: day, analysis: events).isEmpty { return true }
+            if includesChanges && hasPendingChanges(on: day, classes: classes, changes: changes, sourceIndex: sourceIndex) { return true }
             return classes.contains { className in
                 (1...8).contains { period in
                     let slot = slot(on: day, period: period, className: className, timetable: timetable,
@@ -85,6 +87,13 @@ extension TimetableSchedule {
                 }
             }
         }
+    }
+
+    private static func hasPendingChanges(on day: SchoolDate, classes: [String],
+                                          changes: ChangeAnalysis?, sourceIndex: SourceIndex?) -> Bool {
+        guard !classes.isEmpty else { return false }
+        if let sourceIndex { return sourceIndex.hasPendingChangeTargets(on: day, classes: classes) }
+        return changes?.pendingTargets(for: classes, dates: day...day).isEmpty == false
     }
 }
 
@@ -219,9 +228,7 @@ struct WeekDeferredPulls {
 
 extension SchoolDate {
     func weekRangeLabel(ending end: SchoolDate, compact: Bool) -> String {
-        let omitMonth = compact && year == end.year && month == end.month
-        let last = omitMonth ? "\(end.day)" : "\(end.month)/\(end.day)"
-        return "\(month)/\(day)〜\(last)"
+        JapaneseDateDisplay.weekRange(self, ending: end, compact: compact)
     }
 }
 

@@ -2,6 +2,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension StatusPresentation {
+    func omittingRepeatedDetail(_ message: String?) -> Self {
+        guard let message, detail == message else { return self }
+        return .init(title: title, tone: tone, updateState: updateState)
+    }
+
     var color: Color {
         switch tone {
         case .good: return .green
@@ -27,16 +32,19 @@ struct StatusRow: View {
     let status: StatusPresentation
     var subtitle: String? = nil
     var date: Date? = nil
-    var dateLabel: String = "最終確認"
+    var dateLabel = String(localized: "最終確認")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.headline).foregroundStyle(.primary)
-            if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
+            if let subtitle {
+                Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    .lineLimit(JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? nil : 2)
+            }
             StatusLabel(value: status).font(.subheadline)
             if let detail = status.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             if let date {
-                (Text(dateLabel + "：") + Text(date, format: JapaneseDateDisplay.timestamp))
+                Text("\(dateLabel)：\(date.formatted(JapaneseDateDisplay.timestamp))")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -55,9 +63,9 @@ struct FileSelectionRequest: Identifiable {
     }
     var instruction: String {
         switch target {
-        case .material(.changes): return "時間割変更のExcelファイルを選んでください"
-        case .material: return "通常時間割のPDFを選んでください"
-        case .special(let kind): return "\(kind.title)のPDFを選んでください"
+        case .material(.changes): return String(localized: "時間割変更のExcelファイルを選んでください")
+        case .material: return String(localized: "通常時間割のPDFを選んでください")
+        case .special(let kind): return String(localized: "\(kind.title)のPDFを選んでください")
         }
     }
 }
@@ -78,10 +86,10 @@ struct FileRefreshControls: View {
         var values = [MaterialKind.timetable, .changes].map { materials.fileStatus($0) } +
             SpecialScheduleKind.allCases.map { specials.fileStatus($0) }
         if !materials.ready {
-            values.append(.init(title: "通常時間割・時間割変更の保存データを確認", tone: materials.failed ? .unavailable : .checking))
+            values.append(.init(title: String(localized: "通常時間割・時間割変更の保存データを確認"), tone: materials.failed ? .unavailable : .checking))
         }
         if !specials.ready {
-            values.append(.init(title: "試験・返却の保存データを確認", tone: specials.failed ? .unavailable : .checking))
+            values.append(.init(title: String(localized: "試験・返却の保存データを確認"), tone: specials.failed ? .unavailable : .checking))
         }
         return .summary(values, checking: busy, paused: paused)
     }
@@ -101,7 +109,7 @@ struct FileRefreshControls: View {
             }
         }
         if !busy && (materials.lastOperationWasCancelled || specials.lastOperationWasCancelled) {
-            StatusLabel(value: .init(title: "前回の処理を中止しました", tone: .neutral))
+            StatusLabel(value: .init(title: String(localized: "前回の処理を中止しました"), tone: .neutral))
                 .font(.footnote)
         }
         ForEach([FileRefreshDiagnostics.Source.timetable, .changes, .exam, .examReturn], id: \.rawValue) { source in
@@ -153,10 +161,10 @@ struct FileRefreshMenu: View {
 extension FileRefreshDiagnostics.Source {
     var title: String {
         switch self {
-        case .timetable: return "通常時間割"
-        case .changes: return "時間割変更"
-        case .exam: return "試験時間割"
-        case .examReturn: return "試験返却時間割"
+        case .timetable: return MaterialKind.timetable.title
+        case .changes: return MaterialKind.changes.title
+        case .exam: return SpecialScheduleKind.exam.title
+        case .examReturn: return SpecialScheduleKind.examReturn.title
         }
     }
 }

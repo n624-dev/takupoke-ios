@@ -23,7 +23,8 @@ struct SchoolEventsAvailableLoad {
 
     static func warning(for years: Set<Int>) -> String? {
         guard !years.isEmpty else { return nil }
-        return "\(years.sorted().map(String.init).joined(separator: "、"))年度の保存済み学校行事を読み取れません。正常な年度の結果は表示しています。該当年度を再取得してください。端末内の結果は削除していません。"
+        let yearsLabel = years.sorted().map(String.init).joined(separator: NSLocalizedString("、", comment: "Separator between school years."))
+        return String.localizedStringWithFormat(NSLocalizedString("%@年度の保存済み学校行事を読み取れません。正常な年度の結果は表示しています。該当年度を再取得してください。端末内の結果は削除していません。", comment: "The school years whose saved events could not be read."), yearsLabel)
     }
 }
 

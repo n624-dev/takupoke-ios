@@ -15,9 +15,10 @@
     {
       "id": "xlsx",
       "title": "時間割変更・曜日・行除外・原文保持",
-      "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）",
+      "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）",
       "commands": [
-        "bash tools/test-parsing.sh"
+        "bash tools/test-parsing.sh",
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/BoundedXML.swift",
@@ -39,7 +40,8 @@
         "tests/ParsingTests+Persistence.swift",
         "tests/ParsingTests+Preview.swift",
         "tests/ParsingTests+RowSkips.swift",
-        "tests/ParsingTests+Workbook.swift"
+        "tests/ParsingTests+Workbook.swift",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -156,10 +158,12 @@
     {
       "id": "mapping",
       "title": "名称対応・パッケージ・認証取得",
-      "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）",
+      "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）",
       "commands": [
         "bash tools/test-parsing.sh",
-        "python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v"
+        "python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v",
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh",
+        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/MappingIDTokenVerification.swift",
@@ -179,7 +183,8 @@
         "tests/MappingRulesTests.swift",
         "tests/MappingServiceTests.swift",
         "tests/LinksTests.swift",
-        "tests/test_mapping_oidc_form.py"
+        "tests/test_mapping_oidc_form.py",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -226,10 +231,11 @@
     {
       "id": "timetable",
       "title": "時間割・今日の予定・授業時刻・授業名",
-      "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）",
+      "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）",
       "commands": [
         "bash tools/test-parsing.sh",
-        "python3 -B -m unittest discover -s tests -p test_timetable_change_names.py"
+        "python3 -B -m unittest discover -s tests -p test_timetable_change_names.py",
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/TimetableDaySchedule.swift",
@@ -258,7 +264,8 @@
         "tests/test_timetable_change_names.py",
         "tests/TimetableModelTests.swift",
         "tests/MappingRulesTests.swift",
-        "tests/TimetableClockEvidenceTests.swift"
+        "tests/TimetableClockEvidenceTests.swift",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -482,7 +489,11 @@
       "title": "通常画面・設定・実Switch・UI fixture・登録一覧",
       "environment": "Apple iOS26/27。LinuxはPython契約検査のみ",
       "commands": [
-        "bash tools/test-app-ui.sh"
+        "bash tools/test-app-ui.sh",
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh",
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh",
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh",
+        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh"
       ],
       "sources": [
         ".github/workflows/application-relaunch-native-probe.yml",
@@ -551,7 +562,12 @@
         "tests/Support/SimulatorIdentityTestCase.swift",
         "tools/select-ci-xcode.py",
         ".github/workflows/week-appearance-probe.yml",
-        "tests/ui/ApplicationFixture+WeekMotion.swift"
+        "tests/ui/ApplicationFixture+WeekMotion.swift",
+        "tests/ui/ApplicationFixture+MappingWarnings.swift",
+        "tests/ui/ApplicationFixture+MaterialWarnings.swift",
+        "tests/ui/ApplicationFixture+ServiceWarnings.swift",
+        "tools/recovery_warning_fixture.py",
+        "tests/ui/ApplicationFixture+Performance.swift"
       ],
       "checks": [
         "tests/MainColorTests.swift",
@@ -577,7 +593,10 @@
         "tests/test_manual_ui_runner.py",
         "tests/test_picker_ui_runner.py",
         "tests/test_xcode_selection.py",
-        "tests/ui/ApplicationChecks+WeekAppearance.swift"
+        "tests/ui/ApplicationChecks+WeekAppearance.swift",
+        "tests/ui/ApplicationChecks+CountdownWarnings.swift",
+        "tests/ui/ApplicationChecks+ServiceWarnings.swift",
+        "tests/ui/ApplicationChecks+Performance.swift"
       ]
     },
     {
@@ -621,6 +640,28 @@
         "tests/test_manual_ui_runner.py",
         "tests/test_picker_ui_runner.py",
         "tests/test_ocr_simulator_cancellation.py"
+      ]
+    },
+    {
+      "id": "ui-warning-evidence",
+      "title": "警告・エラーの実画面・撮影・直接レビュー",
+      "environment": "Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。",
+      "commands": [
+        "python3 -B -m unittest discover -s tests -p test_ui_warning_evidence.py",
+        "bash tools/test-app-ui.sh",
+        "bash tools/test-manual-ui.sh"
+      ],
+      "sources": [
+        "tools/ui_warning_evidence.py",
+        "tools/review_ui_warning_evidence.py",
+        "tests/ui-warning-evidence.json"
+      ],
+      "checks": [
+        "tests/test_ui_warning_evidence.py",
+        "tests/test_application_ui_runner.py",
+        "tests/test_manual_ui_runner.py",
+        "tests/test_distribution.py",
+        "tests/test_ui_test_manifest.py"
       ]
     },
     {
@@ -919,7 +960,8 @@
       "environment": "Linux Swift（状態判定）／Apple iOS26/27（画面・通信）",
       "commands": [
         "bash tools/test-parsing.sh",
-        "bash tools/test-app-ui.sh"
+        "bash tools/test-app-ui.sh",
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/AppStatusView.swift",
@@ -932,8 +974,39 @@
       "checks": [
         "tests/ServiceStatusTests.swift",
         "tests/StatusPresentationTests.swift",
+        "tests/ui/ApplicationChecks+ServiceWarnings.swift",
+        "tests/ui/ApplicationChecks+Performance.swift",
         "tests/ui/ApplicationChecks+Settings.swift",
         "tests/test_application_ui_runner.py"
+      ]
+    },
+    {
+      "id": "localization",
+      "title": "日本語・英語の文言、OS言語選択、実画面と配布リソース",
+      "environment": "Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。",
+      "commands": [
+        "python3 -B tools/check_localization.py",
+        "python3 -B -m unittest discover -s tests -p test_localization.py -v",
+        "bash tools/test-app-ui.sh",
+        "bash tools/test-manual-ui.sh"
+      ],
+      "sources": [
+        ".github/workflows/ios-localization.yml",
+        "tools/check_localization.py",
+        "tools/localization_source_checks.py",
+        "tools/localization_source_exclusions.json",
+        "tools/localization_test_matrix.py",
+        "tests/ui/ApplicationFixture+NotificationAcceptance.swift"
+      ],
+      "checks": [
+        "tests/test_localization.py",
+        "tests/test_ui_warning_evidence.py",
+        "tests/ui/ApplicationChecks+Localization.swift",
+        "tests/ui/ApplicationChecks+NotificationAcceptance.swift",
+        "tests/ui/ApplicationChecks+Notifications.swift",
+        "tests/ui/ApplicationChecks+Recovery.swift",
+        "tests/ui/ApplicationChecks+ServiceWarnings.swift",
+        "tests/ui/ApplicationChecks+Settings.swift"
       ]
     }
   ]

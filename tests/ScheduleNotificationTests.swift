@@ -2,6 +2,162 @@ import XCTest
 @testable import TakupokeParsing
 
 final class ScheduleNotificationTests: XCTestCase {
+    func testSpanningWithdrawalIsIssuedOnlyForConfirmedPeriods() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-04"))
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let spanning = ["6", "IT", day.iso8601, "1,3", "架空科目A"]
+        let uncertain = ["6", "全", day.iso8601, "1", "架空科目A"]
+        let confirmed = ["6", "IT", day.iso8601, "1", "架空科目A"]
+        let unrelated = ["5", "IT", day.iso8601, "2", "架空科目B"]
+        func reconcile(_ previous: Snapshot, _ rows: [[String]]) throws -> Snapshot {
+            let result = try ChangeNormalizer.resolve([header] + rows + [unrelated], defaultYear: 2026)
+            let changes = Dictionary(uniqueKeysWithValues: result.records.map { (Snapshot.Change.from($0), $0) })
+            return try previous.reconciling(changes: Set(changes.keys), specials: [:],
+                availability: .init(changes: .available, specials: [:]), today: day, classes: ["6_IT"],
+                changesEnabled: true, specialsEnabled: false,
+                scope: .init(visibility: .init(rows: changes, mapping: nil), international: false),
+                unresolved: PendingChangeCoverage(result.unresolved))
+        }
+        let baseline = try reconcile(.init(), [spanning])
+        var partial = try reconcile(baseline, [uncertain])
+        let withdrawal = try XCTUnwrap(partial.pending["changes"]?.changeTargets?.first)
+        XCTAssertEqual(withdrawal.period, "3")
+        XCTAssertEqual(withdrawal.expectedFingerprints, [])
+        XCTAssertEqual(partial.pending["changes"]?.count, 1)
+        XCTAssertEqual(partial.changes?.filter { $0.className == "6_IT" }.map(\.period), ["1"])
+        partial.pending.removeValue(forKey: "changes")
+        let restarted = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(partial))
+        XCTAssertNil(try reconcile(restarted, [uncertain]).pending["changes"])
+        XCTAssertNil(try reconcile(restarted, [confirmed]).pending["changes"])
+        let remainingWithdrawal = try reconcile(restarted, [])
+        XCTAssertEqual(remainingWithdrawal.pending["changes"]?.changeTargets?.map(\.period), ["1"])
+        let additionalPeriod = try reconcile(restarted, [spanning])
+        XCTAssertEqual(additionalPeriod.pending["changes"]?.changeTargets?.map(\.period), ["1,3"])
+
+        let priorEdit = ["6", "IT", day.iso8601, "1,3", "架空科目C"]
+        let older = try reconcile(.init(), [priorEdit])
+        let queued = try reconcile(older, [spanning])
+        let oldDelivery = try XCTUnwrap(queued.pending["changes"]?.fingerprint)
+        var held = try reconcile(queued, [uncertain])
+        XCTAssertEqual(held.heldChangeTargets?.map(\.period), ["1"])
+        held.pending.removeValue(forKey: "changes")
+        let resumed = try reconcile(held, [confirmed])
+        XCTAssertNil(resumed.heldChangeTargets)
+        XCTAssertEqual(resumed.pending["changes"]?.changeTargets?.map(\.period), ["1"])
+        XCTAssertEqual(resumed.pending["changes"]?.fingerprint, oldDelivery)
+
+        let matchingSeparateRow = try reconcile(.init(), [spanning, confirmed])
+        var withSeparateRow = try reconcile(matchingSeparateRow, [uncertain, confirmed])
+        withSeparateRow.pending.removeValue(forKey: "changes")
+        let confirmedSeparately = try reconcile(withSeparateRow, [confirmed])
+        XCTAssertEqual(confirmedSeparately.pending["changes"]?.changeTargets?.map(\.period), ["1"])
+    }
+
+    func testPartialComparisonDefersUnconfirmedNoticeAndContinuesOtherUpdates() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-04"))
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let first = ["6", "IT", day.iso8601, "1", "架空科目A"]
+        let affected = ["6", "IT", day.iso8601, "1", "架空科目B"]
+        let known = ["3", "IT", day.iso8601, "2", "架空科目C"]
+        let pending = ["5〜6", "全", day.iso8601, "1", "架空科目D"]
+        let availability = Snapshot.Availability(changes: .available, specials: [:])
+        func reconcile(_ previous: Snapshot, _ rows: [[String]], _ digest: String) throws -> Snapshot {
+            let result = try ChangeNormalizer.resolve([header] + rows, defaultYear: 2026)
+            let changes = Dictionary(uniqueKeysWithValues: result.records.map { (Snapshot.Change.from($0), $0) })
+            return try previous.reconciling(changes: Set(changes.keys), specials: [:], availability: availability,
+                today: day, classes: ["3_IT", "6_IT", "5_IT"], changesEnabled: true, specialsEnabled: false,
+                changeDocument: digest, scope: .init(visibility: .init(rows: changes, mapping: nil), international: false),
+                unresolved: result.unresolved.isEmpty ? nil : PendingChangeCoverage(result.unresolved))
+        }
+        let firstComparison = try reconcile(.init(), [first], "fictional-1")
+        let waiting = try reconcile(firstComparison, [affected], "fictional-2")
+        let affectedFingerprint = try XCTUnwrap(waiting.pending["changes"]?.fingerprint)
+        let partial = try reconcile(waiting, [pending, known], "fictional-3")
+        XCTAssertEqual(partial.pending["changes"]?.changeTargets?.map(\.className), ["3_IT", "5_IT"])
+        XCTAssertEqual(partial.heldChangeTargets?.map(\.className), ["6_IT"])
+        XCTAssertTrue(partial.changes?.contains(where: { $0.className == "6_IT" }) == true)
+        let serialized = try JSONEncoder().encode(partial)
+        var restarted = try JSONDecoder().decode(Snapshot.self, from: serialized)
+        restarted.pending.removeValue(forKey: "changes")
+        let stillPartial = try reconcile(restarted, [pending, known], "fictional-3")
+        XCTAssertNil(stillPartial.pending["changes"])
+        XCTAssertEqual(stillPartial.heldChangeTargets?.map(\.className), ["6_IT"])
+
+        let proofOfFiveTargets = ["5", "全", day.iso8601, "1", "架空科目D"]
+        var resolved = try reconcile(stillPartial, [proofOfFiveTargets, affected, known], "fictional-4")
+        XCTAssertNil(resolved.heldChangeTargets)
+        XCTAssertEqual(resolved.pending["changes"]?.fingerprint, affectedFingerprint)
+        resolved.pending.removeValue(forKey: "changes")
+        XCTAssertNil(try reconcile(resolved, [proofOfFiveTargets, affected, known], "fictional-4").pending["changes"])
+        let withdrawal = try reconcile(resolved, [proofOfFiveTargets, known], "fictional-5")
+        XCTAssertEqual(withdrawal.pending["changes"]?.changeTargets?.first?.className, "6_IT")
+        XCTAssertEqual(withdrawal.pending["changes"]?.changeTargets?.first?.expectedFingerprints, [])
+
+        let manualBase = try reconcile(.init(), [pending, known], "fictional-original")
+        let clarified = try ChangeNormalizer.resolve([header, proofOfFiveTargets, affected, known], defaultYear: 2026)
+        let manuallyResolved = try manualBase.reconciling(changes: Set(clarified.records.map(Snapshot.Change.from)),
+            specials: [:], availability: availability, today: day, classes: ["6_IT"], changesEnabled: true,
+            specialsEnabled: false, changeDocument: "fictional-original", personalEdit: true)
+        XCTAssertNil(manuallyResolved.pending["changes"])
+        XCTAssertTrue(manuallyResolved.changes?.contains(where: { $0.className == "6_IT" }) == true)
+    }
+
+    func testHeldNoticeResumesEvenWithAnotherConfirmedChangeInTheSameSlot() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-04"))
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let old = ["6", "IT", day.iso8601, "1", "架空科目A"]
+        let held = ["6", "IT", day.iso8601, "1", "架空科目B"]
+        let new = ["6", "IT", day.iso8601, "1", "架空科目C"]
+        let unknown = ["6", "全", day.iso8601, "1", "架空科目D"]
+        func reconcile(_ previous: Snapshot, _ rows: [[String]]) throws -> Snapshot {
+            let result = try ChangeNormalizer.resolve([header] + rows, defaultYear: 2026)
+            let changes = Dictionary(uniqueKeysWithValues: result.records.map { (Snapshot.Change.from($0), $0) })
+            return try previous.reconciling(changes: Set(changes.keys), specials: [:],
+                availability: .init(changes: .available, specials: [:]), today: day, classes: ["6_IT"],
+                changesEnabled: true, specialsEnabled: false,
+                scope: .init(visibility: .init(rows: changes, mapping: nil), international: false),
+                unresolved: PendingChangeCoverage(result.unresolved))
+        }
+        let baseline = try reconcile(.init(), [old])
+        let waiting = try reconcile(baseline, [held])
+        let expectedID = try XCTUnwrap(waiting.pending["changes"]?.fingerprint)
+        var partial = try reconcile(waiting, [unknown, new])
+        XCTAssertEqual(partial.heldChangeTargets?.count, 1)
+        XCTAssertEqual(partial.pending["changes"]?.count, 1)
+        let separateID = try XCTUnwrap(partial.pending["changes"]?.fingerprint)
+
+        // The separate confirmed notice has not been acknowledged in the app.
+        // Either earlier write may already have reached the notification center.
+        let both = try reconcile(partial, [held, new])
+        XCTAssertNil(both.heldChangeTargets)
+        let outgoing = try XCTUnwrap(both.pending["changes"]?.changeTargets)
+        XCTAssertEqual(outgoing.count, 2)
+        XCTAssertEqual(outgoing.map { $0.expectedFingerprints.count }, [2, 2])
+        let resumed = both.undeliveredTargets(outgoing, acceptedRevisions: [separateID])
+        XCTAssertEqual(try Snapshot.notice(resumed).fingerprint, expectedID)
+        let remainingNew = both.undeliveredTargets(outgoing, acceptedRevisions: [expectedID])
+        XCTAssertEqual(try Snapshot.notice(remainingNew).fingerprint, separateID)
+        XCTAssertTrue(both.undeliveredTargets(outgoing, acceptedRevisions: [expectedID, separateID]).isEmpty)
+        let reopened = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(both))
+        let afterRelaunch = try reconcile(reopened, [held, new])
+        XCTAssertEqual(afterRelaunch.pending["changes"]?.fingerprint, both.pending["changes"]?.fingerprint)
+
+        var acceptedBeforeReplacement = partial
+        acceptedBeforeReplacement.acknowledgeHeldChanges(acceptedRevisions: [expectedID])
+        XCTAssertNil(acceptedBeforeReplacement.heldChangeTargets)
+        let afterReplacement = try reconcile(acceptedBeforeReplacement, [held, new])
+        XCTAssertEqual(afterReplacement.pending["changes"]?.fingerprint, separateID)
+
+        partial.pending.removeValue(forKey: "changes")
+        let resolved = try reconcile(partial, [held, new])
+        XCTAssertNil(resolved.heldChangeTargets)
+        XCTAssertEqual(resolved.pending["changes"]?.fingerprint, expectedID)
+        XCTAssertEqual(resolved.pending["changes"]?.changeTargets?.first?.expectedFingerprints.count, 2)
+    }
+
     func testRemovingExamResetsOnlyItsComparisonAndFirstReselectionIsQuiet() throws {
         var snapshot = ScheduleNotificationSnapshot()
         snapshot.specialDigests = ["exam": "exam-old", "examReturn": "return-old"]

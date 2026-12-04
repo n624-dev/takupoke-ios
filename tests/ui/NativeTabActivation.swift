@@ -2,6 +2,23 @@ import XCTest
 import UIKit
 
 extension SimulatorIdentityTestCase {
+    func waitForSelectedNativeTab(_ title: String, in app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard ProcessInfo.processInfo.systemUptime < deadline,
+                  let root = try? app.snapshot(),
+                  let nodes = self.snapshotNodes(in: root) else { return false }
+            let tabBars = nodes.filter { $0.elementType == .tabBar && ObservedScreenGeometry.usable($0.frame) }
+            guard tabBars.count == 1, let tabBar = tabBars.first,
+                  let controls = self.snapshotNodes(in: tabBar) else { return false }
+            let matches = controls.filter {
+                $0.elementType == .button && $0.label == title && ObservedScreenGeometry.usable($0.frame)
+            }
+            return matches.count == 1 && matches[0].isSelected && ProcessInfo.processInfo.systemUptime <= deadline
+        }, object: nil)
+        return XCTWaiter.wait(for: [selected], timeout: timeout) == .completed
+    }
+
     func pressNativeTabIcon(_ title: String, in app: XCUIApplication, timeout: TimeInterval) -> Bool {
         var deadline = ProcessInfo.processInfo.systemUptime + timeout
         var foundBar = false
@@ -30,7 +47,9 @@ extension SimulatorIdentityTestCase {
             guard icons.count == 1 else { return false }
             // The observed icon belongs to the same current, enabled button.
             let icon = icons[0]
-            let appFrame = root.frame, barFrame = bar.frame, buttonFrame = button.frame, iconFrame = icon.frame
+            let barFrame = bar.frame, buttonFrame = button.frame, iconFrame = icon.frame
+            let appFrame = ObservedScreenGeometry.windowFrame(containing: barFrame, app: root.frame,
+                windows: nodes.filter { $0.elementType == .window }.map(\.frame), scale: scale)
             guard ObservedScreenGeometry.usable(appFrame), ObservedScreenGeometry.usable(barFrame),
                   ObservedScreenGeometry.usable(buttonFrame), ObservedScreenGeometry.usable(iconFrame),
                   ObservedScreenGeometry.contains(barFrame, in: appFrame, scale: scale),

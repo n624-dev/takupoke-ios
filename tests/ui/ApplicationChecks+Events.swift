@@ -2,10 +2,23 @@ import XCTest
 import UIKit
 
 extension ApplicationChecks {
+    func tapSchoolEventsInSettings() {
+        let matches = app.collectionViews.buttons.matching(identifier: "settings-school-events")
+        let settings = ui("設定", "Settings")
+        let entry = visible(matches.firstMatch, navigation: settings, searchEarlierRows: true)
+        guard entry.waitForExistence(timeout: 5), matches.count == 1,
+              contained(entry, in: bodyViewport(navigation: settings)), entry.isEnabled, entry.isHittable
+        else {
+            XCTFail("Settings must expose one operable School Events link: " + app.debugDescription)
+            return
+        }
+        entry.tap()
+    }
+
     func testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover() {
         let warnings = [
-            "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。",
-            "学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。",
+            ui("試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。", "Unable to load the saved Exam and Exam Return documents. The Regular Timetable is shown for reference."),
+            ui("学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。", "Unable to load saved School Events. The Regular Timetable is shown for reference."),
         ]
         func lesson() -> XCUIElement {
             visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch)
@@ -15,7 +28,7 @@ extension ApplicationChecks {
                 let row = visible(app.staticTexts[warning])
                 XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
             }
-            XCTAssertFalse(app.staticTexts["学校行事は未取得です。"].exists, app.debugDescription)
+            XCTAssertFalse(app.staticTexts[ui("学校行事は未取得です。", "School Events have not been downloaded.")].exists, app.debugDescription)
         }
         func retry(_ title: String, warning: String) {
             let button = visible(app.buttons[title])
@@ -28,40 +41,62 @@ extension ApplicationChecks {
             XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 10), app.debugDescription)
         }
         checkFailureWarnings()
-        retry("試験・返却資料を再読み込み", warning: warnings[0])
-        retry("学校行事を再読み込み", warning: warnings[1])
+        captureWarningEvidence("home-auxiliary-special-load-failed", anchor: app.staticTexts[warnings[0]])
+        captureWarningEvidence("home-auxiliary-events-load-failed", anchor: app.staticTexts[warnings[1]])
+        retry(ui("試験・返却資料を再読み込み", "Reload Exam and Exam Return Documents"), warning: warnings[0])
+        retry(ui("学校行事を再読み込み", "Reload School Events"), warning: warnings[1])
         let card = lesson()
         guard contained(card, in: bodyViewport()), card.isEnabled, card.isHittable else {
             XCTFail("Loaded Home lesson must remain usable: " + app.debugDescription)
             return
         }
         card.tap()
-        screen("授業詳細")
+        screen(ui("授業詳細", "Lesson Details"))
         XCTAssertTrue(app.staticTexts["架空科目A"].exists, app.debugDescription)
-        dismissLesson()
-        XCTAssertTrue(app.navigationBars["授業詳細"].waitForNonExistence(timeout: 10), app.debugDescription)
-        screen("たくポケ")
-        tab("時間割")
+        dismissLesson(title: ui("授業詳細", "Lesson Details"))
+        XCTAssertTrue(app.navigationBars[ui("授業詳細", "Lesson Details")].waitForNonExistence(timeout: 10), app.debugDescription)
+        screen(ui("たくポケ", "Takupoke"))
+        tab(ui("時間割", "Timetable"))
+        setWeekNoticeExpanded(true)
         checkFailureWarnings()
+        captureWarningEvidence("week-auxiliary-special-load-failed", anchor: visible(app.staticTexts[warnings[0]], searchEarlierRows: true))
+        captureWarningEvidence("week-auxiliary-events-load-failed", anchor: visible(app.staticTexts[warnings[1]]))
         XCTAssertTrue(lesson().exists, app.debugDescription)
+        tab(ui("設定", "Settings"))
+        tap(ui("時間割ファイル", "Timetable Files"))
+        screen(ui("時間割ファイル", "Timetable Files"))
+        let failedFiles = visible(app.buttons[ui("保存情報を再読み込み", "Reload Saved Information")].firstMatch)
+        XCTAssertTrue(failedFiles.isEnabled && failedFiles.isHittable, app.debugDescription)
+        captureWarningEvidence("files-exam-database-unreadable", anchor: failedFiles)
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--auxiliary-store-failures" }
         launchReady()
         // Only the owned obstructions were restored; use the original stores.
         for warning in warnings { XCTAssertFalse(app.staticTexts[warning].exists, app.debugDescription) }
-        XCTAssertTrue(lesson().exists, app.debugDescription)
-        tab("時間割")
+        let recoveredLesson = lesson()
+        XCTAssertTrue(recoveredLesson.exists, app.debugDescription)
+        captureWarningEvidence("home-auxiliary-load-recovered", anchor: recoveredLesson)
+        tab(ui("時間割", "Timetable"))
+        if app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count != 0 {
+            setWeekNoticeExpanded(true)
+        }
         for warning in warnings { XCTAssertFalse(app.staticTexts[warning].exists, app.debugDescription) }
         XCTAssertTrue(lesson().exists, app.debugDescription)
     }
 
     func testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair() {
-        let warningText = "2033年度の保存済み学校行事を読み取れません。正常な年度の結果は表示しています。該当年度を再取得してください。端末内の結果は削除していません。"
-        func selectYear(_ digits: String, replacing: Bool) {
-            let field = app.textFields["学校年度（空欄なら現在の学校年度）"]
+        let warningText = ui(
+            "2033年度の保存済み学校行事を読み取れません。正常な年度の結果は表示しています。該当年度を再取得してください。端末内の結果は削除していません。",
+            "Unable to read the saved School Events for 2033. Events from readable years are still displayed. Download the affected years again. The results on this device are still saved.")
+        let events = ui("学校行事", "School Events")
+        let invalidYearText = ui("西暦1900〜9998の学校年度を入力してください。", "Enter a school year from 1900 through 9998.")
+        let repairRequiredText = ui("再取得が必要", "Download Again")
+        let warning = app.staticTexts.matching(NSPredicate(format: "label == %@", warningText)).firstMatch
+        func selectYear(_ digits: String, replacing: Bool, dismissKeyboardFrom label: String) {
+            let field = app.textFields[ui("学校年度（空欄なら現在の学校年度）", "School Year (Blank for Current School Year)")]
             for _ in 0..<6 {
                 if field.exists && field.isHittable
-                    && field.frame.minY >= app.navigationBars["学校行事"].frame.maxY
+                    && field.frame.minY >= app.navigationBars[events].frame.maxY
                 {
                     break
                 }
@@ -69,7 +104,8 @@ extension ApplicationChecks {
             }
             XCTAssertTrue(field.exists && field.isHittable, app.debugDescription)
             field.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+            let keyboard = app.keyboards.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10), app.debugDescription)
             field.typeText(
                 (replacing ? String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) : "") + digits)
             let entered = expectation(
@@ -78,7 +114,7 @@ extension ApplicationChecks {
                 }, evaluatedWith: field)
             let enteredResult = XCTWaiter.wait(for: [entered], timeout: 10)
             if enteredResult != .completed {
-                let current = app.textFields["学校年度（空欄なら現在の学校年度）"]
+                let current = app.textFields[ui("学校年度（空欄なら現在の学校年度）", "School Year (Blank for Current School Year)")]
                 let present = current.exists
                 let value = present ? current.value as? String : nil
                 let digits = value.flatMap { value in
@@ -91,50 +127,90 @@ extension ApplicationChecks {
             }
             XCTAssertEqual(enteredResult, .completed, "Actual school-year input must match all four digits")
             XCTAssertEqual(field.value as? String, digits, app.debugDescription)
-            app.swipeUp()  // Dismiss the number pad through the List's standard behavior.
+            if keyboard.exists {
+                let anchor = app.collectionViews.staticTexts[label]
+                guard anchor.waitForExistence(timeout: 5),
+                      contained(anchor, in: bodyViewport(navigation: events, requiresKeyboard: true)),
+                      anchor.isHittable else {
+                    XCTFail("School Events must expose a visible List label for the keyboard dismissal drag: "
+                            + app.debugDescription)
+                    return
+                }
+                let keyboardFrame = keyboard.frame
+                let window = app.frame
+                let endY = min(keyboardFrame.maxY, window.maxY) - 1
+                let distance = endY - anchor.frame.midY
+                guard usable(keyboardFrame), usable(window), distance >= keyboardFrame.height else {
+                    XCTFail("School Events must have room for a downward keyboard dismissal drag: "
+                            + app.debugDescription)
+                    return
+                }
+                // The List uses interactive dismissal. Start on its visible
+                // label and drag the number pad down toward the screen edge.
+                let start = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                let end = start.withOffset(CGVector(dx: 0, dy: distance))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            }
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), app.debugDescription)
         }
         func openSavedEvent(_ year: Int, title: String) {
-            let detail = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "年度の学校行事の詳細を見る"))
-                .firstMatch
+            let format = ui("label ENDSWITH %@", "label BEGINSWITH %@")
+            let prefix = ui("年度の学校行事の詳細を見る", "View School Events Details for ")
+            let detail = app.buttons.matching(NSPredicate(format: format, prefix)).firstMatch
             XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
             XCTAssertEqual(
-                detail.label.replacingOccurrences(of: ",", with: ""), "\(year)年度の学校行事の詳細を見る",
+                detail.label,
+                ui("\(year)年度の学校行事の詳細を見る", "View School Events Details for \(year)"),
                 app.debugDescription)
             tap(detail.label)
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), app.debugDescription)
-            back(to: "学校行事")
+            let event = app.staticTexts[title]
+            XCTAssertTrue(event.waitForExistence(timeout: 10), app.debugDescription)
+            let period = ui("年度の期間、\(year)年4月1日〜\(year + 1)年3月31日",
+                            "School Year Range, Apr 1, \(year)–Mar 31, \(year + 1)")
+            let periodLabel = app.collectionViews.staticTexts["events-school-year-range"]
+            XCTAssertEqual(visible(periodLabel, searchEarlierRows: true).label, period, app.debugDescription)
+            if title == "架空行事更新2033", !app.launchArguments.contains("--events-cache-probe") {
+                captureWarningEvidence("events-year-cache-recovered", anchor: visible(event))
+            }
+            back(to: events)
         }
-        tab("設定")
-        tap("学校行事")
-        screen("学校行事")
-        selectYear("2032", replacing: false)
-        let warning = app.staticTexts[warningText].firstMatch
+        tab(ui("設定", "Settings"))
+        tapSchoolEventsInSettings()
+        screen(events)
+        selectYear("1899", replacing: false, dismissKeyboardFrom: invalidYearText)
+        let invalidYear = app.staticTexts[invalidYearText]
+        let invalidYearRow = visible(invalidYear, navigation: events)
+        XCTAssertTrue(invalidYearRow.exists, app.debugDescription)
+        XCTAssertFalse(app.buttons[ui("学校行事を更新", "Update School Events")].exists, app.debugDescription)
+        captureWarningEvidence("events-invalid-year", anchor: invalidYearRow)
+        selectYear("2032", replacing: true, dismissKeyboardFrom: ui("取得済み", "Downloaded"))
         _ = visible(warning)
-        XCTAssertTrue(app.buttons["学校行事を更新"].isEnabled, app.debugDescription)
+        XCTAssertTrue(app.buttons[ui("学校行事を更新", "Update School Events")].isEnabled, app.debugDescription)
         recoveryScreenshot("ios-events-cache-warning")
+        captureWarningEvidence("events-year-cache-corrupt", anchor: warning)
         openSavedEvent(2032, title: "架空正常行事2032")
-        tap("学校行事を更新")
+        tap(ui("学校行事を更新", "Update School Events"))
         let healthyUpdated = expectation(
             for: NSPredicate { _, _ in
-                self.app.buttons["学校行事を更新"].isEnabled && self.app.staticTexts[warningText].firstMatch.exists
+                self.app.buttons[self.ui("学校行事を更新", "Update School Events")].isEnabled && warning.exists
             }, evaluatedWith: app)
         wait(for: [healthyUpdated], timeout: 20)
         openSavedEvent(2032, title: "架空行事更新2032")
         XCTAssertTrue(warning.exists, app.debugDescription)
-        selectYear("2033", replacing: true)
-        _ = heading("再取得が必要")
-        XCTAssertTrue(app.buttons["学校行事を再取得"].isEnabled, app.debugDescription)
-        tap("学校行事を再取得")
+        selectYear("2033", replacing: true, dismissKeyboardFrom: repairRequiredText)
+        _ = heading(repairRequiredText)
+        XCTAssertTrue(app.buttons[ui("学校行事を再取得", "Download School Events Again")].isEnabled, app.debugDescription)
+        tap(ui("学校行事を再取得", "Download School Events Again"))
         XCTAssertTrue(warning.waitForNonExistence(timeout: 20), app.debugDescription)
         openSavedEvent(2033, title: "架空行事更新2033")
         app.terminate()
-        app.launchArguments = ["--events-cache-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launchArguments = ["--events-cache-probe"] + NativeUILanguage.launchArguments
         launchReady()
-        tab("設定")
-        tap("学校行事")
-        screen("学校行事")
-        XCTAssertFalse(app.staticTexts[warningText].exists, app.debugDescription)
-        XCTAssertFalse(app.staticTexts["再取得が必要"].exists, app.debugDescription)
+        tab(ui("設定", "Settings"))
+        tapSchoolEventsInSettings()
+        screen(events)
+        XCTAssertFalse(warning.exists, app.debugDescription)
+        XCTAssertFalse(app.staticTexts[repairRequiredText].exists, app.debugDescription)
         openSavedEvent(2033, title: "架空行事更新2033")
         print(
             "SYNTHETIC_EVENTS_CACHE_UI healthy visible/fetch enabled; other-year fetch kept warning; actual same-year repair and process restart cleared warning"
@@ -179,6 +255,9 @@ extension ApplicationChecks {
         func boundaryWeek(hasNotice: Bool) {
             tab("時間割")
             XCTAssertTrue(app.buttons["3月28日から4月3日"].waitForExistence(timeout: 10), app.debugDescription)
+            if hasNotice || app.collectionViews.buttons.matching(identifier: "timetable-week-notice-disclosure").count != 0 {
+                setWeekNoticeExpanded(true)
+            }
             assertPresence(notice, expected: hasNotice)
         }
         func assertPresence(_ label: String, expected: Bool) {
@@ -255,57 +334,22 @@ extension ApplicationChecks {
     }
 
     func testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent() throws {
-        let warning = "学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。"
+        let warning = ui("学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。", "The school's original PDF differs from the version in use. The data provider needs to review the content and make any updates. Downloading again here will not resolve this. The saved events are displayed.")
         func identifying(_ identifier: String, title: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", identifier, title)).firstMatch
         }
         func openCountdown() {
-            tab("設定")
-            tap("カウントダウン")
-            screen("カウントダウン")
+            tab(ui("設定", "Settings"))
+            tap(ui("カウントダウン", "Countdown"))
+            screen(ui("カウントダウン", "Countdown"))
         }
         func fetchCurrentEvents(initial: Bool) {
-            tab("設定")
-            tap("学校行事")
-            screen("学校行事")
-            tap(initial ? "学校行事を取得" : "学校行事を更新")
-            let confirmed = visible(app.staticTexts["行事データの更新確認"])
+            tab(ui("設定", "Settings"))
+            tapSchoolEventsInSettings()
+            screen(ui("学校行事", "School Events"))
+            tap(initial ? ui("学校行事を取得", "Download School Events") : ui("学校行事を更新", "Update School Events"))
+            let confirmed = visible(app.staticTexts[ui("行事データの更新確認", "School Events Update Check")])
             XCTAssertTrue(confirmed.waitForExistence(timeout: 25), app.debugDescription)
-        }
-        func add(_ mode: String, opens destination: String) {
-            let menu = app.buttons["countdown-add"]
-            XCTAssertTrue(menu.waitForExistence(timeout: 10), app.debugDescription)
-            XCTAssertTrue(menu.isEnabled && menu.isHittable, app.debugDescription)
-            menu.tap()
-            var selected: CGRect?
-            var ambiguous = false
-            let available = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root),
-                      self.usable(root.frame) else { return false }
-                let choices = nodes.filter { $0.elementType == .button && $0.label == mode }
-                if choices.count > 1 { ambiguous = true; return true }
-                guard let choice = choices.first, choice.isEnabled, self.usable(choice.frame),
-                      root.frame.contains(choice.frame) else { return false }
-                selected = choice.frame
-                return true
-            }, object: nil)
-            guard XCTWaiter.wait(for: [available], timeout: 5) == .completed, !ambiguous, let selected,
-                  app.state == .runningForeground else {
-                XCTFail("The countdown menu must expose one enabled action for \(mode)")
-                return
-            }
-            print("UI_COUNTDOWN_MENU label=\(mode) frame=\(selected)")
-            // The popup's synthesized accessibility activation point can be invalid.
-            // Deliver one physical contact to its observed frame and require its actual destination.
-            let point = CGPoint(x: selected.midX, y: selected.midY)
-            do {
-                try NativeTestContacts.send([.init(start: point, end: point, duration: 0.1, pauseAfterLift: 0)],
-                                            named: "Countdown menu action")
-            } catch {
-                XCTFail("Countdown menu contact failed: \(error)")
-                return
-            }
-            screen(destination)
         }
         func saveNamed(_ name: String) {
             let input = visible(app.textFields["countdown-name"])
@@ -320,33 +364,33 @@ extension ApplicationChecks {
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", warning)).firstMatch
         }
         func verifyExam(named title: String) {
-            let secondRange = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "実施区間 2、")).firstMatch
-            XCTAssertTrue(visible(secondRange, navigation: "予定の詳細").exists, app.debugDescription)
-            let officialName = app.staticTexts.matching(NSPredicate(format: "label == %@", "学校公表の名称、\(title)")).firstMatch
-            XCTAssertTrue(visible(officialName, navigation: "予定の詳細").exists, app.debugDescription)
+            let secondRange = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", ui("実施区間 2、", "Date Range 2,"))).firstMatch
+            XCTAssertTrue(visible(secondRange, navigation: ui("予定の詳細", "Event Details")).exists, app.debugDescription)
+            let officialName = app.staticTexts.matching(NSPredicate(format: "label == %@", ui("学校公表の名称、\(title)", "Published School Event Name, \(title)"))).firstMatch
+            XCTAssertTrue(visible(officialName, navigation: ui("予定の詳細", "Event Details")).exists, app.debugDescription)
         }
 
         fetchCurrentEvents(initial: true)
-        back(to: "設定")
+        back(to: ui("設定", "Settings"))
         openCountdown()
-        add("自分で入力", opens: "カウントダウンを設定")
+        openCountdownAddOption(ui("自分で入力", "Enter Manually"), opens: ui("カウントダウンを設定", "Set Up Countdown"))
         saveNamed("Fictional personal plan")
-        screen("カウントダウン")
+        screen(ui("カウントダウン", "Countdown"))
         XCTAssertTrue(identifying("countdown-list-card", title: "Fictional personal plan").waitForExistence(timeout: 10), app.debugDescription)
-        add("学校行事を選ぶ", opens: "学校行事を選ぶ")
+        openCountdownAddOption(ui("学校行事を選ぶ", "Select School Event"), opens: ui("学校行事を選ぶ", "Select School Event"))
         let exam = visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空の分割試験A")).firstMatch)
         XCTAssertTrue(exam.exists && exam.isHittable, app.debugDescription)
         exam.tap()
-        screen("カウントダウンを設定")
+        screen(ui("カウントダウンを設定", "Set Up Countdown"))
         saveNamed("Fictional exam alias")
-        screen("学校行事を選ぶ")
-        back(to: "カウントダウン")
+        screen(ui("学校行事を選ぶ", "Select School Event"))
+        back(to: ui("カウントダウン", "Countdown"))
         let fixed = visible(identifying("countdown-list-card", title: "Fictional exam alias"))
         XCTAssertTrue(fixed.exists && fixed.isHittable, app.debugDescription)
         fixed.tap()
-        screen("予定の詳細")
+        screen(ui("予定の詳細", "Event Details"))
         verifyExam(named: "架空の分割試験A")
-        tab("ホーム")
+        tab(ui("ホーム", "Home"))
         XCTAssertFalse(matchingWarning().exists, app.debugDescription)
 
         app.terminate()
@@ -356,18 +400,62 @@ extension ApplicationChecks {
         fetchCurrentEvents(initial: false)
         let current = visible(matchingWarning())
         XCTAssertTrue(current.waitForExistence(timeout: 25), app.debugDescription)
-        let sourceStatus = app.staticTexts["元PDFの確認、更新待ち"]
-        XCTAssertTrue(visible(sourceStatus, navigation: "学校行事", searchEarlierRows: true).exists, app.debugDescription)
-        back(to: "設定")
+        captureWarningEvidence("events-source-publication-waiting", anchor: current)
+        let sourceStatus = app.staticTexts[ui("元PDFの確認、更新待ち", "Source PDF Check, Awaiting Update")]
+        XCTAssertTrue(visible(sourceStatus, navigation: ui("学校行事", "School Events"), searchEarlierRows: true).exists, app.debugDescription)
+        back(to: ui("設定", "Settings"))
         openCountdown()
         let restored = visible(identifying("countdown-list-card", title: "Fictional exam alias"))
         XCTAssertTrue(restored.exists && restored.isHittable, app.debugDescription)
         restored.tap()
-        screen("予定の詳細")
+        screen(ui("予定の詳細", "Event Details"))
         verifyExam(named: "架空訂正試験B")
-        tab("ホーム")
-        XCTAssertTrue(visible(matchingWarning()).exists, app.debugDescription)
-        tab("時間割")
-        XCTAssertTrue(visible(matchingWarning()).exists, app.debugDescription)
+        tab(ui("ホーム", "Home"))
+        let homeWarning = visible(matchingWarning())
+        XCTAssertTrue(homeWarning.exists, app.debugDescription)
+        captureWarningEvidence("home-events-source-publication-waiting", anchor: homeWarning)
+        tab(ui("時間割", "Timetable"))
+        setWeekNoticeExpanded(true)
+        let weekWarning = visible(matchingWarning())
+        XCTAssertTrue(weekWarning.exists, app.debugDescription)
+        captureWarningEvidence("week-events-source-publication-waiting", anchor: weekWarning)
+    }
+}
+
+extension ApplicationChecks {
+    func openCountdownAddOption(_ mode: String, opens destination: String) {
+        let menu = app.buttons["countdown-add"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(menu.isEnabled && menu.isHittable, app.debugDescription)
+        menu.tap()
+        var selected: CGRect?
+        var ambiguous = false
+        let available = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root),
+                  self.usable(root.frame) else { return false }
+            let choices = nodes.filter { $0.elementType == .button && $0.label == mode }
+            if choices.count > 1 { ambiguous = true; return true }
+            guard let choice = choices.first, choice.isEnabled, self.usable(choice.frame),
+                  root.frame.contains(choice.frame) else { return false }
+            selected = choice.frame
+            return true
+        }, object: nil)
+        guard XCTWaiter.wait(for: [available], timeout: 5) == .completed, !ambiguous, let selected,
+              app.state == .runningForeground else {
+            XCTFail("The countdown menu must expose one enabled action for \(mode)")
+            return
+        }
+        print("UI_COUNTDOWN_MENU label=\(mode) frame=\(selected)")
+        // The popup's synthesized accessibility activation point can be invalid.
+        // Deliver one physical contact to its observed frame and require its actual destination.
+        let point = CGPoint(x: selected.midX, y: selected.midY)
+        do {
+            try NativeTestContacts.send([.init(start: point, end: point, duration: 0.1, pauseAfterLift: 0)],
+                                        named: "Countdown menu action")
+        } catch {
+            XCTFail("Countdown menu contact failed: \(error)")
+            return
+        }
+        screen(destination)
     }
 }

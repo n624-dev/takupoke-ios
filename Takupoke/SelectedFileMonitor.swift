@@ -34,11 +34,11 @@ final class SelectedFileMonitor {
     func timeoutStatus(_ source: String) -> StatusPresentation? {
         guard registrations[source] == .timedOut else { return nil }
         if isRegistering(source) {
-            return .init(title: "監視登録が期限切れ・終了待ち", tone: .attention,
-                         detail: "先の登録が終わると、このファイルを再確認できます。")
+            return .init(title: NSLocalizedString("監視登録が期限切れ・終了待ち", comment: "Status shown when registration to watch a selected file times out."), tone: .attention,
+                         detail: NSLocalizedString("先の登録が終わると、このファイルを再確認できます。", comment: "Status shown when registration to watch a selected file times out."))
         }
-        return .init(title: "監視登録が期限切れ", tone: .attention,
-                     detail: "前回の結果を表示しています。更新を確認できます。")
+        return .init(title: NSLocalizedString("監視登録が期限切れ", comment: "Status shown when registration to watch a selected file times out."), tone: .attention,
+                     detail: NSLocalizedString("前回の結果を表示しています。更新を確認できます。", comment: "Status shown when registration to watch a selected file times out."))
     }
 
     init(registrationChanged: @escaping () -> Void = {},

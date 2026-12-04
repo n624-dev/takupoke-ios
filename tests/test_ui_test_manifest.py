@@ -25,6 +25,20 @@ def result_line(test, status="passed"):
 
 
 class ManifestTests(unittest.TestCase):
+    def test_native_file_picker_cancel_uses_the_observed_remote_button(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()
+        case = source.split("func testSetupAndMaterialsCancelTheNativeFilePicker()", 1)[1].split("\nextension ", 1)[0]
+        self.assertIn("self.app.snapshot()", case)
+        self.assertIn('$0.elementType == .button && ($0.identifier == "Cancel"', case)
+        self.assertIn("root.frame.contains(button.frame)", case)
+        self.assertIn("button.isEnabled", case)
+        self.assertIn("!ambiguous, let cancelCenter", case)
+        self.assertIn("captureWarningEvidence(checkpoint", case)
+        self.assertIn("NativeTestContacts.send([.init(start: cancelCenter, end: cancelCenter", case)
+        self.assertIn("guide.waitForNonExistence(timeout: 15)", case)
+        self.assertIn('checkpoint: "files-native-picker-cancel"', case)
+        self.assertIn('checkpoint: "setup-file-picker-cancel"', case)
+
     def test_material_section_order_uses_overlapping_native_scroll_search(self):
         checks = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()
         details = block(checks, "func testSettingsAccountDataAndFileDetails()")
@@ -33,11 +47,11 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("XCTAssertTrue(contained(actions, in: bodyViewport()))", details)
         navigation = (ROOT / "tests/ui/ApplicationChecks+Navigation.swift").read_text()
         section = block(navigation, "func materialSection(")
-        self.assertIn("preserveNearbyRows: preserveNearbySections", section)
+        self.assertIn("missingRowScrollFraction: preserveNearbySections ? 0.25 : nil", section)
         self.assertIn("XCTAssertEqual(matches.count, 1", section)
         visibility = block(navigation, "func visible(_ e:")
-        overlap = block(visibility, "if preserveNearbyRows && !usable(frame)")
-        self.assertIn("let distance = current.height / 4", overlap)
+        overlap = block(visibility, "if let fraction = missingRowScrollFraction, !usable(frame)")
+        self.assertIn("let distance = current.height * fraction", overlap)
         self.assertIn("start.press(forDuration: 0.1, thenDragTo: end", overlap)
         self.assertIn("for _ in 0..<6", visibility)
 
@@ -79,6 +93,32 @@ CALLS
             path.write_text(probe)
             subprocess.run([compiler, "-typecheck", str(path)], check=True, timeout=30)
 
+    def test_localized_pdf_recovery_title_compiles_with_the_real_document_kind(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required to type-check the recovery document kind")
+        source = (ROOT / "Takupoke/RecoveryModels.swift").read_text()
+        kind = block(source, "enum RecoveryDocumentKind:")
+        source = (ROOT / "Takupoke/PDFRecoveryView.swift").read_text()
+        title = block(source, "private var title: String")
+        probe = """
+import Foundation
+#if os(Linux)
+extension String {
+    init(localized key: String) { self = key }
+}
+#endif
+DOCUMENT_KIND
+struct RecoveryTitle {
+    let kind: RecoveryDocumentKind
+    TITLE
+}
+""".replace("DOCUMENT_KIND", kind).replace("TITLE", title)
+        with tempfile.TemporaryDirectory(prefix="recovery-title-kind-") as directory:
+            path = Path(directory) / "RecoveryTitle.swift"
+            path.write_text(probe)
+            subprocess.run([compiler, "-typecheck", str(path)], check=True, timeout=30)
+
     def test_countdown_progress_fixture_uses_matching_confirmed_source_evidence(self):
         fixture = (ROOT / "tests/ui/ApplicationFixture+Events.swift").read_text()
         progress = block(fixture, "static func seedProgress(")
@@ -94,9 +134,11 @@ CALLS
         self.assertIn('XCTAssertFalse(progress.exists)', test)
         self.assertIn('contains("・自動")', test)
         self.assertIn('card.label.contains(label)', test)
-        journey = block((ROOT / "tests/ui/ApplicationChecks+Events.swift").read_text(),
-                        "func testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent()")
-        menu = block(journey, "func add(_ mode:")
+        event_checks = (ROOT / "tests/ui/ApplicationChecks+Events.swift").read_text()
+        menu = block(event_checks, "func openCountdownAddOption(_ mode:")
+        self.assertIn('openCountdownAddOption(ui("自分で入力", "Enter Manually")', event_checks)
+        localized_checks = (ROOT / "tests/ui/ApplicationChecks+Localization.swift").read_text()
+        self.assertIn('openCountdownAddOption(ui("自分で入力", "Enter Manually")', localized_checks)
         self.assertEqual(menu.count("app.snapshot()"), 1)
         self.assertIn('$0.elementType == .button && $0.label == mode', menu)
         self.assertIn('choices.count > 1 { ambiguous = true; return true }', menu)
@@ -114,12 +156,13 @@ CALLS
         self.assertIn('$0.identifier == "change-analysis-status"', status)
         self.assertIn('statuses.count > 1 { ambiguous = true; return true }', status)
         self.assertIn('XCTAssertFalse(ambiguous,', status)
-        self.assertIn('status.label.hasSuffix("解析済み") || (status.value as? String) == "解析済み"', status)
+        self.assertIn('let analysed = ui("解析済み", "Analyzed")', status)
+        self.assertIn('status.label.hasSuffix(analysed) || (status.value as? String) == analysed', status)
         self.assertIn('timeout: 15), .completed', status)
         before, after = check.split("launchReady()", 1)
         for phase in (before[before.index('XCTAssertTrue(count.waitForExistence'):], after):
             self.assertIn('requireCompletedAnalysis()', phase)
-            self.assertIn('count.label.contains("103行")', phase)
+            self.assertIn('count.label.contains(ui("103行", "103 rows"))', phase)
             self.assertIn('除外した行：3〜4行目、200〜300行目', phase)
             self.assertIn('assertRetainedChangeRows(stage:', phase)
 
@@ -293,6 +336,98 @@ OBSERVE
         self.assertIn("FixtureWeekMotionRecorder.shared.recordGridMetricsRead()", grid_fixture)
         project_generator = (ROOT / "tools/app_test_project.py").read_text()
         self.assertIn("settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='DEBUG'", project_generator)
+
+    def test_week_layout_fixture_selects_final_lessons_before_the_normal_analysis_save(self):
+        app = (ROOT / "tests/ui/ApplicationFixture.swift").read_text()
+        seed = app.split("private static func seed() throws {", 1)[1]
+        initial = seed.split("let firstTimetableFailure =", 1)[1].split("let monday = day.displayWeekStart", 1)[0]
+        lesson_input = "lessons: SimulatorWeekLayoutFixture.timetableLessons ??"
+        save = "try library.savePDFAnalysis(analysis)"
+        self.assertIn(lesson_input, initial)
+        self.assertEqual(initial.count(save), 1)
+        self.assertLess(initial.index(lesson_input), initial.index(save))
+        self.assertIn("try SimulatorWeekLayoutFixture.seed(base)", seed)
+
+        grid = (ROOT / "tests/ui/ApplicationFixture+Grid.swift").read_text()
+        fixture = block(grid, "enum SimulatorWeekLayoutFixture")
+        self.assertNotIn("savePDFAnalysis(", fixture)
+        recovered = block(fixture, "if recovering")
+        self.assertIn("try recoverSpecials(in: base)", recovered)
+        self.assertIn("return", recovered)
+
+    def test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
+        recovery = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
+        warning_labels = recovery.split("let warningScrollLabels =", 1)[1].split("let detailLabels =", 1)[0]
+        self.assertIn('NSPredicate(format: "label IN %@",', warning_labels)
+        self.assertIn('[ui("週の時間割", "Weekly Timetable"), examScopeText, returnScopeText, overrideScopeText]', warning_labels)
+        self.assertIn('+ warningRows.map(\\.0)', warning_labels)
+        self.assertIn('list.staticTexts.matching(warningScrollLabels)', warning_labels)
+        self.assertIn('list.cells.containing(.staticText, identifier: "timetable-warning-weekday")', warning_labels)
+        for row, detail, checkpoint in [('overrideRow', 'overrideDetail', 'week-warning-expanded'),
+                                        ('largeRow', 'largeDetail', 'week-warning-expanded-accessibility')]:
+            capture = recovery.split(f"let {row} =", 1)[1].split('\n\n', 1)[0]
+            self.assertIn('visible(weekdayRows.element, navigation: timetable, scrollLabels: warningLabels,', capture)
+            self.assertIn('allowPartiallyVisibleScrollLabels: true', capture)
+            self.assertIn('XCTAssertEqual(weekdayRows.count, 1)', capture)
+            self.assertIn(f'{row}.staticTexts[overrideText]', capture)
+            self.assertIn(f'captureWeekNoticeEvidence("{checkpoint}", anchor: {detail}, cropRow: {row}', capture)
+        crop = block(source, "private func captureWeekNoticeEvidence(")
+        self.assertIn('contained(crop, in: viewport)', crop)
+        self.assertIn('screenshot: crop.screenshot()', crop)
+        self.assertIn('label: observedCaptureLabel(anchor)', crop)
+        anchors = recovery.split("let scrollAnchors =", 1)[1].split("let largeHeader =", 1)[0]
+        self.assertIn('app.collectionViews.descendants(matching: .any)', anchors)
+        self.assertIn('warningScrollLabels,', anchors)
+        self.assertIn('NSPredicate(format: "identifier == %@", dayHeaderID)', anchors)
+        header = recovery.split("let largeHeader =", 1)[1].split("let viewport =", 1)[0]
+        self.assertIn('scrollLabels: scrollAnchors,', header)
+        self.assertIn('allowPartiallyVisibleScrollLabels: true', header)
+        self.assertIn('bodyViewport(navigation: ui("時間割", "Timetable")).intersection(grid.frame)', recovery)
+        self.assertIn('captureWarningEvidence("week-narrow-header-accessibility", anchor: largeHeader, viewport: viewport,', recovery)
+
+    def test_pending_notice_scope_cannot_infer_a_sql_literal(self):
+        source = (ROOT / "Takupoke/TimetableView+WeekSection.swift").read_text()
+        review = block(source, "private func changeNotices(")
+        pending = block(review, "if !pending.isEmpty")
+        self.assertIn("let scopes: [String] = pending.map { day, targets -> String in", pending)
+        self.assertIn('NSLocalizedString("%@（%@）"', pending)
+        self.assertIn("String.localizedStringWithFormat(format, JapaneseDateDisplay.monthDay(day), TimetableDisplayText.classNames(classes))", pending)
+        self.assertIn('let scope: String = scopes.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")', pending)
+        self.assertIn("scope: scope, action: .changes", pending)
+
+    def test_collapsed_week_captures_a_visible_single_period_lesson_before_scrolling(self):
+        fixture = (ROOT / "tests/ui/ApplicationFixture+Grid.swift").read_text()
+        lectures = block(fixture, 'if ProcessInfo.processInfo.arguments.contains("--week-warning-layout")')
+        self.assertIn('(2, [1], homeroom, "架空一限")', lectures)
+        source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
+        warning = block(source, "func testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery()")
+        before_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[0]
+        self.assertIn('gridMetrics(requiringTextFrames: true, allowScrolling: false)', before_capture)
+        self.assertIn('ObservedScreenGeometry.containsCardContent(renderedContent', before_capture)
+        self.assertIn('snapshotNodes(in: list.element.snapshot())', before_capture)
+        self.assertIn('let classRow = try rowFrame(for: observedButton("timetable-class-selection"))', before_capture)
+        self.assertIn('ObservedScreenGeometry.rowHeightsMatch(warningRow, reference: classRow, scale: scale)', before_capture)
+        self.assertIn('XCTAssertGreaterThanOrEqual(control.frame.height, 44)', before_capture)
+        self.assertIn('if !isSmallSE {', before_capture)
+        self.assertIn('#if TAKUPOKE_TEST_SMALL_SE', before_capture)
+        self.assertIn('let screenSize = app.frame.size', before_capture)
+        self.assertIn('let isSmallSE = screenSize == CGSize(width: 375, height: 667) && scale == 2', before_capture)
+        self.assertIn('XCTAssertTrue(isSmallSE,', before_capture)
+        self.assertNotIn('visible(', before_capture)
+        self.assertNotIn('swipe', before_capture)
+        after_capture = warning.split('captureWeekNoticeEvidence("week-warning-collapsed"', 1)[1]
+        small_phone = block(after_capture, 'if isSmallSE')
+        self.assertIn('visible(firstLesson.element,', small_phone)
+        self.assertIn('XCTAssertLessThan(scrolledCard.frame.minY, nativeCard.frame.minY', small_phone)
+        self.assertIn('XCTAssertEqual(try XCTUnwrap(scrolled["week"] as? String), try XCTUnwrap(initial["week"] as? String))', small_phone)
+        self.assertIn('ObservedScreenGeometry.containsCardContent(content', small_phone)
+        added_capture = 'saveWarningEvidence("week-se-tuesday-first-period-after-scroll", screenshot: app.screenshot(), label: scrolledCard.label)'
+        self.assertEqual(warning.count(added_capture), 1)
+        self.assertGreater(small_phone.index(added_capture), small_phone.index('ObservedScreenGeometry.containsCardContent(content'))
+        self.assertIn('ObservedScreenGeometry.contains(scrolledCard.frame, in: scrolledViewport, scale: scale)', small_phone)
+        self.assertIn('WEEK_SE_LESSON_SCROLL started=', small_phone)
+        self.assertIn('let fullLesson = visible(firstLesson.element', warning)
 
     def test_motion_fixture_leaves_detailed_geometry_to_the_sizing_checks(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
@@ -591,6 +726,8 @@ precondition(landed != rendered(using: WeekPageMotion()))
             sites = app_test_project.TIMETABLE_DATE_SITES[path.name]
             generated[path.name] = app_test_project.instrument_timetable_date(original, path.name)
             self.assertEqual(generated[path.name].count("SimulatorSelectionFixture.day"), len(sites))
+            self.assertEqual(generated[path.name].count("SimulatorChangeRowSkipFixture.targetUpgradeDay"), len(sites))
+            self.assertEqual(generated[path.name].count("SimulatorWeekLayoutFixture.multiSourceEvidence"), len(sites))
             with self.assertRaisesRegex(AssertionError, "Unexpected timetable date sites"):
                 app_test_project.instrument_timetable_date(original + "let unreviewed = SchoolDate.today()\n", path.name)
             for site in sites:
@@ -608,6 +745,15 @@ precondition(landed != rendered(using: WeekPageMotion()))
         probe = """import Foundation
 import Observation
 
+enum SimulatorWeekLayoutFixture {
+    static let enabled = false
+    static let multiSourceEvidence = false
+    static let monday = SchoolDate(iso8601: "2032-04-05")!
+}
+enum SimulatorChangeRowSkipFixture {
+    static let targetUpgradeEnabled = false
+    static let targetUpgradeDay = SchoolDate(iso8601: "2032-04-05")!
+}
 enum SimulatorAuxiliaryStoreFixture {
     static let fixedDayEnabled = false
     static let day = SchoolDate(iso8601: "2032-04-05")!
@@ -665,6 +811,8 @@ enum SimulatorEventsYearFixture {
                     self.assertEqual(phases[0], "week-motion")
                     self.assertEqual(manifest.phase_tests(tests, "week-motion"), (manifest.WEEK_MOTION_TEST,))
                     expected = (manifest.WEEK_MOTION_TEST,) + tuple(test for test in expected if test != manifest.WEEK_MOTION_TEST)
+                if "voiceover" in phases:
+                    expected = tuple(test for test in expected if test != manifest.VOICEOVER_TEST) + (manifest.VOICEOVER_TEST,)
                 self.assertEqual(ordered, expected)
                 for phase, test in (("settings", manifest.SETTINGS_TEST),
                                     ("voiceover", manifest.VOICEOVER_TEST)):
@@ -711,10 +859,19 @@ enum SimulatorEventsYearFixture {
         app = (folder / "ApplicationChecks+Navigation.swift").read_text()
         manual = (folder / "ManualAssistanceChecks.swift").read_text()
         self.assertIn("guard pressNativeTabIcon(title, in: app, timeout: 45)", app)
-        self.assertIn('guard pressNativeTabIcon("設定", in: app, timeout: nativeStateTimeout)', manual)
-        self.assertIn("return current.exists && current.isSelected", app)
-        self.assertIn("current.count==1 && current[0].isSelected", manual)
-        contact = (folder / common).read_text()
+        self.assertIn('guard pressNativeTabIcon(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout)', manual)
+        self.assertIn("guard waitForSelectedNativeTab(title, in: app, timeout: 45)", app)
+        self.assertIn('guard waitForSelectedNativeTab(ui("設定", "Settings"), in: app, timeout: nativeStateTimeout)', manual)
+        source = (folder / common).read_text()
+        selection = block(source, "func waitForSelectedNativeTab(")
+        self.assertIn("app.snapshot()", selection)
+        self.assertIn("$0.elementType == .tabBar && ObservedScreenGeometry.usable($0.frame)", selection)
+        self.assertIn("tabBars.count == 1", selection)
+        self.assertIn("self.snapshotNodes(in: tabBar)", selection)
+        self.assertIn("$0.elementType == .button && $0.label == title && ObservedScreenGeometry.usable($0.frame)", selection)
+        self.assertIn("return matches.count == 1 && matches[0].isSelected && ProcessInfo.processInfo.systemUptime <= deadline", selection)
+        self.assertIn("XCTWaiter.wait(for: [selected], timeout: timeout) == .completed", selection)
+        contact = block(source, "func pressNativeTabIcon(")
         self.assertEqual(contact.count("app.snapshot()"), 1)
         self.assertIn("button.isEnabled", contact)
         self.assertNotIn("allElementsBoundByAccessibilityElement", contact)
@@ -732,8 +889,8 @@ enum SimulatorEventsYearFixture {
         source = (ROOT / "tests/ui/ApplicationChecks+Changes.swift").read_text()
         helper, case = source.split("private func assertRetainedChangeRows(", 1)[1].split(
             "func testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch(", 1)
-        self.assertIn('let retainedIsVisible = visible(app.staticTexts["変更後、架空科目C"]).exists', helper)
-        self.assertIn('let excludedExists = app.staticTexts["変更後、架空除外科目B"].exists', helper)
+        self.assertIn('let retainedIsVisible = visible(app.staticTexts[ui("変更後、架空科目C", "After, 架空科目C")]).exists', helper)
+        self.assertIn('let excludedExists = app.staticTexts[ui("変更後、架空除外科目B", "After, 架空除外科目B")].exists', helper)
         self.assertIn(r'visible=\(retainedIsVisible) excluded=\(!excludedExists)', helper)
         self.assertIn('XCTAssertTrue(retainedIsVisible)', helper)
         self.assertIn('XCTAssertFalse(excludedExists)', helper)
@@ -741,7 +898,10 @@ enum SimulatorEventsYearFixture {
         self.assertIn('assertRetainedChangeRows(stage: "after-apply")', before)
         self.assertIn('assertRetainedChangeRows(stage: "after-relaunch")', after)
         workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
-        long_runner = "(matrix.probe_case == 'rows' || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))"
+        long_runner = (
+            "(matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || "
+            "(matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))"
+        )
         self.assertIn("timeout-minutes: ${{ " + long_runner + " && 45 || 30 }}", workflow)
         self.assertIn("TKPK_RELAUNCH_RUNNER_SECONDS: ${{ " + long_runner + " && 2400 || 1440 }}", workflow)
         self.assertIn('--timeout "$TKPK_RELAUNCH_RUNNER_SECONDS" --cleanup-grace 120', workflow)
@@ -756,9 +916,9 @@ enum SimulatorEventsYearFixture {
         self.assertIn("XCTWaiter.wait(for: [ready], timeout: 10)", helper)
         self.assertEqual(helper.count("NativeTestContacts.send("), 1)
         self.assertEqual(case.count("tapRowReviewApply(in: review)"), 3)
-        self.assertIn('let alert = app.alerts["個人修正を反映しますか？"]', case)
-        self.assertIn('alert.buttons["キャンセル"].tap()', case)
-        self.assertEqual(case.count('alert.buttons["反映する"].tap()'), 2)
+        self.assertIn('let alert = app.alerts[ui("個人修正を反映しますか？", "Apply Personal Edits?")]', case)
+        self.assertIn('alert.buttons[ui("キャンセル", "Cancel")].tap()', case)
+        self.assertEqual(case.count('alert.buttons[ui("反映する", "Apply")].tap()'), 2)
 
     def test_toolbar_tap_checks_one_current_native_button(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Navigation.swift").read_text()
@@ -846,12 +1006,111 @@ enum SimulatorEventsYearFixture {
         self.assertNotIn("status.n624.jp", generated)
         self.assertEqual(generated.count('.appendingPathComponent("service-status")'), 1)
         self.assertIn('static let pageURL = URL(string: "https://fixture.example.test")!', generated)
-        self.assertEqual(generated.replace('.appendingPathComponent("service-status")', ''), rewritten)
+        self.assertEqual(generated.count("https://fixture.example.test/api-functional-status"), 1)
+        self.assertEqual(generated.count("https://fixture.example.test/auth-functional-status"), 1)
+        self.assertEqual(generated.replace('.appendingPathComponent("service-status")', '')
+                         .replace('/api-functional-status', '').replace('/auth-functional-status', ''), rewritten)
         marker = 'nonisolated static let endpoint = URL(string: "https://fixture.example.test")!'
         for invalid in (rewritten.replace(marker, ''), rewritten + marker):
             with self.assertRaises(AssertionError):
                 app_test_project.instrument_service_status_endpoint(invalid)
         self.assertEqual(len(re.findall(r'\b(?:let|var) \w+ = URLSessionConfiguration\.(?:ephemeral|default)', generated)), 1)
+
+    def test_only_focused_diagnostics_select_performance_probes(self):
+        workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
+        expected = {
+            "workbook-performance": "testLargeWorkbookAcceptsInputAndClosesDuringVerification",
+            "status-performance": "testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload",
+            "mapping-performance": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+            "mapping-performance-baseline": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
+        }
+        self.assertEqual(manifest.PERFORMANCE_PROBE_GROUPS, {selector: (case,) for selector, case in expected.items()})
+        for selector, case in expected.items():
+            with self.subTest(selector=selector):
+                self.assertIn(f"          - {selector}\n", workflow)
+                self.assertEqual(manifest.PROBE_GROUPS[selector], (case,))
+                self.assertNotIn(case, manifest.selected_tests("all"))
+                self.assertNotIn(case, manifest.RELAUNCH_PROBE_TESTS)
+        self.assertIn("matrix.probe_case == 'mapping-performance-baseline' && '1' || '0'", workflow)
+
+    def test_performance_probe_rewrites_require_an_explicit_diagnostic(self):
+        markers = {
+            "ChangeWorkbookEditorView.swift": "FixtureWorkbookPerformance",
+            "ServiceStatus.swift": "probeAtEntry()",
+            "ServiceStatusModel.swift": "FixtureServiceStatusPerformance",
+            "MappingModel.swift": "FixtureMappingPerformance.load",
+            "TimetableView+Grid.swift": "FixtureMappingPerformance.weekLaidOut",
+        }
+        for name, marker in markers.items():
+            source = (ROOT / "Takupoke" / name).read_text()
+            for case in (None, "all", "rows", "week-motion"):
+                with self.subTest(source=name, case=case):
+                    self.assertEqual(app_test_project.instrument_performance_probe(name, source, case), source)
+            for case in manifest.PERFORMANCE_PROBE_GROUPS:
+                with self.subTest(source=name, case=case):
+                    self.assertIn(marker, app_test_project.instrument_performance_probe(name, source, case))
+
+    def test_status_fixture_and_worker_typecheck_for_ordinary_and_diagnostic_projects(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required to check the shared fixture and generated worker together")
+        fixture = (ROOT / "tests/ui/ApplicationFixture+Performance.swift").read_text()
+        fixture = fixture[fixture.index("enum FixtureServiceStatusPerformance {"):
+                          fixture.index("@MainActor\nenum FixtureMappingPerformance")]
+        decoder = (ROOT / "Takupoke/ServiceStatus.swift").read_text().split("struct FunctionalStatusSnapshot", 1)[0]
+        model = (ROOT / "Takupoke/ServiceStatusModel.swift").read_text()
+        dependencies = """
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+struct StatusPresentation {
+    enum Tone { case good, attention, unavailable, neutral, unknown }
+    let title: String
+    let tone: Tone
+}
+enum FixturePerformanceReports { static func record(_ name: String, _ value: String = "") {} }
+enum FixtureCITrace { static func mark(_ name: String) {} }
+"""
+        with tempfile.TemporaryDirectory(prefix="takupoke-status-project-types-") as folder:
+            source = Path(folder) / "Status.swift"
+            for case in (None, "all", "status-settings", *manifest.PERFORMANCE_PROBE_GROUPS):
+                with self.subTest(case=case):
+                    generated_decoder = app_test_project.instrument_performance_probe("ServiceStatus.swift", decoder, case)
+                    generated_model = app_test_project.instrument_performance_probe("ServiceStatusModel.swift", model, case)
+                    worker = generated_model.split("case .snapshot(let bytes, let etag):\n", 1)[1].split(
+                        "let snapshot = try await CancellationLinkedTask.value(of: worker)", 1)[0]
+                    source.write_text("\n".join((generated_decoder, dependencies, fixture,
+                        "func statusWorker(_ bytes: Data) -> Task<ServiceStatusSnapshot, Error> {",
+                        worker, "return worker", "}")))
+                    result = subprocess.run([compiler, "-swift-version", "6", "-typecheck", str(source),
+                                             str(ROOT / "Takupoke/SchoolDate.swift")],
+                                            capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_generated_performance_probes_preserve_worker_and_acceptance_boundaries(self):
+        def generated(name, case):
+            source = (ROOT / "Takupoke" / name).read_text()
+            return app_test_project.instrument_performance_probe(name, source, case)
+
+        decoder = generated("ServiceStatus.swift", "status-performance")
+        self.assertIn("probeAtEntry()\n        guard data.count <= maximumBytes", decoder)
+        status = generated("ServiceStatusModel.swift", "status-performance")
+        worker = ("let worker = Task.detached { try FixtureServiceStatusPerformance.decode(bytes, using: "
+                  "ServiceStatusSnapshot.decode(_:probeAtEntry:)) }")
+        check = status.index("try Task.checkCancellation()", status.index(worker))
+        self.assertLess(check, status.index("guard self.requestID == id else", check))
+        self.assertLess(status.index("self.cache.accept(snapshot", check),
+                        status.index("FixtureServiceStatusPerformance.applied(snapshot)"))
+
+        workbook = generated("ChangeWorkbookEditorView.swift", "workbook-performance")
+        self.assertIn("try ChangeWorkbookVerification.evaluate(snapshot", workbook)
+        self.assertIn("try Task.checkCancellation()\n                    try probe.checkpoint()", workbook)
+        self.assertIn("headers: requested.headers, edits: requested.edits", workbook)
+        self.assertIn(r'.accessibilityIdentifier("fixture-workbook-header-\(column)")', workbook)
+        self.assertIn(".onChange(of: view.table.headers) { _, _ in verify() }", workbook)
+        self.assertLess(workbook.index("verificationInput == requested else"),
+                        workbook.index("FixtureWorkbookPerformance.applied("))
+        self.assertIn(".onDisappear { verificationTask?.cancel(); verificationTask = nil }", workbook)
 
     def test_status_launch_does_not_inherit_a_previous_events_fixture(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
@@ -923,6 +1182,35 @@ precondition(!absent)
             with self.assertRaises(AssertionError):
                 app_test_project.instrument_notification_switch(changed)
 
+    def test_notification_background_fixture_only_changes_the_worker_input(self):
+        source = (ROOT / "Takupoke/MaterialsModel.swift").read_text(encoding="utf-8")
+        generated = app_test_project.instrument_notification_background_workbook(source)
+        callback = "    func refreshInBackground() async -> Bool {"
+        self.assertEqual(source.split(callback)[0], generated.split(callback)[0])
+        capture = "        let fixtureRevision = FixtureNotificationAcceptance.workbookRevision\n"
+        input = ("                    if let fixtureRevision {\n"
+                 "                        try FixtureNotificationAcceptance.adoptWorkbook(worker.library, revision: fixtureRevision)\n"
+                 "                    }\n")
+        self.assertEqual(generated.count(capture), 1)
+        self.assertEqual(generated.count(input), 1)
+        self.assertEqual(generated.replace(capture, "").replace(input, ""), source)
+        background = generated.split(callback)[1].split("    func perform(")[0]
+        self.assertLess(background.index(capture), background.index("try worker.open()"))
+        self.assertLess(background.index(input), background.index("try Self.refreshSelectedFiles"))
+
+    def test_pending_countdown_evidence_shows_the_real_event_card_with_diagnostics_hidden(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+NotificationAcceptance.swift").read_text(encoding="utf-8")
+        route = block(source, "func testNativeSettingsLanguageChangeDeliversExistingCountdownOnce()")
+        capture = route.index('captureWarningEvidence("localized-countdown-pending-english", anchor: visible(pendingCard, navigation: "Countdown"))')
+        proof = route.index('assertNoticeObservation(observation, equals: "pending=1;delivered=0;id=true;planned=true;metadata=true;on-time=false")')
+        hidden = route.index('app.staticTexts[observation].waitForNonExistence(timeout: 10)')
+        self.assertLess(proof, hidden)
+        for fragment in ('app.buttons["countdown-all"]', 'screen("Countdown")', 'app.buttons.matching(identifier: "countdown-list-card")',
+                         'title, "1 notification scheduled"'):
+            self.assertLess(hidden, route.index(fragment))
+            self.assertLess(route.index(fragment), capture)
+        self.assertLess(capture, route.index('observeNativeNotification(title: title, body: body, in: system'))
+
     def test_notification_readiness_probe_observes_os_without_granting_or_saving(self):
         launch = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
         self.assertIn('"testNotificationControlsAndAppearance": ["--theme-probe", "--notification-permission-probe", "--fixture-input-trace"]', launch)
@@ -973,6 +1261,7 @@ precondition(!absent)
         self.assertNotIn("TKPK_NOTIFICATION_SETTINGS_READ", workflow)
         checks = (ROOT / "tests/ui/ApplicationChecks+Notifications.swift").read_text(encoding="utf-8")
         self.assertIn('"notRequested"', checks)
+
         self.assertIn('changes=false;saved=false;specials=false;savedSpecials=false;', checks)
         activate_switch = 'tapNativeSwitch(toggle, thumbDragDuration: thumbDragDuration)'
         self.assertEqual(len(re.findall(r"\btapNativeSwitch\s*\(\s*toggle\b", checks)), 1)
@@ -1033,7 +1322,8 @@ precondition(!absent)
         self.assertIn('selectRows("change-select-row-', rows)
         expected_controls = ["excluded", "derive", "blankRowExcluded"]
         self.assertCountEqual(re.findall(
-            r"tapNativeSwitch\(\s*(\w+)\s*,[^)]*?thumbDragDuration:\s*0\.33\s*\)", rows), expected_controls)
+            r'tapNativeSwitch\(\s*(\w+)\s*,\s*navigation:\s*ui\("[^"]+", "[^"]+"\),'
+            r'\s*thumbDragDuration:\s*0\.33(?:,\s*matchingSnapshot:\s*exclusionSwitch)?\s*\)', rows), expected_controls)
         self.assertEqual(rows.count("tapNativeSwitch("), len(expected_controls))
         self.assertNotIn(".press(forDuration: 0.1)", switch)
         self.assertNotIn(".doubleTap(", switch)
@@ -1053,6 +1343,15 @@ precondition(!absent)
         self.assertIn("contentViewport(navigation: navigation).contains(outer)", switch)
         self.assertIn("page.contains(outer)", switch)
         self.assertIn("rowState == state", switch)
+        observed_row = switch.split("if let matchingSnapshot {", 1)[1].split("} else {", 1)[0]
+        self.assertIn("self.observeVisibleTarget(matching: matchingSnapshot", observed_row)
+        self.assertIn("screen.app.contains(target.frame)", observed_row)
+        self.assertIn("screen.viewport.contains(target.frame), target.isEnabled", observed_row)
+        self.assertIn("let value = target.value as? String", observed_row)
+        self.assertIn("withinSwitchDeadline(), row.isHittable", observed_row)
+        self.assertNotIn("self.app.frame", observed_row)
+        self.assertNotIn("self.contentViewport", observed_row)
+        self.assertIn("XCTWaiter.wait(for: [ready], timeout: 45)", switch)
         settings = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()
         self.assertIn("func changeAI(to value: String, dragThumb: Bool = false)", settings)
         self.assertIn('for value in ["1", "0", "1"] { changeAI(to: value) }', settings)
@@ -1414,6 +1713,15 @@ METHOD
                             "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 
+    def test_fixture_ready_marker_is_accessible_without_visible_text(self):
+        fixture = (ROOT / "tests/ui/ApplicationFixture.swift").read_text(encoding="utf-8")
+        readiness = block(fixture, ".overlay(alignment: .topLeading)")
+        self.assertRegex(readiness, r'Text\([^\n]+\)\.font\(\.caption2\)\s*'
+                                    r'\.foregroundStyle\(\.clear\)\s*'
+                                    r'\.accessibilityIdentifier\("fixture-ready"\)\s*'
+                                    r'\.accessibilityValue\(localeReceipt\)\s*'
+                                    r'\.allowsHitTesting\(false\)')
+
     def test_retention_observation_preserves_the_real_automatic_recovery(self):
         source = (ROOT / "Takupoke/ContentView.swift").read_text(encoding="utf-8")
         self.assertNotIn("FixtureLaunchDiagnostics", source)
@@ -1458,11 +1766,19 @@ METHOD
         case = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text(encoding="utf-8")
         recovery = case.split("func testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals()", 1)[1].split("func testSettingsAccountDataAndFileDetails()", 1)[0]
         self.assertIn('notice.waitForExistence(timeout: 45)', recovery)
-        self.assertLess(recovery.index('notice.buttons["閉じる"].tap()'), recovery.index('notice.waitForNonExistence(timeout: 10)'))
-        self.assertLess(recovery.index('notice.waitForNonExistence(timeout: 10)'), recovery.index('app.staticTexts["fixture-ready"]'))
+        self.assertLess(recovery.index('notice.buttons[ui("閉じる", "Close")].tap()'),
+                        recovery.index('notice.waitForNonExistence(timeout: 10)'))
+        self.assertLess(recovery.index('notice.waitForNonExistence(timeout: 10)'), recovery.index('confirmNativeLocale(in: app)'))
+        identity = (ROOT / "tests/Support/SimulatorIdentityTestCase.swift").read_text(encoding="utf-8")
+        locale = block(identity, "func confirmNativeLocale(in app:")
+        self.assertIn('app.staticTexts["fixture-ready"]', locale)
+        self.assertIn('XCTAssertTrue(ready.waitForExistence(timeout: 45)', locale)
+        self.assertIn('XCTAssertEqual(values[0], NativeUILanguage.appLanguage)', locale)
+        self.assertIn('XCTAssertEqual(values[2], region)', locale)
+        self.assertIn('XCTAssertEqual(values[3], NativeUILanguage.language)', locale)
         self.assertIn('marker=1;old=0;prefs=1;public=1;original=1;archive=1', recovery)
         self.assertLess(recovery.index('let fingerprints'), recovery.index('app.terminate()'))
-        self.assertIn('XCTAssertFalse(app.alerts["保存期間の復旧"].exists)', recovery)
+        self.assertIn('XCTAssertFalse(app.alerts[ui("保存期間の復旧", "Restore Saved Period")].exists)', recovery)
 
     def test_owned_launch_trace_filters_other_content_and_refuses_symlinks_and_large_files(self):
         runner = (ROOT / "tools/test-app-ui.sh").read_text(encoding="utf-8")
@@ -1603,15 +1919,27 @@ METHOD
         self.assertLess(strict.index("guard assessment.directLayoutsAllowed"), strict.index("return try makeLayouts(check: check)"))
         self.assertIn("return try await acquire(url, only: only, check: check).strictLayouts(check: check)", recognition)
 
+    def test_countdown_waits_for_the_native_string_even_when_the_field_should_be_empty(self):
+        checks = (ROOT / "tests/ui/ApplicationChecks+Notifications.swift").read_text()
+        editor = block(checks, "func testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors()")
+        entry = block(editor, "func enterDay(")
+        self.assertEqual(entry.count("digits.typeText("), 1)
+        self.assertIn("guard digits.exists, let observed = digits.value as? String else { return false }", entry)
+        self.assertIn("return observed == value", entry)
+        self.assertIn("XCTWaiter.wait(for: [input], timeout: 10), .completed", entry)
+        self.assertIn('enterDay("", replacingDigitCount: 1)\n        expectInvalidReminder()', editor)
+        self.assertIn('showField(in: personal, expected: "1")', editor)
+
     def test_all_source_tests_are_assigned_once_and_both_os_checks_are_required(self):
         manifest.validate_source(manifest.check_source())
-        self.assertEqual(len(manifest.selected_tests("all")), 45)
+        self.assertEqual(len(manifest.selected_tests("all")), 90)
         self.assertIn("testStatusScreenUsesPublicResourcesAndDataRoutes", manifest.SHARDS["A"])
         self.assertIn(manifest.SCHOOL_COUNTDOWN_NOTIFICATION_TEST, manifest.SHARDS["A"])
         self.assertIn(manifest.COUNTDOWN_DELETE_TEST, manifest.SHARDS["A"])
         self.assertIn("testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent", manifest.SHARDS["B"])
         self.assertIn("testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors", manifest.SHARDS["B"])
         self.assertIn("testUpdatedWeekdayExclusionsCarryOverAndResolveInGroups", manifest.SHARDS["B"])
+        self.assertIn("testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook", manifest.SHARDS["B"])
         self.assertIn("testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch", manifest.SHARDS["B"])
         self.assertIn("testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable", manifest.SHARDS["B"])
         self.assertIn("testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating", manifest.SHARDS["A"])
@@ -1623,7 +1951,11 @@ METHOD
         self.assertIn("testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover", manifest.SHARDS["A"])
         self.assertTrue(all(manifest.SHARDS[shard] for shard in ("A", "B")))
         self.assertFalse(set(manifest.SHARDS["A"]) & set(manifest.SHARDS["B"]))
-        self.assertEqual(release_gate.REQUIRED, manifest.ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests"})
+        self.assertEqual(release_gate.REQUIRED, manifest.ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests",
+                         "Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
+                         "Warning evidence / large-light",
+                         "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
+                         "Warning evidence / permission-ios27", "Localization checks"})
         self.assertIn(manifest.SYSTEM_SIZE_TEST, manifest.SHARDS["B"])
 
     def test_missing_obsolete_or_duplicate_source_tests_fail(self):
@@ -1633,6 +1965,12 @@ METHOD
                         source + "\nfunc testMergedCardsFromAllSources() {}"):
             with self.subTest(source=altered[-45:]), self.assertRaises(ValueError):
                 manifest.validate_source(altered)
+        fixture = '            "testMergedCardsFromAllSources": ["--fixture-input-trace", "--grid-probe", "--multi-source-week-evidence"],\n'
+        self.assertEqual(source.count(fixture), 1)
+        with self.assertRaisesRegex(ValueError, "Duplicate UI launch fixture keys: .*testMergedCardsFromAllSources"):
+            manifest.validate_source(source.replace(fixture, fixture * 2))
+        with self.assertRaisesRegex(ValueError, "Unknown UI launch fixture keys: .*testUndeclaredFixture"):
+            manifest.validate_source(source.replace(fixture, fixture.replace("testMergedCardsFromAllSources", "testUndeclaredFixture")))
 
     def test_overlapping_manifest_is_rejected(self):
         with patch.dict(manifest.SHARDS, {"B": manifest.SHARDS["B"] + manifest.SHARDS["A"][:1]}):
@@ -1670,7 +2008,7 @@ METHOD
         entries = re.findall(r"- ios: (26|27)\n\s+shard: ([AB])", simulator)
         self.assertEqual(len(entries), 4)
         self.assertEqual({f"Application iOS {ios} UI {shard}" for ios, shard in entries},
-                         manifest.REQUIRED_JOBS)
+                         manifest.REQUIRED_JOBS - manifest.WARNING_ROUTE_JOBS)
         self.assertIn("name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}", simulator)
         self.assertIn("TKPK_UI_SHARD: ${{ matrix.shard }}", simulator)
         release = workflow.split("  release:\n", 1)[1]
@@ -1678,13 +2016,23 @@ METHOD
         self.assertIsNotNone(dependency)
         self.assertEqual({name.strip() for name in dependency.group(1).split(",")},
                          {"checks", "native-parsing", "simulator-27-a", "simulator-27-b",
-                          "simulator-26-a", "simulator-26-b", "manual-27", "manual-26"})
+                          "simulator-26-a", "simulator-26-b", "manual-27", "manual-26", "simulator-warning",
+                          "warning-evidence-boundaries", "localization-ready"})
         self.assertIn("actions: read", release)
         self.assertLess(release.index("tools/release_gate.py"), release.index("tools/publish.py"))
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                workflow, re.MULTILINE | re.DOTALL))
+        warnings = re.findall(r"- ios: (26|27)\n\s+shard: (W[12])\n\s+frontend: (gui|headless)", jobs["simulator-warning"])
+        self.assertEqual(warnings, [(ios, shard, {"26": "gui", "27": "headless"}[ios])
+                                    for ios in ("26", "27") for shard in manifest.WARNING_SHARDS])
+        self.assertEqual({f"Application iOS {ios} UI {shard}" for ios, shard, _ in warnings},
+                         manifest.WARNING_ROUTE_JOBS)
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", workflow.split("jobs:\n", 1)[0])
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", jobs["checks"])
+        self.assertIn("uses: ./.github/workflows/ios-localization.yml", jobs["native-localization"])
+        self.assertIn("name: Localization checks", jobs["localization-ready"])
+        self.assertIn("needs: native-localization", jobs["localization-ready"])
+        self.assertNotIn("continue-on-error", jobs["localization-ready"])
         self.assertIn("Xcode_26.6.app", jobs["native-parsing"])
         for job in ("build-check", "release"):
             self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", jobs[job])
@@ -1732,17 +2080,18 @@ METHOD
         self.assertEqual(cases, list(manifest.MANUAL_CASES) * 2)
         declared = re.findall(r"\bfunc\s+(test\w+)\s*\(", manifest.manual_check_source())
         self.assertCountEqual(cases, declared * 2)
-        self.assertEqual(len(declared), 4)
+        self.assertEqual(len(declared), 5)
         original={"testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
                   "testChangedOriginalCannotSubmitOrReplaceLastGood",
                   "testThreeFieldsRequireEachAcknowledgementAndFourRefuses"}
         selected="testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch"
-        self.assertEqual(set(declared),original|{selected})
+        withdrawal="testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption"
+        self.assertEqual(set(declared),original|{selected,withdrawal})
         expanded = {f"Manual correction iOS {ios} / {case}" for ios in (26, 27) for case in cases}
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
-        self.assertEqual(len(expanded), 8)
-        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 12)
-        self.assertEqual(len(release_gate.REQUIRED), 14)  # Main builds its IPA in the publishing job.
+        self.assertEqual(len(expanded), 10)
+        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 18)
+        self.assertEqual(len(release_gate.REQUIRED), 27)  # Includes W1 and W2 on both OSes, six environment checks, and localization.
         self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
         self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)
@@ -1780,12 +2129,15 @@ METHOD
                              [str(minutes)], (ios, shard))
         self.assertNotIn("test-manual-ui.sh", simulator)
         probe=(ROOT/".github/workflows/manual-input-native-probe.yml").read_text(encoding="utf-8")
-        for case in original|{selected}:
+        for case in original|{selected,withdrawal}:
             self.assertIn("          - "+case+"\n",probe)
-        extended_preparation = f"(matrix.case == '{selected}' || (matrix.ios == 26 && inputs.sdk26 != '26.6'))"
+        extended_preparation = (
+            f"(matrix.case == '{selected}' || matrix.case == '{withdrawal}' || "
+            "(matrix.ios == 26 && inputs.sdk26 != '26.6'))"
+        )
         self.assertIn("timeout-minutes: ${{ " + extended_preparation + " && 45 || 35 }}",probe)
         all_cases=json.loads(re.search(r"inputs.case == 'all' && '([^']+)'",probe).group(1))
-        self.assertCountEqual(all_cases,original|{selected})
+        self.assertCountEqual(all_cases,original|{selected,withdrawal})
         ios_input=probe.split("      ios:\n",1)[1].split("\npermissions:",1)[0]
         self.assertIn("default: both",ios_input)
         self.assertIn("options: ['both', '26', '27']",ios_input)

@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`e82dec9beaf2378dab5094cb1404e9952a70461b28f56a03a69990cc8287c2a0`
+`cb1dfadf9e020383bbc86470ad16edcb5a1de12b856c71f8823813a6ae94f62d`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -15,6 +15,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 
 ## [tests/test_simulator_failure_screenshot.py](../../tests/test_simulator_failure_screenshot.py)
 
+- `test_artifact_runs_only_filter_the_console_copy_of_failure_images`
 - `test_xctest_warning_does_not_consume_the_single_failure_capture`
 - `test_fallback_skips_a_complete_native_capture_and_keeps_once_limit`
 - `test_signal_exit_does_not_wait_for_screenshot_before_cleanup`
@@ -27,16 +28,20 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_actual_shutdown_helper_only_accepts_verified_target_state_after_exit_149`
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
+- `test_app_language_probes_prepare_only_the_owned_device_before_boot`
+- `test_english_voiceover_uses_a_fresh_device_after_screen_checks`
+- `test_week_warning_se_branch_requires_the_created_device_to_match_its_profile`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
 - `test_input_probe_runs_each_original_case_once_on_the_same_owned_device`
 - `test_year_input_probe_keeps_preceding_case_and_reads_keyboard_settings_without_writes`
 - `test_successful_notification_probe_observes_os_before_deleting_simulator`
 - `test_headless_runner_keeps_all_selected_ui_cases_and_actual_size_commands`
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
-- `test_both_shards_on_both_os_preserve_selection_and_os_size_checks`
+- `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
+- `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`

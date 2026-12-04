@@ -31,14 +31,6 @@ struct SpecialScheduleSource: Codable {
 struct SpecialScheduleAvailability {
     enum State: Equatable {
         case loading, loadFailed, unselected, unanalysed, previous, current
-
-        func warning(for title: String) -> String? {
-            switch self {
-            case .unanalysed: return "\(title)の選択した資料をまだ反映できていません。正常な解析結果がありません。"
-            case .previous: return "\(title)の新しい資料をまだ反映できていません。前回の正常結果を表示しています。"
-            default: return nil
-            }
-        }
     }
     let ready: Bool
     let busy: Bool
@@ -73,26 +65,20 @@ struct SpecialScheduleAvailability {
     }
 
     func message(for kind: SpecialScheduleKind) -> String? {
-        state(for: kind).warning(for: kind.title)
+        guard let notice = TimetableDaySchedule.DocumentNotice.special(self, kind: kind),
+              notice.cause != .unselected else { return nil }
+        return notice.message(for: kind.title)
     }
 }
 
 extension MaterialLibraryState {
     func scheduleWarning(for kind: MaterialKind, changeSchoolYear: Int?) -> String? {
-        guard let source = record(for: kind) else { return nil }
-        let state: SpecialScheduleAvailability.State
-        if kind == .changes {
-            if let analysis = changeAnalysis {
-                state = analysis.matches(record: source, defaultYear: changeSchoolYear) ? .current : .previous
-            } else {
-                state = .unanalysed
-            }
-        } else if let analysis = pdfAnalyses?[kind.rawValue] {
-            state = analysis.sourceDigest == source.digest && analysis.version == PDFAnalysis.currentVersion(for: kind) ? .current : .previous
-        } else {
-            state = .unanalysed
+        guard let notice = TimetableDaySchedule.DocumentNotice.material(self, kind: kind, changeSchoolYear: changeSchoolYear),
+              notice.cause != .unselected else { return nil }
+        if record(for: kind) == nil, notice.cause == .acquisitionFailure, !notice.hasPrevious, !notice.previousTargetsUnknown {
+            return String.localizedStringWithFormat(NSLocalizedString("%@を取得できませんでした。ファイルを選び直してください。", comment: "A timetable document could not be fetched, and no previously saved copy is available."), kind.title)
         }
-        return state.warning(for: kind.title)
+        return notice.message(for: kind.title)
     }
 }
 

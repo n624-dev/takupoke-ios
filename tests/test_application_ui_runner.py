@@ -1,4 +1,5 @@
 """Run the actual UI shell orchestration with isolated Apple command doubles."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import ui_test_manifest as manifest
+from test_ui_warning_evidence import PNG as FICTIONAL_SCREENSHOT
 
 
 @unittest.skipUnless(os.name == "posix", "macOS CI Bash runner")
@@ -214,7 +216,8 @@ else: print('Synthetic Xcode version')
                              fail_frontend=False, fail_device_window=False,
                              missing_frontend=False, probe_case=None, fail_tests=False,
                              duplicate_result=False, fail_notification=False,
-                             fail_notification_boot=False, fail_case=None, omit_identity=False):
+                             fail_notification_boot=False, fail_case=None, omit_identity=False,
+                             failure_evidence=False):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -224,16 +227,19 @@ else: print('Synthetic Xcode version')
             for name in ("test-app-ui.sh", "resolve-xcode-packages.sh", "ui_test_manifest.py", "timed_command.py",
                          "notification_service_trace.py", "manual_ui_diagnostics.py", "watch_app_hang.py",
                          "boot-simulator-ui.sh", "simulator-ci-trace.sh", "simulator_ci_trace.py",
-                         "simulator_failure_screenshot.py"):
+                         "simulator_failure_screenshot.py", "ui_warning_evidence.py"):
                 shutil.copyfile(ROOT / "tools" / name, repo / "tools" / name)
+            shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", repo / "tests/ui-warning-evidence.json")
             for name in manifest.CHECK_SOURCES:
                 shutil.copyfile(ROOT / "tests/ui" / name, repo / "tests/ui" / name)
             (repo / "tools/app_test_project.py").write_text(
                 "import json, os\n"
                 "with open(os.environ['CALLS'], 'a') as output:\n"
-                "    output.write(json.dumps(['project', os.environ['TKPK_VOICEOVER_AUTOMATION']]) + '\\n')\n")
+                "    output.write(json.dumps(['project', os.environ['TKPK_VOICEOVER_AUTOMATION']]) + '\\n')\n"
+                "    if os.environ.get('TKPK_UI_SMALL_SE') == '1':\n"
+                "        output.write(json.dumps(['small-se-project']) + '\\n')\n")
             fake = "#!" + sys.executable + "\n" + '''
-import json, os, sys
+import base64, json, os, plistlib, sys
 from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as output:
@@ -259,26 +265,46 @@ if Path(sys.argv[0]).name == 'xcodebuild':
     if os.environ.get('FAIL_NOTIFICATION') and 'testNotificationControlsAndAppearance' in tests: sys.exit(46)
 elif Path(sys.argv[0]).name == 'log': print('[]')
 elif Path(sys.argv[0]).name == 'xcode-select': print(os.environ['SYNTHETIC_DEVELOPER'])
+elif Path(sys.argv[0]).name == 'git' and args == ['rev-parse', 'HEAD']: print(os.environ['GITHUB_SHA'])
+elif args == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print('27.2')
 elif Path(sys.argv[0]).name == 'defaults': print('1' if args[1] == 'com.apple.iphonesimulator' else '0')
 elif Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_FRONTEND'): sys.exit(43)
 elif (Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_DEVICE_WINDOW')
       and any(arg.startswith('devices://') for arg in args)): sys.exit(44)
 elif args[:2] == ['simctl', 'list']:
     major = os.environ['TKPK_TEST_IOS']
-    print(json.dumps({'runtimes': [{'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5'), 'version': major + ('.0' if major == '27' else '.5')}, {'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1', 'version': '27.1'}],
-                      'devicetypes': [{'name': 'iPhone 16', 'identifier': 'synthetic-device'}],
-                      'devices': {'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5'):
-                          [{'udid': value, 'state': 'Booted'} for value in
-                           ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002']]}}))
+    runtime = 'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5')
+    se = 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation'
+    device_type = se if os.environ.get('TKPK_UI_TEST_DEVICE') == 'iPhone SE (3rd generation)' else 'synthetic-device'
+    actual_type = 'synthetic-device' if os.environ.get('WRONG_OWNED_SE_PROFILE') else device_type
+    print(json.dumps({'runtimes': [{'isAvailable': True, 'identifier': runtime, 'version': major + ('.0' if major == '27' else '.5'), 'buildversion': '24A001' if major == '27' else '23F77'}, {'isAvailable': True, 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1', 'version': '27.1'}],
+                      'devicetypes': [{'name': 'iPhone 16', 'identifier': 'synthetic-device'},
+                                      {'name': 'iPhone SE (3rd generation)', 'identifier': se}],
+                      'devices': {runtime: [{'udid': value, 'state': 'Shutdown' if args[2:3] == ['devices'] else 'Booted',
+                          'dataPath': str(Path(os.environ['TAKUPOKE_FAKE_SIMULATOR_DEVICES']) / value / 'data'),
+                          'deviceTypeIdentifier': actual_type, 'isAvailable': True}
+                          for value in ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002']]}}))
 elif args[:2] == ['simctl', 'create']:
     creates = sum(json.loads(line)[1:3] == ['simctl', 'create']
                   for line in Path(os.environ['CALLS']).read_text().splitlines())
-    print('00000000-0000-0000-0000-000000000001' if creates == 1 else '00000000-0000-0000-0000-000000000002')
+    udid = f'00000000-0000-0000-0000-{creates:012d}'
+    preferences = Path(os.environ['TAKUPOKE_FAKE_SIMULATOR_DEVICES']) / udid / 'data/Library/Preferences'
+    preferences.mkdir(parents=True)
+    (preferences / '.GlobalPreferences.plist').write_bytes(plistlib.dumps({'UnrelatedSetting': 42}))
+    print(udid)
+elif args[:2] == ['simctl', 'boot']:
+    path = Path(os.environ['TAKUPOKE_FAKE_SIMULATOR_DEVICES']) / args[2] / 'data/Library/Preferences/.GlobalPreferences.plist'
+    expected = {'UnrelatedSetting': 42}
+    if os.environ.get('TKPK_UI_PROBE_CASE') in ('localization-settings', 'localization-notification-language-change'):
+        expected.update(AppleLanguages=['en-US', 'ja'], AppleLocale='en_US')
+    assert plistlib.loads(path.read_bytes()) == expected
 elif (args[:3] == ['simctl', 'bootstatus', '00000000-0000-0000-0000-000000000002']
       and os.environ.get('FAIL_NOTIFICATION_BOOT')): sys.exit(47)
+elif args[:2] == ['simctl', 'io'] and args[3] == 'screenshot' and os.environ.get('FAKE_FAILURE_SCREENSHOT'):
+    Path(args[4]).write_bytes(base64.b64decode(os.environ['FAKE_FAILURE_SCREENSHOT']))
 elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINER'])
 '''
-            for tool in ("xcrun", "xcodebuild", "xcode-select", "open", "defaults", "codesign", "log"):
+            for tool in ("xcrun", "xcodebuild", "xcode-select", "open", "defaults", "codesign", "log", "git"):
                 path = repo / "bin" / tool
                 path.write_text(fake)
                 path.chmod(0o755)
@@ -291,6 +317,7 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             calls_file = repo / "calls"
             environment = os.environ | {
                 "PATH": str(repo / "bin") + os.pathsep + os.environ["PATH"],
+                "TAKUPOKE_FAKE_SIMULATOR_DEVICES": str(repo.resolve() / "simulator-devices"),
                 "TMPDIR": str(repo / "scratch"), "TKPK_TEST_IOS": str(ios),
                 "TKPK_UI_SHARD": shard, "CALLS": str(calls_file),
                 "APP_CONTAINER": str(repo / "container"), "SYNTHETIC_DEVELOPER": str(developer), "DEVELOPER_DIR": str(developer),
@@ -317,6 +344,10 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 environment["FAIL_DEVICE_WINDOW"] = "1"
             if probe_case:
                 environment.update(TKPK_UI_RELAUNCH_PROBE="1", TKPK_UI_PROBE_CASE=probe_case)
+            if failure_evidence:
+                environment.update(TKPK_UI_EVIDENCE_DIR=str(repo / "evidence"), GITHUB_SHA="a" * 40,
+                                   GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2",
+                                   FAKE_FAILURE_SCREENSHOT=base64.b64encode(FICTIONAL_SCREENSHOT).decode("ascii"))
             result = subprocess.run(["bash", "tools/test-app-ui.sh"], cwd=repo, env=environment,
                                     capture_output=True, text=True, timeout=15)
             calls = [json.loads(line) for line in calls_file.read_text().splitlines()]
@@ -331,7 +362,76 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             if len([call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]) == 2:
                 self.assertIn(["xcrun", "simctl", "shutdown", "00000000-0000-0000-0000-000000000002"], calls)
                 self.assertIn(["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000002"], calls)
+            if failure_evidence:
+                output = repo / "evidence" / "ios-27-runner-failure"
+                self.assertTrue((output / "manifest.json").is_file(), result.stdout + result.stderr)
+                evidence = json.loads((output / "manifest.json").read_text())
+                self.assertEqual((evidence["result"], evidence["commit"], evidence["runID"], evidence["attempt"]),
+                                 ("failed", "a" * 40, 123, 2))
+                self.assertEqual(evidence["tests"], [])
+                [capture] = evidence["screenshots"]
+                self.assertEqual(capture["id"], "failure-diagnostic")
+                self.assertEqual(capture["test"], "simulator-runner")
+                self.assertEqual((output / capture["file"]).read_bytes(), FICTIONAL_SCREENSHOT)
             return result, calls
+
+    def test_app_language_probes_prepare_only_the_owned_device_before_boot(self):
+        for probe, test in (
+            ("localization-settings", "testNativeSettingsLanguageChangeKeepsSavedClass"),
+            ("localization-notification-language-change", "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"),
+            ("localization-screens", "testNativeLocalizedDataSettingsRoutes"),
+        ):
+            with self.subTest(probe=probe):
+                result, calls = self.run_synthetic_runner(27, "all", probe_case=probe)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                selectors = [arg.rsplit("/", 1)[1] for call in calls if "test-without-building" in call
+                             for arg in call if arg.startswith("-only-testing:")]
+                self.assertIn(test, selectors)
+                prepared = "simulator-preferred-languages-complete" in result.stderr
+                self.assertEqual(prepared, probe != "localization-screens")
+
+    def test_english_voiceover_uses_a_fresh_device_after_screen_checks(self):
+        probe = "localization-screens-and-voiceover"
+        result, calls = self.run_synthetic_runner(27, "all", probe_case=probe)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        screens, voiceover = [call for call in calls if "test-without-building" in call]
+        command = "-only-testing:PickerTapChecks/ApplicationChecks/"
+        self.assertEqual([arg.removeprefix(command) for arg in screens if arg.startswith(command)],
+                         list(manifest.LOCALIZED_SCREENS))
+        self.assertEqual([arg.removeprefix(command) for arg in voiceover if arg.startswith(command)],
+                         [manifest.VOICEOVER_TEST])
+        first = "00000000-0000-0000-0000-000000000001"
+        second = "00000000-0000-0000-0000-000000000002"
+        retired = ["xcrun", "simctl", "delete", first]
+        ready = ["xcrun", "simctl", "bootstatus", second, "-b"]
+        self.assertIn(f"platform=iOS Simulator,id={first}", screens)
+        self.assertIn(f"platform=iOS Simulator,id={second}", voiceover)
+        self.assertLess(calls.index(screens), calls.index(retired))
+        self.assertLess(calls.index(retired), calls.index(ready))
+        self.assertLess(calls.index(ready), calls.index(voiceover))
+
+    def test_week_warning_se_branch_requires_the_created_device_to_match_its_profile(self):
+        for device, wrong_profile in (("iPhone SE (3rd generation)", ""), ("iPhone SE (3rd generation)", "1"), ("iPhone 16", "")):
+            with self.subTest(device=device, wrong_profile=wrong_profile), patch.dict(os.environ, {
+                "TKPK_UI_TEST_DEVICE": device, "WRONG_OWNED_SE_PROFILE": wrong_profile, "TKPK_UI_SMALL_SE": "1",
+            }):
+                result, calls = self.run_synthetic_runner(26, "all", probe_case="warning-timetable-boundary")
+                self.assertEqual(result.returncode, int(bool(wrong_profile)), result.stdout + result.stderr)
+                is_se = device.startswith("iPhone SE")
+                self.assertEqual(["small-se-project"] in calls, is_se)
+                observed = ["xcrun", "simctl", "list", "devices", "-j"]
+                self.assertEqual(observed in calls, is_se)
+                builds = [call for call in calls if call[0] == "xcodebuild" and "build-for-testing" in call]
+                tests = [call for call in calls if call[0] == "xcodebuild" and "test-without-building" in call]
+                if wrong_profile:
+                    self.assertNotIn("Verified the owned iPhone SE Simulator device type and runtime.", result.stdout)
+                    self.assertFalse(builds or tests)
+                else:
+                    self.assertEqual(len(builds), 1)
+                    self.assertEqual(len(tests), 1)
+                    if is_se:
+                        self.assertLess(calls.index(observed), calls.index(builds[0]))
+                    self.assertIn("-only-testing:PickerTapChecks/ApplicationChecks/" + manifest.TIMETABLE_WARNING_TEST, tests[0])
 
     def test_optional_hang_observer_preserves_phase_results_and_owned_cleanup(self):
         for failed in (False, True):
@@ -415,10 +515,21 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("exactly one native identity", result.stdout + result.stderr)
 
-    def test_both_shards_on_both_os_preserve_selection_and_os_size_checks(self):
+    def test_all_shards_on_both_os_preserve_selection_and_os_size_checks(self):
+        short_phases = ("remaining", "notifications")
+        expected_phases = {
+            "A": short_phases,
+            "B": ("week-motion", "before-settings", "settings", "after-settings", "voiceover", "notifications"),
+            "W1": short_phases,
+            "W2": ("remaining",),
+        }
+        self.assertEqual(set(expected_phases), set(manifest.SHARDS))
         for ios in (26, 27):
             for shard in manifest.SHARDS:
                 with self.subTest(ios=ios, shard=shard):
+                    phases = expected_phases[shard]
+                    phase_count = len(phases)
+                    separate_notifications = ios == 26 and "notifications" in phases
                     result, calls = self.run_synthetic_runner(ios, shard)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertNotIn("TAKUPOKE_AX_SERVICES ", result.stdout)
@@ -426,14 +537,13 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                     resolutions = [call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" in call]
                     self.assertEqual(len(resolutions), 1)
                     builds = [call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" not in call]
-                    phase_count = 6 if shard == "B" else 2
                     self.assertEqual(len(builds), 1 + phase_count + (3 if shard == "B" else 0))
                     self.assertEqual(builds[0][-1], "build-for-testing")
                     self.assertFalse(any(arg.startswith("-only-testing:") for arg in builds[0]))
                     boot = ["xcrun", "simctl", "boot", "00000000-0000-0000-0000-000000000001"]
                     self.assertLess(calls.index(builds[0]), calls.index(boot))
                     frontends = [call for call in calls if call[0] == "open"]
-                    self.assertEqual(len(frontends), 2)
+                    self.assertEqual(len(frontends), 2 if ios == 27 or separate_notifications else 1)
                     frontend = frontends[0]
                     self.assertEqual(Path(frontend[2]).name, "Simulator.app" if ios == 26 else "DeviceHub.app")
                     self.assertEqual(frontend[3:], ["--args", "-CurrentDeviceUDID", "00000000-0000-0000-0000-000000000001"]
@@ -449,8 +559,6 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                         self.assertLess(calls.index(window), calls.index(builds[1]))
                     self.assertTrue(all(build[-1] == "test-without-building" for build in builds[1:]))
                     batches = builds[1:1 + phase_count]
-                    phases = (("week-motion", "before-settings", "settings", "after-settings", "voiceover", "notifications")
-                              if shard == "B" else ("remaining", "notifications"))
                     selected = []
                     for phase, batch in zip(phases, batches, strict=True):
                         tests = [arg.rsplit("/", 1)[1] for arg in batch if arg.startswith("-only-testing:")]
@@ -458,8 +566,8 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                         selected.extend(tests)
                     self.assertEqual(len(selected), len(manifest.SHARDS[shard]))
                     self.assertEqual(sorted(selected), sorted(manifest.SHARDS[shard]))
-                    notification = batches[-1]
-                    if ios == 26:
+                    if separate_notifications:
+                        notification = batches[-1]
                         retired = ["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000001"]
                         ready = ["xcrun", "simctl", "bootstatus", "00000000-0000-0000-0000-000000000002", "-b"]
                         self.assertLess(calls.index(batches[-2]), calls.index(retired))
@@ -477,7 +585,7 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                                             for build in builds))
                     sizes = [call[-1] for call in calls if call[:2] == ["xcrun", "simctl"]
                              and "content_size" in call]
-                    self.assertEqual(sizes, ["large"] * (2 if ios == 26 else 1) + (["extra-small", "extra-extra-extra-large",
+                    self.assertEqual(sizes, ["large"] * (2 if separate_notifications else 1) + (["extra-small", "extra-extra-extra-large",
                         "accessibility-extra-extra-extra-large"] if shard == "B" else []))
                     for build in builds[1 + phase_count:]:
                         self.assertEqual(build[-1], "test-without-building")
@@ -502,6 +610,12 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         self.assertEqual(result.returncode, 43, result.stdout + result.stderr)
         self.assertFalse(any("test-without-building" in call for call in calls))
         self.assertTrue(any(call[0] == "open" for call in calls))
+
+    def test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png(self):
+        result, calls = self.run_synthetic_runner(27, "A", fail_frontend=True, failure_evidence=True)
+        self.assertEqual(result.returncode, 43, result.stdout + result.stderr)
+        self.assertFalse(any("test-without-building" in call for call in calls))
+        self.assertNotIn("TAKUPOKE_UI_IMAGE", result.stdout + result.stderr)
 
     def test_missing_selected_xcode_frontend_fails_without_running_ui(self):
         result, calls = self.run_synthetic_runner(27, "A", missing_frontend=True)

@@ -340,6 +340,24 @@ extension LocalDatabaseTests {
         XCTAssertEqual(try LocalMaterialDatabase.encode(db.load()), before)
     }
 
+    func testRuntimeRejectsChangedLessonsUnderTheSameAnalysisEditionKey() throws {
+        let example = try fixture()
+        let (db, library) = try runtimeStore()
+        defer { try? db.close() }
+        try acquire(library, kind: .timetable)
+        let initial = try XCTUnwrap(example.pdfAnalyses?["timetable"])
+        try library.savePDFAnalysis(initial)
+        let saved = try LocalMaterialDatabase.encode(db.load())
+
+        var rewritten = initial
+        rewritten.lessons.removeLast()
+        XCTAssertThrowsError(try library.savePDFAnalysis(rewritten)) { error in
+            XCTAssertEqual((error as? DatabaseError)?.extendedResultCode, .SQLITE_CONSTRAINT_UNIQUE)
+        }
+        XCTAssertEqual(try LocalMaterialDatabase.encode(db.load()), saved)
+        XCTAssertEqual(library.state.pdfAnalyses?["timetable"]?.lessons, initial.lessons)
+    }
+
     func testRuntimeRejectsStaleWriter() throws {
         let (db, library) = try runtimeStore()
         defer { try? db.close() }

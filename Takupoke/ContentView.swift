@@ -32,7 +32,7 @@ struct ContentView: View {
             else {
                 NavigationStack { VStack(spacing: 16) {
                     if retentionFailure {
-                        InlineWarning(application.retentionFailureMessage)
+                        InlineWarning(verbatim: application.retentionFailureMessage)
                         Button("再試行") { Task { await activate() } }
                         if protectedDataAvailable {
                             NavigationLink("公開の学校行事") { SchoolEventsSettingsView(model: schoolEvents) }

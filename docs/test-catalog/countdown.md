@@ -1,7 +1,7 @@
 # カウントダウン・日付・通知・保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`26f4e2a25f873eb631519ea0a347e00dc1ec2cae078f9f213acdf58b431ebd4b`
+`833d953f32aa188aeb16d401f52d486da6128273f4659c0264a1cc0c313725de`
 
 環境：Linux Swift／iOS 26.5・27.0シミュレータ
 
@@ -42,6 +42,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 - `testClassExamDistinguishesAbsentUnloadedAndUnconfirmedChanges`
 - `testClassExamHoldsAfterFailedFirstChangeAcquisitionAcrossReopen`
 - `testClassExamUsesAcceptedSlotsVisibilityAndAppliedChanges`
+- `testClassExamSubjectsAndCommonClockUseTheConfirmedSharedLessonProjection`
 
 ## [tests/SchoolEventsSourceModelTests.swift](../../tests/SchoolEventsSourceModelTests.swift)
 

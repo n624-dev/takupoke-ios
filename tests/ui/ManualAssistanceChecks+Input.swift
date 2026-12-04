@@ -4,18 +4,19 @@ import UIKit
 extension ManualAssistanceChecks {
     var submit:XCUIElement { recoveryList.buttons["manual-submit"] }
     func input(_ id:String)->XCUIElement { recoveryList.descendants(matching:.any)["manual-value-"+id].firstMatch }
-    func visibleAcknowledgement(_ id: String) -> ManualButtonObservation? {
+    func visibleAcknowledgement(_ id: String, towardTop: Bool = false) -> ManualButtonObservation? {
         let identifier = "manual-ack-" + id
         var observation: ManualButtonObservation?
-        _ = visible(recoveryList.buttons[identifier], knownID: identifier, buttonLabel: "原本と一致することを確認") {
+        _ = visible(recoveryList.buttons[identifier], towardTop: towardTop,
+                    knownID: identifier, buttonLabel: ui("原本と一致することを確認", "Matches Original")) {
             observation = $0
         }
         return observation
     }
-    func acknowledge(_ id:String) {
+    func acknowledge(_ id: String, towardTop: Bool = false) {
         let identifier = "manual-ack-" + id
         let appFrame=app.frame
-        guard let observed = visibleAcknowledgement(id), ManualScrollNavigation.usable(appFrame),
+        guard let observed = visibleAcknowledgement(id, towardTop: towardTop), ManualScrollNavigation.usable(appFrame),
               appFrame.contains(observed.frame), !observed.isSelected, app.state == .runningForeground else {
             XCTFail("The unique native acknowledgement must be contained, operable and unchecked: " + id);return
         }
@@ -56,7 +57,7 @@ extension ManualAssistanceChecks {
         var observed = observeVisibleManualSubmit(appFrame: &appFrame)
         if observed == nil {
             appFrame = app.frame
-            _ = visible(submit, knownID: "manual-submit", buttonLabel: "訂正箇所と前回からの変更を確認") {
+            _ = visible(submit, knownID: "manual-submit", buttonLabel: ui("訂正箇所と前回からの変更を確認", "Review Corrections and Changes")) {
                 observed = $0
             }
         }
@@ -77,7 +78,7 @@ extension ManualAssistanceChecks {
     private func observeVisibleManualSubmit(appFrame: inout CGRect) -> ManualButtonObservation? {
         guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root) else { return nil }
         let lists = nodes.filter { $0.elementType == .collectionView && $0.identifier == "manual-recovery-list" }
-        let bars = nodes.filter { $0.elementType == .navigationBar && $0.identifier == "時間割の復旧" }
+        let bars = nodes.filter { $0.elementType == .navigationBar && $0.identifier == recoveryBarTitle }
         let keyboards = nodes.filter { $0.elementType == .keyboard }
         guard lists.count <= 1, bars.count <= 1, keyboards.count <= 1 else {
             XCTFail("The recovery screen must have a unique List, navigation bar and keyboard")
@@ -96,7 +97,7 @@ extension ManualAssistanceChecks {
             return nil
         }
         guard let target = candidates.first, target.elementType == .button,
-              target.label == "訂正箇所と前回からの変更を確認", target.isEnabled else { return nil }
+              target.label == ui("訂正箇所と前回からの変更を確認", "Review Corrections and Changes"), target.isEnabled else { return nil }
         let top = max(list.frame.minY, bar.frame.maxY) + 12
         let bottom = min(list.frame.maxY, keyboards.first.map { $0.frame.minY - 45 } ?? list.frame.maxY) - 12
         let viewport = CGRect(x: list.frame.minX, y: top, width: list.frame.width, height: max(0, bottom - top))
@@ -112,7 +113,7 @@ extension ManualAssistanceChecks {
               bound.elementType == target.elementType, bound.identifier == target.identifier, bound.label == target.label,
               bound.frame == target.frame, bound.isEnabled, control.isHittable else { return nil }
         appFrame = root.frame
-        return .init(frame: target.frame, viewport: viewport, isSelected: target.isSelected)
+        return .init(label: target.label, frame: target.frame, viewport: viewport, isSelected: target.isSelected)
     }
 
     func assertSubmitEnabled(_ expected:Bool) {
@@ -138,7 +139,7 @@ extension ManualAssistanceChecks {
             let current=self.recoveryList.descendants(matching:.any)
                 .matching(identifier:"manual-value-"+id).allElementsBoundByIndex
             guard current.count==1,let text=current[0].value as? String else { return false }
-            return text.isEmpty || text == "PDFに記載された全文"
+            return text.isEmpty || text == self.ui("PDFに記載された全文", "Full Text from PDF")
         },object:app)
         let cleared=XCTWaiter.wait(for:[empty],timeout:nativeStateTimeout)
         if cleared != .completed {
@@ -223,9 +224,9 @@ extension ManualAssistanceChecks {
     }
 
     private func observeManualEditCompletion(ambiguous: inout Bool, observation: inout String) -> CGRect? {
-        let title = "時間割の復旧"
+        let title = recoveryBarTitle
         let identifier = "manual-edit-done"
-        let label = "完了"
+        let label = ui("完了", "Done")
         observation = "snapshot-unavailable"
         guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root),
               ManualScrollNavigation.usable(root.frame) else { return nil }

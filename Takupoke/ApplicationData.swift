@@ -168,8 +168,8 @@ final class ApplicationData: ObservableObject {
                 if invalid {
                     let keptCurrent = try retention.restoreInvalidPeriod(period)
                     retentionNotice = false
-                    recoveredRetention = keptCurrent ? "保存期間の記録を復旧しました。" :
-                        "保存期間の記録を復旧しました。期間を確認できない資料は端末に保全しています。"
+                    recoveredRetention = keptCurrent ? NSLocalizedString("保存期間の記録を復旧しました。", comment: "Message after restoring the school-data retention record.") :
+                        NSLocalizedString("保存期間の記録を復旧しました。期間を確認できない資料は端末に保全しています。", comment: "Message after restoring the school-data retention record.")
                 } else {
                     try retention.replace(with: period)
                     retentionNotice = hadPrivateData

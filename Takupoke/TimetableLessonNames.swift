@@ -57,16 +57,19 @@ enum TimetableDisplayText {
     /// VoiceOver receives complete names, independently of the card's visual
     /// abbreviation and truncation. Keep each field's meaning explicit.
     static func lessonAccessibilityLabel(names: TimetableLessonNames, time: String?,
-                                         kind: String? = nil) -> String {
+                                         kind: String? = nil, previous: Bool = false,
+                                         inProgress: Bool = false) -> String {
         var parts: [String] = []
         if let kind, !kind.isEmpty { parts.append(kind) }
-        if !names.detailSubject.isEmpty { parts.append("科目、" + continuous(names.detailSubject)) }
+        if !names.detailSubject.isEmpty { parts.append(String(format: NSLocalizedString("科目、%@", comment: "VoiceOver for a lesson subject. Argument is the original subject name."), continuous(names.detailSubject))) }
         if let time, !time.isEmpty {
-            parts.append("時刻、" + periodTime(time).replacingOccurrences(of: "\n", with: ""))
-        } else { parts.append("時刻未確認") }
-        if !names.detailTeacher.isEmpty { parts.append("教員、" + continuous(names.detailTeacher)) }
-        if !names.detailRoom.isEmpty { parts.append("教室、" + continuous(names.detailRoom)) }
-        return parts.joined(separator: "、")
+            parts.append(String(format: NSLocalizedString("時刻、%@", comment: "VoiceOver for 24-hour lesson times."), clockRange(time)))
+        } else { parts.append(NSLocalizedString("時刻未確認", comment: "Unverified lesson time in timetable and Home.")) }
+        if !names.detailTeacher.isEmpty { parts.append(String(format: NSLocalizedString("教員、%@", comment: "VoiceOver for a teacher field. Argument is the original name."), continuous(names.detailTeacher))) }
+        if !names.detailRoom.isEmpty { parts.append(String(format: NSLocalizedString("教室、%@", comment: "VoiceOver for a room field. Argument is the original room name."), continuous(names.detailRoom))) }
+        if previous { parts.append(NSLocalizedString("前回結果", comment: "Badge or VoiceOver description indicating a retained prior timetable change.")) }
+        if inProgress { parts.append(NSLocalizedString("授業中", comment: "Badge or VoiceOver description indicating the lesson is active now.")) }
+        return parts.joined(separator: voiceOverSeparator)
     }
 
     /// Choose the first spelling that fits one line. If none does, keep the
@@ -80,11 +83,37 @@ enum TimetableDisplayText {
         return shortFull.map(halfwidthKana) ?? original
     }
 
+    private static var voiceOverSeparator: String {
+        JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、"
+    }
+
+    static func periodLabel(_ first: Int, _ last: Int? = nil) -> String {
+        if let last, first != last {
+            return String(format: NSLocalizedString("%lld〜%lld限", comment: "Inclusive range of timetable periods. Arguments are first and last period."), first, last)
+        }
+        return String(format: NSLocalizedString("%lld限", comment: "A single numbered timetable period."), first)
+    }
+
+    static func periodListLabel(_ periods: [Int]) -> String {
+        guard let first = periods.first, let last = periods.last else { return "" }
+        let locale = JapaneseDateDisplay.locale
+        let english = JapaneseDateDisplay.isEnglish(locale)
+        if english && first <= last && Array(first...last) == periods { return periodLabel(first, last) }
+        let numbers = periods.map { $0.formatted(.number.locale(locale)) }.joined(separator: english ? ", " : "・")
+        return String(format: NSLocalizedString("%@限",
+            comment: "Nonconsecutive timetable periods. Argument is a list of period numbers."), numbers)
+    }
+
+    static func clockRange(_ value: String) -> String {
+        periodTime(value).replacingOccurrences(of: "\n", with: "")
+    }
+
     static func periodTime(_ value: String) -> String {
         guard let separator = value.range(of: "[〜～~]", options: .regularExpression) else { return value }
         let start = String(value[..<separator.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
         let end = String(value[separator.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
-        return "\(start)\n～\n\(end)"
+        let rangeMark = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? "–" : "～"
+        return "\(start)\n\(rangeMark)\n\(end)"
     }
 
     static func className(_ value: String) -> String {
@@ -92,7 +121,7 @@ enum TimetableDisplayText {
     }
 
     static func classNames(_ values: [String]) -> String {
-        values.map(className).joined(separator: "・")
+        values.map(className).joined(separator: NSLocalizedString("・", comment: "Separator between original class identifiers."))
     }
 
     /// Convert halfwidth katakana only when presenting timetable data. Source

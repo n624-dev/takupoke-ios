@@ -424,9 +424,10 @@ precondition(library.saved == recovered.digest && worker.timetableFailure == nil
             self.skipTest("Swift required to execute production acquisition")
         access_source = (ROOT / "Takupoke/MaterialAccess.swift").read_text()
         control_source = (ROOT / "Takupoke/SelectedFileProvider.swift").read_text()
+        material_source = (ROOT / "Takupoke/MaterialModels.swift").read_text()
         program = '''import Foundation
 enum MaterialKind: String { case changes }
-enum MaterialError: Error { case cancelled, unavailable, invalidState, tooLarge, invalidFile, accessExpired, bookmarkFailed, bookmarkStale, bookmarkUnresolved, providerReadFailed }
+MATERIAL_ERROR
 ACQUISITION_PROBLEM
 extension FilePipeline {
 TRANSIENT
@@ -444,6 +445,7 @@ final class MaterialLibrary {
     var failure = Failure.none
     var currentDigest = "v1", migrated = false, checks = 0, commits = 0, acknowledgements = 0, cleanup = 0
     var recordedCancellation: Bool?
+    var recordedDiagnostic: String?
     let control = AcquisitionControl()
     var state: MaterialLibrary { self }
     var digest: String { currentDigest }
@@ -468,6 +470,7 @@ final class MaterialLibrary {
     func recordFailure(_ kind: MaterialKind, message: String, cancelled: Bool? = nil,
                        problem: AcquisitionProblem? = nil) throws {
         recordedCancellation = cancelled
+        recordedDiagnostic = message
     }
 }
 final class MaterialWorker {
@@ -495,6 +498,7 @@ ACQUIRE
             do { try worker.run(to: "v2"); preconditionFailure("Expected failure") }
             catch let error as MaterialError {
                 precondition(error == (failure == .commit ? .unavailable : .cancelled))
+                precondition(library.recordedDiagnostic == error.diagnosticMessage)
             }
             precondition(library.currentDigest == "v1" && !library.migrated && library.acknowledgements == 0)
             precondition(library.control.acquiredProviderSources.isEmpty)
@@ -509,12 +513,13 @@ ACQUIRE
             precondition(library.migrated == (digest == "v2"))
             precondition(library.control.acquiredProviderSources == ["changes"])
             precondition(library.checks == (digest == "v1" ? 0 : 1) && library.commits == 1 && library.cleanup == 1)
-            precondition(library.recordedCancellation == nil)
+            precondition(library.recordedCancellation == nil && library.recordedDiagnostic == nil)
         }
     }
 }
 '''.replace("CONTROL", block(control_source, "final class AcquisitionControl")) \
-           .replace("ACQUISITION_PROBLEM", block((ROOT / "Takupoke/MaterialModels.swift").read_text(), "enum AcquisitionProblem:")) \
+           .replace("MATERIAL_ERROR", block(material_source, "enum MaterialError:")) \
+           .replace("ACQUISITION_PROBLEM", block(material_source, "enum AcquisitionProblem:")) \
            .replace("TRANSIENT", block((ROOT / "Takupoke/FilePipeline.swift").read_text(), "static func isTransient(")) \
            .replace("OUTCOME", block(access_source, "private enum AcquisitionOutcome")) \
            .replace("ACQUIRE", block(access_source, "private func acquire(_"))

@@ -42,15 +42,18 @@ struct AccountDataSettingsView: View {
                 Toggle("リンク一覧", isOn: selectionBinding(.links)).disabled(busy)
                 Toggle("名称データ", isOn: selectionBinding(.mappings)).disabled(busy)
                 Toggle("授業時刻", isOn: selectionBinding(.times)).disabled(busy)
-                Text(selectedData == .links
+                let selectionDescription: LocalizedStringKey = selectedData == .links
                      ? "一覧だけ取得します。学内ネットワークではMicrosoft認証を省略できます。"
-                     : "名称データ・授業時刻には学校アカウントでの認証が必要です。選択したデータを1回の認証で取得します。")
+                     : "名称データ・授業時刻には学校アカウントでの認証が必要です。選択したデータを1回の認証で取得します。"
+                Text(selectionDescription)
                     .font(.caption).foregroundStyle(.secondary)
                 if busy {
                     LoadingRow(title: account.busy ? "取得中⋯" : "更新情報を確認中⋯",
                         cancel: account.busy ? { account.cancel() } : nil)
                 }
-                Button(links.saved == nil || mappings.current == nil || times.current == nil ? "学校アカウントで取得" : "更新を確認") {
+                let actionTitle: LocalizedStringKey = links.saved == nil || mappings.current == nil || times.current == nil ?
+                    "学校アカウントで取得" : "更新を確認"
+                Button(actionTitle) {
                     let selection = selectedData
                     Task { await account.refresh(mappings: mappings, links: links, times: times, selection: selection) }
                 }
@@ -70,13 +73,13 @@ struct AccountDataSettingsView: View {
             LinksPreferencesWarning(model: links)
             if links.failed || mappings.failed || times.failed {
                 Section("取得・確認のエラー") {
-                    if links.failed, let message = links.message { InlineWarning(message) }
-                    if mappings.failed, let message = mappings.message { InlineWarning(message) }
-                    if times.failed, let message = times.message { InlineWarning(message) }
+                    if links.failed, let message = links.message { InlineWarning(verbatim: message) }
+                    if mappings.failed, let message = mappings.message { InlineWarning(verbatim: message) }
+                    if times.failed, let message = times.message { InlineWarning(verbatim: message) }
                 }
             }
         }
-        .navigationTitle(setupMode ? "データを取得" : "リンク・名称・授業時刻")
+        .navigationTitle(setupMode ? String(localized: "データを取得") : String(localized: "リンク・名称・授業時刻"))
         .task { links.loadIfNeeded(); mappings.loadIfNeeded(); times.loadIfNeeded() }
     }
 
@@ -88,13 +91,23 @@ struct AccountDataSettingsView: View {
 }
 
 struct AcquisitionStatusRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let status: StatusPresentation
 
     var body: some View {
-        LabeledContent(title) {
-            Text(status.title).foregroundStyle(status.color)
+        HStack(spacing: 8) {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            Image(systemName: status.symbol)
+                .imageScale(.medium)
+                .foregroundStyle(status.color)
+                .accessibilityHidden(true)
         }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(Text(title)), \(status.title)"))
     }
 }
 
@@ -110,7 +123,7 @@ struct LinksDataDetailView: View {
                     LabeledContent("最終確認成功") { Text(date, format: JapaneseDateDisplay.timestamp) }
                 }
                 if let message = links.message {
-                    if links.failed { InlineWarning(message) }
+                    if links.failed { InlineWarning(verbatim: message) }
                     else { Text(message).foregroundStyle(.secondary) }
                 }
                 if !links.ready { Button("保存情報を再読み込み") { links.loadIfNeeded() } }
@@ -118,7 +131,7 @@ struct LinksDataDetailView: View {
             if let saved = links.saved {
                 Section("取得情報") {
                     LabeledContent("最終取得") { Text(saved.checkedAt, format: JapaneseDateDisplay.timestamp) }
-                    LabeledContent("件数", value: "\(saved.payload.categories.flatMap(\.buttons).count)件")
+                    LabeledContent("件数", value: String(localized: "\(saved.payload.categories.flatMap(\.buttons).count)件"))
                 }
             }
         }
@@ -137,7 +150,7 @@ struct TimetableTimesDetailView: View {
                     LabeledContent("最終確認成功") { Text(date, format: JapaneseDateDisplay.timestamp) }
                 }
                 if let message = times.message {
-                    if times.failed { InlineWarning(message) }
+                    if times.failed { InlineWarning(verbatim: message) }
                     else { Text(message).foregroundStyle(.secondary) }
                 }
                 if !times.ready { Button("保存情報を再読み込み") { times.loadIfNeeded() } }
@@ -145,7 +158,7 @@ struct TimetableTimesDetailView: View {
             if let current = times.current {
                 Section("取得情報") {
                     LabeledContent("最終取得") { Text(current.fetchedAt, format: JapaneseDateDisplay.timestamp) }
-                    LabeledContent("件数", value: "\(current.data.days.reduce(0) { $0 + $1.periods.count })件")
+                    LabeledContent("件数", value: String(localized: "\(current.data.days.reduce(0) { $0 + $1.periods.count })件"))
                 }
                 ForEach(current.data.days, id: \.date) { day in
                     Section(day.date) {

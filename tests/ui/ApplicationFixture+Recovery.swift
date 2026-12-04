@@ -244,17 +244,113 @@ struct FixtureRecoveryProbe: View {
     @ObservedObject private var model = ApplicationData.shared.materials
     @ObservedObject private var specials = ApplicationData.shared.specialSchedules
     var body: some View {
+        let arguments = ProcessInfo.processInfo.arguments
+        let exam = arguments.contains("--recovery-exam")
+        let examReturn = arguments.contains("--recovery-return")
         let adopted: Bool = {
-            if ProcessInfo.processInfo.arguments.contains("--recovery-exam") {
+            if exam {
                 return specials.records[.exam]?.analysis.recovery != nil
             }
-            if ProcessInfo.processInfo.arguments.contains("--recovery-return") {
+            if examReturn {
                 return specials.records[.examReturn]?.analysis.recovery != nil
             }
             return model.state.pdfAnalyses?[MaterialKind.timetable.rawValue]?.recovery != nil
         }()
         Text(adopted ? "確認後に正式採用済み" : "前回の正式結果を保持")
-            .font(.caption2).accessibilityIdentifier("fixture-recovery-formal")
+            .font(.caption2)
+            .foregroundStyle(Color.clear)
+            .accessibilityIdentifier("fixture-recovery-formal")
             .allowsHitTesting(false)
+    }
+}
+
+@MainActor
+enum SimulatorRecoveryWarningFixture {
+    enum Acquisition: Sendable {
+        case native, readFailure, waitForUserCancellation, cancelled, recognized
+    }
+
+    private static var starts = 0
+    private static var runtimeProviderRequests = 0
+
+    static var enabled: Bool {
+        ProcessInfo.processInfo.arguments.contains("--recovery-warning")
+    }
+
+    static var modelUnavailable: Bool {
+        ProcessInfo.processInfo.arguments.contains("--recovery-warning-model")
+    }
+
+    static var modelRuntimeFailure: Bool {
+        ProcessInfo.processInfo.arguments.contains("--recovery-warning-model-runtime")
+    }
+
+    static func seed(_ base: URL) throws {
+        try SimulatorRecoveryFixture.seed(base)
+        if modelUnavailable {
+            // Prevent the real model store from creating its directory.
+            let store = base.appendingPathComponent("FixtureRecoveryModelReadWarning")
+            if !FileManager.default.fileExists(atPath: store.path) {
+                try Data("fictional model storage blocker".utf8).write(to: store, options: .withoutOverwriting)
+            }
+        }
+    }
+
+    static func acquisition() -> Acquisition {
+        guard enabled else { return .native }
+        starts += 1
+        if modelUnavailable || modelRuntimeFailure { return .recognized }
+        if ProcessInfo.processInfo.arguments.contains("--recovery-warning-cancel") {
+            switch starts {
+            case 1: return .waitForUserCancellation
+            case 2: return .cancelled
+            default: return .recognized
+            }
+        }
+        return .readFailure
+    }
+
+    static var sourceLookupUnavailable: Bool {
+        starts == 1 && ProcessInfo.processInfo.arguments.contains("--recovery-warning-missing-source")
+    }
+
+    static func document(for source: RecoverySelectedSource) -> RecoveryDocument {
+        var (document, _) = SimulatorRecoveryFixture.payload()
+        document.pdfHash = source.digest
+        if modelUnavailable || modelRuntimeFailure {
+            // This matches the unresolved field input accepted by RecoveryEngine
+            // in RecoveryTests: there is no verified teacher or verified blank.
+            document.cells[0].blankFields.removeAll { $0 == "teacher" }
+        }
+        return document
+    }
+
+    static func runtimeProviders() -> [any LocalRecoveryProvider] {
+        runtimeProviderRequests += 1
+        let (_, sample) = SimulatorRecoveryFixture.payload()
+        return [RuntimeProvider(fails: runtimeProviderRequests == 1, metadata: sample.metadata)]
+    }
+
+    private struct RuntimeProvider: LocalRecoveryProvider {
+        let id = "systemLanguageModel"
+        let localOnly = true
+        let fails: Bool
+        let metadata: RecoveryMetadata
+
+        func availability() async throws -> LocalProviderState { fails ? .ready : .notReady }
+
+        func recoverCell(_ cell: RecoveryPromptCell) async throws -> [RecoveryLesson] {
+            throw CocoaError(.fileReadUnknown)
+        }
+    }
+
+    nonisolated static func failAdoptionWriteOnce() throws {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--recovery-warning-adoption-write") else { return }
+        let defaults = UserDefaults.standard
+        let attempted = "fixture.recoveryAdoptionWriteAttempted"
+        guard !defaults.bool(forKey: attempted) else { return }
+        defaults.set(true, forKey: attempted)
+        throw CocoaError(.fileWriteVolumeReadOnly)
     }
 }

@@ -7,6 +7,10 @@ runtime=""
 hang_watch_pid=""
 hang_stop_path=""
 host_failure_collected=0
+evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
+if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
+    evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
+fi
 stage() { printf 'TAKUPOKE_RUNNER stage=%s\n' "$1" >&2; }
 stop_hang_watch() {
     if [[ -n "$hang_watch_pid" ]]; then
@@ -59,10 +63,27 @@ collect_host_failure() {
         python3 -B tools/notification_service_trace.py --boot-failure "$simulator_id" || true
     fi
 }
+collect_app_warning_evidence() {
+    local bundle="$1" log="$2" fallback="$3" phase="$4" result="$5"
+    shift 5
+    python3 -B tools/ui_warning_evidence.py --xcresult "$bundle" --log "$log" --fallback-log "$fallback" \
+        --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
+        --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+        --device "$device_name" --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
+        --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" "$@"
+}
 cleanup() {
     local task_exit_status=$?
     stage cleanup-enter
-    capture_failed_simulator_screen "$task_exit_status" "$simulator_id" "$scratch_dir"
+    local prior_failure_capture="$simulator_ci_failure_screen_attempted"
+    local fallback_log="$scratch_dir/runner-failure.log"
+    capture_failed_simulator_screen "$task_exit_status" "$simulator_id" "$scratch_dir" > "$fallback_log"
+    print_simulator_ci_output "$fallback_log"
+    if [[ -n "$evidence_dir" && "$prior_failure_capture" == 0 && "$simulator_ci_failure_screen_attempted" == 1 &&
+          -n "${runtime_version:-}" && -n "${evidence_sdk:-}" ]]; then
+        collect_app_warning_evidence "$scratch_dir/RunnerFailureResults.xcresult" "$scratch_dir/runner-diagnostics.log" \
+            "$fallback_log" runner-failure failed || true
+    fi
     stop_hang_watch
     if [[ -n "$simulator_id" ]]; then
         if [[ "$task_exit_status" != "0" ]]; then
@@ -116,7 +137,14 @@ if [[ "${TKPK_UI_PROBE_CASE:-all}" != "all" ]]; then
     selection_args+=(--probe-case "$TKPK_UI_PROBE_CASE")
 fi
 system_size_check="$(python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode system-size)"
-python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" > "$scratch_dir/destinations" <<'PY'
+device_name="${TKPK_UI_TEST_DEVICE:-iPhone 16}"
+appearance="${TKPK_UI_TEST_APPEARANCE:-light}"
+initial_text_size="${TKPK_UI_TEST_TEXT_SIZE:-large}"
+if [[ -n "$evidence_dir" ]]; then
+    [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+    evidence_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+fi
+python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" "$device_name" > "$scratch_dir/destinations" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))
 runtimes = [r for r in s['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-') and int(r['version'].split('.')[0]) in (26,27)]
@@ -128,23 +156,39 @@ for major in ([int(sys.argv[2])] if sys.argv[2] else (27,26)):
         print(f'iOS {major} runtime not installed', file=sys.stderr)
         continue
     runtime=max(candidates,key=lambda r:tuple(map(int,r['version'].split('.'))))
-    device=next(d for d in s['devicetypes'] if d['name']=='iPhone 16')
-    print(device['identifier'],runtime['identifier'])
+    devices=[d for d in s['devicetypes'] if d['name']==sys.argv[3]]
+    if len(devices) != 1: raise SystemExit('Required Simulator device type is not installed')
+    print(devices[0]['identifier'], runtime['identifier'], runtime['version'], runtime['buildversion'])
 PY
-while read -r device_type runtime; do
+while read -r device_type runtime runtime_version runtime_build; do
     ios_major="${runtime##*.iOS-}"
     ios_major="${ios_major%%-*}"
     project_dir="$scratch_dir/ios-$ios_major"
     mkdir -p "$project_dir"
     voiceover="0"
     if [[ "$ios_major" == "27" ]]; then voiceover="1"; fi
-    TKPK_VOICEOVER_AUTOMATION="$voiceover" python3 -B tools/timed_command.py "App test project iOS $ios_major" \
+    small_se=0
+    if [[ "$device_type" == com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation ]]; then small_se=1; fi
+    TKPK_VOICEOVER_AUTOMATION="$voiceover" TKPK_UI_SMALL_SE="$small_se" \
+        python3 -B tools/timed_command.py "App test project iOS $ios_major" \
         python3 -B tools/app_test_project.py "$project_dir"
     bash tools/resolve-xcode-packages.sh "$project_dir/AppChecks.xcodeproj" AppChecks "$scratch_dir"
     create_simulator() {
         stage simulator-create-enter
         simulator_id="$(xcrun simctl create 'Takupoke App Checks' "$device_type" "$runtime")"
         stage simulator-create-complete
+        if [[ "$small_se" == 1 ]]; then
+            # The build's small-screen branch is tied to this actual owned Simulator and its runtime.
+            xcrun simctl list devices -j | python3 -c '
+import json, sys
+identifier, expected_runtime, device_type = sys.argv[1:]
+matches = [(runtime, device) for runtime, devices in json.load(sys.stdin)["devices"].items()
+           for device in devices if device.get("udid") == identifier]
+if (len(matches) != 1 or matches[0][0] != expected_runtime
+        or matches[0][1].get("deviceTypeIdentifier") != device_type or matches[0][1].get("isAvailable") is not True):
+    raise SystemExit("The owned Simulator does not match the selected iPhone SE profile")
+print("Verified the owned iPhone SE Simulator device type and runtime.")' "$simulator_id" "$runtime" "$device_type"
+        fi
         xcode_args=(-project "$project_dir/AppChecks.xcodeproj" -scheme AppChecks
             -destination "platform=iOS Simulator,id=$simulator_id"
             -derivedDataPath "$scratch_dir/DerivedData"
@@ -156,16 +200,64 @@ while read -r device_type runtime; do
     boot_simulator() {
         # Finish compilation before booting the owned Simulator. Its first startup
         # must not compete with our Swift compilation; all runs reuse this build.
+        case "${TKPK_UI_PROBE_CASE:-all}" in
+            localization-settings|localization-notification-language-change)
+                stage simulator-preferred-languages-enter
+                xcrun simctl list devices -j > "$scratch_dir/preferred-language-devices.json"
+                python3 -B - "$simulator_id" "$runtime" "$scratch_dir/preferred-language-devices.json" <<'PY_LANGUAGES'
+import json
+import plistlib
+from pathlib import Path
+import sys
+from uuid import UUID
+
+# Prepare the owned device before SpringBoard starts. Changing the entire
+# device's language in Settings mid-test can disconnect XCTest on iOS 27.
+identifier, runtime, inventory = sys.argv[1:]
+if str(UUID(identifier)).upper() != identifier.upper():
+    raise SystemExit("Invalid owned Simulator UUID")
+devices = json.loads(Path(inventory).read_text())["devices"].get(runtime, [])
+matches = [device for device in devices if device.get("udid") == identifier]
+if len(matches) != 1 or matches[0].get("state") != "Shutdown" or matches[0].get("isAvailable") is not True:
+    raise SystemExit("Expected the owned Simulator to be shut down")
+default_data = Path.home().resolve() / "Library/Developer/CoreSimulator/Devices" / identifier / "data"
+device_data = Path(matches[0].get("dataPath", default_data))
+if device_data.name != "data" or device_data.parent.name.upper() != identifier.upper():
+    raise SystemExit("Unexpected owned Simulator data directory")
+if not device_data.is_dir() or device_data.resolve() != device_data:
+    raise SystemExit("Missing owned Simulator data directory")
+preferences = device_data / "Library/Preferences"
+if preferences.resolve() != preferences:
+    raise SystemExit("Invalid owned Simulator preferences directory")
+preferences.mkdir(parents=True, exist_ok=True)
+path = preferences / ".GlobalPreferences.plist"
+if path.is_symlink():
+    raise SystemExit("Invalid owned Simulator preferences file")
+values = plistlib.loads(path.read_bytes()) if path.exists() else {}
+values.update(AppleLanguages=["en-US", "ja"], AppleLocale="en_US")
+path.write_bytes(plistlib.dumps(values, fmt=plistlib.FMT_BINARY))
+PY_LANGUAGES
+                stage simulator-preferred-languages-complete
+                ;;
+        esac
         stage simulator-boot-enter
         bash tools/boot-simulator-ui.sh "$simulator_id" "$runtime" "App simulator boot"
         start_simulator_ci_trace "$simulator_id"
         stage simulator-content-size-enter
-        xcrun simctl ui "$simulator_id" content_size large
+        content_size="$initial_text_size"
+        xcrun simctl ui "$simulator_id" content_size "$content_size"
+        if [[ -n "$evidence_dir" ]]; then
+            xcrun simctl ui "$simulator_id" appearance "$appearance"
+            [[ "$(xcrun simctl ui "$simulator_id" appearance)" == "$appearance" ]]
+        fi
         stage simulator-ready
     }
     create_simulator
     python3 -B tools/timed_command.py "App UI build iOS $ios_major" \
         xcodebuild "${xcode_args[@]}" build-for-testing
+    if [[ "${TKPK_CHECK_LOCALIZATION:-0}" == 1 ]]; then
+        python3 -B tools/check_localization.py --app "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
+    fi
     boot_simulator
     capture_week_badges() {
         local container
@@ -202,32 +294,9 @@ for index, record in enumerate(records):
     path.unlink()
 PY_BADGES
     }
-    check_ui() {
+    verify_ui_phase() {
         local log_path="$1"
         shift
-        : > "$log_path"
-        if [[ "${TKPK_UI_HANG_DIAGNOSTICS:-0}" == "1" ]]; then
-            hang_stop_path="$scratch_dir/hang-observer.stop"
-            rm -f "$hang_stop_path"
-            python3 -B tools/watch_app_hang.py --log "$log_path" --stop "$hang_stop_path" --simulator "$simulator_id" &
-            hang_watch_pid=$!
-        fi
-        local phase_status=0
-        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "$@" 2>&1 | tee "$log_path" || phase_status=$?
-        capture_failed_simulator_screen "$phase_status" "$simulator_id" "$scratch_dir" "$log_path"
-        stop_hang_watch
-        if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-appearance" || "${TKPK_UI_PROBE_CASE:-}" == "week-motion" ||
-              "${TKPK_UI_PROBE_CASE:-}" == "week-navigation-and-yellow" ]] &&
-            ! capture_week_badges "$log_path" "$phase_status"; then
-            if [[ "$phase_status" == "0" ]]; then phase_status=1; fi
-        fi
-        if [[ "$phase_status" != "0" ]]; then
-            collect_host_failure
-            # Only the synthetic app runs on this isolated simulator.
-            xcrun simctl spawn "$simulator_id" log show --last 10m --style compact \
-                --predicate 'process == "Takupoke" AND eventMessage CONTAINS "Synthetic fixture initialization"' || true
-            exit 1
-        fi
         python3 - "$log_path" "$simulator_id" "$runtime" "$ios_major" "$@" <<'PY_OWNED_UI'
 from pathlib import Path
 import sys
@@ -245,6 +314,58 @@ validate_execution_identities(log, expected, sys.argv[2], sys.argv[3], 'Applicat
 print('Verified native identity for every selected application UI case.')
 PY_OWNED_UI
     }
+    check_ui() {
+        local log_path="$1"
+        local evidence_phase="$2"
+        shift 2
+        : > "$log_path"
+        if [[ "${TKPK_UI_HANG_DIAGNOSTICS:-0}" == "1" ]]; then
+            hang_stop_path="$scratch_dir/hang-observer.stop"
+            rm -f "$hang_stop_path"
+            python3 -B tools/watch_app_hang.py --log "$log_path" --stop "$hang_stop_path" --simulator "$simulator_id" &
+            hang_watch_pid=$!
+        fi
+        local phase_status=0
+        local result_bundle="$scratch_dir/$evidence_phase.xcresult"
+        local fallback_log="$scratch_dir/$evidence_phase-failure.log"
+        local phase_args=("$@")
+        if [[ -n "$evidence_dir" ]]; then phase_args=(-resultBundlePath "$result_bundle" "$@"); fi
+        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${phase_args[@]}" 2>&1 \
+            | tee "$log_path" | print_simulator_ci_output || phase_status=$?
+        if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
+            phase_status=1
+        fi
+        capture_failed_simulator_screen "$phase_status" "$simulator_id" "$scratch_dir" "$log_path" > "$fallback_log"
+        print_simulator_ci_output "$fallback_log"
+        stop_hang_watch
+        if [[ -n "$evidence_dir" ]]; then
+            local outcome=passed
+            if [[ "$phase_status" != 0 ]]; then outcome=failed; fi
+            local tests=()
+            local prefix="-only-testing:PickerTapChecks/ApplicationChecks/"
+            local selector
+            for selector in "$@"; do
+                if [[ "$selector" == "$prefix"* ]]; then tests+=("${selector#"$prefix"}"); fi
+            done
+            if ! collect_app_warning_evidence "$result_bundle" "$log_path" "$fallback_log" "$evidence_phase" \
+                                                    "$outcome" "${tests[@]}"; then
+                phase_status=1
+            fi
+        fi
+        if [[ "${TKPK_UI_PROBE_CASE:-}" == "week-appearance" || "${TKPK_UI_PROBE_CASE:-}" == "week-motion" ||
+              "${TKPK_UI_PROBE_CASE:-}" == "week-navigation-and-yellow" ]] &&
+            ! capture_week_badges "$log_path" "$phase_status"; then
+            if [[ "$phase_status" == "0" ]]; then phase_status=1; fi
+        fi
+        if [[ "$phase_status" != "0" ]]; then
+            collect_host_failure
+            # Only the synthetic app runs on this isolated simulator.
+            xcrun simctl spawn "$simulator_id" log show --last 10m --style compact \
+                --predicate 'process == "Takupoke" AND eventMessage CONTAINS "Synthetic fixture initialization"' || true
+            exit 1
+        fi
+
+    }
     # Reuse the build and owned device. Start the motion measurement before
     # recovery/OCR, with the same gestures and case data. Keep separate input
     # Runner sessions and notification automation last. Never retry a phase.
@@ -256,9 +377,11 @@ PY_OWNED_UI
         selected_checks=()
         while IFS= read -r selector; do selected_checks+=("$selector"); done < "$scratch_dir/selectors"
         if [[ "${#selected_checks[@]}" == "0" ]]; then continue; fi
-        if [[ "$ios_major" == "26" && "$phase" == "notifications" && -s "$scratch_dir/suite.log" ]]; then
-            # U40: the second Runner lost the app during launch after a long
-            # successful batch. Isolate its device state, without retrying tests.
+        if [[ -s "$scratch_dir/suite.log" ]] &&
+           [[ ( "$ios_major" == "26" && "$phase" == "notifications" ) ||
+              ( "${TKPK_UI_PROBE_CASE:-all}" == "localization-screens-and-voiceover" && "$phase" == "voiceover" ) ]]; then
+            # The next Runner has lost its host after a successful UI batch.
+            # Give the untouched phase a clean device without rerunning tests.
             collect_launch_trace
             stop_simulator_ci_trace
             shutdown_simulator
@@ -268,7 +391,7 @@ PY_OWNED_UI
             boot_simulator
         fi
         stage "test-phase-$phase-enter"
-        check_ui "$scratch_dir/$phase.log" "${selected_checks[@]}" test-without-building
+        check_ui "$scratch_dir/$phase.log" "$phase" "${selected_checks[@]}" test-without-building
         python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --phase "$phase" \
             --mode verify --ios "$ios_major" --log "$scratch_dir/$phase.log"
         cat "$scratch_dir/$phase.log" >> "$scratch_dir/suite.log"
@@ -283,7 +406,7 @@ PY_OWNED_UI
             app_container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)"
             mkdir -p "$app_container/Documents"
             printf '%s' "$content_size" > "$app_container/Documents/expected-text-size.txt"
-            check_ui "$scratch_dir/os-size.log" -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize test-without-building
+            check_ui "$scratch_dir/os-size.log" "text-size-$content_size" -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize test-without-building
             python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" --log "$scratch_dir/os-size.log" --system-size-only
             stage "text-size-$content_size-complete"
         done

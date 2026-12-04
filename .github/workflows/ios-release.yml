@@ -6,6 +6,19 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      review_run:
+        description: Run ID containing the reviewed screenshots for this exact main commit
+        type: string
+      review_attempt:
+        description: Attempt of the reviewed run
+        type: string
+      codex_review:
+        description: Exact approval attestation from Codex after visual review
+        type: string
+      user_review:
+        description: Exact approval attestation from the user after visual review
+        type: string
 
 permissions:
   contents: read
@@ -91,6 +104,7 @@ jobs:
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
       TKPK_UI_HANG_DIAGNOSTICS: '1'
     steps:
@@ -106,6 +120,17 @@ jobs:
           set -euo pipefail
           bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-app-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -132,6 +157,7 @@ jobs:
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,6 +172,17 @@ jobs:
           set -euo pipefail
           bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-app-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -172,6 +209,7 @@ jobs:
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,6 +224,17 @@ jobs:
           set -euo pipefail
           bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-app-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -215,6 +264,7 @@ jobs:
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -229,6 +279,17 @@ jobs:
           set -euo pipefail
           bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-app-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -248,6 +309,7 @@ jobs:
           - testChangedOriginalCannotSubmitOrReplaceLastGood
           - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
           - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
+          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
         include:
           - ios: 27
             runner: xcode-27
@@ -261,6 +323,7 @@ jobs:
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_MANUAL_CASE: ${{ matrix.case }}
       TKPK_MANUAL_DIAGNOSTICS: '1'
+      TKPK_UI_EVIDENCE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -275,6 +338,17 @@ jobs:
             python3 -B tools/prepare-ios27-runtime.py
             bash tools/test-manual-ui.sh
           '
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
 
   manual-26:
     name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
@@ -288,6 +362,7 @@ jobs:
           - testChangedOriginalCannotSubmitOrReplaceLastGood
           - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
           - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
+          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
         include:
           - ios: 26
             runner: xcode-27
@@ -301,6 +376,7 @@ jobs:
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_MANUAL_CASE: ${{ matrix.case }}
       TKPK_MANUAL_DIAGNOSTICS: '1'
+      TKPK_UI_EVIDENCE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -315,9 +391,181 @@ jobs:
             python3 -B tools/prepare-ios26-runtime.py --hold-export
             bash tools/test-manual-ui.sh
           '
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
       - name: Remove the owned iOS 26 runtime export after simulator cleanup
         if: always()
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
+
+  simulator-warning:
+    name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ios: 26
+            shard: W1
+            frontend: gui
+          - ios: 26
+            shard: W2
+            frontend: gui
+          - ios: 27
+            shard: W1
+            frontend: headless
+          - ios: 27
+            shard: W2
+            frontend: headless
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TKPK_EXPECTED_IOS_SDK: '27.2'
+      TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
+      TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_UI_SHARD: ${{ matrix.shard }}
+      TKPK_UI_HANG_DIAGNOSTICS: '1'
+      TKPK_UI_EVIDENCE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the active Xcode for CLI and GUI services
+        run: python3 -B tools/select-ci-xcode.py
+      - name: Prepare exact iOS 26.5 with the shipping SDK
+        if: matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
+      - name: Prepare exact iOS 27.0 with the shipping SDK
+        if: matrix.ios == 27
+        run: python3 -B tools/prepare-ios27-runtime.py
+      - name: Exercise the additional warning and recovery routes at standard size
+        run: bash tools/test-app-ui.sh
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-app-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+      - name: Remove the owned iOS 26 runtime export after simulator cleanup
+        if: always() && matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
+
+  warning-evidence-boundaries:
+    name: Warning evidence / ${{ matrix.profile }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: small-dark
+            ios: 26
+            device: iPhone SE (3rd generation)
+            frontend: gui
+            appearance: dark
+            text_size: accessibility-large
+            probe: warning-boundaries
+          - profile: small-dark-timetable
+            ios: 26
+            device: iPhone SE (3rd generation)
+            frontend: gui
+            appearance: dark
+            text_size: large
+            probe: warning-timetable-boundary
+          - profile: large-light
+            ios: 27
+            device: iPhone 16 Pro Max
+            frontend: headless
+            appearance: light
+            text_size: extra-extra-extra-large
+            probe: warning-boundaries
+          - profile: ipad-compatibility
+            ios: 27
+            device: iPad (A16)
+            frontend: headless
+            appearance: light
+            text_size: large
+            probe: warning-ipad-compatibility
+          - profile: permission-ios26
+            ios: 26
+            device: iPhone 16
+            frontend: gui
+            appearance: light
+            text_size: large
+            probe: warning-notification-denial
+          - profile: permission-ios27
+            ios: 27
+            device: iPhone 16
+            frontend: headless
+            appearance: light
+            text_size: large
+            probe: warning-notification-denial
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TKPK_EXPECTED_IOS_SDK: '27.2'
+      TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
+      TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_UI_TEST_DEVICE: ${{ matrix.device }}
+      TKPK_UI_TEST_APPEARANCE: ${{ matrix.appearance }}
+      TKPK_UI_TEST_TEXT_SIZE: ${{ matrix.text_size }}
+      TKPK_UI_RELAUNCH_PROBE: '1'
+      TKPK_UI_PROBE_CASE: ${{ matrix.probe }}
+      TKPK_UI_EVIDENCE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the active Xcode for CLI and GUI services
+        run: python3 -B tools/select-ci-xcode.py
+      - name: Prepare exact iOS 26.5 with the shipping SDK
+        if: matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
+      - name: Prepare exact iOS 27.0 with the shipping SDK
+        if: matrix.ios == 27
+        run: python3 -B tools/prepare-ios27-runtime.py
+      - name: Exercise warnings at the selected width, appearance and text size
+        run: bash tools/test-app-ui.sh
+      - name: Retain the fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-${{ matrix.profile }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+      - name: Remove the owned iOS 26 runtime export after simulator cleanup
+        if: always() && matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
+
+  native-localization:
+    needs: checks
+    uses: ./.github/workflows/ios-localization.yml
+
+  localization-ready:
+    name: Localization checks
+    needs: native-localization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Native localization checks succeeded for this run and attempt.'
 
   build-check:
     name: Check iPhone build outside development distribution
@@ -357,8 +605,11 @@ jobs:
 
   release:
     name: Build and publish AltStore release
-    needs: [checks, native-parsing, simulator-27-a, simulator-27-b, simulator-26-a, simulator-26-b, manual-27, manual-26]
-    if: github.repository == 'n624-dev/takupoke-ios' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [checks, native-parsing, simulator-27-a, simulator-27-b, simulator-26-a, simulator-26-b, manual-27, manual-26, simulator-warning, warning-evidence-boundaries, localization-ready]
+    if: >-
+      github.repository == 'n624-dev/takupoke-ios' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.review_run != '' && inputs.review_attempt != '' &&
+      inputs.codex_review != '' && inputs.user_review != ''
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -397,9 +648,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B tools/release_gate.py
-      - name: Verify uploads and publish together
+      - name: Require both direct visual reviews and publish verified uploads together
         env:
           GH_TOKEN: ${{ github.token }}
+          TKPK_REVIEW_RUN: ${{ inputs.review_run }}
+          TKPK_REVIEW_ATTEMPT: ${{ inputs.review_attempt }}
+          TKPK_CODEX_REVIEW: ${{ inputs.codex_review }}
+          TKPK_USER_REVIEW: ${{ inputs.user_review }}
         run: python3 -B tools/publish.py --output "$RUNNER_TEMP/takupoke-output"
       - name: Remove build outputs
         if: always()

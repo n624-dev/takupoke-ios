@@ -14,7 +14,13 @@ struct PDFRecoveryView: View {
     @State private var manualValues = [String:String]()
     @State private var manualAcknowledged = [String:Bool]()
     @FocusState private var editingManualField: String?
-    private var title: String { kind == .timetable ? "時間割の復旧" : kind == .exam ? "試験時間割の復旧" : "試験返却時間割の復旧" }
+    private var title: String {
+        switch kind {
+        case .timetable: return String(localized: "時間割の復旧")
+        case .exam: return String(localized: "試験時間割の復旧")
+        case .return: return String(localized: "試験返却時間割の復旧")
+        }
+    }
     var body: some View {
         NavigationStack {
             List {
@@ -23,8 +29,8 @@ struct PDFRecoveryView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     if coordinator.endingRecovery.contains(kind) {
                         Text("中止しました。端末内復旧の終了を待っています。")
-                    } else if coordinator.running { LoadingRow(title:coordinator.status,cancel:{ coordinator.cancel() }) }
-                    else if let failure = coordinator.failure { InlineWarning(failure) }
+                    } else if coordinator.running { LoadingRow(verbatimTitle:coordinator.status,cancel:{ coordinator.cancel() }) }
+                    else if let failure = coordinator.failure { InlineWarning(verbatim: failure) }
                     else { Text(coordinator.status) }
                 }
                 if let preview = coordinator.preview {
@@ -133,6 +139,7 @@ struct PDFRecoveryView: View {
                                     coordinator.removeOptionalCorrection(field, values: manualValues,
                                         acknowledged: Set(manualAcknowledged.filter(\.value).keys))
                                 }
+                                .accessibilityIdentifier("manual-remove-" + field.id)
                                 .disabled(!useAiFeatures || coordinator.running)
                             }
                         }
@@ -185,7 +192,7 @@ struct PDFRecoveryView: View {
                 }
             }
             .sheet(item:$sourcePage) { page in
-                SavedPDFView(url:page.url,title:"元のPDF")
+                SavedPDFView(url:page.url,title:String(localized: "元のPDF"))
             }
             .sheet(isPresented:Binding(get:{ zoomedField != nil },set:{ if !$0 { zoomedField = nil } })) {
                 if let id = zoomedField, let image = coordinator.manualContextImages[id] {
@@ -215,9 +222,12 @@ struct PDFRecoveryView: View {
     }
     @ViewBuilder private func previewSections(_ preview:RecoveryPreview) -> some View {
         Section("採用する資料全体") {
-            LabeledContent("年度",value:"\(preview.document.schoolYear)年度")
+            LabeledContent("年度") {
+                Text("\(String(preview.document.schoolYear))年度")
+                    .accessibilityIdentifier("recovery-school-year")
+            }
             if let term = preview.document.term { LabeledContent("学期",value:term) }
-            LabeledContent("対象",value:"\(preview.document.classes.count)クラス・\(preview.document.days.count)日分")
+            LabeledContent("対象",value:String(localized: "\(preview.document.classes.count)クラス・\(preview.document.days.count)日分"))
             Text("選択クラスだけでなく、以下の資料全体を採用します。元のPDFと読み取り結果を確認してください。")
                 .font(.caption).foregroundStyle(.secondary)
             Button("元のPDFを確認",systemImage:"doc.richtext") { showSource() }
@@ -237,8 +247,9 @@ struct PDFRecoveryView: View {
             let input = Dictionary(uniqueKeysWithValues:preview.document.cells.map { ($0.id,$0) })
             ForEach(preview.result.cells.filter { input[$0.cellId]?.slots.first?.className == (selectedClass.isEmpty ? preview.document.classes.first : selectedClass) },id:\.cellId) { result in
                 if let cell = input[result.cellId], let slot = cell.slots.first {
+                    let periods = cell.slots.map(\.period).sorted()
                     VStack(alignment:.leading,spacing:5) {
-                        Text("\(day(slot.day)) · \(cell.slots.map(\.period).sorted().map(String.init).joined(separator:"・"))限").font(.headline)
+                        Text("\(day(slot.day)) · \(TimetableDisplayText.periodListLabel(periods))").font(.headline)
                         if result.state == .empty { Text("空欄").foregroundStyle(.secondary) }
                         ForEach(Array(result.lessons.enumerated()),id:\.offset) { lessonIndex,lesson in
                             Text(lesson.subject.value)
@@ -253,10 +264,10 @@ struct PDFRecoveryView: View {
                                 LabeledContent("保存先クラス",value:TimetableDisplayText.className(destination))
                                     .font(.caption)
                             }
-                            Text("教員: \(lesson.teacher.state == .empty ? "記載なし" : lesson.teacher.value) / 教室: \(lesson.room.state == .empty ? "記載なし" : lesson.room.value)")
+                            Text("教員: \(lesson.teacher.state == .empty ? String(localized: "記載なし") : lesson.teacher.value) / 教室: \(lesson.room.state == .empty ? String(localized: "記載なし") : lesson.room.value)")
                                 .font(.caption).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("recovery-preview-details-"+cell.id+"-\(lessonIndex)")
                         }
-                        let periods = cell.slots.map(\.period).sorted()
                         let key = periods.count > 1 ? "\(slot.day):\(periods.first!)-\(periods.last!)" : "\(slot.day):\(slot.period)"
                         if let time = periods.count > 1 ? preview.document.spanTimes[key] : preview.document.times[key] { Text(time).font(.caption).foregroundStyle(.secondary) }
                     }
@@ -285,16 +296,38 @@ struct PDFRecoveryView: View {
     }
     @ViewBuilder private func fieldLocation(_ field:RecoveryManualField,draft:RecoveryManualDraft) -> some View {
         if let cell = draft.document.cells.first(where:{ $0.id == field.target.cellId }), let slot = cell.slots.first {
-            Text("\(TimetableDisplayText.className(slot.className)) · \(day(slot.day)) · \(cell.slots.map(\.period).sorted().map(String.init).joined(separator:"・"))限").font(.subheadline)
+            let periods = TimetableDisplayText.periodListLabel(cell.slots.map(\.period).sorted())
+            Text("\(TimetableDisplayText.className(slot.className)) · \(day(slot.day)) · \(periods)").font(.subheadline)
         }
     }
-    private func lessons(_ values:[RecoveryManualComparison.Lesson]) -> String {
-        values.isEmpty ? "空欄" : values.map {
-            "\($0.subject) / 教員: \($0.teacher.isEmpty ? "記載なし" : $0.teacher) / 教室: \($0.room.isEmpty ? "記載なし" : $0.room) / \($0.spanStart)-\($0.spanEnd)限" + ($0.time.map { " / " + $0 } ?? "")
-        }.joined(separator:"\n")
+    private func lessons(_ values: [RecoveryManualComparison.Lesson]) -> String {
+        guard !values.isEmpty else { return String(localized: "空欄") }
+        return values.map { lesson in
+            let teacher = lesson.teacher.isEmpty ? String(localized: "記載なし") : lesson.teacher
+            let room = lesson.room.isEmpty ? String(localized: "記載なし") : lesson.room
+            let periods = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
+                ? TimetableDisplayText.periodLabel(lesson.spanStart, lesson.spanEnd)
+                : "\(lesson.spanStart)-\(lesson.spanEnd)限"
+            if let time = lesson.time {
+                return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(periods) / \(time)")
+            }
+            return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(periods)")
+        }.joined(separator: "\n")
     }
-    private func role(_ value:RecoveryRole) -> String { switch value { case .subject: return "科目"; case .teacher: return "教員"; case .room: return "教室" } }
-    private func day(_ value: String) -> String { kind == .timetable ? ["1":"月曜日","2":"火曜日","3":"水曜日","4":"木曜日","5":"金曜日"][value] ?? value : value }
+
+    private func role(_ value: RecoveryRole) -> String {
+        switch value {
+        case .subject: return String(localized: "科目")
+        case .teacher: return String(localized: "教員")
+        case .room: return String(localized: "教室")
+        }
+    }
+
+    private func day(_ value: String) -> String {
+        if kind != .timetable { return JapaneseDateDisplay.full(iso8601: value) }
+        guard let weekday = Int(value), String(weekday) == value else { return value }
+        return JapaneseDateDisplay.pdfWeekday(weekday, full: true) ?? value
+    }
 }
 
 struct RecoveryModelControls: View {
@@ -305,8 +338,8 @@ struct RecoveryModelControls: View {
             Text("モデルの取得には通信します。学校の資料・OCR文字・授業情報は外部へ送信されません。")
                 .font(.caption).foregroundStyle(.secondary)
             if models.isInUse { Text("復旧処理の終了後にモデルを変更できます。").foregroundStyle(.secondary) }
-            if models.busy { LoadingRow(title:models.message ?? "準備中⋯",cancel:{ models.cancel() }) }
-            else if let failure = models.failure { InlineWarning(failure) }
+            if models.busy { LoadingRow(verbatimTitle:models.message ?? String(localized: "準備中⋯"),cancel:{ models.cancel() }) }
+            else if let failure = models.failure { InlineWarning(verbatim: failure) }
             else if let message = models.message { Text(message) }
             if models.catalog.isEmpty { Text("追加モデルは品質評価後に提供します。OSの端末内AIが利用可能な端末では追加ダウンロードは不要です。") }
             if !models.catalog.isEmpty && models.installableCatalog.isEmpty {

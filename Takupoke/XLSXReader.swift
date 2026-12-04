@@ -37,7 +37,7 @@ enum XLSXReader {
                 // Validate populated rows before excluding them. Only placeholders
                 // have no date/class fields; normal reads keep their existing path.
                 let placeholders = Set(warnings.filter { $0.code == .weekdayOnly }.compactMap(\.row))
-                _ = try ChangeNormalizer.parse(rowsExcluding(placeholders), defaultYear: defaultYear,
+                _ = try ChangeNormalizer.resolve(rowsExcluding(placeholders), defaultYear: defaultYear,
                     check: check, allowEmptyPreview: true)
             }
             if let warning = warnings.first(where: {
@@ -165,6 +165,20 @@ enum XLSXReader {
 // A preview is read-only and is available only for the exact source/year of a
 // failed weekday check. Kept with the reader so this path is tested on Linux too.
 extension MaterialLibrary {
+    func needsStoredChangeAnalysis(defaultYear: Int?) -> Bool {
+        guard let record = state.record(for: .changes), localURL(for: .changes) != nil else { return false }
+        let attempt = state.changeParseAttempt
+        let oldFailure = attempt?.sourceDigest == record.digest &&
+            (attempt?.parserVersion.map { $0 < ChangeAnalysis.parserVersion } ??
+                (attempt?.failure?.code == .unknownAll))
+        let oldAnalysis = state.changeAnalysis.map { $0.version < ChangeAnalysis.parserVersion } == true
+        guard oldFailure || oldAnalysis else { return false }
+        return ChangeParseAttempt.needsAnalysis(digest: record.digest, defaultYear: defaultYear,
+            analysis: state.changeAnalysis, attempt: attempt,
+            weekdayConsent: record.source.weekdayConsent, rowSkipConsent: record.source.rowSkipConsent,
+            personalSourceIdentity: record.personalChangeIdentity(for: defaultYear))
+    }
+
     /// Preserve the existing legacy identity before a provider refresh can
     /// replace the local copy's filename. This applies to XLSX selection only.
     func stabilizeLegacyChangeSelection() throws {
@@ -174,8 +188,7 @@ extension MaterialLibrary {
         next.records[index].source.selectionID = next.records[index].storedName
         try persist(next)
     }
-    /// Retain the decision while checking the current original. Only a complete
-    /// successful parse can replace it and the last good result atomically.
+    /// Exchange accepted results, unresolved scopes and revalidated decisions together.
     func reanalyzeChanges(defaultYear: Int?, dateDerivedWeekdays: Bool = false,
                           authorizeWeekdayCorrection: Bool = false,
                           check: @escaping () throws -> Void = {}) throws {
@@ -189,17 +202,19 @@ extension MaterialLibrary {
         let table = try XLSXReader.readForPreview(url, defaultYear: defaultYear, check: check)
         let rows = try table.acceptedRows(defaultYear: defaultYear, check: check,
             dateDerivedWeekdays: dateDerivedWeekdays, skippingRows: Set(skip?.rows ?? []))
-        let changes = try ChangeNormalizer.parse(rows, defaultYear: defaultYear, check: check, sourceRows: table.workbook?.rows, workbook: table.workbook)
+        let resolution = try ChangeNormalizer.resolve(rows, defaultYear: defaultYear, check: check,
+            sourceRows: table.workbook?.rows, workbook: table.workbook)
         skip?.parserVersion = ChangeAnalysis.parserVersion
         var analysis = ChangeAnalysis(sourceDigest: record.digest, sourceName: record.originalName,
-            defaultYear: defaultYear, parsedAt: Date(), records: changes)
+            defaultYear: defaultYear, parsedAt: Date(), resolution: resolution)
         if dateDerivedWeekdays {
             analysis.weekdayConsent = ChangeWeekdayConsent(digest: record.digest,
                 defaultYear: defaultYear, parserVersion: ChangeAnalysis.parserVersion)
         }
         analysis.rowSkipConsent = skip
         try check()
-        do { try saveChangeAnalysis(analysis, authorizeWeekdayCorrection: authorizeWeekdayCorrection) }
+        do { try saveChangeAnalysis(analysis, authorizeWeekdayCorrection: authorizeWeekdayCorrection, check: check) }
+        catch let error as ChangeParseError { throw error }
         catch { throw ChangeParseError(code: .storage) }
     }
 
@@ -208,6 +223,7 @@ extension MaterialLibrary {
         guard let record = state.record(for: .changes),
               let attempt = state.changeParseAttempt,
               ((attempt.defaultYear == previewYear && attempt.failure.map({ $0.permitsPreview || [.cancelled, .storage, .staleConfirmation].contains($0.code) }) == true) ||
+               state.changeAnalysis.map({ $0.matches(record: record, defaultYear: previewYear) && $0.isPartial }) == true ||
                record.source.rowSkipConsent?.matches(sourceIdentity: record.source.selectionID ?? record.storedName,
                    digest: record.digest, defaultYear: previewYear) == true),
               attempt.sourceDigest == record.digest,
@@ -215,11 +231,12 @@ extension MaterialLibrary {
               let url = localURL(for: .changes) else { throw ChangeParseError(code: .unsupported) }
         let table = try XLSXReader.readForPreview(url, defaultYear: previewYear, check: check)
         let placeholders = Set(table.warnings.filter { $0.code == .weekdayOnly }.compactMap(\.row))
-        let records = try ChangeNormalizer.parse(table.rowsExcluding(placeholders), defaultYear: previewYear,
-                                                check: check, allowEmptyPreview: true, sourceRows: table.workbook?.rows, workbook: table.workbook)
+        let resolution = try ChangeNormalizer.resolve(table.rowsExcluding(placeholders), defaultYear: previewYear,
+            check: check, allowEmptyPreview: true, sourceRows: table.workbook?.rows, workbook: table.workbook)
         try check()
         return ChangePreview(sourceName: record.originalName, defaultYear: previewYear,
-                             records: records, warnings: table.warnings, sourceIdentity: record.source.selectionID ?? record.storedName,
+                             records: resolution.records, warnings: table.warnings, unresolvedTargets: resolution.unresolved,
+                             sourceIdentity: record.source.selectionID ?? record.storedName,
                              sourceDigest: record.digest, reviewRows: table.reviewRows,
                              excludedRows: record.source.rowSkipConsent.flatMap {
                                  $0.matches(sourceIdentity: record.source.selectionID ?? record.storedName,
@@ -241,14 +258,15 @@ extension MaterialLibrary {
         let identity = record.source.selectionID ?? record.storedName
         let useDate = correctWeekdays || record.source.weekdayConsent?.matches(digest: record.digest, defaultYear: defaultYear) == true
         let filtered = try table.acceptedRows(defaultYear: defaultYear, check: check, dateDerivedWeekdays: useDate, skippingRows: rows)
-        let records = try ChangeNormalizer.parse(filtered, defaultYear: defaultYear, check: check, sourceRows: table.workbook?.rows, workbook: table.workbook)
+        let resolution = try ChangeNormalizer.resolve(filtered, defaultYear: defaultYear, check: check,
+            sourceRows: table.workbook?.rows, workbook: table.workbook)
         var analysis = ChangeAnalysis(sourceDigest: record.digest, sourceName: record.originalName,
-                                      defaultYear: defaultYear, parsedAt: Date(), records: records)
+                                      defaultYear: defaultYear, parsedAt: Date(), resolution: resolution)
         analysis.weekdayConsent = useDate ? ChangeWeekdayConsent(digest: record.digest, defaultYear: defaultYear,
                                                                parserVersion: ChangeAnalysis.parserVersion) : nil
         analysis.rowSkipConsent = rows.isEmpty ? nil : ChangeRowSkipConsent(sourceIdentity: identity, digest: record.digest,
             defaultYear: defaultYear, parserVersion: ChangeAnalysis.parserVersion, rows: rows.sorted())
         try check()
-        try saveChangeAnalysis(analysis, authorizeWeekdayCorrection: correctWeekdays, authorizeRowSkip: true)
+        try saveChangeAnalysis(analysis, authorizeWeekdayCorrection: correctWeekdays, authorizeRowSkip: true, check: check)
     }
 }

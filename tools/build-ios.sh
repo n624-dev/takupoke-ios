@@ -19,6 +19,7 @@ python3 -B tools/parallel_build.py "$scratch_dir"
 app_path="$scratch_dir/DerivedData/Build/Products/Release-iphoneos/Takupoke.app"
 test -f "$app_path/Info.plist"
 test -x "$app_path/Takupoke"
+python3 -B tools/check_localization.py --app "$app_path"
 python3 - "$app_path" <<'PYICON'
 import plistlib
 import sys

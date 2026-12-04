@@ -1,13 +1,15 @@
 # 名称対応・パッケージ・認証取得
 
 対応関係・宣言名・実行方法のSHA-256：
-`ad600b6446400c26cbd5361896c33936d18f9f27da83c93f18a4855fe8f092d1`
+`a6be10215da2700172bcabb5e115126d66f981ae9843e495c497d8448e9d9b62`
 
-環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
+環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
 ```bash
 bash tools/test-parsing.sh
 python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v
+TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
+TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -107,4 +109,11 @@ python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v
 ## [tests/test_mapping_oidc_form.py](../../tests/test_mapping_oidc_form.py)
 
 - `test_browser_cancellation_authentication_and_transport_are_distinct`
+- `test_browser_timeout_and_cancel_reject_delayed_callbacks_from_previous_sessions`
 - `test_exchange_preserves_opaque_code_in_form_body`
+
+## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
+
+- `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
+- `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
+- `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`

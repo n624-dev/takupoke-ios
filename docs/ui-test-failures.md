@@ -1,3 +1,78 @@
+## #248 iOS 27の通常英語で学科行とデータ詳細のAX照会が停止（2026-12-03）
+
+- `f64235b4`、[限定実行47045097249・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47045097249/attempts/1) の `localization-27-screens-en`、iPhone 16／iOS 27.0（24A434）／SDK 27.2、英語 `en_US`、標準文字。`testNativeLocalizedClassAndDepartmentSettings` はクラス設定の撮影と「Syllabus Department」への遷移を完了。05:56:59 UTCに `ApplicationChecks+Navigation.swift:250` で `No Department Selected` の `StaticText` を取得できず、最終枠はnull、本文枠はy=113〜769pt。操作の配送後、最終AXには実Listと行のButtonがあり、通信ネットワーク工学科の原文ラベルはy=-6〜66.3pt。学科の撮影は未到達。
+- 同ジョブの `testNativeLocalizedDataSettingsRoutes` は設定、ステータス、通常／変更／試験／返却のファイル詳細と学校行事、「Links, Name Data, and Lesson Times」まで撮影した。05:59:13 UTCに `ApplicationChecks+Navigation.swift:41` の本文内の完全包含で停止。直前の照会は `list.bullet` を識別子とするButton。最終AXは目的の設定画面に留まり、本文には `Links` と `Name Data` のSwitchがy=165〜217ptと217〜269ptに存在した。各データ詳細とカウントダウンの撮影は未到達。
+- `testNativeLocalizedDataSettingsRoutes|testNativeLocalizedClassAndDepartmentSettings|No Department Selected|list.bullet|outside the visible content` でN47・N60・N96・U05と失敗コミットおよび基点 `a37808df` を照合した。学科の失敗PNGは先頭行を通り過ぎた学科一覧を記録し、AXは学科の選択肢をButtonとして公開した。既存の日本語操作検査も同じPickerの各行をButtonとして操作する。英語のデータ設定PNGには選択Switchと右矢印の詳細行が別々にあり、同名のLinksタブもある。一般の前方一致はLinksタブを選んでおり、詳細行の製品ラベルは日英ともデータ名と状態を結合する。学科の先頭は完全一致、データ詳細は区切りまで含めて照合し、どちらも実Listの一意な有効Buttonを現在の本文枠に収める。実詳細への一回のタップ、遷移・スクリーンショット、学科名の原文検査を維持する。
+- Debian 13／Swift 6.1.2で変更の構文検査と、XCUITestの照会境界を代替した補助関数の型検査に成功。日英カタログ1304項目、ロケール11件、撮影契約19件、テスト台帳518ファイルと、既存の対象ケース選択を確認した。限定実行の架空PNG38枚はmanifestのSHA-256とすべて一致した。元の2つのXCTestは誤った照会を検出し、遷移と撮影も必須にするため、同じ実ケースで再確認する。修正後のApple SDKビルド、実遷移、学科とデータ詳細の撮影は未実行。
+
+## #247の学校行事通知fixtureが日付範囲の引数ラベルでビルド停止（2026-12-02）
+
+- `31d04c23`、[正式実行46909499226・ジョブ143560859863](https://github.com/n624-dev/takupoke-ios/actions/runs/46909499226/job/143560859863) の `localization-27-pseudolanguage`、iOS 27.0／SDK 27.2。20:21:59 UTCに生成アプリの `ApplicationFixture+NotificationAcceptance.swift:121:36` で `incorrect argument label in call (have 'start:end:', expected 'start:endExclusive:')` が出て、`xcodebuild` が終了65。XCTest、実配信、採証は未到達。統合作業の基点 `ec382ddc` にも同じ呼び出しが残っている。
+- 同じ実行の [iOS 26.5 `errors-B`](https://github.com/n624-dev/takupoke-ios/actions/runs/46909499226/job/143560859813) と [iOS 27.0 `notification-language-change`](https://github.com/n624-dev/takupoke-ios/actions/runs/46909499226/job/143560860280) でも同じファイル・位置・診断を確認した。
+- `ApplicationFixture\+NotificationAcceptance|SchoolDateRange|endExclusive|incorrect argument label` と旧イニシャライザの #219、同じ生成アプリの復旧文書種別の #247 を照合した。Debian 13／Swift 6.1.2で基点の架空の予定作成関数を実型と一緒にコンパイルし、同じ診断を再現した。`SchoolDateRange` は時間割適用の半開区間で、同じ両端を受理しない。予定の `CountdownDates` は両端を含む `CountdownRange` を使うため、同じ日本時間の日を両端に持つ架空行事から、製品の変換で登録を作成する。
+- 修正後のLinux型検査は、`Countdown.swift` の `classExamInputIssue` と、学校行事からPDF型への `projectedEvents` に必要な別資料の型を含まず停止した。検査で呼ばないこの2メンバーを一時ソースから除き、行事・予定・保存・通知日時の実処理をそのまま使う。生成ソースの初回比較は、通常生成器が既存の予定リセット失敗用の1行を `Countdown.swift` に挿入するため、ファイル全体の一致判定で止まった。挿入の位置と件数を照合し、行事・予定・予約日時の型とfixtureが両生成器で維持されるかを確認する。
+- Debian 13／Swift 6.1.2でロケール検査11件が成功。実際のキャッシュと予定のストアから、行事と登録の範囲が日本時間の発火日1日だけで、登録から計算した通知日時が架空アプリの記録と一致することを確認した。一時的なFoundationのOpenStep変換を使い、通常・手動の実生成器が同じfixtureをアプリのソースに1回ずつ登録し、同じ予定作成関数を1回呼び出すことと、生成fixtureのSwift構文を確認した。日英カタログ1304件とテスト台帳516ファイルも照合した。Apple SDKの再ビルド、実配信、撮影は未実行。
+
+## #247 LinuxでPDF表示の変更後にXcodeプロジェクト生成が停止（2026-12-02）
+
+- 基点 `8af76461` の作業差分、Debian 13／Swift 6.1.2。通常UI生成の `app_test_project.py:538` で、PATH上の `plutil -convert json` がPickers用の `project.pbxproj` の変換を終了コード1で止めた。変更対象のSwiftソースの生成後検査、Apple SDKのビルド、実UIは未到達。製品ソース自体のSwift構文検査と日付のホストXCTest6件は成功した。
+- `plutil|Unimplemented|PropertyListSerialization` でN190と#243の生成記録を照合した。同じLinuxの変換で `Unimplemented` を確認した。#243と同じFoundationの一時OpenStep変換を用い、変更した4ファイルの生成後構文と呼び出し箇所を通常・手動の両方で確認した。Appleのプロジェクト生成・型検査・実操作は未実行。
+
+## #247のPDF復旧タイトルで文書種別のcaseが型検査に失敗（2026-12-02）
+
+- `decebcc9`、[実行46890489998・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/attempts/1)、iOS 27.0／Xcode・SDK 27.2。[手動単項目](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041796) は13:50:23 UTCに生成 `PDFRecoveryView.swift:26:15`、[通常errors-B](https://github.com/n624-dev/takupoke-ios/actions/runs/46890489998/job/143493041866) は13:53:31 UTCに同ファイルの21:15で停止。両方の全ログで確認した唯一のコンパイル診断は、`RecoveryDocumentKind` に `.examReturn` がないというエラーだった。`build-for-testing` が65で終了し、操作・撮影には未到達。統合先 `76ed3d37` にも同じ参照があった。
+- `PDFRecoveryView.swift|RecoveryDocumentKind|examReturn` で復旧画面の先行ビルド障害と、モデル・解析画面から復旧画面への呼出しを照合した。復旧の列挙型は既存の `.return` を持ち、試験資料側の別の列挙型は `.examReturn` を持つ。復旧タイトルの分岐を既存の種類に合わせ、日英カタログのキーと保存識別子を維持して型検査する。
+- 生成済みの通常・手動アプリから抽出した修正後の分岐は、Linux Swift 6.1.2で実際の列挙型を使う型検査に成功した。旧式を使う対照の初回は、一時パスをPython unittestがケース名と解釈してSwiftに到達しなかった。テストの指定と一時パスの受け渡しを分けて同じ対照を再実行する。
+
+## #247の通知受入fixtureで既存app-refresh登録の生成検査が失敗（2026-12-02）
+
+- `76ed3d37` と同じ生成器・fixture、Linux／Python 3.12。`test_generated_host_preserves_production_background_task_registration` は、実app-refresh登録の本体が製品と同じ2呼出しから `FixtureNotificationAcceptance.refresh()` に変更されているため停止した。手動生成器の残る21件は成功した。
+- `backgroundTask|app-refresh|FixtureNotificationAcceptance.refresh` で通知の先行検査と製品・生成コードを照合した。実OSが実行する登録とその2呼出しを製品と一致させる。架空の背景遷移からも同じ製品の更新メソッドを呼び、既存の配信・期限・採証の条件を維持する。
+- 2呼出しを戻した最初の再検査では、製品側の `await BackgroundRefresh.schedule()` と生成側で同じ `await` を保持していない差が残った。SwiftUIが保持するクロージャでのactor境界も含めて製品と一致させる。MainActor内の架空背景遷移は、同じスケジュール方法を直接呼ぶ。
+
+## #247と同じ週警告のスコープでSwiftがSQLを推論した（2026-12-02）
+
+- #243の[実行46881348958・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958/attempts/1)、iOS 27.0／SDK 27.2。13:29 UTC、通常UI生成アプリの `TimetableView+WeekSection.swift:93` で確認待ちの対象を結合した値が `SQL` と推論され、`String` を期待する通知行に渡せずビルドが停止した。実操作と撮影には未到達。
+- `scope|pending.map|SQL` で失敗した生成ソースと #247 の対応箇所を照合した。変換結果をSwiftの `String` として固定する。日付・クラス名・翻訳キーを維持し、GRDBが見えるコンパイル条件で確認する。
+- LinuxのGRDB型検査の初回呼出しはSQLiteのCヘッダーのパスを渡さず、`sqlite3.h` を見つけられなかった。リポジトリのSwift環境にあるヘッダーで型検査は成功したが、続く実行用リンクはSQLiteライブラリのパスが不足した。ヘッダーとライブラリの両方を同じ環境から指定して再検査する。
+
+## #247のロケール領収に対応するテスト登録が古い（2026-12-02）
+
+- `49374c97`、Linux／Python 3.12、`tools/test_catalog.py check --base decebcc9`。ロケール証拠の17件は成功したが、追加ケースの宣言が生成済みの `docs/test-catalog/ui-warning-evidence.md` に含まれず一覧検査が停止した。実Simulatorへの接続前の検査。
+- `ローカライズ|locale|台帳` で先行記録を照合した。今回の不足はテスト宣言の一覧だけ。既存のチェックポイントと検査条件を変えず、宣言から一覧を再生成する。
+
+## #247の日本語時間割で端末の地域により月日順が変わった（2026-12-02）
+
+- `cebc1774`、Linux Swift 6.1.2／Foundation。実際の `SchoolDate` と `JapaneseDateDisplay` を使う照合で、11月23日の短い日付が `ja_JP` では既存の `11/23`、`ja_GB`、`ja_FR`では `23/11`、`ja_CA`では `11-23` になった。同じ日に日本語の年月日、曜日、学校年度の値は維持された。
+- `JapaneseDateDisplay.numeric|weekRange|ja_JP` と既存の週見出しを照合。日本語の短い日付の月・日順と区切りは既存の表示に固定し、英語の短い日付は各地域のFoundation書式を使用する。フランスの端末地域で日本語へフォールバックした場合も、元の月日順と週の両端を検査する。
+
+## PR #244の通常Aで保存済みの変更行の再編集が止まる（2026-12-02）
+
+- `ab85c616`、[全体46845439230試行1のiOS 26.5 A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174811)、SDK 27.2。`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は初回の103行除外と再起動前後のC保持・B除外を確認した。3行目の再編集で除外OFFのAX値0を確認し、10:29:08 UTCから曜日補完へ実接触した。アプリへの開始・移動・終了の配送後も値1を観測できず、10:29:27 UTCに `ApplicationChecks+Changes.swift:281` の15秒待機が失敗した。ケース308.448秒。失敗PNGとAXには一段前の「除外した行」、選択可能102行、3行目の選択無効と要確認1項目が表示された。
+- [iOS 27.0 A](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174565)、同じSDK・ケース。初回の保存・再起動後の保持と3行目の両Switchを通過。4行目の `BLANK-GRADE` の実入力後、次のSwitchを探す `ApplicationChecks+Navigation.swift:138` のアプリ枠照会が戻らず09:31:30 UTCに失敗した。701.625秒。PNGでは入力済みの4行目に留まっており、4行目Switchの接触には未到達。
+- `change-editor-row-3|change-editor-form|NATIVE_SWITCH|Timed out while evaluating UI query` でN153、N183-CI10と [138665483283](https://github.com/n624-dev/takupoke-ios/actions/runs/45456001287/job/138665483283) を照合した。26.5の今回は除外解除後に保存済みグループの行集合が変わるため、一覧で差し替えられたグループの値と開いている経路に同じ値を使う構成が候補。編集画面が持つ経路を明示的に保持し、一覧と確認結果は従来どおり更新する。27.0は現在の画面を取得する別の段階で、停止の下位原因は未確定。実Switch、保存、再起動を確認する既存ケースを維持し、両OSの実行は別途確認する。
+- Linux Swift 6.1.2で製品Viewと既存変更行ケースの構文検査に成功。変更プレビューの9件とテスト一覧497登録の照合も成功した。これらの検査はApple SDK上のナビゲーションと実Switchを実行していない。
+
+## PR #244のiOS 27通常Bで通知日の削除直後に古い値が返る（2026-12-02）
+
+- `ab85c616`、[全体46845439230試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174845)、iOS 27.0／SDK 27.2。`testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors` は標準文字サイズの横並びと初期値7を確認した後、10:20:43 UTCに `ApplicationChecks+Notifications.swift:470` で削除後の期待値が空、実TextFieldの照会値が7となって失敗した。126.950秒。アプリは `field-edit-changed` を記録し、失敗時のPNGにはカーソルのある空欄と無効な「保存」が表示された。後続の入力上限・保存・再起動の検査は未到達。
+- `Native editor must contain the complete input|field-edit-changed|typeText` で [140839794585](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585) の試験名入力を照合。前回は空から入力全文、今回は7から空への更新で、両方とも入力直後に画面とAXの値が一致しなかった。既存の入力照会と同じ10秒内に同じ実TextFieldから期待する値を確認する。一度の入力、無効／有効な保存、保存値と再起動の検査を維持する。Linux Swift 6.1.2の構文検査とテスト一覧の照合は成功。iOSの確認は未実行。
+
+## 時間割変更の前回解析日時の照会が同じ行の2要素に一致（2026-12-02）
+
+- `0f040dbd`、[iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/46843868227/job/143331077689) と [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/46843868227/job/143331077211)、SDK 27.2。`testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook` はホームの前回結果をタップし「時間割変更」の詳細に到達した。08:53:25／09:02:54 UTCに `ApplicationChecks+Navigation.swift:149` で `Multiple matching elements found`。同じ `LabeledContent` の行にある `前回結果の解析日時` と、日時を含む `前回結果の解析日時、2026/12/02 …` の2つの `StaticText` が一致し、順序は両OSで逆だった。週・一覧・再起動・新しい資料による解決の検査は未到達。
+- `Multiple matching|change-target-upgrade|前回結果の解析日時` から複数週グリッドが一致した先行ケースと比較した。今回は詳細の単一行にタイトルと値を含む要素がある。ラベルと日時の両方を持つ `StaticText` だけを同じ詳細Listから照会する。画面内の一意の実要素を取得する条件、開閉操作、後続の週・一覧・再起動・解決の検査を維持する。
+
+## 新版XLSXを手動採用した通知検査で再起動用のDBが開けなかった（2026-12-02）
+
+- `f96d67e2` からの作業差分、Linux Swift 6.1.2・SQLite 3.53.4。08:08 UTCに `testChangedWorkbookManualRescueNotifiesOnlyVerifiedSchoolUpdates` が `invalidState` で停止し、再起動後の通知比較に到達しなかった。
+- `invalidState|LibraryLock|testSQLiteAdoptsPartialWorkbookAndKeepsOnlyAffectedPreviousResults` で先行のSQLite検査と比較した。追加ケースは最初の `MaterialLibrary` が排他リースを保持している間に同じライブラリを開いていた。先行ケースと同様に最初の所有者をスコープ内で破棄してから再読込し、実DBの読取と通知の元の検査条件を維持する。
+
+## 部分採用で以前の個人訂正を撤回通知し、同じ授業の前回変更を二重に適用した（2026-12-02）
+
+- 基点 `fe27129e`、Linux Swift 6.1.2・SQLite 3.53.4。08:24 UTC、`testInvalidWeekdayRescueDoesNotWithdrawThePreviousPersonalSubject` は新版の不一致曜日の訂正後に1限と2限を通知対象にした。1限の資料上の科目は前回と同じで、2限だけが学校の変更だった。`testConfirmedDepartmentChangeSupersedesOnlyTheIdenticalRetainedHomeroomLesson` は所属をまたいで一致する授業に前回の休講をなお適用した。
+- `前回結果|通知比較|N183-CI10` と既存のSQLite・並行授業のケースを照合。通知は以前の個人訂正後の科目を新版の原記載と比較していた。前回の検証済み原本の科目を照合に使用する。授業適用はクラス単位で前回変更を先に確定していた。同じ日・時限・科目・教員・教室の授業について、対になる所属で今回確定した変更を優先する。別授業に適用された前回結果と、旧原本の参照を維持する。
+
 ## iOS 26の試験カウントダウンで削除と挿入の直後に入力欄が空と記録された（2026-11-28）
 
 - `d0ab384`、[全体46099518301試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585)、iOS 26.5／SDK 27.2。`testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` は発表前の非表示と自動起点を確認し、ラベル欄の実タップ、キーボード表示、削除と入力のコマンドに到達した。03:42:39 UTC、`ApplicationChecks+Events.swift:239` の直後の `field.value` が空文字と記録され、ケース46.668秒で失敗。編集値の保存・再起動は未実行。失敗PNG1枚（127885バイト）。同じ[iOS 27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794667)のケースは成功した。失敗直後の画面と編集イベントを照合し、入力の実体とAXへの反映を区別する。
@@ -6906,3 +6981,754 @@ N185-CI5のメインカラー選択肢の失敗と比較すると、今回は「
 - 同ケースの過去ログ44025045066と44700448423は別の要素のAX照会で停止し、44700448423の次の試行では実操作まで成功。今回の試行3は同ケースを通過。スクリーン上に実ボタンが存在し、非表示・誤配色・キャンセル後の動作不良を示す記録はない。同じソース・操作・判定でこのジョブ単独を再実行する。
 
 - #241、試行4後の通知修正、Linux Swift 6.1.2、ScheduleNotificationTests の初回は24件中1件失敗。旧通知IDの引継ぎ検査でテスト入力がSetの列挙順のまま旧通知IDを作っていた。製品の validTargets と changeTargets は保存前にキーでソートする。同じ旧版の保存順でIDを生成し、移行前後の完全一致を比較する。通知の選別を検査する新規ケースは初回から成功。
+
+### #242 LinuxローカルビルドでSQLiteのヘッダーが見つからない
+
+- 2026-12-02、基点 `3236cc33` の作業差分、Linux Swift 6.1.2。開発用PATH・共有ライブラリの環境で直接 `swift test --jobs 3 --filter ParsingTests` を実行すると、GRDBの `GRDBSQLite/shim.h` が `sqlite3.h` を見つけられずモジュールのビルドで停止した。テスト・Apple UIは未実行。
+- `sqlite3.h|GRDBSQLite` で開発手順と元の `tools/test-parsing.sh` を照合。直接実行には、同スクリプトが `TKPK_ZLIB_PREFIX` から指定する開発用SQLiteのヘッダー・リンク先のオプションがなかった。再試行では同じSQLite版のヘッダーと共有ライブラリを明示し、製品・テスト条件は変えない。
+- 再試行ではSQLiteのモジュールをビルドできた。依存のコンパイル中に時間割Swiftファイルを編集しており、Swift 6.1.2のフロントエンドが `CountdownNotice.planned` から `TimetableDaySchedule` の拡張を読み込む途中にsignal 11で終了した。編集を止めた複製で同じSDKと検査を試し、スナップショットを固定しなかった試行と区別する。
+
+### #242 Linux通知のテストダブルと保留状態の照合
+
+- 2026-12-02、Linux Swift 6.1.2、`test_notification_settings_lifecycle.py` を含むPython全体検査。実製品の `clearDisabledNotifications` を抽出したプローブが `Snapshot has no member 'heldChangeTargets'` で停止した。Apple通知センターには未到達。
+- `heldChangeTargets|notification-settings-lifecycle|Snapshot` を検索し、通知設定の実メソッドと採用・配信の実メソッドを抜き出すスタブを照合した。以前の保留情報のないスタブを現行の入力に合わせる。時間割変更をオフにした場合だけ保留を消し、試験・返却の切替では保持することも実メソッドで確認する。
+
+### #242 Linux全体検査のランタイム準備プローブ
+
+- 2026-12-02、LinuxのPython全体検査中、`test_prepare_ios27_runtime` のiOS 26 exportケースで `partial-verifying-stuck` と `partial-verifying-expired-ready` が、架空Runtime状態を扱う子プロセスの15秒上限で停止した。同時にSwiftビルドが進行中。実Apple Runtimeは未実行。
+- `partial-verifying-stuck|partial-verifying-expired-ready` を検索し、`prepare-ios26-runtime.py` とテスト本体の方式を照合した。今回はファイル取得機能の差分から独立した準備プローブ。下位原因は未確定。元の時間条件と検査を保って単独で比較する。
+
+### #243 時間割の生成アプリをLinuxで全生成できなかった
+
+- 2026-12-02 07:22 UTC、作業差分、Swift 6.1.2／Linux。時間割の配置・警告ケースを追加した後、所有一時領域に生成アプリを作る `tools/app_test_project.py` が OpenStep 設定の `plutil -convert json` で終了1。製品Swiftの構文検査とUIテスト一覧の抽出は通過。生成された画面やSimulatorのテストは未到達。一時領域は回収済み。
+- 検索語 `plutil|Unimplemented` で N190 のLinux全生成停止を照合した。今回は通常アプリの生成時で、同じApple用の設定変換に到達して停止した。Linuxでは実際のSwift書き換えを直接検査し、macOSの完全なプロジェクト生成・ビルドと実画面の検証を別に確認する。
+- `FirstFailedSpecial|MergedCardsFromAllSources|testTimetableCommonClocksAndEventOnlyWeekScale|FixtureActiveGridMetrics` で N96、正式528、週送り限定45127238474等を照合した。資料詳細の入口を実表示枠で確認し、共通変更カードには1回の実接触を送る。新しく取得する空欄の実座標は2つの配置検証に限定し、既存の週送り計測中の診断制限を維持した。Apple環境での再現は確認待ち。
+- 同日の Linux manifest 52件は4件失敗。新規2件を含む全件数が45件の固定期待と不一致、生成日付のSwift対照に新しい架空日付の宣言がなく型検査で停止、新規警告ケースの名前がVoiceOverの後に整列して通常検査の実行順アサーションに不一致（Bと全テスト）。固定期待を47件へ更新し、Swift対照に実生成式の新しい依存を含め、警告ケース名を時間割の既存ケース群にそろえた。全ケースの一意性、順序、ネイティブ実行条件は維持する。
+
+### #243 — ローカルのランナーfixtureにSimulatorビルド番号がない
+
+`3236cc33` からの未コミット候補で、2026-12-02にLinuxの `test_application_ui_runner` がXCTest準備前で停止した。スクリーンショットmanifest用にランナーが実Runtimeの `buildversion` を読むようにしたが、既存の架空 `simctl list -j` が同フィールドを返さなかった。Apple Simulator上の失敗・成功は未観測。既存のN187の撮影前失敗、#241のCoreSimulator停止とは段階が異なる。Appleの列挙から得た実ビルド番号を記録する条件は維持し、ローカルの架空応答にビルド番号を追加して既存の起動・選択・失敗・回収を再検証する。
+
+### #243 手動訂正のエラー表示を実エラーに切り替えた際の生成契約
+
+Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m unittest discover -s tests -p 'test_manual_ui_*.py'` を実行し、41件中2件で `test_manual_ui_project.py` の生成テキスト検査が失敗した。生成時の既存のfixture失敗文字列の代入が `else {` と同じ行に移り、行を抽出してSwiftで型検査する検査が片方の代入を見つけられなかった。原本照会・実画面・XCTestの操作は未実行。
+
+`ManualAssistance`、`原本変更`、`ApplicationChecks+Changes`、`Recovery` でN213、N239、正式527、正式46384202631および限定44780949309・44785460957を照合。過去記録は実タブ接触、設定List照会、キーボード／スイッチの配送後の停止を含む。今回はLinuxのソース生成検査であり、4項目で製品の上限エラーを表示する変更が対象。予期しないfixture異常の代入形式を維持し、元の型検査と実画面の条件を残す。
+
+### #243 — 古いローカル検査用の型と運用の前提
+
+統合前のLinux検査ではカウントダウンの実機能を抽出する3件が、検査用モデルに従来の文字列プロパティしかなく、実際の型の `feedback` を参照できずコンパイルで止まった。検査用データを新しい表示状態に合わせ、元の保存・通知要求／取消・前回結果の条件と、注意・成功の区別を測る。架空の撮影とmanifestだけを保管する利用者指定の例外に合わせ、従来のartifact一律禁止検査はファイル範囲と3日の期限を照合する。従来の保護、早期停止、回収、公開権限の条件は検査に残す。
+
+### #242 Apple向け時間割fixture生成の型検査ダブル
+
+- 2026-12-02、`4a1fd32d`、Linux Swift 6.1.2。追加の変更対象シナリオを含むUIマニフェスト52件のうち、`test_generated_week_selection_initialization_respects_actor_isolation` のSwiftプローブで `SimulatorChangeRowSkipFixture` が未宣言。生成済みコードは初期化・再読込の両箇所で新fixtureの日付を参照する。Apple UI未実行。
+- `week-selection-isolation|actor.*week|timetable_date` から時刻差し替えの契約と生成スクリプトを照合。Linux用型検査ダブルに既存fixtureと同じ静的な型を加え、新しい画面用日付が全生成箇所に存在することも確認する。厳格なActor型検査と全操作の条件を維持する。
+
+## #206 任意OCR訂正の解除操作を追加し、旧呼び出し回数の検査が不一致（2026-12-02）
+
+- 基点 `3236cc33` の作業差分、Linux／Swift 6.1.2、`python3 -B -m unittest discover -s tests -p 'test_manual*.py'`。52件中2件が失敗。`test_raster_ab_preserves_old_rendering_and_uses_same_physical_predicate` は `fieldIDs(expectedCount:2)` が旧1回・実2回、`test_view_identifiers_do_not_precheck_or_bypass_existing_disabled_gate` は `openReviewPreview()` が旧6回・実8回。いずれもXCTestソースの集計段階。Apple SDK・Simulatorは使用していない。
+- `固定件数|件数.*不一致` でN40・N106を確認し、`3236cc33` のXCTestと生成後のソースを比較した。今回はファイルやケースの総数ではなく、既存ケース内に追加した解除・別項目選択の機能を通る呼び出しの回数が変わった。従来部分の件数を維持し、追加部分は解除前・解除後・別項目選択後の3回の項目取得、2回のプレビュー、実解除ボタンから製品の解除処理への呼び出しを確かめる。従来の操作期限を維持する。
+
+## #206 任意OCR訂正の限定CIで確認ボタンの実接触前に失敗し、別OSで実行上限に到達（2026-12-02）
+
+- `c890621c`、[限定46827927631・試行1のiOS 27ジョブ143277546400](https://github.com/n624-dev/takupoke-ios/actions/runs/46827927631/job/143277546400)、iOS 27.0／SDK 27.2、`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`。3項目の個別入力・確認と3回目の訂正確認画面まで到達。07:18:54 UTCに `manual-review-submit` の実Buttonの枠 (16, 733.67, 361, 64.33) と表示範囲 (0, 141, 393, 699) を確認し、有効・操作可能の検査を通過した。続く `.tap()` が別途ヒット点を取得できず、内部再試行後に `ManualAssistanceChecks+Navigation.swift:281` で Identity Binding に失敗。3回目のプレビュー到達の記録はなく、4項目目の拒否・解除・採用へ未到達。1119.625秒、終了65、XCTest PNG 88065バイト。
+- 同じソースとSDKの [iOS 26ジョブ143277545919](https://github.com/n624-dev/takupoke-ios/actions/runs/46827927631/job/143277545919)、iOS 26.5（23F77）。端末起動だけで446.6秒、ケースは07:14:11 UTC開始。4項目目の拒否とプレビュー復帰を通過し、07:30:33に解除・交換の段階へ進んだ。07:31:31に再編集した必須の科目への実確認操作を製品ログが記録した。続く教員欄の探索中、07:31:37に準備込みのRunner上限2400秒に達し、終了124。解除ボタンの実接触、解除後の交換、採用記録は未到達。iOS 27のヒット点のエラーはこの試行にはなく、上限に達したことだけでは製品の問題と判定できない。
+- `manual-review-submit|Identity Binding|Activation point invalid|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` でN238、N160とPR #238のジョブ140470113897を照合した。N238の旧 `c059a9fd` は実枠を取り直す段階でButton／PopUpButtonの型が食い違った。N160は採用直前のヒット判定で失敗した。今回は実枠と操作可能性を確認した後に `.tap()` 内で止まった。SHA-256 `9a55c61892ff34b6337e8a00662e16067c3df1ce2cdef9f76215827a8c708872` の復元画像には、訂正確認画面と画面下の青い確認ボタンが表示されていた。既存の送信・確認ボタンと同様に、現在の実Listの一意なID、実ラベル、Button／PopUpButtonの型と有効・操作可能・完全包含を確かめ、その観測の中央へ0.1秒の実接触を一回送る。解除ボタンにも同じ接触を使い、プレビューまたは解除後の項目の状態を別に確認する。16回の探索と操作の期限は維持する。
+- `Focused manual preparation|timing timeout|manual-ack-cell|withdraw-and-replace-optional-correction` で44616414594と44622550899を比較した。前者は初回の確認前に準備込みの期限、後者は制限内の画面照会失敗。今回はアプリへ確認が届き、選択済みの確認を終えた後に外側2400秒が尽きた。また、3項目の編集画面では末尾から上にある教室欄を逆方向へ探索して74〜75秒かかる箇所が2回あった。確認画面でも並びと逆に教室を探して195.6秒かかった例をiOS 27で確認した。項目の物理配置に合わせて探索の初期方向と確認順を調整する。従来の全操作と採用は旧ケースに残し、新ケースでは架空OCRの必須2項目から同じUIで任意の教室を選び、受入れと4項目目の拒否を経た後に解除・交換を検証する。元のRunner上限は延長しない。両ケースで実OS・SDKを指定した完了確認が必要。
+- 候補の初回Linux／Swift 6.1.2検証では、手動訂正関連52件中1件が旧4件の件数で、UI manifest 52件中1件が旧2条件の限定CI予算式で失敗した。新ケースの実行前に行う静的な宣言・ワークフロー検査で、Simulatorは未使用。旧4ケース・元条件・上限を維持したうえで新しいケースの登録も必須とする検査に更新する。
+- LinuxでApple用プロジェクト全生成を追加確認したところ、N190と同じ `plutil -convert json` が終了1。続く手動抽出では製品アプリ本体を指定したため、生成器が架空アプリに要求する挿入点で止まった。両方ともiOSビルド前。実生成器が読む `tests/ui/ApplicationFixture.swift` と製品の復旧View・Coordinatorを同じ順に変換して構文を検査する。Apple用プロジェクト全体の生成と型検査はCIで確認する。
+
+### #206 分割後の従来ケースがiOS 26の再起動中に実行上限へ到達（2026-12-02）
+
+- `c9fccfb7`、[限定46837735534・試行1のiOS 26ジョブ143310259157](https://github.com/n624-dev/takupoke-ios/actions/runs/46837735534/job/143310259157)、iOS 26.5／SDK 27.2、`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`。08:02:57 UTCにRunner開始。ビルド199.7秒、Simulatorのbootコマンド315.7秒、テストコマンドからXCTest開始まで約292秒。ケースは08:24:14開始。4項目目の拒否、採用ボタンの実タップ、採用表示、保存直後の訂正記録を確認した。08:42:48に再起動を一度要求し、08:42:56に新しいプロセスが `application-ready` を記録した。08:42:58に準備込みのRunner上限2400秒へ達し終了124、清掃込み2454.5秒。再起動後の訂正記録は照合できておらず、XCTestの完了もなかった。
+- 同じ試行で、教室を編集した直後の科目確認ボタンの探索が08:34:38から文書先頭へ4回スクロールし、次の観測で下方へ反転してから見つけた。ボタン照会に77.091秒、7回の観測。採用ボタンの探索はプレビュー各曜日を下へ通って89.120秒、7回の観測。終了前に採用の実接触と結果表示を確認しているため、先のiOS 27のヒット点失敗とは異なる。
+- `manual-ack-cell|Focused manual preparation|932.495` でN237、44616414594、`c890621c` と照合した。N237の `cbf843f` は同SDK・同Runtimeで同じ3項目と再起動を932.495秒で完了し、教室編集後の科目確認は下方から探し始めた。44616414594では単項目の最初の確認前に上限へ達した。今回は実準備の長さに加えて、同一ソースの [iOS 27ジョブ143310258559](https://github.com/n624-dev/takupoke-ios/actions/runs/46837735534/job/143310258559) にも科目確認まで同じ7回・70.925秒と、上下反転があった。製品の `RecoveryManualAssistance` が同一授業の項目をID順（教室、科目、教員）で並べることを確認した。教室を編集した直後の科目確認だけ、先に下方を探す。実枠による方向補正・反転・16回上限、独立した確認と送信可否、4項目目の拒否、採用と再起動後の検査、Runner上限は維持する。採用時の曜日をまたぐ実スクロールも維持する。
+
+### #243 OCRの任意訂正を採用した際の撮影引数
+
+- 2026-12-02、`a30cb202`、Linux Swift 6.1.2。任意訂正の解除を独立した実画面で撮る差分の `test_manual_ui_project.py` は21件中1件失敗した。採用する3値の照合に撮影識別子の引数を追加したため、旧引数形式の文字列を探したLinux検査と不一致になった。実画面には未到達。
+- `persistAndRequireProof|withdraw-and-replace-optional-correction` で #206 の候補を照合。差し替えた値の完全一致と再起動後の証拠を維持する。新しい名前付き撮影引数と、保存済みの証拠照合後に撮る順も検査する。
+
+### #243 XCTest開始前の失敗撮影にケース名がない
+
+- 2026-12-02、基点 `a8a1f490` の候補、Linuxの架空Simulatorランナー検査。起動時の終了コード43と所有端末の終了処理は保たれたが、PNGのmanifestが作成されなかった。撮影器のCLIがケース名を1件以上必須としており、XCTestへ未到達の失敗診断にはケース名がない。
+- `capture_failed_simulator_screen|failure-diagnostic|test_failed_frontend_launch` を照合。既存の失敗時撮影を使い、ケースのない失敗だけをRunner診断として保存する。成功扱いには実際に指定したXCTestとネイティブ結果を引き続き要求する。
+
+### #243 XCTest添付名に付く書き出し時の連番とUUID
+
+- 2026-12-02、基点 `5a48f205`、Linuxの架空 `xcresulttool export attachments` manifest検査2件中1件が失敗した。`suggestedHumanReadableName` の撮影名の後ろにApple形式の連番とUUIDがあると、従来のパターンはケースや文字サイズを照合する前に添付名を拒否した。Apple Simulatorの実出力はこの試行では未使用。
+- `xcresult|attachments|failure-diagnostic` でXCTest撮影と所有PNGの処理を照合。末尾の連番とUUIDだけを識別し、従来形式、ケース所有、文字サイズ、PNGの内容と同一チェックポイントの重複検査を維持する。
+
+### #243 週レイアウト用の初期データが同じPDF解析版を再保存（2026-12-02）
+
+- `567fbaff` のiOS 27.0／SDK 27.2。週レイアウトの架空アプリは起動時の初期データ作成中にSQLiteの解析版の一意制約で停止した。週の画面寸法の検査と成功画像の撮影は未到達。[限定46842790358](https://github.com/n624-dev/takupoke-ios/actions/runs/46842790358)
+- `SimulatorWeekLayoutFixture|savePDFAnalysis|analysis.*UNIQUE|week-warning-layout` で初期データと保存経路を照合した。汎用の通常授業を保存した後、週fixtureが同じ解析結果をコピーして授業だけを変更していた。原本・種類・Parser版・条件・解析日時が同じまま再挿入を試みていた。授業データを初回保存前に選び、復旧で再起動するときは通常時間割を保存済みの版から読み続け、試験・返却の資料だけを追加する。
+- Linuxで追加した初回のソース回帰は、壊れた架空JSONを含む起動関数全体を括弧で抽出しようとして停止した。通常時間割の初期化と保存を含む区間に対象を絞り、実際の保存境界の検査を続ける。
+- 抽出範囲を修正した検査は旧fixtureで、週レイアウトの授業が初回の解析結果に渡されていないことを検出した。
+
+### #243 試験科目の投影統合時のコンパイル（2026-12-02）
+
+- `b765d6b5` に試験科目と共通時刻の参照先を統合したローカル候補で、Linux Swift 6.1.2の限定 `test-parsing.sh` は製品モジュールのコンパイル中に終了1（238.0秒）。テストは未到達。出力は切り詰められた。差分を確認すると、試験科目から呼び出した所属別留学生判定は同じファイル内だけに見える定義だった。
+- `isInternationalStudentSubject|examSubjects|commonPeriodTime|N104` で製品の判定と過去の時計の期待結果を照合。科目そのものの所属別判定を投影から共有し、次のビルドは所有する一時ファイルに全診断を記録する。
+
+### #243 複数資料の架空週の生成プローブ（2026-12-02）
+
+- `b765d6b5` の撮影追加候補、Linux Swift 6.1.2。UIマニフェスト53件中 `test_generated_week_selection_initialization_respects_actor_isolation` 1件が失敗。型検査用の架空型に、日時の生成式が追加で読む `SimulatorWeekLayoutFixture.multiSourceEvidence` がなかった。実アプリ生成とSwift構文検査には成功し、Appleの操作・撮影は未実施。
+- `generated_week_selection|SimulatorWeekLayoutFixture|N112|testMergedCardsFromAllSources` で、生成式と架空型、および以前の平日入力制約と実授業の詳細検査を照合した。型検査用の定義を揃え、曜日は通常PDFの平日制約を維持して週末の補講を変更資料、行事を学校行事資料から表示する。
+
+### #246 配布検査に残った手動採用の旧撮影引数（2026-12-02）
+
+- `136974cc` の [実行46857443828](https://github.com/n624-dev/takupoke-ios/actions/runs/46857443828) はUbuntu 24.04／Python 3.12の `Distribution tests` 内、`python3 -B -m unittest discover -s tests -v` で失敗。`test_manual_ui_diagnostics.py:284` の `test_assertions_completion_guard_and_result_bundle_remain` が、採用証明の呼び出しに旧 `captureAdoption: true` を要求した。この失敗はApple Simulator・SDKでの訂正操作の結果を示さない。
+- `test_assertions_completion_guard_and_result_bundle_remain|persistAndRequireProof|captureAdoption` でN18と今回の呼び出しを照合。単項目の再確認値、採用前の正常結果、正式採用直後と再起動後の完全一致を、撮影引数とは独立に検査する。単項目と差し替えの撮影名および正式採用後の撮影順は生成器の既存検査で確認する。製品、実XCTestの操作・採用証明、配布ゲートの受入条件は同じ。
+
+### #243 連続カードの丸め誤差と最大文字の縦スクロール（2026-12-02）
+
+- [限定46850975487](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487) の `c80fa438`、試行1、iPhone 16／iOS 27.0 (24A434)／SDK 27.2。`testSharedTimetableRectanglesFollowVisibleOverlap` は初期のカード実枠を取得し、146ptの高さ検査で `145.99999999999997` を観測して31.145秒で終了。その値は146の直前の表現可能な値。後続のカード検査・撮影は未到達。
+- 同じ試行で `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は通常サイズで試験・返却・曜日振替の警告と日付マーカーの4添付を出力。最大サイズの見出しが `(111, 770, 236.667, 406)`、本文領域が `(0, 113, 393, 656)` のとき、単独の `週の時間割` ラベルから接触点を決められず91.227秒で終了。最大文字の撮影と復旧は未到達。
+- 別の直接撮影は、同じ試行の架空データの標準文字・ライトモードを撮った記録で、XCTest完了への加算はしない。出力manifestに `week-live-overlap.png`（SHA-256 `fdc76269fc3c0f7d7a4cb3ef0066130b7491746cf3e91be42a0915bf32b470a6`）と `week-live-warnings.png`（`bc6ee071f34b374d1dd46d8efa17ee6e6d41dd73652b4a7d4d5b9a15199ad7e9`）の2枚、いずれも1179×2556と記録された。[撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/46850975487/artifacts/15592339915)
+- `No visible list label|UI_VISIBLE|ObservedScreenGeometry|testSharedTimetableRectangles` で、45140095070での操作始点と現行の画面境界を照合。高さ146ptの直下の浮動小数点値1個だけを同じ測定値として扱う。最大文字の始点候補は同じ画面の警告・範囲の本文と途中まで見えた対象日にも広げ、見えている実枠と端点を確認してから縦ドラッグする。撮影では本文と週グリッドが交わる可視領域に日付見出し全体が収まることを求める。
+### #246 手動訂正の成功時撮影がナビゲーションの対象指定で停止（2026-12-02）
+
+- `8fea9834`、[実行46861139154・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/attempts/1)、SDK 27.2。単項目訂正の [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475511) と [iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475464) では採用完了の表示と保存直後の記録を照合した後、11:11:11／11:30:22 UTCに `ManualAssistanceChecks+Navigation.swift:23` の `A manual navigation target needs an ID, a button label or a candidate query` で失敗した。成功時撮影と再起動後の記録照合は未到達。
+- [iOS 27.0の原本変更](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475353) では、原本変更後の最初の送信で前回結果保持の警告を検出し、10:56:25 UTCに同じガードで失敗した。成功時撮影と後続のプレビュー前の拒否検査は未到達。
+- `manual navigation target|ManualAssistanceChecks+Navigation|captureWarningEvidence|persistAndRequireProof` から #205 の `1bdb577e` の実コードと #243 の撮影引数の記録を照合。#205 は採用前の探索で空IDのため16回を消費した。今回は製品の操作後に成功時撮影だけが論理対象を渡さず、探索前に失敗する。撮影の呼び出し7箇所から付ける8つの名前をまとめて点検し、実List内で型・正確な文言・利用できる専用IDから一意な可視対象を観測する。従来の実操作と採用証明を維持し、撮影も観測が成立した場合に限る。
+- Debian 13／Swift 6.1.2の編集中の手動関連検査は53件中1件で、読み込み済みのPython検査と途中で変わったSwiftの撮影呼び出しを比較して不一致になった。実行対象を確定してから手動関連の全件を確認する。
+- 統合候補 `8069724c` のDebian 13／Swift 6.1.2では、手動関連53件のうち `test_actual_xctest_comparison_and_pixel_geometry` がSwift起動前に失敗した。幾何のXCTest名は11件あり、Pythonの起動検査には9件の固定数が残っていた。失敗出力は `11 != 9`。先行の週見出し・カード高さの回帰を含む必須名を保持し、取得した全幾何ケースを起動する。
+### #243 小型画面で認証検査が設定の配信データ行を往復して操作前に停止（2026-12-02）
+
+- `8fea9834` の [実行46861139154試行1の small-dark](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475414)、iPhone SE（第3世代）、iOS 26.5／SDK 27.2、ダーク、アクセシビリティの文字サイズ `accessibility-large`。`warning-boundaries` に登録された唯一の `testAuthenticationFailureIsVisibleInSettingsAndSetup` は70.751秒で失敗。設定タブの選択・画面到達と実ボタン「リンク・名称・授業時刻、更新あり」の取得は成功。アプリ全体への上下スワイプを交互に6回送り、11:17:58 UTCに `ApplicationChecks+Navigation.swift:41` の完全包含で停止した。最終AXの行はy=556〜705.5pt、ナビゲーションバーの下端は135.5pt、タブバーの上端は584pt。設定行へのタップ、架空の認証失敗、詳細、初期設定、更新確認、成功側の撮影は未到達。
+- `testAuthenticationFailureIsVisibleInSettingsAndSetup|ApplicationChecks+Navigation|往復|scrollDrag` でN47とN96を照合。N96と同じ旧 `tap` の往復が、今回は最初の設定行で発生した。このケースを既存 `visible` の実枠に基づく有界ドラッグへ移し、一意のボタン、5秒の存在確認、完全包含、有効かつ操作可能な状態と一回のタップを要求する。最終AXの寸法を既存の幾何検査に加え、クリップの拒否と、画面内の上限付きドラッグで補正できることを検査する。
+- `--warning-authentication-failure` は架空の配信版の更新判定を通し、生成したアプリの認証コールバックから失敗を返す。設定と初期設定は同じモデルを使うため、初期設定の前に保存済みデータを保って再起動し、初期設定の実操作から新たに同じ警告が出ることを確認する。既存の警告・詳細・復旧・撮影の確認は維持する。
+- Linux Swift 6.1.2で幾何XCTest 9件と変更したUIテストの構文検査が成功。UIマニフェスト検査53件とテストカタログの整合検査も成功。修正後のSimulatorでの操作・撮影は未確認。
+
+### #243 iOS 26の通知許可を拒否すると復帰時に案内が消える（2026-12-02）
+
+- `8fea9834` の [実行46861139154試行1の permission-ios26](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475798)、iPhone 16／iOS 26.5／SDK 27.2。165.770秒の `testNotificationPermissionPromptAndDenial` で、時間割変更の実スイッチ操作、SpringBoardの許可ダイアログと撮影、「Don’t Allow」のタップ、OSの `notification-auth-denied` コールバック、ダイアログ消失まで成立した。コールバック直後に画面がactiveへ戻り、`notification-settings-not-requested` が記録された。11:51:46 UTCに `ApplicationChecks+Navigation.swift:248` で終了。警告のAX枠は全6回と最後で未取得。最後の有効な本文枠はy=165〜769ptで、AXには両方OFFのスイッチがあり、案内と「iPhoneの設定を開く」ボタンはなかった。拒否後の画像と復旧ボタンの操作可能性の検査は未到達。
+- `notification-auth-denied|notification-settings-not-requested|checkPermission|permissionMessage` でN118の照合後に警告が消えた経路を比較。今回は通知を有効にする操作が拒否され、通知設定はどちらもOFFのまま。`confirmAuthorization` が出した警告を、前景復帰の `checkPermission` のOFF分岐が消す。Linux Swift 6.1.2でOS境界だけを架空にし、実 `setEnabled` → `checkPermission` を実行した回帰でも候補修正前は同じ箇所で失敗した。
+- 有効化操作に対する拒否をアプリ起動中の表示に保持する。拒否後の通知画面では現在のOS応答を照合し、許可が確認できたら案内を消す。両方OFFの比較更新はOS照会や配信を行わず、架空の回帰で拒否の案内を保持し続け、照会中止や後着応答で消えず、実装の許可確認で設定を書き換えずに消えることを確認する。実OSダイアログと警告・復旧ボタンの完全包含は既存のXCTestで確認する。
+- Linux Swift 6.1.2で通知ライフサイクル16件、UIマニフェスト53件、Swift構文、テストカタログ検査が成功。元の実行のiOS 27側は11:59 UTCの照会では待機中。修正後のSimulatorでの拒否・画面撮影は未確認。
+
+### #243 週警告行の拡大画像を全画面用の寸法で拒否（2026-12-02）
+
+- `4dfbc3d6` に対するLinux Python 3.12.14の `test_real_sized_notice_crop_passes_collection_and_archive_review` は、2倍表示の44pt行を模した670×88 PNGの収集で `Screenshot has invalid dimensions` を再現した。週の警告行・詳細の実要素撮影を追加したが、全画面の最小200pxを適用していた。
+- `png_dimensions|week-warning-collapsed-crop|inspect_archive` で収集と照合を確認した。登録した実要素の切り出しだけ低い高さを許容し、全画面の寸法、PNGの検証、画像の同一性と必須項目を維持する。
+
+### #243 週警告のXcode生成後のLinux構文検査（2026-12-02）
+
+- `4b34cf78` 前後の差分、Linux／Swift 6.1.2。架空アプリのXcodeプロジェクト生成には成功した。追加の構文検査で生成先を再帰的に一括指定し、Vendored Swift Packageの3つの `Package.swift` を同じモジュールに渡したため、同名ファイル診断で停止した。Apple SDKでのビルドや操作はこの試行の対象外。
+- `testTimetableWeekWarnings|No visible list label|UI_VISIBLE|plutil` でN190と限定46850975487の記録を照合した。N190のOpenStep変換はFoundationを使う一時変換で完了した。Swiftの構文検査をアプリのSourcesとUIテストのSourcesに分け、独立する依存パッケージのmanifestをアプリへ混ぜない。最大文字の縦移動では実表示の警告・対象範囲・日付を始点候補にし、日付見出し全体の可視条件を維持した。
+
+### #247 — Linuxのリンク設定回帰テストがFoundationのAPI差で停止
+
+- 2026-12-02、候補 `f559d530` のLinux Swift 6.1.2で、`test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded` が架空データの実行前、生成した `LinksModel.swift` の型検査で停止した。テストはSwiftUIの依存部分を置換し、設定の読込・保存・更新確認に実モデルを使う。差分の `String(localized:)` はこのホストのFoundationでは提供されない。
+- `LinkRow|LinkPreferences|localization|Localization` で索引を検索し、N242の実長押し・メニュー到達と今回のSwiftの型検査を区別した。基点の日本語メッセージと同じ返却経路を持ち、LinuxとAppleの両方で提供されるFoundationの `NSLocalizedString` と書式プレースホルダーを使う。既存の異常経路・確認条件・検索／設定の保存を変更しない。
+
+### #247 Linuxの旧カウントダウン通知移行テスト
+
+- 2026-12-02、基点 `481f4518` の作業差分、Linux Swift 6.1.2。実製品の通知メソッドを抜き出した `test_countdown_retries_missing_reservations_and_prioritizes_confirmed_capacity` の初回は `Probe.swift:791` の事前条件で停止した。Apple通知センターと実表示は未検証。停止条件は生成Swiftと照合する。
+- `Probe.swift:791|countdown_retries_missing_reservations|expirePrivateNotices` で旧通知の取り消し競合記録と照合した。今回は旧予約が残った状態で、架空の予約時刻が製品の分単位と異なっていた。製品の予約が使う日本時間の年月日時分をテストにも使う。元の通知ID・トリガーと発火時刻の一致、OS受付失敗後の予約保持、再試行後に重複しない条件を維持する。
+
+### #247 Linuxの時間割文言プローブで追加の型を参照できない（2026-12-02）
+
+- 基点 `693bce93` の表示文言の作業差分、Debian 13／Swift 6.1.2（Xcodeなし）。`test_timetable_change_names.py` の2件は、`TimetableLessonNames.swift` に追加した表示処理が参照する `ScheduleChange`、`ChangeNormalizer`、`JapaneseDateDisplay` がプローブのコンパイル入力になく停止した。画面表示・解析結果の条件は未実行。
+- `test_timetable_change_names|SchoolDate|TimetableLessonNames|型検査ダブル` で #242 の `SimulatorChangeRowSkipFixture` 未宣言と照合した。変更の表示だけが利用するAPIは `ChangeAnalysis.swift` に置く。元の試行に日付書式の実装と `SchoolDate` を加え、科目名・原文保持の既存の判定を維持する。
+- 依存追加後の同じ2件は、`periodTime` の入力範囲と表示区切りが同じ変数名で宣言されたため、Swift型検査の再宣言エラーで停止した。上記の型不足とは異なる。表示側の変数名を分け、既存の科目名と原文保持の判定を変えずに再実行する。
+- 同じ候補の独立Foundation XCTestでは、英国地域の数値日付が期待値の `1/4` でなく `01/04` と表示された。実装は標準書式の桁数を採用する。英国の月日順の確認には月名付きの `1 Apr` を使用し、XCTestでは日本語フォールバック、曜日、東京の時刻、年度境界も引き続き照合する。
+
+### #247 統合後の通知許可プローブが比較状態の型を参照できない（2026-12-02）
+
+- `bc5d7816`、Debian 13／Swift 6.1.2。`test_disabled_delivery_never_reads_os_settings_and_enabled_delivery_requires_real_status` は、OS照会を模して製品の通知許可処理を抽出し、生成先 `Probe.swift:136` の `status = nil` で未宣言のため型検査で停止した。許可・配信、画面表示は未到達。
+- `test_disabled_delivery_never_reads|test_actual_apply_keeps_denial|notification-auth-denied` で履歴と両側の実コードを照合した。比較状態に列挙を採用した後も旧プローブだけが文字列の状態を持っていた。同じ本番の列挙を読み込み、保存・読み込み失敗と日本語表示を照合する。既存のOS照会回数、拒否、前景への復帰、後着応答と設定保持の検査を維持する。
+
+## #247 取得エラーの原文保存を確認する抽出検査がコンパイルで停止（2026-12-02）
+
+- `7dc8f8b5`、Linux Swift 6.1.2。 `test_acquisition_acknowledges_only_committed_copy_and_honors_cancellation_during_migration` の `probe.swift` で、抽出した取得処理と `AcquisitionProblem` が参照する `MaterialError.diagnosticMessage` を架空の型が持たず、Swiftの型検査で停止した。実処理・Simulatorには未到達。
+- `provider-commit|test_change_preview_actions|抽出.*型` で #192・#193 の同じ検査を照合。今回は取得エラーの表示言語と保存時の原文を分離した境界が不足。本番の `MaterialError` も抽出し、取消フラグと原文を照合する。既存の原本保持・取消・保存後の応答の条件を維持する。
+
+### #247 手動訂正の日英切替で既存のソース契約が停止（2026-12-02）
+
+- 基点 `bc5d7816` の日英対応作業ツリー、Debian 13／Swift 6.1.2、SDK・Simulator未使用。`test_manual_*.py` 53件の初回で3件が失敗した。背景再照合・手動画像・採用診断のソース検査が、日本語固定のfixtureエラー代入、「等倍」の照会、「この資料全体の結果を使用」の接触を探して停止した。Swiftで実行した既存の確認・幾何XCTestは成功した。
+- `manual navigation target|manual-edit-done|captureWarningEvidence|persistAndRequireProof` で #246 の成功時撮影、N183-CI21、N191と照合した。過去の失敗はApple上の観測・接触に到達した後、今回はその前のソース契約。二言語の正確なラベルとローカライズした代入を検査する。ボタンの役割・識別子・枠の包含、1回の実接触、採用前後と再起動後の照合順を維持する。
+- 該当3件の限定再検査では2件が成功し、同じ手動画像・操作のソース検査に復旧バーの日本語固定照会が残っていた。復旧バーの各言語での正確な識別と、各役割の実メニュー操作名もまとめて照合する。
+
+### #247 統合後に旧UI登録・共通タブ操作の契約が停止（2026-12-02）
+
+- 候補 `9e763c0f`、Debian 13／Python 3.12.14／Swift 6.1.2、SDKとSimulatorなし。`test_all_source_tests_are_assigned_once_and_both_os_checks_are_required` と `test_both_suites_use_the_same_native_tab_contact` が静的なマニフェスト・操作コードの照合で失敗した。iOSの操作・撮影は未到達。
+- 同一候補の56件のUIマニフェスト照合で、公開ゲートの旧24件・依存先一覧、手動タブの日本語リテラル、復旧後のready直接照会で合計4失敗・1エラー。手動runnerの架空実行は、検証時にimportする `ui_test_manifest.py` が証跡台帳を見つけられず、完了・実行識別の判定前に停止した。先行の全件固定数、共通タブ操作、手動撮影の記録と照合した。旧90 UIケース、両OSの手動5ケース、全ての既存ゲートを保持し、追加の言語ゲートと実ロケール確認を固定値・順序の検査に含める。手動runnerの架空作業先には実台帳をコピーする。
+
+### #247 アプリのリソースを持たないSwiftホストの表示が英語書式になる（2026-12-02）
+
+- 統合候補 `1641b7eb` の Debian 13／Swift 6.1.2／SQLite 3.53.4。`tools/test-parsing.sh` は849件を実行し、`TimetableNameTests` の2ケースと `TimetableScheduleTests` の2ケースで12アサーション失敗。時限範囲とVoiceOverに英語の記号が入り、週と警告範囲に英語の月名が入った。日本語文言の内容、試験・変更の判定、保存には同じ失敗が出ていない。Appleのアプリバンドルによる表示は未到達。
+- 比較用のLinux Swiftインタープリターで `Bundle.main.developmentLocalization` を単独表示すると、Foundationのgetter内でsignal 4になった。先の849件ではこのgetterを呼んでおらず、異なる停止段階。Appleアプリ内の選択言語を尊重しつつ、アプリの言語を持たないホストのフォールバックをこのgetterに依存せず確認する。
+- `時間割文言プローブ|Linux.*Foundation|WeekRangeRetainsBothDates` で、以前はFoundation API不足で止まった検査と今回の実出力を照合した。このホストの `Bundle.main.localizations` は空だが `preferredLocalizations` は `en` を返し、現在地域は `001`。日本語でも地域 `001` の数値日付は日・月の順になった。日本語カタログを持つアプリだけOSの選択言語と地域を使用し、アプリの言語リソースがないホストでは日本語・日本を既定にする。既存の日本語期待値と英語・地域別の書式検査を維持する。
+- 同じlocale修正を含む `a4e70c33` のLinux Python全414件（567.868秒）では、`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` と `partial-verifying-expired-ready` の各子プロセスが15秒で停止し、環境skipは2件。既往の #118 とローカライズ基盤の同条件を照合した。同時にSwiftの検査が進行していたが下位原因は未確定。実Apple Runtimeの結果とは区別し、変更のない準備コードを同じ期限・期待値で単独実行する。
+
+### #247 日英のXCTest移植後に日本語だけの構文照合が停止（2026-12-02）
+
+- `963ea073`、Linux／Python 3.12.14／Swift 6.1.2。追加の言語別画面を統合した後のUIマニフェスト検査56件のうち4件は、最大文字の週警告アンカー、通知準備の待機位置、保存した変更と確認ダイアログのソース照合で失敗した。Simulatorの実操作・撮影は未到達。
+- `test_enlarged_week_warning|test_retained_row_checks|test_row_apply|test_notification_readiness_probe` で旧ケースと同じ観測・保存順を照合。日本語固定の照会と、ネストした `ui(...)` の閉じ括弧で早く終わるSwitch呼び出し検査を修正する。週警告と対象日、元科目と除外科目、実確認の各タップ、3つのSwitchと0.33秒の物理操作を同じ条件で要求する。
+
+### #247 新しい通知XCTestのLinux台帳検査
+
+- 2026-12-02、基点 `decebcc9` に予約置換修正 `44004d72` を加えた作業差分、Linux Swift 6.1.2／Python 3.12。通知XCTestの構文検査は成功。テスト台帳は架空入力のSwiftファイルをXCTest宣言側へ登録して拒否した。画像台帳は新しい通知画像が既存の必須公開チェックポイント一覧にないため拒否した。Appleビルド・通知配信は未実行。
+- `No test declarations|known_cases_and_keeps_pending|画像台帳` で台帳の分担と検証を照合した。架空入力のSwiftは関連ソースとして登録する。通知の実画像は各新規XCTestの成功添付として出力する。既存の必須公開画像の条件や台帳は変えない。
+
+### #247 発火時刻を跨いだ旧通知の置換検査
+
+- 2026-12-02、基点 `acdfd9ab` の作業差分、Linux Swift 6.1.2。通知の実メソッドを切り出した検査は、既定クロージャの中括弧を関数本体と見なして `keepsDelivered` の宣言途中で停止した。バックグラウンドのキャンセル検査は同一試行で成功。通知履歴の照合とiOSでの配信には未到達。
+- `keepsDelivered|expected.*body|test_countdown_retries_missing` で生成Swiftを照合した。スコープの照合器は既定値nilで渡し、省略した場合は従来の履歴判定を使う。通知日時を跨ぐ条件と確認項目は維持する。
+
+## #243 週の変更対象範囲を `SQL` と推論してビルド停止（2026-12-02）
+
+- `792cbcfd97a92c3c04dbd7a678d2deba5bb135cb`、[限定46881348958](https://github.com/n624-dev/takupoke-ios/actions/runs/46881348958)、iOS 27.0／SDK 27.2。13:29:04 UTC、生成した `TimetableView+WeekSection.swift:93:94` の `scope: scope` が `cannot convert value of type 'SQL' to expected argument type 'String'` で失敗した。`build-for-testing` で終了し、操作・画像取得には未到達。
+- `SQL|joined(separator:)|TimetableView+WeekSection` でN150と固定したGRDBの `Sequence`／`Collection` 拡張を照合した。変更対象の範囲では日付と所属を連結する補間の型が先に決まらず、`joined(separator:)` のSQL側が候補になる。対象日・所属・区切り文字は維持し、連結結果と補間の戻り型を `String` とする。他の3か所は `String?` の配列、`String` の引数、`String` の戻り型の文脈があることを照合する。
+- Linuxで固定GRDBを一時ビルドする初回の試行は、`sqlite3.h` が既定のClang検索先にないため検証式に到達しなかった。既定のLinux開発手順に従い、設置済みSQLite 3.53.4のヘッダと共有ライブラリを指定する。
+
+### #247 カウントダウン通知のキャンセルと学内データ期限処理の重複
+
+- 2026-12-02、基点 `a00e4d21`、Linux Swift 6.1.2。実際の予約置換の応答を止め、キャンセルと学内資料の期限判定を行う回帰を追加すると、`Probe.swift:1042` の `cancel → expire`、変更なし・個人または公開・未配信で停止した。遅い応答後に有効な予約が取り消された。Appleの配信は未実行。
+- `expirePrivateNotices|cancelNotificationReconciliation|NotificationWriteOwner` で、11月27日の学内資料切替の回帰と、発火日時を跨いだ置換試験を照合した。今回は取り消しと学内期限処理が別々に計画の世代を更新する。期限処理が作用しない個人・公開用の置換に、最新の照合計画を両方の処理にわたって引き継ぐ。時刻が変わった予約、解除済みの予約、期限処理対象の学内通知は引き継がない。
+
+### #247 一時的な学内データ不可のあとに消える配信済み通知
+
+- 2026-12-02、基点 `8af76461`、Linux Swift 6.1.2。実際のアプリ準備と期限処理を接続した通知検査の初回は、抽出したテスト用の名称変更により `expirePrivateNotices` から `invalidatePrivateNotificationPlan` を参照できずコンパイルで停止した。配信の判定には未到達。
+- `expirePrivateNotices|invalidatePrivateNotificationPlan|通知のキャンセルと学内データ期限処理` で抽出元を照合した。従来の単独検査用の呼出しをテスト側で包み、実際の期限処理とその内部呼出しは元の名前で接続する。
+- 基点の再試行は `Probe.swift:1278` の `full=false delivered=true write=true reads=true` で停止した。準備の例外処理と学内通知の停止を通り、正時に既配信の通知を遅い置換の完了処理が消した。iOS通知サービスは未検証。
+
+### #246 iOS 27の通知許可ダイアログを観測できない（2026-12-02）
+
+- `8fea9834`（PRのマージソース `e673d4b6`）の [実行46861139154試行1の permission-ios27](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475598)、iPhone 16／iOS 27.0／SDK 27.2。`testNotificationPermissionPromptAndDenial` は時間割変更の実 `UISwitch` へ49.84msの接触を1回送り、15:02:11 UTCに `notification-auth-request` と `notification-auth-returned` を観測した。45秒内にSpringBoardの許可ダイアログを確認できず、15:03:01 UTCに `ApplicationChecks+CountdownWarnings.swift:235` で失敗。105.206秒。取得できたOS診断では4サービスが稼働し、許可要求のコールバックを確認できなかった。
+- 失敗時の実XCTest PNG（393×852、SHA-256 `77434592ed16ebe20192d08200dcc24ea0a75af33844e2480f736949a2d35c5f`）にもダイアログはなく、通知画面で両スイッチがOFFだった。拒否操作、復帰後の案内と成功時撮影は未到達。[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15620461562)
+- `testNotificationPermissionPromptAndDenial|notification-auth-returned|許可応答を確認できない` でU27・U31・N183-CI20と `8fea9834`／`cb79e3ee` の実要求・描画待ちを照合した。U27・N183-CI20と同じく同期呼出しの復帰後にダイアログとコールバックが観測されなかった。U31にはOSサービス到達の記録があるが、今回の局所ログでは該当イベントの記録を得られず、提示されなかった原因は未確定。`9db506b4` はiOS 26.5で観測した拒否コールバックの後の案内消失を扱う。iOS 27.0では実要求、一回の実接触、45秒、実拒否と復帰後の撮影を維持する。
+
+### #246 iPadのiPhone互換ウインドウと警告の枠が異なる原点で比較される（2026-12-02）
+
+- `8fea9834`（PRのマージソース `e673d4b6`）の [実行46861139154試行1の ipad-compatibility](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/job/143393475714)、iPad（A16）／iPadOS 27.0／SDK 27.2。`testIPadRunsTheProductWarningInPhoneCompatibilityMode` はホーム警告の実枠 `(225, 230.5, 370, 70.5)` を取得した。AXのメインウインドウ、ナビゲーションバー、本文List、タブバーはいずれもx=205ptだが、比較した本文枠は `(0, 137.5, 410, 959.5)` だった。6回のスワイプで包含は成立せず、14:05:11 UTCに `ApplicationChecks+Navigation.swift:248` で失敗。85.375秒。成功時撮影と後続の週表示は未到達。
+- 失敗時の実XCTest PNG（712×1024、SHA-256 `f4ee29d011556ea0ca1ad4d0bda05d3af4acbefa144d28ea0b1057e62e9fff47`）ではiPadの背景に囲まれた互換ウインドウ内に警告の全文が収まっていた。[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15615408015)
+- `testIPadRunsTheProductWarningInPhoneCompatibilityMode|Element remains outside the visible content|scrollDrag|互換ウインドウ` でN47・N96と `8fea9834`／`cb79e3ee` の本文・タブ取得を照合した。N47・N96は縦方向のはみ出しや探索で、今回の警告は正しいウインドウでは全体が表示済みだった。アプリ枠が実バーを包含しない場合は、実バーを完全に含む一意のAXウインドウ枠を選ぶ。本文の画像条件と、既存の一度の実タブ操作に同じ選択を適用する。実iPadの表示幅、互換表示、警告の完全包含と3枚の撮影の条件を維持する。
+- Debian 13／Swift 6.1.2で、実座標を使った幾何回帰を含む13件、比較用XCTest 10件、UIマニフェスト57件、Swift構文、テストカタログが成功。対象落ち、複数候補、真のクリップの拒否も確認した。修正後のiPad Simulatorでの操作・撮影は未確認。
+
+### #243 認証失敗の撮影で起動マーカーが戻るボタンに重なる（2026-12-02）
+
+- `large-light` の撮影manifestに記録されたソース `e673d4b6fab4361ea5ed65b73430bb7dc5f68d48`、実行46861139154・試行1、iPhone 16 Pro Max／iOS 27.0（24A434）／SDK 27.2、ライト、標準文字サイズの最大 `extra-extra-extra-large`。`testAuthenticationFailureIsVisibleInSettingsAndSetup` のmanifestは `passed` で欠落0件。6枚のPNGを直接確認すると、リンク一覧・授業時刻・名称データ・配信データの認証失敗時と更新確認復旧時の5枚で、左上の「準備完了」が戻る矢印に重なっていた。初期設定の1枚には表示されなかった。6枚のSHA-256はmanifestと一致した。[撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/artifacts/15612268759)
+- Debian 13で新しい生成元の契約検査を実行すると、`9da52729` のマーカーの前景が透明でないため1件失敗した。`fixture-ready|準備完了|testAuthenticationFailureIsVisibleInSettingsAndSetup|large-light` で照合した。N159は起動中のAX照会、同じ実行の `small-dark` は設定行の操作前で停止した。今回は起動判定・操作・撮影が成立した後の画素の問題。PR #248の `b7413937` の生成元と同じく、`fixture-ready` のTextだけに `.foregroundStyle(.clear)` を指定し、AXからの照会と入力を通す設定を保つ。[PR #248](https://github.com/n624-dev/takupoke-ios/pull/248)
+
+### #246 ローカルの模擬iOS 26ランタイム準備が15秒で停止（2026-12-02）
+
+- Debian 13／Python 3.12のローカル配布契約検査（統合ソース `6164d371`、全407件、448.691秒）で、`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` が `prepare-ios26-runtime.py --hold-export` の復帰前に15秒で `TimeoutExpired`。エラー1、環境によるskip 2。模擬状態の検査で、Apple SDKと実Simulatorは使っていない。下位原因は未確定。
+- `partial-verifying-stuck|test_ios26_export_lives|TimeoutExpired` でL20261113-runtime-mock、`0bbb0249`／`4e2852f1`、#242の記録および現行の模擬テストと準備スクリプトを照合した。同じ条件は単独で成功した記録と15秒停止が再発した記録がある。基点 `cb79e3ee` から該当2ファイルに差分はない。ホストの並行Swiftビルドを終えてから、元の期限と期待値で当該テストのみを比較する。
+- 並行のSwift検査が終わったあと、Debian 13／Python 3.12.14で同じケースを単独で実行し、全模擬条件が129.925秒で成功した。初回の全体検査と単独結果は区別する。
+
+### #243 小型画面で週警告の折りたたみ行が高さ上限を超える（2026-12-02）
+
+- `8e1077def8d627cde0f8e3ac22ef32b9fcb8a2a9`、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク、標準文字サイズ `large`。`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は週画面と警告の折りたたみ行に到達し、初期の実枠を記録した。警告行は `(16, 412, 343, 52.5)`、本文領域は `(0, 126, 375, 458)`、週グリッドは `(16, 472.5, 343, 728.5)`。16:12:35 UTCに `ApplicationChecks+Timetable.swift:941` で高さ52.5ptが上限52ptを超え、43.188秒で終了。初期の授業枠、展開、詳細、復旧後の確認は未到達。原因の判断前に観測を記録した。[実行46895276881・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895276881/job/143509867886)
+- `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery|52\.5|TimetableView+WeekSection|No visible list label` で、折りたたみ導入前の `c80fa438` と限定46850975487の記録、導入時の `4dfbc3d6` および今回の実装を照合した。以前の停止は最大文字のドラッグ始点だった。今回は標準文字の初期行。元の750×1334のPNG（SHA-256 `6c16ca89b8b5e4f36b4572f0b1ec744ef88d5ecd17cd3e84ca3b846ba6b092dc`）では、警告が1行に収まり、区切り線の間隔は隣の表示モード行とほぼ同じ。標準のList行の最小高さが候補のため、警告ボタンの操作領域とその行の最小値に同じ44ptを指定する。最大文字では本文の高さに応じて伸びる。[AppleのList行の最小高さ](https://developer.apple.com/documentation/swiftui/environmentvalues/defaultminlistrowheight)
+- 初期PNGでは火曜1限の文字がタブバーに重なっている。警告行の高さを修正した候補で、スクロール前に授業の文字全体が見える条件は別に実測する。既存ケースは標準の44〜52pt、初期の授業文字の包含と最大文字での行の拡大を実枠で検査するため、そのまま使う。
+
+### #243 小型画面の初期設定で認証失敗後のデータ行のAX枠と失敗画像が異なる（2026-12-02）
+
+- `67998d3e4f01464f72094b1c0ee0fbb578ed3f92`、[実行46933139446・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46933139446/attempts/1) の `small-dark`、iPhone SE（第3世代）／iOS 26.5（23F77）／SDK 27.2、ダーク、`accessibility-large`。`testAuthenticationFailureIsVisibleInSettingsAndSetup` は設定での実更新・3詳細への操作と初期設定での実更新・警告本文の撮影に到達。18:35:15 UTC、`ApplicationChecks+Settings.swift:905` の初期設定の3行確認で失敗した。最終のList観測は一意、全3行が期待の「要確認」で有効、各76.5pt、先頭順にy=46、122.5、199pt、本文枠はy=74〜584pt、エラー文に記録されたドラッグは2回。初期設定からの離脱と復旧時の撮影は未到達。
+- 失敗時のPNG（375×667、SHA-256 `659f4a20447e74769514646b1d2590882059ed570dbc27b67a464e24c714de44`）では3行が実際に約y=205〜434の範囲に収まっていた。初期設定の警告PNGでは3種の認証失敗本文が読め、manifest上の確認済み撮影は計5枚。同じ実行の `large-light` は復旧時を含む6枚の撮影を完了した。AXログと失敗画像は別時点の観測であり、ずれの発生要因は未確定。
+- 保存済みの完了ログを照合。ケースは377.340秒。警告撮影後のXCTest時刻359.29、363.73、371.90秒に、それぞれ+127.5、+170、+168.2ptの縦ドラッグを発行した。3回目はテストアプリがy=497.5ptで指を離すイベントまで受信した（`touch=10; phase=3; delivered=154`）。直前のAX観測では先頭がy=46ptだった。3回目から戻った後は15秒の観測期限を過ぎており、次のAX照会がなく、エラー文は3回目の前の観測を表示していた。失敗画像は3回目の後で、行の実移動約159ptと一致する。実ドラッグの不達や行の恒常的なクリップは確認されなかった。
+- `verifyDataRows|ACQUISITION_ROWS|testAuthenticationFailureIsVisibleInSettingsAndSetup|scrollDrag|Identity Binding` でN47・N96・N97、実行46861139154の設定入口、`bd620582` のList観測を照合した。以前の設定入口は大きいスワイプで対象を行き過ぎた。今回は3回とも同じ方向に移動し、最後の移動後の観測に到達しなかった。初期設定の更新操作から状態行、警告本文の順へ移動する。各反復のアプリsnapshotを1回にしてバー・キーボード・フッター・List・行を同時に採取し、表示後に実ボタンの照会を行う。
+
+### #243 iPhone 16の限定プレビューで折りたたんだ週警告が高さ52ptを超える（2026-12-02）
+
+- `b39b60beba3822ba2c00eada2d07f6d60da90cf9`、[限定46906232508・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46906232508/attempts/1)、iPhone 16／iOS 27.0 (24A434)／SDK 27.2、ライト、文字サイズ `large`。`testCompactWeekWarningPreview` は初期状態の実ボタン取得後、`ApplicationChecks+Timetable.swift:1169` の折りたたみ行の高さ検査で、実測52.3333ptが上限52ptを超えて停止した。折りたたみPNGの成功撮影、実タップ、展開PNGには未到達。
+- 直接確認した失敗時の393×852 PNG（SHA-256 `399724622440a8b824be73a4d3a93d3c80755cac8f8fe8c31298bc4479c677a5`）では、1行の警告、週の範囲、火曜1限の科目・教員・教室が見えた。試行のmanifestでは折りたたみと展開の両PNGが欠落。重複授業の直接撮影は同試行で成立した。
+
+### #243 44ptの最小高さを指定した後もiPhone 16の週警告が52ptを超える（2026-12-02）
+
+- `bb94c27c0d1c6bf5430af0a32c5ad3d8ef8996d9`、iPhone 16／iOS 27.0／SDK 27.2、ライト、標準文字サイズ `large`。`testCompactWeekWarningPreview` は折りたたまれた1行の警告ボタンを取得し、`ApplicationChecks+Timetable.swift:1169` の高さ検査で終了した。実測は52.333333333333314ptで、上限52ptを超えた。直前の試行46906232508と同じ実測値。折りたたみPNGの成功撮影、警告の実タップ、展開PNGには未到達。下位原因の判断前に観測を記録した。[限定46942100269・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46942100269/attempts/1)
+- 実ログでは18:46:33 UTCに停止し、ケースは48.919秒で終了した。失敗時の393×852 PNG（SHA-256 `427cbeed4cddb0eb6f3d4a05be097ccef67e6fe0e649d0c02be85cb0ed315a8a`）には一行の警告、週範囲、火曜一限の科目・教員・教室が見える。試行のmanifestでは両成功PNGが欠落した。重複授業の直接撮影は同じ試行で成立した。
+- `testCompactWeekWarningPreview|52\.5|52\.3333|TimetableView\+WeekSection|defaultMinListRowHeight|listRowInsets` で46895276881・46895277148・46906232508と、`e1b187f7`・`b39b60be`・`bb94c27c` の実装と計測を照合した。46895277148では後段の範囲取得で止まり、高さの上限はまだ検査していなかった。46906232508と46942100269の失敗PNGでは、警告を囲む区切り線の中心がどちらも同じ行にあり、画像上の行高も縮んでいない。最小値を44ptにしても、リストの行高はラベルの高さと上下insetの影響を受ける。iOS 26以降のAppleの案内に従い、上下と左右の行insetをそれぞれ明示する。ボタンラベルは44pt以上の必要高で配置し、利用できる横幅で折り返す。SwiftUI側の上下insetとコンテナの最小高それぞれの寄与は実測していないため、候補の行高は次のSimulator実行で確認する。[AppleのiOS 26リリースノート](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-26-release-notes)
+
+### #248 Linuxの通常UIプロジェクト生成がOpenStep変換で停止（2026-12-02）
+
+- 基点 `ce9be5c9` の統合差分、Debian 13／Swift 6.1.2／Python 3.12.14。`tools/app_test_project.py:538` で、PATH上の `plutil -convert json` が、架空のPickerプロジェクトのOpenStep変換を終了コード1で停止した。日本語プロファイルのSwift生成・構文検査、Xcodeの型検査、実操作・撮影は未到達。
+- `plutil|OpenStep|PropertyListSerialization` でN190、#243の通常UI生成、基点 `8af76461` の日英統合での同じ変換を照合した。生成器は同じApple形式を要求し、今回の製品・テスト差分は変換に関与しない。一時ディレクトリ内でFoundationによるOpenStep変換を使用し、実生成器で日英両プロファイルのSwiftソースを確認する。
+
+### #243 小型画面で認証復旧のチェック記号の行が高さ上限を超える（2026-12-02）
+
+- `79fea557bb3fffae4c7624968f0bac5ad03b026a`、[実行46945263569・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945263569/attempts/1) の `small-dark`、iPhone SE（第3世代）／iOS 26.5（23F77）／SDK 27.2、ダーク、`accessibility-large`。設定と初期設定の「要確認」は、通常の実更新ボタン69.5ptに対し各76.5ptで、3行の観測と警告本文、各設定詳細、初期設定からの離脱が成立した。アプリを再起動して設定に戻り、実際に更新を確認すると「更新確認済み」の全3行が有効で操作可能になり、本文y=74〜584pt内に収まった。高さは先頭y=327、406、485ptから各79.0pt。19:34:20 UTCに `ApplicationChecks+Settings.swift:936` の上限77.5ptで失敗（226.935秒）。
+- 失敗PNG（375×667、SHA-256 `6cd75494d326fa7b4fc6f078c8daebef57e0a6110e9ba2dd9d72db2569d788d0`）には、設定の「更新を確認」と、データ3行の緑のチェック記号が見える。成功側の復旧撮影は欠落。iPhone 16 Pro Max／iOS 27.0の `large-light` は同じ実行で303.376秒、通常行59.33pt、要確認63.0pt、更新確認済み64.67ptと観測し、6枚の撮影を完了した。
+- `AcquisitionStatusRow|testAuthenticationFailureIsVisibleInSettingsAndSetup|imageScale|チェック記号|scrollDrag` で `c49d9dae`、実行46933139446とN47・N96・N97を比較した。以前は対象が画面に入った後の観測に届かなかった。今回は実枠と操作可能性を確認した上で高さが超過した。同じListの標準Buttonと、状態の違いで文字・リンクの実装が共通の3行を比較したところ、状態記号にだけ `.imageScale(.large)` がある。SF Symbolの外形が異なる状態間の2.5pt差とも整合するため、記号の指定だけを標準の `.medium` にして比較する。具体的な行高の変化は実Simulatorで測る。
+- Debian 13／Swift 6.1.2の初回確認は実際の架空プロジェクト生成と製品ファイルの同一性確認に成功後、生成ディレクトリ中にテストソースのコピーを探す一時検査で停止。生成器は設定テストを元の作業ツリーへの参照で登録する。次の一時検査は中間の `PickerChecks.xcodeproj` を参照したため停止した。生成された最終の `AppChecks.xcodeproj` で登録を確認する。
+
+### #246 正式実行で互換ウインドウ・一覧・シートの表示範囲を確認できない（2026-12-03）
+
+- [正式実行46895096665・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)、チェックアウト `4e30598`（`cb79e3ee` のマージ）、Xcode 27.2／SDK 27.2。iPad（A16）・iPadOS 27.0では `testIPadRunsTheProductWarningInPhoneCompatibilityMode` が21:24:28 UTCに `ApplicationChecks+Navigation.swift:248` で停止。実警告枠は `(225, 230.5, 370, 70.5)`、比較領域は `(0, 137.5, 410, 959.5)`。警告撮影と週表示は未到達。
+- iPhone 16／iOS 26.5・27.0の通常UI Aでは `testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList` が21:07:01／23:05:47 UTCに同じ行で停止。通知の実操作とカウントダウンシートへの遷移は成立。6回のドラッグで通知文の枠 `(26, 768.3333, 341, 33.6667)` は変わらず、比較領域の下端は背後のタブバー上端の769ptだった。警告の撮影と後続の遷移は未到達。
+- 両OSの通常UI Wでは `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable` が21:34:15／21:31:40 UTCに同じ行で停止。先行のホーム・資料詳細での撮影後、時間割で6回上方向へ探索しても対象の枠は得られなかった。iOS 27.0の `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails` も22:00:39 UTCに同じ画面と段階で停止。週の該当警告の撮影・それぞれの後続詳細は未到達。
+- 両OSの通常UI Wの `testStatusShowsDeviceNetworkAndStorageFailures` は21:57:21／21:52:02 UTCに同じ行で停止。端末ネットワーク行は6回の探索中に枠が得られず、最終観測で `(16, 807.3333, 361, 112.6667)`。比較領域は `(0, 113, 393, 656)`。撮影と端末内データ行の確認は未到達。
+- 両OSの通常UI Wの `testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry` は21:42:08／21:38:15 UTCに `ApplicationChecks+Recovery.swift:253` で停止。iOS 27.0の失敗時AXツリーで復旧シートと保存失敗案内が残り、探索対象の端末内処理の説明はy=181〜249pt、シートのナビゲーションバー下端は181pt。失敗時撮影、前回結果の比較、再採用は未到達。
+- `Element remains outside the visible content|iPad.*compatib|testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable|testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails|status-device-network|testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList|Recovery target remains outside` でN47・N60・N96・U05と先行46861139154のiPadを検索し、`4e30598`／`cb79e3ee`／`0722ce8f` の該当コードを照合した。iPadは先行と同じ原点差で、候補には実バーを完全に含むウインドウを選ぶ `045bd6fb` がすでにある。3枚とも対応するナビゲーションバーを明示してその本文枠で撮影する。
+- 旧時間割と未確定時限では、架空の試験・返却資料が保存クラス4-ITを範囲に含む。製品は資料の対応クラスを合算するため、通常時間割や変更にないクラスでも「現在の資料にありません」の条件が成立しなかった。選択可能で架空の通常・変更・試験・返却のいずれにも含まれない1-ITを保存し、旧解析の検査に続いて時間割タブで警告全文と保持したクラスを確認する。未確定時限の以前のクラスを維持する警告、解除の実操作、該当行と詳細も既存の検査で確認する。
+- ステータスでは、AX枠未取得時の1回164pt（本文の4分の1）の移動が6回とも探索に使われ、対象が出現した後に枠で補正する機会がなかった。「この端末」の2行に限って、枠が得られるまでは中央から本文の40%を移動し、次の観測領域に重なりを残す。枠取得後は中心へ向かう既存の3分の1上限のドラッグを行う。N47・N96の実枠を得た後の往復とは停止段階が異なる。探索回数、完全包含、実ラベルと撮影の判定は維持する。
+- カウントダウンの案内はListより外にあるシートの下端の要素。N47の部分行と異なり、Listのドラッグで案内の枠は変わらなかった。シートの実ナビゲーションバーと操作可能な「閉じる」を確認し、実ウインドウ内で同シートのナビゲーションバーより下の完全包含を撮影の条件にする。通知経路の実操作、保存済み予定、再起動後の読込警告、元の待機時間は維持する。
+- 復旧はN60のプレビュー途中の大移動と異なり、最上部の説明の実枠がバー下端と同じ位置だった。シート本文の完全包含を判定してから、実ドラッグに限り従来どおり12ptの余白を取って接触する。復旧シート内での撮影、説明、採用失敗と元の結果、再採用を確認する既存のケースと12回の探索上限を使う。
+
+### #246 正式実行のiOS 27で通知許可ダイアログを再び観測できない（2026-12-03）
+
+- `4e3059827d5939e4f8e7255f622170aa63991b47`（`cb79e3ee` のマージ）、iPhone 16／iOS 27.0の新規所有Simulator、headless、XcodeとSDK 27.2。`testNotificationPermissionPromptAndDenial` は実 `UISwitch` へ接触を1回送り、`notification-on-binding` に続き、23:34:19 UTCに `notification-auth-request` と `notification-auth-returned` を記録した。SpringBoardの許可ダイアログの45秒内の照会が成立せず、23:35:08 UTCに `ApplicationChecks+CountdownWarnings.swift:235` で失敗した。98.819秒、1件中1失敗。拒否とその後の画面確認には未到達。 [正式実行46895096665・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)
+- 実行後の通知診断で4サービスが稼働し、要求時刻周辺の診断は164,678バイト、許可コールバックは未観測。保存された `usernotificationsd` の `failure` などの選別語から通知要求との因果関係は確定できない。失敗時のXCTest撮影マーカーはログにあり、手元のログZIPで画像自体は未確認。同じ実行のiOS 26.5／GUIは121.071秒で成功し、実OSダイアログ、実拒否、拒否コールバック、拒否後の案内と必須2枚の添付名が記録された。 [iOS 27と26.5の実行ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)
+- `testNotificationPermissionPromptAndDenial|notification-auth-returned|SpringBoard` でU27・U31・N183-CI20と46861139154を照合した。46861139154のiOS 27.0は同段階で止まり、失敗画像にも許可ダイアログはなかった。iOS 26.5は実拒否後の案内で止まったが、後発の今回の実行では案内まで確認できた。 [先行実行46861139154・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46861139154/attempts/1)
+- Debian 13／Swift 6.1.2のローカル初回では、追加した幾何テスト名が生成済みカタログ `docs/test-catalog/app-ui.md` にないため `check --base 0722ce8f` が失敗した。新しい実測座標による回帰の名前を通常の生成コマンドで登録する。Linux標準の `plutil -convert json` はOpenStep変換に失敗したため、N190で使用したFoundationの一時変換で生成済みSwiftの構文を検査する。
+- Debian 13／Swift 6.1.2で実座標の幾何XCTest 14件、復旧比較10件、UIマニフェスト58件が成功。Xcodeプロジェクトを生成し、生成アプリのSwift 213ファイルと変更したUIテストの構文、生成された3つの架空クラス設定、テストカタログの整合を確認した。修正後のApple SDKでのビルド、両OSの実操作・画像、iPad互換表示の再確認は未実施。
+
+### #246 学校行事の設定入口と破損キャッシュ再取得で停止（2026-12-02）
+
+- `4e3059827d5939e4f8e7255f622170aa63991b47` の通常UI W、iOS 26.5／27.0、SDK 27.2で `testSchoolEventsCachedFetchFailurePreservesResult`・`testSchoolEventsCancellationKeepsRetryAvailable`・`testSchoolEventsSourceUnverifiedPreservesResult` が各OSで失敗した。設定tabに入り、`settings-status` に実接触を送信し、実際にステータス画面へ進んだ。その画面で `ApplicationChecks.swift:246` の「学校行事」NavigationBarの10秒待機が不成立。学校行事画面内の取得・取消・保持は未到達。初回取得失敗と保存失敗の2ケースは両OSで成功した。[実行46895096665・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)
+- 同じ実行のiOS 26.5通常UI Aで `testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair` は113.051秒で失敗した。別年度2032の正常結果と更新後の結果、破損警告の保持に到達。2033の実入力を確認し、アプリ全体へ上スワイプを送った後、y=336ptの再取得ボタンへの一度の実接触が `phase=0` から約177ms後の `phase=4`（取消）となった。`ApplicationChecks+Events.swift:155` の警告消失の20秒待機が不成立。事後のAXには正しい2033、年度欄のキーボードフォーカスとキーボード、再取得ボタン、破損警告が残った。修復結果と再起動後の確認には未到達。接触が取り消された内部理由は未確定。
+- `ApplicationChecks.swift:246|settings-status|testSchoolEventsCachedFetchFailurePreservesResult|testSchoolEventsCancellationKeepsRetryAvailable|testSchoolEventsSourceUnverifiedPreservesResult` で索引を検索し、U75とN48の画面待機、`2bc5f941` の警告ケース、現在の `SettingsView`・`AppStatusSummaryRow`・`StatusPresentation.dataSummary` を照合した。過去の通知は目的の行に触れた後に元画面に留まった。今回は「学校行事」で始まる最初のボタンを検索する共通テスト操作が、保存済み行事の状態を含む設定先頭の `settings-status` を選んだ。実際に別画面へ進んだため、行事の設定行に専用IDを付け、設定の実Listで一意かつ操作可能な行を確認して一度押す。
+- `testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair|Events.swift:155|phase=4|keyboard-did-hide` でU56、N163、N90・N92を照合した。U56は4桁一致前、N163は初回キーボード表示前で停止。今回は再取得直前に正しい2033が入り、UIKitには接触の開始と取消が届いた。ケース前半の2032の「詳細を見る」遷移では21:10:46.574 UTCにキーボードの閉鎖開始、21:10:47.215に閉鎖完了を記録した。2033入力後の上スワイプは(196.7,526)から(196.7,326)へ実配信され、失敗まで閉鎖通知なし。失敗AXのキーボードは(0,561,393,233)だった。
+- `bd5ddb7` と現行とも、年度欄はnumberPad、学校行事の実Listは `.scrollDismissesKeyboard(.interactively)` を使用する。既存の操作を検査するため、各年度の実入力後にリストの表示済み状態ラベルから画面下方へ一度ドラッグする。始点を本文領域に収め、キーボードの実枠からドラッグ距離を求め、10秒以内の実消失を確認する。再取得一回、警告消失の20秒、別年度保存と再起動後の2033の照合は維持する。このドラッグがiOS 26.5／27.0の双方で成立するかは未確認。[UIKitの対話的キーボード閉鎖](https://developer.apple.com/documentation/uikit/uiscrollview/keyboarddismissmode/interactive)
+
+### #243 標準の週警告の固定52pt判定と診断時のみの行高増加（2026-12-03）
+
+- iPhone 16／iOS 27.0 (24A434)／SDK 27.2、ライト、標準文字サイズ `large`。`testCompactWeekWarningPreview` は `b39b60be` の限定46906232508・試行1、`bb94c27c` の限定46942100269・試行1、`50552a67` の限定46946417263・試行1で、折りたたんだ実ボタンがいずれも52.333333333333314ptとなり、固定上限52ptで停止した。`50552a67` の失敗PNGにも1行の警告・週範囲・火曜1限の科目、教員、教室が見える。実タップと展開撮影には未到達。iPhone SE（第3世代）／iOS 26.5／SDK 27.2の `8e1077de` も、限定46895276881・試行1の通常の週警告ケースで52.5ptを観測し、固定上限で止まった。[iPhone 16の直近の計測なし試行](https://github.com/n624-dev/takupoke-ios/actions/runs/46946417263/attempts/1)
+- 診断専用 `af5df143` の限定46955918302・試行1では、同じiPhone 16の条件で `testCompactWeekWarningPreview` の高さ検査が74ptで失敗した。AXでは実ButtonとそのCellがともに74pt、通常のクラス選択行が52.3333pt、標準文字の週送り行74pt、表示モード行61pt。診断用のSwiftUI／UIKit枠は取得できなかった。元解像度の折りたたみPNGにおける警告の上下近傍の濃度帯は222px離れていた。元の実タップ1回と同じ週の展開を経て、折りたたみ・展開の両PNGを添付した。manifestは `failed`、欠落0枚。生成診断を入れる前の3試行との違いは確認したが、診断側の個別原因は未確定。[診断専用試行](https://github.com/n624-dev/takupoke-ios/actions/runs/46955918302/attempts/1)
+
+### 日英公開候補のLinux生成ソースの参照形式（2026-12-03）
+
+- `d5b7023c` と `e687e95b` の統合後、Debian 13／Swift 6.1.2で通常UIの日本語プロジェクトを生成してから、一時検査が製品グループ内の相対参照200件しか数えず、構文検査の前に停止した。生成器は既存の製品参照を相対パス、生成した架空の追加ソースを絶対パスで登録する。改めて両形式の実参照を対象とし、既存のN190と #248 のLinux生成の記録と同じ一時Foundation変換を使う。
+
+### #246 複数資料の週表示で標準文字の撮影範囲検査が不成立（2026-12-02）
+
+- `4e3059827d5939e4f8e7255f622170aa63991b47`、SDK 27.2、iOS 26.5と27.0の通常UI A。 `testMergedCardsFromAllSources` は時間割タブと週グリッド、標準文字の実測、通常授業の1〜2限カードの照会に到達した。`ApplicationChecks+Timetable.swift:782` の `week-multi-source-standard` で、4カードすべてを現在の週の表示範囲に収める条件が不成立。26.5は21:18:34 UTCに25.214秒、27.0は23:20:10 UTCに31.356秒で終了。拡大文字、4詳細の実操作、週末の撮影は未到達。ログの最後のカード照会は汎用のButton表記で、個別の枠やどのカードが不成立だったかは記録されていない。[実行46895096665・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46895096665/attempts/1)
+- `testMergedCardsFromAllSources|week-multi-source-standard|every card` で43748518096・44019728566・44734888974を照合した。以前は詳細を開くカードの操作可能性、AXの期限、初回起動で停止した。今回はそれらの操作前に標準文字の同時撮影条件で停止した。両OSのログZIPには、ケース開始直後のAXスナップショットと画面録画の添付名だけが記録されている。実ファイル、失敗時の各枠、対象の成功PNGは含まれていない。
+- `136974cc` と現行の撮影順、`allSatisfy` の短絡、`contained` の存在確認と枠取得を照合した。旧ログでは週グリッドの照会後に4回の存在確認と実Buttonの枠照会が続き、その後に失敗した。ソース順では通常・試験・返却を通り、4番目の月曜3限の変更が枠条件を満たさなかったと読める。科目・時限を読める実画像や各枠の座標を取得していないため、クリップの方向と量は未確定。
+- 台帳は標準・拡大それぞれの1枚に通常・変更・試験・返却を同時に収める。撮影前に1件目の通常カードだけを表示する手順に加え、4件の実枠を読み、必要な場合は外接矩形と本文領域から縦スクロールを決める。4件の表示条件を満たしたときだけ同じ撮影を行い、枠が確認できない場合や上限に達した場合は失敗する。標準・拡大・週末の3枚、横位置、各詳細の期限は維持する。
+
+### #209 Linuxの比較準備で補助ソースが不足
+
+- main `3236cc33`／旧索引前 `b4dbd647`、Linux x86_64／Swift 6.1.2、2026-12-02 06:57 UTC。架空の名称検索比較用の一時コンパイルで、`MappingRules.shortSubject` が参照する `ScheduleChange`、`PDFLesson`、`SchoolDate` と変更欄の拡張を入力一覧へ含めておらず、型検査で停止した。計測・iOSのビルドと実操作には未到達。既存の製品コードにエラーは確認されていない。
+- `MappingRules`／`shortSubject` の前後の定義とN103の名称判定を照合した。今回は通常授業名の `applying(to:className:)` と辞書の読込みを比較するため、この測定に到達しない `shortSubject` だけを一時コピーの両版から同じ範囲で外す。CIのiOS比較は該当しない。両版とも補助メソッドを含む完全なソースを同じ画面・fixtureとビルドする。
+
+### #235 Mainキューの応答を求める位置の検証
+
+- `7bbcccc5`からの審査反映途中、Linux x86_64・Swift 6.1.2・最適化ビルド。外部通信なしの400件と160件の架空応答で、Swiftの型検査とプローブの起動後に400件側の照合中のpreconditionで停止した。分岐のログは標準出力のバッファに残り、どの条件が成立しなかったか未確定。Apple SDKでのビルドや画面操作は未実施。
+- `MainActor`、`ServiceStatus`、N143・N246と、審査前後の日時の取得順を照合した。今回はアプリの起動や型検査ではなく、デコーダー呼出し前にMainキューへ送出した応答が、デコーダーの開始前に実行され得る。限定用に生成したデコーダーの入口から一度だけ応答を依頼し、完了時刻はデコーダーが戻った直後に取得する。件数・同時処理・実iOSでの操作条件を維持する。
+
+### #210 訂正画面の見出し入力後に待機の観測なし
+
+- [限定46834281452・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46834281452/job/143298740665)、`2c97c4ad`、SDK 27.2／iOS 27.0。実行identityと9,000行を確認した。先行行入力は同じ処理IDで進行中の次の入力・取消を確認し、最新結果は問題0件だった。07:52:03 UTCの見出し欄の接触から実入力、キーボード閉鎖、AXの入力値確認へ進んだ。その後 `workbook-closing-waiting` が30秒で現れず、ケース232.556秒で失敗。「閉じる」のタップには未到達。
+- `ChangeWorkbookEditor`、`workbook-closing-waiting`、`fixture-workbook-header-6` で検索し、N153の再起動後のAX停止と今回の入力配送を照合した。失敗画像を復元し、71,915バイト、SHA-256 `5e5148e8f6f31d04c71d3b0c08438af463c468cc6e1831fba43af430be5b5227` を確認した。編集済みの「科目(担当教員)9」より後に「変更前」から「更新日時」までが表示されていた。`editableWorkbook` が不足する省略可能列を補うため、テストが編集した添字6と診断が読んだ `headers.last` は異なっていた。同じ実入力欄の添字6へ診断対象を合わせ、9,000行、チェックポイント、閉じる・取消と同じ処理IDの照合を維持する。
+
+### #209 限定実行の上限式を検査するローカルケース
+
+- `3236cc33`を基点にした独立ブランチの作業差分、Linux x86_64／Swift 6.1.2、2026-12-02の最初のUI manifest検査。54件中 `test_retained_row_checks_the_current_visible_screen_before_and_after_relaunch` の1件が、限定ワークフローの期限の式を照合する段階で失敗した。式に名称計測の条件があり、元の条件だけを表す固定文字列と一致しなかった。Apple SDK・Simulator・正式公開チェックは未実行。
+- `TKPK_RELAUNCH_RUNNER_SECONDS`、`Runner.*上限` で限定実行43767607953と44789807104を照合した。どちらもSimulatorを起動したあとの時間切れで、今回は静的検査の不一致。元の行確認とiOS 26の配色の条件・上限、その他の従来ケースの上限を保持し、名称計測の追加条件を含む式と120秒の清掃枠を照合する。
+
+### #235 通常UIの生成プロジェクトで計測用デコーダーの引数が不整合
+
+- `9bece458`、Linux x86_64／Swift 6.1.2のSwift 6型検査。通常、`all`、従来の `status-settings` は共通fixtureをコンパイルするが、元のデコーダーに `probeAtEntry` がない。共有fixtureと実デコーダー、生成したワーカーを組み合わせた最初の型検査で3構成が `extra argument 'probeAtEntry' in call`。限定4構成は成功。Apple SDKのビルド・画面操作は未実行。
+- `型検査`、`ServiceStatus`、N143を照合した。同じく構文検査を通った後の型不整合で、今回は隔離ではなく限定ソースと共有fixtureの呼び出し規約が原因。計測用デコーダーを限定の生成箇所から渡し、共有fixtureが両方のデコーダーの構成で型検査を通ることを確認する。Mainキューへの通知箇所、取消と結果採用の検査を維持する。
+
+### PR #245の手動訂正で教室の確認を探す向きと準備時間を確認（2026-12-02）
+
+- `123ceef3`、46852366520試行1、iOS 26.5／SDK 27.2。教室入力直後は科目の実確認まで下方に1回移動した。その後、教員確認と送信無効を照合した11:55:33 UTCから、上方にある教室を下方へ2回探し、反転後3回で実確認した。教室確認の直前は11:56:41 UTC（約68秒）。3項目の確認・プレビュー・4項目目の拒否まで通過。採用ボタンを探す途中の12:01:22 UTCで準備込み2400秒に達し、終了124。起動だけで451.9秒。採用接触と再起動は未到達。 [iOS 26.5手動訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122611)
+- 同試行のiOS 27.0手動訂正、同SDK。教室入力後の科目と続く教員の実確認・送信無効まで通過。教室を下方へ2回探してから反転し、さらに上方へ2回移動した。12:43:55 UTCに `ManualAssistanceChecks+Navigation.swift:45` の現在のList列挙が `Timed out while evaluating UI query`。904.632秒、終了65。教室の確認ボタンには未接触。XCTest照会が停止した下位原因は未確定。 [iOS 27.0手動訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122310)
+- `manual-ack-cell`、`Could not observe the current native Button`、`Timed out while evaluating UI query` で正式45448844241の教室照会と、`c51b8b70` のiOS 26.5限定46848833790を照合した。#245は教室から科目へすでに下方を探す。限定成功のソースでは教員から教室へ上方を起点とし、反転なしの3回で実教室ボタンに到達した。限定ケース1073.824秒、準備と清掃込み2049.8秒、Simulatorの起動157.1秒。限定成功には同ブランチのほかのテスト差分と異なるRunner時間もある。#245には教室の確認だけに上方の開始ヒントを渡し、16回上限、可視性と有効性、実接触と各確認、採用・再起動の判定、Runner上限を維持する。 [iOS 26.5限定実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46848833790)
+
+### PR #245のiOS 26.5通常BはRuntime準備で停止、通常Aの保存再編集は完走（2026-12-02）
+
+- `123ceef3`、全体46852366520試行1、iOS 26.5通常B／SDK 27.2。11:14:44 UTCに既存Runtimeの削除が `CoreSimulator.simdiskimaged.SimDiskImageError` code 30（MobileAsset未回収）を返し、実行は11:15:18 UTCに終了1。既存Runtimeの交換段階で、XCTestと通常Bの操作は未開始。 [iOS 26.5通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122214)
+- 同じソースの保存済み変更行ケースはiOS 26.5で424.539秒、iOS 27.0で683.926秒で完走した。両OSで反映直後と再起動後にCの保持とBの除外を確認した。 [iOS 26.5通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122268) · [iOS 27.0通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46852366520/job/143363122211)
+
+### PR #244のiOS 27通常Bで通知日の削除直後に古い値が返る（2026-12-02）
+
+- `ab85c616`、全体46845439230試行1、iOS 27.0／SDK 27.2。`testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors` は標準文字サイズの横並びと初期値7を確認した後、10:20:43 UTCに `ApplicationChecks+Notifications.swift:470` で削除後の期待値が空、実TextFieldの照会値が7となって失敗した。126.950秒。アプリは `field-edit-changed` を記録し、失敗時のPNGにはカーソルのある空欄と無効な「保存」が表示された。後続の入力上限・保存・エディタの再表示の検査は未到達。 [iOS 27.0通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46845439230/job/143339174845)
+- `Native editor must contain the complete input|field-edit-changed|typeText` で140839794585の試験名入力を照合した。前回は空から入力全文、今回は7から空への更新で、両方とも入力直後に画面とAXの値が一致しなかった。既存の入力照会と同じ10秒内に同じ実TextFieldから期待する値を確認する。空欄はAXの実空文字列と照合する。一度の実入力、保存の無効／有効、両エディタを開き直したときの保存値の検査を維持する。Linux Swift 6.1.2の構文検査とテスト一覧の照合は成功。iOSの確認は未実行。 [先行の試験名入力](https://github.com/n624-dev/takupoke-ios/actions/runs/46099518301/job/140839794585)
+
+## PR #245のiOS 27通常Aで変更行グループの学年入力を照合できない（2026-12-02）
+
+- `372f4b18595ee5fe9291fd13013f459857b916fc`、[全体46892941993・試行1のiOS 27.0通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830206)、SDK 27.2。`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` は除外操作を通過し、6行目を選択した。アプリに入力欄の接触、編集開始、`1` と改行の送出後の編集変更・終了、キーボード閉鎖が記録された。16:53:20 UTCの `change-group-value` 実TextField照会後に再照会は記録されず、16:53:30に失敗診断を開始。`ApplicationChecks+Changes.swift:222` の `1` との照合は10秒以内に成立せず、149.408秒で失敗した。XCTestの失敗PNG（84,370バイト、SHA-256 `0e214ce85d7263ccb71061b1b49ae8f86a5ac89ed034348b67303589c5c5311b`）は実欄の `1`、キーボードの消失、6行目の選択と7行目の未選択、「選んだ行に入力」の有効表示を示した。入力の確定ボタンへの接触と後続の保存・再起動には未到達。照会で返った値と遅延の下位原因は未確定。
+- `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch|change-group-value|選んだ行に入力|field-edit-changed|typeText` で `176cb981`、`08cfd671`、`5f7c3c11` と `123ceef3` を照合した。`176cb981` の基点は入力後のボタン実接触からの遷移で止まり、今回は実欄の照会が先に止まった。`5f7c3c11` の試験名では入力直後の一度の値照会が空だったため期限付き照会に変えた。今回は同じ10秒の照合をすでに持つ。`08cfd671` の同ケースでは、実描画があった保存後の解析状態を、実画面の単一snapshotから読むよう変更した。`123ceef3` のiOS 26.5／27.0では同じ学年入力コードと画面でケース全体が成功した。
+- 修正は改行による編集終了後、現在のアプリのsnapshotから `change-group-value` の実TextFieldを一意に検出し、同じsnapshotの `value` を10秒以内にその行の学年と完全一致で確認する。`2ec1f1e8` の[限定 `rows` 46934024615・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46934024615/attempts/1)はiOS 27.0／SDK 27.2で634.674秒。6行目と7行目の入力・確定、反映の取消と確定、除外と保持、再編集と再起動まで成功した。
+
+## PR #245のiOS 27通常Aで破損カウントダウンの予約取消が完了しない（2026-12-02）
+
+- `372f4b18595ee5fe9291fd13013f459857b916fc`、[全体46892941993・試行1のiOS 27.0通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830206)、XcodeとSDK 27.2。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は16:54:25 UTCに開始し、破損警告、追加不可、再読込を通過した。16:55:00 UTCに確認ダイアログの「通知を取り消す」を押し、アプリへの接触配送が記録された。`ApplicationChecks+Notifications.swift:195` で10秒以内に取消完了文を確認できず、16:55:12 UTCに47.554秒で失敗。失敗時のAXには「予約済みのカウントダウン通知を確認できません。もう一度お試しください。」が表示されていた。初期化・登録・再起動は未到達。この実行に取消時の実応答時刻は記録されていない。
+- `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration|予約済みのカウントダウン通知を確認できません|pendingStorageRecoveryIdentifiers` で #134・#157・N183-CI3 を照合した。#134は取消の処理中に停止し、今回はN183-CI3と同じ再試行案内まで到達した。製品は確定後6秒まで実保留一覧を照会し、一覧が得られたときに対象の予約を取り消す。#244の準備照会は下記の別実行で観測した。
+
+## #244 限定iOS 27で破損カウントダウンの実保留一覧を待つ準備が停止（2026-12-02）
+
+- `467c862d`、[限定46913195868・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46913195868)のiOS 27.0／XcodeとSDK 27.2、`countdown-storage`。`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は設定画面、破損警告、追加不可、再読込を通過した。18:23:13 UTCに同じ所有アプリの `countdown-storage-preparation-pending-start` を記録した。18:23:34 UTCの90秒指定の存在照会が最初の存在確認で返り、18:23:38 UTCに `ApplicationChecks+Notifications.swift:195` で失敗した。ケース45.998秒。失敗時のAXに準備表示「確認中」があり、準備完了のイベントは記録されなかった。通知取消・初期化・新規登録・再起動は未到達。テスト後の通知サービス照会・ログ収集も期限に達した。
+- `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration|countdown-storage-preparation-pending|pendingStorageRecoveryIdentifiers|ApplicationChecks+Notifications.swift:195` で #134・#157・N183-CI3 を照合した。#134とN183-CI3は取消確定後に停止した。今回は準備照会を約24秒観測し、「確認中」のラベルを一度比較して停止した。90秒以内の実応答の有無は未確認。#157の同じOSとSDKでは、別の復旧ケースの初回の実保留一覧が70.86秒で返った。
+- `e6a603b1` の[限定46944934030・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46944934030/attempts/1)は同じOSとSDKで、同じ静的テキストのIDと「応答あり」の完全一致を90秒待った。19:13:05 UTCに実照会を開始し、19:14:39に `countdown-storage-preparation-pending-unavailable` を記録した。19:14:59の失敗時AXには「応答なし」が表示され、ケースは135.004秒。通知取消・初期化・新規登録・再起動は未到達。実コールバックが期限後に返ったか、OSサービスが要求を受信したかは未確認。
+- `87cf80bf` の[#244全体46891711658・試行1のiOS 27.0通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567566)は同じSDK 27.2で、事前照会を挟まず、確定後の取消完了文・初期化・新規登録・再起動後の表示を確認し、19:23:05 UTCに118.219秒で成功した。同ジョブの変更行は失敗。#245は通常ケースの確定後の実照会6秒・表示待機10秒と、後続の実操作を使う。
+
+## 専用診断のiOS 27で準備応答後の画面照会と学校通知の別ケースが停止（2026-12-02）
+
+- `8f3cf78a` の[専用 `countdown-storage-service` 46952489430・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46952489430/attempts/1)はiOS 27.0／XcodeとSDK 27.2。`countdown-storage` では `027a634a` のネイティブ要求が同期復帰し、アプリ内の記録時刻で53.78秒後に生コールバック、続いて `countdown-storage-preparation-pending-complete` が記録された。その後「予約済み通知を取り消す」の画面照会に進み、19:50:42 UTCに `ApplicationChecks+Navigation.swift:142` のsnapshot照会が時間切れで、359.887秒で失敗した。実取消確定は未到達。
+- 別のシミュレーターの `countdown-school-notices` は、19:49:40と19:49:46 UTCに `6e968a1a`、`ca9c5642` の要求と同期復帰を記録し、観測内に対応するコールバックがなかった。最初の通知状態を照合する `ApplicationChecks+Notifications.swift:149` で19:50:57 UTCに94.488秒で失敗し、4件の予約照合までは未到達。どちらも別条件の専用実行で、#245の通常フローの取消応答時間を示す記録は得ていない。
+
+## iOS 27の変更行と通知日の操作前に可視範囲の照会が停止（2026-12-02）
+
+- `87cf80bf` の[#244全体46891711658・試行1の通常A](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567566)はiOS 27.0／SDK 27.2。変更行ケースで4行目の実入力とキーボード閉鎖の後、「この行を除外」の存在を2回再照会し、アプリ枠の再照会で `ApplicationChecks+Navigation.swift:138` が時間切れ。19:20:28 UTC、ケース647.028秒。4行目の除外解除と二度目の保存は未到達。[同試行の通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46891711658/job/143500567394)は個人予定に数字 `2` を入力し、キーボード表示を確認した後、`countdown-delete-reminder-0` の存在を2回再照会して同じアプリ枠の照会で停止。16:07:35 UTC、ケース371.225秒。削除と保存に未到達。
+- `この行を除外|予約済み通知を取り消す|countdown-delete-reminder-0|Timed out while evaluating UI query` でN153、N239、先行の通知日数のキーボード照会と #245 の学年入力を照合した。N153のキーボード列挙、N239の接触時間、#245の6行目の入力値照会と異なり、今回は後続操作前のアプリ枠またはTabBarの照会で止まった。#244の専用診断での通知取消も、上記のとおり実ボタンへの接触前に停止した。
+- #244の `d6bbbf5d` と `a9f70722` を取り込み、該当する3操作で現在の可視範囲と対象の枠を同じ実スナップショットで読む。4行目の操作準備の45秒以内には、同じ観測でスイッチの外枠・有効状態・値を取り、一意な実内部スイッチの値と照合して0.33秒の操作を送る。通知日の削除は実キーボードの枠を必要とする。通知取消は続く確認ダイアログと製品の実照会・完了表示を引き続き検査する。iOSでの候補の結果は未確認。
+
+## #245 iOS 26.5通常Bの週送りで高さ調整の実枠間隔が99.651ms（2026-12-02）
+
+- `372f4b18` の[全体46892941993・試行1の通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/46892941993/job/143504830312)はiOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は17:51:10 UTCに `ApplicationChecks+WeekAppearance.swift:490` で高さ調整中99.6515msを観測し、90msの基準を超えた。26枠で欠測0件。往路で停止し、ケース59.042秒。
+- `461c5d15` の[限定46945152318・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/46945152318/attempts/1)は同じOSとSDKで着地を計測し、往路の最大66.370ms、復路49.968ms。28／29枠で欠測0件、ケース48.541秒。90msを超えた事象は限定1回では再現しなかった。通常UIは元の90ms基準と既存の計測を使う。
+
+## #245 iOS 27通常Bでお気に入り追加後のリンク照会が停止（2026-12-03）
+
+- `9260119f`（PRのmerge `50837f3`）、SDK 27.2／iOS 27.0。`testLinkPreferencesSurviveRelaunch` は架空リンクAの実メニューで解除し、前プロセスを終了して一回再起動した。続く実長押しと「お気に入りに追加」のタップを配送し、00:56:04 UTCに `ApplicationChecks+Settings.swift:552` の `Failed to get matching snapshots: Timed out while evaluating UI query` で失敗した。ケース339.701秒。失敗PNG（40,378バイト、SHA-256 `76d98617fd4ba66ecb537f4affea92e006f9ec3a9ba1ef65bf1bb38bdb3fcc95`）には一覧の架空リンクAに黄色の星が表示されている。主操作のタップとSafari本文の検査は未到達。 [通常UIの実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46963815599/attempts/1)
+- `testLinkPreferencesSurviveRelaunch|matching snapshots|LINK_CONTEXT` でU54、N161、N242と当時のコードを照合した。メニューが出なかった事例や、実タップ後にSafari本文を照合できなかった事例より、今回は追加と最初のリンク照会の間に絞られる。`dfb185c2` で導入した「追加」前の `firstMatch` を再使用する照会を、追加後の現行AXスナップショットで実リンクボタンを一意に確認し、観測したラベルから新しく操作可能性を取得する経路に変えた。照会は従来どおり10秒。一回の実タップから実Safariの架空本文30秒、実Close、本文消失と一覧復帰を検査する。既存の解除・終了・再起動・追加も同じ経路を使う。今回のタイムアウトの下位原因は未確定。
+- Linux x86_64／Swift 6.1.2でSwift構文、UI manifest 56件（リンク関連2件の再実行も成功）、UI Runner 18件、catalog 499ファイルと空白検査が成功した。差分確認で元の一回の実主操作、Safari検査、終了・再起動と週送りのコードを照合した。変更後のApple SDKビルドと実UIは未確認。
+
+## #245 iOS 27通常Aで連続週送りのセットアップ中に終了の確認が返らない（2026-12-03）
+
+- 同じ実行・SDK 27.2／iOS 27.0。直前の変更行のケースは成功した。`testConsecutiveWeekPullsTrackOverlappingContactsWithoutRepeating` のセットアップは00:48:46 UTCにPID 23773の終了を要求し、00:51:03 UTCに `ApplicationChecks.swift:135` で同PIDからPID 0への `Failed to terminate` を記録した。ケース137.422秒。失敗PNG（601,861バイト、SHA-256 `db515c1fecd4806a118616b83598b3a28927eeaf3ff6d6b94c4efbab5770c35f`）はSpringBoardを表示している。XCTestは終了成功を確認できず、新しいプロセスの起動と連続ドラッグは未到達。同じ実行のiOS 26.5通常Aでは同じケースが33.305秒で成功した。 [通常UIの実行](https://github.com/n624-dev/takupoke-ios/actions/runs/46963815599/attempts/1)
+- `ConsecutiveWeekPulls|Failed to terminate|notRunning` でN179、N185、N187-CI6を照合した。N185の手動ケースにも終了要求に対するPID 0のエラーがある。今回は前のケースのプロセスを次のセットアップで終了する箇所に当たり、N179のHome待ちやN187-CI6の実接触不足より前に止まっている。次のケースは同じテストランナーで再度の終了要求を出さず、`Not Running` を確認して一回起動した。終了確認が返らなかった原因と失敗時点のプロセス状態は未確定。終了確認、元の再起動と週送りの判定は従来のコードを使う。
+
+### 日英公開候補のPython検査と #245 の競合解消（2026-12-03）
+
+- Debian 13／Python 3.12.14。通知ライフサイクル16件の終了後、次の `test_application_ui_runner` が未解決だった `tools/ui_test_manifest.py:117` を読み込んで停止した。XCTest・アプリの起動には未到達。初回の統合側のPythonプロセスと次の統合作業が同じ作業ツリーを使用したことが原因。両分岐を解消し、現在の台帳で通常UIマニフェストとランナーを再実行する。
+
+### #243 実iPhone SEが標準iPhone側の初期表示検査へ進む（2026-12-03）
+
+- `ce642fa7faa1034a3e7e0a018fcfbff70b5875f1`、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク、標準文字 `large`。`testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery` は、Xcodeのビルドが報告した `TARGET_DEVICE_MODEL=iPhone14,6` と同じ所有UUIDで実行した。XCTestの実行情報はiOS `26.5.0`。折りたたみ警告と通常クラス選択行は両方52.5pt、実倍率2倍であり、相対高さの検査を通った。06:11:58 UTCの `WEEK_WARNING_HEIGHT` は `scroll=false` を記録し、06:12:04 UTCに `ApplicationChecks+Timetable.swift:984` の標準iPhone向け初期テキスト包含で終了した（51.353秒）。実スクロール・展開には未到達。XCTestから見た端末モデル変数と画面寸法の個別値は観測しておらず、`false` の下位原因は未確定。[限定47045433830・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47045433830/attempts/1)
+
+### 12月3日の公開候補で見つかったビルド・UIランナーの停止
+
+- `dba576dc` の [SE限定47049729874・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47049729874/attempts/1) は iOS 26.5／SDK 27.2のXCTestコンパイル時に停止した。ApplicationChecks+Timetable.swift:1147 の `screen(...)` は、SEの条件にだけ含まれる同名のローカル変数が画面検査メソッドを隠し、`cannot call value of non-function type 'CGSize'` になった。スクロールと撮影は未到達。
+- `79b2b946` の [4カード限定47049120361](https://github.com/n624-dev/takupoke-ios/actions/runs/47049120361/attempts/1)（iOS 27.0）と[行事キャッシュ限定47049306810](https://github.com/n624-dev/takupoke-ios/actions/runs/47049306810/attempts/1)（iOS 26.5）は、どちらもSDK 27.2のビルドを完了した。XCTestの起動前に macOS の Bash が、証跡出力なしの空配列を `result_args[@]: unbound variable` とした。後続の `remaining.log` 不足はこの停止の結果で、アプリやXCTestの合否は未確認。
+- `66203b69` の [英語限定47048896027・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47048896027/attempts/1) は iOS 27.0／SDK 27.2の通常英語画面4件が成功し、独立のVoiceOverケースだけ失敗した。ApplicationChecks+Timetable.swift:793 では最初に対象科目を含んだ発話が時刻の後で終わり、教員・教室までの検査が成立しなかった。最初の発話に続く読み上げの有無はログで確定できない。
+- `d10e3b04` の [週送り計測47047718544・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47047718544/attempts/1)（iOS 26.5／SDK 27.2）は XCTest が最初の週送り操作をする前に Time Profiler の開始通知を確認できず停止した。この実行では着地の描画時間を計測できていない。
+
+### 統合候補のmacOSホスト検査が変更前の資料種別の比較でコンパイル停止（2026-12-03）
+
+- `4e5a816b` の [週送り限定47070599114・試行1のホスト検査](https://github.com/n624-dev/takupoke-ios/actions/runs/47070599114/job/144128726688) は、Xcode 26.6のmacOSホストで08:56:26 UTCに `TimetableModelTests.swift:382` の `cannot convert value of type 'ChangeBaseCandidate.Source?' to closure result type 'String?'` を記録した。テスト実行には到達していない。同じ候補のLinux Swift 6.1.2の853件は成功した。iOS 26.5と27.0の実描画は別ジョブで確認中。
+- `TimetableModelTests|ChangeBaseCandidate` を検索し、`3236cc33` の既存アサーションと現在の `Pair.source` を照合した。macOS専用のテストで、資料種別の列挙値を期待文字列と比較していた。列挙値の表示名を取り出して、離れた2時限でそれぞれ期待した試験・返却資料の表示名になることを引き続き確認する。
+
+### #243 文字を拡大した4資料の同時撮影で右端のカードが画面外（2026-12-03）
+
+- `4e5a816b`、[4カード限定47069504726・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069504726/job/144124999705)、iPhone 16／iOS 27.0／SDK 27.2。標準文字で4カード同時の画像を添付。拡大後は09:03:27 UTCの縦スクロール後に4カードの上下が表示範囲に収まったが、右の試験返却カードの右端392.67ptがグリッドの右端377ptを15.67pt超えた。グループ幅329.67ptは表示幅361pt以内。`ApplicationChecks+Timetable.swift:855` で条件不成立となり、284.991秒で終了した。失敗PNG（124,576バイト、SHA-256 `667b99e46249b488d30a3bea1c752ff6260affa1014b74b63ff6e80f0e98962f`）で右端の文字の見切れを直接確認した。4詳細と週末表示は未到達。
+- `testMergedCardsFromAllSources|week-multi-source-enlarged|every card` で46895096665と当時の縦スクロールを照合した。製品の拡大時は既存仕様どおり横にスクロールできる。拡大時の撮影に限って、4枠の実測から次の縦または横の接触を決める。横の接触はグリッド内から中央方向へ行い、実測4枠の完全包含、同じ週、探索6回の上限、元の3枚の撮影と各詳細を維持する。
+- `0c4f363e` の [再検証47073548328・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47073548328/job/144138805843)（同じiOS 27.0／SDK 27.2）は標準と拡大で各4枠が収まり、2枚を添付して4種類の詳細を開閉した。週末への実横ドラッグ後、週末の可視確認が09:24:57 UTCに `ApplicationChecks+Timetable.swift:188` で時間切れ（201.119秒）。照会は日曜見出しの枠取得で再試行し、行事に達しなかった。終了時のAX一覧には土曜授業、日曜見出し、日曜行事がいずれも表示範囲にあり、失敗PNG（SHA-256 `8df995bc1fa1a274a63a41b77eac61ef66720b9230482999fd41a78f634ec881`）でも直接確認した。
+- `weekendReady|snapshot|testMergedCardsFromAllSources` で週末の再照会と、既存の4つの詳細を開く前のスナップショット方式を照合した。実グリッドと3つの実要素を同じ一覧で観測する。一回の横ドラッグ、10秒の期限、土曜カードと日曜見出しの完全包含、日曜行事の文字中央の表示、週と撮影3枚を維持する。
+
+### #243 iPhone SEの最大文字設定直後に週警告の探索方向が逆（2026-12-03）
+
+- `3b1ff32f` の[SEの限定47069151401・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069151401/job/144123809137)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、ダーク日本語。標準文字の警告とクラス行はいずれも52.5pt。実スクロール後に火曜1限の科目・教員・教室を確認し、09:05:17 UTCに撮影した。警告の折りたたみ・展開、資料詳細の撮影も成功。その後、最大文字に変えると週一覧先頭に戻り、警告のAX枠を取得できないまま上方の行を探す操作を繰り返した。09:07:21 UTCに `ApplicationChecks+Navigation.swift:306` で失敗、181.057秒。候補を探す時点では実クラス行が230.5〜391.5pt、本文は147〜584pt。失敗PNGでも週範囲がタブバー付近にあり、警告行はさらに下にある。 [撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/47069151401/artifacts/15702807136)
+- `testTimetableWeekWarnings|最大文字|UI_VISIBLE` で46850975487と大小切替後の表示を照合した。以前は拡大した警告を確認した後の日付見出しで停止していた。今回は警告の枠が得られる前で、クラス選択が画面内にあるときは下方の行を探す。探索時は隣り合う可視範囲を重ね、枠を取得した後は既存の実測に従う。6回の上限、最大文字での実警告の高さ・全文・展開、資料復旧、撮影20枚の条件を維持する。
+- `40294fe9` の[再検証47074180350・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47074180350/job/144140998793)（同じSE／iOS 26.5／SDK 27.2）は、09:34:34 UTCまでに最大文字の折りたたみ、展開、日付見出しを含め15枚を添付した。終了操作を完了し、09:34:38に保存済み復旧資料の検証用の2回目のアプリ起動を一度要求した。その架空アプリのPID40276が `TakupokeApp.swift:154` の `Synthetic fixture initialization failed: invalidState` により09:34:42に停止。XCTestは09:35:02にアプリ停止を記録した（299.281秒）。保存済み資料表示と週移動は未到達。
+- `week-warning-recovered|invalidState|dedicatedTimeDate` で架空復旧資料と保存条件を照合した。返却資料には専用時刻の日付をすでに指定していた。Linux Swift 6.1.2では同じクラス・解析日付・時限・資料属性と架空PDFバイトで2種類の失敗記録を保存し、復旧結果で置き換えて再読込する検証が成功した。iOSのゲストでは終了後の保存処理の位置が分からないため、次の限定比較は架空データの準備、ストアの開閉、各種類の保存前後に固定の段階名だけを記録する。画面操作・合格条件と製品の保存経路を維持する。
+- `28204bba` の[段階付きSE限定47079513651・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079513651/job/144159441227)では、同じiOS 26.5／SDK 27.2の復旧起動でストアが開き、試験資料の保存が成功した。10:12:55 UTC、返却資料の保存開始まで記録し、その保存が `invalidState` で止まった。画面ケースは436.483秒。 [標準・最大文字の架空画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079513651/artifacts/15708285900)
+
+### #247 英語の実画面4件通過後にVoiceOverの最初の移動命令が失敗（2026-12-03）
+
+- `dde94157` の [限定47069175810・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/job/144124210845)、iPhone 16／iOS 27.0／SDK 27.2／英語（米国）。通常画面は4件すべて成功し、英語のホーム日付、週選択の両側の矢印を撮影できた。独立VoiceOverでは、09:05:32 UTCに有効状態、09:05:35に実見出しへの接触と解放の配送を記録した。45秒以内に発話が返らず、09:06:21の最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` で終了した（110.095秒）。カードの発話は未到達。 [英語の撮影artifact](https://github.com/n624-dev/takupoke-ios/actions/runs/47069175810/artifacts/15702752774)
+- [GUIでの単独比較47074867306・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47074867306/job/144143373609)（`9662e4e2`、同じiPhone 16／iOS 27.0／SDK 27.2／米国英語）も、所有画面を開き、実VoiceOverを有効にし、09:35:42 UTCに時間割見出しへ接触した。45秒内の発話なし、最初の `moveForward` が同じCode 3（113.304秒）。GUIを開くこととケースを単独実行することだけではこの環境で回復しなかった。
+
+### #247 英国英語の曜日区切りがLinuxとmacOSで異なる（2026-12-03）
+
+- `7f8f1f9f` の [Appleホスト限定47071738959・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47071738959/job/144132648175)、macOS／Xcode 26.6。コンパイルは完了。09:10:10 UTCに `JapaneseDateDisplayTests.swift:50` で、英国地域の `Thu 1 Apr` とLinuxに合わせた期待値 `Thu, 1 Apr` が異なり、976件中1件だけ失敗した。別ジョブのiOS SDKビルドは成功。米国の `Thu, Apr 1` と日本語の曜日括弧書きは同じテスト内で通った。
+- `JapaneseDateDisplayTests|monthDayWithWeekday` で実出力とFoundationの地域書式を照合した。英国の曜日・日・月の順序と各値は固定し、観測した区切り2種類のどちらかを要求する。米国、日本語、日付値の比較、アプリの表示ロジックは維持する。
+
+### 統合候補のiOS 26.5週送りで着地直後の描画が95.897ms（2026-12-03）
+
+- `4e5a816b` の [週送り限定47070599114・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47070599114/job/144128727022)、iPhone 16／iOS 26.5／SDK 27.2。`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` は09:14:40 UTCに `ApplicationChecks+WeekAppearance.swift:498` の90ms条件で停止した。直前の枠が0.301865秒、次が0.397868秒。欠測・着地後の週本文再作成・計測用グリッドアクセスはいずれも0。スライド終端から次枠までの主スレッドCPU増加は約87.83ms。昇格からスクロール復帰までは0.59ms、最初の配置更新の処理は約0.74ms。ケース46.842秒。共通授業時刻・行事週のケースは253.439秒で成功した。
+- `horizontal-arrival|weekContentBuildsAfterArrival|TimetableWeekNoticeRows` で通常Bの46892941993、先行限定46945152318と現在のListの更新を照合した。授業の再作成が0でも、警告行の親は週IDが変わるたびに別のビューとして扱われていた。週切替時に警告の開閉状態だけをリセットできるようにし、List上の識別は維持する。今回の描画停止の全内訳と修正効果は未確定。90ms・実ドラッグ・週と警告の表示・VoiceOver・復旧後に週を変える警告の既存検査を維持する。
+
+- `1de40d75` の [週送り限定47075688845・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47075688845/attempts/1)、同じSDK 27.2ではiOS 27.0の実週送りと行事週、macOS検査は成功した。iOS 26.5は往路を完了した後、復路の着地直後152.510msで停止した。主スレッドCPUの増加は約145.40ms、欠測・着地後の週本文再作成は0。ケース66.559秒。同じiOS 26.5の共通時刻・行事週は195.522秒で成功した。Listの行IDを安定させてもiOS 26.5の停止は残っている。
+- `bac07ee8` の [統合PRのiOS 26.5通常B、47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466239) は、着地後133.240msで90msの条件を超えた（`ApplicationChecks+WeekAppearance.swift:498`、40.493秒）。このジョブのコミットに日付ラベルを共用する変更は入っていない。変更を含む限定47097380696は往路83.320ms、復路66.497msで合格した。正式の次の実行でも90msは維持する。
+
+### 統合PRのiPad互換ウインドウのタブを実接触で選択できない（2026-12-03）
+
+- `bac07ee8` の [統合PRのiPad警告47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849380)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。ホームの警告を確認してアプリを終了・起動した後、`testIPadRunsTheProductWarningInPhoneCompatibilityMode` は10:15:18 UTCに `x=0` 起点のタブバーから `(248.83, 1121)` の画面座標へ1回の接触を送った。10:16:08に `ApplicationChecks+Navigation.swift:24` で選択待機が失敗した（98.518秒）。終了時のAXでは互換ウインドウ内の同じタブバーの画面起点は `x=205`。処理前の実座標系が切り替わるまでの時間と、実UIKitへの接触先は未確定。時間割と警告の撮影は未到達。
+- `NativeTabActivation|互換ウインドウ|native tab tap did not select` で46861139154、46895096665、U63と照合した。互換資料テストのタブだけ、一意の実アイコンを確かめ、接触直前にXCTestで所属ウインドウを解決してアイコン中央に0.1秒の実接触を1度送る。元の45秒の選択条件、遷移先、警告・週グリッドの観察と3枚の撮影を維持する。
+- LinuxのUI契約検査は、最初の案が共通タブ操作に座標照会を持ち込んだため `test_both_suites_use_the_same_native_tab_contact` で拒否した。iPad互換の警告テスト内に操作を限定すると同チェックが成功した。既存iPhoneの接触コードは変更しない。
+- 同じ `bac07ee8` の [日本語の正式iPad互換47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466653) も、ホームの実警告を撮った後、タブバーを `x=0` の枠として `(248.33, 1121)` に一度接触し、108.894秒で失敗した。終了時のタブバーの実枠は同じく `x=205`。米国英語の正式ジョブと同じ停止段階で、修正済み米国英語の限定47092623388では同じ入口と展開、対象日見出し、撮影に成功している。日本語の限定でも既存の撮影と実ラベルを確認する。
+
+### 統合PRのiOS 27通常Bで設定画面の照会が時間切れ（2026-12-03）
+
+- `bac07ee8` の [統合PRの通常B47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466294)、iPhone 16／iOS 27.0／SDK 27.2。`testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch` はオレンジの画面撮影後、10:17:16 UTCに本物の設定タブへ接触し、選択済みを確認した。続く設定の `NavigationBar` の照会が内部で2回再試行し、10:20:41に `ApplicationChecks.swift:256` の `Timed out while evaluating UI query` で終了（287.622秒）。週送り・カウントダウン・リンク設定・復旧など同じ通常Bの他のケースは後続を含め成功した。タブ選択が消失した形跡や下位の待ち先は未確定。
+- `NativeTabActivation|timed out while evaluating UI query|NavigationBar` で44741890239と現行の状態取得を照合した。選択済みタブの先に実遷移先があることを同じ10秒の範囲で確認する。実ウインドウのAXスナップショットから該当する一意のバーを読み、枠の取得と同じ観測で判定する。実タップ・選択判定・色の画素検査は維持する。
+
+### 統合PRのiOS 27通常Aの空状態と保存期間の撮影（2026-12-03）
+
+- `bac07ee8` の [統合PRの通常A47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466198)、iPhone 16／iOS 27.0／SDK 27.2。`testEmptyDataCanBeConfigured` は10:14:56 UTCに `ApplicationChecks+Navigation.swift:306` で停止（67.654秒）。学校行事の「未取得」アンカーが存在せず、実AXには当年度の「取得済み」と詳細・更新のボタンがあった。リンクと時間割の未取得撮影は先に成立した。後続の `testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals` は10:26:27に `SimulatorIdentityTestCase.swift:185` で停止（9.113秒）。架空の保存期間復旧ダイアログ自体は出たが、結果撮影までにその起動の言語を観測していなかった。同じジョブの `testChangedRoomInHomeWeekAndList` は時間割タブが選択されず 155.881秒で停止した。後続と他のジョブは継続した。
+- `testEmptyDataCanBeConfigured|resetForIsolatedLaunch|confirmNativeLocale` で既存の架空年度の分離と46035493275の保存期間の確認順を照合した。空状態を作る場合も、作業用Simulator内の架空行事キャッシュを初回準備時に消去する。期間ダイアログは実表示中に撮り、閉じた直後かつ同じアプリ起動の実言語と照合して添付する。読み取りエラー画面で起動準備が成立しない場合は、同じOS言語・地域を架空アプリの確認専用要素から取得する。製品と実画面の合格条件は維持する。
+- 同じ通常Aの教室変更テストでは10:01:30 UTCに、詳細シートが閉じた後の時間割タブの実アイコン中央 `(237.67, 792.83)` に接触した。10:02:49の失敗時のAXには、時間割のナビゲーションバーと「時間割」の選択済みタブの両方がある。個別照会の期限内に選択まで取得できなかった。通常Bで遷移先の照会も時間切れになったため、タブの選択はタブバー配下の実AXスナップショットで観測する。接触・45秒の選択待機・遷移先・教室の詳細を確認する条件は維持する。
+
+### iPhone SEの統合週警告で架空の試験返却資料の保存に失敗（2026-12-03）
+
+- `5fe25de4` の [iPhone SE限定47084918078・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47084918078/job/144178298072)、iOS 26.5／SDK 27.2。週警告・クラス行は52.5pt、2倍の画面でスクロール後の授業を確認した。再起動後に実ストアを開き試験資料を保存したが、試験返却資料は `SpecialScheduleStore.save` で `invalidState` を返した。保存前の実検査でスコープと専用時刻日が有効、5日・17クラス・8時刻・1授業を観測した。元資料を登録した段階の記録はなかった。ケース296.343秒。試験返却資料の再読込後に警告が消える確認は未到達。
+- `recoverSpecials|newStagingURL|hasValidConsecutiveTimes|testReturnClockDateAndLegacyRawTimesSurviveSqliteReopen` で、正常起動の架空試験・返却の保存と比較した。再起動の同じUIGraphicsPDFRendererで、同じ文面の展開と保存準備に1回目は約184ms、2回目は約1.4msを記録した。2回目のPDFのバイト数は未観測。通常の開始時と同じく、架空のPDFを一度生成し、各種類の独立したファイル名・作業ファイル・解析結果を実ストアへ保存する。最初にネイティブPDFを1ページ開けることを確認する。専用時刻日・スコープの検証と週画面の再起動後の条件は維持する。
+
+### 統合PRの英語通知でOSの初回許可が応答しない（2026-12-03）
+
+- `bac07ee8` の [英語背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849435)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。実スイッチへの接触、10:52:42 UTCの一回のOS許可要求と同期復帰が記録された。45秒以内にSpringBoardの許可ボタンと許可コールバックが見つからず、`ApplicationChecks+Notifications.swift:379` で失敗した（137.526秒）。SpringBoard、runningboardd、lsd、usernotificationsdの稼働を確認した。終了時はアプリが前景にあり、2種類ともオフ、許可要求は応答待ち。通知の初回基準、1件・複数件の背景配信、通知の文言は未到達。
+- 同じハッシュのアプリと端末全体の失敗PNG（230,664バイト、SHA-256 `d43208f4f3374fd99d2dd498cd873e4e4bc5be4d101068fb83325796eac74238`）をログと照合して、英語の通知画面と、OSの許可ダイアログが出ていない状態を直接確認した。 `notification-auth-returned|permission and enablement|TAKUPOKE_NOTIFICATION_SERVICES` で限られた単独ケースの先行結果と照合する。OS側で応答しなかった下位原因は未確定。
+- `bac07ee8` の [日本語の背景通知47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849384)、iPhone 16／iOS 26.5／SDK 27.2でも11:54:04 UTCに実初回許可待ちが失敗（159.687秒）。実通知スイッチ操作から許可要求の同期復帰まで成立し、OSの許可コールバックがなく、背景配信・複数件の文言は未到達。SpringBoard、runningboardd、lsd、usernotificationsdが稼働していた。英語iOS 27の受理未確認と同じ段階だが、下位原因は未確定。
+
+### 統合PRの英語画面4件成功、VoiceOver初回の移動に未応答（2026-12-03）
+
+- `bac07ee8` の [英語画面47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849288)、iPhone 16／iOS 27.0／SDK 27.2／米国英語。クラス・学科、データ設定、サポートと初期設定、主要タブと原文データの4ケースが成功した。別のVoiceOver過程では10:52:14 UTCの有効化と、10:52:16の実見出しへの接触を観測した。45秒の間に見出しの発話は得られず、10:53:16に最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3` を返した。ケース113.728秒。授業カードの発話を観測できなかった。
+- 終了後にSpringBoard、backboardd、AccessibilityUIServerが動作し、VoiceOverTouchは停止状態で終了コード0。テストは後片付けでVoiceOverをオフにするので、これは読み上げ中のプロセス状態を示さない。`UI_VOICEOVER|VoiceOverTouch|moveForward` でU66・U74、限定47048896027、47069175810、47074867306を照合した。次の限定診断では、実移動・照合を変えずに、アプリが稼働中にUIKitがVoiceOverの有効化を認識したかだけを観測する。
+- `d500dac0` の [GUI限定47091865556・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47091865556/job/144202616481)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。アプリ側で12:31:18 UTCに `voiceover-app-changed-on`、見出しへの接触終了でも `voiceover-app-contact-on` を確認した。XCTestも `isEnabled=true` を返した。45秒内に見出しの発話がなく、12:32:25に最初の `moveForward` が `AXVoiceOverAutomationErrorDomain Code=3`。103.725秒、失敗1件。診断の時点でVoiceOverTouchを含む4サービスは動作中。OSログの取得自体はタイムアウトした。GUIにしてもこの実行では発話もカードへの移動も成立せず、Apple側の応答停止の下位原因は未確定。
+- `93a8450a` の [GUI限定47107911394・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47107911394/job/144258529080) も、同一環境で13:14:39にVoiceOver有効化を実アプリが認識し、13:14:54に一度だけ前景へ戻った。前後のUIKitログのアプリPIDは同じ `11449`。13:14:57に時間割の実見出しへ接触し、45秒内の実発話は0件、最初の `moveForward` は同じCode 3（110.634秒）。後処理のOSサービス照会も時間切れ。前景復帰でプロセスが変わらず、同じ停止が再現したため、この操作は製品・公開CIに取り込まない。
+
+### iPad互換モードのタブ遷移後、英語の日付警告ラベルの照合に失敗（2026-12-03）
+
+- `57f0a1ea` の [iPad限定47085585182・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47085585182/job/144181096132)、iPad（A16）／iOS 27.0／SDK 27.2／米国英語。互換ウインドウのアイコンを1回押して時間割を開き、5日分のグリッドを読み、展開した試験資料の週警告を撮影した。11:00:11 UTCに `ApplicationChecks+Settings.swift:1621` の日付見出しラベルで停止（93.531秒）。直前に11月9日の実見出しに到達した。日付とグリッドの画像証拠は合格扱いにしない。
+- `ipad-phone-compatibility-week-grid|TimetableView+GridHeaders|Needs attention` で製品のカタログとiPhoneの同じ日付警告を照合した。設定の短い状態文言は `Needs Attention`、日付見出しのVoiceOver文言は `Needs attention. Details are above the weekly timetable.`。テストは日付見出しの実ラベルに日英の案内全文を要求する。実際の互換画面の遷移・大きさと撮影条件を維持する。
+
+### iOS 27限定の教室変更と空状態は成功、保存期間の通知確認で停止（2026-12-03）
+
+- `98e1c610` の [4ケース限定47088795166・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47088795166/job/144191928817)、iPhone 16／iOS 27.0／SDK 27.2。ホーム・週・一覧の教室変更は126.484秒、未取得画面の操作・撮影は138.874秒で成功した。
+- 自動復旧は11:12:22 UTCに `ApplicationChecks+Settings.swift:145` のダイアログ表示待ちで停止（60.453秒）。期間変更確認は11:13:57に同ファイル1519行のダイアログ表示待ちで停止（101.424秒）。2件目の最初の読み取りエラー画面では、実言語を観測しPNGを添付できた。どちらのダイアログ待ちでも実画面に「期限切れの通知を確認しています」と出ており、アプリは前回データを削除せずOSの応答を待っていた。自動復旧では旧データ・個人設定・公開行事・原本は残り、保全移行と新しい半期の記録は未到達。
+- `retention-notice|retention-update-pending-removal|notificationCleanup` で46058997268、46066856590、46071847991と比較した。今回も自動復旧の通知予約と配信済み通知の一覧を要求したがコールバックはなく、11:11:46に始まった予約取消は終了まで復帰しなかった。現行の有限待機と削除未確認時の保全動作が働いた。通知サービスの応答を代替したり、確認前に旧データを削除したりしない。
+- LinuxのPython全433件は、2件が環境条件でスキップ、1件が `test_both_suites_use_the_same_native_tab_contact` の旧ソース文字列で失敗した。共有の実接触の検査は従来どおり維持し、操作後に現在のタブバーの中で一意の実ボタンが選択済みであることを検査する現在のコードと台帳を照合する。
+- `bac07ee8` の [iOS 26通常A47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466255)、iPhone 16／iOS 26.5／SDK 27.2。教室変更・時間割変更行操作・複数週の連続操作などは成功した。11:02:27 UTCに空状態の学校行事の「未取得」を確認できずに停止（69.230秒）。11:15:44に自動復旧ダイアログへ到達したが、修正前の撮影順のため実言語の証拠がなく停止（9.716秒）。iOS 27限定とは異なりこのiOS 26.5の実機能では復旧ダイアログまで出ていた。同じ4ケースを修正済みのiOS 26.5で照合し、撮影、元の資料の保全と再起動を確認する。
+
+### iOS 26週送りの計測でTime Profilerの記録開始が成立しない（2026-12-03）
+
+- `5c3af8cd` の [週送り計測47087113398・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47087113398/job/144186047819)、iPhone 16／iOS 26.5／SDK 27.2。ビルドと架空アプリの起動、実時間割に到達した。Time Profilerを起動したが、記録中の通知は得られず、11:28:11 UTCに `time-profiler-recording-start-not-observed`。週移動の実操作・フレーム検査は未到達。外側の停止処理で `os.killpg` の権限エラーも記録された。CPUの内訳や週送りの改善は証明できていない。
+- `weekControls|calendarButton|horizontal-arrival` で候補と先行の両方向の描画値を照合した。到着時に更新する週選択では、同じ週範囲の終了日とVoiceOverの日付範囲を、最大3つの幅候補でその都度生成している。表示用の長短の日付と読み上げ用の日付範囲を、行の更新1回につき各1回作る。サイズ候補、英語矢印、日英の文言、元の実描画検査と90ms条件は保つ。今回の長い停止の全内訳と、この重複削減の効果は未確認。
+
+### iOS 26通常Wの実警告と対象照会（2026-12-03）
+
+- `bac07ee8` の [iOS 26通常W47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466542)、iPhone 16／iOS 26.5／SDK 27.2。10:15:31 UTCに開始し、75分のジョブ期限に達した11:30:45 UTCにGitHubの操作中止が記録された。全後続ケースと撮影の取り出しは未完了。先に完了したケースのうち、認証案内、変更レビューの履歴、カウントダウン警告、試験の復旧、週の重なり、稼働状態保持は成功した。
+- 10:39:04、変更レビューの入口で実ボタンの下端がタブバーより約35pt下にあり、全体の可視条件に失敗した。10:41:40、変更レビューの保存失敗では背後の画面と前面のレビューの両方に同じメッセージがあり、単一要素照会で停止した。11:03:09、対象クラス確認のプレビューは見出しまで開いたが、同じIDが付いた警告アイコンのラベルを読み、メッセージと照合できなかった。
+- 10:49:52、復旧したリンク一覧は表示済み。照会は「架空リンクA」だけのButtonを探したが、実リンクは「架空リンクA、お気に入り」と読み上げるButtonだった。10:51:57、試験時間割の画面で取得失敗と解析失敗の`R408`の両方が見えた。11:01:45、保存先を意図的に読めない状態にしたケースではホームに実エラーが出たが、架空アプリの言語確認は正常ストアを待ち続けた。11:20:01、別の保存期間警告の撮影順に関する既知の失敗が再発した。
+- 11:21:56と11:22:50、行事の前回結果保持・取得中止の画面で、行末と次の警告の境界がそれぞれ `676.3333333333334 / 676.3333333333333`、`624.3333333333334 / 624.3333333333333`。描画上のずれはなく同じ座標の浮動小数点差で順序判定が停止した。
+- `change-review-operation-warning|change-preview-pending-targets|links-network-recovered|fixture-ready|needsClockValidation|showEventWarning` で、既存の対象照会、取得警告と別の試験時計検査、iPhone 16の画素境界検査を照合した。変更レビューの入口は実Listを短くスクロールしてから押し、保存失敗は前面のレビューに固有のIDを付けて原文と一致させる。確認待ちでは画像のラベルではなく同じIDの本文を読み、復旧後の一覧は架空リンクに付くお気に入りの読み上げも受けられるようにする。実ストアの読み取りエラーを確認した時だけ対象fixtureの初回準備を確定でき、再起動後は正常ストアが必須。取得エラーの試験fixtureは架空PDFに独立した連続時刻の表がないことを明示し、正常な保存済み結果へ旧版用の再解析を走らせない。行事の二つの枠が重ならないことは画素境界の既存精度で判定し、1画素やその一部の実際の重なりは拒否する。
+
+### iOS 27英語の警告検査W1で設定のデータ行と一覧の初回警告の照会が停止（2026-12-03）
+
+- `bac07ee8` の [英語警告W1・47079164489試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849323)、iPhone 16／iOS 27.0／SDK 27.2。15件が成功。リンク取得の認証失敗は11:07:24 UTCに停止（113.462秒）。実AXの本文には `Links, Needs Attention` があったが、`label BEGINSWITH "Links"` の最初の候補は画面下のタブで、本文外として拒否された。初回取得失敗のケースは、11:16:34から一覧のナビゲーションバーの単独照会が再試行を繰り返し、11:20:52に停止した（324.355秒）。認証への誘導と復旧結果は未到達。
+- iOS 26の通常Wと同様に、復旧した架空リンクの本文にはお気に入り付きのラベルがあり、2件の学校行事警告の境界は同じピクセルで浮動小数点表現だけが異なった。週警告の復旧再起動時に架空PDFの保存でアプリが終了した点も別の限定で確認中。今回の診断は、一覧で現在の画面を一度読んだAXから警告と可視位置を確認し、取得データ行をListの状態付きボタンに限る。撮影・実操作と既定の待機は変えない。
+
+### iPhone SEの試験・返却資料保存が成立し、復旧後の週警告が2件残った（2026-12-03）
+
+- `b6c3a3af` の [SE限定47090615617・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/job/144198269032)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2。検証済みの1ページの架空PDF（480,419バイト）を使い、試験・返却とも実ストアの検証、選択と解析の保存、アプリの再起動に成功した。水曜日に両種類のカードが並ぶ実枠も確認。11:52:49 UTCに `ApplicationChecks+Timetable.swift:1239` が、曜日振替のみを期待したところ週警告2件で停止した（322.810秒）。SHA-256を確認した失敗PNGでは、試験の月・水曜日に警告記号がなく、曜日振替の木曜に警告記号があった。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47090615617/artifacts/15715632653)
+- `needsClockValidation|consecutiveTimes|復旧後の週警告` で試験の起動時処理とiOS 26通常Wの試験取得警告を比較した。架空の復旧文書に連続時限の独立した時刻表はない。未確認を意味する `nil` にすると同じ資料を開き直して再解析するため、確認済みの空の表を保存する。試験・返却の実ストア、復旧後の週に曜日振替だけが残ること、次週で警告がなくなることは従来どおり要求する。
+
+### iOS 26の行訂正限定で時間割ファイルへの接触が取り消された（2026-12-03）
+
+- `e7b04781` の [限定47098214424・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47098214424/job/144224756258)、iPhone 16／iOS 26.5／SDK 27.2。`testChangeReviewShowsInvalidItemAndPreviewFailure` は設定タブを選び、本文内の「時間割ファイル」ボタンを確認した。アプリはボタン中央 `(196.67, 358)` の接触開始と約0.18秒後のUIKit `cancelled` を記録した。10秒内に遷移せず、最終AXにも設定バーと同じ有効ボタンが残り、144.945秒で失敗した。訂正とプレビュー警告には未到達。後続 `testChangeReviewWriteFailureKeepsEditsAndCanRetry` は147.417秒で成功。三つ目のケースの途中で限定Runner全体の1440秒の期限に達した。接触が取り消された下位原因は未確定。
+- `2da36483` の [限定47104609723・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47104609723/job/144246970027)、同機種・OS・SDKでは、修正した入口2箇所とも通り、`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope` は285.299秒で成功した。`testChangeReviewShowsInvalidItemAndPreviewFailure` も不正項目、見出し `INVALID` の実入力と反映が無効になるところまで成立。13:37:52 UTC、`ApplicationChecks+Navigation.swift:59` で「時間割のプレビュー」の全枠が可視領域に入らず失敗（156.269秒）。終了時AXに下端798ptのボタン、手前と背後で異なるナビゲーションバーがあった。画面への接触とプレビュー警告の撮影は未到達。XCTestの2件が終わった後、外側の1440秒の期限にも達した。
+
+### LinuxでSwiftの全件と同時に実行したランタイム準備のPython検査が時間切れ（2026-12-03）
+
+- `8748a493` のDebian 13でSwift全件とPython全433件を並行実行した。Pythonはエラー2件、既定スキップ2件。残った末尾ログでは、`test_prepare_ios27_runtime.py:222` の子プロセスでiOS 26準備の架空入力1件が15秒で終了せず、`TimeoutExpired` となった。もう一つのエラーの詳細は末尾ログから確認できなかった。Swiftの855件は成功。
+- `TimeoutExpired|prepare-ios26-runtime.py|hold-export` で旧準備の期限と候補の変更を確認した。最後の全件成功 `9f0090b9` からこの準備スクリプトと検査に差分はない。Swift停止後の単独Pythonでは、同じ期限で準備の4件が145.338秒で成功。初回時間切れの具体的な負荷の原因は未確定。次に全件を単独で実行する。製品と時間条件は変更していない。
+
+### iPhone SEでは警告の対象日を確認した後、日付見出しのためのナビゲーションバー照会が時間切れ（2026-12-03）
+
+- `a97ca349` の [限定47100925822・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47100925822/job/144234167182)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、日本語、ダーク、標準文字。火曜1限への実スクロールと3種類の警告の展開・対象日の照合・個別撮影まで成立した。12:43:17に11月9日の実見出しの探索を開始。ナビゲーションバーなどを個別に複数回照会した後、12:46:51 UTCに `ApplicationChecks+Navigation.swift:140` で失敗（377.568秒）。撮影manifestでは日付記号と試験・返却復旧は未確認。先行の試験ファイル保存や警告件数とは異なり、この試行は復旧前で停止した。失敗PNG（SHA-256 `3f0b9ce2d98d390c2acc27042737bae80cbda0a3a58d960dbbc5f8b53e09994b`）には展開した警告の実画面が残った。 [架空データの撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/47100925822/artifacts/15720864841)
+
+### 英語の一覧の初回取得エラー表示と試験の期待文言が一致しない（2026-12-03）
+
+- `79ba8db5` の [限定47099979728・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47099979728/job/144230887278)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testFirstAcquisitionFailureOpensRecoveryFromListAndSetup` が一覧に到達し、実警告が写った。一方、6回の照会で期待文言の枠を取得できず、12:46:16 UTCに `ApplicationChecks+Navigation.swift:306` で失敗（47.783秒）。直接確認したログのPNG（SHA-256 `293d261142815602dae296c00763e2bbfe1b1d40f940def5601e9e01fd8077e3`）には `Unable to download the links. Check your connection and retry.` と固定の取得ボタンが見える。前後の認証、配信、学校行事の4ケースは成功した。
+
+### #247 日本語の復旧画面で西暦の途中に桁区切りが入る（2026-12-03）
+
+- `bac07ee8` の [統合CI47079164489・試行1の日本語画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15722647639)、iPhone 16／iOS 27.0／SDK 27.2。`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` は合格。採用する資料を表示した `recovery-manual-explicit-limit` PNG（SHA-256 `ff8994217f30c9e81f131db7d2fef52e4f1539e7ae30e76fb9e7ff1a02fbbb60`）は、年度を `2,026年度` と表示した。数字の桁区切りは過去のCI24でも観測しており、英語化前の同画面は通常の文字列補間を使用していた。
+
+### iOS 27のアプリ別の言語変更で、OSの「Add Language…」を取得できない（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849446)、iPhone 16／iOS 27.0／SDK 27.2。`testNativeSettingsLanguageChangeKeepsSavedClass` はAppleの設定「General」→「Language & Region」まで実操作し、13:11:55 UTCに `ApplicationChecks+Localization.swift:293` で停止（56.663秒）。検索対象は `StaticText` だったが、終了時のOSのAXに「Add Language…」の `Button` と所有 `Cell` があった。どちらもAppleの `ADD_PREFERRED_LANGUAGE` 識別子。日本語追加とアプリ別言語変更、その後の保存クラスの照合には未到達。
+
+### iOS 27 Pro Maxの認証警告テストは成功、画像の取り出しが時間切れ（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466564)、iPhone 16 Pro Max／iOS 27.0／SDK 27.2／ライト／最大の標準文字。`testAuthenticationFailureIsVisibleInSettingsAndSetup` は213.818秒で成功し、XCTest完了とnative identityの確認も成功した。13:30 UTCに `tools/ui_warning_evidence.py:246` でAppleの `xcresulttool export attachments` が120秒を超え、検証ジョブ全体は失敗。生成された撮影manifestも失敗を示す。PNG、全撮影箇所とハッシュの公開判定は未成立。後のOSサービス診断でも複数のコマンドが時間切れとなったが、画像出力停止の原因は未確定。
+
+### #247 未対応のフランス語で日本語画面を表示し、Foundationの地域識別子が `en_FR` になる（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849400)、iPhone 16／iOS 27.0／SDK 27.2、要求 `fr`／地域 `FR`。`testNativeUnsupportedLanguageFallsBackToJapanese` は13:54:28 UTC、`SimulatorIdentityTestCase.swift:159` のFoundationの現在ロケール照合で `en_FR` を観測し停止した（32.603秒）。アプリのバンドルが選んだ言語 `ja` の前段階は通った。失敗PNG（SHA-256 `53f8fbc4db3833d3188d331a39aac29a9d63ddf243621825adffc5f42add7eed`）は、ホーム・タブと曜日付き日付を日本語で描画した。通常の成功画像の採取には未到達。 [失敗時の実画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15731765803)
+
+### iOS 27通常Wの操作停止とジョブの時間切れ（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466483)、iPhone 16／iOS 27.0／SDK 27.2、日本語。75分のジョブ期限付近の14:04:46 UTCに操作中止を記録。32ケース成功、11ケース失敗。残りの通知ケースと成果物の回収は未完了。
+- `testCountdownEditorWarningsMatchNativeInputsAndFailedWrite` は保存失敗表示と再起動後の日付照合を通過した後、13:08:56 UTCに停止（144.288秒、`ApplicationChecks+CountdownWarnings.swift:46`）。進捗スイッチは画面内にあり、操作後も値0のまま。次の起点日警告と通知警告の確認には未到達。
+- `testSetupAndMaterialsCancelTheNativeFilePicker` は通常時間割の実ファイルピッカーと案内を表示し、13:45:46 UTCに停止（45.020秒、`ApplicationChecks+Settings.swift:1475`）。OSの階層に `Browse View (Picker)` は存在した。「キャンセル」は幅1ptの `Other` として露出し、テストが検索した `Button` は見つからなかった。実際の閉じる操作と初期設定側の入口には未到達。
+- `testDistributedFailuresKeepSavedDataAndClearAfterRetry` はリンク一覧まで開いたが、13:16:08 UTCに `ApplicationChecks+Navigation.swift:306` で停止（118.191秒）。保存リンクのボタンの実ラベルは「架空リンクA、お気に入り」、子の本文は「架空リンクA」。テストが旧ラベル全体を検索していた。新しいラベルに対応した限定iOS 26.5は合格済み。
+- 変更確認のプレビューと保存再試行、取得と解析の警告の区別、保存領域の読み込みエラー2件、学校行事の取得失敗・中止2件、週の警告と復旧も失敗した。先行する個別記録にあるナビゲーション検索・資料の組み立て・言語観測・表示枠の修正をこの試行は含まない。週の警告ケースでは13:57:39 UTCにアプリのクラッシュを記録し、復旧後の確認には到達しなかった。修正後の日本語iPhone SEの限定47110289173では復旧と翌週の確認まで通過した。
+
+### iOS 27の英語で学校行事の保存エラー文がXCTestの識別子長を超える（2026-12-03）
+
+- `ffd04b61` の [47116679159・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47116679159/job/144289428863)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。 `testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair` は13:56:39 UTCに保存年2033を含む英語の警告を検索し、128文字の識別子上限で `ApplicationChecks+Events.swift:186` が例外（137.045秒）。表示文そのものの不一致は未確認。同じ版の日本語では行事の保全と修復まで成功し、試験・返却復旧の年度表示は両言語で成功した。
+
+### iOS 27の「Use English (US)」でアプリ別言語設定の前段が停止（2026-12-03）
+
+- `e5057b5e` の [47118125379・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47118125379/job/144294586872)、iPhone 16／iOS 27.0／SDK 27.2、端末は米国英語。前回止まった「Add Language…」を押し、検索入力から実「日本語」行を押せた。14:13:44 UTCに `ApplicationChecks+Localization.swift:310` で停止（59.025秒）。Appleの優先言語シートの選択肢には「Use Japanese」「Use English (US)」「Cancel」があり、検査が待った「Use English」はなかった。英語を優先したまま日本語を追加する操作とアプリ別言語の切替は未到達。
+
+### VoiceOverのタイムアウト後に設定アプリの前景を確認できない（2026-12-03）
+
+- `6bd36e9f` の [47115437585・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47115437585/job/144285055991)、iPhone 16／iOS 27.0／SDK 27.2、米国英語、GUI。UIKitとXCTestでVoiceOver有効、同じアプリが前景復帰し見出しへの接触まで確認。45秒間の実発話は0件で、14:25:17 UTCの最初の `moveForward` が同じCode 3を返した（132.813秒）。失敗後に設定アプリをアクティブ化したが、前景化の確認を取れず、設定画面での対照操作は未成立。回収時のAppleサービス4種は稼働していた。アプリのカードだけの問題か、OSのVoiceOver操作サービスの問題かをこの結果からは判定できない。
+- `67e6e256` の [47128198892・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47128198892/job/144330345947) は設定を先に起動し、14秒後にOSの待ちを抜けた。15:06:58 UTCに `ApplicationChecks+Timetable.swift:765` で、設定だけが前景であることの確認に失敗（50.757秒）。実VoiceOver有効化、Generalへの接触と読み上げは未到達。OS設定で `moveForward` も失敗したとは扱わない。
+
+### iOS 27の正式な通知拒否シナリオがOSのダイアログ前で停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466705)、iPhone 16／iOS 27.0／SDK 27.2、日本語、headless。時間割変更のSwitchに50msの実接触を送り、14:41:40 UTCにBinding、通知許可要求1回、同期の戻りを確認した。14:42:29に `ApplicationChecks+CountdownWarnings.swift:232` で失敗（106.940秒）。OS診断の応答有無は `returned=true;callback=false`。SpringBoardとusernotificationsdは回収時に稼働し、OSログ内の失敗理由は特定できなかった。撮影した画面（SHA-256 `f4dcd1babc9201033c47365530303ac8f1b0d66d53631d8957ed337d6fc4c0ad`）にもダイアログはなく、両スイッチはオフ。拒否と拒否後の案内は未到達。 [架空データの失敗画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15734767867)
+- U37、U22、46861139154の同ケースと同じく、初回の純正ダイアログを観測できない段階で停止した。iOS 27でGUI表示だけを変えた過去の初回許可も応答しなかった。製品の許可取得や判定は変更せず、開始済みの日本語iOS 26.5と英語iOS 27の結果を別に確認する。
+
+### 日本語の画面と英語のOS通知ダイアログでアプリ名が異なる（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466700)、iPhone 16／iOS 26.5／SDK 27.2、日本語アプリ、GUI。14:48:48 UTCに実Switchの操作、Binding、許可要求、同期の戻りを確認した。SpringBoardの照会が `ApplicationChecks+CountdownWarnings.swift:232` で失敗（159.109秒）。失敗PNG（SHA-256 `7fc170c74b9f237c75e991570561cb2815def91e9ed2bc2146a1a8746f66374e`）を直接確認すると、日本語の通知画面に重なって実OSの `“Takupoke” Would Like to Send You Notifications` と `Don’t Allow`・`Allow` が見える。日本語アプリの名前だけで探す述語では、この画面に対応しない。表示時刻が45秒以内だったかは未確定。拒否操作は未到達。 [失敗時の実画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15737650321)
+
+### iPhone SEの正式検証でSimulatorがXCTest開始前に停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466670)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2／GUI／ダーク・標準文字。build-for-testingは成功。14:56:18 UTCにbootstatusが完了したが、14:56:21の端末設定操作にCoreSimulatorが `405 Unable to lookup in current state: Shutdown` を返した。後処理の追跡プロセスでも `os.killpg` が `PermissionError`。所有Simulator終了と削除は記録された。XCTestの操作は未到達。生の失敗PNGは取得できず、495 bytesのartifactに公開の証拠はない。端末が停止した理由は未確定。
+
+### 変更レビューの見出し編集欄からプレビュー行に移動できない（2026-12-03）
+
+- `ef9836a9` の [47119557586・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47119557586/job/144299613467)、iPhone 16／iOS 26.5／SDK 27.2、日本語。曜日エラーの詳細と撮影、実「月日」の `INVALID` 入力、「反映する」が無効の照合まで成立。シートの本文観測6回ともプレビューはAXに現れず、15:02:50 UTCに `ApplicationChecks+Navigation.swift:324` で失敗（176.803秒）。失敗時PNG（SHA-256 `0dede719784f8d670edac02c2b2d811fa7d58d514550bdb731c59fb4a0314a3f`）は実見出し入力欄と `INVALID` を表示し、プレビューは表示外。スクロールは本文中央の入力欄が並ぶ領域から始まっていたが、各操作の転送先は未確定。
+- [アプリ別言語の限定47125790193・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47125790193/job/144321719736)、iPhone 16／iOS 27.0／SDK 27.2。14:59:23 UTCに `xctrunner` の実起動が `NSPOSIXErrorDomain Code=64 Host is down` で停止し、AppleはSpringBoardのクラッシュの可能性を報告した。XCTestは開始せず、「Use English (US)」の操作は未確認。
+
+### iOS 26.5の手動3項目で設定タブ接触後のOS照会が停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466888)、iPhone 16／iOS 26.5／SDK 27.2、GUI、日本語。アプリの架空資料準備と有効なタブ枠を確認し、15:16:53 UTCに設定タブの実アイコンへ一回接触。UIKitは開始と解放を配送した。直後の `tabBars.buttons` の全要素照会が内部で約86秒止まり、15:18:20に `ManualAssistanceChecks.swift:28` の「Timed out while evaluating UI query」で失敗（156.140秒）。選択済みの照会は戻らず、3項目の同意と4項目目の拒否には未到達。
+
+### iOS 27のFilesに標準キャンセルボタンが見えない試行（2026-12-03）
+
+- `eb89d447` の [47124434212・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/job/144316842163)、iPhone 16／iOS 27.0／SDK 27.2、日本語。通常時間割のファイル選択を実操作で開き、実案内が出た。識別子と日英のラベルを使っても、認識可能なCancelの実ボタンを得られず、15:15:23 UTCに `ApplicationChecks+Settings.swift:1506` で失敗（69.755秒）。失敗PNG（SHA-256 `6e0190fbeaef73d6f0ff068d57cce5423f7409e11bdb4f808fcdc0933df3fe0a`）を直接確認し、案内と「最近使った項目」およびFilesの下部タブは表示されているが、キャンセルボタンは見えなかった。初期設定側とキャンセル後の保存状態は未到達。 [実画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47124434212/artifacts/15740595782)
+
+### 未対応言語のホームに日本語の日付があるがXCTestの述語が解決しない（2026-12-03）
+
+- `d539fce0` の [47122087173・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47122087173/job/144308499379)、iPhone 16／iOS 27.0／SDK 27.2、フランス語・フランス地域。前回止まったバンドル言語と地域の照合を通過し、日本語のホームタブの存在と英語のタブの不在を確認した。15:27:58 UTCに `ApplicationChecks+Localization.swift:212` で日付の述語が対象を取得できず停止（36.035秒）。失敗時のAXには実際に「今日の予定」と「12月4日（金）」がある。正規表現の要素照会の下位原因は未確定。公開用の成功撮影は未到達。
+
+### 英語の通常時間割の復旧プレビューで架空の状態文だけが日本語（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849350)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption` は実復旧画面、開始操作、「Full Document to Apply」と資料全体を使う説明まで確認した。その上にある採用前の案内を見つけられず15:16:09 UTCに `ApplicationChecks+Recovery.swift:211` で停止（55.578秒）。元PDF、空欄、採用、保存後の撮影は未到達。同じジョブの試験・返却プレビューの撮影は成立した。
+- `tools/app_test_project.py` の架空資料プレビューは採用前の状態を日本語の固定値で代入し、アプリ本体の `PDFRecoveryCoordinator.swift` は同じキーを `NSLocalizedString` で解決する。検索語は「採用前に元のPDFと内容」「check the original PDF」「instrument_recovery_fixture」。架空プレビュー側も既存の翻訳キーを参照させ、英語の全文・採用の条件を保持する。
+
+### iOS 26.5の手動訂正取り下げで準備と実操作が40分の上限に達した（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161466673)、iPhone 16／iOS 26.5／SDK 27.2、日本語。`testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` はビルド成功後の端末起動に約9分46秒、XCTest開始後は取り下げ枠と原本表示の2撮影まで進んだ。16:04:02 UTCに準備と実行を合わせた2400秒の上限で停止。XCTestの終端、実採用後の状態と画像の取り出しは未確認。英語の同ケースは同じ統合試行のiOS 26.5で成功。今回の日本語の結果は操作失敗と区別する。
+
+### iOS 27英語の通常警告W2に旧候補の8失敗を確認（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849287)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。変更確認のプレビューと保存再試行、取得と解析の警告の区別、資料保存領域の読込失敗、部分変更の確認、通常復旧の元資料とOCR失敗、保管期限の読込失敗、Filesの標準キャンセルで失敗。
+- 通常復旧の `ApplicationChecks+Recovery.swift:60` は、英語の全文を識別子として渡すと128文字を超えると明示した（38.820秒）。長文を同じ全文の `label ==` で照合する修正は本試行の後の候補にある。部分変更はRow 4で本文の対象を取得できず（280.017秒）、実タッチを含む新しい部分変更の日本語限定は通過済み。Filesは16:24 UTCに旧方式で停止し、「ブラウズ」対照とは別の試行。初回解析失敗と復旧成功の他のケースは同じジョブ内でも通過した。
+
+### Filesの別タブを押す対照も、対象タブの取得で停止（2026-12-03）
+
+- `2274dc09` の [47139353227・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47139353227/job/144370263961)、iPhone 16／iOS 27.0／SDK 27.2、日本語。案内表示までは成功したが、既知の `DOC.browsingModeTabBar` 以下の「ブラウズ」を10秒内に取得できず、16:38:00 UTCに `ApplicationChecks+Settings.swift:1498` で停止（62.927秒）。当該ログのアプリAXには通常の4タブとピッカーの案内があった。Filesタブへのタッチも、ブラウズ側でCancelが出るかの観測も未実施。 [失敗撮影](https://github.com/n624-dev/takupoke-ios/actions/runs/47139353227/artifacts/15751310436)
+
+### アプリ別言語の再試行は「Use English (US)」の操作後にホストが応答しない（2026-12-03）
+
+- `a2ba64c3` の [47125790193・試行2](https://github.com/n624-dev/takupoke-ios/actions/runs/47125790193/job/144360107565)、iPhone 16／iOS 27.0／SDK 27.2。試行1と異なりXCTestが開始し、アプリ起動と実Settings、「Language & Region」「Add Language…」「日本語」を経て `Use English (US)` を押した。16:40:50 UTCにXcodeが `NSPOSIXErrorDomain Code=64 Host is down` とSpringBoardのクラッシュの可能性を報告した。言語一覧への復帰、アプリの言語の切替、保存したクラスの照合は未観測。同じ設定の再試行は一回にとどめる。
+
+### 日本語の背景通知の限定がXcodeのアプリ起動で停止（2026-12-03）
+
+- `afeea012` の [47133167507・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47133167507/job/144348119157)、iPhone 16／iOS 26.5／SDK 27.2、日本語、GUI。`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges` は16:44:09 UTCに開始したが、16:47:10に `ApplicationChecks.swift:246` のXcode経由の起動で時間切れ（197.287秒）。アプリ側は `application-ready` と `fixture-ready` を出した。通知Switch、許可要求、実配信には未到達。同じ試行の拒否ケースは成功。
+
+### 通常時間割の復旧画像にテスト用の保存状態ラベルが写る（2026-12-03）
+
+- [47142605549・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47142605549/artifacts/15751907348) のiPhone 16／iOS 27.0／SDK 27.2、米国英語、採用前後の2枚のPNG（`b5f924fd289f1c9d7f315f436cc16a378762c4fece92a83ad3d69832f00d6765`、`ce67380e082fbd1abfa0b6bb34ba85c99e4ead72c10d064e7ad542347b4966e2`）にテスト用の日本語状態ラベルが重なっている。既存の試験・返却と同じ透明な描画を通常資料でも使い、AXの状態確認と実アプリの画像を維持する。
+
+### 英語の手動訂正取り下げで、同意ボタンの個別スナップショットが停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849493)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` は16:52:04 UTCに `ManualAssistanceChecks+Navigation.swift:135` で、科目欄の `manual-ack-cell-1-0:0:subject` の再解決が内部で3回試みられた後に失敗した（432.191秒）。当該ボタンへの接触・選択の確認は未成立。日本語iOS 26.5で取り下げ後にジョブ全体の時間上限に達した停止とは別段階。
+
+### iOS 27の日本語背景通知ではSwitchに接触しても許可要求に進まない（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849559)、iPhone 16／iOS 27.0／SDK 27.2、日本語GUI。実の通知Switchの0と有効な枠を観測し、17:07:26 UTCにUIKitで接触開始・解放を観測した。設定のBindingは変わらず、45秒の間にOSへの要求もなかったため、17:08:49に `ApplicationChecks+Notifications.swift:379` で停止（176.202秒）。iOS 27の英語背景通知と同じ許可失敗に見えるが、そちらでは実OS要求を出してから応答が停止した。実通知の配信は未確認。
+
+### 統合PRのiOS 27英語Aで15件中8件失敗（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849275)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。17:35:23 UTCにカウントダウンの予約取消後の完了文が得られず、実AXには通知を確認できないための再試行案内があった（Notifications.swift:233、63.078秒）。17:36:30の削除書き込み再試行では2回目の確定後も詳細画面が残った（同:54、72.201秒）。このログだけでOSや保存の下位原因を特定できない。
+- 削除だけを追加調査すると、17:35:34 UTCに試験用の書き込み妨害を設定し、17:36:17に2回目の確定の開始・解放も配送された。妨害を解除した記録はなく、AXに英語の削除失敗が残った。製品モデルは英語の保存失敗を通知し、元の試験fixtureは日本語の固定文との一致を解除条件にしていた。
+- 17:43:15に未取得の学校行事の英語ラベルから有限の表示枠を取得できなかった（Navigation.swift:306、310.377秒）。17:45:06に保存エラーの学校行事で英語全文をXCTest識別子に渡して128文字上限を超えた（Events.swift:182、99.698秒）。17:49:31に半期復旧のダイアログは表示されたが、撮影時の同一起動の言語・地域照合が不足して停止した（SimulatorIdentityTestCase.swift:185、16.757秒）。
+- 17:45:51の文字拡大では、ホームの変更資料の取得警告が302.33pt、試験資料の解析警告が263.33ptで、`Settings.swift:568` の高さの一致に失敗した（45.144秒）。PNGを直接確認すると実際に7行と6行に折り返していた。両方で警告全文、記号、区切り線を確認した。撮影manifestとPNG2枚のSHA-256 `b08ac96f7d20f837b1fa6e18196e7fed3e7e7f504be55216a3eda97a8426a7aa`、`7293e211bed680ba28356d074a5a68fb7fb013c7c2d04311be68cdbfb1d54850` は一致した。 [旧候補の画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15757367432)
+- 17:49:14の複数資料の連続カードでは通常・試験・返却・補講がAX上に描画された。詳細操作の候補枠を一意に確定できなかった（Timetable.swift:147、97.948秒）。17:55:04の週時刻と行事のケースでは対象日が本文ビューポートの下端付近から始まり、実縦ドラッグの開始ラベルを選べなかった（Navigation.swift:286、59.507秒）。これらは詳細操作・移動後の合格に数えない。
+- 連続カードでは標準・拡大の2回の撮影が成立し、拡大撮影に横移動が必要だった。標準へ戻した後に先頭の通常授業カードの左端が11ptとなり、グリッドの左端16ptから5ptはみ出していた。本文全体では見えるため縦スクロール用の既存 `visible` は進んだが、グリッド内での完全表示条件を満たさなかった。カードの実タッチは未送出。
+
+### iOS 27の言語変更後の通知検査が、言語の設定より前の権限要求で停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849588)、iPhone 16／iOS 27.0／SDK 27.2。アプリの実Switchから18:06:07 UTCに `notification-on-binding`、`notification-auth-request`、`notification-auth-returned` を観測。45秒後も要求中で、許可ダイアログや応答を確認できず `ApplicationChecks+Notifications.swift:379` で停止（107.384秒）。別の試行2でOS設定の実言語切替後に `Host is down` となった件とは停止点が異なる。言語変更前に予約した通知の配信回数と表示言語は未確認。
+
+### 旧iPhone SE英語の警告検査で拡大撮影後の再起動が架空データ準備で停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849463)、iPhone SE（第3世代）／iOS 26.5／SDK 27.2、米国英語。標準文字の警告と火曜1限への縦移動、警告の展開、資料詳細、最大文字の開閉と日付見出しまで撮影した。18:15:05 UTCの再起動の後、18:15:12に生成アプリの `TakupokeApp.swift:154` で `Synthetic fixture initialization failed: invalidState`。XCTestはアプリのクラッシュを報告して300.255秒で失敗。警告解消後の状態の撮影はこの旧実行では完了していない。
+- 修正後の `e2562f3e` の [英語限定47120094347](https://github.com/n624-dev/takupoke-ios/actions/runs/47120094347/job/144301495443) は同じiPhone・OS・SDKで復旧後まで通った。旧PRの失敗と別に記録する。 [旧実行の部分画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15759116933)
+
+### 英語の手動訂正取り下げの限定が実行中に終了（2026-12-03）
+
+- `e1e27701` の [47161680172・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47161680172/job/144450597394)、iPhone 16／iOS 27.0／SDK 27.2の米国英語を指定。GitHub Actionsでは実テストの段階が17:27:51 UTC開始、18:11:02に `cancelled`、ジョブが18:22:46に `cancelled` となった。完了ログの取得先は404で、撮影artifactもない。範囲待ちの上限以降に停止した事実までを確認した。どのXCTest操作に進んだかは不明で、前回の同意ボタン停止と同じ原因とは判断できない。主担当による取消は行っていない。
+
+### #247 英語の変更カードの状態名が1文字だけ改行される（2026-12-03）
+
+- `e297b02d` の [47171956308・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47171956308/job/144487429603) は iPhone 16／iOS 27.0／SDK 27.2、米国英語で成功（136.255秒）。直接確認した標準文字と週末の画像では、カードの記号横の `Changed` や `Canceled` が語末のdだけ次の行に折り返した。拡大で十分な幅のあるカードでは `Changed` は1行と確認した。3枚のPNGはmanifestのSHA-256と一致した。タップ、4種類の資料詳細、週末の表示は同じ試行で成功した。 [3枚の画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47171956308/artifacts/15760370196)
+
+### 統合PRのiOS 26英語W1の画面停止とW2とは別のBの準備停止（2026-12-03）
+
+- `bac07ee8` の [47079164489・試行1の英語W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849290)、iPhone 16／iOS 26.5／SDK 27.2。認証失敗・保存済みの取得失敗・初回の取得失敗の3ケースは `Navigation.swift:306` の表示範囲で停止した。学校行事の保存済み更新失敗と取消は `ServiceWarnings.swift:238` で657.6666666666667ptと657.6666666666666ptの比較に失敗した。現候補は両辺を既存の実画素座標で照合する。週警告は再起動時に架空データ準備の `invalidState` で失敗した。同じ原因で発生した先行iPhone SEの失敗と、修正後の限定成功は前項の記録を参照。 [旧W1の画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/artifacts/15760945301)
+- [同じ実行のiOS 26英語B](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849606) はCoreSimulatorランタイムの準備中に `simdiskimaged.SimDiskImageError` code 30となり、XCTestの開始前に停止した。配信用の画像はなく、実画面や機能の結果は未確認。
+- [同じ実行のiOS 27の通知拒否](https://github.com/n624-dev/takupoke-ios/actions/runs/47079164489/job/144161849425) は18:32:55 UTCに実OSへの許可要求と同期呼出しの復帰を観測した。18:33:44に `CountdownWarnings.swift:232` で純正ダイアログを取得できず停止（104.164秒）。実拒否と拒否後の画面は未到達で、先行の許可要求から応答が観測されない実行と段階が一致する。
+
+### 統合候補のローカライズ準備でSwiftコンパイルが時間切れ（2026-12-03）
+
+- 統合候補 `6b815d76`（マージソース `743dec8f`）の [47207413642・試行1のローカライズ準備](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756676) は、Ubuntu上で `test_school_countdown_fixture_saves_the_exact_notification_day` のSwift生成コードをコンパイルする子プロセスが60秒で `TimeoutExpired`。11件中10件は成功し、日英1,303件のカタログも通過した。実行ファイルの保存検証と後続のローカライズUIには未到達。コンパイルが時間切れになった下位原因は未確定。
+- 同じソース・試行の [配布検査](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144615286735) では同じケースが成功した。失敗側が出力したコンパイラは `/usr/local/bin/swiftc`。バージョンの実測はログになく、同じUbuntu指定でも実際の実行条件が一致したとは判定しない。
+
+### iOS 26手動訂正の取り下げが3枚目の撮影直後にジョブの実行上限（2026-12-03）
+
+- `6b815d76`（統合ソース `743dec8f`）の [47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756399)。iPhone 16／iOS 26.5／SDK 27.2、日本語。準備は21:37:00 UTCに開始。ビルド119.7秒、Simulator起動315.0秒を含み、XCTest開始は21:56:30だった。取り下げ、元の値を持つプレビュー、別の訂正の採用まで進み、22:16:56に3枚目をXCTestへ添付した。22:17:00に準備と操作を合わせた2400秒の制限に達した。ケース完了、再起動後の照合、`xcresult` からの有効な画像取り出しは未確認。22:18:05ジョブ失敗。撮影の存在だけで合格扱いにしない。
+
+### iOS 26の最大文字の週警告で縦ドラッグが表示モードに重なる（2026-12-03）
+
+- `6b815d76`（統合ソース `743dec8f`）の [47207413642・試行1の通常W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756529)。iPhone 16／iOS 26.5／SDK 27.2、日本語。最大文字で週警告を展開すると曜日振替警告の枠は y=598.7〜899.7pt、本文の下端は769pt。22:19:33以降、縦移動の始点（196.5, 441.0）は選択中の「変更込み」の実ボタンの枠内。UIKitは接触を受けたが、その後の6回の計測で枠が変わらず、22:20:08にNavigation.swift:314の完全包含で停止した（147.053秒）。標準文字の開閉・資料詳細と最大文字の折りたたみ画像は撮影済み。展開後の全文と残りの手順は未確認。
+
+### ローカライズ限定のiOS 26.5エラー画面AはAppleのランタイム取得の前半で停止（2026-12-03）
+
+- ソース `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065740)、iPhone 16構成／要求iOS 26.5（23F77）／SDK 27.2。22:23:25 UTC、実機種の生成前にAppleのMobileAssetカタログへ接続できず、`DVTDownloadableErrorDomain` 41、`xcodebuild` 終了70。XCTestと画像は未到達。`MobileAssetError.Download|Code 41|23F77` で限定44162262957と全体45714093730試行2を照合した。同じAppleのランタイム取得段階。現時点のログはUIや特定言語の失敗を示していないため、同じ試行の別Runnerの結果を待ち、対象OS・SDKや検査は維持する。
+
+### 最大文字の週警告の共通述語に、ローカルのソース構造検査が追随していなかった（2026-12-03）
+
+- ソース `1d5d1fd1`、Debian 13／Swift 6.1.2。`test_ui_test_manifest.py` の `test_enlarged_week_warning_uses_native_warning_and_date_scroll_anchors` が、見出しの述語の中に日付・警告ラベルを直書きする条件で失敗。65件中64件成功・1件失敗。実UI用ソースでは同じラベルを `warningScrollLabels` で一度だけ作り、展開した本文と日付見出しの両方から参照する。限定XCTestの実行にはこのLinux検査を使わない。両方の呼出しと元の候補・日付ID・可視範囲・撮影条件を検証するようソース構造検査を合わせる。
+
+### Linux全検査で模擬Runtimeの180秒試験がホスト側の15秒で停止（2026-12-03）
+
+- `1e3d07a5`、Debian 13／Python 3.12／Swift 6.1.2、Python全434件、511.609秒。`test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures` の `partial-verifying-stuck` と `partial-verifying-expired-ready` の子プロセスが15秒で停止。エラー2、環境条件でスキップ2。Swiftの別ジョブや実iOSは同時実行していない。この2モードは仮想時刻を1秒ずつ進めるが、各観測に別の模擬 `xcrun` のPython起動を求めていた。実Appleのカタログ接続失敗とは別。`partial-verifying-stuck|partial-verifying-expired-ready` で旧4e2852f1、6164d371、e32fcd2bの記録と両ソースを照合した。仮想時計の再登録後の読み取りだけを同じ模擬実装で子プロセス内で実行し、回数・180秒の境界・所有・削除・取り込みの判定、実時間30秒の別ケース、ホスト側15秒を維持する。
+
+### 統合PRのiOS 27.0通常BでUI検査stepが終了1（2026-12-03）
+
+- `6b815d76`（統合ソース `743dec8f`）、[47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756350)、iPhone 16／iOS 27.0／SDK 27.2。`Exercise app screens with synthetic data` が22:10:18 UTCに開始し、22:50:58に終了1。GitHubの注記は終了コードのみ。ジョブの詳細ログはコネクタ接続切れ、直接取得は403、実行全体のCLIログは未完了のため、停止したケース・期待値は未確定。旧iOS 27のVoiceOver・通知失敗と同一とは判断していない。
+
+### 最大文字の週警告が撮影できたが実テキスト要素の切り抜きが左端を欠いた（2026-12-03）
+
+- `f2f41bea`、[限定47217662284・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47217662284/job/144651336425)、iPhone 16／iOS 26.5／SDK 27.2。元の週警告・保存後の復旧検査は286.311秒で成功した。最大文字の全画面PNG `f14deee9d414d4b8d79e698028e24fce18df140044265bfd9db7152ddae9f0b5` には本文の全文があり、切り抜きの `bcbe3abc56884b7969e36e6bf49dddaac58732b05fed18552a7dfcc351032478` は2行目以降の左端が欠けた。`XCUIScreenshot|captureWeekNoticeEvidence|切り出し` で4dfbc3d6の寸法検査と元失敗144618756529の実要素ツリーを照合した。ツリーでは本文の枠 x=45pt、幅275pt、親の実List Cellは x=16pt、幅361pt。アプリの実描画は親の幅を使って回り込むため、展開時の2種類の切り抜きは一意な親の実List Cellにする。本文と親の完全表示、両画像、観測ラベルと復旧確認を維持する。画面の実装は同じ。 [限定画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47217662284/artifacts/15783430435)
+
+### 英語iOS 27のエラー経路Aで通常週の縦移動とカウントダウンの取消を確認できない（2026-12-03）
+
+- `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065715)、iPhone 16／iOS 27.0／SDK 27.2、米国英語。15ケース中2件失敗。`testTimetableCommonClocksAndEventOnlyWeekScale` は23:09:20に実見出し `(144, 757.3, 227.7, 214.0)`、本文 `(0, 113, 393, 656)` を計測。始点候補の照会には `Weekly Timetable` だけが返り、画面内に収まるドラッグの両端を選べずNavigation.swift:294で停止（60.991秒）。同じ週の横移動と行事だけの週は未到達。`45127238474|45131022827|No visible list label|testTimetableCommonClocksAndEventOnlyWeekScale` を照合した。今回は本文下に12pt近く見える日付見出しが実AXに存在する。操作しない日付の実枠を同じ縦移動の候補に加え、両端、完全表示、実横移動、週往復と行事検査の条件を維持する。
+- 同試行の `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` は22:45:46 UTCに実確認ダイアログで `Cancel Notifications` をタップした。10秒以内に完了文が現れず、失敗時の実AXは `Unable to check scheduled Countdown notifications. Please retry.`、追加操作は無効のまま。22:45:59にNotifications.swift:233で停止（50.369秒）。初期化・登録・再起動は未到達。旧46892941993の同ケースと同じ利用者向け再試行案内。事前照会付き46944934030、46952489430、通常フロー成功46891711658を照合した。今回はアプリの通知サービス応答までの時刻は得ていない。通常画面・対象と元ファイルの条件を維持し、実OS応答を照合する。 [架空の診断画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15782414773)
+
+### 統合PRのiOS 27で実通知許可の要求が戻ったがOSのダイアログが出なかった（2026-12-03）
+
+- `6b815d76`（統合ソース `743dec8f`）、[47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756309)、iPhone 16／iOS 27.0／SDK 27.2、日本語、headless。23:19:54 UTCにアプリの実SwitchからBinding、実許可要求、同期復帰を記録。後続コールバックは観測されず、45秒内のOS許可ダイアログを検出できないまま23:20:42にCountdownWarnings.swift:235で停止した。実PNG（`f3a337c748e8732ef4d98becc252baab9a2d1d60ba4bea69fd932b2ba7bddfe0`）を照合し、ダイアログがなく2スイッチともオフであることを直接確認した。拒否後の案内は未到達。通常の端末名表示の照合修正は既に含む。 `permission-ios27|notification-auth-returned` で46861139154、46895096665、47079164489を比較し、同じ未応答段階。別のiOS 26.5の実拒否は同じ統合ソースで成立した。iOS 27での原因は未確定、実許可・拒否の必須条件は維持する。 [架空の失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/artifacts/15782844456)
+
+### iOS 27英語の通常画面は成功し、続くVoiceOver Runnerがテスト開始前に停止（2026-12-03）
+
+- `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065688)、iPhone 16／iOS 27.0／SDK 27.2、`en_US`。実画面の4ケースが全て成功し、44件の撮影を保存した。その直後にVoiceOverフェーズを起動し、23:47:52 UTCに `XCTWaiter(StallHandling) handleStalledWait:` で `PickerTapChecks-Runner` がテスト準備中にクラッシュした（Xcodeの観測210.447秒）。該当ケースの開始、VoiceOver有効化・発話・移動は記録されていない。失敗PNGはSimulatorのホーム画面（`b6952bc7655da56a0531ef2141cd9491e9f2df7a0d948d3c665afcfe0f7a8c8e`）。クラッシュ診断の一時エクスポートはログにあるが、取得した架空画像ZIPに `.ips` はない。`handleStalledWait|VoiceOver|NSPOSIXErrorDomain` で47091865556、47115437585、47125790193を照合。以前の発話待機・移動命令の失敗より前で、読み上げ自体の成否を示さない。
+- 同じ日本語との比較用撮影で、英語 `Select Week` のタイトルは iOS 標準シートの両側のボタンに挟まれて `Select W…`、データ取得の大タイトルは `Links, Name Data, and…` と省略された。実操作とAXの文言は取得でき、描画で生じた問題。上部の英語の見出し・確定文言について本人に確認中。 [撮影画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15786237176)
+
+### 英語iOS 27の通知取消の追試で実要求にコールバックが返らない（2026-12-04）
+
+- `b297d97a`、[47225674757・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47225674757/job/144679208170)、iPhone 16／iOS 27.0／SDK 27.2、`en_US`。23:57:19 UTCに実確認の `Cancel Notifications` をタップし、同じ実要求 `15de520a` の23:57:20.762の開始と23:57:20.763の同期復帰を観測した。検査停止まで実コールバックは記録されず、23:57:33 UTCにNotifications.swift:233の成功文の存在確認が不成立。失敗時の実AXは `Unable to check scheduled Countdown notifications. Please retry.`。初期化、登録と再起動は未到達。`countdown-native-pending|Unavailable|testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration` で通常Aの46892941993、成功した46891711658と事前照会付きの46952489430を照合した。今回は事前照会なしの製品経路で、同じ呼出しの同期復帰と未応答を区別できた。通知一覧を確認できるまでは成功にせず、実取消・元ファイル保持・再起動を確認する既存条件を維持する。 [架空の画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47225674757/artifacts/15787047577)
+
+### iOS 27のアプリ別言語検査で端末全体の優先言語の確定後に実OSが応答しなくなる（2026-12-04）
+
+- `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065880)、iPhone 16／iOS 27.0／SDK 27.2。ケースは00:00:30 UTCに開始し、00:01:52に実Settingsの `Use English (US)` をタップした。後続のXcodeの操作は00:03:31から `NSPOSIXErrorDomain Code=64 Host is down`、SpringBoardのクラッシュの可能性を報告。言語一覧に戻る操作、アプリ別設定とクラス保存の照合は未到達。`Use English (US)|Host is down|NativeSettingsLanguageChangeKeepsSavedClass` で47118125379と47125790193試行1・2を照合。試行2も同じ端末全体の言語確認後に停止した。#247の確認対象はiOSのアプリ別言語変更。新規所有Simulatorの端末側だけに英語・日本語の優先言語を用意し、既存画面での確認と実Settingsのアプリ別英語・日本語操作、クラス編集・保存照合を保つ。アプリへ言語値を注入しない。 [診断画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15788180127)
+
+### 英語の手動訂正で操作しないボタンの接触点照会が失敗（2026-12-04）
+
+- `c4f37ac1`、[47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065733)、iPhone 16／iOS 26.5／SDK 27.2。`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` の最初の訂正で送信とレビューが成功した後、3項目の下書きで科目を再確認。`manual-submit` のボタン枠 `(16, 734, 361, 64.3)` は本文 `(0, 141, 393, 699)` に収まっていたが、02:23 UTCごろの無効状態の照合で `Navigation.swift:232` が `Activation point invalid and no suggested hit points` を返した。提出を押す段階ではなく、無効を観測する前に停止した。`manual-submit|Activation point invalid` でN126などを照合し、今回は無接触の状態確認なので接触点に依存させず、実List内の一意な実ボタンの完全表示と期待する有効・無効を引き続き要求する。送信時の実接触と結果の確認は維持する。
+
+### iOS 27のFilesの取消でOSの別プロセスの要素照会が中断（2026-12-04）
+
+- 統合 `6b815d76`（試行ソース `743dec8f`）の [47207413642・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47207413642/job/144618756596) と `c4f37ac1` の [47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065712)、iPhone 16／iOS 27.0／SDK 27.2。`testSetupAndMaterialsCancelTheNativeFilePicker` はFilesの案内到達後、`Settings.swift:1503` の取消ボタンの個別要素照会で `Failed to resolve remote element`、`Interrupted by waiter`。取消の実接触と元画面復帰は未観測。`testSetupAndMaterialsCancelTheNativeFilePicker|Interrupted by waiter|Browse View` を検索し、47118125379でボタン自体が出なかった段階、同じ統合ソースで実際に取消できたiOS 26.5のW2と比較した。iOS 27で取得できた実画面のスナップショットから、一意で有効かつ表示内に収まるCancelボタンを選び、一回だけ接触する候補とする。両方の入口、案内、撮影、取消後の復帰・ファイル未選択を維持する。
+
+### 英語の時間割変更・行警告の期待文末がローカライズと異なる（2026-12-04）
+
+- `c4f37ac1`、[47213442066・試行1の英語W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/job/144637065712)、iPhone 16／iOS 27.0／SDK 27.2。`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope` で `Row 4` に到達後、警告の照会が `(inf, inf, 0, 0)` を返し、`Navigation.swift:314` で停止した。`testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope|No target classes are defined` で47104609723の成功記録と比較。今回は英語で、完全一致の期待文が日本語の句点で終わる一方、実装の英語カタログは二つの警告文ともピリオドで終わる。行の警告と後続のプレビューで、それぞれの言語の完全一致・可視性・撮影を保つ。アプリの文言は変更しない。

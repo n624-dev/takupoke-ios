@@ -163,36 +163,36 @@ enum RecoveryFailure: Error, Equatable {
     }
 
     var message: String {
-        let preserved = "前回の正常結果を保持しています。"
         switch self {
         case .sourceNeedsAnalysis:
-            return "最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。" + preserved
-        case .selectionChanged: return "資料の選択や保存状態が変わりました。元のPDFから再試行してください。" + preserved
-        case .originalRevalidation: return "元のPDFを再確認できませんでした。" + preserved
-        case .cancelled: return "復旧を中止しました。" + preserved
-        case .settingsDisabled: return "復旧はOFFです。"
-        case .differentPeriod: return "PDFの年度・学期とアプリの対象期間が一致しません。対象期間の資料を確認してください。" + preserved
+            return NSLocalizedString("最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .selectionChanged: return NSLocalizedString("資料の選択や保存状態が変わりました。元のPDFから再試行してください。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .originalRevalidation: return NSLocalizedString("元のPDFを再確認できませんでした。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .cancelled: return NSLocalizedString("復旧を中止しました。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .settingsDisabled: return NSLocalizedString("復旧はOFFです。", comment: "Warning about applying a verified PDF recovery result.")
+        case .differentPeriod: return NSLocalizedString("PDFの年度・学期とアプリの対象期間が一致しません。対象期間の資料を確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
         case .tooManyRequiredCorrections:
-            return "確認が必要な項目が上限の\(RecoveryManualAssistance.maximumFields)件を超えています。元のPDFを確認してください。" + preserved
-        case .processingLimit: return "資料の読み取りが処理上限を超えました。元のPDFを確認してください。" + preserved
-        case .unreadable(let stage): return "PDFを読み取れませんでした。" + detail(stage) + "元のPDFを確認してください。" + preserved
-        case .unsupported(let stage): return "対応していないPDFの構造です。" + detail(stage) + "元のPDFを確認してください。" + preserved
-        case .ambiguous(let stage): return "資料の内容と位置を安全に確認できませんでした。" + detail(stage) + preserved
-        case .providerOutputRejected: return "端末内AIの出力を原本で確認できませんでした。元のPDFを確認してください。" + preserved
-        case .providerRuntimeFailure: return "端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。" + preserved
-        case .resultUnverified: return "原文に基づいて結果を確認できませんでした。" + preserved
-        case .storage: return "端末に保存された原本を確認できませんでした。資料の解析画面で状態を確認してください。" + preserved
-        case .manualInputUnverified: return "原本または入力内容を確認できませんでした。" + preserved
-        case .correctionTargetUnverified: return "訂正する本文と元のPDFを確認できませんでした。" + preserved
-        case .adoptionTargetChanged: return "資料の選択や保存状態が変わったため採用できませんでした。元のPDFから再試行してください。"
-        case .adoptionCancelled: return "採用を中止しました。"
-        case .adoptionStorageFailure: return "復旧結果を保存できませんでした。確認済みの内容を保持しています。もう一度採用をお試しください。"
+            return String.localizedStringWithFormat(NSLocalizedString("確認が必要な項目が上限の%lld件を超えています。元のPDFを確認してください。前回の正常結果を保持しています。", comment: "Maximum number of fields that can be checked in manual PDF recovery."), RecoveryManualAssistance.maximumFields)
+        case .processingLimit: return NSLocalizedString("資料の読み取りが処理上限を超えました。元のPDFを確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .unreadable(let stage):
+            guard let stage else { return NSLocalizedString("PDFを読み取れませんでした。元のPDFを確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning when the failed part is unknown.") }
+            return String.localizedStringWithFormat(NSLocalizedString("PDFを読み取れませんでした。確認できなかった箇所は%@です。元のPDFを確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning. The placeholder identifies the part of the PDF that could not be verified."), stage.userLabel)
+        case .unsupported(let stage):
+            guard let stage else { return NSLocalizedString("対応していないPDFの構造です。元のPDFを確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning when the failed part is unknown.") }
+            return String.localizedStringWithFormat(NSLocalizedString("対応していないPDFの構造です。確認できなかった箇所は%@です。元のPDFを確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning. The placeholder identifies the part of the PDF that could not be verified."), stage.userLabel)
+        case .ambiguous(let stage):
+            guard let stage else { return NSLocalizedString("資料の内容と位置を安全に確認できませんでした。前回の正常結果を保持しています。", comment: "PDF recovery warning when the failed part is unknown.") }
+            return String.localizedStringWithFormat(NSLocalizedString("資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は%@です。前回の正常結果を保持しています。", comment: "PDF recovery warning. The placeholder identifies the part of the PDF that could not be verified."), stage.userLabel)
+        case .providerOutputRejected: return NSLocalizedString("端末内AIの出力を原本で確認できませんでした。元のPDFを確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .providerRuntimeFailure: return NSLocalizedString("端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .resultUnverified: return NSLocalizedString("原文に基づいて結果を確認できませんでした。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .storage: return NSLocalizedString("端末に保存された原本を確認できませんでした。資料の解析画面で状態を確認してください。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .manualInputUnverified: return NSLocalizedString("原本または入力内容を確認できませんでした。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .correctionTargetUnverified: return NSLocalizedString("訂正する本文と元のPDFを確認できませんでした。前回の正常結果を保持しています。", comment: "PDF recovery warning; the last successful result remains available.")
+        case .adoptionTargetChanged: return NSLocalizedString("資料の選択や保存状態が変わったため採用できませんでした。元のPDFから再試行してください。", comment: "Warning about applying a verified PDF recovery result.")
+        case .adoptionCancelled: return NSLocalizedString("採用を中止しました。", comment: "Warning about applying a verified PDF recovery result.")
+        case .adoptionStorageFailure: return NSLocalizedString("復旧結果を保存できませんでした。確認済みの内容を保持しています。もう一度採用をお試しください。", comment: "Warning about applying a verified PDF recovery result.")
         }
-    }
-
-    private func detail(_ stage: PDFParseError.Stage?) -> String {
-        guard let stage else { return "" }
-        return "確認できなかった箇所は\(stage.label)です。"
     }
 }
 

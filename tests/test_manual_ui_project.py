@@ -12,13 +12,15 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from app_test_project import instrument_recovery_fixture
+from recovery_warning_fixture import instrument as instrument_warning_fixture
 from ui_test_manifest import manual_check_source
+from test_manual_input_lifecycle import block
 
 spec=importlib.util.spec_from_file_location("manual_ui_project",ROOT/"tools/manual_ui_project.py")
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 def generated_manual_coordinator(source):
-    return module.coordinator(instrument_recovery_fixture(source))
+    return module.coordinator(instrument_warning_fixture("PDFRecoveryCoordinator.swift", instrument_recovery_fixture(source)))
 
 class ManualUIProjectTests(unittest.TestCase):
     def test_missing_or_duplicate_anchor_fails_closed(self):
@@ -37,7 +39,7 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertNotIn('new=\\(new)',event)
         checks=manual_check_source()
         self.assertIn('XCTAssertEqual(uniqueLabel("manual-process-launch",in:observation),processBefore',checks)
-        self.assertIn('XCTAssertEqual(header.label,"採用する資料全体",app.debugDescription)',checks)
+        self.assertIn('XCTAssertEqual(header.label,ui("採用する資料全体", "Full Document to Apply"),app.debugDescription)',checks)
 
     def test_editor_uses_physical_clear_and_checks_full_replacement(self):
         checks=manual_check_source()
@@ -53,7 +55,7 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertIn('guard editors.count==1',edit)
         self.assertIn('.matching(identifier:"manual-value-"+id).allElementsBoundByIndex',edit)
         self.assertIn('guard current.count==1',edit)
-        self.assertIn('text.isEmpty || text == "PDFに記載された全文"',edit)
+        self.assertIn('text.isEmpty || text == self.ui("PDFに記載された全文", "Full Text from PDF")',edit)
         self.assertIn('Native clear must remove the entire previous input',edit)
         self.assertIn('Clearing text must revoke prior acknowledgement',edit)
         self.assertIn('let clearedAcknowledgements=recoveryList.buttons.matching(identifier:"manual-ack-"+id).allElementsBoundByAccessibilityElement',edit)
@@ -110,7 +112,8 @@ class ManualUIProjectTests(unittest.TestCase):
         names=['testChangedOriginalCannotSubmitOrReplaceLastGood',
                'testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground',
                'testThreeFieldsRequireEachAcknowledgementAndFourRefuses',
-               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch']
+               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch',
+               'testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption']
         for selected in ['']+names:
             env=os.environ.copy();env['TKPK_MANUAL_CASE']=selected
             result=subprocess.run(['bash','-c',prefix+'\nprintf "%s\\n" "$only_testing"'],
@@ -131,7 +134,8 @@ class ManualUIProjectTests(unittest.TestCase):
         names=['testChangedOriginalCannotSubmitOrReplaceLastGood',
                'testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground',
                'testThreeFieldsRequireEachAcknowledgementAndFourRefuses',
-               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch']
+               'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch',
+               'testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption']
         def line(name,status='passed'):
             identity={'case':'-[PickerTapChecks.ManualAssistanceChecks '+name+']',
                       'udid':'00000000-0000-0000-0000-000000000001','runtime':'27.0.0',
@@ -198,13 +202,62 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertLess(terminate.index('app.wait('),terminate.index('app.terminate()'))
         self.assertEqual(checks.count('app.terminate()'),1)
         self.assertIn('"--fixture-year-input-trace"',checks)
-        self.assertEqual(checks.count('tap("訂正と変更を確認して資料全体へ"'),1)
-        self.assertIn('tap("訂正と変更を確認して資料全体へ",knownID:"manual-review-submit")',checks)
-        self.assertEqual(checks.count('openReviewPreview()')-1,6)
+        self.assertEqual(checks.count('contactRecoveryButton(ui("訂正と変更を確認して資料全体へ", "Review Corrections and Changes, Then View Full Document"),id:"manual-review-submit")'),1)
+        cases = (ROOT / "tests/ui/ManualAssistanceChecks+Cases.swift").read_text()
+        focused = cases.split("    func testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption()", 1)[1]
+        withdrawal = focused.split('measuredStep("withdraw-and-replace-optional-correction") {', 1)[1]
+        self.assertEqual(focused.count("openReviewPreview()"), 4)
+        self.assertEqual(withdrawal.count("openReviewPreview()"), 2)
+        self.assertEqual(checks.count("openReviewPreview()") - focused.count("openReviewPreview()") - 1, 6)
+        self.assertIn('contactRecoveryButton(ui("訂正対象から外す", "Remove from Corrections"), id:removeID, towardTop:true)',withdrawal)
+        self.assertLess(focused.index("requireFourthCorrectionRefused("), focused.index('contactRecoveryButton(ui("訂正対象から外す"'))
+        self.assertIn('selectCorrectionFromPreview(cell:rejected.cell, lesson:rejected.lesson, role:"room")',withdrawal)
+        self.assertRegex(withdrawal, r'persistAndRequireProof\(\[subjectKey:subject, teacherKey:teacher, replacementKey:replacement\],\s+'
+                         r'adoptionEvidence: "recovery-manual-replacement-adopted"\)')
+        single = block(cases, 'func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground()')
+        self.assertRegex(single, r'persistAndRequireProof\(\[key\s*:\s*value\s*\+\s*"再確認"\],\s*'
+                         r'adoptionEvidence: "recovery-manual-adopted"\)')
+        proof = block(checks, 'func persistAndRequireProof(')
+        capture = proof.index('captureWarningEvidence(adoptionEvidence, anchor: .text(label: message, id: "manual-status"))')
+        self.assertLess(proof.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)'), capture)
+        self.assertLess(capture, proof.index('guard terminateCurrentFixture()'))
+        self.assertIn('coordinator.removeOptionalCorrection(field, values: manualValues,',changed)
+        self.assertIn('.accessibilityIdentifier("manual-remove-" + field.id)',changed)
         self.assertIn('visible(button,knownID:knownID,buttonLabel:title,ownerID:ownerID,barTitle:barTitle).tap()',checks)
         self.assertIn('requireLastGood(in:rootObservation)',checks)
         self.assertIn('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)',checks)
         self.assertNotIn('app.staticTexts["manual-persisted-proof"]',checks)
+
+    def test_manual_screenshots_use_typed_visible_anchors(self):
+        checks = manual_check_source()
+        capture = block(checks, 'func captureWarningEvidence(_ id: String, anchor: ManualEvidenceAnchor)')
+        self.assertIn('knownID: targetID,\n                        textTarget: (label, { observed = ($0, $1) })', capture)
+        self.assertIn('knownID: targetID, buttonLabel: label', capture)
+        gate = capture[capture.index('guard let observed'):capture.index('saveWarningEvidence(')]
+        self.assertIn('app.state == .runningForeground', gate)
+        self.assertIn('app.frame.contains(observed.frame)', gate)
+        self.assertIn('observed = ($0.frame, $0.label)', capture)
+        self.assertIn('saveWarningEvidence(id, screenshot: app.screenshot(), label: observed.label)', capture)
+        self.assertNotIn('target.exists', capture)
+
+        calls = re.findall(r'captureWarningEvidence\(([^,]+),\s*anchor:\s*(\.\w+)', checks)
+        self.assertCountEqual(calls, [
+            ('"recovery-manual-source-changed-before-submit"', '.text'),
+            ('"recovery-manual-source-changed-before-preview"', '.text'),
+            ('"recovery-manual-too-many-fields"', '.text'),
+            ('"recovery-manual-explicit-limit"', '.text'),
+            ('"recovery-manual-withdrawn-slot"', '.button'),
+            ('"recovery-manual-withdrawn-original-preview"', '.text'),
+            ('adoptionEvidence', '.text'),
+        ])
+        navigation = block(checks, 'func visible(')
+        self.assertIn('list.staticTexts.matching(NSPredicate(format: "label == %@", textLabel))', navigation)
+        self.assertIn('list.staticTexts.matching(identifier: targetID)', navigation)
+        self.assertLess(navigation.index('guard matches.count<=1'), navigation.index('textTarget.observe(targetFrame, snapshot.label)'))
+        visible = navigation[navigation.index('viewport.contains(targetFrame)'):navigation.index('textTarget.observe(targetFrame, snapshot.label)')]
+        for requirement in ('snapshot.elementType == .staticText', 'snapshot.label == textTarget.label',
+                            'snapshot.identifier == targetID', 'snapshot.isEnabled', 'target.isHittable'):
+            self.assertIn(requirement, visible)
 
     def test_review_readiness_measures_actual_coordinator_state(self):
         changed=module.view((ROOT/"Takupoke/PDFRecoveryView.swift").read_text(encoding="utf-8"))
@@ -231,7 +284,7 @@ class ManualUIProjectTests(unittest.TestCase):
         source = (ROOT/"Takupoke/PDFRecoveryCoordinator.swift").read_text(encoding="utf-8")
         generated = generated_manual_coordinator(source)
         self.assertNotIn('manualQAPreviewRevalidations', source)
-        self.assertIn('running = false; fixtureFailure = "架空資料', generated)
+        self.assertIn('running = false; fixtureFailure = NSLocalizedString("架空資料', generated)
         resume = generated.split('    func resumeAfterInactivity()', 1)[1].split('    func invalidateManualIfSourceChanged()', 1)[0]
         before = 'guard preview?.id == candidate.id else { throw CancellationError() }'
         self.assertLess(resume.index('try RecoveryConversion.verifyFile('), resume.index(before))
@@ -285,7 +338,7 @@ final class Generated {{
     def test_manual_submit_sends_one_contact_to_the_observed_button(self):
         source = manual_check_source()
         submit = source.split("    func tapSubmit()", 1)[1].split("    func assertSubmitEnabled", 1)[0]
-        self.assertIn('knownID: "manual-submit", buttonLabel: "訂正箇所と前回からの変更を確認"', submit)
+        self.assertIn('knownID: "manual-submit", buttonLabel: ui("訂正箇所と前回からの変更を確認", "Review Corrections and Changes")', submit)
         self.assertIn("appFrame.contains(observed.frame)", submit)
         self.assertIn("app.state == .runningForeground", submit)
         self.assertIn("CGPoint(x: observed.frame.midX, y: observed.frame.midY)", submit)
@@ -293,6 +346,17 @@ final class Generated {{
         self.assertIn("start: center, end: center, duration: 0.1, pauseAfterLift: 0", submit)
         self.assertNotIn(".tap()", submit)
         self.assertEqual(submit.count("app.snapshot()"), 1)
+        recovery = source.split("    func contactRecoveryButton(", 1)[1].split("    func chooseFixtureMenuAction", 1)[0]
+        self.assertIn("appFrame.contains(observed.frame)", recovery)
+        self.assertIn("app.state == .runningForeground", recovery)
+        self.assertIn("CGPoint(x: observed.frame.midX, y: observed.frame.midY)", recovery)
+        self.assertEqual(recovery.count("NativeTestContacts.send("), 1)
+        self.assertNotIn(".tap()", recovery)
+        navigation = source.split("                if reviewAction {", 1)[1].split("                if let ordinaryButton {", 1)[0]
+        for criterion in ("snapshot.identifier == targetID", "snapshot.label == buttonLabel",
+                          "snapshot.elementType == .button || snapshot.elementType == .popUpButton",
+                          "snapshot.isEnabled", "target.isHittable", "observeButton(.init(label:snapshot.label,frame:targetFrame"):
+            self.assertIn(criterion, navigation)
 
     def test_manual_snapshots_require_unique_visible_enabled_native_buttons(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
@@ -303,6 +367,7 @@ final class Generated {{
         helper = start + source.split(start, 1)[1].split("    func assertSubmitEnabled", 1)[0]
         finish_start = "    private func observeManualEditCompletion("
         finish = finish_start + source.split(finish_start, 1)[1].split("\n}", 1)[0]
+        recovery_title = re.search(r'^    var recoveryBarTitle: String .*$', source, re.M)[0]
         program = r'''
 import Foundation
 enum Element { case application, collectionView, navigationBar, keyboard, button, other }
@@ -315,7 +380,7 @@ struct Node {
     var isSelected = false
     var children: [Node] = []
 }
-struct ManualButtonObservation { let frame: CGRect; let viewport: CGRect; let isSelected: Bool }
+struct ManualButtonObservation { let label: String; let frame: CGRect; let viewport: CGRect; let isSelected: Bool }
 struct ManualScrollNavigation { static func usable(_ rect: CGRect) -> Bool { !rect.isEmpty && !rect.isInfinite } }
 var failures = 0
 func XCTFail(_ reason: String) { failures += 1 }
@@ -341,9 +406,14 @@ struct NavigationQuery {
         return .init(allElementsBoundByAccessibilityElement: matches.filter { $0.node.elementType == type })
     }
 }
+let english = CommandLine.arguments.contains("--english")
 struct Test {
     let app: App
     let recoveryList: List
+    func ui(_ japanese: @autoclosure () -> String, _ translation: @autoclosure () -> String) -> String {
+        english ? translation() : japanese()
+    }
+RECOVERY_TITLE
     func snapshotNodes(in root: Node) -> [Node]? { [root] + root.children.flatMap { snapshotNodes(in: $0) ?? [] } }
     func observed() -> ManualButtonObservation? {
         var appFrame = CGRect.null
@@ -362,11 +432,16 @@ HELPER
 FINISH
 }
 let appFrame = CGRect(x: 0, y: 0, width: 393, height: 852)
+let japanese = (title: "時間割の復旧", submit: "訂正箇所と前回からの変更を確認", done: "完了")
+let translated = (title: "Timetable Recovery", submit: "Review Corrections and Changes", done: "Done")
+let current = english ? translated : japanese
+let other = english ? japanese : translated
 let button = Node(elementType: .button, identifier: "manual-submit", frame: .init(x: 16, y: 700, width: 360, height: 100),
-                  label: "訂正箇所と前回からの変更を確認")
-func view(_ buttons: [Node], keyboard: CGRect? = nil, hittable: Bool = true, moved: Bool = false) -> Test {
+                  label: current.submit)
+func view(_ buttons: [Node], keyboard: CGRect? = nil, hittable: Bool = true, moved: Bool = false,
+          title: String = current.title) -> Test {
     let list = Node(elementType: .collectionView, identifier: "manual-recovery-list", frame: appFrame, children: buttons)
-    let bar = Node(elementType: .navigationBar, identifier: "時間割の復旧", frame: .init(x: 0, y: 50, width: 393, height: 79))
+    let bar = Node(elementType: .navigationBar, identifier: title, frame: .init(x: 0, y: 50, width: 393, height: 79))
     var screens = [list, bar]
     if let keyboard { screens.append(Node(elementType: .keyboard, identifier: "fictional-keyboard", frame: keyboard)) }
     let bound = buttons.map { button -> Control in
@@ -378,6 +453,8 @@ func view(_ buttons: [Node], keyboard: CGRect? = nil, hittable: Bool = true, mov
                 recoveryList: List(buttons: ControlQuery(allElementsBoundByAccessibilityElement: bound)))
 }
 precondition(view([button]).observed()?.frame == button.frame)
+precondition(view([button]).observed()?.label == current.submit)
+precondition(view([button], title: other.title).observed() == nil)
 precondition(view([button], keyboard: .init(x: 0, y: 600, width: 393, height: 252)).observed() == nil)
 precondition(view([button], keyboard: .init(x: 0, y: 850, width: 0, height: 0)).observed() == nil && failures == 1)
 precondition(view([button], hittable: false).observed() == nil)
@@ -386,13 +463,13 @@ var disabled = button
 disabled.isEnabled = false
 precondition(view([disabled]).observed() == nil)
 disabled.isEnabled = true
-disabled.label = "架空の別操作"
+disabled.label = other.submit
 precondition(view([disabled]).observed() == nil)
 precondition(view([button, button]).observed() == nil && failures == 2)
 var done = Node(elementType: .button, identifier: "manual-edit-done",
-                frame: .init(x: 320, y: 60, width: 48, height: 44), label: "完了")
-func editor(_ candidates: [Node], live: [Control], extraBar: [Node]? = nil, foreign: [Control] = []) -> Test {
-    let title = "時間割の復旧"
+                frame: .init(x: 320, y: 60, width: 48, height: 44), label: current.done)
+func editor(_ candidates: [Node], live: [Control], extraBar: [Node]? = nil, foreign: [Control] = [],
+            title: String = current.title) -> Test {
     func bar(_ children: [Node]) -> Node {
         Node(elementType: .navigationBar, identifier: title, frame: .init(x: 0, y: 50, width: 393, height: 79), children: children)
     }
@@ -405,6 +482,7 @@ func editor(_ candidates: [Node], live: [Control], extraBar: [Node]? = nil, fore
 let live = Control(node: done)
 let wrapper = Node(elementType: .other, identifier: "manual-edit-done", frame: done.frame, children: [done])
 precondition(editor([done], live: [live]).editCompletion() == done.frame)
+precondition(editor([done], live: [live], title: other.title).editCompletion() == nil)
 precondition(editor([wrapper], live: [live], extraBar: []).editCompletion() == done.frame)
 precondition(editor([done], live: [], foreign: [live]).editCompletion() == nil)
 precondition(editor([], live: [live]).editCompletion() == nil)
@@ -422,16 +500,18 @@ done.frame = live.node.frame
 done.isEnabled = false
 precondition(editor([done], live: [live]).editCompletion() == nil)
 done.isEnabled = true
-done.label = "架空の別操作"
+done.label = other.done
 precondition(editor([done], live: [live]).editCompletion() == nil)
 precondition(editor([live.node], live: [Control(node: done)]).editCompletion() == nil)
 precondition(editor([live.node], live: [live, Control(node: done)]).editCompletion(ambiguous: true) == nil)
-'''.replace("HELPER", helper).replace("FINISH", finish)
+'''.replace("HELPER", helper).replace("FINISH", finish).replace("RECOVERY_TITLE", recovery_title)
         with tempfile.TemporaryDirectory(prefix="manual-submit-snapshot-") as directory:
             path = Path(directory) / "main.swift"
             path.write_text(program, encoding="utf-8")
             subprocess.run([compiler, str(path), "-o", str(path.with_suffix(""))], check=True, timeout=30)
-            subprocess.run([str(path.with_suffix(""))], check=True, timeout=10)
+            for locale in ([], ["--english"]):
+                with self.subTest(locale=locale or "ja"):
+                    subprocess.run([str(path.with_suffix("")), *locale], check=True, timeout=10)
 
     def test_comparable_prior_defers_actual_builder_until_qa_window_exists(self):
         fixture=(ROOT/"tests/ui/ManualAssistanceFixture.swift").read_text(encoding="utf-8")
@@ -531,11 +611,19 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('"--manual-integral-rails"',checks)
         self.assertNotIn('fromRGBA',checks)
         self.assertIn('emitDiagnostic()',checks)
-        # Four original guards, a fresh selected-field source, and both actual
-        # high-score selections must all wait for real editor inventory.
+        # Preserve the previous inventory checks and observe each transition in
+        # the native withdrawal and replacement flow before using the editor.
         self.assertEqual(checks.count('fieldIDs(expectedCount:1)'),4)
-        self.assertEqual(checks.count('fieldIDs(expectedCount:2)'),1)
-        self.assertEqual(checks.count('fieldIDs(expectedCount:3)'),2)
+        cases = (ROOT / "tests/ui/ManualAssistanceChecks+Cases.swift").read_text()
+        focused = cases.split("    func testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption()", 1)[1]
+        withdrawal = focused.split('measuredStep("withdraw-and-replace-optional-correction") {', 1)[1]
+        self.assertEqual(focused.count("fieldIDs(expectedCount: 2)"), 2)
+        self.assertEqual(focused.count("fieldIDs(expectedCount: 3)"), 3)
+        self.assertEqual(withdrawal.count("fieldIDs(expectedCount: 2)"), 1)
+        self.assertEqual(withdrawal.count("fieldIDs(expectedCount: 3)"), 2)
+        self.assertEqual(checks.count("fieldIDs(expectedCount:2)"), 1)
+        self.assertEqual(checks.count("fieldIDs(expectedCount:3)"), 2)
+        self.assertIn('if args.contains("--manual-two") { return 2 }', source)
         self.assertIn('Set(ids).count==ids.count',checks)
         self.assertIn('TAKUPOKE-MANUAL-QA ',checks)
         self.assertIn('input(integralRails:Bool? = nil)',source)
@@ -574,8 +662,8 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertNotIn('target.exists',navigation)
         for identifier in ("manual-settings-list","manual-materials-list","manual-analysis-list"):
             self.assertIn('ownerID:"'+identifier+'"',checks)
-        self.assertIn('controls.buttons["等倍"]',checks)
-        self.assertIn('app.navigationBars["原画像の確認"].buttons["確認を終える"]',checks)
+        self.assertIn('controls.buttons[ui("等倍", "Actual Size")]',checks)
+        self.assertIn('app.navigationBars[ui("原画像の確認", "Review Original Image")].buttons[ui("確認を終える", "Finish Review")]',checks)
         self.assertIn('accessibilityIdentifier("manual-source-controls")',generated)
         self.assertIn('accessibilityIdentifier("manual-source-scroll")',generated)
         self.assertNotIn('app.collectionViews.firstMatch',navigation)
@@ -598,7 +686,8 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('upward ? viewport.minY+12:min(viewport.maxY-12,startY+240)',checks)
         self.assertIn('navigationState.observe(anchor:anchor,atTop:observedTop)',checks)
         self.assertNotIn('if inRecovery && !navigationState.upward',checks)
-        self.assertIn('app.navigationBars["時間割の復旧"]',checks)
+        self.assertIn('app.navigationBars[recoveryBarTitle]',checks)
+        self.assertIn('var recoveryBarTitle: String { ui("時間割の復旧", "Timetable Recovery") }', checks)
         self.assertIn('unchanged>=2',checks)
         self.assertIn('guard !reversed',checks)
         self.assertIn('TAKUPOKE-MANUAL-SCROLL',checks)
@@ -610,13 +699,18 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('fieldIDs(expectedCount:1)?.first',checks)
         self.assertIn('guard let ids=fieldIDs(expectedCount:3)',checks)
         acknowledge=checks.split('func acknowledge(')[1].split('func tapSubmit')[0]
-        self.assertIn('_ = visible(recoveryList.buttons[identifier], knownID: identifier, buttonLabel: "原本と一致することを確認")',checks)
-        self.assertIn('guard let observed = visibleAcknowledgement(id)',acknowledge)
+        self.assertIn('_ = visible(recoveryList.buttons[identifier], towardTop: towardTop,',checks)
+        self.assertIn('knownID: identifier, buttonLabel: ui("原本と一致することを確認", "Matches Original"))',checks)
+        self.assertIn('guard let observed = visibleAcknowledgement(id, towardTop: towardTop)',acknowledge)
+        selected=checks.split('func selectHighConfidenceFieldsAndRequireThreeFieldLimit(',1)[1].split('    func ',1)[0]
+        final_acknowledgements=selected.split('edit(input(roomKey),room,id:roomKey)',1)[1].split('tapSubmit()',1)[0]
+        self.assertEqual(re.findall(r'acknowledge\(([^)]+)\)',final_acknowledgements),
+                         ['subjectKey','teacherKey,towardTop:true','roomKey,towardTop:true'])
         self.assertEqual(navigation.count('target.snapshot()'),1)
         self.assertIn('targetFrame = snapshot.frame',navigation)
         self.assertIn('snapshot.elementType == .button, snapshot.identifier == targetID',navigation)
         self.assertIn('snapshot.label == ordinaryButton, snapshot.isEnabled, target.isHittable',navigation)
-        self.assertIn('observeButton(.init(frame:targetFrame,viewport:viewport,isSelected:snapshot.isSelected))',navigation)
+        self.assertIn('observeButton(.init(label:snapshot.label,frame:targetFrame,viewport:viewport,isSelected:snapshot.isSelected))',navigation)
         three=checks.split('func testThreeFieldsRequireEachAcknowledgementAndFourRefuses()',1)[1].split('    func ',1)[0]
         self.assertIn('acknowledge(ids[i])',three)
         self.assertNotIn('visibleAcknowledgement(',three)
@@ -661,10 +755,29 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('FixtureCITrace.mark("manual-fixture-menu-action")\n                    manualQAActionsPresented = true',generated)
         self.assertIn('"manual-fixture-menu-presented" : "manual-fixture-menu-dismissed"',generated)
         self.assertIn('.confirmationDialog("架空検証", isPresented: $manualQAActionsPresented)',generated)
-        for action in ('表示サイズを変更','同じ原本の状態を再確認','架空原本のハッシュを変更'):
-            self.assertIn(f'"{action}"',opening)
-            self.assertIn(f'Button("{action}")',generated)
-            self.assertIn(f'chooseFixtureMenuAction("{action}")',checks)
+        actions = {
+            "表示サイズを変更": "Change Text Size",
+            "同じ原本の状態を再確認": "Recheck Same Original",
+            "架空原本のハッシュを変更": "Change Test Source Hash",
+        }
+        for japanese, english in actions.items():
+            self.assertIn(f'ui("{japanese}", "{english}")', opening)
+            self.assertIn(f'Button("{japanese}")', generated)
+            self.assertIn(f'chooseFixtureMenuAction(ui("{japanese}", "{english}"))', checks)
+        original = json.loads((ROOT / "Takupoke/Localizable.xcstrings").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory(prefix="manual-fixture-catalog-") as directory:
+            copied = Path(directory) / "Localizable.xcstrings"
+            copied.write_text(json.dumps(original, ensure_ascii=False), encoding="utf-8")
+            module.localize_fixture_controls(copied)
+            catalog = json.loads(copied.read_text(encoding="utf-8"))
+            self.assertEqual(catalog["sourceLanguage"], original["sourceLanguage"])
+            self.assertEqual({key: catalog["strings"][key] for key in original["strings"]}, original["strings"])
+            for japanese, english in (actions | {"架空検証": "Fixture Tools"}).items():
+                localized = catalog["strings"][japanese]["localizations"]
+                self.assertEqual(localized["en"]["stringUnit"]["value"], english)
+                self.assertEqual(localized["ja"]["stringUnit"]["value"], japanese)
+            with self.assertRaisesRegex(ValueError, "already exists in the application catalog"):
+                module.localize_fixture_controls(copied)
         self.assertIn('coordinator.invalidateManualIfSourceChanged()\n                    manualQARevalidationCount += 1',generated)
         self.assertIn('uniqueLabel("manual-fixture-type-size",in:observation),"expanded"',checks)
         self.assertIn('uniqueLabel("manual-fixture-revalidations",in:observation),"1"',checks)
@@ -704,7 +817,13 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('visible(recoveryList.staticTexts[menuID], knownID: menuID)',menu)
         self.assertEqual(menu.count('.press('),1)
         self.assertIn('owner.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 2)',menu)
-        self.assertIn('tapPopupAction(name+"を訂正")',menu)
+        for role, japanese, english in (
+            ("subject", "科目を訂正", "Correct Subject"),
+            ("teacher", "教員を訂正", "Correct Teacher"),
+            ("room", "教室を訂正", "Correct Room"),
+        ):
+            self.assertIn(f'"{role}": ui("{japanese}", "{english}")', menu)
+        self.assertIn('tapPopupAction(name)', menu)
         self.assertIn('acknowledge(ids[i])',checks)
 
 if __name__=="__main__":unittest.main()

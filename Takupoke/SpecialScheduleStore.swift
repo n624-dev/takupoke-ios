@@ -570,9 +570,9 @@ final class SpecialScheduleStore {
 
     func recordAcquisitionFailure(kind: SpecialScheduleKind, error: Error = MaterialError.unavailable) throws {
         let problem = AcquisitionProblem(error)
-        let attempt = AcquisitionAttempt(date: Date(), failure: problem.message, problem: problem)
+        let attempt = AcquisitionAttempt(date: Date(), failure: problem.diagnosticMessage, problem: problem)
         var source = sources[kind]
-        source?.acquisitionFailure = problem.message
+        source?.acquisitionFailure = problem.diagnosticMessage
         try queue.write { db in
             try Self.writeAcquisitionAttempt(attempt, kind: kind, db: db)
             if let source {

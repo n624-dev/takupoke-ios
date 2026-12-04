@@ -76,28 +76,26 @@ struct TimetableDaySchedule {
                           international: Bool, matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> String? {
         var times: Set<String> = []
         for day in days {
-            let plan = sourceIndex.plan(on:day)
-            if plan.isNoClass && !plan.apiNoClass { continue }
+            let dayPlan = sourceIndex.plan(on: day)
+            if dayPlan.isNoClass && !dayPlan.apiNoClass { continue }
+            let changes = changePlan(on: day, classes: classes, international: international,
+                                     matchedByRule: matchedByRule, periods: period...period)
             for className in classes {
-                let slot = TimetableSchedule.slot(on: day, period: period, className: className,
-                                                  timetable: timetable, changes: changes,
-                                                  includesChanges: includesChanges, events: events,
-                                                  specials: specials,sourceIndex:sourceIndex)
-                    .filteringChanges(isInternationalStudent: international,
-                                      matchedByRule: matchedByRule)
-                let visible = slot.displayedLessons.contains { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                                                matchedByRule: matchedByRule) } ||
-                    slot.displayedSpecialLessons.contains { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                                               matchedByRule: matchedByRule) } ||
-                    slot.changes.contains { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                              matchedByRule: matchedByRule) }
-                guard visible else { continue }
-                let visibleSpecials = slot.changes.isEmpty ? slot.displayedSpecialLessons.filter {
+                guard let slot = changes.projectedSlot(for: className, period: period) else { continue }
+                let visibleSpecials = slot.specialLessons.filter {
                     TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
-                } : nil
-                guard let time = slotTime(slot, on: day, className: className, period: period,
-                                          visibleSpecialLessons: visibleSpecials) else { return nil }
-                times.insert(time)
+                }
+                if !slot.changes.isEmpty || slot.baseLessons.contains(where: {
+                    TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
+                }) {
+                    guard let time = slotTime(slot, on: day, className: className, period: period,
+                                              visibleSpecialLessons: []) else { return nil }
+                    times.insert(time)
+                }
+                if !visibleSpecials.isEmpty {
+                    guard let time = specialSlotTime(visibleSpecials, period: period) else { return nil }
+                    times.insert(time)
+                }
                 if times.count > 1 { return nil }
             }
         }
@@ -114,16 +112,7 @@ struct TimetableDaySchedule {
             }
         }
         let specialItems = visibleSpecialLessons ?? slot.specialLessons
-        if !specialItems.isEmpty {
-            let clocks = specialItems.map { item -> String? in
-                let sources = specials.filter { $0.kind == item.kind && $0.lessons.contains(item.lesson) }
-                let values = sources.map { $0.displayTime(for: item.lesson, in: period...period) }
-                let confirmed = values.compactMap { $0 }
-                return !values.isEmpty && values.count == confirmed.count && Set(confirmed).count == 1 ? confirmed.first : nil
-            }
-            let times = clocks.compactMap { $0 }
-            return times.count == clocks.count && Set(times).count == 1 ? times.first : nil
-        }
+        if !specialItems.isEmpty { return specialSlotTime(specialItems, period: period) }
         let sourceTimes = Set(specials.flatMap { analysis in
             analysis.lessons.filter { $0.date == day.iso8601 && $0.className == className &&
                 $0.period == period }.compactMap { analysis.displayTime(for: $0, in: period...period) }
@@ -138,6 +127,17 @@ struct TimetableDaySchedule {
         let times = Set(applicable.compactMap { $0.periodTime(on: day.iso8601, period: period) })
         return times.count == 1 && applicable.allSatisfy({ $0.periodTime(on: day.iso8601, period: period) != nil })
             ? times.first : nil
+    }
+
+    private func specialSlotTime(_ items: [TimetableSchedule.SpecialItem], period: Int) -> String? {
+        let clocks = items.map { item -> String? in
+            let sources = specials.filter { $0.kind == item.kind && $0.lessons.contains(item.lesson) }
+            let values = sources.map { $0.displayTime(for: item.lesson, in: period...period) }
+            let confirmed = values.compactMap { $0 }
+            return !values.isEmpty && values.count == confirmed.count && Set(confirmed).count == 1 ? confirmed.first : nil
+        }
+        let times = clocks.compactMap { $0 }
+        return times.count == clocks.count && Set(times).count == 1 ? times.first : nil
     }
 
     private func hasRequiredSpecialSources(on day: SchoolDate, className: String) -> Bool {
@@ -250,36 +250,66 @@ extension TimetableDaySchedule {
 
     func blocks(on day: SchoolDate, className: String, international: Bool,
                 matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [TimetableSchedule.GridBlock] {
-        TimetableSchedule.positioned(TimetableSchedule.blocks(on: day, className: className,
-            timetable: timetable, changes: changes, includesChanges: includesChanges, events: events,
-            specials: specials, isInternationalStudent: international, matchedByRule: matchedByRule,sourceIndex:sourceIndex))
-            .map(\.block)
+        TimetableSchedule.positioned(changePlan(on: day, classes: [className], international: international,
+            matchedByRule: matchedByRule).blocks(for: className, isInternationalStudent: international,
+                matchedByRule: matchedByRule)).map(\.block)
     }
 
-    /// Use the same slots, visible changes and special lessons as the timetable.
+    func changePlan(on day: SchoolDate, classes: [String], international: Bool,
+                    matchedByRule: ((String, String, Int?) -> Bool)? = nil,
+                    periods: ClosedRange<Int> = 1...8) -> TimetableSchedule.DayChangePlan {
+        TimetableSchedule.dayChangePlan(on: day, classes: classes, timetable: timetable, changes: changes,
+            includesChanges: includesChanges, events: events, specials: specials, isInternationalStudent: international,
+            matchedByRule: matchedByRule, sourceIndex: sourceIndex, periods: periods)
+    }
+
+    func relatedChanges(for change: ScheduleChange, on day: SchoolDate, classes: [String]) -> [ScheduleChange] {
+        let className = change.displayClassName
+        let periods = change.detailPeriods ?? []
+        var related = TimetableSchedule.changes(on: day, className: className, analysis: changes)
+            .filter { $0 != change && !Set($0.detailPeriods ?? []).isDisjoint(with: periods) }
+        guard change.retainedFrom == nil, changes?.isPartial == true else { return related }
+        let counterpartClasses = classes.filter {
+            TimetableSchedule.compatibleAdditionalClass($0, with: className)
+        }
+        for period in periods {
+            let slot = sourceIndex.slot(on: day, period: period, className: className, includesChanges: true)
+            let lessons = Set(slot.applicationLessons.filter { $0 != .unoccupied })
+            guard !lessons.isEmpty else { continue }
+            for counterpart in counterpartClasses {
+                let other = sourceIndex.slot(on: day, period: period, className: counterpart, includesChanges: true)
+                guard !lessons.isDisjoint(with: other.applicationLessons) else { continue }
+                for retained in other.changes where retained.retainedFrom != nil && !related.contains(retained) {
+                    related.append(retained)
+                }
+            }
+        }
+        return related
+    }
+
+    /// Use the same lesson and change decisions as the timetable.
     func examSubjects(on day: SchoolDate, classes: [String], international: Bool,
                       matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [String] {
+        let plan = changePlan(on: day, classes: classes, international: international, matchedByRule: matchedByRule)
         var subjects: [String] = []
         var seen = Set<String>()
         for name in classes {
             for period in 1...8 {
-                let slot = sourceIndex.slot(on: day, period: period, className: name, includesChanges: includesChanges)
-                    .filteringChanges(isInternationalStudent: international, matchedByRule: matchedByRule)
-                let exams = slot.specialLessons.filter {
-                    $0.kind == .exam && TimetableSchedule.shouldDisplay($0, isInternationalStudent: international,
-                                                                      matchedByRule: matchedByRule)
-                }
-                guard !exams.isEmpty else { continue }
-                let visibleChanges = slot.changes.filter {
-                    TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
-                }
-                if let change = TimetableSchedule.effectiveChange(visibleChanges) {
-                    guard !change.isCancellation else { continue }
+                for application in plan.applications(for: name, period: period) {
+                    guard case .special(.exam, let original, _, _) = application.affectedLesson,
+                          let change = application.memberships[name], !change.isCancellation,
+                          international || !TimetableSchedule.isInternationalStudentSubject(original, className: name,
+                                                                                              matchedByRule: matchedByRule)
+                    else { continue }
                     let after = change.after_subject.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let changed = after.isEmpty ? exams.map(\.lesson.subject) : [after]
-                    for subject in changed where seen.insert(subject).inserted { subjects.append(subject) }
-                } else if slot.changes.isEmpty {
-                    for exam in exams where seen.insert(exam.lesson.subject).inserted { subjects.append(exam.lesson.subject) }
+                    let subject = after.isEmpty ? original : after
+                    if seen.insert(subject).inserted { subjects.append(subject) }
+                }
+                for exam in plan.projectedSlot(for: name, period: period)?.specialLessons ?? [] where
+                    exam.kind == .exam && TimetableSchedule.shouldDisplay(exam, isInternationalStudent: international,
+                                                                         matchedByRule: matchedByRule) {
+                    let subject = exam.lesson.subject
+                    if seen.insert(subject).inserted { subjects.append(subject) }
                 }
             }
         }
@@ -386,7 +416,7 @@ extension TimetableDaySchedule {
 
     /// Missing input must not be presented as a confirmed day without lessons.
     func missingMessages(on day: SchoolDate, className: String) -> [String] {
-        let warning = sourceIndex.plan(on: day).weekdayOverrideWarning.map { [$0] } ?? []
+        let warning = sourceIndex.plan(on: day).weekdayOverrideConflict ? [DayIssue.weekdayOverride.message] : []
         return warning + missingDocuments(on: day, className: className).map(\.message)
     }
 
@@ -395,26 +425,204 @@ extension TimetableDaySchedule {
         case special(SpecialScheduleKind)
     }
 
-    func missingDocuments(on day: SchoolDate, className: String) -> [(document: RequiredDocument, message: String)] {
-        let plan = sourceIndex.plan(on: day)
-        var missing: [(document: RequiredDocument, message: String)] = []
-        for kind in SpecialScheduleKind.allCases {
-            let expected = kind == .exam ? plan.apiTest : plan.apiTestReturn
-            if expected && !specials.contains(where: { $0.kind == kind && $0.applies(date: day.iso8601, className: className) }) {
-                missing.append((.special(kind), "\(kind.title)：未公開または未解析です"))
+    struct DocumentNotice: Equatable {
+        enum Cause: Equatable { case unselected, pending, acquisitionFailure, analysisFailure, cancelled, previous }
+
+        let cause: Cause
+        let hasPrevious: Bool
+        var previousTargetsUnknown = false
+        var showsWarning: Bool {
+            cause == .acquisitionFailure || cause == .analysisFailure || cause == .previous
+        }
+
+        func message(for title: String) -> String {
+            let message: String
+            switch cause {
+            case .unselected: message = String(format: NSLocalizedString("%@の資料は未選択です。", comment: "No source document is selected for this timetable."), title)
+            case .pending: message = String(format: NSLocalizedString("%@の選択した資料はまだ反映されていません。", comment: "Selected timetable document awaits application."), title)
+            case .acquisitionFailure: message = String(format: NSLocalizedString("%@の資料を取得できませんでした。", comment: "Downloading the named timetable document failed."), title)
+            case .analysisFailure: message = String(format: NSLocalizedString("%@の資料を解析できませんでした。", comment: "Analysis failed for the named timetable document."), title)
+            case .cancelled: message = String(format: NSLocalizedString("%@の資料の処理を中止しました。", comment: "Processing was canceled for this timetable document."), title)
+            case .previous: message = String(format: NSLocalizedString("%@の新しい資料はまだ反映されていません。", comment: "A newer document for this timetable has not been applied."), title)
+            }
+            if hasPrevious { return String(format: NSLocalizedString("%@適用できる範囲には保存済みの正常な解析結果を表示しています。", comment: "Warning explaining that a previous successful analysis remains active. Argument is the preceding document status sentence."), message) }
+            if previousTargetsUnknown { return String(format: NSLocalizedString("%@前回の結果にも対象クラスの確認が残っています。利用できる変更を確認できません。", comment: "Warning explaining that the previous result has unresolved class coverage. Argument is the preceding status sentence."), message) }
+            if cause == .unselected { return message }
+            return String(format: NSLocalizedString("%@正常な解析結果がありません。", comment: "Warning explaining that no usable analysis exists. Argument is the preceding status sentence."), message)
+        }
+
+        func weekSummary(for title: String, busy: Bool, hasUncoveredScope: Bool = false) -> String? {
+            switch cause {
+            case .cancelled: return nil
+            case .unselected: return String(format: NSLocalizedString("%@の資料は未選択", comment: "Weekly warning summary for an unselected timetable document."), title)
+            case .pending: return busy ? nil : String(format: NSLocalizedString("%@は未反映", comment: "Weekly warning summary for a timetable analysis waiting to be applied."), title)
+            case .acquisitionFailure, .analysisFailure, .previous:
+                if hasUncoveredScope { return String(format: NSLocalizedString("%@の一部は未反映", comment: "Weekly warning summary for an analysis with uncovered scope."), title) }
+                if hasPrevious { return String(format: NSLocalizedString("%@は前回の結果を保持", comment: "Weekly warning summary for a timetable with a previous successful result."), title) }
+                if previousTargetsUnknown { return String(format: NSLocalizedString("%@の対象は確認待ち", comment: "Weekly warning summary for an unresolved target scope."), title) }
+                if cause == .acquisitionFailure { return String(format: NSLocalizedString("%@を取得できません", comment: "Weekly warning summary for a timetable download failure."), title) }
+                if cause == .analysisFailure { return String(format: NSLocalizedString("%@を解析できません", comment: "Weekly warning summary for a timetable analysis failure."), title) }
+                return String(format: NSLocalizedString("%@は未反映", comment: "Weekly warning summary for a timetable analysis waiting to be applied."), title)
             }
         }
-        let hasSpecial = specials.contains { $0.applies(date: day.iso8601, className: className) }
-        if !plan.isNoClass && !plan.isSupplementary && !plan.apiTest && !plan.apiTestReturn && !hasSpecial {
+
+        static func material(_ state: MaterialLibraryState, kind: MaterialKind, changeSchoolYear: Int?) -> Self? {
+            let source = state.record(for: kind)
+            let attempt = state.attempts[kind.rawValue]
+            let saved: Bool
+            let previousTargetsUnknown: Bool
+            let current: Bool
+            let analysisFailed: Bool
+            let analysisCancelled: Bool
+            if kind == .changes {
+                let analysis = state.changeAnalysis
+                previousTargetsUnknown = analysis?.hasOnlyUnresolvedTargets == true
+                saved = analysis != nil && !previousTargetsUnknown
+                current = source.map { analysis?.matches(record: $0, defaultYear: changeSchoolYear) == true } ?? false
+                let parsed = state.changeParseAttempt
+                let failure = source.flatMap { parsed?.matches(digest: $0.digest, defaultYear: changeSchoolYear) == true ? parsed?.failure : nil }
+                analysisCancelled = failure?.code == .cancelled
+                analysisFailed = failure != nil && !analysisCancelled
+            } else {
+                let analysis = state.pdfAnalyses?[kind.rawValue]
+                previousTargetsUnknown = false
+                saved = analysis != nil
+                current = source.map { analysis?.sourceDigest == $0.digest &&
+                    analysis?.version == PDFAnalysis.currentVersion(for: kind) } ?? false
+                let parsed = state.pdfParseAttempts?[kind.rawValue]
+                let failure = source.flatMap { parsed?.sourceDigest == $0.digest ? parsed?.failure : nil }
+                analysisCancelled = failure?.code == .cancelled
+                analysisFailed = failure != nil && !analysisCancelled
+            }
+            return resolve(selected: source != nil, saved: saved, current: current,
+                           acquisitionFailed: attempt?.failedToAcquire == true, analysisFailed: analysisFailed,
+                           cancelled: attempt?.wasCancelled == true || analysisCancelled,
+                           previousTargetsUnknown: previousTargetsUnknown)
+        }
+
+        static func special(_ availability: SpecialScheduleAvailability, kind: SpecialScheduleKind) -> Self? {
+            guard availability.ready else { return nil }
+            let source = availability.sources[kind]
+            let attempt = availability.acquisitionAttempts[kind]
+            let cancelled = source?.failure?.code == .cancelled
+            return resolve(selected: source != nil, saved: availability.records[kind] != nil,
+                           current: availability.state(for: kind) == .current,
+                           acquisitionFailed: attempt?.failedToAcquire == true || source?.acquisitionFailure != nil,
+                           analysisFailed: source?.failure != nil && !cancelled,
+                           cancelled: cancelled || attempt?.wasCancelled == true)
+        }
+
+        private static func resolve(selected: Bool, saved: Bool, current: Bool, acquisitionFailed: Bool,
+                                    analysisFailed: Bool, cancelled: Bool, previousTargetsUnknown: Bool = false) -> Self? {
+            let cause: Cause
+            if acquisitionFailed { cause = .acquisitionFailure }
+            else if analysisFailed { cause = .analysisFailure }
+            else if cancelled { cause = .cancelled }
+            else if current { return nil }
+            else if saved || previousTargetsUnknown { cause = .previous }
+            else { cause = selected ? .pending : .unselected }
+            return .init(cause: cause, hasPrevious: saved, previousTargetsUnknown: previousTargetsUnknown)
+        }
+    }
+
+    enum DayIssue: Hashable {
+        case weekdayOverride, timetableMissing, termUnknown, outsideTerm, classMissing
+        case special(SpecialScheduleKind)
+
+        var document: RequiredDocument? {
+            switch self {
+            case .weekdayOverride: return nil
+            case .special(let kind): return .special(kind)
+            default: return .timetable
+            }
+        }
+
+        var message: String {
+            switch self {
+            case .weekdayOverride: return NSLocalizedString("曜日振替を確定できません", comment: "The school announced a weekday substitution whose effective weekday is unresolved.")
+            case .timetableMissing: return NSLocalizedString("通常時間割の解析結果がありません。", comment: "The selected day has no saved analysis from the Regular Timetable.")
+            case .termUnknown: return NSLocalizedString("通常時間割の学期を確認できません。元PDFを再解析してください。", comment: "The Regular Timetable analysis does not confirm its applicable term.")
+            case .outsideTerm: return NSLocalizedString("この日に適用できる通常時間割がありません。", comment: "This day falls outside the saved Regular Timetable term.")
+            case .classMissing: return NSLocalizedString("このクラスの通常時間割がありません。", comment: "This class is missing from the saved Regular Timetable.")
+            case .special(let kind): return String(format: NSLocalizedString("%@が反映されていません。", comment: "A special timetable expected for this day has not been applied."), kind.title)
+            }
+        }
+    }
+
+    struct WeekIssue: Equatable, Identifiable {
+        struct Scope: Equatable {
+            var dates: [SchoolDate]
+            let classes: [String]
+        }
+
+        let issue: DayIssue
+        var scopes: [Scope]
+        var id: DayIssue { issue }
+
+        var scopeLabel: String {
+            scopes.map { scope in
+                let dates = JapaneseDateDisplay.dateList(scope.dates)
+                guard !scope.classes.isEmpty else { return dates }
+                return String(format: NSLocalizedString("%@（%@）", comment: "Warning scope with affected dates, followed by unchanged class names."), dates, TimetableDisplayText.classNames(scope.classes))
+            }.joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? ", " : "、")
+        }
+    }
+
+    func dayIssues(on day: SchoolDate, classes: [String]) -> [(issue: DayIssue, classes: [String])] {
+        var issues: [(issue: DayIssue, classes: [String])] = []
+        if sourceIndex.plan(on: day).weekdayOverrideConflict { issues.append((.weekdayOverride, [])) }
+        for className in classes {
+            for issue in missingIssues(on: day, className: className) {
+                if let index = issues.firstIndex(where: { $0.issue == issue }) { issues[index].classes.append(className) }
+                else { issues.append((issue, [className])) }
+            }
+        }
+        return issues
+    }
+
+    func pendingChangePeriods(on day: SchoolDate, classes: [String]) -> Set<Int> {
+        guard includesChanges else { return [] }
+        let targets = sourceIndex.pendingChanges(on: day, classes: classes)
+        return Set(targets.flatMap { ScheduleChange.periods(in: $0.period) ?? Array(1...8) })
+    }
+
+    func weekIssues(on days: [SchoolDate], classes: [String]) -> [WeekIssue] {
+        var result = [WeekIssue]()
+        for day in days {
+            for (issue, affected) in dayIssues(on: day, classes: classes) {
+                if let existing = result.firstIndex(where: { $0.issue == issue }) {
+                    if let scope = result[existing].scopes.firstIndex(where: { $0.classes == affected }) {
+                        result[existing].scopes[scope].dates.append(day)
+                    } else { result[existing].scopes.append(.init(dates: [day], classes: affected)) }
+                } else { result.append(.init(issue: issue, scopes: [.init(dates: [day], classes: affected)])) }
+            }
+        }
+        return result
+    }
+
+    func missingDocuments(on day: SchoolDate, className: String) -> [(document: RequiredDocument, message: String)] {
+        missingIssues(on: day, className: className).compactMap { issue in issue.document.map { ($0, issue.message) } }
+    }
+
+    private func missingIssues(on day: SchoolDate, className: String) -> [DayIssue] {
+        let plan = sourceIndex.plan(on: day)
+        let applicable = sourceIndex.applicableSpecials(on: day, className: className)
+        var missing: [DayIssue] = []
+        for kind in SpecialScheduleKind.allCases {
+            let expected = kind == .exam ? plan.apiTest : plan.apiTestReturn
+            if expected && !applicable.contains(where: { $0.kind == kind }) { missing.append(.special(kind)) }
+        }
+        if (plan.weekdayOverride ?? day.schoolWeekday) <= 5 &&
+            !plan.isNoClass && !plan.isSupplementary && !plan.apiTest && !plan.apiTestReturn && applicable.isEmpty {
             if let timetable {
                 if let range = TimetableSchedule.termRange(for: timetable) {
                     if !range.contains(day) {
-                        missing.append((.timetable, "今日に適用できる通常時間割がありません。"))
-                    } else if !timetable.lessons.contains(where: { $0.className == className }) {
-                        missing.append((.timetable, "このクラスの通常時間割がありません。"))
+                        missing.append(.outsideTerm)
+                    } else if !sourceIndex.normalClassCoverage.contains(className) {
+                        missing.append(.classMissing)
                     }
-                } else { missing.append((.timetable, "通常時間割の学期を確認できません。再解析してください。")) }
-            } else { missing.append((.timetable, "通常時間割の解析結果がありません。")) }
+                } else { missing.append(.termUnknown) }
+            } else { missing.append(.timetableMissing) }
         }
         return missing
     }

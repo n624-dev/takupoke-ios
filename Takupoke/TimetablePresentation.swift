@@ -13,13 +13,11 @@ struct TimetablePresentation {
               record.originalName == analysis.sourceName else { return nil }
         return record.sourceModifiedAt
     }
-    private var changes: ChangeAnalysis? { schedule.changes }
-
     func normalTime(from start: Int, to end: Int) -> String {
         schedule.normalTime(from: start, to: end)
     }
 
-    func changeSelection(for change: ScheduleChange) -> ChangeSelection {
+    func changeSelection(for change: ScheduleChange, classes: [String]) -> ChangeSelection {
         let names = mappings.names(for: change)
         guard let day = SchoolDate(iso8601: change.change_date) else {
             return ChangeSelection(change: change, baseLessons: [], baseSpecialLessons: [], relatedChanges: [],
@@ -31,15 +29,14 @@ struct TimetablePresentation {
         }
         var candidates: [Int: [ChangeBaseCandidate]] = [:]
         for (period, slot) in zip(periods, originals) {
-            candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: mappings.names(for: $0), source: "通常時間割") }
+            candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: mappings.names(for: $0), source: .regular) }
                 + slot.specialLessons.map { item in
                     let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
                     let mapped = mappings.current?.rules.applying(to: source, className: change.displayClassName) ?? source
-                    return ChangeBaseCandidate(names: mapped, source: item.kind.title)
+                    return ChangeBaseCandidate(names: mapped, source: item.kind == .exam ? .exam : .examReturn)
                 }
         }
-        let related = TimetableSchedule.changes(on: day, className: change.displayClassName, analysis: changes)
-            .filter { $0 != change && !Set($0.detailPeriods ?? []).isDisjoint(with: periods) }
+        let related = schedule.relatedChanges(for: change, on: day, classes: classes)
         return ChangeSelection(change: change, baseLessons: originals.flatMap(\.baseLessons),
                                baseSpecialLessons: originals.flatMap(\.specialLessons), relatedChanges: related,
                                comparison: ChangeComparison(change: change, names: names, candidates: candidates))
@@ -54,6 +51,7 @@ struct LessonSelection: Identifiable {
     let date: SchoolDate
     let startPeriod: Int
     let endPeriod: Int
+    var classNames: [String] = []
 }
 
 struct ChangeSelection: Identifiable {
@@ -63,6 +61,7 @@ struct ChangeSelection: Identifiable {
     let baseSpecialLessons: [TimetableSchedule.SpecialItem]
     let relatedChanges: [ScheduleChange]
     let comparison: ChangeComparison
+    var additionalAffiliations: [ChangeSelection] = []
 }
 
 struct SpecialSelection: Identifiable {
@@ -71,4 +70,5 @@ struct SpecialSelection: Identifiable {
     let startPeriod: Int
     let endPeriod: Int
     let timeRange: String?
+    var classNames: [String] = []
 }

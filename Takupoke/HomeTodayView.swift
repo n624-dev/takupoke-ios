@@ -110,7 +110,7 @@ struct HomeTodayView: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(day.month)月\(day.day)日（\(["月", "火", "水", "木", "金", "土", "日"][day.schoolWeekday - 1])）")
+                Text(JapaneseDateDisplay.monthDayWithWeekday(day))
                     .font(.headline)
                 let titles = TimetableSchedule.events(on: day, analysis: schedule.events).map(\.title)
                 if !titles.isEmpty {
@@ -119,10 +119,10 @@ struct HomeTodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            ForEach(materialWarnings, id: \.self) { InlineWarning($0) }
+            ForEach(materialWarnings, id: \.self) { InlineWarning(verbatim: $0) }
             SpecialScheduleWarnings(model: specialSchedules)
             SchoolEventsWarnings(model: schoolEvents)
-            if schoolEvents.ready && !eventsAvailable { status("学校行事は未取得です。") }
+            if schoolEvents.ready && !eventsAvailable { status(String(localized: "学校行事は未取得です。")) }
             if loadFailed {
                 InlineWarning("データを読み込めませんでした。")
                 Button("再試行", action: retryLoading)
@@ -133,7 +133,7 @@ struct HomeTodayView: View {
                     TimetablePrimaryClassSelection(classes: TimetableSchedule.selectableClasses, value: $classesValue)
                 }
             } else {
-                if schedule.changes == nil { status("時間割変更の解析結果がありません。") }
+                if schedule.changes == nil { status(String(localized: "時間割変更の解析結果がありません。")) }
                 let groups = visibleClassBlocks
                 ForEach(groups.indices, id: \.self) { index in
                     let group = groups[index]
@@ -176,11 +176,10 @@ struct HomeTodayView: View {
         var calendar = Calendar(identifier:.gregorian)
         calendar.timeZone = TimeZone(identifier:"Asia/Tokyo")!
         guard let midnight = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day)) else { return }
+        let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
         var intervals = [TimetableBoundaryClock.Interval]()
         for className in classes {
-            let blocks = schedule.blocks(on:day,className:className,international:international) { subject,name,year in
-                mappings.current?.rules.isInternationalStudentChangeField(subject,className:name,schoolYear:year) == true
-            }
+            let blocks = plan.blocks(for: className, isInternationalStudent: international, matchedByRule: isMappedInternational)
             for (index,block) in blocks.enumerated() {
                 for range in schedule.activityMinuteRanges(block,on:day,className:className) {
                     intervals.append(.init(id:className+":\(index)",start:midnight.addingTimeInterval(Double(range.lowerBound)*60),
@@ -192,11 +191,11 @@ struct HomeTodayView: View {
     }
 
     private var visibleClassBlocks: [(name: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange])] {
+        let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
         var seen = Set<TimetableSchedule.ExpandedBlock>()
         return classes.map { name in
-            let blocks = schedule.blocks(on: day, className: name, international: international) { subject, name, year in
-                mappings.current?.rules.isInternationalStudentChangeField(subject, className: name, schoolYear: year) == true
-            }
+            let blocks = TimetableSchedule.positioned(plan.blocks(for: name, isInternationalStudent: international,
+                matchedByRule: isMappedInternational)).map(\.block)
             var sharedChanges = [ScheduleChange]()
             let visible = blocks.filter { block in
                 guard let shared = TimetableSchedule.ExpandedBlock(block) else { return true }
@@ -208,19 +207,27 @@ struct HomeTodayView: View {
         }
     }
 
+    private func isMappedInternational(_ subject: String, _ className: String, _ year: Int?) -> Bool {
+        mappings.current?.rules.isInternationalStudentChangeField(subject, className: className, schoolYear: year) == true
+    }
+
     @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange]) -> some View {
         let missing = schedule.missingMessages(on: day, className: className) + (mappings.failed && mappings.current == nil
-            ? ["名称データを読み込めません。資料に記載された名称で表示しています。"] : [])
+            ? [String(localized: "名称データを読み込めません。資料に記載された名称で表示しています。")] : [])
+        let pending = schedule.changes?.pendingTargets(for: [className], dates: day...day) ?? []
         Text(TimetableDisplayText.className(className))
             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-        ForEach(missing, id: \.self) { InlineWarning($0) }
+        ForEach(missing, id: \.self) { InlineWarning(verbatim: $0) }
+        ChangePendingWarning(targets: pending, accessibilityID: "home-change-pending-targets")
         ForEach(Array(sharedChanges.enumerated()), id: \.offset) { _, change in
-            Button(change.displayPeriod + "の共通の変更") {
-                selectedChange = presentation.changeSelection(for: change)
+            Button(change.retainedFrom == nil
+                ? String(localized: "\(TimetableDisplayText.changePeriod(change))の共通の変更", comment: "Opens a timetable change shared by multiple classes. Argument is the affected period label.")
+                : String(localized: "\(TimetableDisplayText.changePeriod(change))の共通の変更（前回結果）", comment: "Opens a retained timetable change shared by multiple classes. Argument is the affected period label.")) {
+                selectedChange = presentation.changeSelection(for: change, classes: classes)
             }
             .font(.caption)
         }
-        if sharedChanges.isEmpty && blocks.isEmpty && missing.isEmpty && schedule.changes != nil && eventsAvailable {
+        if sharedChanges.isEmpty && blocks.isEmpty && missing.isEmpty && pending.isEmpty && schedule.changes != nil && eventsAvailable {
             // The event title is already shown once above all classes.
             Text("授業はありません。")
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -236,7 +243,7 @@ struct HomeTodayView: View {
                 case .special(let item):
                     selectedSpecial = SpecialSelection(item: item, startPeriod: block.startPeriod,
                         endPeriod: block.endPeriod, timeRange: schedule.cardTime(block, on: day, className: className))
-                case .change(let change): selectedChange = presentation.changeSelection(for: change)
+                case .change(let change): selectedChange = presentation.changeSelection(for: change, classes: classes)
                 }
             }
         }
@@ -277,7 +284,7 @@ struct SpecialScheduleWarnings: View {
         }
         ForEach(SpecialScheduleKind.allCases) { kind in
             if let message = availability.message(for: kind) {
-                InlineWarning(message)
+                InlineWarning(verbatim: message)
                 NavigationLink("\(kind.title)の資料を確認") {
                     SpecialScheduleAnalysisView(model: model, kind: kind)
                 }

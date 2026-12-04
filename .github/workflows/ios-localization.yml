@@ -1,0 +1,89 @@
+name: Native iOS localization
+
+on:
+  workflow_call:
+  pull_request:
+    branches: ['codex/243-integrated']
+    paths:
+      - 'Takupoke/**'
+      - 'Takupoke.xcodeproj/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'docs/localization.md'
+      - '.github/workflows/ios-localization.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Check localization sources and plan native trials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B tools/check_localization.py
+      - run: python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
+      - id: matrix
+        run: python3 -B tools/localization_test_matrix.py --github-output "$GITHUB_OUTPUT"
+
+  native:
+    name: Native iOS / ${{ matrix.name }}
+    needs: prepare
+    runs-on: xcode-27
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TKPK_EXPECTED_IOS_SDK: '27.2'
+      TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
+      TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_UI_LANGUAGE: ${{ matrix.language }}
+      TKPK_UI_TEST_DEVICE: ${{ matrix.device }}
+      TKPK_UI_PROBE_CASE: ${{ matrix.probe }}
+      TKPK_UI_TEST_APPEARANCE: ${{ matrix.appearance }}
+      TKPK_UI_TEST_TEXT_SIZE: ${{ matrix.textSize }}
+      TKPK_MANUAL_CASE: ${{ matrix.case }}
+      TKPK_UI_RELAUNCH_PROBE: '1'
+      TKPK_UI_EVIDENCE: '1'
+      TKPK_UI_HANG_DIAGNOSTICS: '1'
+      TKPK_CHECK_LOCALIZATION: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the shipping Xcode
+        run: python3 -B tools/select-ci-xcode.py
+      - name: Prepare exact iOS 26.5
+        if: matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
+      - name: Prepare exact iOS 27.0
+        if: matrix.ios == 27
+        run: python3 -B tools/prepare-ios27-runtime.py
+      - name: Test real product UI localization with fictional data
+        if: matrix.case == ''
+        run: bash tools/test-app-ui.sh
+      - name: Test localized manual correction and recovery
+        if: matrix.case != ''
+        run: bash tools/test-manual-ui.sh
+      - name: Retain localized fictional screenshots and manifests for direct review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: warning-evidence-${{ matrix.name }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove the owned screenshot staging directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+      - name: Remove the owned iOS 26 runtime export after simulator cleanup
+        if: always() && matrix.ios == 26
+        run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export

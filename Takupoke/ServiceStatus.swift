@@ -3,7 +3,7 @@ import Foundation
 enum MonitoredService: String, CaseIterable, Identifiable, Sendable {
     case api = "9028864", authentication = "9028865"
     var id: String { rawValue }
-    var title: String { self == .api ? "たくポケAPI" : "たくにん" }
+    var title: String { self == .api ? NSLocalizedString("たくポケAPI", comment: "Application label for public service monitoring and publisher status.") : NSLocalizedString("たくにん", comment: "Application label for public service monitoring and publisher status.") }
     var functionalID: String { self == .api ? "takupoke-api" : "takunin" }
     var featureIDs: [String] { self == .api ? ["events", "links", "mappings", "timetable-times"] : ["database", "oidc"] }
 }
@@ -14,14 +14,14 @@ struct ServiceStatusSnapshot: Equatable, Sendable {
 
         var presentation: StatusPresentation {
             switch self {
-            case .operational: return .init(title: "正常稼働", tone: .good)
-            case .degraded: return .init(title: "一部機能に影響", tone: .attention)
-            case .downtime: return .init(title: "停止中", tone: .unavailable)
-            case .maintenance: return .init(title: "メンテナンス中", tone: .attention)
-            case .not_monitored: return .init(title: "監視対象外", tone: .neutral)
-            case .recovered: return .init(title: "障害から復旧", tone: .attention)
-            case .recovered_degraded: return .init(title: "一部機能の障害から復旧", tone: .attention)
-            case .unknown: return .init(title: "未確認", tone: .unknown)
+            case .operational: return .init(title: NSLocalizedString("正常稼働", comment: "Application label for public service monitoring and publisher status."), tone: .good)
+            case .degraded: return .init(title: NSLocalizedString("一部機能に影響", comment: "Application label for public service monitoring and publisher status."), tone: .attention)
+            case .downtime: return .init(title: NSLocalizedString("停止中", comment: "Application label for public service monitoring and publisher status."), tone: .unavailable)
+            case .maintenance: return .init(title: NSLocalizedString("メンテナンス中", comment: "Application label for public service monitoring and publisher status."), tone: .attention)
+            case .not_monitored: return .init(title: NSLocalizedString("監視対象外", comment: "Application label for public service monitoring and publisher status."), tone: .neutral)
+            case .recovered: return .init(title: NSLocalizedString("障害から復旧", comment: "Application label for public service monitoring and publisher status."), tone: .attention)
+            case .recovered_degraded: return .init(title: NSLocalizedString("一部機能の障害から復旧", comment: "Application label for public service monitoring and publisher status."), tone: .attention)
+            case .unknown: return .init(title: NSLocalizedString("未確認", comment: "Application label for public service monitoring and publisher status."), tone: .unknown)
             }
         }
     }
@@ -40,7 +40,8 @@ struct ServiceStatusSnapshot: Equatable, Sendable {
     }
     struct Incident: Identifiable, Equatable, Sendable {
         let id: String
-        let title: String
+        let reportedTitle: String?
+        var title: String { reportedTitle ?? NSLocalizedString("障害情報", comment: "Fallback title when the service incident has no title.") }
         let state: String
         let startsAt: Date?
         let updates: [Update]
@@ -111,7 +112,7 @@ struct ServiceStatusSnapshot: Equatable, Sendable {
                                          state: changed.count == 1 ? changed[0].status : "unknown"))
                 }
                 updates.sort { $0.publishedAt == $1.publishedAt ? $0.id < $1.id : $0.publishedAt > $1.publishedAt }
-                incidents.append(.init(id: report.id, title: String((attributes.title ?? "障害情報").prefix(300)),
+                incidents.append(.init(id: report.id, reportedTitle: attributes.title.map { String($0.prefix(300)) },
                                        state: affected.count == 1 ? affected[0].status : "unknown",
                                        startsAt: dateParser.parse(attributes.startsAt), updates: updates))
             }
@@ -212,12 +213,12 @@ struct FunctionalStatusSnapshot: Decodable, Equatable {
 
         static func title(for id: String) -> String {
             switch id {
-            case "events": return "行事配信"
-            case "links": return "リンク集"
-            case "mappings": return "名称データ"
-            case "timetable-times": return "授業時刻"
-            case "database": return "認証データベース"
-            case "oidc": return "認証設定と署名"
+            case "events": return NSLocalizedString("行事配信", comment: "Application label for public service monitoring and publisher status.")
+            case "links": return NSLocalizedString("リンク集", comment: "Application label for public service monitoring and publisher status.")
+            case "mappings": return NSLocalizedString("名称データ", comment: "Application label for public service monitoring and publisher status.")
+            case "timetable-times": return NSLocalizedString("授業時刻", comment: "Application label for public service monitoring and publisher status.")
+            case "database": return NSLocalizedString("認証データベース", comment: "Application label for public service monitoring and publisher status.")
+            case "oidc": return NSLocalizedString("認証設定と署名", comment: "Application label for public service monitoring and publisher status.")
             default: return id
             }
         }
@@ -225,8 +226,8 @@ struct FunctionalStatusSnapshot: Decodable, Equatable {
         func presentation(at now: Date) -> StatusPresentation {
             guard checkedAt <= now, now < validUntil else { return FunctionalStatusSnapshot.unknown }
             switch state {
-            case "ok": return .init(title: "利用可能", tone: .good)
-            case "unavailable": return .init(title: "利用できません", tone: .unavailable)
+            case "ok": return .init(title: NSLocalizedString("利用可能", comment: "Application label for public service monitoring and publisher status."), tone: .good)
+            case "unavailable": return .init(title: NSLocalizedString("利用できません", comment: "Application label for public service monitoring and publisher status."), tone: .unavailable)
             default: return FunctionalStatusSnapshot.unknown
             }
         }
@@ -256,7 +257,7 @@ struct FunctionalStatusSnapshot: Decodable, Equatable {
     let features: [Feature]
     let data: Evidence?
     static let maximumBytes = 64 * 1024
-    static let unknown = StatusPresentation(title: "未確認", tone: .unknown)
+    static let unknown = StatusPresentation(title: NSLocalizedString("未確認", comment: "Application label for public service monitoring and publisher status."), tone: .unknown)
 
     static func decode(_ bytes: Data, service: MonitoredService) throws -> Self {
         guard bytes.count <= maximumBytes else { throw ServiceStatusSnapshot.Failure.invalidResponse }
@@ -340,7 +341,7 @@ struct EventPublisherStatus {
         let difference = previous?.updateWaiting == true ? previous?.lastSuccessAt : nil
         if isWaiting(year: year, format: format, earlierDifference: difference) {
             if let previous, previous.updateWaiting { return previous }
-            let message = "学校の元PDFと採用原本に差異があり、配信元の更新待ちです。"
+            let message = NSLocalizedString("学校の元PDFと採用原本に差異があり、配信元の更新待ちです。", comment: "Application label for public service monitoring and publisher status.")
             return .init(message: message, warningMessage: message, lastSuccessfulMessage: nil,
                          lastSuccessAt: online?.sourceCheckedAt, receivedAt: nil, evidence: .differs,
                          updateWaiting: true, officialSourceURL: SchoolEventsSourceStatus.officialSourceURL(for: year))
@@ -348,7 +349,7 @@ struct EventPublisherStatus {
         let applicable = previous?.updateWaiting == true ? nil : previous
         if let online, online.sourceState == "matched", let checked = online.sourceCheckedAt, checked <= now,
            checked >= (applicable?.lastSuccessAt ?? .distantPast) {
-            return .init(message: "元PDFの本文は登録元と一致しています。", warningMessage: nil,
+            return .init(message: NSLocalizedString("元PDFの本文は登録元と一致しています。", comment: "Application label for public service monitoring and publisher status."), warningMessage: nil,
                          lastSuccessfulMessage: nil, lastSuccessAt: checked, receivedAt: nil, evidence: .matched)
         }
         return applicable
@@ -394,8 +395,8 @@ struct ServiceStatusCache {
 
     func presentation(for service: MonitoredService, at now: Date) -> StatusPresentation {
         guard hasCurrentResource(service, at: now), let resource = snapshot?.resources[service] else {
-            return .init(title: "現在の状況は未確認", tone: .unknown,
-                         detail: retained[service] == nil ? nil : "前回取得した情報を詳細で確認できます。")
+            return .init(title: NSLocalizedString("現在の状況は未確認", comment: "Application label for public service monitoring and publisher status."), tone: .unknown,
+                         detail: retained[service] == nil ? nil : NSLocalizedString("前回取得した情報を詳細で確認できます。", comment: "Application label for public service monitoring and publisher status."))
         }
         return resource.state.presentation
     }

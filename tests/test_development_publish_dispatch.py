@@ -133,7 +133,7 @@ class HostedDevelopmentPublishTests(IPAFixture):
         self.assertNotIn("development-publish", workflow)
         self.assertNotIn("development_run_id", workflow)
         self.assertNotIn("development_source", workflow)
-        self.assertNotIn("upload-artifact", workflow)
+        self.assertNotIn("actions/download-artifact", workflow)
         self.assertNotIn("actions/cache", workflow)
 
 

@@ -14,7 +14,7 @@ struct PDFAnalysisFailureRows: View {
                     Text(failure.userMessage).foregroundStyle(.secondary)
                         .accessibilityIdentifier("pdf-failure-message")
                 } else {
-                    InlineWarning(failure.userMessage)
+                    InlineWarning(verbatim: failure.userMessage)
                         .accessibilityIdentifier("pdf-failure-message")
                 }
                 if hasPreviousAnalysis {
@@ -39,6 +39,7 @@ struct PDFAnalysisView: View {
     @AppStorage("pdfAnalysisSelectedClass") private var selectedClass = ""
     @AppStorage("pdfAnalysisSelectedWeekday") private var selectedWeekday = 0
     @State private var sourceLease: SavedPDFLease?
+    @State private var sourceOpenFailed = false
     @State private var showingRecovery = false
     @State private var copiedDiagnostic: String?
     @State private var fileRequest: FileSelectionRequest?
@@ -51,7 +52,6 @@ struct PDFAnalysisView: View {
         (analysis?.lessons ?? []).filter { (selectedClass.isEmpty || $0.className == selectedClass) &&
             (selectedWeekday == 0 || $0.weekday == selectedWeekday) }
     }
-    private let weekdays = ["すべて", "月", "火", "水", "木", "金"]
     private var selectedPDF: URL? { model.pdfURLs[kind.rawValue] }
     private var analysisPDF: URL? { model.analysisPDFURLs[kind.rawValue] }
     private var separateAnalysisPDF: Bool {
@@ -63,24 +63,25 @@ struct PDFAnalysisView: View {
         List {
             Section {
                 if let source = model.state.record(for: kind) {
-                    StatusRow(title: source.originalName, status: model.fileStatus(kind))
+                    StatusRow(title: source.originalName, status: model.fileStatus(kind)
+                        .omittingRepeatedDetail(model.state.attempts[kind.rawValue]?.userFailure))
                 }
                 if model.busy { LoadingRow(title: model.cancellationRequested ? "中止して処理の終了を待っています⋯" : "ファイルを処理中⋯") }
                 if model.lastOperationWasCancelled { Text("前回の処理を中止しました。").foregroundStyle(.secondary) }
-                if let attempt = model.state.attempts[kind.rawValue], let failure = attempt.failure {
+                if let attempt = model.state.attempts[kind.rawValue], let failure = attempt.userFailure {
                     if attempt.wasCancelled { Text(failure).foregroundStyle(.secondary) }
-                    else { InlineWarning(failure) }
+                    else { InlineWarning(verbatim: failure) }
                 }
                 if let failure = failure {
                     PDFAnalysisFailureRows(failure: failure, hasPreviousAnalysis: analysis != nil)
                 }
 #if DEBUG && TAKUPOKE_INTERNAL_DIAGNOSTICS
                 if kind == .timetable, let report = model.timetableReadReport {
-                    diagnosticButton(report, title: "読み取り結果をすべてコピー")
+                    diagnosticButton(report, title: String(localized: "読み取り結果をすべてコピー"))
                     Text(copiedDiagnostic == report ? "読み取り結果をコピーしました。" : "PDF本文・教員名などを含む全文と位置情報を、圧縮してコピーします。開発相談へ貼り付けてください。")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if kind == .timetable, let report = failure?.diagnosticReport {
-                    diagnosticButton(report, title: "保存済みのエラー診断をコピー")
+                    diagnosticButton(report, title: String(localized: "保存済みのエラー診断をコピー"))
                     Text("全読み取り結果をコピーするには、保存済みPDFを再解析してください。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -119,6 +120,7 @@ struct PDFAnalysisView: View {
                     .disabled(model.busy || !model.ready || model.state.record(for: kind) == nil)
                 Button(separateAnalysisPDF ? "選択中のPDFを見る" : "保存済みのPDFを見る") {
                     sourceLease = selectedPDF.flatMap(SavedPDFLease.open)
+                    sourceOpenFailed = sourceLease == nil
                 }.disabled(!model.ready || selectedPDF == nil)
                 Button("ファイルを選び直す") { fileRequest = FileSelectionRequest(target: .material(kind)) }
                     .disabled(model.busy || !model.ready)
@@ -127,13 +129,14 @@ struct PDFAnalysisView: View {
             if let analysis = analysis {
                 Section {
                     Text(analysis.sourceName)
-                    LabeledContent("学校年度", value: "\(analysis.schoolYear)年度")
+                    LabeledContent("学校年度", value: String(localized: "\(String(analysis.schoolYear))年度"))
                     if let term = analysis.term { LabeledContent("学期", value: term) }
                     LabeledContent("最終解析成功") { Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp) }
-                    LabeledContent("件数", value: "\(analysis.lessons.count + analysis.events.count)件")
+                    LabeledContent("件数", value: String(localized: "\(analysis.lessons.count + analysis.events.count)件"))
                     if separateAnalysisPDF {
                         Button("この解析結果の元PDFを見る") {
                             sourceLease = analysisPDF.flatMap(SavedPDFLease.open)
+                            sourceOpenFailed = sourceLease == nil
                         }.disabled(!model.ready)
                     }
                     if analysis.version < 3 {
@@ -156,7 +159,10 @@ struct PDFAnalysisView: View {
                             InlineWarning("選択したクラスは現在の解析結果にありません。選択は保持しています。")
                         }
                         Picker("曜日", selection: $selectedWeekday) {
-                            ForEach(0..<weekdays.count, id: \.self) { Text(weekdays[$0]).tag($0) }
+                            Text("すべて").tag(0)
+                            ForEach(1...5, id: \.self) { weekday in
+                                Text(JapaneseDateDisplay.pdfWeekday(weekday) ?? "").tag(weekday)
+                            }
                         }
                     }
                     ForEach(Array(visibleLessons.enumerated()), id: \.offset) { _, lesson in
@@ -165,7 +171,8 @@ struct PDFAnalysisView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(PDFDisplayText.continuous(lesson.names.cellSubject)).font(.headline)
-                                Text("\(TimetableDisplayText.className(lesson.className)) · \(weekdays[lesson.weekday])曜 · \(lesson.period)限")
+                                let weekday = JapaneseDateDisplay.pdfWeekday(lesson.weekday) ?? ""
+                                Text("\(TimetableDisplayText.className(lesson.className)) · \(weekday)曜 · \(lesson.period)限")
                                     .font(.subheadline).foregroundStyle(.secondary)
                                 let metadata = [lesson.names.cellTeacher, lesson.names.cellRoom].filter { !$0.isEmpty }
                                 if !metadata.isEmpty { Text(PDFDisplayText.continuous(metadata.joined(separator: " / "))).font(.caption) }
@@ -174,14 +181,15 @@ struct PDFAnalysisView: View {
                     }
                 } else {
                     ForEach(Array(analysis.events.enumerated()), id: \.offset) { _, event in
+                        let date = JapaneseDateDisplay.full(iso8601: event.date)
                         Section {
                             Text(event.title).font(.headline)
                             LabeledContent("対象欄", value: event.scope)
                             if let classification = event.classification {
                                 if classification.needsReview {
-                                    InlineWarning(classification.label)
+                                    InlineWarning(verbatim: classification.displayLabel)
                                 } else {
-                                    Label(classification.label, systemImage: classification.type == .noClass ? "calendar.badge.minus" : "tag")
+                                    Label(classification.displayLabel, systemImage: classification.type == .noClass ? "calendar.badge.minus" : "tag")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 if classification.type == .supplementary {
@@ -190,14 +198,15 @@ struct PDFAnalysisView: View {
                                 }
                             }
                             if let endDate = event.endDate {
-                                LabeledContent("期間", value: event.date + " 〜 " + endDate)
-                                Text("終了日を含みます。確認元：" + (event.periodEvidence ?? "PDF"))
+                                let end = JapaneseDateDisplay.full(iso8601: endDate)
+                                LabeledContent("期間", value: String(localized: "\(date) 〜 \(end)"))
+                                Text("終了日を含みます。確認元：\(event.periodEvidence ?? "PDF")")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             if event.periodNeedsReview {
                                 InlineWarning("終了日を確認できません。元PDFを確認してください。")
                             }
-                        } header: { Text(event.date) }
+                        } header: { Text(date) }
                     }
                 }
             } else {
@@ -215,6 +224,11 @@ struct PDFAnalysisView: View {
         .onChange(of: model.busy) { busy in if busy { copiedDiagnostic = nil } }
         .sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.cancel() }) { PDFRecoveryView(kind:.timetable) }
         .sheet(item: $sourceLease) { lease in SavedPDFView(url: lease.url, title: kind.title) }
+        .alert("保存したPDFを開けませんでした", isPresented: $sourceOpenFailed) {
+            Button("閉じる", role: .cancel) {}
+        } message: {
+            Text("時間割ファイルを再取得するか、選び直してください。")
+        }
         .onChange(of: model.ready) { ready in if !ready { sourceLease = nil } }
         .background(
             MaterialDocumentPicker(item: $fileRequest, requestID: fileRequest?.id,
@@ -255,4 +269,32 @@ struct PDFAnalysisView: View {
         copiedDiagnostic = report
     }
 #endif
+}
+
+extension JapaneseDateDisplay {
+    /// PDF weekday numbers are Monday = 1 through Friday = 5.
+    static func pdfWeekday(_ weekday: Int, full: Bool = false) -> String? {
+        guard (1...5).contains(weekday) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: Bundle.main.preferredLocalizations.first == "en" ? "en_US" : "ja_JP")
+        let weekdays = full ? calendar.weekdaySymbols : calendar.shortWeekdaySymbols
+        return weekdays[weekday]
+    }
+}
+
+private extension PDFEventClassification {
+    var displayLabel: String {
+        switch type {
+        case .noClass: return String(localized: "授業なし")
+        case .supplementary: return String(localized: "補講日")
+        case .schoolEventNoClass: return String(localized: "校内行事（授業なし）")
+        case .weekdayOverride:
+            guard let scheduleDay, let day = JapaneseDateDisplay.pdfWeekday(scheduleDay) else {
+                return String(localized: "曜日振替（要確認）")
+            }
+            return String(localized: "曜日振替（\(day)曜日授業）")
+        case .special:
+            return needsReview ? String(localized: "分類を要確認") : String(localized: "行事（授業の有無は未判定）")
+        }
+    }
 }

@@ -37,7 +37,8 @@ import ZIPFoundation
 enum SimulatorEventsCacheFixture {
     static func resetForIsolatedLaunch(_ base: URL, arguments: [String]) throws -> Bool {
         guard arguments.contains("--reset-fixture"),
-              arguments.contains("--countdown-calendar") || arguments.contains("--only-distributed-data") else { return false }
+              arguments.contains("--countdown-calendar") || arguments.contains("--only-distributed-data")
+              || arguments.contains("--empty-fixture") else { return false }
         let directory = base.appendingPathComponent("SchoolEventsAPI", isDirectory: true)
         guard FileManager.default.fileExists(atPath: directory.path) else { return false }
         try FileManager.default.removeItem(at: directory)
@@ -155,7 +156,6 @@ enum SimulatorAuxiliaryStoreFixture {
 }
 
 @MainActor enum SimulatorCountdownDeletionFixture {
-    private static let writeFailure = "カウントダウンを保存できません。前の設定を保持しています。"
     private static var observation: AnyCancellable?
 
     static func seed(_ base: URL) throws {
@@ -180,7 +180,9 @@ enum SimulatorAuxiliaryStoreFixture {
 
         // Return the untouched store only after the model observes an actual
         // write failure. The test still has to retry through the real detail.
-        observation = model.$message.first(where: { $0 == writeFailure }).sink { _ in
+        let writeFailure = NSLocalizedString("カウントダウンを保存できません。前の設定を保持しています。",
+            comment: "Countdown storage could not save a change")
+        observation = model.$feedback.first(where: { $0?.title == writeFailure }).sink { _ in
             do {
                 guard files.fileExists(atPath: marker.path) else { throw CocoaError(.fileNoSuchFile) }
                 try files.removeItem(at: library)
@@ -188,6 +190,128 @@ enum SimulatorAuxiliaryStoreFixture {
                 FixtureCITrace.mark("countdown-delete-write-restored")
             } catch { fatalError("Could not restore the fictional countdown store: \(error)") }
         }
+    }
+}
+
+@MainActor enum SimulatorCountdownWarningFixture {
+    private static let arguments = ProcessInfo.processInfo.arguments
+    private static let originalName = "fixture-countdown-warning-original.json"
+    private static let blockerName = "fixture-write-blocker"
+
+    nonisolated static func checkResetWrite() throws {
+        if ProcessInfo.processInfo.arguments.contains("--countdown-reset-write-failure") {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+    }
+
+    static func prepare(_ base: URL) throws {
+        let countdown = base.appendingPathComponent("Countdown.json")
+        let original = base.appendingPathComponent(originalName)
+        let files = FileManager.default
+        if arguments.contains("--countdown-warning-relaunch") {
+            guard files.fileExists(atPath: countdown.appendingPathComponent(blockerName).path) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            try files.removeItem(at: countdown)
+            try files.moveItem(at: original, to: countdown)
+            FixtureCITrace.mark("countdown-warning-original-restored")
+        }
+        guard arguments.contains("--reset-fixture") else { return }
+        if files.fileExists(atPath: original.path) { try files.removeItem(at: original) }
+        let store = CountdownStore(root: base)
+        let today = SchoolDate.today()
+        if arguments.contains("--countdown-editor-warnings") {
+            // The start and end are equal until the user moves the native start picker.
+            // Use the middle of a month so the adjacent day is always available.
+            let day = SchoolDate(year: 2040, month: 5, day: 15)!
+            let plan = CountdownDates(title: "架空の日付編集", ranges: [.init(start: day, end: day)])
+            let past = today.addingDays(-2)!
+            let previous = CountdownDates(title: "架空の進捗編集", ranges: [.init(start: past, end: past)])
+            try store.save(.init(registrations: [.init(id: UUID(), target: .personal(plan)),
+                                                 .init(id: UUID(), target: .personal(previous))]))
+            try blockWriteAfterLoad(countdown, original: original)
+        }
+        if arguments.contains("--countdown-migration-warning") {
+            var automatic = CountdownAutomatic(enabled: true)
+            automatic.preferences.progressStart = today.addingDays(-2)
+            let legacy = CountdownLibrary(version: 1, automatic: automatic)
+            try JSONEncoder().encode(legacy).write(to: countdown, options: .atomic)
+            try blockWriteAfterLoad(countdown, original: original)
+        }
+        if arguments.contains("--countdown-source-warnings") {
+            let year = today.schoolYear + 2
+            let exam = SchoolDate(year: year, month: 4, day: 10)!
+            try seedExam(exam, in: base)
+            var automatic = CountdownAutomatic(enabled: true)
+            automatic.preferences.progressEnabled = true
+            try store.save(.init(automatic: automatic))
+            // The exam year has current source evidence. The search for its
+            // announcement reaches into the preceding, unreadable year.
+            try Data("{fictional-countdown-year".utf8).write(
+                to: base.appendingPathComponent("SchoolEventsAPI/events-\(year - 1).json"), options: .atomic)
+        }
+        if arguments.contains("--countdown-class-origin-warning") {
+            try seedSelectedClassExam(today, in: base)
+            try seedExam(today, in: base)
+            let file = UUID()
+            let directory = base.appendingPathComponent(SchoolDataRetention.countdownProgressDirectory)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data("{fictional-countdown-origin".utf8).write(to: directory.appendingPathComponent(file.uuidString + ".json"),
+                                                                 options: .atomic)
+            var automatic = CountdownAutomatic(enabled: true, mode: .selectedClass)
+            automatic.preferences.progressEnabled = true
+            try store.save(.init(automatic: automatic, classProgressFile: file))
+        }
+    }
+
+    private static func blockWriteAfterLoad(_ path: URL, original: URL) throws {
+        let model = ApplicationData.shared.countdown
+        model.load()
+        guard model.storageState == .ready else { throw CocoaError(.fileReadUnknown) }
+        let files = FileManager.default
+        try files.moveItem(at: path, to: original)
+        try files.createDirectory(at: path, withIntermediateDirectories: false)
+        try Data("fictional".utf8).write(to: path.appendingPathComponent(blockerName))
+    }
+
+    private static func seedExam(_ day: SchoolDate, in base: URL) throws {
+        let observed = Date().addingTimeInterval(-5)
+        let timestamp = ISO8601DateFormatter().string(from: observed)
+        let hash = String(repeating: "e", count: 64)
+        let payload = SchoolEventsPayload(schoolYear: day.schoolYear, sourcePdfSha256: hash,
+            sourcePdfETag: nil, identifiedEvents: [.init(eventId: "fictional-countdown-required-year", title: "架空の年度境界試験",
+                tag: "テスト", ranges: [.init(startDate: day.iso8601, endDate: day.iso8601)])])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let version = "sha256-" + (try SHA256.hash(data: encoder.encode(payload))).map { String(format: "%02x", $0) }.joined()
+        let saved = SavedSchoolEvents(fetchedAt: observed, payload: payload, apiETag: nil,
+                                     responseDataVersion: version, lastEventsCheckedAt: observed)
+        let store = try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI"))
+        try store.save(saved)
+        let status = SchoolEventsSourceStatus(version: "v1", schoolYear: day.schoolYear, dataVersion: version,
+            adoptedSourcePdfSha256: hash, status: .matched, lastSuccessfulStatus: .matched, lastSuccessAt: timestamp,
+            lastAttemptAt: timestamp, nextAttemptAt: nil, checking: false, stale: false)
+        try store.saveSourceStatus(.init(receivedAt: observed, response: status, requestedTarget: .init(saved)))
+    }
+
+    private static func seedSelectedClassExam(_ day: SchoolDate, in base: URL) throws {
+        let store = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
+        let original = Data("fictional-countdown-class-exam".utf8)
+        let digest = SHA256.hash(data: original).map { String(format: "%02x", $0) }.joined()
+        let staged = store.newStagingURL()
+        try original.write(to: staged)
+        let days = [day.iso8601]
+        let classes = RecoveryValidator.specialClasses
+        let time = "08:00〜08:40"
+        let analysis = SpecialScheduleAnalysis(kind: .exam, sourceDigest: digest, sourceName: "fictional-countdown-exam.pdf",
+            parsedAt: Date(), schoolYear: day.schoolYear, coveredDates: days, coveredClasses: classes,
+            periodTimes: Dictionary(uniqueKeysWithValues: (1...6).map {
+                ($0, String(format: "%02d:00〜%02d:40", $0 + 7, $0 + 7))
+            }), lessons: [.init(date: day.iso8601, className: "3_IT", period: 1,
+                spanStart: 1, spanEnd: 1, timeRange: time, lines: ["架空起点科目", "架空教員A", "架空教室A"], page: 1)],
+            scopes: [.init(page: 1, classes: classes, dates: days)])
+        try store.save(staged: staged, analysis: analysis, originalName: analysis.sourceName,
+                       byteCount: original.count, digest: digest)
     }
 }
 

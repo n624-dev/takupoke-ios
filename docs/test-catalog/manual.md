@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`670c9563b162a6fe25bd6202657895b2a8700c029292e37d8e072fe311ba4ced`
+`099f62e8102df5638671d0d005daf94ca8d10e8a2f8ccdccff676c7d946e2e47`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -96,6 +96,7 @@ bash tools/test-manual-ui.sh
 - `test_actual_navigation_state_on_offscreen_virtualized_and_keyboard_frames`
 - `test_qa_only_owner_resolution_and_existing_caps_are_preserved`
 - `test_alternative_rows_reach_native_binding_only_after_snapshot_geometry`
+- `test_manual_submit_state_is_observed_without_a_contact_lookup`
 
 ## [tests/test_manual_ui_diagnostics.py](../../tests/test_manual_ui_diagnostics.py)
 
@@ -122,6 +123,7 @@ bash tools/test-manual-ui.sh
 - `test_completion_guard_rejects_missing_duplicate_skipped_failed_or_other_case`
 - `test_coordinator_preserves_actual_submit_adopt_and_source_guards`
 - `test_view_identifiers_do_not_precheck_or_bypass_existing_disabled_gate`
+- `test_manual_screenshots_use_typed_visible_anchors`
 - `test_review_readiness_measures_actual_coordinator_state`
 - `test_background_revalidation_proof_is_generated_after_the_real_file_and_identity_checks`
 - `test_composed_recovery_fixtures_write_only_the_generated_failure_property`
@@ -143,6 +145,7 @@ bash tools/test-manual-ui.sh
 - `testChangedOriginalCannotSubmitOrReplaceLastGood`
 - `testThreeFieldsRequireEachAcknowledgementAndFourRefuses`
 - `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`
+- `testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption`
 
 ## [tests/test_manual_ui_runner.py](../../tests/test_manual_ui_runner.py)
 

@@ -58,7 +58,7 @@ final class TimetableTimesModel: ObservableObject {
                     _ = try saved.data.validated()
                     current = saved
                 } catch {
-                    storedReadWarning = "保存済みの授業時刻を読み込めませんでした。学校アカウントで取得し直してください。"
+                    storedReadWarning = NSLocalizedString("保存済みの授業時刻を読み込めませんでした。学校アカウントで取得し直してください。", comment: "Status of the saved Lesson Times and their update.")
                 }
             }
             self.file = file
@@ -100,7 +100,7 @@ final class TimetableTimesModel: ObservableObject {
             if let inspected { recordConfirmation(.init(installation: inspected, result: result, at: Date())) }
             updateAvailable = result != .unchanged
             failed = storedReadWarning != nil
-            message = storedReadWarning ?? (updateAvailable ? nil : "授業時刻は最新です。")
+            message = storedReadWarning ?? (updateAvailable ? nil : NSLocalizedString("授業時刻は最新です。", comment: "Status of the saved Lesson Times and their update."))
             return result
         }
     }
@@ -109,7 +109,11 @@ final class TimetableTimesModel: ObservableObject {
         guard !Task.isCancelled else { return }
         let operation = generation
         do { _ = try await revision() }
-        catch { if !Task.isCancelled, !(error is CancellationError), operation == generation { report(error) } }
+        catch {
+            if !Task.isCancelled, !(error is CancellationError), operation == generation {
+                report(error, checkingRevision: true)
+            }
+        }
     }
 
     func download(token: String, revision: String, network: URLSession) async throws {
@@ -123,18 +127,19 @@ final class TimetableTimesModel: ObservableObject {
         } catch { throw TimetableTimesError.storage }
         storedReadWarning = nil
         revisions.reset()
-        current = saved; updateAvailable = false; failed = false; message = "授業時刻を更新しました。"
+        current = saved; updateAvailable = false; failed = false; message = NSLocalizedString("授業時刻を更新しました。", comment: "Status of the saved Lesson Times and their update.")
         if let installation { recordConfirmation(.init(adopted: installation, at: saved.fetchedAt)) }
     }
 
-    func report(_ error: Error) {
+    func report(_ error: Error, checkingRevision: Bool = false) {
         guard !(error is CancellationError) else { return }
         failed = true
-        let warning = storedReadWarning.map { $0 + "\n" } ?? ""
+        let warning = storedReadWarning
         let description = (error as? BoundedHTTPResponse.Failure)?.errorDescription ??
             (error as? MappingError)?.authenticationFailureDescription ??
-            (error as? TimetableTimesError ?? .unavailable).localizedDescription
-        message = warning + description
+            (error as? TimetableTimesError)?.localizedDescription ??
+            (checkingRevision ? NSLocalizedString("授業時刻の更新を確認できませんでした。", comment: "Status of the saved Lesson Times and their update.") : TimetableTimesError.unavailable.localizedDescription)
+        message = warning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, description) } ?? description
     }
 
     func resetForRetention() {

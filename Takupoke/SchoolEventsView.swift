@@ -39,7 +39,7 @@ struct SchoolEventsSettingsSection: View {
                     NavigationLink("詳細を見る") {
                         SchoolEventsResultView(model: model, year: year, original: saved)
                     }
-                    .accessibilityLabel("\(year)年度の学校行事の詳細を見る")
+                    .accessibilityLabel("\(String(year))年度の学校行事の詳細を見る")
                     if let checked = saved.lastEventsCheckedAt {
                         LabeledContent("行事データの更新確認") {
                             Text(checked, format: JapaneseDateDisplay.timestamp)
@@ -52,7 +52,7 @@ struct SchoolEventsSettingsSection: View {
                         Text("学校行事を確認中").font(.caption).foregroundStyle(.secondary)
                     }
                     if let status = services.eventsPresentation(model, year: year) {
-                        LabeledContent("元PDFの確認", value: status.updateWaiting ? "更新待ち" : status.message)
+                        LabeledContent("元PDFの確認", value: status.updateWaiting ? String(localized: "更新待ち") : status.message)
                             .font(.caption)
                         if status.updateWaiting { Text(status.message).font(.caption).foregroundStyle(.secondary) }
                         if status.updateWaiting, let url = status.officialSourceURL {
@@ -71,22 +71,28 @@ struct SchoolEventsSettingsSection: View {
                     Text("未取得")
                         .foregroundStyle(.secondary)
                 }
-                Button(model.failedCacheYears.contains(year) ? "学校行事を再取得" :
-                       model.saved[year] == nil ? "学校行事を取得" : "学校行事を更新") {
+                let actionTitle: LocalizedStringKey = model.failedCacheYears.contains(year) ? "学校行事を再取得" :
+                    model.saved[year] == nil ? "学校行事を取得" : "学校行事を更新"
+                Button(actionTitle) {
                     model.fetch(year: year)
                 }
                     .disabled(!model.ready || model.busy)
             } else {
-                InlineWarning("4桁の学校年度を入力してください。")
+                InlineWarning("西暦1900〜9998の学校年度を入力してください。")
             }
             if model.busy {
                 LoadingRow(title: "学校行事を取得中⋯", cancel: { model.cancel() })
             }
-            if model.failed, let message = model.message {
-                InlineWarning(message)
+            if let message = model.message {
+                if model.lastOperationWasCancelled {
+                    StatusLabel(value: .init(title: message, tone: .neutral))
+                        .font(.callout)
+                } else if model.failed {
+                    InlineWarning(verbatim: message)
+                }
             }
             if let warning = model.cacheWarning {
-                InlineWarning(warning)
+                InlineWarning(verbatim: warning)
             }
         }
         .task(id: year) {
@@ -104,11 +110,16 @@ private struct SchoolEventsResultView: View {
 
     var body: some View {
         let saved = model.saved[year] ?? original
+        let startYear = String(saved.payload.schoolYear)
+        let endYear = String(saved.payload.schoolYear + 1)
         List {
             Section("取得結果") {
-                LabeledContent("学校年度", value: "\(saved.payload.schoolYear)年度")
-                LabeledContent("年度の期間", value: "\(saved.payload.schoolYear)年4月1日〜\(saved.payload.schoolYear + 1)年3月31日")
-                LabeledContent("件数", value: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件")
+                LabeledContent("学校年度", value: String(localized: "\(startYear)年度"))
+                LabeledContent("年度の期間") {
+                    Text("\(startYear)年4月1日〜\(endYear)年3月31日")
+                        .accessibilityIdentifier("events-school-year-range")
+                }
+                LabeledContent("件数", value: String(localized: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件"))
                 LabeledContent("行事データの最終更新") {
                     Text(saved.fetchedAt, format: JapaneseDateDisplay.timestamp)
                 }
@@ -129,11 +140,11 @@ private struct SchoolEventsResultView: View {
             }
             ForEach(Array(saved.payload.events.enumerated()), id: \.offset) { _, event in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(event.title).font(.headline)
-                    Text(event.startDate == event.endDate ? event.startDate :
+                    Text(verbatim: event.title).font(.headline)
+                    Text(verbatim: event.startDate == event.endDate ? event.startDate :
                          "\(event.startDate)〜\(event.endDate)")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    Text(event.tag).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: event.tag).font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 3)
             }
@@ -159,12 +170,21 @@ struct SchoolEventsWarnings: View {
             }
         } else {
             if let warning = model.cacheWarning {
-                InlineWarning(warning)
+                InlineWarning(verbatim: warning)
             }
-            let warnings = model.saved.keys.sorted().compactMap { year in
-                services.eventsPresentation(model, year: year)?.warningMessage.map { "\(year)年度：\($0)" }
+            let warnings = services.eventSourceWarnings(for: model).map { warning in
+                String(localized: "\(String(warning.year))年度：\(warning.message)", comment: "A School Events warning tagged with its school year.")
             }
-            if !warnings.isEmpty { InlineWarning(warnings.joined(separator: "\n")) }
+            if !warnings.isEmpty { InlineWarning(verbatim: warnings.joined(separator: "\n")) }
+        }
+    }
+}
+
+extension ServiceStatusModel {
+    func eventSourceWarnings(for model: SchoolEventsModel) -> [(year: Int, message: String, updateWaiting: Bool)] {
+        model.saved.keys.sorted().compactMap { year in
+            guard let status = eventsPresentation(model, year: year), let message = status.warningMessage else { return nil }
+            return (year, message, status.updateWaiting)
         }
     }
 }

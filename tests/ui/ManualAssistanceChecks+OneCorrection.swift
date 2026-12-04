@@ -16,11 +16,11 @@ extension ManualAssistanceChecks {
         edit(input,value,id:key);acknowledge(key)
         assertSubmitEnabled(true)
         XCTAssertEqual(uniqueLabel("manual-fixture-type-size",in:observation),"standard")
-        chooseFixtureMenuAction("表示サイズを変更")
+        chooseFixtureMenuAction(ui("表示サイズを変更", "Change Text Size"))
         XCTAssertEqual(uniqueLabel("manual-fixture-type-size",in:observation),"expanded")
         XCTAssertEqual(visible(input,knownID:"manual-value-"+key).value as? String,value);XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,true)
         XCTAssertEqual(uniqueLabel("manual-fixture-revalidations",in:observation),"0")
-        chooseFixtureMenuAction("同じ原本の状態を再確認")
+        chooseFixtureMenuAction(ui("同じ原本の状態を再確認", "Recheck Same Original"))
         XCTAssertEqual(uniqueLabel("manual-fixture-revalidations",in:observation),"1")
         XCTAssertEqual(visible(input,knownID:"manual-value-"+key).value as? String,value);XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,true)
     }
@@ -55,7 +55,7 @@ extension ManualAssistanceChecks {
     func reeditAndReviewCorrection(_ key:String,_ input:XCUIElement,_ value:String) {
         // Reopening the editor retains literal input; a fresh edit clears ACK
         // and cannot reuse the previously validated correction review.
-        tap("入力を見直す")
+        tap(ui("入力を見直す", "Review Entries"))
         XCTAssertEqual(visible(input,knownID:"manual-value-"+key).value as? String,value+"改")
         edit(input,value+"再確認",id:key);XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,false)
         assertSubmitEnabled(false);acknowledge(key);tapSubmit()
@@ -68,12 +68,14 @@ extension ManualAssistanceChecks {
         // Hold the center of the verified, visible native text.
         let owner = visible(recoveryList.staticTexts[menuID], knownID: menuID)
         owner.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 2)
-        let names = ["subject":"科目","teacher":"教員","room":"教室"]
-        let name = names[role]
-        XCTAssertNotNil(name)
-        guard let name else { return }
+        let names = [
+            "subject": ui("科目を訂正", "Correct Subject"),
+            "teacher": ui("教員を訂正", "Correct Teacher"),
+            "room": ui("教室を訂正", "Correct Room"),
+        ]
+        guard let name = names[role] else { XCTFail("Unknown correction role: " + role); return }
         // Require a real unique action with the visible label and native frame.
-        tapPopupAction(name+"を訂正")
+        tapPopupAction(name)
     }
 
     func selectHighConfidenceFieldsAndRequireThreeFieldLimit(_ subjectKey:String,subject:String) {
@@ -92,21 +94,30 @@ extension ManualAssistanceChecks {
         for key in [subjectKey,teacherKey] { XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,false) }
         assertSubmitEnabled(false)
         inspectSource(teacherKey);edit(input(teacherKey),teacher,id:teacherKey)
-        acknowledge(subjectKey);assertSubmitEnabled(false);acknowledge(teacherKey);assertSubmitEnabled(true)
+        acknowledge(subjectKey,towardTop:true);assertSubmitEnabled(false);acknowledge(teacherKey,towardTop:true);assertSubmitEnabled(true)
         tapSubmit();requireReview([subject,teacher],comparable:false)
         openReviewPreview();requirePreview()
         selectCorrectionFromPreview(cell:cell,lesson:lesson,role:"room")
         guard let threeIDs=fieldIDs(expectedCount:3) else { return }
         XCTAssertEqual(Set(threeIDs),Set([subjectKey,teacherKey,roomKey]))
         XCTAssertEqual(visible(input(subjectKey),knownID:"manual-value-"+subjectKey).value as? String,subject)
+        XCTAssertEqual(visibleAcknowledgement(subjectKey)?.isSelected,false)
         XCTAssertEqual(visible(input(teacherKey),knownID:"manual-value-"+teacherKey).value as? String,teacher)
-        for key in [subjectKey,teacherKey,roomKey] { XCTAssertEqual(visibleAcknowledgement(key)?.isSelected,false) }
+        XCTAssertEqual(visibleAcknowledgement(teacherKey)?.isSelected,false)
+        XCTAssertEqual(visibleAcknowledgement(roomKey,towardTop:true)?.isSelected,false)
         inspectSource(roomKey);edit(input(roomKey),room,id:roomKey)
+        // Draft fields are ordered by ID, so the subject follows the room.
         acknowledge(subjectKey);assertSubmitEnabled(false)
-        acknowledge(teacherKey);assertSubmitEnabled(false)
-        acknowledge(roomKey);assertSubmitEnabled(true)
-        tapSubmit();requireReview([subject,teacher,room],comparable:false)
+        acknowledge(teacherKey,towardTop:true);assertSubmitEnabled(false)
+        acknowledge(roomKey,towardTop:true);assertSubmitEnabled(true)
+        tapSubmit();requireReview([room,subject,teacher],comparable:false)
         openReviewPreview();requirePreview()
+        guard requireFourthCorrectionRefused(cell:cell,lesson:lesson, captureLimit:true) != nil else { return }
+        persistAndRequireProof([subjectKey:subject,teacherKey:teacher,roomKey:room])
+    }
+
+    func requireFourthCorrectionRefused(cell: String, lesson: String,
+                                        captureLimit: Bool = false) -> (cell: String, lesson: String)? {
         let current = "recovery-correction-menu-"+cell+"-"+lesson
         // Preview starts at its header; offscreen lesson rows are virtualized.
         // Reveal an actual other lesson before inspecting or operating its menu.
@@ -121,28 +132,40 @@ extension ManualAssistanceChecks {
         let suffix = String(nextID.dropFirst("recovery-correction-menu-".count))
         let divide = suffix.lastIndex(of:"-")
         XCTAssertNotNil(divide)
-        guard let divide else { return }
-        selectCorrectionFromPreview(cell:String(suffix[..<divide]),lesson:String(suffix[suffix.index(after:divide)...]),role:"room")
+        guard let divide else { return nil }
+        let nextCell = String(suffix[..<divide]), nextLesson = String(suffix[suffix.index(after:divide)...])
+        selectCorrectionFromPreview(cell:nextCell,lesson:nextLesson,role:"room")
         // The menu was in a lesson row; the status is at the top of the List.
         // Reveal it with the existing bounded native navigation before checking.
         let status=app.collectionViews["manual-recovery-list"].staticTexts["manual-status"]
-        XCTAssertEqual(visible(status,towardTop:true,knownID:"manual-status").label,
-            "訂正できる本文は、確認が必要な項目を含め合計3項目までです。")
-        XCTAssertTrue(recoveryList.staticTexts["訂正できる本文は、確認が必要な項目を含め合計3項目までです。"].waitForExistence(timeout:nativeStateTimeout),app.debugDescription)
+        let message = ui(
+            "訂正できる本文は、確認が必要な項目を含め合計3項目までです。",
+            "You can correct up to three fields, including those that need review."
+        )
+        XCTAssertEqual(visible(status,towardTop:true,knownID:"manual-status").label, message)
+        XCTAssertTrue(recoveryList.staticTexts[message].waitForExistence(timeout:nativeStateTimeout),app.debugDescription)
+        if captureLimit {
+            captureWarningEvidence("recovery-manual-explicit-limit", anchor: .text(label: message, id: "manual-status"))
+        }
         requirePreview()
-        XCTAssertTrue(recoveryList.staticTexts["原本を確認して入力した3項目を含みます。"].exists)
+        XCTAssertTrue(recoveryList.staticTexts[ui("原本を確認して入力した3項目を含みます。", "Includes 3 entries that were checked against the original.")].exists)
         XCTAssertFalse(observation.staticTexts["manual-field-ids"].exists)
-        persistAndRequireProof([subjectKey:subject,teacherKey:teacher,roomKey:room])
+        return (nextCell, nextLesson)
     }
 
-    func persistAndRequireProof(_ expected:[String:String]) {
+    func persistAndRequireProof(_ expected:[String:String], adoptionEvidence: String? = nil) {
         requireLastGood(in:observation)
         let values=expected.sorted { $0.key < $1.key }.map { $0.key+"="+$0.value }.joined(separator:"|")
         let proof="adopted=\(expected.count);valid=true;values="+values
-        tap("この資料全体の結果を使用")
-        XCTAssertTrue(recoveryList.staticTexts["復旧結果を採用しました。"].waitForExistence(timeout:20),app.debugDescription)
+        tap(ui("この資料全体の結果を使用", "Use Results for This Entire Document"))
+        let message = ui("復旧結果を採用しました。", "The recovery result was applied.")
+        let adopted = recoveryList.staticTexts[message]
+        XCTAssertTrue(adopted.waitForExistence(timeout:20),app.debugDescription)
         XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)
-        guard terminateCurrentFixture() else { return };app.launchArguments=["--manual-ui","-AppleLanguages","(ja)","-AppleLocale","ja_JP"]
+        if let adoptionEvidence {
+            captureWarningEvidence(adoptionEvidence, anchor: .text(label: message, id: "manual-status"))
+        }
+        guard terminateCurrentFixture() else { return };app.launchArguments=["--manual-ui"] + NativeUILanguage.launchArguments
         guard launchApplicationOnce() else { return }
         let root=rootObservation
         XCTAssertTrue(root.staticTexts["manual-persisted-proof"].waitForExistence(timeout:10),app.debugDescription)

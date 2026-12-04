@@ -2,12 +2,15 @@ import XCTest
 import UIKit
 
 struct ManualButtonObservation {
+    let label: String
     let frame: CGRect
     let viewport: CGRect
     let isSelected: Bool
 }
 
 extension ManualAssistanceChecks {
+    var recoveryBarTitle: String { ui("時間割の復旧", "Timetable Recovery") }
+
     func observedKeyboardFrame()->CGRect? {
         // An optional, absent firstMatch can stall AX instead of returning
         // false. Enumerate actual elements once; presence is never fabricated.
@@ -18,9 +21,16 @@ extension ManualAssistanceChecks {
         XCTAssertTrue(ManualScrollNavigation.usable(frame),"Present keyboard must have finite positive geometry")
         return frame
     }
-    func visible(_ e:XCUIElement,towardTop:Bool=false,knownID:String="",alternatives:((any XCUIElementSnapshot)->Bool)?=nil,buttonLabel:String?=nil,ownerID:String="manual-recovery-list",barTitle:String="時間割の復旧",observeButton:((ManualButtonObservation)->Void)?=nil)->XCUIElement {
-        guard !knownID.isEmpty || alternatives != nil || buttonLabel != nil else {
-            XCTFail("A manual navigation target needs an ID, a button label or a candidate query"); return e
+    func visible(_ e: XCUIElement, towardTop: Bool = false, knownID: String = "",
+                 alternatives: ((any XCUIElementSnapshot) -> Bool)? = nil, buttonLabel: String? = nil,
+                 ownerID: String = "manual-recovery-list", barTitle: String? = nil,
+                 textTarget: (label: String, observe: (CGRect, String) -> Void)? = nil,
+                 observeButton: ((ManualButtonObservation) -> Void)? = nil) -> XCUIElement {
+        let recoveryTitle = recoveryBarTitle
+        let barTitle = barTitle ?? recoveryTitle
+        let textLabel = textTarget?.label
+        guard !knownID.isEmpty || alternatives != nil || buttonLabel != nil || textLabel?.isEmpty == false else {
+            XCTFail("A manual navigation target needs an ID, an exact label or a candidate query"); return e
         }
         let started = ProcessInfo.processInfo.systemUptime
         var attempts = 0
@@ -29,13 +39,14 @@ extension ManualAssistanceChecks {
         }
         let recoveryList=app.collectionViews["manual-recovery-list"]
         let inRecovery=ownerID=="manual-recovery-list"
+        let findsAdoptionButton = inRecovery && buttonLabel == ui("この資料全体の結果を使用", "Use Results for This Entire Document")
         if inRecovery { XCTAssertTrue(recoveryList.waitForExistence(timeout:nativeStateTimeout)) }
         var navigationState=ManualScrollNavigation(initiallyUpward:!towardTop)
         let targetID=knownID
         for attempt in 0..<16 {
             attempts = attempt + 1
             if inRecovery {
-                guard recoveryList.exists,app.navigationBars["時間割の復旧"].exists else {
+                guard recoveryList.exists,app.navigationBars[recoveryTitle].exists else {
                     XCTFail("The recovery sheet disappeared during navigation: "+app.debugDescription);return e
                 }
             }
@@ -71,8 +82,13 @@ extension ManualAssistanceChecks {
                 "manual-comparison-available","manual-comparison-unavailable","manual-change-before","manual-change-after"]
             let reviewAction=targetID=="manual-review-submit"
             let ordinaryButton=reviewAction ? nil : buttonLabel
+            let observesSubmitState = targetID == "manual-submit" && buttonLabel == nil
             let query:XCUIElementQuery
-            if targetID.isEmpty,let ordinaryButton {
+            if let textLabel {
+                query = targetID.isEmpty
+                    ? list.staticTexts.matching(NSPredicate(format: "label == %@", textLabel))
+                    : list.staticTexts.matching(identifier: targetID)
+            } else if targetID.isEmpty,let ordinaryButton {
                 query=list.buttons.matching(NSPredicate(format:"label == %@",ordinaryButton))
             } else if ordinaryButton != nil || targetID.hasPrefix("manual-clear-") || targetID == "manual-submit" {
                 query=list.buttons.matching(identifier:targetID)
@@ -83,7 +99,7 @@ extension ManualAssistanceChecks {
             }
             let matches:[XCUIElement]
             if alternatives != nil { matches=[] }
-            else if ordinaryButton != nil || reviewAction {
+            else if ordinaryButton != nil || reviewAction || textLabel != nil || observesSubmitState {
                 // The review action can appear as Button or PopUpButton.
                 // Avoid index rebinding when it reappears after a reload.
                 matches=query.allElementsBoundByAccessibilityElement
@@ -113,13 +129,29 @@ extension ManualAssistanceChecks {
             }
             let exists = !matches.isEmpty
             let targetFrame:CGRect?
-            var buttonSnapshot: (any XCUIElementSnapshot)?
+            var targetSnapshot: (any XCUIElementSnapshot)?
             if alternatives != nil { targetFrame=alternativeFrame }
-            else if exists, observeButton != nil {
-                guard let snapshot = try? target.snapshot() else {
-                    XCTFail("Could not observe the current native Button: " + targetID);return e
+            else if exists, observeButton != nil || textLabel != nil {
+                let snapshot: (any XCUIElementSnapshot)?
+                if targetID.hasPrefix("manual-ack-") {
+                    // SwiftUI can recycle a row between binding the Button
+                    // and asking for its separate snapshot. Observe the
+                    // acknowledgement control in its current owning List.
+                    let nodes = (try? list.snapshot()).flatMap { snapshotNodes(in: $0) }
+                    let matchingButtons = nodes?.filter { $0.elementType == .button && $0.identifier == targetID } ?? []
+                    guard matchingButtons.count <= 1 else {
+                        XCTFail("The manual acknowledgement must be unique in its List"); return e
+                    }
+                    guard let current = matchingButtons.first else { continue }
+                    snapshot = current
+                } else {
+                    snapshot = try? target.snapshot()
                 }
-                buttonSnapshot = snapshot
+                guard let snapshot else {
+                    let role = textTarget == nil ? "Button" : "StaticText"
+                    XCTFail("Could not observe the current native \(role): " + (textLabel ?? targetID));return e
+                }
+                targetSnapshot = snapshot
                 targetFrame = snapshot.frame
             }
             else { targetFrame=exists ? target.frame:nil }
@@ -130,23 +162,37 @@ extension ManualAssistanceChecks {
             // Indexed controls bind their current physical identity here.
             if alternatives==nil,exists,let targetFrame,
                ManualScrollNavigation.usable(targetFrame),viewport.contains(targetFrame) {
+                // A disabled submit button is still visible and inspectable.
+                // Only tapSubmit needs an activation point before real input.
+                if observesSubmitState { return target }
+                if let textTarget {
+                    guard let snapshot = targetSnapshot, snapshot.elementType == .staticText,
+                          snapshot.label == textTarget.label, targetID.isEmpty || snapshot.identifier == targetID,
+                          snapshot.isEnabled, target.isHittable else {
+                        XCTFail("The current native StaticText must match its exact label and be visible: " + textTarget.label)
+                        return e
+                    }
+                    textTarget.observe(targetFrame, snapshot.label)
+                    return target
+                }
                 if reviewAction {
-                    let kind=target.elementType
-                    print("TAKUPOKE-MANUAL-NATIVE-REVIEW type=\(kind.rawValue);frame=\(targetFrame);viewport=\(viewport);attempt=\(attempt)")
-                    guard target.identifier == targetID,target.label == buttonLabel,
-                          kind == .button || kind == .popUpButton,
-                          target.isEnabled,target.isHittable else {
+                    guard let snapshot = targetSnapshot, let observeButton,
+                          snapshot.identifier == targetID, snapshot.label == buttonLabel,
+                          snapshot.elementType == .button || snapshot.elementType == .popUpButton,
+                          snapshot.isEnabled, target.isHittable else {
                         XCTFail("The review action must be an operable native Button or PopUpButton with its exact label");return e
                     }
+                    print("TAKUPOKE-MANUAL-NATIVE-REVIEW type=\(snapshot.elementType.rawValue);frame=\(targetFrame);viewport=\(viewport);attempt=\(attempt)")
+                    observeButton(.init(label:snapshot.label,frame:targetFrame,viewport:viewport,isSelected:snapshot.isSelected))
                     return target
                 }
                 if let ordinaryButton {
-                    if let snapshot = buttonSnapshot, let observeButton {
+                    if let snapshot = targetSnapshot, let observeButton {
                         guard snapshot.elementType == .button, snapshot.identifier == targetID,
                               snapshot.label == ordinaryButton, snapshot.isEnabled, target.isHittable else {
                             XCTFail("The current native Button must match its identity and be operable");return e
                         }
-                        observeButton(.init(frame:targetFrame,viewport:viewport,isSelected:snapshot.isSelected))
+                        observeButton(.init(label:snapshot.label,frame:targetFrame,viewport:viewport,isSelected:snapshot.isSelected))
                         return target
                     }
                     guard target.label == ordinaryButton,target.isEnabled,target.isHittable else {
@@ -198,7 +244,12 @@ extension ManualAssistanceChecks {
                 needsHitRegion:alternatives==nil && exists && !targetHittable)
             var observedTop=false
             if inRecovery {
-                let firstRows=list.staticTexts.matching(NSPredicate(format:"label == %@","学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。")).allElementsBoundByIndex
+                let privacyNotice = ui(
+                    "学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。",
+                    "School materials, OCR text, and lesson information are processed on this device. Nothing is sent to external AI services."
+                )
+                let firstRows = list.staticTexts.matching(NSPredicate(format: "label == %@", privacyNotice))
+                    .allElementsBoundByIndex
                 if firstRows.count==1 {
                     let frame=firstRows[0].frame
                     if ManualScrollNavigation.usable(frame),frame.minY>=top,frame.maxY<=bottom {
@@ -209,10 +260,31 @@ extension ManualAssistanceChecks {
             }
             // Pick a real passive Cell on each attempt, including preview lesson/header rows.
             // Never start a drag on an editor, button, switch, keyboard or outer List gutter.
-            let cells=list.cells.allElementsBoundByIndex
-            typealias PassiveRow = (cell:XCUIElement,frame:CGRect,anchor:String)
+            typealias PassiveRow = (frame:CGRect,anchor:String)
             var rowFrames:[ObjectIdentifier:CGRect]=[:],rowAnchors:[ObjectIdentifier:String]=[:]
+            let adoptionRows = findsAdoptionButton ? (try? list.snapshot()).flatMap { snapshotNodes(in: $0) } : nil
+            var nativeCells: [XCUIElement]?
             func passiveCell(_ upward:Bool)->PassiveRow? {
+                if let adoptionRows {
+                    let cells = adoptionRows.filter { $0.elementType == .cell }
+                    let interactive: Set<XCUIElement.ElementType> = [.button, .popUpButton, .switch, .textField,
+                                                                    .textView, .picker, .pickerWheel]
+                    let row = manualPassiveCell(cells: cells, viewport: viewport, upward: upward,
+                                                frame: { $0.frame }, isPassive: { cell in
+                        guard let nodes = snapshotNodes(in: cell),
+                              !nodes.contains(where: { interactive.contains($0.elementType) ||
+                                  $0.identifier.hasPrefix("manual-reviewed-") }) else { return false }
+                        return nodes.contains { $0.elementType == .staticText || $0.elementType == .image }
+                    })
+                    if let row, let nodes = snapshotNodes(in: row) {
+                        let text = nodes.first { $0.elementType == .staticText }?.label ?? ""
+                        let image = nodes.first { $0.elementType == .image }?.identifier ?? ""
+                        let relative = row.frame.offsetBy(dx: -listFrame.minX, dy: -listFrame.minY)
+                        return (row.frame, "\(row.label);\(text);\(image);\(relative)")
+                    }
+                }
+                let cells = nativeCells ?? list.cells.allElementsBoundByIndex
+                nativeCells = cells
                 let selected=manualPassiveCell(cells:cells,viewport:viewport,upward:upward,frame:{ cell in
                     let id=ObjectIdentifier(cell)
                     if let frame=rowFrames[id] { return frame }
@@ -235,7 +307,7 @@ extension ManualAssistanceChecks {
                     return true
                 })
                 guard let selected,let frame=rowFrames[ObjectIdentifier(selected)],let anchor=rowAnchors[ObjectIdentifier(selected)] else { return nil }
-                return (selected,frame,anchor)
+                return (frame,anchor)
             }
             let initialDirection=navigationState.upward
             guard let first=passiveCell(initialDirection) else {
@@ -265,7 +337,7 @@ extension ManualAssistanceChecks {
                 XCTFail("The centered target has no safe hit region: "+targetID);return e
             }
             if inRecovery {
-                guard recoveryList.exists,app.navigationBars["時間割の復旧"].exists else {
+                guard recoveryList.exists,app.navigationBars[recoveryTitle].exists else {
                     XCTFail("The recovery sheet disappeared before its gesture: "+app.debugDescription);return e
                 }
             }
@@ -274,19 +346,42 @@ extension ManualAssistanceChecks {
             let end=base.withOffset(CGVector(dx:observedX,dy:endY-listFrame.minY))
             start.press(forDuration:0.1,thenDragTo:end)
         }
-        XCTFail("No safe visible hit region in \(ownerID) after \(attempts) attempts for \(buttonLabel ?? targetID)");return e
+        XCTFail("No safe visible hit region in \(ownerID) after \(attempts) attempts for \(textLabel ?? buttonLabel ?? targetID)");return e
     }
-    func tap(_ title:String,knownID:String="",ownerID:String="manual-recovery-list",barTitle:String="時間割の復旧") {
+    func tap(_ title:String,knownID:String="",ownerID:String="manual-recovery-list",barTitle:String?=nil) {
         let button=app.collectionViews[ownerID].buttons[title]
         visible(button,knownID:knownID,buttonLabel:title,ownerID:ownerID,barTitle:barTitle).tap()
     }
 
+    func contactRecoveryButton(_ title: String, id: String, towardTop: Bool = false) {
+        let appFrame = app.frame
+        var observed: ManualButtonObservation?
+        _ = visible(recoveryList.buttons[id], towardTop: towardTop, knownID: id, buttonLabel: title) { observed = $0 }
+        guard let observed, ManualScrollNavigation.usable(appFrame), appFrame.contains(observed.frame),
+              app.state == .runningForeground else {
+            XCTFail("The recovery button must be visible on the active screen: " + id)
+            return
+        }
+        let center = CGPoint(x: observed.frame.midX, y: observed.frame.midY)
+        print("TAKUPOKE-MANUAL-CONTACT id=\(id);frame=\(observed.frame);viewport=\(observed.viewport)")
+        do {
+            try NativeTestContacts.send([.init(start: center, end: center, duration: 0.1, pauseAfterLift: 0)],
+                                        named: title)
+        } catch {
+            XCTFail("Native recovery button contact failed: \(error)")
+        }
+    }
+
     func chooseFixtureMenuAction(_ action: String) {
-        let requiredTitles: Set<String> = ["表示サイズを変更", "同じ原本の状態を再確認", "架空原本のハッシュを変更"]
+        let requiredTitles: Set<String> = [
+            ui("表示サイズを変更", "Change Text Size"),
+            ui("同じ原本の状態を再確認", "Recheck Same Original"),
+            ui("架空原本のハッシュを変更", "Change Test Source Hash"),
+        ]
         guard requiredTitles.contains(action) else { XCTFail("Unknown fixture menu action: " + action); return }
-        let title = "架空検証"
+        let title = ui("架空検証", "Fixture Tools")
         let identifier = "manual-fixture-menu"
-        let barTitle = "時間割の復旧"
+        let barTitle = recoveryBarTitle
         let deadline = ProcessInfo.processInfo.systemUptime + nativeStateTimeout
         var visible: (button: CGRect, screen: CGRect)?
         var ambiguous = false

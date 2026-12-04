@@ -33,23 +33,32 @@ extension TimetableView {
         .system(size: size * gridScale, weight: weight)
     }
 
-    func dayLayout(_ day: SchoolDate) -> DayGridLayout {
-        let positioned = selectedClasses.map { className in
-            TimetableSchedule.positioned(TimetableSchedule.blocks(on: day, className: className,
-                timetable: timetable, changes: changes, includesChanges: includesChanges, events: events,
-                specials: specials, isInternationalStudent: isInternationalStudent,
-                matchedByRule: isMappedInternational,sourceIndex:daySchedule.sourceIndex))
-        }
-        let widths = positioned.map { laneWidth($0) }
-        let width = widths.reduce(0, +) + gridSpacing * CGFloat(max(0, widths.count - 1))
-        return DayGridLayout(day: day, positioned: positioned, width: width,
-                             fullDayEventTitle: TimetableSchedule.fullDayEventTitle(
-                                plan: daySchedule.sourceIndex.plan(on:day), layouts: positioned))
+    var changeBadgeIconWidth: CGFloat { 12 * gridScale }
+
+    func changeBadgeNeedsStack(_ title: String, width: CGFloat) -> Bool {
+        // The card has 3 points of padding on each side and 1 between the icon and title.
+        let labelWidth = width - 7 - changeBadgeIconWidth
+        return !ApplicationData.shared.textMeasurements.fits(title, font: gridUIFont(11, weight: .semibold),
+                                                             width: labelWidth, lines: 1)
     }
 
-    func laneWidth(_ blocks: [TimetableSchedule.PositionedBlock]) -> CGFloat {
-        let lanes = max(1, (blocks.map(\.lane).max() ?? -1) + 1)
-        return CGFloat(lanes) * dayColumnWidth + CGFloat(lanes - 1) * gridSpacing
+    func dayLayout(_ day: SchoolDate) -> DayGridLayout {
+        let schedule = daySchedule
+        let index = schedule.sourceIndex
+        let layout = TimetableSchedule.dayLayout(on: day, classes: selectedClasses, timetable: timetable,
+            changes: changes, includesChanges: includesChanges, events: events, specials: specials,
+            isInternationalStudent: isInternationalStudent, matchedByRule: isMappedInternational, sourceIndex: index)
+        let issues = schedule.dayIssues(on: day, classes: selectedClasses).map(\.issue)
+        let pending = schedule.pendingChangePeriods(on: day, classes: selectedClasses)
+        let title = !pending.isEmpty || issues.contains { $0.document != nil } ? nil :
+            TimetableSchedule.fullDayEventTitle(plan: index.plan(on: day), hasCards: !layout.placements.isEmpty)
+        return DayGridLayout(day: day, layout: layout, width: laneWidth(Double(layout.laneCount)),
+                             fullDayEventTitle: title, hasWarning: !issues.isEmpty || !pending.isEmpty,
+                             unconfirmedPeriods: issues.isEmpty ? pending : Set(1...8))
+    }
+
+    func laneWidth(_ lanes: Double) -> CGFloat {
+        CGFloat(lanes) * (dayColumnWidth + gridSpacing) - gridSpacing
     }
 
     func gridRowHeights(_ columns: [DayGridLayout], days: [SchoolDate]) -> [CGFloat] {
@@ -59,19 +68,13 @@ extension TimetableView {
             return max(gridRowHeight, gridUIFont(15, weight: .semibold).lineHeight +
                 (clock == nil ? 0 : clockHeight + 2) + 6)
         }
-        var entries: [(SchoolDate, String, TimetableSchedule.GridBlock)] = []
-        for column in columns {
-            for (index, lane) in column.positioned.enumerated() {
-                for entry in lane {
-                    entries.append((column.day, selectedClasses[index], entry.block))
-                }
-            }
-        }
-        entries.sort { ($0.2.endPeriod - $0.2.startPeriod) < ($1.2.endPeriod - $1.2.startPeriod) }
-        for (day, className, block) in entries {
+        let entries = columns.flatMap { column in column.layout.placements.map { (column.day, $0) } }
+            .sorted { $0.1.card.block.span < $1.1.card.block.span }
+        for (day, entry) in entries {
+            let block = entry.card.block
             let start = block.startPeriod - 1
             let end = block.endPeriod
-            let required = cardRequiredHeight(block, on: day, className: className, days: days)
+            let required = cardRequiredHeight(entry.card, on: day, days: days, width: laneWidth(entry.laneSpan))
             let available: CGFloat = heights[start..<end].reduce(CGFloat.zero, +) +
                 CGFloat(end - start - 1) * gridSpacing
             if required > available { heights[end - 1] += required - available }
@@ -86,54 +89,60 @@ extension TimetableView {
         return heights
     }
 
-    func cardRequiredHeight(_ block: TimetableSchedule.GridBlock, on day: SchoolDate,
-                                    className: String, days: [SchoolDate]) -> CGFloat {
+    func cardRequiredHeight(_ card: TimetableSchedule.DayCard, on day: SchoolDate,
+                            days: [SchoolDate], width: CGFloat) -> CGFloat {
+        let block = card.block
         var parts: [(String, UIFont, Int?)] = []
+        var badgeExtraHeight: CGFloat = 0
         switch block.content {
         case .normal(let lesson):
             parts.append((cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(lesson.names.cellSubject)),
-                                   fontSize: 11, weight: .semibold, lines: 2), gridUIFont(11, weight: .semibold), 2))
+                                   fontSize: 11, weight: .semibold, lines: 2, width: width), gridUIFont(11, weight: .semibold), 2))
             if !lesson.names.cellTeacher.isEmpty {
-                parts.append((cardText(TimetableDisplayText.continuous(lesson.names.cellTeacher), fontSize: 9), gridUIFont(9), 1))
+                parts.append((cardText(TimetableDisplayText.continuous(lesson.names.cellTeacher), fontSize: 9, width: width), gridUIFont(9), 1))
             }
-            if !lesson.names.cellRoom.isEmpty { parts.append((cardRoom(lesson.names.cellRoom), gridUIFont(9), 1)) }
+            if !lesson.names.cellRoom.isEmpty { parts.append((cardRoom(lesson.names.cellRoom, width: width), gridUIFont(9), 1)) }
         case .special(let item):
             parts.append((cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.kana(item.lesson.subject)),
-                                   fontSize: 11, weight: .semibold, lines: 2), gridUIFont(11, weight: .semibold), 2))
+                                   fontSize: 11, weight: .semibold, lines: 2, width: width), gridUIFont(11, weight: .semibold), 2))
             if !item.lesson.teacher.isEmpty {
-                parts.append((cardText(TimetableDisplayText.kana(item.lesson.teacher), fontSize: 9), gridUIFont(9), 1))
+                parts.append((cardText(TimetableDisplayText.kana(item.lesson.teacher), fontSize: 9, width: width), gridUIFont(9), 1))
             }
-            if !item.lesson.room.isEmpty { parts.append((cardRoom(item.lesson.room), gridUIFont(9), 1)) }
+            if !item.lesson.room.isEmpty { parts.append((cardRoom(item.lesson.room, width: width), gridUIFont(9), 1)) }
         case .change(let change):
-            parts.append((change.cardKindLabel, gridUIFont(11, weight: .semibold), 1))
+            let kind = TimetableDisplayText.changeKind(change)
+            parts.append((kind, gridUIFont(11, weight: .semibold), nil))
+            if JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) && changeBadgeNeedsStack(kind, width: width) {
+                badgeExtraHeight = gridUIFont(8).lineHeight + 1
+            }
+            if change.retainedFrom != nil { parts.append((String(localized: "前回結果", comment: "Badge or VoiceOver description indicating a retained prior timetable change."), gridUIFont(9), nil)) }
             if !change.isCancellation {
-                parts.append((changeCardSubject(change, names: mappings.names(for: change).after), gridUIFont(11, weight: .semibold), nil))
+                parts.append((changeCardSubject(change, names: mappings.names(for: change).after, width: width), gridUIFont(11, weight: .semibold), nil))
             }
             let names = mappings.names(for: change).after
             if !names.cellTeacher.isEmpty {
-                parts.append((cardText(TimetableDisplayText.kana(names.cellTeacher), fontSize: 9), gridUIFont(9), 1))
+                parts.append((cardText(TimetableDisplayText.kana(names.cellTeacher), fontSize: 9, width: width), gridUIFont(9), 1))
             }
-            if !names.cellRoom.isEmpty { parts.append((cardRoom(names.cellRoom), gridUIFont(9), 1)) }
+            if !names.cellRoom.isEmpty { parts.append((cardRoom(names.cellRoom, width: width), gridUIFont(9), 1)) }
         }
         let isCancellation: Bool = {
             if case .change(let change) = block.content { return change.isCancellation }
             return false
         }()
         if (isCancellation || block.startPeriod != block.endPeriod || commonPeriodTime(block.startPeriod, days: days) == nil),
-           let time = cardTime(block, on: day, className: className) {
+           let time = cardTime(card, on: day) {
             let timeIndex: Int
             if case .change = block.content { timeIndex = 2 }
             else { timeIndex = 1 }
-            parts.insert((cardTimeText(time), UIFont.systemFont(ofSize: cardTimeFontSize(time)), 1),
+            parts.insert((cardTimeText(time), UIFont.systemFont(ofSize: cardTimeFontSize(time, width: width)), 1),
                          at: min(parts.count, timeIndex))
         }
-        let width = dayColumnWidth - 10
         let textHeight = parts.reduce(CGFloat.zero) { total, part in
             let (value, font, limit) = part
-            let measured = measuredTextHeight(value, font: font, width: width)
+            let measured = measuredTextHeight(value, font: font, width: width - 10)
             return total + (limit.map { min(measured, font.lineHeight * CGFloat($0)) } ?? measured)
         }
-        return textHeight + CGFloat(max(0, parts.count - 1)) + 10
+        return textHeight + CGFloat(max(0, parts.count - 1)) + badgeExtraHeight + 10
     }
 
     func measuredTextHeight(_ value: String, font: UIFont, width: CGFloat) -> CGFloat {

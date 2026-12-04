@@ -59,8 +59,8 @@ extension TimetableView {
         showingWeekPicker = false
         weekStart = target?.monday ?? today.monday
         updateFocus = target
-        if target == nil { updateMessage = "通知の対象を現在の時間割で確認できません。" }
-        else if edition != .same { updateMessage = "現在保存している時間割を表示しています。" }
+        if target == nil { updateMessage = String(localized: "通知の対象を現在の時間割で確認できません。", comment: "Timetable notification target was not found in saved data.") }
+        else if edition != .same { updateMessage = String(localized: "現在保存している時間割を表示しています。", comment: "The timetable shown uses the current saved edition instead of the edition from a notification.") }
         else { updateMessage = nil }
         updateRequest = nil
     }

@@ -23,6 +23,28 @@ IMAGE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQV
 
 
 class SimulatorFailureScreenshotTests(unittest.TestCase):
+    def test_artifact_runs_only_filter_the_console_copy_of_failure_images(self):
+        encoded = base64.b64encode(IMAGE).decode("ascii")
+        trace = "state: failed\n"
+        log = (
+            trace
+            + f"TAKUPOKE_UI_IMAGE BEGIN simulator-failure {hashlib.sha256(IMAGE).hexdigest()} {len(IMAGE)}\n"
+            + f"TAKUPOKE_UI_IMAGE DATA simulator-failure 0 {encoded}\n"
+            + "TAKUPOKE_UI_IMAGE END simulator-failure 1\n"
+        )
+        script = r'''
+source tools/simulator-ci-trace.sh
+evidence_dir="$1"
+tee "$2" | print_simulator_ci_output
+'''
+        with tempfile.TemporaryDirectory() as scratch:
+            owned = Path(scratch) / "owned.log"
+            for destination, expected in (("", log), (str(Path(scratch) / "evidence"), trace)):
+                result = subprocess.run(["bash", "-euc", script, "bash", destination, str(owned)],
+                                        cwd=ROOT, input=log, capture_output=True, text=True, check=True, timeout=5)
+                self.assertEqual(result.stdout, expected)
+                self.assertEqual(screenshot.native_image(owned), IMAGE)
+
     def test_xctest_warning_does_not_consume_the_single_failure_capture(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:

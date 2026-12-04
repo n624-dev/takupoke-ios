@@ -66,7 +66,6 @@ struct TimetableView: View {
         guard let rules = mappings.current?.rules else { return false }
         return rules.isInternationalStudentChangeField(subject, className: className, schoolYear: schoolYear)
     }
-    let weekdayNames = ["月", "火", "水", "木", "金", "土", "日"]
     var standardDayColumnWidth: CGFloat {
         guard gridViewportWidth > 0 else { return 58 }
         // Five inter-column gaps plus one trailing gap inside the scroll content.
@@ -78,9 +77,11 @@ struct TimetableView: View {
 
     struct DayGridLayout {
         let day: SchoolDate
-        let positioned: [[TimetableSchedule.PositionedBlock]]
+        let layout: TimetableSchedule.DayLayout
         let width: CGFloat
         let fullDayEventTitle: String?
+        let hasWarning: Bool
+        let unconfirmedPeriods: Set<Int>
     }
 
     // Selections hold lesson snapshots. Close them when their underlying
@@ -120,7 +121,7 @@ struct TimetableView: View {
                 if !model.ready {
                     Section {
                         if model.failed && !model.busy {
-                            InlineWarning(model.message ?? "データを読み込めませんでした。")
+                            InlineWarning(verbatim: model.message ?? String(localized: "データを読み込めませんでした。"))
                             Button("再試行") { model.loadIfNeeded() }
                                 .buttonStyle(.glass)
                         } else {
@@ -139,8 +140,9 @@ struct TimetableView: View {
                         NavigationLink {
                             TimetablePrimaryClassSelection(classes: classes, value: $selectedClassesValue)
                         } label: {
-                            LabeledContent("クラス", value: savedClasses.isEmpty ? "未選択" : TimetableDisplayText.classNames(savedClasses))
+                            LabeledContent("クラス", value: savedClasses.isEmpty ? String(localized: "未選択") : TimetableDisplayText.classNames(savedClasses))
                         }
+                        .accessibilityIdentifier("timetable-class-selection")
                         if savedClasses.contains(where: { !availableClasses.contains($0) }) {
                             InlineWarning("保存したクラスの一部は現在の資料にありません。選択は保持しています。")
                         }

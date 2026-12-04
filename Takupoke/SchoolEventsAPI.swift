@@ -1,14 +1,31 @@
 import Foundation
 
 enum SchoolEventsError: LocalizedError {
-    case invalidResponse, unavailable, unsupportedYear, cancelled
+    case invalidResponse, unavailable, unsupportedYear, storage, cancelled
 
     var errorDescription: String? {
+        message(hasSavedEvents: true)
+    }
+
+    func message(hasSavedEvents: Bool) -> String {
         switch self {
-        case .invalidResponse: return "学校行事APIの内容を確認できません。保存済みの結果は保持しています。"
-        case .unavailable: return "学校行事APIに接続できません。通信状態を確認して再試行してください。保存済みの結果は保持しています。"
-        case .unsupportedYear: return "この年度の学校行事はAPIでまだ公開されていません。"
-        case .cancelled: return "学校行事の取得を中止しました。保存済みの結果は保持しています。"
+        case .invalidResponse:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事APIの内容を確認できません。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事APIの内容を確認できません。", comment: "Error while downloading School Events.")
+        case .unavailable:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事を取得できませんでした。通信状態を確認して再試行してください。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事を取得できませんでした。通信状態を確認して再試行してください。", comment: "Error while downloading School Events.")
+        case .unsupportedYear: return NSLocalizedString("この年度の学校行事はAPIでまだ公開されていません。", comment: "School Events are not published for the requested school year.")
+        case .storage:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。", comment: "Error while downloading School Events.")
+        case .cancelled:
+            return hasSavedEvents
+                ? NSLocalizedString("学校行事の取得を中止しました。保存済みの結果は保持しています。", comment: "Error while downloading School Events, with confirmation of saved results.")
+                : NSLocalizedString("学校行事の取得を中止しました。", comment: "Error while downloading School Events.")
         }
     }
 }

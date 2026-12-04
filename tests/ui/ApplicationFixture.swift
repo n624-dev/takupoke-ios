@@ -7,6 +7,7 @@ import UserNotifications
 import PDFKit
 import ZIPFoundation
 import SafariServices
+import GRDB
 
 @MainActor
 private enum FixtureBrowserPrewarming {
@@ -48,7 +49,17 @@ final class FixtureNetwork: URLProtocol {
     override func startLoading() {
         // Synthetic revision responses exercise saved/empty/update UI states.
         // Every other request is rejected; nothing reaches a production service.
+        let arguments = ProcessInfo.processInfo.arguments
+        let revisionPaths = ["/mapping-revision", "/links-revision", "/timetable-times-revision"]
+        if arguments.contains("--warning-network-failure"),
+           let url = request.url, url.host == "fixture.example.test",
+           revisionPaths.contains(url.path) || url.path == "/service-status" {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
+        if SimulatorServiceWarningsFixture.reply(to: self) { return }
         if let url = request.url, url.host == "fixture.example.test", url.path == "/service-status", request.httpMethod == "GET" {
+            if FixtureServiceStatusPerformance.reply(to: self, url: url) { return }
             let tag = "\"fictional-service-status\""
             let unchanged = request.value(forHTTPHeaderField: "If-None-Match") == tag
             let bytes = Data("""
@@ -66,6 +77,7 @@ final class FixtureNetwork: URLProtocol {
             return
         }
         if SimulatorCountdownEventsFixture.reply(to: self) { return }
+        if SimulatorMappingWarningFixture.reply(to: self) { return }
         if ProcessInfo.processInfo.arguments.contains("--events-cache-corrupt") ||
             ProcessInfo.processInfo.arguments.contains("--events-cache-probe"),
            let url = request.url, url.host == "fixture.example.test", request.httpMethod == "GET",
@@ -82,9 +94,10 @@ final class FixtureNetwork: URLProtocol {
             } catch { client?.urlProtocol(self, didFailWithError: error) }
             return
         }
-        if let url = request.url, ["/mapping-revision", "/links-revision", "/timetable-times-revision"].contains(url.path) {
+        if let url = request.url, url.host == "fixture.example.test", revisionPaths.contains(url.path), request.httpMethod == "GET" {
             let installed = request.value(forHTTPHeaderField: "If-None-Match")
-            let changed = ProcessInfo.processInfo.arguments.contains("--updated-revisions")
+            let changed = arguments.contains("--updated-revisions") || arguments.contains("--warning-authentication-failure")
+                || (SimulatorMappingWarningFixture.enabled && url.path == "/mapping-revision")
             let status = installed != nil && !changed ? 304 : 200
             if ProcessInfo.processInfo.arguments.contains("--only-distributed-data") {
                 print("TAKUPOKE_STATUS_FIXTURE revision=\(url.path) response=\(status)")
@@ -107,7 +120,9 @@ struct SimulatorApplication: App {
     private static let secondCountdownNoticeID = UUID(uuidString: "bbff9741-f38f-4336-893f-623753ffd9ac")!
     @AppStorage(MainColor.storageKey) private var storedMainColor = MainColor.systemDefault.rawValue
     @State private var notificationProbe = "待機中"
+    @State private var notificationTitle = ""
     @State private var notificationDeliveryProof = "待機中"
+    @StateObject private var notificationAcceptance = FixtureNotificationAcceptance()
     @State private var recoveryOCRProbe = "OCR実行中"
     @State private var recoveryTableProbe = ""
     @State private var recoveryOffProbe = "未実行"
@@ -120,6 +135,14 @@ struct SimulatorApplication: App {
         return arguments.contains("--grid-probe") || arguments.contains("--failed-refresh") || arguments.contains("--countdown-reminder-layout")
     }
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
+    private var localeReceipt: String {
+        let locale = Locale.current
+        let preferred = UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first
+            ?? Locale.preferredLanguages.first
+        let preference = preferred.flatMap { Locale.Language(identifier: $0).languageCode?.identifier } ?? ""
+        return [Bundle.main.preferredLocalizations.first ?? "", locale.identifier,
+                locale.region?.identifier ?? "", preference].joined(separator: "|")
+    }
     init() {
         FixtureCITrace.install()
         FixtureInputDelivery.install()
@@ -137,6 +160,11 @@ struct SimulatorApplication: App {
         WindowGroup {
             ContentView().environment(\.timeZone, JapaneseDateDisplay.timeZone).modifier(MainColorScope())
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--light-theme-probe") ? .light : nil)
+                .overlay(alignment: .topTrailing) {
+                    if FixtureWorkbookPerformance.enabled || FixtureServiceStatusPerformance.enabled || FixtureMappingPerformance.enabled {
+                        FixturePerformanceLabels()
+                    }
+                }
                 .background {
                     if ProcessInfo.processInfo.arguments.contains("--increased-theme-contrast") {
                         FixtureIncreasedContrast().allowsHitTesting(false).accessibilityHidden(true)
@@ -272,12 +300,30 @@ struct SimulatorApplication: App {
                     if ProcessInfo.processInfo.arguments.contains("--retention-corrupt") {
                         SimulatorRetentionProofView()
                     }
+                    if applicationReady {
+                        let arguments = ProcessInfo.processInfo.arguments
+                        let background = arguments.contains(FixtureNotificationAcceptance.backgroundFlag)
+                        if background || arguments.contains(FixtureNotificationAcceptance.countdownFlag) {
+                            FixtureNotificationAcceptanceControls(proof: notificationAcceptance, background: background)
+                                .padding(.bottom, 60)
+                        }
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                    notificationAcceptance.didEnterBackground()
                 }
                 .overlay(alignment: .topLeading) {
+                    if ProcessInfo.processInfo.arguments.contains("--warning-retention-unreadable") {
+                        Text(verbatim: "Fixture locale").font(.caption2).foregroundStyle(.clear)
+                            .accessibilityIdentifier("fixture-blocked-retention-locale")
+                            .accessibilityValue(localeReceipt)
+                            .allowsHitTesting(false)
+                    }
                     if applicationReady {
                         VStack {
-                            Text("準備完了").font(.caption2)
+                            Text(verbatim: "Fixture ready").font(.caption2).foregroundStyle(.clear)
                                 .accessibilityIdentifier("fixture-ready")
+                                .accessibilityValue(localeReceipt)
                                 .allowsHitTesting(false)
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe") {
                                 Text(LocalAIFeaturePolicy.enabled ? "1" : "0").id(useAiFeatures)
@@ -300,6 +346,7 @@ struct SimulatorApplication: App {
                     }
                     if ProcessInfo.processInfo.arguments.contains("--theme-probe") {
                         Text(UserDefaults.standard.string(forKey: MainColor.storageKey) ?? "未設定")
+                            .foregroundStyle(.clear)
                             .id(storedMainColor)
                             .accessibilityIdentifier("fixture-stored-color")
                             .allowsHitTesting(false)
@@ -321,6 +368,9 @@ struct SimulatorApplication: App {
                     if ProcessInfo.processInfo.arguments.contains("--notification-probe") {
                         VStack {
                             Text(notificationProbe).accessibilityIdentifier("fixture-notification-result")
+                            Text(verbatim: notificationTitle).foregroundStyle(.clear)
+                                .accessibilityIdentifier("fixture-notification-title")
+                                .allowsHitTesting(false)
                             Text(notificationDeliveryProof).accessibilityIdentifier("fixture-notification-delivery-proof")
                         }.allowsHitTesting(false)
                     }
@@ -347,7 +397,10 @@ struct SimulatorApplication: App {
                             ? (!data.specialSchedules.ready && data.specialSchedules.failed &&
                                !data.schoolEvents.ready && data.schoolEvents.failed)
                             : (data.specialSchedules.ready && data.schoolEvents.ready)
-                        if data.ready && data.materials.ready && auxiliarySettled &&
+                        let unreadableMaterials = ProcessInfo.processInfo.arguments.contains("--warning-material-store-unreadable")
+                        let materialsSettled = unreadableMaterials
+                            ? (!data.materials.ready && data.materials.failed) : data.materials.ready
+                        if data.ready && materialsSettled && auxiliarySettled &&
                             data.links.ready && data.mappings.ready && data.times.ready &&
                             !data.materials.busy && !data.specialSchedules.busy &&
                             !data.schoolEvents.busy && !data.links.busy && !data.mappings.busy && !data.times.busy {
@@ -378,6 +431,7 @@ struct SimulatorApplication: App {
                         if let received = fresh.first {
                             let revision = received.request.content.userInfo["revision"] as? String ?? ""
                             notificationDeliveryProof = "delivered=\(delivered.count);fresh=\(fresh.count);revision=\(!revision.isEmpty)"
+                            notificationTitle = received.request.content.title
                             notificationProbe = received.request.content.body
                             return
                         }
@@ -396,7 +450,12 @@ struct SimulatorApplication: App {
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let day = SchoolDate.today()
         let period = SchoolDataPeriod.current()
+        let schoolMaterials = base.appendingPathComponent("SchoolMaterialsSQLite")
+        let ownedMaterialsBackup = base.appendingPathComponent("fixture-warning-materials-backup")
+        let files = FileManager.default
         if ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
+            if files.fileExists(atPath: ownedMaterialsBackup.path) { try files.removeItem(at: ownedMaterialsBackup) }
+            try SimulatorMaterialWarningFixture.removeOwnedRetentionObstruction(base)
             try SchoolDataRetention(root: base).replace(with: period)
             let countdown = base.appendingPathComponent("Countdown.json")
             if FileManager.default.fileExists(atPath: countdown.path) { try FileManager.default.removeItem(at: countdown) }
@@ -414,25 +473,35 @@ struct SimulatorApplication: App {
         if !FileManager.default.fileExists(atPath: base.appendingPathComponent("fixture-seeded").path) || ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
             try SchoolDataRetention(root: base).replace(with: period)
             let onlyDistributedData = ProcessInfo.processInfo.arguments.contains("--only-distributed-data")
+            let firstTimetableFailure = ProcessInfo.processInfo.arguments.contains("--warning-first-timetable-acquisition")
             if !onlyDistributedData { defaults.set("3_IT", forKey: "timetableSelectedClasses") }
             let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
             let staged = library.newStagingURL()
             let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0,y: 0,width: 200,height: 200))
-            let raw = renderer.pdfData { context in context.beginPage(); ("架空の資料" as NSString).draw(at: CGPoint(x: 20,y: 20), withAttributes: nil) }
+            let raw = ProcessInfo.processInfo.arguments.contains("--warning-corrupt-original")
+                ? Data("架空の壊れたPDF".utf8)
+                : renderer.pdfData { context in context.beginPage(); ("架空の資料" as NSString).draw(at: CGPoint(x: 20,y: 20), withAttributes: nil) }
             let digest = SHA256.hash(data: raw).map { String(format: "%02x", $0) }.joined()
-            if !onlyDistributedData {
+            if !onlyDistributedData && !firstTimetableFailure {
                 try raw.write(to: staged)
                 try library.commit(staged: staged, kind: .timetable, source: .init(grant: nil, childName: nil),
                                    originalName: "fictional.pdf", byteCount: raw.count, digest: digest, modifiedAt: nil)
             }
+            // A stored analysis edition is immutable. Choose the week data before saving it.
             let analysis = PDFAnalysis(kind: .timetable, sourceDigest: digest, sourceName: "fictional.pdf", parsedAt: Date(),
                 schoolYear: period.schoolYear, term: period.half == 1 ? "前期" : "後期",
-                lessons: (1...5).flatMap { weekday in (1...8).map { number in
+                lessons: SimulatorWeekLayoutFixture.timetableLessons ?? (1...5).flatMap { weekday in (1...8).map { number in
                     PDFLesson(className: "3_IT", weekday: weekday, period: number,
                         names: .init(subject: "架空科目\(number <= 2 ? "A" : "B")", teacher: "架空教員A", room: "架空教室A"), sourceText: "", page: 1)
                 } }, events: [], notices: [])
-            if !onlyDistributedData { try library.savePDFAnalysis(analysis) }
-            let monday = day.displayWeekStart
+            if firstTimetableFailure {
+                let problem = AcquisitionProblem(MaterialError.accessExpired)
+                try library.recordFailure(.timetable, message: problem.message, problem: problem)
+            } else if !onlyDistributedData {
+                try library.savePDFAnalysis(analysis)
+            }
+            let multiSourceEvidence = SimulatorWeekLayoutFixture.multiSourceEvidence
+            let monday = multiSourceEvidence ? SimulatorWeekLayoutFixture.monday : day.displayWeekStart
             let changeDay = monday.addingDays(3)!
             let changeStaged = library.newStagingURL()
             if !onlyDistributedData {
@@ -445,6 +514,22 @@ struct SimulatorApplication: App {
             var changeRecords = [change,
                     ScheduleChange(change_date: day.iso8601, class_name: "3_IT", period: "6", before_subject: "",
                         after_subject: "架空変更通知A", teacher: "", room: "", note: "変更", raw_text: "", canonical_text: "")]
+            if multiSourceEvidence {
+                changeRecords.append(ScheduleChange(change_date: monday.iso8601, class_name: "3_IT", period: "3",
+                    before_subject: "架空科目B", after_subject: "架空月曜変更", teacher: "架空教員B", room: "架空教室B",
+                    note: "変更", raw_text: "架空月曜変更", canonical_text: ""))
+                let saturday = monday.addingDays(5)!.iso8601
+                changeRecords.append(ScheduleChange(change_date: saturday, class_name: "3_IT", period: "1",
+                    before_subject: "", after_subject: "架空土曜補講", teacher: "架空教員B", room: "架空教室B", note: "補講",
+                    raw_text: "架空土曜補講", canonical_text: ""))
+            }
+            if ProcessInfo.processInfo.arguments.contains("--warning-unresolved-change-time") {
+                changeRecords.append(ScheduleChange(change_date: day.iso8601, class_name: "3_IT", period: "",
+                    before_subject: "", after_subject: "架空時限要確認科目", teacher: "", room: "", note: "補講",
+                    raw_text: "架空の時限未記載", canonical_text: ""))
+                // Selectable for changes, but outside the seeded special-document scope.
+                defaults.set("1_IT", forKey: "timetableChangeClasses")
+            }
             if ProcessInfo.processInfo.arguments.contains("--comparison") {
                 let sample = [["学 年", "学科・クラス", "月日", "時限", "変更後", "教員", "教室", "理由", "更新日時"],
                               ["3", "IT", SimulatorSelectionFixture.day.iso8601, "1", "架空科目A", "架空教員A",
@@ -483,7 +568,9 @@ struct SimulatorApplication: App {
                     periodTimes: Dictionary(uniqueKeysWithValues: (1...(kind == .exam ? 6 : 8)).map {
                         ($0, String(format: "%02d:00〜%02d:40", $0 + 7, $0 + 7))
                     }), lessons: lessons, dedicatedTimeDate: kind == .examReturn ? date : nil,
-                    scopes: [SpecialScheduleScope(page:1,classes:classes,dates:dates)])
+                    scopes: [SpecialScheduleScope(page:1,classes:classes,dates:dates)],
+                    consecutiveTimes: kind == .exam && ProcessInfo.processInfo.arguments
+                        .contains("--warning-material-acquisition-failures") ? [:] : nil)
                 if ProcessInfo.processInfo.arguments.contains("--first-failed-special") {
                     try specialStore.saveSelection(staged: staged, kind: kind, originalName: name, byteCount: raw.count, digest: digest)
                     try specialStore.recordFailure(PDFParseError(code: .unsupported, page: 1, stage: .vectorObjects, branch: .b126), kind: kind)
@@ -501,9 +588,16 @@ struct SimulatorApplication: App {
             } else {
                 // The API requires at least one event. A teaching-day event
                 // keeps all normal lessons and exercises unequal header text.
-                eventRows = [.init(startDate: eventDay, endDate: eventDay, title: "架空行事A",
+                let fridayEvent = SchoolEventsPayload.Event(startDate: eventDay, endDate: eventDay, title: "架空行事A",
                     tag: (ProcessInfo.processInfo.arguments.contains("--normal-only") || ProcessInfo.processInfo.arguments.contains("--first-failed-special")) ?
-                        "行事（授業あり）" : "行事（授業なし）")]
+                        "行事（授業あり）" : "行事（授業なし）")
+                if multiSourceEvidence {
+                    let sunday = monday.addingDays(6)!.iso8601
+                    eventRows = [fridayEvent, .init(startDate: sunday, endDate: sunday,
+                        title: "架空日曜行事", tag: "行事（授業なし）")]
+                } else {
+                    eventRows = [fridayEvent]
+                }
             }
             let events = SchoolEventsPayload(version: "v1", schoolYear: period.schoolYear, sourcePdfSha256: digest,
                 sourcePdfETag: "\"fictional\"", events: eventRows)
@@ -511,9 +605,12 @@ struct SimulatorApplication: App {
                 try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI")).save(events)
             }
 
+            let linkURL = ProcessInfo.processInfo.arguments.contains("--warning-unhandled-link")
+                ? "jrshikoku:fictional-destination"
+                : "https://fixture.example.test"
             let payload = LinksPayload(version: "v1", linksVersion: "sha256-" + String(repeating: "a",count: 64), categories: [
                 .init(id: "fictional", label: "架空カテゴリ", sortOrder: 0, buttons: [
-                    .init(id: "fictional-link", categoryId: "fictional", label: "架空リンクA", href: "https://fixture.example.test",
+                    .init(id: "fictional-link", categoryId: "fictional", label: "架空リンクA", href: linkURL,
                           color: "blue", visible: true, sortOrder: 0, recommended: true, recommendationOrder: 0, searchAliases: [], searchTerms: "架空リンクA")])])
             try LinksStore(root: base.appendingPathComponent("LinksAPI")).save(.init(payload: payload, apiETag: "\"fictional\"", checkedAt: Date(), revision: String(repeating: "L", count: 43)))
             try LinkPreferencesStore().save(.init(favoriteIDs: ["fictional-link"]))
@@ -526,7 +623,9 @@ struct SimulatorApplication: App {
                  "teachers":[{"alias":"架空教員A","fullName":"架空教員甲"}],
                  "rooms":[{"alias":"架空教室A","fullName":"架空教室甲"}],"teacherContexts":[]}
                 """ : "{\"subjects\":[],\"teachers\":[],\"rooms\":[],\"teacherContexts\":[]}"
-            let rules = try JSONDecoder().decode(MappingRules.self, from: Data(mappingJSON.utf8))
+            let mappingBytes = try FixtureMappingPerformance.enabled ? FixtureMappingPerformance.fixtureBytes() : Data(mappingJSON.utf8)
+            let rules = try JSONDecoder().decode(MappingRules.self, from: mappingBytes)
+            if FixtureMappingPerformance.enabled { try MappingPackage.validate(rules, schemaVersion: 1) }
             try MappingStore(url: directory.appendingPathComponent("mappings.sqlite")).save(.init(revision: String(repeating: "M", count: 43), version: "fictional", schemaVersion: 1,
                 archiveETag: "\"fictional\"", archiveSHA256: String(repeating: "a", count: 64), publishedAt: "2032-04-01T00:00:00Z", fetchedAt: Date(), rules: rules))
             let timesDate = ProcessInfo.processInfo.arguments.contains("--normal-only") ?
@@ -538,6 +637,62 @@ struct SimulatorApplication: App {
             try JSONEncoder().encode(SavedTimetableTimes(revision: String(repeating: "T",count: 43), fetchedAt: Date(), data: times))
                 .write(to: timesDirectory.appendingPathComponent("current.json"))
             try Data().write(to: base.appendingPathComponent("fixture-seeded"))
+        }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--schedule-localized-countdown") {
+            try FixtureNotificationAcceptance.seedSchoolCountdown(in: base)
+        }
+        if arguments.contains("--warning-links-preferences-unreadable") {
+            defaults.set(Data("{".utf8), forKey: "linkPreferences.v1")
+        }
+        if arguments.contains("--warning-links-preferences-recoverable") {
+            defaults.set(Data(#"{"favoriteIDs":["fictional-link"]}"#.utf8), forKey: "linkPreferences.v1")
+        }
+        if arguments.contains("--warning-links-cache-unreadable") {
+            let store = try LinksStore(root: base.appendingPathComponent("LinksAPI"))
+            try Data("{".utf8).write(to: store.file, options: .atomic)
+        }
+        try SimulatorMappingWarningFixture.prepare(base)
+        if arguments.contains("--warning-cancelled-change") {
+            let library = try LocalMaterialDatabase.openLibrary(root: schoolMaterials)
+            try library.recordFailure(.changes, message: MaterialError.cancelled.localizedDescription, cancelled: true)
+        }
+        if arguments.contains("--warning-legacy-timetable") {
+            let library = try LocalMaterialDatabase.openLibrary(root: schoolMaterials)
+            guard var previous = library.state.pdfAnalyses?[MaterialKind.timetable.rawValue] else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            previous.version = 2
+            previous.term = nil
+            try library.savePDFAnalysis(previous)
+        }
+        if arguments.contains("--warning-unavailable-class") {
+            defaults.set("1_IT", forKey: "timetableSelectedClasses")
+            defaults.set("1_IT", forKey: "timetableChangeClasses")
+            defaults.set("1-IT", forKey: "changeAnalysisSelectedClass")
+        }
+        if arguments.contains("--warning-material-parse-failures") {
+            let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
+            let specials = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
+            let parserError = PDFParseError(code: .unsupported, page: 1, stage: .vectorObjects, branch: .b126)
+            try library.recordPDFFailure(parserError, kind: .timetable)
+            try library.recordParseFailure(ChangeParseError(code: .invalidArchive), defaultYear: period.schoolYear)
+            try specials.recordFailure(parserError, kind: .examReturn)
+        }
+        if arguments.contains("--warning-material-acquisition-failures") {
+            let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
+            let specials = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
+            let problem = AcquisitionProblem(MaterialError.accessExpired)
+            try library.recordFailure(.timetable, message: problem.message, problem: problem)
+            try specials.recordAcquisitionFailure(kind: .exam, error: MaterialError.accessExpired)
+            try specials.recordAcquisitionFailure(kind: .examReturn, error: MaterialError.accessExpired)
+        }
+        if arguments.contains("--warning-partial-special-store") {
+            let specials = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
+            try specials.queue.write { db in
+                try db.execute(sql: "UPDATE specialSource SET payload = ? WHERE kind = ?",
+                               arguments: [Data("{".utf8), SpecialScheduleKind.examReturn.rawValue])
+            }
         }
         if ProcessInfo.processInfo.arguments.contains("--updated-changes") {
             let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
@@ -553,6 +708,10 @@ struct SimulatorApplication: App {
             try library.saveChangeAnalysis(analysis)
         }
         if ProcessInfo.processInfo.arguments.contains("--recovery-preview") { LocalAIFeaturePolicy.setEnabled(true); try SimulatorRecoveryFixture.seed(base) }
+        if arguments.contains("--recovery-warning") {
+            LocalAIFeaturePolicy.setEnabled(true)
+            try SimulatorRecoveryWarningFixture.seed(base)
+        }
         if ProcessInfo.processInfo.arguments.contains("--events-cache-corrupt") {
             try SimulatorEventsCacheFixture.seed(base)
         }
@@ -600,14 +759,10 @@ struct SimulatorApplication: App {
         if SimulatorHomeBoundaryFixture.enabled { try SimulatorHomeBoundaryFixture.seed(base) }
         if ProcessInfo.processInfo.arguments.contains("--failed-refresh") {
             let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
-            // Replace both selected sources after saving their previous results.
-            // This exercises the two separate warning paths on Home.
+            // A refresh can fail before replacing the retained workbook. The
+            // exam path reaches analysis of a different download.
             let updated = Data("fictional replacement body".utf8)
             let digest = SHA256.hash(data: updated).map { String(format: "%02x", $0) }.joined()
-            let changeFile = library.newStagingURL()
-            try updated.write(to: changeFile)
-            try library.commit(staged: changeFile, kind: .changes, source: .init(grant: nil, childName: nil),
-                               originalName: "fictional.xlsx", byteCount: updated.count, digest: digest, modifiedAt: nil)
             try library.recordFailure(.changes, message: "架空の変更ファイル取得エラー")
             let specialStore = try SpecialScheduleStore(root: base.appendingPathComponent("SpecialSchedulesSQLite"))
             let examFile = specialStore.newStagingURL()
@@ -617,9 +772,25 @@ struct SimulatorApplication: App {
             try specialStore.recordFailure(PDFParseError(code: .unsupported, page: 1,
                 stage: .vectorObjects, branch: .b126), kind: .exam)
         }
+        if FixtureWorkbookPerformance.enabled, ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
+            try SimulatorChangeRowSkipFixture.seedLarge(base)
+        }
         if ProcessInfo.processInfo.arguments.contains("--change-row-skip"),
            ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
             try SimulatorChangeRowSkipFixture.seed(base)
+        }
+        if SimulatorChangeRowSkipFixture.targetUpgradeEnabled {
+            if ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
+                try SimulatorChangeRowSkipFixture.seedStoredTargetUpgrade(base, resolving: false)
+            } else if ProcessInfo.processInfo.arguments.contains("--change-target-resolved") {
+                defaults.set("3_IT", forKey: "timetableSelectedClasses")
+                try SimulatorChangeRowSkipFixture.seedStoredTargetUpgrade(base, resolving: true)
+            } else if ProcessInfo.processInfo.arguments.contains("--change-target-unaffected") {
+                defaults.set("4_IT", forKey: "timetableSelectedClasses")
+            }
+        }
+        if arguments.contains("--change-review-warning-conflict") || arguments.contains("--change-review-warning-save") {
+            try SimulatorChangeRowSkipFixture.seedReviewWarnings(base)
         }
         if ProcessInfo.processInfo.arguments.contains("--change-weekday-carryover") {
             if ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
@@ -628,7 +799,21 @@ struct SimulatorApplication: App {
                 try SimulatorChangeRowSkipFixture.seedCarryover(base, updated: true)
             }
         }
+        try SimulatorWeekLayoutFixture.seed(base)
+        try SimulatorServiceWarningsFixture.seed(base)
         try SimulatorAuxiliaryStoreFixture.prepare(base)
+        try SimulatorMaterialWarningFixture.prepareRetention(base, period: period)
+        try SimulatorCountdownWarningFixture.prepare(base)
+        if arguments.contains("--warning-material-store-unreadable") {
+            guard !files.fileExists(atPath: ownedMaterialsBackup.path) else {
+                throw CocoaError(.fileWriteFileExists)
+            }
+            try files.moveItem(at: schoolMaterials, to: ownedMaterialsBackup)
+            try Data("fictional-materials-directory-obstruction".utf8).write(to: schoolMaterials)
+        } else if files.fileExists(atPath: ownedMaterialsBackup.path) {
+            try files.removeItem(at: schoolMaterials)
+            try files.moveItem(at: ownedMaterialsBackup, to: schoolMaterials)
+        }
     }
 }
 

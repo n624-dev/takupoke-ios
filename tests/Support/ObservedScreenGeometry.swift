@@ -1,9 +1,23 @@
 import Foundation
 
 enum ObservedScreenGeometry {
+    static func meetsMinimum(_ measured: CGFloat, minimum: CGFloat) -> Bool {
+        // A difference of one representable point can come from subtracting two measured edges.
+        measured.isFinite && minimum.isFinite && measured >= minimum.nextDown
+    }
+
     static func usable(_ rect: CGRect) -> Bool {
         !rect.isNull && !rect.isInfinite && rect.width > 0 && rect.height > 0
             && [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
+    }
+
+    static func windowFrame(containing bar: CGRect, app: CGRect,
+                            windows: @autoclosure () -> [CGRect], scale: CGFloat) -> CGRect {
+        if contains(bar, in: app, scale: scale) { return app }
+        // An iPhone compatibility app can report a local application frame while
+        // its actual window and controls use iPad display coordinates.
+        let matches = windows().filter { contains(bar, in: $0, scale: scale) }
+        return matches.count == 1 ? matches[0] : .null
     }
 
     // Project the original body bounds from one coherent AX observation.
@@ -48,6 +62,16 @@ enum ObservedScreenGeometry {
         return (start, CGPoint(x: start.x, y: start.y + offset))
     }
 
+    static func horizontalScrollDrag(for target: CGRect, in viewport: CGRect) -> (start: CGPoint, end: CGPoint)? {
+        guard usable(target), usable(viewport), target.width <= viewport.width,
+              target.minY >= viewport.minY, target.maxY <= viewport.maxY,
+              target.minX < viewport.minX || target.maxX > viewport.maxX else { return nil }
+        let limit = viewport.width / 3
+        let distance = max(-limit, min(limit, viewport.midX - target.midX))
+        let start = CGPoint(x: viewport.midX, y: viewport.midY)
+        return (start, CGPoint(x: start.x + distance, y: start.y))
+    }
+
     static func visibleScrollStart(for label: CGRect, in viewport: CGRect, offset: CGFloat) -> CGPoint? {
         guard usable(label), usable(viewport), offset.isFinite else { return nil }
         let area = label.intersection(viewport).intersection(viewport.offsetBy(dx: 0, dy: -offset))
@@ -55,14 +79,29 @@ enum ObservedScreenGeometry {
         return CGPoint(x: area.midX, y: area.midY)
     }
 
-    private static func edge(_ value: CGFloat, scale: CGFloat) -> CGFloat {
-        let pixelEdge = (value * scale).rounded() / scale
+    private static func alignedPixel(_ value: CGFloat, scale: CGFloat) -> CGFloat? {
+        let pixel = (value * scale).rounded()
+        let pixelEdge = pixel / scale
         // Measure rounding noise in the observed points. Scaling the difference
         // can turn two representable point steps into three pixel-coordinate steps.
         guard pixelEdge.isFinite, value >= pixelEdge.nextDown.nextDown, value <= pixelEdge.nextUp.nextUp else {
-            return value
+            return nil
         }
-        return pixelEdge
+        return pixel
+    }
+
+    private static func edge(_ value: CGFloat, scale: CGFloat) -> CGFloat {
+        alignedPixel(value, scale: scale).map { $0 / scale } ?? value
+    }
+
+    static func rowHeightsMatch(_ row: CGRect, reference: CGRect, scale: CGFloat) -> Bool {
+        guard scale.isFinite, scale >= 1, usable(row), usable(reference) else { return false }
+        func pixelHeight(_ frame: CGRect) -> CGFloat {
+            let first = alignedPixel(frame.minY, scale: scale) ?? frame.minY * scale
+            let last = alignedPixel(frame.maxY, scale: scale) ?? frame.maxY * scale
+            return last - first
+        }
+        return abs(pixelHeight(row) - pixelHeight(reference)) <= 1
     }
 
     static func contains(_ frame: CGRect, in viewport: CGRect, scale: CGFloat) -> Bool {
@@ -72,5 +111,18 @@ enum ObservedScreenGeometry {
             && edge(frame.minY, scale: scale) >= edge(viewport.minY, scale: scale)
             && edge(frame.maxX, scale: scale) <= edge(viewport.maxX, scale: scale)
             && edge(frame.maxY, scale: scale) <= edge(viewport.maxY, scale: scale)
+    }
+
+    static func isAbove(_ upper: CGRect, _ lower: CGRect, scale: CGFloat) -> Bool {
+        guard scale.isFinite, scale >= 1, usable(upper), usable(lower) else { return false }
+        return edge(upper.maxY, scale: scale) <= edge(lower.minY, scale: scale)
+    }
+
+    static func containsCardContent(_ content: CGRect, measuredCard: CGRect, nativeCard: CGRect,
+                                    in viewport: CGRect, scale: CGFloat) -> Bool {
+        guard contains(content, in: measuredCard, scale: scale), usable(nativeCard) else { return false }
+        let onScreen = content.offsetBy(dx: nativeCard.minX - measuredCard.minX,
+                                        dy: nativeCard.minY - measuredCard.minY)
+        return contains(onScreen, in: viewport.intersection(nativeCard), scale: scale)
     }
 }

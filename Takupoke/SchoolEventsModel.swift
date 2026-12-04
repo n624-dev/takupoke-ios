@@ -79,10 +79,11 @@ final class SchoolEventsModel: ObservableObject {
     }
 
     var cacheWarning: String? { SchoolEventsAvailableLoad.warning(for: failedCacheYears) }
+    var lastOperationWasCancelled: Bool { manualCancelled }
 
     var sourceCheckMessage: String? {
         let warnings = saved.keys.sorted().compactMap { year -> String? in
-            sourcePresentation(year: year)?.warningMessage.map { "\(year)年度：\($0)" }
+            sourcePresentation(year: year)?.warningMessage.map { String.localizedStringWithFormat(NSLocalizedString("%@年度：%@", comment: "School year and status warning for that edition."), String(year), $0) }
         }
         return warnings.isEmpty ? nil : warnings.joined(separator: "\n")
     }
@@ -91,7 +92,7 @@ final class SchoolEventsModel: ObservableObject {
         guard let current = saved[year] else { return nil }
         let state = states[year]
         let retry = state?.targetMismatch == true ? Self.mismatchMessage : isAutomaticRefreshEnabled(year: year) && state?.source.retryAt != nil && state?.followUpAt == nil
-            ? "元PDFの状態を確認できません。後で自動確認します。" : nil
+            ? NSLocalizedString("元PDFの状態を確認できません。後で自動確認します。", comment: "Status of downloading or checking updates to School Events.") : nil
         return .make(saved: current, cached: sourceStatuses[year], error: sourceErrors[year] ?? retry, now: now(),
                      firstFailureAt: state?.source.firstFailureAt, checking: isChecking(year: year))
     }
@@ -156,7 +157,7 @@ final class SchoolEventsModel: ObservableObject {
             store = opened
             for (year, current) in saved {
                 do { sourceStatuses[year] = try opened.loadSourceStatus(year: year) }
-                catch { sourceErrors[year] = "保存済みの元PDF確認結果を読み取れません。学校行事は表示しています。" }
+                catch { sourceErrors[year] = NSLocalizedString("保存済みの元PDF確認結果を読み取れません。学校行事は表示しています。", comment: "Status of downloading or checking updates to School Events.") }
                 if let state = try? opened.loadRefreshState(year: year),
                    state.target == SchoolEventsSourceTarget(current), state.requestedBodyFormat == preferredFormat {
                     states[year] = state
@@ -171,7 +172,7 @@ final class SchoolEventsModel: ObservableObject {
             scheduleWakeup()
         } catch {
             failed = true
-            message = "保存済みの学校行事を読み取れません。端末内の結果は削除していません。"
+            message = NSLocalizedString("保存済みの学校行事を読み取れません。端末内の結果は削除していません。", comment: "Status of downloading or checking updates to School Events.")
         }
     }
 
@@ -221,15 +222,16 @@ final class SchoolEventsModel: ObservableObject {
         loadIfNeeded()
         guard ready, manualYear == nil, (1900...9998).contains(year) else { return }
         failed = false
+        manualCancelled = false
         message = nil
         guard let request = start(year: year, demand: .manual) else {
             failedBodyYears.insert(year)
-            failed = true; message = SchoolEventsError.unavailable.localizedDescription
+            failed = true
+            message = SchoolEventsError.unavailable.message(hasSavedEvents: saved[year] != nil)
             sourcePresentationRevision += 1
             return
         }
         manualYear = year
-        manualCancelled = false
         busy = true
         Task { [weak self] in
             var succeeded = await request.task.value
@@ -247,8 +249,8 @@ final class SchoolEventsModel: ObservableObject {
             guard !self.manualCancelled else { return }
             if !succeeded && self.message == nil {
                 self.failed = true
-                self.message = request.task.isCancelled ? SchoolEventsError.cancelled.localizedDescription
-                    : SchoolEventsError.unavailable.localizedDescription
+                let problem: SchoolEventsError = request.task.isCancelled ? .cancelled : .unavailable
+                self.message = problem.message(hasSavedEvents: self.saved[year] != nil)
             }
         }
     }
@@ -258,8 +260,8 @@ final class SchoolEventsModel: ObservableObject {
         if let manualYear {
             years = [manualYear]
             manualCancelled = true
-            failed = true
-            message = SchoolEventsError.cancelled.localizedDescription
+            failed = false
+            message = SchoolEventsError.cancelled.message(hasSavedEvents: saved[manualYear] != nil)
         } else {
             years = Set(requests.keys).union(states.compactMap { $0.value.followUpAt == nil ? nil : $0.key })
         }
@@ -441,7 +443,7 @@ final class SchoolEventsModel: ObservableObject {
                 state.followUpAt = now().addingTimeInterval(60)
                 record(state)
             } else if demand == .automatic || demand == .source {
-                recordSourceFailure(state, message: "元PDFの確認結果をまだ取得できません。後で自動確認します。")
+                recordSourceFailure(state, message: NSLocalizedString("元PDFの確認結果をまだ取得できません。後で自動確認します。", comment: "Status of downloading or checking updates to School Events."))
                 return false
             } else {
                 state.followUpAt = nil; state.followUpsRemaining = nil
@@ -499,14 +501,16 @@ final class SchoolEventsModel: ObservableObject {
             return bodySucceeded
         } catch {
             guard !Task.isCancelled, current(), canAccessData(), let latest = states[year] else { return false }
-            let information = (error as? BoundedHTTPResponse.Failure)?.localizedDescription ?? "元PDFの状態を確認できません。"
-            let retry = isAutomaticRefreshEnabled(year: year) ? "後で自動確認します。" : ""
-            recordSourceFailure(latest, message: information + retry + "保存済みの結果を表示しています。")
+            let information = (error as? BoundedHTTPResponse.Failure)?.localizedDescription ?? NSLocalizedString("元PDFの状態を確認できません。", comment: "Status of downloading or checking updates to School Events.")
+            let explanation = isAutomaticRefreshEnabled(year: year)
+                ? String.localizedStringWithFormat(NSLocalizedString("%@後で自動確認します。保存済みの結果を表示しています。", comment: "Error followed by automatic retry and information on which events are displayed."), information)
+                : String.localizedStringWithFormat(NSLocalizedString("%@保存済みの結果を表示しています。", comment: "Error followed by information on which events are displayed."), information)
+            recordSourceFailure(latest, message: explanation)
             return false
         }
     }
 
-    private static let mismatchMessage = "APIと保存済み行事の配信版または元PDFが一致しません。後で自動確認します。"
+    private static let mismatchMessage = NSLocalizedString("APIと保存済み行事の配信版または元PDFが一致しません。後で自動確認します。", comment: "Status of downloading or checking updates to School Events.")
 
     private func recordSourceFailure(_ value: SchoolEventsRefreshState, message: String) {
         var state = value
@@ -543,8 +547,8 @@ final class SchoolEventsModel: ObservableObject {
             record(state)
             sourceErrors.removeValue(forKey: status.schoolYear)
         } else {
-            let pending = status.checking ? "元PDFの確認結果をまだ取得できません。後で自動確認します。"
-                : "元PDFの現在の更新状況は未確認です。後で自動確認します。"
+            let pending = status.checking ? NSLocalizedString("元PDFの確認結果をまだ取得できません。後で自動確認します。", comment: "Status of downloading or checking updates to School Events.")
+                : NSLocalizedString("元PDFの現在の更新状況は未確認です。後で自動確認します。", comment: "Status of downloading or checking updates to School Events.")
             recordSourceFailure(state, message: pending)
         }
         sourceStatuses[status.schoolYear] = cached
@@ -570,7 +574,7 @@ final class SchoolEventsModel: ObservableObject {
             failedBodyYears.remove(year)
             if var state = states[year] { state.body = SchoolEventsRetry(); record(state) }
             if manualYear == year || manual {
-                message = changed ? "\(year)年度の学校行事を取得しました。" : "\(year)年度の学校行事に更新はありません。"
+                message = changed ? String.localizedStringWithFormat(NSLocalizedString("%@年度の学校行事を取得しました。", comment: "Status of downloading or checking updates to School Events."), String(year)) : String.localizedStringWithFormat(NSLocalizedString("%@年度の学校行事に更新はありません。", comment: "Status of downloading or checking updates to School Events."), String(year))
             }
             return true
         } catch {
@@ -579,8 +583,9 @@ final class SchoolEventsModel: ObservableObject {
             if var state = states[year] { state.body.fail(at: now()); record(state) }
             if manualYear == year || manual {
                 failed = true
+                let problem = (error as? SchoolEventsError) ?? .unavailable
                 message = (error as? BoundedHTTPResponse.Failure)?.localizedDescription ??
-                    (error as? SchoolEventsError)?.localizedDescription ?? SchoolEventsError.unavailable.localizedDescription
+                    problem.message(hasSavedEvents: saved[year] != nil)
             }
             return false
         }
@@ -638,7 +643,7 @@ final class SchoolEventsModel: ObservableObject {
             guard let stored else { throw SchoolEventsError.invalidResponse }
             let confirmed = SavedSchoolEvents(fetchedAt: stored.fetchedAt, payload: stored.payload,
                 apiETag: stored.apiETag, responseDataVersion: stored.responseDataVersion, lastEventsCheckedAt: date)
-            try store.save(confirmed)
+            try saveBody(confirmed, to: store)
             saved[year] = confirmed
             return false
         }
@@ -656,7 +661,7 @@ final class SchoolEventsModel: ObservableObject {
         let changed = stored.map { $0.dataVersion.map { $0 != dataVersion } ?? ($0.payload != payload) } ?? true
         let accepted = SavedSchoolEvents(fetchedAt: changed ? date : (stored?.fetchedAt ?? date),
             payload: payload, apiETag: receivedETag, responseDataVersion: dataVersion, lastEventsCheckedAt: date)
-        try store.save(accepted)
+        try saveBody(accepted, to: store)
         let target = SchoolEventsSourceTarget(accepted)
         if states[year]?.target != target {
             record(SchoolEventsRefreshState(target: target, requestedBodyFormat: preferredFormat))
@@ -665,5 +670,11 @@ final class SchoolEventsModel: ObservableObject {
         saved[year] = accepted
         failedCacheYears.remove(year)
         return changed
+    }
+
+    private func saveBody(_ events: SavedSchoolEvents, to store: SchoolEventsStore) throws {
+        do { try store.save(events) }
+        catch is CancellationError { throw CancellationError() }
+        catch { throw SchoolEventsError.storage }
     }
 }

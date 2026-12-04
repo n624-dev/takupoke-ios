@@ -4,13 +4,13 @@ import CryptoKit
 
 extension ApplicationChecks {
     func testCountdownDeleteWriteFailureKeepsDetailAndCanRetry() {
-        let home = "たくポケ", detail = "予定の詳細"
+        let home = ui("たくポケ", "Takupoke"), detail = ui("予定の詳細", "Event Details")
         let cards = app.buttons.matching(identifier: "countdown-home-card")
         let target = cards.matching(NSPredicate(format: "label CONTAINS %@", "架空の削除対象")).firstMatch
         let other = cards.matching(NSPredicate(format: "label CONTAINS %@", "架空の別の予定")).firstMatch
-        let warning = app.staticTexts["予定を削除できませんでした。前の設定を保持しています。"]
+        let warning = app.staticTexts[ui("予定を削除できませんでした。前の設定を保持しています。", "Unable to delete the event. Your previous settings were kept.")]
 
-        func confirmDeletion() -> Bool {
+        func confirmDeletion(capture: Bool = false) -> Bool {
             let row = visible(app.buttons["countdown-delete"], navigation: detail)
             guard row.isEnabled && row.isHittable else {
                 XCTFail("Delete row was not tappable. " + app.debugDescription)
@@ -18,7 +18,7 @@ extension ApplicationChecks {
             }
             row.tap()
             let confirmation = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@",
-                "削除", "countdown-delete"))
+                ui("削除", "Delete"), "countdown-delete"))
             var observed: XCUIElement?
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 let buttons = confirmation.allElementsBoundByAccessibilityElement
@@ -30,6 +30,11 @@ extension ApplicationChecks {
                 XCTFail("Delete confirmation was not uniquely tappable. " + app.debugDescription)
                 return false
             }
+            if capture {
+                let title = app.staticTexts[ui("この予定を削除しますか？", "Delete This Event?")]
+                XCTAssertTrue(title.waitForExistence(timeout: 10), app.debugDescription)
+                captureWarningEvidence("countdown-delete-confirmation", anchor: title, viewport: app.frame)
+            }
             observed.tap()
             return true
         }
@@ -39,15 +44,18 @@ extension ApplicationChecks {
         XCTAssertTrue(selected.isEnabled && selected.isHittable, app.debugDescription)
         selected.tap()
         screen(detail)
-        guard confirmDeletion() else { return }
+        guard confirmDeletion(capture: true) else { return }
         XCTAssertTrue(warning.waitForExistence(timeout: 10), app.debugDescription)
         screen(detail)
+        captureWarningEvidence("countdown-delete-write-failed", anchor: visible(warning, navigation: detail,
+            searchEarlierRows: true))
 
         guard confirmDeletion() else { return }
         XCTAssertTrue(app.navigationBars[detail].waitForNonExistence(timeout: 10), app.debugDescription)
         screen(home)
         XCTAssertTrue(visible(other, navigation: home).exists)
         XCTAssertFalse(target.exists, app.debugDescription)
+        captureWarningEvidence("countdown-delete-recovered", anchor: other)
 
         app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--countdown-delete-write-failure" }
         launchReady()
@@ -55,79 +63,96 @@ extension ApplicationChecks {
         let management = visible(app.buttons["countdown-all"], navigation: home)
         XCTAssertTrue(management.isEnabled && management.isHittable, app.debugDescription)
         management.tap()
-        screen("カウントダウン")
+        screen(ui("カウントダウン", "Countdown"))
         let saved = app.buttons.matching(identifier: "countdown-list-card")
         XCTAssertEqual(saved.count, 1, app.debugDescription)
-        XCTAssertTrue(saved.matching(NSPredicate(format: "label CONTAINS %@", "架空の別の予定")).firstMatch.exists)
+        let remaining = saved.matching(NSPredicate(format: "label CONTAINS %@", "架空の別の予定")).firstMatch
+        XCTAssertTrue(remaining.exists)
+        captureWarningEvidence("countdown-delete-recovered-after-relaunch", anchor: visible(remaining, navigation: ui("カウントダウン", "Countdown")))
     }
 
     func testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList() {
-        let missingMessage = "通知の対象は変更または削除されています。現在の予定を表示しています。"
-        tab("設定")
-        tap("カウントダウン")
-        screen("カウントダウン")
+        let missingMessage = ui("通知の対象は変更または削除されています。現在の予定を表示しています。", "This notification’s event changed or was deleted. Showing current events.")
+        let countdown = ui("カウントダウン", "Countdown")
+        let management = app.navigationBars[countdown]
+        let closeManagement = management.buttons[ui("閉じる", "Close")]
+        func managementViewport() -> CGRect {
+            guard closeManagement.exists, closeManagement.isHittable else { return .null }
+            let bar = management.frame
+            let window = ObservedScreenGeometry.windowFrame(containing: bar, app: app.frame,
+                windows: app.windows.allElementsBoundByAccessibilityElement.map(\.frame), scale: UIScreen.main.scale)
+            // The notice sits in the modal's bottom safe-area inset. The
+            // presenting screen's tab bar does not cover the modal.
+            return ObservedScreenGeometry.bodyViewport(app: window, navigation: bar, tab: nil,
+                                                        keyboards: [], footers: [])
+        }
+        tab(ui("設定", "Settings"))
+        tap(countdown)
+        screen(countdown)
         XCTAssertTrue(app.staticTexts["架空の通知予定"].waitForExistence(timeout:10),app.debugDescription)
-        tab("ホーム")
+        tab(ui("ホーム", "Home"))
         let existing = app.buttons["fixture-countdown-route-existing"], missing = app.buttons["fixture-countdown-route-missing"]
         XCTAssertTrue(existing.waitForExistence(timeout:10))
         XCTAssertTrue(existing.isHittable)
         existing.tap()
-        let detail = app.navigationBars["予定の詳細"]
+        let detail = app.navigationBars[ui("予定の詳細", "Event Details")]
         guard detail.waitForExistence(timeout:10) else {
             XCTFail("Countdown destination did not open. Application state: \(app.state).\n\(app.debugDescription)")
             return
         }
-        let close = detail.buttons["閉じる"]
-        XCTAssertTrue(app.staticTexts["開始日"].waitForExistence(timeout:10),app.debugDescription)
+        let close = detail.buttons[ui("閉じる", "Close")]
+        XCTAssertTrue(app.staticTexts[ui("開始日", "Start Date")].waitForExistence(timeout:10),app.debugDescription)
         XCTAssertTrue(app.staticTexts["架空の通知予定"].exists)
         XCTAssertTrue(close.isHittable)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout:10))
-        screen("たくポケ")
+        screen(ui("たくポケ", "Takupoke"))
 
         XCTAssertTrue(missing.waitForExistence(timeout:10))
         XCTAssertTrue(missing.isHittable)
         missing.tap()
-        XCTAssertTrue(app.staticTexts[missingMessage].waitForExistence(timeout:10),app.debugDescription)
-        let management = app.navigationBars["カウントダウン"]
+        let missingNotice = app.staticTexts[missingMessage]
+        XCTAssertTrue(missingNotice.waitForExistence(timeout:10),app.debugDescription)
+        captureWarningEvidence("countdown-notification-target-missing", anchor: missingNotice,
+                               viewport: managementViewport())
         XCTAssertTrue(management.exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@",
             "countdown-list-card","架空の通知予定")).firstMatch.exists)
-        let closeManagement = management.buttons["閉じる"]
         XCTAssertTrue(closeManagement.isHittable)
         closeManagement.tap()
         XCTAssertTrue(closeManagement.waitForNonExistence(timeout:10))
-        screen("たくポケ")
+        screen(ui("たくポケ", "Takupoke"))
         XCTAssertEqual(app.state,.runningForeground)
 
         app.launchArguments.removeAll { $0 == "--reset-fixture" }
         app.launchArguments.append("--countdown-notification-route-unreadable")
         launchReady()
-        screen("たくポケ")
+        screen(ui("たくポケ", "Takupoke"))
         XCTAssertTrue(existing.waitForExistence(timeout:10) && existing.isHittable, app.debugDescription)
         existing.tap()
-        screen("カウントダウン")
-        let warning = "保存したカウントダウンを読み込めません。端末内の登録は保持しています。"
+        screen(ui("カウントダウン", "Countdown"))
+        let warning = ui("保存したカウントダウンを読み込めません。端末内の登録は保持しています。", "Unable to load saved countdowns. Your countdowns are still on this device.")
         XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout:10), app.debugDescription)
-        XCTAssertTrue(app.buttons["読み込みを再試行"].exists, app.debugDescription)
+        XCTAssertTrue(app.buttons[ui("読み込みを再試行", "Retry Loading")].exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts[missingMessage].exists, app.debugDescription)
-        let closeUnreadable = app.navigationBars["カウントダウン"].buttons["閉じる"]
-        XCTAssertTrue(closeUnreadable.isHittable, app.debugDescription)
-        closeUnreadable.tap()
-        XCTAssertTrue(closeUnreadable.waitForNonExistence(timeout:10), app.debugDescription)
-        screen("たくポケ")
+        captureWarningEvidence("countdown-notification-storage-unreadable", anchor: app.staticTexts[warning],
+                               viewport: managementViewport())
+        XCTAssertTrue(closeManagement.isHittable, app.debugDescription)
+        closeManagement.tap()
+        XCTAssertTrue(closeManagement.waitForNonExistence(timeout:10), app.debugDescription)
+        screen(ui("たくポケ", "Takupoke"))
     }
 
     func testSchoolCountdownReservesBothLaterPeriodsWhileCurrentPeriodIsDisplayed() {
-        let settings = "カウントダウン", editor = "試験の自動表示"
-        tab("設定")
+        let settings = ui("カウントダウン", "Countdown"), editor = ui("試験の自動表示", "Automatically Show Exams")
+        tab(ui("設定", "Settings"))
         tap(settings)
         screen(settings)
         let automatic = visible(app.buttons["countdown-automatic"], navigation: settings)
         XCTAssertTrue(automatic.isHittable, app.debugDescription)
         automatic.tap()
         screen(editor)
-        let control = visible(app.switches["通知を予約"], navigation: editor)
+        let control = visible(app.switches[ui("通知を予約", "Schedule Notifications")], navigation: editor)
         XCTAssertEqual(control.value as? String, "0")
         tapNativeSwitch(control, navigation: editor, thumbDragDuration:0.33)
         let active = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: control)
@@ -144,7 +169,7 @@ extension ApplicationChecks {
                 button.tap()
                 return false
             }
-            return status.exists && status.label == "これからの通知日時はありません。"
+            return status.exists && status.label == self.ui("これからの通知日時はありません。", "There are no upcoming notification times.")
         }, evaluatedWith: app)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 45), .completed, app.debugDescription)
         screen(settings)
@@ -162,8 +187,8 @@ extension ApplicationChecks {
     }
 
     func testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration() {
-        let management = "カウントダウン"
-        let warning = "保存したカウントダウンを読み込めません。端末内の登録は保持しています。"
+        let management = ui("カウントダウン", "Countdown")
+        let warning = ui("保存したカウントダウンを読み込めません。端末内の登録は保持しています。", "Unable to load saved countdowns. Your countdowns are still on this device.")
         let added = app.buttons["countdown-add"]
         func tapDialog(_ button: XCUIElement) {
             let ready = XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
@@ -176,7 +201,7 @@ extension ApplicationChecks {
             button.tap()
         }
         func openCountdown() {
-            tab("設定")
+            tab(ui("設定", "Settings"))
             tap(management)
             screen(management)
         }
@@ -186,38 +211,57 @@ extension ApplicationChecks {
         XCTAssertTrue(added.exists)
         XCTAssertFalse(added.isEnabled)
         XCTAssertFalse(app.buttons["countdown-automatic"].exists)
-        tap("読み込みを再試行")
+        captureWarningEvidence("countdown-storage-corrupt", anchor: app.staticTexts[warning])
+        tap(ui("読み込みを再試行", "Retry Loading"))
         XCTAssertTrue(app.staticTexts[warning].exists)
         XCTAssertFalse(added.isEnabled)
 
-        tap("予約済み通知を取り消す")
-        tapDialog(app.buttons["通知を取り消す"])
-        XCTAssertTrue(app.staticTexts["予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。"]
-            .waitForExistence(timeout:10), app.debugDescription)
+        let stopNoticesTitle = ui("予約済み通知を取り消す", "Cancel Scheduled Notifications")
+        let stopNotices = visible(app.buttons[stopNoticesTitle], navigation: management,
+                                  matchingSnapshot: { $0.elementType == .button && $0.label == stopNoticesTitle })
+        XCTAssertTrue(stopNotices.isHittable)
+        stopNotices.tap()
+        let stop = app.buttons[ui("通知を取り消す", "Cancel Notifications")]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), app.debugDescription)
+        let stopTitle = app.staticTexts[ui("予約済み通知を取り消しますか？", "Cancel Scheduled Notifications?")]
+        XCTAssertTrue(stopTitle.exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts[ui("カウントダウンの予約済み通知を取り消します。元のファイルは保持します。", "Scheduled countdown notifications will be canceled. The original file will be kept.")].exists,
+                      app.debugDescription)
+        captureWarningEvidence("countdown-storage-stop-notices-confirmation", anchor: stopTitle, viewport: app.frame)
+        tapDialog(stop)
+        let stopped = app.staticTexts[ui("予約済みのカウントダウン通知を取り消しました。元のファイルは保持しています。", "Scheduled Countdown notifications were canceled. The original file was kept.")]
+        XCTAssertTrue(stopped.waitForExistence(timeout:10), app.debugDescription)
         XCTAssertFalse(added.isEnabled)
-        tap("読み込みを再試行")
+        captureWarningEvidence("countdown-storage-notices-stopped", anchor: stopped)
+        tap(ui("読み込みを再試行", "Retry Loading"))
         XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout:10), app.debugDescription)
-        tap("元のファイルを保全して初期化")
-        let confirmation = app.alerts["カウントダウンを初期化しますか？"]
+        tap(ui("元のファイルを保全して初期化", "Keep Original File and Reset"))
+        let confirmation = app.alerts[ui("カウントダウンを初期化しますか？", "Reset Countdown?")]
         XCTAssertTrue(confirmation.waitForExistence(timeout:10),app.debugDescription)
-        tapDialog(confirmation.buttons["キャンセル"])
+        let resetText = ui("元のファイルを端末内に保全し、空の一覧から再開します。予約済みのカウントダウン通知を確認し、確認できた予約を取り消します。",
+                           "The original file is kept on this device and you start with an empty list. Scheduled countdown notifications are checked, and any that can be confirmed are canceled.")
+        let resetMessage = confirmation.staticTexts.matching(NSPredicate(format: "label == %@", resetText)).element
+        XCTAssertTrue(resetMessage.exists && confirmation.buttons[ui("初期化", "Reset")].exists, app.debugDescription)
+        captureWarningEvidence("countdown-storage-reset-confirmation", anchor: resetMessage, viewport: app.frame)
+        tapDialog(confirmation.buttons[ui("キャンセル", "Cancel")])
         XCTAssertTrue(app.staticTexts[warning].exists)
         XCTAssertFalse(added.isEnabled)
-        tap("元のファイルを保全して初期化")
+        tap(ui("元のファイルを保全して初期化", "Keep Original File and Reset"))
         XCTAssertTrue(confirmation.waitForExistence(timeout:10),app.debugDescription)
-        tapDialog(confirmation.buttons["初期化"])
-        XCTAssertTrue(app.staticTexts["元のファイルを保全して、カウントダウンを初期化しました。"]
-            .waitForExistence(timeout:10), app.debugDescription)
+        tapDialog(confirmation.buttons[ui("初期化", "Reset")])
+        let completed = app.staticTexts[ui("元のファイルを保全して、カウントダウンを初期化しました。", "Countdowns were reset and the original file was preserved.")]
+        XCTAssertTrue(completed.waitForExistence(timeout:10), app.debugDescription)
         XCTAssertTrue(added.isEnabled)
+        captureWarningEvidence("countdown-storage-reset-completed", anchor: completed)
 
         tapToolbar("countdown-add",bar:management)
-        tapDialog(app.buttons["自分で入力"])
+        tapDialog(app.buttons[ui("自分で入力", "Enter Manually")])
         let name = app.textFields["countdown-name"]
         XCTAssertTrue(name.waitForExistence(timeout:10), app.debugDescription)
         name.tap()
         name.typeText("Fictional Recovery")
         XCTAssertEqual(name.value as? String,"Fictional Recovery")
-        tapToolbar("countdown-save",bar:"カウントダウンを設定")
+        tapToolbar("countdown-save",bar:ui("カウントダウンを設定", "Set Up Countdown"))
         XCTAssertTrue(app.staticTexts["Fictional Recovery"].waitForExistence(timeout:10), app.debugDescription)
 
         app.terminate()
@@ -226,16 +270,22 @@ extension ApplicationChecks {
         openCountdown()
         XCTAssertTrue(app.staticTexts["Fictional Recovery"].waitForExistence(timeout:10), app.debugDescription)
         XCTAssertFalse(app.staticTexts[warning].exists)
+        captureWarningEvidence("countdown-storage-recovered", anchor: app.staticTexts["Fictional Recovery"])
+    }
+
+    func nativeNotificationPermissionAlerts(in system: XCUIApplication) -> XCUIElementQuery {
+        // The SpringBoard prompt can use the device's app display name
+        // independently of the application's currently selected language.
+        system.alerts.matching(NSPredicate(
+            format: "(label CONTAINS %@ OR label CONTAINS %@) AND (label CONTAINS[c] %@ OR label CONTAINS %@)",
+            "Takupoke", "たくポケ", "notification", "通知"))
     }
 
     private func permissionAllowButton(_ allowPredicate: NSPredicate) -> XCUIElement? {
         // Resolve the actual system surface afresh; never retain an element
         // belonging to a previous permission alert or accessibility server.
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let alerts = system.alerts.matching(NSPredicate(
-            format: "label CONTAINS %@ AND (label CONTAINS[c] %@ OR label CONTAINS %@)",
-            app.label, "notification", "通知"))
-        let current = alerts.allElementsBoundByIndex
+        let current = nativeNotificationPermissionAlerts(in: system).allElementsBoundByIndex
         guard current.count == 1 else { return nil }
         let allow = current[0].buttons.matching(allowPredicate).allElementsBoundByIndex
         guard allow.count == 1 else { return nil }
@@ -244,8 +294,8 @@ extension ApplicationChecks {
             button.isEnabled, button.isHittable else { return nil }
         return button
     }
-    private func openNotificationSettings() {
-        let row = visible(app.buttons["通知"].firstMatch, navigation: "設定")
+    func openNotificationSettings() {
+        let row = visible(app.buttons[ui("通知", "Notifications")].firstMatch, navigation: ui("設定", "Settings"))
         XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(row.isEnabled, app.debugDescription)
         let bounds = row.frame
@@ -254,7 +304,7 @@ extension ApplicationChecks {
                 && bounds.maxY <= app.tabBars.firstMatch.frame.minY, app.debugDescription)
         // iOS 27 can report a fully visible SwiftUI navigation row as
         // non-hittable. Exercise its actual visible label, then require navigation.
-        let label = row.staticTexts["通知"]
+        let label = row.staticTexts[ui("通知", "Notifications")]
         guard label.exists, usable(label.frame), bounds.contains(label.frame) else {
             XCTFail("Notification navigation row has no visible label")
             return
@@ -263,17 +313,17 @@ extension ApplicationChecks {
         // N48/U75: keep one contact at the observed label center, bound to
         // its native element, as with the existing tab and switch controls.
         label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
-        screen("通知")
+        screen(ui("通知", "Notifications"))
     }
-    private func enableChangeNotifications(thumbDragDuration: TimeInterval? = nil) {
-        screen("通知")
-        let toggle = app.switches["時間割変更"]
+    func enableChangeNotifications(thumbDragDuration: TimeInterval? = nil) {
+        screen(ui("通知", "Notifications"))
+        let toggle = app.switches[ui("時間割変更", "Timetable Changes")]
         _ = visible(toggle)
         let touch = app.buttons["fixture-notification-permission-touch"]
         XCTAssertTrue(touch.waitForExistence(timeout: 45), app.debugDescription)
         let touchFrame = touch.frame
         guard usable(touchFrame), contentViewport.contains(touchFrame),
-            ["時間割変更", "試験・返却"].allSatisfy({ !touchFrame.intersects(app.switches[$0].frame) })
+            [ui("時間割変更", "Timetable Changes"), ui("試験・返却", "Exams and Exam Returns")].allSatisfy({ !touchFrame.intersects(app.switches[$0].frame) })
         else {
             XCTFail("Permission monitor trigger overlaps a real notification control")
             return
@@ -342,20 +392,22 @@ extension ApplicationChecks {
         XCTAssertTrue(touch.waitForNonExistence(timeout: 10), app.debugDescription)
     }
     func testNotificationControlsAndAppearance() {
-        func checkAppearanceSetting(_ title: String, displays value: String) {
+        @discardableResult
+        func checkAppearanceSetting(_ title: String, displays value: String) -> XCUIElement {
             let buttons = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title))
-            let row = visible(buttons.firstMatch, navigation: "設定")
+            let row = visible(buttons.firstMatch, navigation: ui("設定", "Settings"))
             XCTAssertTrue(row.exists && row.label.contains(value), app.debugDescription)
+            return row
         }
 
-        tab("設定")
+        tab(ui("設定", "Settings"))
         openNotificationSettings()
-        XCTAssertTrue(app.switches["時間割変更"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.switches["試験・返却"].exists)
+        XCTAssertTrue(app.switches[ui("時間割変更", "Timetable Changes")].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches[ui("試験・返却", "Exams and Exam Returns")].exists)
         // N183-CI24: a static contact reached iOS 26 without changing the switch.
         let thumbDragDuration: TimeInterval? = if #available(iOS 27, *) { nil } else { 0.33 }
         enableChangeNotifications(thumbDragDuration: thumbDragDuration)
-        let specialToggle = app.switches["試験・返却"]
+        let specialToggle = app.switches[ui("試験・返却", "Exams and Exam Returns")]
         tapNativeSwitch(specialToggle, thumbDragDuration: thumbDragDuration)
         let enabled = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: specialToggle)
         guard XCTWaiter.wait(for: [enabled], timeout: 10) == .completed else {
@@ -366,46 +418,54 @@ extension ApplicationChecks {
             XCTFail("Special notification switch did not become enabled within 10 seconds: " + app.debugDescription)
             return
         }
+        captureWarningEvidence("schedule-notification-settings-enabled", anchor: specialToggle)
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        let color = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "メインカラー")).firstMatch
+        let color = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ui("メインカラー", "Main Color"))).firstMatch
         XCTAssertTrue(color.exists, app.debugDescription)
         XCTAssertTrue(
             app.buttons.matching(
-                NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "メインカラー", "デフォルト")
+                NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", ui("メインカラー", "Main Color"), ui("デフォルト", "Default"))
             ).firstMatch.exists)
         XCTAssertEqual(app.staticTexts["fixture-stored-color"].label, "未設定")
         color.tap()
-        for name in ["デフォルト", "青", "緑", "黄色", "オレンジ", "赤", "ピンク", "紫"] {
+        for name in [ui("デフォルト", "Default"), ui("青", "Blue"), ui("緑", "Green"), ui("黄色", "Yellow"), ui("オレンジ", "Orange"), ui("赤", "Red"), ui("ピンク", "Pink"), ui("紫", "Purple")] {
             XCTAssertTrue(app.buttons[name].exists, app.debugDescription)
         }
-        tap("緑")
+        captureWarningEvidence("localized-main-color-menu", anchor: app.buttons[ui("緑", "Green")], viewport: app.frame)
+        tap(ui("緑", "Green"))
         XCTAssertTrue(
             app.buttons.matching(
-                NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "メインカラー", "緑")
+                NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", ui("メインカラー", "Main Color"), ui("緑", "Green"))
             ).firstMatch.exists)
-        tap("リンクの開き方")
-        tap("デフォルトのブラウザ")
+        tap(ui("リンクの開き方", "Open Links In"))
+        let browser = app.buttons[ui("デフォルトのブラウザ", "Default Browser")]
+        XCTAssertTrue(browser.waitForExistence(timeout: 10) && browser.isEnabled && browser.isHittable, app.debugDescription)
+        XCTAssertTrue(app.buttons[ui("アプリ内で開く", "Open in App")].exists, app.debugDescription)
+        captureWarningEvidence("localized-link-opening-menu", anchor: browser, viewport: app.frame)
+        tap(ui("デフォルトのブラウザ", "Default Browser"))
         app.terminate()
-        app.launchArguments = ["--theme-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launchArguments = ["--theme-probe"] + NativeUILanguage.launchArguments
         launchReady()
-        XCTAssertTrue(app.tabBars.buttons["設定"].waitForExistence(timeout: 30))
-        tab("設定")
-        checkAppearanceSetting("メインカラー", displays: "緑")
-        checkAppearanceSetting("リンクの開き方", displays: "デフォルトのブラウザ")
+        XCTAssertTrue(app.tabBars.buttons[ui("設定", "Settings")].waitForExistence(timeout: 30))
+        tab(ui("設定", "Settings"))
+        let savedColor = checkAppearanceSetting(ui("メインカラー", "Main Color"), displays: ui("緑", "Green"))
+        captureWarningEvidence("localized-main-color-saved", anchor: savedColor)
+        let savedBrowser = checkAppearanceSetting(ui("リンクの開き方", "Open Links In"), displays: ui("デフォルトのブラウザ", "Default Browser"))
+        captureWarningEvidence("localized-link-opening-saved", anchor: savedBrowser)
         XCTAssertEqual(app.staticTexts["fixture-stored-color"].label, "green")
-        tap("メインカラー", searchEarlierRows: true)
-        app.buttons["デフォルト"].tap()
+        tap(ui("メインカラー", "Main Color"), searchEarlierRows: true)
+        app.buttons[ui("デフォルト", "Default")].tap()
         let cleared = expectation(
             for: NSPredicate(format: "label == %@", "未設定"),
             evaluatedWith: app.staticTexts["fixture-stored-color"])
         wait(for: [cleared], timeout: 10)
         app.terminate()
         launchReady()
-        tab("設定")
-        checkAppearanceSetting("メインカラー", displays: "デフォルト")
+        tab(ui("設定", "Settings"))
+        checkAppearanceSetting(ui("メインカラー", "Main Color"), displays: ui("デフォルト", "Default"))
         XCTAssertEqual(app.staticTexts["fixture-stored-color"].label, "未設定")
-        tap("メインカラー")
-        tap("青")
+        tap(ui("メインカラー", "Main Color"))
+        tap(ui("青", "Blue"))
         let blueSaved = expectation(
             for: NSPredicate(format: "label == %@", "blue"),
             evaluatedWith: app.staticTexts["fixture-stored-color"])
@@ -417,24 +477,26 @@ extension ApplicationChecks {
         print("APPEARANCE_BLUE saved-before-relaunch=blue")
         app.terminate()
         launchReady()
-        tab("設定")
-        checkAppearanceSetting("メインカラー", displays: "青")
+        tab(ui("設定", "Settings"))
+        checkAppearanceSetting(ui("メインカラー", "Main Color"), displays: ui("青", "Blue"))
         XCTAssertEqual(app.staticTexts["fixture-stored-color"].label, "blue")
     }
     func testChangedDataProducesOneLocalNotification() {
-        tab("設定")
+        tab(ui("設定", "Settings"))
         openNotificationSettings()
         enableChangeNotifications()
         app.terminate()
         app.launchArguments = [
-            "--updated-changes", "--notification-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP",
-        ]
+            "--updated-changes", "--notification-probe",
+        ] + NativeUILanguage.launchArguments
         launchReady()
         let result = app.staticTexts["fixture-notification-result"]
         XCTAssertTrue(result.waitForExistence(timeout: 30))
         let received = expectation(
-            for: NSPredicate(format: "label == %@", "1件の時間割変更を確認してください。"), evaluatedWith: result)
+            for: NSPredicate(format: "label == %@", ui("1件の時間割変更を確認してください。", "Check 1 timetable change.")), evaluatedWith: result)
         wait(for: [received], timeout: 30)
+        XCTAssertEqual(app.staticTexts["fixture-notification-title"].label,
+                       ui("時間割変更があります", "Timetable Changes"))
         XCTAssertEqual(
             app.staticTexts["fixture-notification-delivery-proof"].label,
             "delivered=1;fresh=1;revision=true",
@@ -444,13 +506,13 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors() {
-        let management = "カウントダウン", automatic = "試験の自動表示", personal = "カウントダウンを設定"
+        let management = ui("カウントダウン", "Countdown"), automatic = ui("試験の自動表示", "Automatically Show Exams"), personal = ui("カウントダウンを設定", "Set Up Countdown")
         let digits = app.textFields["countdown-reminder-days-0"]
         let label = app.staticTexts["countdown-reminder-label-0"]
 
         func showField(in editor: String, expected: String, enlarged: Bool = false) {
             let field = visible(digits, navigation: editor)
-            XCTAssertEqual(field.label, "予定の何日前")
+            XCTAssertEqual(field.label, ui("予定の何日前", "Days before the event"))
             XCTAssertEqual(field.value as? String, expected)
             XCTAssertTrue(field.isHittable)
             let labelFrame = label.frame, fieldFrame = field.frame
@@ -467,7 +529,12 @@ extension ApplicationChecks {
         func enterDay(_ value: String, replacingDigitCount count: Int) {
             digits.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
             digits.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + value)
-            XCTAssertEqual(digits.value as? String ?? "", value, "Native editor must contain the complete input before saving")
+            let input = expectation(for: NSPredicate { _, _ in
+                guard digits.exists, let observed = digits.value as? String else { return false }
+                return observed == value
+            }, evaluatedWith: digits)
+            XCTAssertEqual(XCTWaiter.wait(for: [input], timeout: 10), .completed,
+                           "Native editor must contain the complete input before saving")
         }
 
         func expectInvalidReminder() {
@@ -492,13 +559,20 @@ extension ApplicationChecks {
             app.buttons[size].tap()
         }
 
-        tab("設定")
+        tab(ui("設定", "Settings"))
         tap(management)
         screen(management)
         app.buttons["countdown-automatic"].tap()
         screen(automatic)
         showField(in: automatic, expected: "7")
         recoveryScreenshot("countdown-notification-days-standard")
+        enterDay("1", replacingDigitCount: 1)
+        expectInvalidReminder()
+        let duplicate = visible(app.staticTexts[ui("通知の日数・時刻を確認し、同じ条件は一つにしてください。", "Check the notification days and times and remove duplicate rules.")],
+                                navigation: automatic, requiresKeyboard: true)
+        captureWarningEvidence("countdown-reminder-duplicates", anchor: duplicate,
+                               viewport: bodyViewport(navigation: automatic, requiresKeyboard: true))
+        _ = visible(digits, navigation: automatic, searchEarlierRows: true, requiresKeyboard: true)
         enterDay("", replacingDigitCount: 1)
         expectInvalidReminder()
         enterDay("365001", replacingDigitCount: 0)
@@ -517,8 +591,8 @@ extension ApplicationChecks {
         let plan = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
                                                      "countdown-list-card", "架空の通知日設定")).firstMatch
         visible(plan, navigation: management).tap()
-        screen("予定の詳細")
-        tap("編集")
+        screen(ui("予定の詳細", "Event Details"))
+        tap(ui("編集", "Edit"))
         screen(personal)
         setTextSize("アクセシビリティ・大")
         showField(in: personal, expected: "7", enlarged: true)
@@ -526,8 +600,8 @@ extension ApplicationChecks {
         enterDay("", replacingDigitCount: 1)
         expectInvalidReminder()
         changeDay(to: "0", replacingDigitCount: 0)
-        screen("予定の詳細")
-        tap("編集")
+        screen(ui("予定の詳細", "Event Details"))
+        tap(ui("編集", "Edit"))
         screen(personal)
         showField(in: personal, expected: "0", enlarged: true)
 
@@ -535,36 +609,37 @@ extension ApplicationChecks {
         showField(in: personal, expected: "0")
         enterDay("2", replacingDigitCount: 1)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        let remove = visible(app.buttons["countdown-delete-reminder-0"], navigation: personal, requiresKeyboard: true)
+        let remove = visible(app.buttons["countdown-delete-reminder-0"], navigation: personal, requiresKeyboard: true,
+                             matchingSnapshot: { $0.elementType == .button && $0.identifier == "countdown-delete-reminder-0" })
         XCTAssertTrue(remove.isHittable)
         remove.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
         showField(in: personal, expected: "1")
         saveReminderEditor()
-        screen("予定の詳細")
-        tap("編集")
+        screen(ui("予定の詳細", "Event Details"))
+        tap(ui("編集", "Edit"))
         screen(personal)
         showField(in: personal, expected: "1")
     }
 
     func testScheduledCountdownReservationsUseNativeCenterAndCancelOnlyTheirOwnAfterRelaunch() {
         func openPlan() {
-            tab("設定")
-            tap("カウントダウン")
+            tab(ui("設定", "Settings"))
+            tap(ui("カウントダウン", "Countdown"))
             let row = visible(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
                 "countdown-list-card", "架空の通知予定")).firstMatch)
             XCTAssertTrue(row.exists && row.isHittable, app.debugDescription)
             row.tap()
-            screen("予定の詳細")
+            screen(ui("予定の詳細", "Event Details"))
         }
         func editNotification(_ enabled: Bool) {
-            let edit = visible(app.buttons["編集"], navigation: "予定の詳細")
+            let edit = visible(app.buttons[ui("編集", "Edit")], navigation: ui("予定の詳細", "Event Details"))
             XCTAssertTrue(edit.exists && edit.isEnabled && edit.isHittable, app.debugDescription)
             edit.tap()
-            screen("カウントダウンを設定")
-            let control = visible(app.switches["通知を予約"], navigation: "カウントダウンを設定")
+            screen(ui("カウントダウンを設定", "Set Up Countdown"))
+            let control = visible(app.switches[ui("通知を予約", "Schedule Notifications")], navigation: ui("カウントダウンを設定", "Set Up Countdown"))
             XCTAssertEqual(control.value as? String, enabled ? "0" : "1", app.debugDescription)
-            tapNativeSwitch(control, navigation: "カウントダウンを設定", thumbDragDuration: 0.33)
+            tapNativeSwitch(control, navigation: ui("カウントダウンを設定", "Set Up Countdown"), thumbDragDuration: 0.33)
             let changed = expectation(for: NSPredicate { _, _ in control.value as? String == (enabled ? "1" : "0") },
                                       evaluatedWith: control)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 15), .completed,
@@ -595,16 +670,16 @@ extension ApplicationChecks {
                 allow.tap()
                 return false
             }
-            return reserved.exists && reserved.label == "2件予約済み"
+            return reserved.exists && reserved.label == self.ui("2件予約済み", "2 notifications scheduled")
         }, evaluatedWith: app)
         XCTAssertEqual(XCTWaiter.wait(for: [granted], timeout: 45), .completed, app.debugDescription)
         let detail = app.staticTexts.matching(NSPredicate(format: "label == %@ AND identifier != %@",
-            "2件予約済み", "fixture-countdown-reservation-status")).firstMatch
+            ui("2件予約済み", "2 notifications scheduled"), "fixture-countdown-reservation-status")).firstMatch
         XCTAssertTrue(visible(detail).exists, app.debugDescription)
         tap("対照通知を予約")
         XCTAssertTrue(app.staticTexts["対照予約を確認できます"].waitForExistence(timeout: 15))
         let control = app.staticTexts["fixture-countdown-control-status"]
-        let controlReserved = expectation(for: NSPredicate(format: "label == %@", "2件予約済み"), evaluatedWith: control)
+        let controlReserved = expectation(for: NSPredicate(format: "label == %@", ui("2件予約済み", "2 notifications scheduled")), evaluatedWith: control)
         XCTAssertEqual(XCTWaiter.wait(for: [controlReserved], timeout: 20), .completed, app.debugDescription)
         countReservations(2)
 
@@ -612,11 +687,11 @@ extension ApplicationChecks {
         app.launchArguments.removeAll { $0 == "--reset-fixture" }
         launchReady()
         openPlan()
-        let restored = expectation(for: NSPredicate(format: "label == %@", "2件予約済み"), evaluatedWith: reserved)
+        let restored = expectation(for: NSPredicate(format: "label == %@", ui("2件予約済み", "2 notifications scheduled")), evaluatedWith: reserved)
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 20), .completed, app.debugDescription)
         countReservations(2)
         editNotification(false)
-        screen("予定の詳細")
+        screen(ui("予定の詳細", "Event Details"))
         // Wait for the production reconciliation to drain before observing the
         // OS a second time. The probe performs a fresh real pending-requests read.
         let cleared = expectation(for: NSPredicate(format: "label == %@", "予約報告なし"), evaluatedWith: reserved)

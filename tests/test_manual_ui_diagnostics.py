@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import re
 import signal
 from pathlib import Path
 import subprocess
@@ -13,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from ui_test_manifest import manual_check_source
+from test_manual_input_lifecycle import block
 
 spec = importlib.util.spec_from_file_location('diagnostics', ROOT / 'tools/manual_ui_diagnostics.py')
 module = importlib.util.module_from_spec(spec)
@@ -186,13 +188,14 @@ class ManualDiagnosticsTests(unittest.TestCase):
         function = source[source.index('stage() {'):source.index('\ntrap cleanup EXIT')]
         shell = '''set -eu
 source tools/simulator-ci-trace.sh
-scratch_dir=owned-scratch
+scratch_dir="$OWNED_SCRATCH"
+evidence_dir=""
 simulator_id=owned-simulator
 diagnostic_started=0
 TKPK_MANUAL_DIAGNOSTICS=1
 python3() {
     if [[ "$2" == tools/simulator_failure_screenshot.py ]]; then
-        [[ "$3 $4" == 'owned-simulator owned-scratch' ]] || exit 98
+        [[ "$3" == "owned-simulator" && "$4" == "$OWNED_SCRATCH" ]] || exit 98
         echo screenshot-before-delete >> "$CALLS"
         return 8
     fi
@@ -209,16 +212,18 @@ rm() { echo "delete-$*" >> "$CALLS"; }
 ''' + function + '\ntrap cleanup EXIT\nexit "$ORIGINAL_EXIT"\n'
         with tempfile.TemporaryDirectory() as directory:
             calls = Path(directory) / 'calls'
+            scratch = Path(directory) / 'owned-scratch'
+            scratch.mkdir()
             for original_exit in (0, 7, 143):
                 with self.subTest(original_exit=original_exit):
                     calls.write_text('')
                     run = subprocess.run(['bash', '-c', shell], cwd=ROOT, text=True, capture_output=True,
-                                         env=os.environ | {'CALLS': str(calls), 'ORIGINAL_EXIT': str(original_exit)})
+                                         env=os.environ | {'CALLS': str(calls), 'ORIGINAL_EXIT': str(original_exit), 'OWNED_SCRATCH': str(scratch)})
                     self.assertEqual(run.returncode, original_exit, run.stderr)
                     captures = ['screenshot-before-delete'] if original_exit == 7 else []
                     self.assertEqual(calls.read_text().splitlines(), captures + [
                         'diagnostic-before-delete', 'simctl shutdown owned-simulator',
-                        'simctl delete owned-simulator', 'delete--rf owned-scratch'])
+                        'simctl delete owned-simulator', f'delete--rf {scratch}'])
                     self.assertEqual(run.stdout.splitlines(), [
                         'TAKUPOKE_MANUAL_RUNNER stage=' + stage for stage in (
                             'cleanup-enter', 'cleanup-diagnostics-enter', 'cleanup-shutdown-enter',
@@ -278,11 +283,24 @@ rm() { echo "delete-$*" >> "$CALLS"; }
         self.assertIn('if matches.count>1 { ambiguous=true;return true }', inventory)
         self.assertIn('guard !ambiguous,result == .completed,let ids=observed,ids.count==expectedCount', inventory)
         self.assertIn('!ids.contains(""),Set(ids).count==ids.count', inventory)
-        self.assertIn('persistAndRequireProof([key:value+"再確認"])', checks)
-        proof = checks.split('func persistAndRequireProof(', 1)[1].split('\n    }', 1)[0]
-        self.assertIn(r'let proof="adopted=\(expected.count);valid=true;values="+values', proof)
-        self.assertIn('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)', proof)
-        self.assertLess(proof.index('guard launchApplicationOnce()'), proof.index('XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)'))
+        single = block(checks, 'func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground()')
+        save = block(single, 'measuredStep("save-and-relaunch")')
+        self.assertRegex(save, r'persistAndRequireProof\(\[key\s*:\s*value\s*\+\s*"再確認"\][^\n]*\)')
+        proof = block(checks, 'func persistAndRequireProof(')
+        self.assertRegex(proof, re.escape(r'let proof="adopted=\(expected.count);valid=true;values="') + r'\s*\+\s*values')
+        required_in_order = (
+            'requireLastGood(in:observation)',
+            'tap(ui("この資料全体の結果を使用", "Use Results for This Entire Document"))',
+            'XCTAssertTrue(adopted.waitForExistence(',
+            'XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:observation),proof)',
+            'guard terminateCurrentFixture()',
+            'app.launchArguments=["--manual-ui"] + NativeUILanguage.launchArguments',
+            'guard launchApplicationOnce()',
+            'XCTAssertTrue(root.staticTexts["manual-persisted-proof"].waitForExistence(',
+            'XCTAssertEqual(uniqueLabel("manual-persisted-proof",in:root),proof)',
+        )
+        positions = [proof.index(step) for step in required_in_order]
+        self.assertEqual(positions, sorted(positions))
         self.assertIn('launch(["--manual-four"])', checks)
         self.assertIn('XCTAssertFalse(submit.exists)', checks)
 

@@ -1,7 +1,7 @@
 # ローカルDB・移行・半期削除
 
 対応関係・宣言名・実行方法のSHA-256：
-`431bfcdf5454cdfb108ee0c045a5ef7806f829aa21afbc656e6594ea37c12020`
+`8357cbd008bf332cefbaf93146c3149cace2b3800116fef43ac19adc90f19d5b`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -35,6 +35,7 @@ bash tools/test-parsing.sh
 - `testRuntimeKeepsOriginalForPreviousGoodAnalysisAndCollectsOnlyAfterRestart`
 - `testRuntimeAcquisitionRollbackKeepsMemoryDatabaseAndOriginal`
 - `testRuntimeAnalysisRollbackPreservesLastGoodRows`
+- `testRuntimeRejectsChangedLessonsUnderTheSameAnalysisEditionKey`
 - `testRuntimeRejectsStaleWriter`
 - `testRuntimeReparseAndChangedYearPreserveDistinctInputConditions`
 - `testRuntimeUnchangedResponseUpdatesValidatorsWithoutReplacingOriginal`

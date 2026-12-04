@@ -1,22 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source tools/simulator-ci-trace.sh
-# Exact allowlist only; the unset default requires all four completions.
+# Exact allowlist only; the unset default requires every registered completion.
 manual_case="${TKPK_MANUAL_CASE:-}"
 case "$manual_case" in
     "") only_testing="-only-testing:PickerTapChecks/ManualAssistanceChecks" ;;
-    testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground|testChangedOriginalCannotSubmitOrReplaceLastGood|testThreeFieldsRequireEachAcknowledgementAndFourRefuses|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch)
+    testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground|testChangedOriginalCannotSubmitOrReplaceLastGood|testThreeFieldsRequireEachAcknowledgementAndFourRefuses|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch|testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption)
         only_testing="-only-testing:PickerTapChecks/ManualAssistanceChecks/$manual_case" ;;
     *) printf '%s\n' 'Invalid manual UI case selection' >&2; exit 2 ;;
 esac
 scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/takupoke-manual-ui.XXXXXX")"
 simulator_id=""
+evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
+if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
+    evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
+fi
 diagnostic_started="$(python3 -c 'import time; print(time.time())')"
 stage() { printf 'TAKUPOKE_MANUAL_RUNNER stage=%s\n' "$1"; }
+collect_manual_warning_evidence() {
+    local result="$1"
+    local size="$2"
+    python3 -B tools/ui_warning_evidence.py --xcresult "$scratch_dir/ManualResults.xcresult" \
+        --log "$scratch_dir/manual-ui.log" --fallback-log "$scratch_dir/owned-failure.log" \
+        --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$runtime_version-manual" --commit "$GITHUB_SHA" \
+        --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "iPhone 16" \
+        --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
+        --appearance light --text-size "$size" --result "$result" "$manual_case"
+}
 cleanup() {
     local original_exit=$?
     stage cleanup-enter
-    capture_failed_simulator_screen "$original_exit" "$simulator_id" "$scratch_dir" "$scratch_dir/manual-ui.log"
+    capture_failed_simulator_screen "$original_exit" "$simulator_id" "$scratch_dir" "$scratch_dir/manual-ui.log" \
+        > "$scratch_dir/owned-failure.log"
+    print_simulator_ci_output "$scratch_dir/owned-failure.log"
+    if [[ "$original_exit" != 0 && -n "$evidence_dir" && -n "${evidence_sdk:-}" && -n "${runtime_version:-}" &&
+          ! -d "$evidence_dir/ios-$runtime_version-manual" ]]; then
+        collect_manual_warning_evidence failed large || true
+    fi
     # Capture before shutdown/delete, including test failure or interrupted commands.
     # Diagnostics never turn a failed/cancelled run into success.
     if [[ "${TKPK_MANUAL_DIAGNOSTICS:-0}" == 1 ]]; then
@@ -52,14 +72,18 @@ runtimes=[r for r in s['runtimes'] if r.get('isAvailable') and r['identifier'].s
 if major not in (26,27) or not runtimes:raise SystemExit('Required iOS runtime unavailable')
 runtime=max(runtimes,key=lambda r:tuple(map(int,r['version'].split('.'))))
 device=next(d for d in s['devicetypes'] if d['name']=='iPhone 16')
-print(device['identifier'],runtime['identifier'])
+print(device['identifier'],runtime['identifier'],runtime['version'],runtime['buildversion'])
 PY
-read -r device_type runtime < "$scratch_dir/destination"
+read -r device_type runtime runtime_version runtime_build < "$scratch_dir/destination"
+if [[ -n "$evidence_dir" ]]; then
+    [[ -n "$manual_case" && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+    evidence_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+fi
 stage create-enter
 simulator_id="$(xcrun simctl create 'Takupoke Manual Checks' "$device_type" "$runtime")"
 stage create-complete
 diagnostic_args=(-collect-test-diagnostics never)
-if [[ "${TKPK_MANUAL_DIAGNOSTICS:-0}" == 1 ]]; then
+if [[ "${TKPK_MANUAL_DIAGNOSTICS:-0}" == 1 || -n "$evidence_dir" ]]; then
     # The owned result bundle and bounded collector retain XCTest failures.
     # Xcode's unbounded simulator-process diagnostic collection stalled for
     # 600 seconds even after a completed passing case on this runner.
@@ -77,26 +101,34 @@ build_args=(
 stage build-enter
 python3 -B tools/timed_command.py 'Manual UI build' xcodebuild \
     "${build_args[@]}" build-for-testing
+if [[ "${TKPK_CHECK_LOCALIZATION:-0}" == 1 ]]; then
+    python3 -B tools/check_localization.py --app "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
+fi
 stage build-complete
 # Complete compilation before the owned simulator's first startup, as in
 # the application and picker runners. Reuse this exact successful build.
 stage boot-enter
 bash tools/boot-simulator-ui.sh "$simulator_id" "$runtime" 'Manual simulator boot'
 start_simulator_ci_trace "$simulator_id"
+if [[ -n "$evidence_dir" ]]; then
+    xcrun simctl ui "$simulator_id" content_size large
+    xcrun simctl ui "$simulator_id" appearance light
+    [[ "$(xcrun simctl ui "$simulator_id" appearance)" == light ]]
+fi
 stage boot-complete
 stage test-enter
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
     "${build_args[@]}" "${diagnostic_args[@]}" "$only_testing" test-without-building \
-    2>&1 | tee "$scratch_dir/manual-ui.log"
+    2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output
 stage test-complete
 stage completion-verification-enter
 python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime" <<'PY'
 from collections import Counter
 import re,sys
 sys.path.insert(0,'tools')
-from ui_test_manifest import validate_execution_identities
+from ui_test_manifest import MANUAL_CASES,validate_execution_identities
 log=open(sys.argv[1],encoding='utf-8').read()
-expected={'testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground','testChangedOriginalCannotSubmitOrReplaceLastGood','testThreeFieldsRequireEachAcknowledgementAndFourRefuses','testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch'}
+expected=set(MANUAL_CASES)
 selected=sys.argv[2]
 if selected:
     if selected not in expected:raise SystemExit('Invalid manual UI case selection')
@@ -104,6 +136,7 @@ if selected:
 rows=re.findall(r"Test Case '-\[PickerTapChecks\.ManualAssistanceChecks (test\w+)\]' (passed|failed|skipped) \([\d.]+ seconds\)\.",log)
 if Counter(name for name,_ in rows)!=Counter(expected) or any(status!='passed' for _,status in rows):raise SystemExit('Manual UI completion mismatch')
 validate_execution_identities(log,expected,sys.argv[3],sys.argv[4],'ManualAssistanceChecks')
-print('Verified four manual UI XCTest completions.' if not selected else 'Verified selected manual UI XCTest completion: '+selected)
+print(f'Verified {len(expected)} manual UI XCTest completions.' if not selected else 'Verified selected manual UI XCTest completion: '+selected)
 PY
 stage completion-verification-complete
+if [[ -n "$evidence_dir" ]]; then collect_manual_warning_evidence passed large; fi

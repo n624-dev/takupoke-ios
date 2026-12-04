@@ -4,6 +4,7 @@ Only generated QA copies are instrumented. No production coordinator/view edits,
 network requests, OCR/model invocations, or committed PDF/image/font inputs.
 """
 import importlib.util
+import json
 from pathlib import Path
 import sys
 
@@ -47,11 +48,16 @@ def coordinator(text):
                     manualContextImages = try Self.contextImages(prepared.draft,rasters:[1:prepared.raster])
                     previewRasters = [1:prepared.raster]
                     source = prepared.source; manualDraft = prepared.draft; manualImages = images
-                    running = false; status = "原本と入力内容を照合してください。"
+                    running = false; status = NSLocalizedString("原本と入力内容を照合してください。", comment: "Manual recovery is ready for users to verify the original and their entries.")
                 } catch {
                     SimulatorManualFixture.failed(error)
                     guard self.operation == fixtureOperation else { return }
-                    running = false; fixtureFailure = "架空資料の補助入力を拒否しました。前回の正常結果を保持しています。"
+                    if let failure = error as? RecoveryFailure {
+                        running = false
+                        failureReason = failure
+                    } else {
+                        running = false; fixtureFailure = NSLocalizedString("架空資料の補助入力を拒否しました。前回の正常結果を保持しています。", comment: "Manual UI test fixture preparation failure.")
+                    }
                 }
             }
             return
@@ -216,6 +222,34 @@ def application(text):
     return text
 
 
+def localize_fixture_controls(path):
+    # Build-only controls drive the test fixture. Product labels and evidence
+    # anchors use the translations already copied from the application.
+    fixture_labels = {
+        "架空検証": "Fixture Tools",
+        "表示サイズを変更": "Change Text Size",
+        "同じ原本の状態を再確認": "Recheck Same Original",
+        "架空原本のハッシュを変更": "Change Test Source Hash",
+        "変更完了": "Change Complete",
+        "架空資料を準備中": "Preparing Test Document…",
+        "架空資料の補助入力を拒否しました。前回の正常結果を保持しています。":
+            "Test document preparation failed. Your last successful result was kept.",
+    }
+    catalog = json.loads(path.read_text(encoding="utf-8"))
+    strings = catalog["strings"]
+    for japanese, english in fixture_labels.items():
+        if japanese in strings:
+            raise ValueError("Manual fixture key already exists in the application catalog: " + japanese)
+        strings[japanese] = {
+            "comment": "Synthetic manual UI test fixture only.",
+            "localizations": {
+                locale: {"stringUnit": {"state": "translated", "value": value}}
+                for locale, value in (("ja", japanese), ("en", english))
+            },
+        }
+    path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def generate(destination, source_root=ROOT):
     source_root = Path(source_root).resolve()
     spec = importlib.util.spec_from_file_location("app_test_project", source_root / "tools/app_test_project.py")
@@ -225,6 +259,7 @@ def generate(destination, source_root=ROOT):
     module.generate(destination, check_sources=MANUAL_CHECK_SOURCES, check_root=ROOT)
     destination = Path(destination)
     app = destination / "Takupoke"
+    localize_fixture_controls(app / "Localizable.xcstrings")
     for file, title, identifier in (("SettingsView.swift", '"設定"', "manual-settings-list"),
                                     ("MaterialsView.swift", '"時間割ファイル"', "manual-materials-list"),
                                     ("PDFAnalysisView.swift", "kind.title", "manual-analysis-list")):

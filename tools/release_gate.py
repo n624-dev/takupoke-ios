@@ -7,7 +7,13 @@ import time
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 
 REPOSITORY = "n624-dev/takupoke-ios"
-REQUIRED = ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests"}
+WARNING_EVIDENCE_JOBS = {"Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
+                         "Warning evidence / large-light",
+                         "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
+                         "Warning evidence / permission-ios27"}
+LOCALIZATION_JOB = "Localization checks"
+REQUIRED = (ALL_UI_REQUIRED_JOBS | WARNING_EVIDENCE_JOBS
+            | {"Distribution tests", "Native PDF and recovery tests", LOCALIZATION_JOB})
 
 
 def api(path, *, pages=False):

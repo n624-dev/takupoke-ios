@@ -9,11 +9,14 @@ struct ChangeWorkbookEditorView: View {
     @State private var issues: [Int: [ChangeParseError]] = [:]
     @State private var groups: [ChangeIssueGroup] = []
     private enum Page: Hashable { case edited, all, preview }
+    // A verification result can update the group links while a row is open.
+    @State private var path = NavigationPath()
     @State private var suggestions: ChangeIssueGroup?
     @State private var savedGroups: [ChangeIssueGroup] = []
     @State private var confirming = false
     @State private var viable = false
     @State private var recordCount: Int?
+    @State private var pendingTargetRows = 0
     @State private var error: String?
     @State private var headerNumber: String
     @State private var verificationTask: Task<Void, Never>?
@@ -47,12 +50,16 @@ struct ChangeWorkbookEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 let pending = Set(issues.keys).union(view.conflicts)
                 Section {
-                    if model.state.changeAnalysis != nil {
-                        Text("前回の正常結果を表示中です。")
+                    if let analysis = model.state.changeAnalysis {
+                        if analysis.isPartial {
+                            Text(analysis.records.isEmpty ? "対象クラスを確認中です。" : "確認できた範囲は反映済みです。")
+                        } else {
+                            Text("前回の正常結果を表示中です。")
+                        }
                     }
                     Text("修正は「反映する」を押すまで時間割に反映されません。")
                     if !pending.isEmpty {
@@ -62,7 +69,8 @@ struct ChangeWorkbookEditorView: View {
                 }
                 Section {
                     if let message = error ?? model.changeFailureMessage ?? model.changePreviewActionFailure(preview) {
-                        InlineWarning(message)
+                        InlineWarning(verbatim: message)
+                            .accessibilityIdentifier("change-review-operation-warning")
                     }
                     if model.busy {
                         LoadingRow(title: model.cancellationRequested ? "中止して処理の終了を待っています⋯" : "資料を確認中⋯",
@@ -131,11 +139,13 @@ struct ChangeWorkbookEditorView: View {
                             let entry = view.previous[index]
                             DisclosureGroup("以前の\(entry.row)行目") {
                                 Text(entry.original.values.indices.filter { !entry.original.values[$0].isEmpty }
-                                    .map { entry.displayValue(column: $0, edited: false) }.joined(separator: " ・ "))
+                                    .map { entry.displayValue(column: $0, edited: false, dateFallback: String(localized: "月日を確認")) }.joined(separator: " ・ "))
                                 if entry.edit.excluded { Text("除外") }
                                 if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                                 ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                    LabeledContent(entry.valueLabels?[column] ?? "列\(column + 1)", value: entry.displayValue(column: column, edited: true))
+                                    LabeledContent(entry.valueLabels?[column] ?? String(localized: "列\(column + 1)"),
+                                                   value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
+                                                                             displayLocale: JapaneseDateDisplay.locale))
                                 }
                                 Button("この履歴を削除", role: .destructive) { view.previous.remove(at: index) }
                             }
@@ -157,7 +167,9 @@ struct ChangeWorkbookEditorView: View {
                         }
                     }.navigationTitle("修正済み")
                 case .all: List { ForEach(view.table.rowIDs, id: \.self) { row in rowLink(row) } }.navigationTitle("すべての行")
-                case .preview: ChangePreviewView(table: view.table, edits: edits, pending: Set(issues.keys).union(view.conflicts),
+                case .preview: ChangePreviewView(table: view.table, edits: edits, pending: Set(issues.compactMap { row, problems in
+                    problems.contains { $0.code != .unknownAll } ? row : nil
+                }).union(view.conflicts),
                                                  year: preview.defaultYear ?? 0, mappings: mappings)
                 }
             }
@@ -185,9 +197,10 @@ struct ChangeWorkbookEditorView: View {
                 Button("キャンセル", role: .cancel) {}
             } message: {
                 let skipped = edits.keys.filter { edits[$0]?.excluded == true }
-                Text(recordCount == 0 ? "すべての行を除外し、時間割変更を0件として反映します。" :
+                Text(pendingTargetRows > 0 ? "確認できた範囲を時間割に反映します。\(pendingTargetRows)行に対象クラスの確認が残ります。" :
+                     recordCount == 0 ? "すべての行を除外し、時間割変更を0件として反映します。" :
                      skipped.isEmpty ? "確認した内容で時間割を更新します。" :
-                       "除外する行：" + ChangeReviewGroup.rangeLabel(skipped))
+                       "除外する行：\(ChangeReviewGroup.rangeLabel(skipped))")
             }
             .onChange(of: view.table.headers) { _, _ in verify() }
             .onAppear { verify() }
@@ -236,6 +249,7 @@ struct ChangeWorkbookEditorView: View {
             savedGroups = result.savedGroups
             viable = result.viable
             recordCount = result.recordCount
+            pendingTargetRows = result.pendingTargetRows
             error = result.error
             verifiedInput = requested
         }
@@ -248,30 +262,31 @@ struct ChangeWorkbookEditorView: View {
         var problem = issue
         problem.row = nil
         let detail = problem.localizedDescription
-        return headings.isEmpty ? detail : headings + "　" + detail
+        return headings.isEmpty ? detail : String(localized: "\(headings)　\(detail)")
     }
 
     private func groupTitle(_ group: ChangeIssueGroup) -> String {
         if let saved = group.saved {
             switch saved {
-            case .excluded: return "除外した行"
-            case .derived: return "曜日を補完した行"
-            case .printed: return "記載の曜日を使う行"
+            case .excluded: return String(localized: "除外した行")
+            case .derived: return String(localized: "曜日を補完した行")
+            case .printed: return String(localized: "記載の曜日を使う行")
             case .field(let value):
-                guard view.table.headers.indices.contains(group.column), let row = group.rows.first else { return "列" }
+                guard view.table.headers.indices.contains(group.column), let row = group.rows.first else { return String(localized: "列") }
                 let shown = view.table.displayCell(row: row, column: group.column, edit: edits[row] ?? ChangeRowEdit(),
-                                                   year: preview.defaultYear ?? 0)
-                return view.table.headers[group.column] + "　" + (value.isEmpty ? "空欄" : shown)
+                                                   year: preview.defaultYear ?? 0, dateFallback: String(localized: "月日を確認"),
+                                                   displayLocale: JapaneseDateDisplay.locale)
+                return String(localized: "\(view.table.headers[group.column])　\(value.isEmpty ? String(localized: "空欄") : shown)")
             }
         }
         switch group.code {
-        case .weekdayOnly: return group.printed.isEmpty ? "曜日の数式だけの行" : "「\(group.printed)」だけの行"
-        case .weekdayMismatch: return "曜日を日付から補完"
-        case .formulaCache: return "曜日の数式を確認"
-        case .year: return group.blankField ? "学年が空欄の変更" : "学年を確認"
-        case .date: return "月日を確認"
-        case .classes: return group.blankField ? "学科・クラスが空欄の変更" : "学科・クラスを確認"
-        case .unknownAll: return "「全」の対象クラスを確認"
+        case .weekdayOnly: return group.printed.isEmpty ? String(localized: "曜日の数式だけの行") : String(localized: "「\(group.printed)」だけの行")
+        case .weekdayMismatch: return String(localized: "曜日を日付から補完")
+        case .formulaCache: return String(localized: "曜日の数式を確認")
+        case .year: return group.blankField ? String(localized: "学年が空欄の変更") : String(localized: "学年を確認")
+        case .date: return String(localized: "月日を確認")
+        case .classes: return group.blankField ? String(localized: "学科・クラスが空欄の変更") : String(localized: "学科・クラスを確認")
+        case .unknownAll: return String(localized: "「全」の対象クラスを確認")
         default: return problemLabel(ChangeParseError(code: group.code, column: group.column))
         }
     }
@@ -279,7 +294,7 @@ struct ChangeWorkbookEditorView: View {
     private func rowLink(_ row: Int) -> some View {
         NavigationLink(value: row) {
             VStack(alignment: .leading) {
-                Text("\(row)行目" + (edits[row]?.excluded == true ? "（除外）" : ""))
+                Text(edits[row]?.excluded == true ? String(localized: "\(row)行目（除外）") : String(localized: "\(row)行目"))
                 Text(view.table.summary(row: row, edit: edits[row] ?? ChangeRowEdit(), year: preview.defaultYear ?? 0))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 if let count = issues[row]?.count, count > 0 { Text("要確認\(count)項目").font(.callout) }
@@ -300,8 +315,9 @@ struct ChangeWorkbookEditorView: View {
                             if entry.edit.excluded { Text("除外") }
                             if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                             ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                let title = entry.valueLabels?[column] ?? "列\(column + 1)"
-                                LabeledContent(title, value: entry.displayValue(column: column, edited: true))
+                                let title = entry.valueLabels?[column] ?? String(localized: "列\(column + 1)")
+                                LabeledContent(title, value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
+                                                                              displayLocale: JapaneseDateDisplay.locale))
                             }
                             Button("以前の\(entry.row)行目の修正を使う") {
                                 guard let edit = view.table.priorEdit(entry, on: row, defaultYear: preview.defaultYear ?? 0) else { return }
@@ -319,7 +335,7 @@ struct ChangeWorkbookEditorView: View {
             }
             if let problems = issues[row], !problems.isEmpty {
                 Section("確認する項目") {
-                    ForEach(problems.indices, id: \.self) { index in InlineWarning(problemLabel(problems[index])) }
+                    ForEach(problems.indices, id: \.self) { index in InlineWarning(verbatim: problemLabel(problems[index])) }
                 }
             }
             Section("元の記載と訂正") {
@@ -327,14 +343,21 @@ struct ChangeWorkbookEditorView: View {
                     let original = view.table.rows[row-1].indices.contains(column) ? view.table.rows[row-1][column] : ""
                     VStack(alignment: .leading) {
                         Text(view.table.headers[column]).font(.headline)
-                        Text(original.isEmpty ? "原本は空欄" : "原本　" + view.table.displayCell(row: row, column: column, year: preview.defaultYear ?? 0)).font(.footnote).foregroundStyle(.secondary)
+                        let originalDisplay = view.table.displayCell(row: row, column: column, year: preview.defaultYear ?? 0,
+                                                                     dateFallback: String(localized: "月日を確認"))
+                        Text(original.isEmpty ? String(localized: "原本は空欄") : String(localized: "原本　\(originalDisplay)"))
+                            .font(.footnote).foregroundStyle(.secondary)
                         let isDate = ChangeNormalizer.text(view.table.headers[column]) == "月日"
                         let field = Binding<String>(get: {
+                            let edit = edits[row] ?? ChangeRowEdit()
+                            let year = preview.defaultYear ?? 0
+                            let values = view.table.values(at: row, edit: edit, defaultYear: year)
                             if isDate {
-                                let shown = view.table.displayCell(row: row, column: column, edit: edits[row] ?? ChangeRowEdit(), year: preview.defaultYear ?? 0)
-                                return shown == "月日を確認" ? "" : shown
+                                if JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) {
+                                    return view.table.normalizedDate(values, row: row, edit: edit, defaultYear: year) ?? ""
+                                }
+                                return view.table.displayDate(values, row: row, edit: edit, year: year) ?? ""
                             }
-                            let values = view.table.values(at: row, edit: edits[row] ?? ChangeRowEdit(), defaultYear: preview.defaultYear ?? 0)
                             return values[column]
                         }, set: { value in
                             edits[row, default: ChangeRowEdit()].values[column] = value
