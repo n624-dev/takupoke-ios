@@ -33,6 +33,10 @@ on:
         description: Compare picker preparation without publishing
         type: boolean
         default: false
+      release_approval_probe:
+        description: Verify Environment approval and history without building or publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,9 +45,52 @@ env:
   PYTHONUNBUFFERED: '1'
 
 jobs:
+  approval-probe-ready:
+    name: Prepare a fictional approval receipt
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.release_approval_probe &&
+      github.repository == 'n624-dev/takupoke-ios' && github.ref == 'refs/heads/codex/release-approval-probe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TKPK_PROBE_REVIEWER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/release-approval-probe" |
+            jq -e --arg reviewer "$TKPK_PROBE_REVIEWER" '
+              .deployment_branch_policy.custom_branch_policies == true and
+              any(.protection_rules[];
+                .type == "required_reviewers" and any(.reviewers[]; .type == "User" and .reviewer.login == $reviewer))
+            ' >/dev/null
+          printf 'Probe approved %s %s.%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+
+  approval-probe-read-history:
+    name: Verify the approval for this fictional run
+    needs: approval-probe-ready
+    environment: release-approval-probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TKPK_PROBE_REVIEWER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          receipt="Probe approved $GITHUB_SHA $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e --arg receipt "$receipt" --arg reviewer "$TKPK_PROBE_REVIEWER" '
+              [.[] | select(any(.environments[]; .name == "release-approval-probe"))] |
+              length == 1 and (.[0] | .state == "approved" and .user.login == $reviewer and .comment == $receipt)
+            ' >/dev/null
+          printf 'Verified the fictional approval for this run and attempt.\n'
+
   apple-inventory:
     name: Installed Apple toolchains / ${{ matrix.runner }}
-    if: github.event_name == 'workflow_dispatch' && inputs.apple_inventory
+    if: github.event_name == 'workflow_dispatch' && inputs.apple_inventory && !inputs.release_approval_probe
     strategy:
       fail-fast: false
       matrix:
@@ -94,7 +141,7 @@ jobs:
           PY_INVENTORY
   picker:
     name: Development picker Xcode ${{ matrix.xcode }}
-    if: github.event_name == 'workflow_dispatch' && inputs.picker
+    if: github.event_name == 'workflow_dispatch' && inputs.picker && !inputs.release_approval_probe
     strategy:
       fail-fast: false
       matrix:
@@ -123,7 +170,7 @@ jobs:
         run: bash tools/test-picker-ui.sh
   native-pdf:
     name: Development native PDF Xcode ${{ matrix.xcode }}
-    if: github.event_name == 'workflow_dispatch' && inputs.native_pdf
+    if: github.event_name == 'workflow_dispatch' && inputs.native_pdf && !inputs.release_approval_probe
     strategy:
       fail-fast: false
       matrix:
@@ -147,6 +194,7 @@ jobs:
           test "$(xcrun --sdk iphonesimulator --show-sdk-version)" = "$TKPK_EXPECTED_IOS_SDK"
           bash tools/test-parsing.sh
   tools:
+    if: ${{ !inputs.release_approval_probe }}
     name: Catalogue and test-runner contracts
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -167,6 +215,7 @@ jobs:
       - run: bash -n tools/test-manual-ui.sh
       - run: git diff-tree --check HEAD
   swift:
+    if: ${{ !inputs.release_approval_probe }}
     name: Development portable Swift checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15

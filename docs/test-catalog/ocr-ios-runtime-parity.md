@@ -1,7 +1,7 @@
 # iOS CPU Runtimeの原確率・CTC照合（研究）
 
 対応関係・宣言名・実行方法のSHA-256：
-`47c5bb7f454b1357ddb872f7cb7c9001a91ccd63d9e462fab6bcaeabb1afb607`
+`f5d0455dcedb5168e102abb7a3e81217e40995ae743a635a0d85e526d28906d5`
 
 環境：iOS26／27 Simulator実プロセス＋実iPhoneSDKリンク。物理iPhone・全文書採用は別確認
 
@@ -47,6 +47,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 
 ## [tests/test_workflow_source_paths.py](../../tests/test_workflow_source_paths.py)
 
+- `test_release_approval_probe_requires_the_exact_receipt_and_has_read_only_permissions`
 - `test_new_nested_code_starts_development_catalog_checks`
 - `test_original_code_recognition_tracks_its_shared_implementations`
 - `test_v6_parity_tracks_shared_input_preparation_and_numerical_runtime`

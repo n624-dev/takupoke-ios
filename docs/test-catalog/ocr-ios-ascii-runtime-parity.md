@@ -1,7 +1,7 @@
 # ASCII OCRのiOS 2入力・2出力CPU照合（研究）
 
 対応関係・宣言名・実行方法のSHA-256：
-`45c58424cf6c0ab5ebf1402a714398dea10451f459706a04543946ee5676b7b9`
+`cb2cb2a4054242d3ee51f53a4dce251dbc7919ee26a689759c76e003732010a2`
 
 環境：iOS26／27 Simulatorのnative Swift前処理＋C API。iPhone SDKリンクと実機実行は別
 
@@ -55,6 +55,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 
 ## [tests/test_workflow_source_paths.py](../../tests/test_workflow_source_paths.py)
 
+- `test_release_approval_probe_requires_the_exact_receipt_and_has_read_only_permissions`
 - `test_new_nested_code_starts_development_catalog_checks`
 - `test_original_code_recognition_tracks_its_shared_implementations`
 - `test_v6_parity_tracks_shared_input_preparation_and_numerical_runtime`

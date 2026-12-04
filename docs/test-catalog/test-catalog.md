@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`29cac90b74ecd5dac76acb35f9fb20b3adbbc25e6ea8f8845fbbf5f6da3f404b`
+`2dc646ebe67388e70ceae34d8eaca3ec63c087d3cc4a469c9e25c358d3ae8a13`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -134,6 +134,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 
 ## [tests/test_workflow_source_paths.py](../../tests/test_workflow_source_paths.py)
 
+- `test_release_approval_probe_requires_the_exact_receipt_and_has_read_only_permissions`
 - `test_new_nested_code_starts_development_catalog_checks`
 - `test_original_code_recognition_tracks_its_shared_implementations`
 - `test_v6_parity_tracks_shared_input_preparation_and_numerical_runtime`

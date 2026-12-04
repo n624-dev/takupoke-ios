@@ -1,7 +1,7 @@
 # 原教室コード・英語専用VisionとEnglishV1の独立比較
 
 対応関係・宣言名・実行方法のSHA-256：
-`3507817d2215e4a706506a4d7939b0a48a5612f550a9264eec0909ea14eaa810`
+`7fb45b107acbd676e3d52184cc001c210386d04fc3f7f898ab876e43bc5a8147`
 
 環境：Linux契約検査／Mac SDK26 Native Vision（研究専用）
 
@@ -35,6 +35,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 
 ## [tests/test_workflow_source_paths.py](../../tests/test_workflow_source_paths.py)
 
+- `test_release_approval_probe_requires_the_exact_receipt_and_has_read_only_permissions`
 - `test_new_nested_code_starts_development_catalog_checks`
 - `test_original_code_recognition_tracks_its_shared_implementations`
 - `test_v6_parity_tracks_shared_input_preparation_and_numerical_runtime`
