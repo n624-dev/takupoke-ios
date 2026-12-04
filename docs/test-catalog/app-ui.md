@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`c4d8224eb9d88e6b752730e2ae7b6752b8348f685db54154d960b360739b152b`
+`55cf62919e15c802ddc49341f03d7a9b8e99d170b916a8f15256863ce4d1950b`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -277,6 +277,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testHorizontalDragRevealsAllFourEnlargedWeekCardsWithinTheObservedGrid`
 - `testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible`
 - `testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea`
+- `testShortenedDragUsesTheVisibleSectionHeadingBeforeTheDayHeaderAppears`
 - `testUnresolvedPresentFooterNeverMakesBodyVisible`
 - `testAbsentResolvedAndCoveringFooterHaveDifferentVisibleBounds`
 

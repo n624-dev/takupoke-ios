@@ -683,16 +683,17 @@ extension ApplicationChecks {
                         let originalWeek = calendar.label
                         let next = app.buttons[ui("翌週", "Next Week")].exists
                         XCTAssertTrue(next || app.buttons[ui("前週", "Previous Week")].exists)
-                        // The heading can be too high to start an upward drag. A visible part of the day header also scrolls.
+                        // Before the day header appears, a clipped section heading may only fit a shorter drag.
+                        let weekHeading = ui("週の時間割", "Weekly Timetable")
                         let scrollLabels = app.collectionViews.descendants(matching: .any).matching(NSCompoundPredicate(
                             orPredicateWithSubpredicates: [
                                 NSPredicate(format: "elementType == %@ AND label IN %@",
                                     NSNumber(value: XCUIElement.ElementType.staticText.rawValue),
-                                    [ui("週の時間割", "Weekly Timetable"), ui("時間割変更の選択した資料はまだ反映されていません。正常な解析結果がありません。", "The selected document for Timetable Changes has not been applied yet. No successful analysis result is available.")]),
+                                    [weekHeading, ui("時間割変更の選択した資料はまだ反映されていません。正常な解析結果がありません。", "The selected document for Timetable Changes has not been applied yet. No successful analysis result is available.")]),
                                 NSPredicate(format: "identifier == %@", "timetable-day-" + day),
                             ]))
                         _ = visible(headers[0], navigation: ui("時間割", "Timetable"), scrollLabels: scrollLabels,
-                                    allowPartiallyVisibleScrollLabels: true)
+                                    allowPartiallyVisibleScrollLabels: true, shortenedScrollLabel: weekHeading)
                         let aligned = try gridMetrics()
                         XCTAssertEqual(aligned["days"] as? [String], days)
                         let grid = app.scrollViews["timetable-week-grid"]

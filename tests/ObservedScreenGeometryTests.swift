@@ -259,6 +259,28 @@ final class ObservedScreenGeometryTests: XCTestCase {
         XCTAssertTrue(ObservedScreenGeometry.contains(partiallyVisible.offsetBy(dx: 0, dy: secondOffset), in: viewport, scale: 3))
     }
 
+    func testShortenedDragUsesTheVisibleSectionHeadingBeforeTheDayHeaderAppears() throws {
+        let viewport = CGRect(x: 0, y: 113, width: 393, height: 656)
+        let day = CGRect(x: 144, y: 786.333, width: 227.667, height: 214)
+        let heading = CGRect(x: 32, y: 75, width: 248, height: 103)
+        let full = try XCTUnwrap(ObservedScreenGeometry.scrollDrag(for: day, in: viewport))
+        let offset = full.end.y - full.start.y
+        XCTAssertNil(ObservedScreenGeometry.visibleScrollStart(for: heading, in: viewport, offset: offset))
+        let short = try XCTUnwrap(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading, in: viewport, offset: offset))
+        XCTAssertTrue(heading.intersection(viewport).contains(short.start))
+        XCTAssertTrue(viewport.contains(short.end))
+        XCTAssertEqual(short.start.x, short.end.x)
+        let distance = short.end.y - short.start.y
+        XCTAssertGreaterThan(distance, offset)
+        XCTAssertLessThan(distance, 0)
+        XCTAssertTrue(ObservedScreenGeometry.usable(day.offsetBy(dx: 0, dy: distance).intersection(viewport)))
+        XCTAssertNil(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading.offsetBy(dx: 0, dy: -42),
+                                                                     in: viewport, offset: offset))
+        XCTAssertNil(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading, in: viewport, offset: 25))
+        XCTAssertNil(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading, in: viewport, offset: -50))
+        XCTAssertNil(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading, in: viewport, offset: .nan))
+    }
+
     func testUnresolvedPresentFooterNeverMakesBodyVisible() {
         let viewport = CGRect(x: 0, y: 100, width: 100, height: 200)
         let body = CGRect(x: 10, y: 120, width: 80, height: 30)

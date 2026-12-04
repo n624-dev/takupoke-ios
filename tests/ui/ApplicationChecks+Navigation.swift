@@ -204,6 +204,7 @@ extension ApplicationChecks {
     }
     func visible(_ e: XCUIElement, navigation: String? = nil, searchEarlierRows: Bool = false,
                  scrollLabels: XCUIElementQuery? = nil, allowPartiallyVisibleScrollLabels: Bool = false,
+                 shortenedScrollLabel: String? = nil,
                  requiresKeyboard: Bool = false, missingRowScrollFraction: CGFloat? = nil,
                  matchingSnapshot: ((any XCUIElementSnapshot) -> Bool)? = nil) -> XCUIElement {
         typealias Observation = (app: CGRect?, viewport: CGRect, target: CGRect?)
@@ -273,28 +274,36 @@ extension ApplicationChecks {
                     // The center of the viewport can be an input or a control.
                     // Start on a visible list label with room for the same vertical drag.
                     let offset = drag.end.y - drag.start.y
-                    var anchor: CGPoint?
+                    var anchoredDrag: (start: CGPoint, end: CGPoint)?
+                    var shorterDrag: (start: CGPoint, end: CGPoint)?
                     for label in scrollLabels.allElementsBoundByAccessibilityElement {
                         let bounds = label.frame
                         if allowPartiallyVisibleScrollLabels,
                            let start = ObservedScreenGeometry.visibleScrollStart(for: bounds, in: current, offset: offset),
                            label.isHittable {
-                            anchor = start
+                            anchoredDrag = (start, CGPoint(x: start.x, y: start.y + offset))
                             break
                         }
                         let center = CGPoint(x: bounds.midX, y: bounds.midY)
                         let end = CGPoint(x: center.x, y: center.y + offset)
                         if ObservedScreenGeometry.contains(bounds, in: current, scale: UIScreen.main.scale),
                            current.contains(end), label.isHittable {
-                            anchor = center
+                            anchoredDrag = (center, end)
                             break
                         }
+                        if let shortenedScrollLabel, frame.minY >= current.maxY,
+                           !ObservedScreenGeometry.contains(bounds, in: current, scale: UIScreen.main.scale),
+                           label.elementType == .staticText, label.label == shortenedScrollLabel,
+                           let candidate = ObservedScreenGeometry.shortenedUpwardScrollDrag(from: bounds, in: current, offset: offset),
+                           label.isHittable {
+                            shorterDrag = candidate
+                        }
                     }
-                    guard let anchor else {
+                    guard let selected = anchoredDrag ?? shorterDrag else {
                         XCTFail("No visible list label with room for the vertical drag")
                         return e
                     }
-                    points = (anchor, CGPoint(x: anchor.x, y: anchor.y + offset))
+                    points = selected
                     print("UI_VISIBLE anchor-start=\(points.start);anchor-end=\(points.end)")
                 }
                 let origin = app.coordinate(withNormalizedOffset: .zero)

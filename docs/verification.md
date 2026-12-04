@@ -1,3 +1,8 @@
+## 2026-12-04 英語の大きな文字での時間割スクロール検査
+
+- `testTimetableCommonClocksAndEventOnlyWeekScale|No visible list label|45127238474|45131022827` で過去と現行の候補を照合した。最大文字で日付の枠が完全に画面外の場合だけ、既存の候補から同じ方向へ短く動かせる見出しを選ぶ。始点・終点は本文内とし、全長の実ドラッグを選べる場合はそちらを使う。元の6回上限、完全表示の判定、横スクロール、週移動と行事撮影を維持する。実XCTestで画面を確認する。 [失敗索引](ui-test-failures.md#英語最大文字の共通授業時刻と行事週で縦ドラッグの始点がない2026-12-04)
+- Linux Swift 6.1.2で画面座標のXCTest18件を実行し、失敗0。`timetable-clocks` の実生成アプリ215ファイル・XCTest19ファイルの構文と、必要な実ケース一件だけの選択を確認した。Apple SDKの型検査、実ドラッグと撮影は限定CIで確認する。
+
 ## 2026-12-04 英語の画面見出しと生成UIコードの事前検査
 
 - `ce4b195c` の[限定CI・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47273580055/attempts/1)はiPhone 16／iOS 26.5・27.0で成功した。両OSの `Data & Updates`、`Exam Countdown`、`Select Week` の架空PNGをCodexが直接確認し、同じ6枚について利用者が元のチャットで表示を承認した。承認範囲はこの3画面の表示。 [iOS 26.5](https://github.com/n624-dev/takupoke-ios/actions/runs/47273580055/artifacts/15815910458)・[iOS 27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/47273580055/artifacts/15813354392)

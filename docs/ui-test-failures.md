@@ -7768,3 +7768,12 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - iOS 27.0の通常Bは検索できた範囲で週移動を通過した。失敗画像のmanifestは原本空欄のPDF復旧を指すが、画像 `691530715298fba4f1db303ba724e4dee52919f5f33fae7a31aa722fac7a31bd` の実画面は学校行事の「更新待ち」だった。manifest名だけから失敗ケースを確定せず、学校行事は独立した 47269140268 で両OS成功とする。 [通常Bの画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/artifacts/15812240547)
 
 限定確認では、実のFilesナビゲーション内で有効・完全表示の取消を一つ確認し、観測された中央へ標準XCTestで短い接触を一度送る。両入口で操作後の案内消失と未選択を照合する。カウントダウンの進捗スイッチのON・OFFは、両OSで既に使う実つまみの水平操作へ揃える。実値、15秒、保存失敗時のデータ保持、警告撮影は維持する。通知許可の場合は接触と要求が成立しているため、同じ接触の変更は行わない。
+
+### 英語・最大文字の共通授業時刻と行事週で縦ドラッグの始点がない（2026-12-04）
+
+- `25b3ed5`、試行1、iPhone 16／iOS 26.5／SDK 27.2、米国英語。`testTimetableCommonClocksAndEventOnlyWeekScale` は最大文字の週選択へ戻った後、日付見出し `(144, 786.33, 227.67, 214)` が本文 `(0, 113, 393, 656)` の下に完全に隠れた。70.119秒で停止。PNG `277b59867450894f35feab527ad7475a952a00bda3a968bc52ab0af1bf5ad614` では上部の `Weekly Timetable` は一部見え、週選択ボタンと開閉できる警告が本文の大部分を占めた。以前の47213442066のiOS 27.0では日付見出しの一部を実際に観測できたが、今回はまだ見えない。`No visible list label|testTimetableCommonClocksAndEventOnlyWeekScale|45127238474|45131022827` を照合した。 [実行ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820558670)・[失敗画面](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/artifacts/15811519532)
+- 最長の操作を始められる既存の受動ラベルがない場合だけ、本文に見えている実見出しの枠から、短い操作の始点と終点を作る。元の方向・反復上限とその後の横スクロールと撮影を維持する。
+
+### 英語時間割のVoiceOverはカード到達時に追跡用の時間を使い切っていた（2026-12-04）
+
+- `25b3ed5`、試行1、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testVoiceOverReadsTimetableCard` の実見出し接触は08:51:51.423、最初の音声観測は08:52:28.648、科目を含む実カードの応答は08:52:48.113 UTCで、接触から56.69秒後だった。`ApplicationChecks+Timetable.swift:834` に記録された音声は科目・時刻まで。現行コードは見出し接触時に設定した45秒を、カード上の追跡にも使う。この試行では追跡に入れず、教員・教室が実際に発話されなかったかは不明。`currentSpeech|moveForward|U50|47048896027` で初回操作の先行障害と、既存の発話追跡の追加を確認した。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820558759)

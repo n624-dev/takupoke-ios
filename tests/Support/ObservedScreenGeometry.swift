@@ -79,6 +79,19 @@ enum ObservedScreenGeometry {
         return CGPoint(x: area.midX, y: area.midY)
     }
 
+    static func shortenedUpwardScrollDrag(from label: CGRect, in viewport: CGRect, offset: CGFloat)
+        -> (start: CGPoint, end: CGPoint)? {
+        guard usable(label), usable(viewport), offset.isFinite, offset < 0 else { return nil }
+        let touchable = label.intersection(viewport).insetBy(dx: 2, dy: 2)
+        let bounds = viewport.insetBy(dx: 2, dy: 2)
+        guard usable(touchable), usable(bounds) else { return nil }
+        let start = CGPoint(x: touchable.midX, y: touchable.maxY)
+        let endY = bounds.minY
+        let distance = start.y - endY
+        guard distance >= 40, distance < -offset else { return nil }
+        return (start, CGPoint(x: start.x, y: endY))
+    }
+
     private static func alignedPixel(_ value: CGFloat, scale: CGFloat) -> CGFloat? {
         let pixel = (value * scale).rounded()
         let pixelEdge = pixel / scale

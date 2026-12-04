@@ -154,7 +154,7 @@ jobs:
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
           case "$TKPK_UI_PROBE_CASE" in
             week-layout|parallel-recovery) test "$TKPK_TEST_IOS" = 27 ;;
-            countdown-calendar|localization-english-headings|warning-picker|warning-countdown-input) ;;
+            countdown-calendar|localization-english-headings|warning-picker|warning-countdown-input|timetable-clocks) ;;
             *) exit 2 ;;
           esac
       - name: Select the active Xcode for CLI and GUI services
