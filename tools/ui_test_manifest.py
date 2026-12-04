@@ -185,6 +185,7 @@ PROBE_GROUPS = {
     **PERFORMANCE_PROBE_GROUPS,
     **LOCALIZATION_PROBES,
     "localization-screens-and-voiceover": LOCALIZED_SCREENS + (VOICEOVER_TEST,),
+    "voiceover-card": (VOICEOVER_TEST,),
     "localization-english-headings": LOCALIZED_HEADING_SCREENS,
     "warning-network": WARNING_NETWORK_TESTS,
     "warning-original": ("testUnopenableSavedPDFShowsRecoveryGuidance",),

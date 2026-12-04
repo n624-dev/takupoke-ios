@@ -1496,29 +1496,34 @@ extension ApplicationChecks {
             tap(ui("\(file)のファイルを選ぶ", "Select \(file) File"))
             let guide = app.staticTexts[instruction].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 15), app.debugDescription)
-            let navigationBars = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
             var cancelCenter: CGPoint?
             var ambiguous = false
+            var observation = "no application snapshot"
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                // The picker runs in its own service. Observe the navigation
-                // bar that owns Cancel instead of the app's mirrored surface.
-                let bars = navigationBars.allElementsBoundByAccessibilityElement
+                // Walk the observed Files subtree without resolving another
+                // live element across the remote document service boundary.
+                guard let root = try? self.app.snapshot(), self.usable(root.frame),
+                      let nodes = self.snapshotNodes(in: root) else { return false }
+                let bars = nodes.filter {
+                    $0.elementType == .navigationBar && $0.identifier == "FullDocumentManagerViewControllerNavigationBar"
+                }
+                observation = "Files navigation bars=\(bars.count)"
                 if bars.count > 1 { ambiguous = true; return true }
-                guard let bar = bars.first, let observed = try? bar.snapshot(),
-                      self.usable(observed.frame), observed.isEnabled else { return false }
+                guard let observed = bars.first, self.usable(observed.frame), root.frame.contains(observed.frame),
+                      observed.isEnabled else { return false }
                 let matches = observed.children.filter {
                     $0.elementType == .button && ($0.identifier == "Cancel" || ["Cancel", "キャンセル"].contains($0.label))
                 }
+                observation += ", Cancel buttons=\(matches.count)"
                 if matches.count > 1 { ambiguous = true; return true }
                 guard let button = matches.first, self.usable(button.frame), observed.frame.contains(button.frame),
-                      self.app.frame.contains(button.frame),
-                      button.isEnabled else { return false }
+                      root.frame.contains(button.frame), button.isEnabled else { return false }
                 cancelCenter = CGPoint(x: button.frame.midX, y: button.frame.midY)
                 return true
             }, object: app)
             guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed,
                   !ambiguous, let cancelCenter else {
-                XCTFail("Files must expose one visible, enabled Cancel button: " + app.debugDescription)
+                XCTFail("Files must expose one visible, enabled Cancel button (\(observation)): " + app.debugDescription)
                 return
             }
             captureWarningEvidence(checkpoint, anchor: guide, viewport: app.frame, systemScreen: true)

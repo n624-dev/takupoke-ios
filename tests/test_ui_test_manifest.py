@@ -46,12 +46,14 @@ class ManifestTests(unittest.TestCase):
     def test_native_file_picker_cancel_uses_the_observed_remote_button(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()
         case = source.split("func testSetupAndMaterialsCancelTheNativeFilePicker()", 1)[1].split("\nextension ", 1)[0]
-        self.assertIn('app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")', case)
-        self.assertIn("let observed = try? bar.snapshot()", case)
+        self.assertIn("let root = try? self.app.snapshot()", case)
+        self.assertIn('$0.elementType == .navigationBar && $0.identifier == "FullDocumentManagerViewControllerNavigationBar"', case)
+        self.assertNotIn("allElementsBoundByAccessibilityElement", case)
         self.assertIn("let matches = observed.children.filter", case)
+        self.assertIn("observed.isEnabled else", case)
         self.assertIn('$0.elementType == .button && ($0.identifier == "Cancel"', case)
         self.assertIn("observed.frame.contains(button.frame)", case)
-        self.assertIn("self.app.frame.contains(button.frame)", case)
+        self.assertIn("root.frame.contains(button.frame)", case)
         self.assertIn("button.isEnabled", case)
         self.assertIn("!ambiguous, let cancelCenter", case)
         self.assertIn("captureWarningEvidence(checkpoint", case)
@@ -60,6 +62,17 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("guide.waitForNonExistence(timeout: 15)", case)
         self.assertIn('checkpoint: "files-native-picker-cancel"', case)
         self.assertIn('checkpoint: "setup-file-picker-cancel"', case)
+
+    def test_voiceover_observes_the_focused_card_after_the_startup_deadline(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
+        test = block(source, "@MainActor func testVoiceOverReadsTimetableCard()")
+        self.assertIn("let startupDeadline = clock.now + .seconds(45)", test)
+        focus, observation = test.split("let cardDeadline = clock.now + .seconds(15)", 1)
+        self.assertIn("try service.moveForward()", focus)
+        self.assertIn("while clock.now < cardDeadline", observation)
+        self.assertIn("try service.currentSpeech().utterance", observation)
+        self.assertNotIn("moveForward()", observation)
+        self.assertIn("XCTAssertTrue(card.contains(name), card)", observation)
 
     def test_material_section_order_uses_overlapping_native_scroll_search(self):
         checks = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()

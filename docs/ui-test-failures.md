@@ -7777,3 +7777,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 英語時間割のVoiceOverはカード到達時に追跡用の時間を使い切っていた（2026-12-04）
 
 - `25b3ed5`、試行1、iPhone 16／iOS 27.0／SDK 27.2、米国英語。`testVoiceOverReadsTimetableCard` の実見出し接触は08:51:51.423、最初の音声観測は08:52:28.648、科目を含む実カードの応答は08:52:48.113 UTCで、接触から56.69秒後だった。`ApplicationChecks+Timetable.swift:834` に記録された音声は科目・時刻まで。現行コードは見出し接触時に設定した45秒を、カード上の追跡にも使う。この試行では追跡に入れず、教員・教室が実際に発話されなかったかは不明。`currentSpeech|moveForward|U50|47048896027` で初回操作の先行障害と、既存の発話追跡の追加を確認した。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820558759)
+
+### ファイル選択の限定診断でもFilesナビゲーションの再解決が中断（2026-12-04）
+
+- `e41c7232`、試行1、iPhone 16／iOS 27.0／SDK 27.2、日本語。`testSetupAndMaterialsCancelTheNativeFilePicker` は案内を表示した後、Filesのナビゲーションバーを `allElementsBoundByAccessibilityElement` で照会する段階で `Failed to resolve remote element` と `Interrupted by waiter` が発生した。15:32:09 UTC、54.971秒。取消に接触する前で、端末の失敗画像は保存できた。`FullDocumentManagerViewControllerNavigationBar|Failed to resolve remote element|Browse View` で47207413642の個別ボタン照会と25b3ed5の全体スナップショットからの取消探索を照合した。 [ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/47363862838/job/145148482407)・[画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47363862838/artifacts/15857026070)
+- SHA-256 `62871523872ebbaa5f276e61126223dcbf6417f93f23b5e7a2fcf593a565e1cc` の画像は、失敗後にRunnerが撮ったホーム画面だった。取消の有無はこの画像から判断しない。次の確認ではリモートバーの再解決を省き、同じ実スナップショットでFilesのバー内のボタンを特定する。不成立時はバーとボタンの件数を記録する。10秒の探索、可視で有効な実ボタンの一回の操作、両入口での復帰・未選択と撮影を維持する。

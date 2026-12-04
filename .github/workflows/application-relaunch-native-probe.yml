@@ -44,6 +44,7 @@ on:
           - warning-countdown-input
           - localization-english-headings
           - timetable-clocks
+          - voiceover-card
           - week-layout
           - week-change-details
           - merged-lesson-cards
@@ -121,6 +122,8 @@ jobs:
         exclude:
           - ios: 26
             probe_case: parallel-recovery
+          - ios: 26
+            probe_case: voiceover-card
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
     # The mapping measurement seeds each size in a separate process before the
     # measured launches. Allow the existing longer diagnostic runner budget.
@@ -153,7 +156,7 @@ jobs:
         run: |
           test "$TKPK_EXPECTED_IOS_SDK" = 27.2
           case "$TKPK_UI_PROBE_CASE" in
-            week-layout|parallel-recovery) test "$TKPK_TEST_IOS" = 27 ;;
+            week-layout|parallel-recovery|voiceover-card) test "$TKPK_TEST_IOS" = 27 ;;
             countdown-calendar|localization-english-headings|warning-picker|warning-countdown-input|timetable-clocks) ;;
             *) exit 2 ;;
           esac

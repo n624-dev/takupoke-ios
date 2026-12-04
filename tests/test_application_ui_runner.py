@@ -51,6 +51,8 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
         self.assertEqual(manifest.PROBE_GROUPS[recovery], ("testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",))
         self.assertIn(f"inputs.case == 'release-b-failures' && '[\"countdown-calendar\",\"{recovery}\"]'", matrix)
         self.assertIn(f"exclude:\n          - ios: 26\n            probe_case: {recovery}", matrix)
+        self.assertIn("- ios: 26\n            probe_case: voiceover-card", matrix)
+        self.assertEqual(manifest.PROBE_GROUPS["voiceover-card"], (manifest.VOICEOVER_TEST,))
         headings = "localization-english-headings"
         self.assertEqual(manifest.PROBE_GROUPS[headings], (
             "testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes"))
@@ -82,6 +84,8 @@ python3() { [[ "$*" == "-B tools/notification_service_trace.py --confirm-shutdow
                                          ("warning-picker", "27", "27.2", True),
                                          ("warning-countdown-input", "27", "27.2", True),
                                          ("timetable-clocks", "26", "27.2", True),
+                                         ("voiceover-card", "27", "27.2", True),
+                                         ("voiceover-card", "26", "27.2", False),
                                          ("all", "27", "27.2", False)):
             with self.subTest(capture_probe=probe, ios=ios, sdk=sdk):
                 result = subprocess.run(["bash", "-euc", capture_script], capture_output=True, timeout=5,

@@ -784,19 +784,20 @@ extension ApplicationChecks {
             }
             heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
             print("UI_VOICEOVER phase=heading-touched")
-            let deadline = Date().addingTimeInterval(45)
+            let clock = ContinuousClock()
+            let startupDeadline = clock.now + .seconds(45)
             var speechAvailable = false
-            while Date() < deadline && !speechAvailable {
+            while clock.now < startupDeadline && !speechAvailable {
                 do {
                     _ = try service.currentSpeech()
-                    speechAvailable = Date() <= deadline
+                    speechAvailable = clock.now <= startupDeadline
                 } catch {
                     let failure = error as NSError
                     guard failure.domain == XCUIVoiceOverService.Error.errorDomain,
                         failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
                     else { throw error }
                 }
-                if !speechAvailable && Date() < deadline {
+                if !speechAvailable && clock.now < startupDeadline {
                     try await Task.sleep(for: .milliseconds(100))
                 }
             }
@@ -814,11 +815,13 @@ extension ApplicationChecks {
                             ui("時刻", "Time"), ui("教員", "Teacher"), ui("教室", "Room")]
             // The first response can end before the currently focused card finishes speaking.
             // Keep focus on that card and require every field from the native speech service.
+            let cardDeadline = clock.now + .seconds(15)
+            print("UI_VOICEOVER phase=card-focused")
             var observed = Set([card])
-            while Date() < deadline && !expected.allSatisfy({ card.contains($0) }) {
+            while clock.now < cardDeadline && !expected.allSatisfy({ card.contains($0) }) {
                 do {
                     let current = try service.currentSpeech().utterance
-                    if observed.insert(current).inserted, Date() <= deadline {
+                    if clock.now <= cardDeadline, observed.insert(current).inserted {
                         card += " | " + current
                     }
                 } catch {
@@ -827,7 +830,7 @@ extension ApplicationChecks {
                           failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
                     else { throw error }
                 }
-                if Date() < deadline && !expected.allSatisfy({ card.contains($0) }) {
+                if clock.now < cardDeadline && !expected.allSatisfy({ card.contains($0) }) {
                     try await Task.sleep(for: .milliseconds(100))
                 }
             }

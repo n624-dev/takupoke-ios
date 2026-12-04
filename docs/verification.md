@@ -1,3 +1,9 @@
+## 2026-12-04 実VoiceOverとFilesの限定確認
+
+- `currentSpeech|moveForward|U50|47048896027` を照合した。英語の実カード到達は見出しに触れてから56.69秒後で、従来の初回発話用45秒を既に過ぎていた。初回45秒と移動最大60回を維持し、対象カードを見つけた後に最大15秒だけ、フォーカスを動かさずに同じカードの発話を照合する。科目・時刻・教員・教室の判定とAppleの実VoiceOverを維持する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820558759)
+- Filesの限定失敗を `FullDocumentManagerViewControllerNavigationBar|Failed to resolve remote element|Browse View` で過去の停止と照合した。取消の実ボタンは所有するFilesバーに限定し、現在のアプリのスナップショットから再解決せず取得する。Simulatorの発話・操作は限定CIで確認する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47363862838/job/145148482407)
+- 英語のカウントダウンの警告と保存失敗は `e41c7232`、iOS 27.0／SDK 27.2の限定CIで成功した。 [実行](https://github.com/n624-dev/takupoke-ios/actions/runs/47363905416)
+
 ## 2026-12-04 英語の大きな文字での時間割スクロール検査
 
 - `testTimetableCommonClocksAndEventOnlyWeekScale|No visible list label|45127238474|45131022827` で過去と現行の候補を照合した。最大文字で日付の枠が完全に画面外の場合だけ、既存の候補から同じ方向へ短く動かせる見出しを選ぶ。始点・終点は本文内とし、全長の実ドラッグを選べる場合はそちらを使う。元の6回上限、完全表示の判定、横スクロール、週移動と行事撮影を維持する。実XCTestで画面を確認する。 [失敗索引](ui-test-failures.md#英語最大文字の共通授業時刻と行事週で縦ドラッグの始点がない2026-12-04)
