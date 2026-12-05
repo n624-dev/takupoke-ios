@@ -7786,3 +7786,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 高信頼の手動訂正はレビュー到達後の見出し探索で停止（2026-12-04）
 
 - `25b3ed5` の試行1、iPhone 16／iOS 27.0／SDK 27.2、日本語。`testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch` は3項目の確認と実送信の後、05:34:18 UTCに `review=true;preview=false` を確認した。スクロール後に画面外の `manual-review-header` をIndexで複数回照会し、05:38:12 UTCの `Navigation.swift:107` でAXの時間切れになった。860.452秒。4項目目・保存・復帰は未到達。`manual-review-header|manual-review-submit|Timed out while evaluating UI query` で45448844241と46827927631を確認した。これらは確認ボタンや次のプレビューの前の停止で、今回成立した送信とは区別する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47266473918/job/144820274631)
+
+### 限定CIの終了判定と残った三件（2026-12-05）
+
+- iOS 27.0／SDK 27.2、`002178c2`。英語VoiceOverは見出しに触れた後に発話なし、最初の `moveForward` がCode 3。カード後の15秒は未実行。U66・U74、47074867306のGUI比較と同じ停止段階。 [実行](https://github.com/n624-dev/takupoke-ios/actions/runs/47367372727/job/145160991026)
+- iOS 27.0／SDK 27.2、`002178c2`。Filesの実バーと有効な取消を確認したが、XCTestは画面座標で約y=151のボタンに対して相対座標y=32で押したと記録した。15秒後にも案内とFilesが残った。先行のリモート要素未解決とは別段階。 [実行](https://github.com/n624-dev/takupoke-ios/actions/runs/47367373038/job/145161136302)・[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47367373038/artifacts/15857158090)
+- iOS 27.0／SDK 27.2、`fa71df50`。手動訂正の教室欄はリスト下の現在のスナップショットで表示範囲に入ったが、同じ操作でスクロール前に取得した要素の照会が再試行の後に失敗した。失敗画像には未確認の教室欄が表示されていた。この試行では教室欄に接触する前に止まったため、先行試行のレビュー見出しの修正は未確認。 [実行](https://github.com/n624-dev/takupoke-ios/actions/runs/47367876913/job/145162805287)・[失敗画像](https://github.com/n624-dev/takupoke-ios/actions/runs/47367876913/artifacts/15859533831)

@@ -81,6 +81,7 @@ extension ManualAssistanceChecks {
             let recoveryTexts:Set<String>=["manual-review-header","manual-preview-header","manual-status",
                 "manual-comparison-available","manual-comparison-unavailable","manual-change-before","manual-change-after"]
             let reviewAction=targetID=="manual-review-submit"
+            let acknowledgement = targetID.hasPrefix("manual-ack-") && observeButton != nil
             let ordinaryButton=reviewAction ? nil : buttonLabel
             let observesSubmitState = targetID == "manual-submit" && buttonLabel == nil
             let query:XCUIElementQuery
@@ -98,7 +99,7 @@ extension ManualAssistanceChecks {
                 query=list.descendants(matching:.any).matching(identifier:targetID)
             }
             let matches:[XCUIElement]
-            if alternatives != nil { matches=[] }
+            if alternatives != nil || acknowledgement { matches=[] }
             else if ordinaryButton != nil || reviewAction || textLabel != nil || observesSubmitState {
                 // The review action can appear as Button or PopUpButton.
                 // Avoid index rebinding when it reappears after a reload.
@@ -127,40 +128,53 @@ extension ManualAssistanceChecks {
                 }
                 if visibleCandidate != nil,let current { return current }
             }
-            let exists = !matches.isEmpty
+            let exists: Bool
             let targetFrame:CGRect?
             var targetSnapshot: (any XCUIElementSnapshot)?
-            if alternatives != nil { targetFrame=alternativeFrame }
-            else if exists, observeButton != nil || textLabel != nil {
-                let snapshot: (any XCUIElementSnapshot)?
-                if targetID.hasPrefix("manual-ack-") {
-                    // SwiftUI can recycle a row between binding the Button
-                    // and asking for its separate snapshot. Observe the
-                    // acknowledgement control in its current owning List.
-                    let nodes = (try? list.snapshot()).flatMap { snapshotNodes(in: $0) }
-                    let matchingButtons = nodes?.filter { $0.elementType == .button && $0.identifier == targetID } ?? []
-                    guard matchingButtons.count <= 1 else {
-                        XCTFail("The manual acknowledgement must be unique in its List"); return e
+            if acknowledgement {
+                guard let snapshot = try? list.snapshot(), let nodes = snapshotNodes(in: snapshot) else { continue }
+                let controls = nodes.filter { $0.elementType == .button && $0.identifier == targetID }
+                guard controls.count <= 1 else {
+                    XCTFail("The manual acknowledgement must be unique in its List"); return e
+                }
+                exists = !controls.isEmpty
+                targetFrame = controls.first?.frame
+                if let observed = controls.first, let observeButton,
+                   ManualScrollNavigation.usable(observed.frame), viewport.contains(observed.frame) {
+                    let currentButtons = query.allElementsBoundByAccessibilityElement
+                    guard currentButtons.count <= 1 else {
+                        XCTFail("The visible acknowledgement must remain unique in its List"); return e
                     }
-                    guard let current = matchingButtons.first else { continue }
-                    snapshot = current
-                } else {
-                    snapshot = try? target.snapshot()
+                    guard let current = currentButtons.first, observed.label == ordinaryButton, observed.isEnabled,
+                          let rebound = try? current.snapshot(), rebound.elementType == .button,
+                          rebound.identifier == observed.identifier, rebound.label == observed.label,
+                          rebound.frame == observed.frame, rebound.isSelected == observed.isSelected,
+                          rebound.isEnabled, current.isHittable else {
+                        print("TAKUPOKE-MANUAL-ACK rebinding;id=\(targetID);attempt=\(attempt)")
+                        continue
+                    }
+                    observeButton(.init(label: rebound.label, frame: rebound.frame, viewport: viewport,
+                                        isSelected: rebound.isSelected))
+                    return current
                 }
-                guard let snapshot else {
-                    let role = textTarget == nil ? "Button" : "StaticText"
-                    XCTFail("Could not observe the current native \(role): " + (textLabel ?? targetID));return e
-                }
-                targetSnapshot = snapshot
-                targetFrame = snapshot.frame
+            } else {
+                exists = !matches.isEmpty
+                if alternatives != nil { targetFrame = alternativeFrame }
+                else if exists, observeButton != nil || textLabel != nil {
+                    guard let snapshot = try? target.snapshot() else {
+                        let role = textTarget == nil ? "Button" : "StaticText"
+                        XCTFail("Could not observe the current native \(role): " + (textLabel ?? targetID));return e
+                    }
+                    targetSnapshot = snapshot
+                    targetFrame = snapshot.frame
+                } else { targetFrame = exists ? target.frame : nil }
             }
-            else { targetFrame=exists ? target.frame:nil }
             if alternatives==nil && exists {
                 print("TAKUPOKE-MANUAL-TARGET id=\(targetID);frame=\(targetFrame ?? .null);viewport=\(viewport)")
             }
             // Reuse an already bound button for hit testing and contact.
             // Indexed controls bind their current physical identity here.
-            if alternatives==nil,exists,let targetFrame,
+            if !acknowledgement,alternatives==nil,exists,let targetFrame,
                ManualScrollNavigation.usable(targetFrame),viewport.contains(targetFrame) {
                 // A disabled submit button is still visible and inspectable.
                 // Only tapSubmit needs an activation point before real input.
@@ -232,7 +246,7 @@ extension ManualAssistanceChecks {
                 }
             }
             // Non-Button targets retain their existing hit-testing path.
-            let targetHittable=alternatives==nil && exists && manualVisibleCandidate(
+            let targetHittable = !acknowledgement && alternatives==nil && exists && manualVisibleCandidate(
                 candidates:[target],viewport:viewport,frame:{ _ in targetFrame ?? .null },
                 isHittable:{ $0.isHittable }) != nil
             if targetHittable { return target }

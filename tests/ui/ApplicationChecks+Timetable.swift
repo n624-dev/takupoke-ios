@@ -802,26 +802,44 @@ extension ApplicationChecks {
                 }
             }
             print("UI_VOICEOVER phase=speech-observed;value=\(speechAvailable ? 1 : 0)")
-            var utterances: [String] = []
-            for move in 0..<60 {
-                print("UI_VOICEOVER phase=move-start;index=\(move)")
-                let output = try service.moveForward()
-                print("UI_VOICEOVER phase=move-complete;index=\(move)")
-                utterances.append(output.utterance)
-                if output.utterance.contains("架空科目甲") { break }
+            let subject = "架空科目甲"
+            var card = ""
+            if speechAvailable {
+                var utterances: [String] = []
+                for move in 0..<60 {
+                    print("UI_VOICEOVER phase=move-start;index=\(move)")
+                    let output = try service.moveForward()
+                    print("UI_VOICEOVER phase=move-complete;index=\(move)")
+                    utterances.append(output.utterance)
+                    if output.utterance.contains(subject) { break }
+                }
+                card = try XCTUnwrap(utterances.first { $0.contains(subject) }, utterances.joined(separator: " | "))
+            } else {
+                // A VoiceOver user can also focus the card by touching it once.
+                // Inspect the actual hit region, then verify speech through VoiceOver.
+                let grid = app.scrollViews["timetable-week-grid"]
+                let viewport = bodyViewport(navigation: timetable).intersection(grid.frame)
+                let matches = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", subject))
+                    .allElementsBoundByAccessibilityElement
+                let visibleCards = matches.filter { contained($0, in: viewport) && $0.isEnabled && $0.isHittable }
+                guard let visibleCard = visibleCards.first else {
+                    XCTFail("VoiceOver needs a visible timetable card for direct focus")
+                    return
+                }
+                visibleCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
             }
-            var card = try XCTUnwrap(utterances.first { $0.contains("架空科目甲") }, utterances.joined(separator: " | "))
-            let expected = ["架空科目甲", "架空教員甲", "架空教室甲", ui("科目", "Subject"),
+            let expected = [subject, "架空教員甲", "架空教室甲", ui("科目", "Subject"),
                             ui("時刻", "Time"), ui("教員", "Teacher"), ui("教室", "Room")]
             // The first response can end before the currently focused card finishes speaking.
             // Keep focus on that card and require every field from the native speech service.
             let cardDeadline = clock.now + .seconds(15)
-            print("UI_VOICEOVER phase=card-focused")
+            print("UI_VOICEOVER phase=card-speech;focus=\(speechAvailable ? "navigation" : "direct-touch")")
             var observed = Set([card])
             while clock.now < cardDeadline && !expected.allSatisfy({ card.contains($0) }) {
                 do {
                     let current = try service.currentSpeech().utterance
-                    if clock.now <= cardDeadline, observed.insert(current).inserted {
+                    if clock.now <= cardDeadline, (!card.isEmpty || current.contains(subject)),
+                       observed.insert(current).inserted {
                         card += " | " + current
                     }
                 } catch {

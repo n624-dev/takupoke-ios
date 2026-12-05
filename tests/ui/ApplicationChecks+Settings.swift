@@ -1527,10 +1527,16 @@ extension ApplicationChecks {
                 return
             }
             captureWarningEvidence(checkpoint, anchor: guide, viewport: app.frame, systemScreen: true)
-            let origin = app.frame.origin
-            app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: cancelCenter.x - origin.x, dy: cancelCenter.y - origin.y))
-                .press(forDuration: 0.05)
+            // The remote picker changes the application's reported frame origin.
+            // The observed button and the native touch both use screen coordinates.
+            print("FILES_CANCEL screen-point=\(cancelCenter)")
+            do {
+                try NativeTestContacts.send([.init(start: cancelCenter, end: cancelCenter, duration: 0.05, pauseAfterLift: 0)],
+                                            named: "Cancel native file picker")
+            } catch {
+                XCTFail("Native Files cancellation contact failed: \(error)")
+                return
+            }
             XCTAssertTrue(guide.waitForNonExistence(timeout: 15), app.debugDescription)
             screen(files)
             XCTAssertFalse(app.buttons[ui("\(file)の詳細を見る", "View \(file) Details")].exists, app.debugDescription)
