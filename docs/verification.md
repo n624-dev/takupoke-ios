@@ -1,5 +1,7 @@
 ## 2026-12-05 VoiceOver・Files・手動訂正の失敗修正
 
+- 統合CI 47465441580は手動訂正の限定ワークフローを実行するLinuxテストで停止した。GitHubが実ジョブに渡す撮影設定・SDK・一時領域を同じテストに渡し、撮影ありのSDK 27.2・対象外SDK、準備失敗、タイムアウトと一時領域の回収を確認した。`test_manual_ui_runner.py` はLinuxで7件成功。Appleの操作は前段の失敗で未実行。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47465441580/job/145500948349)
+
 - `UI_VOICEOVER|VoiceOverTouch|moveForward` で従来の日本語・英語・GUIの失敗と比較した。最初の発話が得られたときは既存のVoiceOver移動を続け、無音のときは実際に見えている時間割カードへ一度だけ触れてフォーカスする。両経路で実サービスから同じカードの科目・時刻・教員・教室の発話を取得する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47367372727/job/145160991026)
 - `FullDocumentManagerViewControllerNavigationBar|Failed to resolve remote element` で以前の照会失敗と今回の接触座標を比較した。Filesの取消はスナップショットで見つけた画面座標へ一度接触する。実ボタンの一意性・有効・包含、両入口からの復帰、未選択と撮影は既存の実テストで確認する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47367373038/job/145161136302)
 - `manual-ack-cell-1-0:0:room|The current native Button must match` で再解決の失敗を照合した。教室の確認操作は前の要素を使わず、実Listの表示内で確認したボタンをその場で取り直し、枠・内容・有効・操作可能の一致後に実接触を送る。元の16回の探索と選択・保存の判定を維持する。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47367876913/job/145162805287)

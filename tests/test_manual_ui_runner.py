@@ -34,10 +34,16 @@ class ManualRunnerTests(unittest.TestCase):
             if filename=='ios-release.yml':
                 self.assertEqual(command.count('--timeout 2400'),1)
                 command=command.replace('--timeout 2400','--timeout 1')
+            focused = job == 'focus'
             prepared=filename=='ios-release.yml' or ios==27 or sdk26!='26.6'
-            for mode in ('ready','failed-preparation','blocked-preparation') if prepared else ('ready',):
+            modes = ['ready', 'failed-preparation', 'blocked-preparation'] if prepared else ['ready']
+            if focused:
+                modes.append('capture')
+            for mode in modes:
                 with self.subTest(workflow=filename,job=job,ios=ios,sdk26=sdk26,mode=mode),tempfile.TemporaryDirectory() as directory:
                     root=Path(directory);tools=root/'tools';tools.mkdir();calls=root/'calls'
+                    runner_temp = root / 'runner-temp'
+                    runner_temp.mkdir()
                     shutil.copy(ROOT/'tools/timed_command.py',tools/'timed_command.py')
                     (tools/'select-ci-xcode.py').write_text("import os\nfrom pathlib import Path\nwith Path(os.environ['CALLS']).open('a') as f:f.write('select\\n')\n")
                     preparation=("import os,time\nfrom pathlib import Path\n"
@@ -47,11 +53,18 @@ class ManualRunnerTests(unittest.TestCase):
                     for major in (26,27):(tools/f'prepare-ios{major}-runtime.py').write_text(preparation)
                     (tools/'test-manual-ui.sh').write_text('printf "ui\\n" >> "$CALLS"\n')
                     env=os.environ|{'CALLS':str(calls),'PREPARATION_MODE':mode,
-                        'TKPK_TEST_IOS':str(ios),'TKPK_FOCUS_SDK26':sdk26,'TKPK_MANUAL_RUNNER_SECONDS':'1'}
+                        'TKPK_TEST_IOS':str(ios),'TKPK_FOCUS_SDK26':sdk26,'TKPK_MANUAL_RUNNER_SECONDS':'1',
+                        'RUNNER_TEMP': str(runner_temp), 'TKPK_UI_EVIDENCE': '1' if mode == 'capture' else '0',
+                        'TKPK_EXPECTED_IOS_SDK': '26.5' if ios == 26 and sdk26 == '26.6' else '27.2'}
                     result=subprocess.run(['bash','-euo','pipefail','-c',command],cwd=root,env=env,
                         capture_output=True,text=True,timeout=10)
-                    self.assertEqual(result.returncode,{'ready':0,'failed-preparation':9,'blocked-preparation':124}[mode],result.stdout+result.stderr)
-                    self.assertEqual(calls.read_text().splitlines(),['select']+(['prepare'] if prepared else [])+(['ui'] if mode=='ready' else []))
+                    self.assertEqual(list(runner_temp.iterdir()), [])
+                    if mode == 'capture' and env['TKPK_EXPECTED_IOS_SDK'] != '27.2':
+                        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                        self.assertFalse(calls.exists())
+                        continue
+                    self.assertEqual(result.returncode,{'ready':0,'capture':0,'failed-preparation':9,'blocked-preparation':124}[mode],result.stdout+result.stderr)
+                    self.assertEqual(calls.read_text().splitlines(),['select']+(['prepare'] if prepared else [])+(['ui'] if mode in ('ready','capture') else []))
                     if mode=='blocked-preparation':self.assertIn('TIMING timeout:',result.stdout)
 
     def run_runner(self, *, selected="", build_status=0, omit_result=False, ios=26, record_all=False, omit_identity=False):
