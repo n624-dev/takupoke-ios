@@ -75,7 +75,7 @@ class ManualRunnerTests(unittest.TestCase):
             shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", root / "tests/ui-warning-evidence.json")
             for name in ("test-manual-ui.sh", "timed_command.py", "resolve-xcode-packages.sh", "boot-simulator-ui.sh",
                          "notification_service_trace.py", "ui_test_manifest.py", "simulator-ci-trace.sh", "simulator_ci_trace.py",
-                         "simulator_failure_screenshot.py"):
+                         "simulator_failure_screenshot.py", "watch_silent_log.py", "ci_failure_summary.py"):
                 shutil.copyfile(ROOT / "tools" / name, root / "tools" / name)
             (root / "tools/manual_ui_project.py").write_text(
                 "import sys; from pathlib import Path; Path(sys.argv[1]).mkdir(parents=True)\n")
@@ -128,6 +128,9 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
             recorded = [json.loads(line) for line in calls.read_text().splitlines()]
             screenshots = [call for call in recorded if call[:3] == ["xcrun", "simctl", "io"] and call[4] == "screenshot"]
             self.assertEqual(len(screenshots), int(result.returncode != 0), result.stdout + result.stderr)
+            # A failed runner states its short summary exactly once.
+            self.assertEqual(result.stdout.count("::group::TAKUPOKE failure summary"), int(result.returncode != 0),
+                             result.stdout + result.stderr)
             if screenshots:
                 deletion = ["xcrun", "simctl", "delete", screenshots[0][3]]
                 self.assertLess(recorded.index(screenshots[0]), recorded.index(deletion))

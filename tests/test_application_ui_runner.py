@@ -262,7 +262,8 @@ else: print('Synthetic Xcode version')
             for name in ("test-app-ui.sh", "resolve-xcode-packages.sh", "ui_test_manifest.py", "timed_command.py",
                          "notification_service_trace.py", "manual_ui_diagnostics.py", "watch_app_hang.py",
                          "boot-simulator-ui.sh", "simulator-ci-trace.sh", "simulator_ci_trace.py",
-                         "simulator_failure_screenshot.py", "ui_warning_evidence.py"):
+                         "simulator_failure_screenshot.py", "ui_warning_evidence.py",
+                         "watch_silent_log.py", "ci_failure_summary.py"):
                 shutil.copyfile(ROOT / "tools" / name, repo / "tools" / name)
             shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", repo / "tests/ui-warning-evidence.json")
             for name in manifest.CHECK_SOURCES:
@@ -388,6 +389,11 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             calls = [json.loads(line) for line in calls_file.read_text().splitlines()]
             screenshots = [call for call in calls if call[:3] == ["xcrun", "simctl", "io"] and call[4] == "screenshot"]
             self.assertEqual(len(screenshots), int(result.returncode != 0), result.stdout + result.stderr)
+            # A failed runner states its short summary exactly once.
+            self.assertEqual(result.stdout.count("::group::TAKUPOKE failure summary"), int(result.returncode != 0),
+                             result.stdout + result.stderr)
+            if result.returncode != 0:
+                self.assertIn(f"TAKUPOKE_FAILURE_SUMMARY Exit status: {result.returncode}", result.stdout)
             if screenshots:
                 deletion = ["xcrun", "simctl", "delete", screenshots[0][3]]
                 self.assertLess(calls.index(screenshots[0]), calls.index(deletion))

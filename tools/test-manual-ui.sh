@@ -11,6 +11,7 @@ case "$manual_case" in
 esac
 scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/takupoke-manual-ui.XXXXXX")"
 simulator_id=""
+silent_watch_pid=""
 evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
 if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
     evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
@@ -27,9 +28,22 @@ collect_manual_warning_evidence() {
         --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
         --appearance light --text-size "$size" --result "$result" "$manual_case"
 }
+stop_silent_watch() {
+    if [[ -n "${silent_watch_pid:-}" ]]; then
+        : > "$scratch_dir/silent-observer.stop"
+        wait "$silent_watch_pid" || true
+        silent_watch_pid=""
+    fi
+}
 cleanup() {
     local original_exit=$?
     stage cleanup-enter
+    stop_silent_watch
+    # First, while a cancelled job still has time: the observed failure in short form.
+    if [[ "$original_exit" != 0 ]]; then
+        python3 -B tools/ci_failure_summary.py --label "Manual UI ${manual_case:-all}" \
+            --exit-status "$original_exit" "$scratch_dir/manual-ui.log" || true
+    fi
     capture_failed_simulator_screen "$original_exit" "$simulator_id" "$scratch_dir" "$scratch_dir/manual-ui.log" \
         > "$scratch_dir/owned-failure.log"
     print_simulator_ci_output "$scratch_dir/owned-failure.log"
@@ -117,9 +131,13 @@ if [[ -n "$evidence_dir" ]]; then
 fi
 stage boot-complete
 stage test-enter
+python3 -B tools/watch_silent_log.py --log "$scratch_dir/manual-ui.log" --stop "$scratch_dir/silent-observer.stop" \
+    --label "Manual UI ${manual_case:-all}" &
+silent_watch_pid=$!
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
     "${build_args[@]}" "${diagnostic_args[@]}" "$only_testing" test-without-building \
     2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output
+stop_silent_watch
 stage test-complete
 stage completion-verification-enter
 python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime" <<'PY'

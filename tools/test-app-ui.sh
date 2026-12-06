@@ -6,12 +6,36 @@ simulator_id=""
 runtime=""
 hang_watch_pid=""
 hang_stop_path=""
+silent_watch_pid=""
+silent_stop_path=""
 host_failure_collected=0
 evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
 if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
     evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
 fi
 stage() { printf 'TAKUPOKE_RUNNER stage=%s\n' "$1" >&2; }
+start_silent_watch() {
+    silent_stop_path="$scratch_dir/silent-observer.stop"
+    rm -f "$silent_stop_path"
+    python3 -B tools/watch_silent_log.py --log "$1" --stop "$silent_stop_path" --label "$2" &
+    silent_watch_pid=$!
+}
+stop_silent_watch() {
+    if [[ -n "${silent_watch_pid:-}" ]]; then
+        : > "$silent_stop_path"
+        wait "$silent_watch_pid" || true
+        silent_watch_pid=""
+    fi
+}
+summarize_failure() {
+    local status="$1" logs=() log
+    for log in "$scratch_dir"/*.log; do
+        # suite.log repeats the phase logs.
+        if [[ -f "$log" && "$(basename "$log")" != suite.log ]]; then logs+=("$log"); fi
+    done
+    python3 -B tools/ci_failure_summary.py --label "App UI iOS ${ios_major:-?} ${TKPK_UI_PROBE_CASE:-shard ${shard:-?}}" \
+        --exit-status "$status" "${logs[@]}" || true
+}
 stop_hang_watch() {
     if [[ -n "$hang_watch_pid" ]]; then
         : > "$hang_stop_path"
@@ -75,6 +99,9 @@ collect_app_warning_evidence() {
 cleanup() {
     local task_exit_status=$?
     stage cleanup-enter
+    stop_silent_watch
+    # First, while a cancelled job still has time: the observed failure in short form.
+    if [[ "$task_exit_status" != "0" ]]; then summarize_failure "$task_exit_status"; fi
     local prior_failure_capture="$simulator_ci_failure_screen_attempted"
     local fallback_log="$scratch_dir/runner-failure.log"
     capture_failed_simulator_screen "$task_exit_status" "$simulator_id" "$scratch_dir" > "$fallback_log"
@@ -330,8 +357,10 @@ PY_OWNED_UI
         local fallback_log="$scratch_dir/$evidence_phase-failure.log"
         local phase_args=("$@")
         if [[ -n "$evidence_dir" ]]; then phase_args=(-resultBundlePath "$result_bundle" "$@"); fi
+        start_silent_watch "$log_path" "App UI $runtime $evidence_phase"
         python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${phase_args[@]}" 2>&1 \
             | tee "$log_path" | print_simulator_ci_output || phase_status=$?
+        stop_silent_watch
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
             phase_status=1
         fi

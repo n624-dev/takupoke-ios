@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`83382bdad73f57b06d923ccbf21babbdb21f8a0cf11039605a7e16d2b2537bcc`
+`5d195c6fc3296b473633d803c79e0c124f50ef34143237330c359170a21c39da`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -73,6 +73,8 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tools/check_ui_fixture_sources.py](../../tools/check_ui_fixture_sources.py)
 - [tools/notification_service_trace.py](../../tools/notification_service_trace.py)
 - [tools/watch_app_hang.py](../../tools/watch_app_hang.py)
+- [tools/watch_silent_log.py](../../tools/watch_silent_log.py)
+- [tools/ci_failure_summary.py](../../tools/ci_failure_summary.py)
 - [tools/prepare-ios26-runtime.py](../../tools/prepare-ios26-runtime.py)
 - [tools/test-app-ui.sh](../../tools/test-app-ui.sh)
 - [tools/ui_test_manifest.py](../../tools/ui_test_manifest.py)
@@ -335,6 +337,23 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_only_rows_case_and_at_most_two_owned_processes_are_observed`
 - `test_no_snapshot_or_finished_phase_does_not_sample`
 - `test_normal_runner_collects_current_input_format_without_unrelated_body`
+
+## [tests/test_watch_silent_log.py](../../tests/test_watch_silent_log.py)
+
+- `test_process_report_keeps_only_watched_executable_names`
+- `test_missing_tools_are_reported_without_raising`
+- `test_reports_once_per_quiet_period_and_resets_when_the_log_grows`
+- `test_stop_request_is_answered_within_one_poll_step`
+- `test_existing_stop_file_returns_without_reporting`
+
+## [tests/test_ci_failure_summary.py](../../tests/test_ci_failure_summary.py)
+
+- `test_failed_case_reports_first_assertion_without_accessibility_tree`
+- `test_runner_error_before_results_is_classified_and_annotated`
+- `test_cancelled_run_names_the_unfinished_case`
+- `test_runner_deadline_marker_is_reported`
+- `test_annotation_and_table_text_are_escaped`
+- `test_summary_errors_never_change_the_exit_status`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 

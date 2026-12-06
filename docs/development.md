@@ -91,6 +91,10 @@ python3 -B -m unittest discover -s tests -p test_application_ui_runner.py -v
 
 Pythonの出力はOCRや配布検査を含む全ワークフローでバッファリングせず、実行中に表示します。ビルド・準備はランナーの段階表示と `TIMING`、ロジック検査は各テストの実行結果を確認してください。
 
+失敗したアプリUI・手動訂正のジョブは、Simulatorの後片付けより先に失敗の要約を出します。実行ページの注釈とジョブのSummaryに、失敗ケース・最初の検証行・秒数を表で示し、ジョブログでは `TAKUPOKE failure summary` の折りたたみ内の `TAKUPOKE_FAILURE_SUMMARY` 行に同じ内容を残します。分類は、テストの失敗、テスト結果の前のRunner・Simulatorの異常（`Testing failed:` の内容）、期限・取消による停止（実行中だったケースを `UNFINISHED` で表示）を区別します。要約は既にジョブログへ出た内容から作り、XCTestの要素ツリーは省きます。終了値は変えません。詳細は従来どおりジョブログで確認してください。
+
+xcodebuildの出力が5分止まると、`TAKUPOKE_SILENT_LOG` に止まっている秒数、開発ツール関連プロセスの実行ファイル名・経過時間・状態（引数は出さない）と起動中のSimulatorを出し、止まっている間は5分ごとに繰り返します。観測だけを行い、処理の停止・再試行はしません。ジョブの期限で取消された場合も、それまでの状態がログに残ります。
+
 ジョブ単位で長いログの取得が切断された場合は、GitHub RESTの試行別ZIP `GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt}/logs` を所有する一時領域へ取得し、完了した対象ジョブのログを確認します。正式529では他のジョブが実行中の時点でも取得できました。取得時の認証情報や一時ダウンロードURLは表示・保存せず、調査後は一時ファイルを削除します。
 
 ## Swift の保存処理テスト

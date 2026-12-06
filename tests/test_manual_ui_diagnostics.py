@@ -203,6 +203,12 @@ python3() {
         echo diagnostic-before-delete >> "$CALLS"
         return 6
     fi
+    if [[ "$2" == tools/ci_failure_summary.py ]]; then
+        [[ "$3" == --label && "$4" == "Manual UI all" && "$5" == --exit-status && "$6" == "$ORIGINAL_EXIT" &&
+           "$7" == "$OWNED_SCRATCH/manual-ui.log" && $# == 7 ]] || exit 97
+        echo summary-before-capture >> "$CALLS"
+        return 5
+    fi
     [[ "$2" == tools/timed_command.py && "$3 $4 $5 $6" == '--timeout 10 --cleanup-grace 3' ]] || exit 99
     shift 7
     "$@"
@@ -221,6 +227,8 @@ rm() { echo "delete-$*" >> "$CALLS"; }
                                          env=os.environ | {'CALLS': str(calls), 'ORIGINAL_EXIT': str(original_exit), 'OWNED_SCRATCH': str(scratch)})
                     self.assertEqual(run.returncode, original_exit, run.stderr)
                     captures = ['screenshot-before-delete'] if original_exit == 7 else []
+                    # The short failure summary comes first, while a cancelled job still has time.
+                    captures = (['summary-before-capture'] if original_exit else []) + captures
                     self.assertEqual(calls.read_text().splitlines(), captures + [
                         'diagnostic-before-delete', 'simctl shutdown owned-simulator',
                         'simctl delete owned-simulator', f'delete--rf {scratch}'])
