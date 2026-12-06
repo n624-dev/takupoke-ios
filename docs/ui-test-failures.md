@@ -7818,3 +7818,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 手動訂正：[26 一件訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/47663822093/job/146129408123)（`OneCorrection.swift:24` 件数 `0`／期待 `1`）、[26英語 一件訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/47663822093/job/146129681311)（`Input.swift:149` 標準の消去で値が消えない）、[27英語 取り下げ](https://github.com/n624-dev/takupoke-ios/actions/runs/47663822093/job/146129681364)（`Input.swift:187` 完了でキーボードが閉じない）、[26 高信頼](https://github.com/n624-dev/takupoke-ios/actions/runs/47663822093/job/146129408112)（2400秒の期限で停止、実行中のケースが `UNFINISHED`）。原因未確定。
 - [Warning evidence / small-dark](https://github.com/n624-dev/takupoke-ios/actions/runs/47663822093/job/146129408140)：ジョブ上限45分を超えて打ち切り。前回は約16分。GitHubのジョブログ取得が `BlobNotFound` となり、ログ本体を読めない。試験ステップは47.6分実行。原因未確定。
 - 2回の統合実行で毎回失敗したのは、OS画面側の4種とiOS 26.5通常Bの週送りだけだった。それ以外の失敗ケースは実行ごとに入れ替わる。
+
+### 週送りの到着直後の1フレームに別の上限を設定（2026-12-07、利用者承認）
+
+- 対象：`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` の高さ調整区間（`WeekAppearance.swift` の `Height adjustment must keep drawing frames`）。
+- 根拠：47663822093・47493110578・46447871307・46255393070の通常B（iOS 26.5・27.0）8ジョブに出力された `TAKUPOKE_WEEK_MOTION` 14件を集計した。移動中の最大間隔は36.4ms。高さ調整では、到着から最初の調整フレームまでの間隔が毎回最大で、成功例で22〜83ms、今回の失敗で99.7ms。2フレーム目以降は成功・失敗とも最大69ms。`weekContentBuildsAfterArrival` は全件0で、週の中身の再構築はない。最初の間隔は高さ変更を始める1回のレイアウトを含むと判断した（実機では未計測）。
+- 変更：到着から最初の調整フレームまでだけ120ms以下とし、2フレーム目以降の90ms、移動中の90ms、中間の高さ・逆戻りなし・位置固定の検証は維持する。`test_ui_test_manifest.py` で0.12が1箇所だけであることを固定した。検証の一部緩和であり、利用者の選択（2026-12-07）に基づく。

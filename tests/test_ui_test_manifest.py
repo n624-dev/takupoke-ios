@@ -364,6 +364,9 @@ OBSERVE
         self.assertIn("WeekMotionSignal.reportReady.remove(observer)", frames)
         self.assertIn("holdBeforeMove: 0.08, holdBeforeLift: 0.30", frames)
         self.assertIn('0.09, "Height adjustment must keep drawing frames"', frames)
+        # Only the arrival-to-first-adjustment frame has its own bound; it must not grow further.
+        self.assertIn('later - earlier, 0.12,\n                                             "The height adjustment must start promptly after arrival"', frames)
+        self.assertEqual(frames.count("0.12"), 1)
         self.assertLess(frames.index("XCTWaiter.wait(for: [reportReady]"), frames.index("gridMetrics()"))
         self.assertIn('XCTAssertEqual(record["gridMetricReadsDuringMotion"] as? Int, 0,', frames)
         self.assertIn('XCTAssertEqual(record["gridGeometryWritesDuringMotion"] as? Int, 0,', frames)
