@@ -471,14 +471,15 @@ extension ApplicationChecks {
         adoption.tap()
         XCTAssertTrue(app.staticTexts[ui("復旧結果を採用しました。", "The recovery result was applied.")].waitForExistence(timeout: 20), app.debugDescription)
         app.terminate()
-        app.launchArguments = ["--recovery-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        // Relaunch in the run's own language; the identity check rejects any other.
+        app.launchArguments = ["--recovery-probe"] + NativeUILanguage.launchArguments
         launchReady()
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "確認後に正式採用済み")
-        tab("設定")
-        tap("時間割ファイル")
-        tap("通常時間割の詳細を見る")
-        screen("通常時間割")
-        _ = heading("解析結果")
+        tab(ui("設定", "Settings"))
+        tap(ui("時間割ファイル", "Timetable Files"))
+        tap(ui("通常時間割の詳細を見る", "View Regular Timetable Details"))
+        screen(ui("通常時間割", "Regular Timetable"))
+        _ = heading(ui("解析結果", "Analysis Results"))
         for suffix in ["A", "B"] {
             let paired = app.buttons.matching(
                 NSPredicate(
@@ -486,7 +487,7 @@ extension ApplicationChecks {
                     "架空並記科目\(suffix)", "架空並記担当\(suffix)", "架空並記教室\(suffix)")
             ).firstMatch
             _ = visible(paired)
-            XCTAssertTrue(paired.label.contains("3-IT · 月曜 · 1限"), app.debugDescription)
+            XCTAssertTrue(paired.label.contains(ui("3-IT · 月曜 · 1限", "3-IT · Mon · Period 1")), app.debugDescription)
         }
     }
     func testRecoveryClosingKeepsFormalAndModelManagementIsAccessible() {
