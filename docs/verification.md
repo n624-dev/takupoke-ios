@@ -10170,3 +10170,11 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 - `Select W…|Links, Name Data|testNativeLocalizedDataSettingsRoutes` で失敗索引の [47213442066・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47213442066/artifacts/15786237176) と #248 の過去例を照合した。今回は英語の画面見出し3箇所を修正し、実一覧の一意なデータ詳細への遷移は維持する。週選択の表示を `Go`、アクセシビリティラベルを `Go to Selected Week` にする。データ画面は `Data & Updates`、試験の自動表示は `Exam Countdown` と `Automatic Countdown` を使い、英語で重複する見出しを省く。日本語と各機能の操作は従来どおり。
 - Node.js 20の警告に対応し、`actions/upload-artifact` の全10箇所を、公式の `node24` を指定するv7.0.2のコミットに固定した。既存の撮影ファイル名・保存先・3日の保持と、欠落時のエラーを維持する。 [公式Actionの定義](https://github.com/actions/upload-artifact/blob/cf430e030ddbb5b0abf93d22962f4752f3646cd9/action.yml)
 - Linuxで日英カタログ1306項目、ローカライズ11件、撮影契約23件、配布契約32件、開発用配布契約19件、登録518ファイルと対象Swiftの構文を確認した。生成アプリで置換する時間割・カウントダウン・データ画面のSwiftも構文を確認した。限定CIは `localization-english-headings` の2ケースだけをiPhone 16／iOS 26.5と27.0／SDK 27.2／標準文字の英語で実行する。見出しの描画、実操作とNode.js 24でのアップロード結果はApple環境で確認する。
+
+### 2026年12月6日 統合47493110578の失敗整理と英語の並記復旧
+
+- 失敗索引「公開候補の統合CI 47493110578・試行1の失敗15件」に全件を記録した。検索語は各ケース名、`Mach error -308|server died`、`Files navigation bars|Cancel`、`Native notification switch activation`。
+- 英語のerrors-Bで止まった `testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis` は、復旧画面の題名・採用ボタン・採用後の案内の3箇所だけを、同じファイルの他ケースと同じ `ui(日本語, 英語)` に揃えた。英語は `Localizable.xcstrings` の値と一致する。再起動後は元から日本語で起動するため変更しない。並記の架空資料・fixture専用の表示も原文のまま。検証の条件・待ち時間・撮影は変えていない。
+- 英語で実行されるerrors-A／B／W1／W2の全ケースを機械的に走査し、日本語を直接指定した残りは架空資料・fixture専用の操作・文字サイズ選択だけで、今回の実行でも成功したケースに含まれることを確認した。
+- Linux（Python 3.13.5）で配布検査一式442件（85スキップ）、日英カタログ1306項目、ローカライズ11件、UI関連94件、`test_catalog.py check` が成功。`swiftc` がないため生成UIの構文検査は未実行で、CIの `Distribution tests` で確認する。
+- 26英語errors-Aの打ち切りとiOS 27手動訂正のMach error -308は、テストの停止ではなく環境障害と判断し、コードは変更しない。OSの画面に依存する失敗の扱いは、同じコミットのまま失敗ジョブと依存ジョブを再実行する既存の方針（test-maintenance-policy）に従う。再実行でも通らない場合の例外承認を、2026-12-06に利用者が承認した。

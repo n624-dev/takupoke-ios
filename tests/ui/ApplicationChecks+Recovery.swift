@@ -457,7 +457,7 @@ extension ApplicationChecks {
                 print("SYNTHETIC_PARALLEL_UI \(field.label) frame=\(field.frame)")
                 XCTAssertTrue(
                     field.exists && !field.frame.isEmpty
-                        && field.frame.minY >= app.navigationBars["時間割の復旧"].frame.maxY
+                        && field.frame.minY >= app.navigationBars[ui("時間割の復旧", "Timetable Recovery")].frame.maxY
                         && field.frame.maxY <= app.frame.maxY && field.frame.minY >= previousBottom - 1,
                     app.debugDescription)
                 previousBottom = field.frame.maxY
@@ -465,11 +465,11 @@ extension ApplicationChecks {
         }
         captureWarningEvidence("recovery-parallel-preview", anchor: pairedFields[0], viewport: recoveryViewport)
         XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
-        let adoption = app.buttons["この資料全体の結果を使用"]
+        let adoption = app.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")]
         _ = recoveryVisible(adoption)
         XCTAssertTrue(adoption.isHittable, app.debugDescription)
         adoption.tap()
-        XCTAssertTrue(app.staticTexts["復旧結果を採用しました。"].waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[ui("復旧結果を採用しました。", "The recovery result was applied.")].waitForExistence(timeout: 20), app.debugDescription)
         app.terminate()
         app.launchArguments = ["--recovery-probe", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
         launchReady()
