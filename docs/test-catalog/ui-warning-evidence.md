@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`998ecf5a0fa6a50dc8e48425b0afdfabb37e9bbd2331b5931866d03539cc78aa`
+`594c44a607921b9d01be17b60e69e6f84498554e23f84167e9a8fd4ba6d053fc`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -47,6 +47,7 @@ bash tools/test-manual-ui.sh
 ## [tests/test_xctest_spindump_excerpt.py](../../tests/test_xctest_spindump_excerpt.py)
 
 - `test_keeps_header_and_watched_processes_without_paths`
+- `test_deep_app_frames_are_ranked_once_per_symbol`
 - `test_large_blocks_and_reports_are_bounded`
 - `test_export_prints_only_named_spindump_text_attachments`
 - `test_failed_evidence_collection_prints_spindump_and_keeps_its_result`
