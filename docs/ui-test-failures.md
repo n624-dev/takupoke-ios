@@ -7853,3 +7853,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `677705a1` の47707026731試行1・2、iPhone 16／iOS 26.5／SDK 27.2／英語、`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges`。`ApplicationChecks.swift:246` の `Failed to launch ... Timed out while launching application via Xcode`、253.9秒／195.7秒。
 - 起動要求からアプリの `event-observer-installed` までが89.8秒／136.8秒（同ケースの成功4回は11.6〜15.5秒）。アプリはその後4秒程度で `application-ready`・`app-active` に達し、2回目の `scene-construction` まで成功例と同じ順序だった。その後XCTestは起動完了を認識せず、要求から約4分で時間切れになった。Simulatorの起動時間（140.1秒／476.5秒、成功例76.6〜466.8秒）とは対応しない。同じ実行の日本語版は成功。2回とも同じコミットで、直前のコミット（差分は並記復旧のテストのみ）では成功している。
 - 原因未確定。XCTestは時間切れ時にSpindumpを添付していたが、Runnerは取り出した後に表示せず削除していた。次の試行から、失敗時の撮影の取り出しで `TAKUPOKE_SPINDUMP` として関係プロセスの部分を出す。起動の待ち時間・再試行は追加しない。
+
+### 変更表の確認画面でUI照会が時間切れの間、アプリのメインスレッドが占有されていた（2026-12-07）
+
+- `3a094bac` の [47800801613 iOS 27通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47800801613/job/146569265724)、iPhone 16／iOS 27.0／SDK 27.2。`testChangeReviewShowsInvalidItemAndPreviewFailure`（259.6秒）と `testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope`（238.2秒）が、いずれも `ApplicationChecks.swift:256` のUI照会の時間切れ。
+- 今回から表示したSpindump（testmanagerdがXCTest診断として要求）では、アプリのメインスレッドが5.01秒の368サンプルすべてで実行中、CPU時間4.955秒。メモリは224.02MBから258.29MBへ5秒で34.27MB増加。XCTestの照会はアプリのメインスレッドの応答を必要とするため、照会の時間切れはテストの待ち方ではなくアプリ側の継続的な処理による可能性がある。先頭60行はシンボルのないシステムのフレームまでで、アプリのどの処理かは未確定。47663822093・47707026731でも変更表の確認画面のケースでUI照会の時間切れがあった。
+- 次の試行から、Spindumpの各プロセスについて、先頭60行より深いアプリ自身のフレームをサンプル数の多い順に30件まで出す。

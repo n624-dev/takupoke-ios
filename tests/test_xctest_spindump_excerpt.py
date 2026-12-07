@@ -50,6 +50,22 @@ class SpindumpExcerptTests(unittest.TestCase):
         self.assertNotIn("/private/", text)
         self.assertNotIn("Path:", text)
 
+    def test_deep_app_frames_are_ranked_once_per_symbol(self):
+        # 47800801613: the app main thread was busy for the whole 5 s, but the first 60 lines
+        # only reached unsymbolized system frames.
+        body = ("Process:          Takupoke [1]\n" + "".join(f"  {300 - i}  ??? [0x{i:x}] 1-3\n" for i in range(70))
+                + "  250  FictionalReview.validate() + 4 (FictionalReview.swift:12 in Takupoke.debug.dylib + 9) [0x1] 1-250\n"
+                + "  120  FictionalReview.validate() + 4 (FictionalReview.swift:12 in Takupoke.debug.dylib + 9) [0x1] 1-120\n"
+                + "  200  FictionalRow.body.getter + 1 (FictionalRow.swift:3 in Takupoke.debug.dylib + 1) [0x2] 1-200\n"
+                + "  999  private_symbol + 1 (UnrelatedLibrary + 1) [0x3] 1-999\n")
+        lines = [line[len(module.PREFIX):] for line in module.excerpt(body)]
+        tail = lines[lines.index("app frames by samples:"):]
+        self.assertEqual(tail, [
+            "app frames by samples:",
+            "  250  FictionalReview.validate() + 4 (FictionalReview.swift:12 in Takupoke.debug.dylib + 9)",
+            "  200  FictionalRow.body.getter + 1 (FictionalRow.swift:3 in Takupoke.debug.dylib + 1)"])
+        self.assertNotIn("private_symbol", "\n".join(lines))
+
     def test_large_blocks_and_reports_are_bounded(self):
         body = "Process:          Takupoke [1]\n" + "".join(f"  {i} frame_{i}\n" for i in range(500))
         lines = module.excerpt(body)

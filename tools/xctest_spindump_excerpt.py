@@ -18,6 +18,25 @@ FILE_LIMIT = 64 * 1024 * 1024
 PATH_LINE = re.compile(r"^\s*(Path|Parent Path|Responsible Path|Binary Images|Image):|/Users/|/private/|/var/folders/")
 
 
+APP_FRAME = re.compile(r"^\s*(\d+)\s+(.+?\(.*\bin Takupoke(?:\.debug\.dylib)?\b.*)$")
+APP_FRAME_LIMIT = 30
+
+
+def app_frames(lines):
+    """The test app's own frames below the first lines, heaviest first, once per symbol."""
+    best = {}
+    for line in lines:
+        match = APP_FRAME.match(line)
+        if not match:
+            continue
+        samples, frame = int(match[1]), re.sub(r"\s*\[0x[0-9a-f]+\].*$", "", match[2]).strip()
+        symbol = frame.split(" (", 1)[0]
+        if samples > best.get(symbol, (0, ""))[0]:
+            best[symbol] = (samples, frame)
+    ranked = sorted(best.values(), key=lambda item: -item[0])[:APP_FRAME_LIMIT]
+    return ["app frames by samples:"] + [f"  {samples}  {frame}" for samples, frame in ranked] if ranked else []
+
+
 def excerpt(text):
     lines = text.splitlines()
     starts = [index for index, line in enumerate(lines) if line.startswith("Process:")]
@@ -32,6 +51,7 @@ def excerpt(text):
         kept += block[:BLOCK_LIMIT]
         if len(block) > BLOCK_LIMIT:
             kept.append(f"... {len(block) - BLOCK_LIMIT} more lines of this process")
+        kept += app_frames(block[BLOCK_LIMIT:])
     if len(kept) > TOTAL_LIMIT:
         kept = kept[:TOTAL_LIMIT] + [f"... {len(kept) - TOTAL_LIMIT} more lines omitted"]
     return [PREFIX + line.rstrip() for line in kept]
