@@ -7839,3 +7839,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 対象：47663822093の[26通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47663822093/job/146129408138) `INVA`、47707026731の[26英語errors-A](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146265924471) `Fi`。
 - 観測：`CI_SIMULATOR_EVENT stage=field-edit-changed` は `Fictional Recovery` で18回、`削除2回+INVALID` で9回あり、すべてのキーがアプリへ届いていた。XCTestの `typeText` は2文字目の後の約0.6秒の間に戻り、値の照会（`Find the ... TextField`）が残りのキーの処理より先に行われた。入力の欠落ではなく、テストの照会時点の問題。
 - 対処：`typeText` の直後に値を照会していた3箇所（上記2件と `testChangeReviewWriteFailureKeepsEditsAndCanRetry` の `-EDIT`）を、同じファイルの既存の入力ケースと同じく、完全一致の値になるまで最大10秒待ってから照会する形にした。最終値の完全一致の検証は維持する。
+
+### 統合47707026731・試行2（失敗ジョブの再実行）と失敗要約の不具合（2026-12-07）
+
+- `677705a1` のまま失敗20件を再実行した。成功7件：iOS 26通常A（24件と通知段階まで完走）、small-dark-timetable、26英語errors-A、26英語errors-permission、26英語 取り下げ、27英語 三項目。前回の実行環境3件と、アプリUI・手動訂正の一部は再実行で通過した。
+- 再実行でも失敗：OS画面側の全10件（Files取消4、iOS 27通知許可4、iOS設定の言語切替、英語VoiceOver）。[27英語言語変更](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388473527) は今回 `Notifications.swift:367` のUI照会の時間切れ（337.4秒）で、前回の386行より手前。
+- 再実行で別のケースが失敗：[27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388470119) `testLinkPreferencesSurviveRelaunch`（`ApplicationChecks.swift:246` アプリのプロセスIDなし）、[27英語errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388473512) `testChangeReviewShowsInvalidItemAndPreviewFailure`（値が空。入力直後の照会。`597a9fd6` の待機はこの試行に含まない）。
+- 2回続けて同じ失敗：[26英語バックグラウンド](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388473544) `testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges` がアプリの起動失敗（`ApplicationChecks.swift:246` `Failed to launch`、253.9秒）。偶発とは扱わず、原因を調べる。
+- [27英語errors-W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388473485)：テスト前の `xcrun simctl ui ... appearance` がCoreSimulatorの `addDevicePairAsync` 例外で異常終了した（実行環境）。続く後片付けで、追加した失敗要約が `logs[@]: unbound variable` で止まり、Simulatorの停止・削除と一時領域の削除が行われなかった。ログが一つもない場合、macOSのbash 3.2は `set -u` で空配列の展開を拒否する。Linuxのbash 5では再現しない。空配列でも展開できる形に直し、要約をサブシェルで実行して後片付けを止めないようにした。手動訂正の要約も同様にサブシェル化した。

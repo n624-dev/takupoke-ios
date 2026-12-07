@@ -2,6 +2,7 @@
 import io
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -88,6 +89,32 @@ class FailureSummaryTests(unittest.TestCase):
                 patch("sys.stderr", output):
             self.assertEqual(module.main(["--label", "x", "--exit-status", "1"]), 0)
         self.assertEqual(output.getvalue().strip(), "TAKUPOKE_FAILURE_SUMMARY unavailable: RuntimeError")
+
+
+class RunnerHookTests(unittest.TestCase):
+    def test_app_summary_hook_accepts_no_logs_and_cannot_abort_cleanup(self):
+        # 47707026731 attempt 2: simctl aborted before any phase log, and the empty array
+        # expansion under set -u (bash 3.2 on macOS) stopped the cleanup.
+        source = (ROOT / "tools/test-app-ui.sh").read_text(encoding="utf-8")
+        start = source.index("summarize_failure() {")
+        function = source[start:source.index("\n}\n", start) + 3]
+        self.assertIn('${logs[@]+"${logs[@]}"}', function)
+        self.assertIn('(summarize_failure "$task_exit_status") || true', source)
+        with tempfile.TemporaryDirectory(prefix="takupoke-summary-hook-") as directory:
+            for logs in ([], ["phase.log", "suite.log"]):
+                with self.subTest(logs=logs):
+                    scratch = Path(directory) / f"scratch-{len(logs)}"
+                    scratch.mkdir()
+                    for name in logs:
+                        (scratch / name).write_text("fictional\n")
+                    shell = ("set -euo pipefail\npython3() { shift 2; printf '%s\\n' \"$@\"; }\n"
+                             f"scratch_dir={scratch}\n" + function + "summarize_failure 1\n")
+                    run = subprocess.run(["bash", "-c", shell], text=True, capture_output=True)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    arguments = run.stdout.splitlines()
+                    self.assertEqual(arguments[:2], ["--label", "App UI iOS ? shard ?"])
+                    self.assertEqual(arguments[2:4], ["--exit-status", "1"])
+                    self.assertEqual(arguments[4:], [str(scratch / "phase.log")] if logs else [])
 
 
 if __name__ == "__main__":

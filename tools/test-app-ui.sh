@@ -34,7 +34,7 @@ summarize_failure() {
         if [[ -f "$log" && "$(basename "$log")" != suite.log ]]; then logs+=("$log"); fi
     done
     python3 -B tools/ci_failure_summary.py --label "App UI iOS ${ios_major:-?} ${TKPK_UI_PROBE_CASE:-shard ${shard:-?}}" \
-        --exit-status "$status" "${logs[@]}" || true
+        --exit-status "$status" ${logs[@]+"${logs[@]}"} || true
 }
 stop_hang_watch() {
     if [[ -n "$hang_watch_pid" ]]; then
@@ -101,7 +101,8 @@ cleanup() {
     stage cleanup-enter
     stop_silent_watch
     # First, while a cancelled job still has time: the observed failure in short form.
-    if [[ "$task_exit_status" != "0" ]]; then summarize_failure "$task_exit_status"; fi
+    # A subshell keeps any summary error (e.g. bash 3.2 set -u) from aborting simulator cleanup.
+    if [[ "$task_exit_status" != "0" ]]; then (summarize_failure "$task_exit_status") || true; fi
     local prior_failure_capture="$simulator_ci_failure_screen_attempted"
     local fallback_log="$scratch_dir/runner-failure.log"
     capture_failed_simulator_screen "$task_exit_status" "$simulator_id" "$scratch_dir" > "$fallback_log"

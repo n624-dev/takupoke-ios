@@ -41,8 +41,8 @@ cleanup() {
     stop_silent_watch
     # First, while a cancelled job still has time: the observed failure in short form.
     if [[ "$original_exit" != 0 ]]; then
-        python3 -B tools/ci_failure_summary.py --label "Manual UI ${manual_case:-all}" \
-            --exit-status "$original_exit" "$scratch_dir/manual-ui.log" || true
+        (python3 -B tools/ci_failure_summary.py --label "Manual UI ${manual_case:-all}" \
+            --exit-status "$original_exit" "$scratch_dir/manual-ui.log") || true
     fi
     capture_failed_simulator_screen "$original_exit" "$simulator_id" "$scratch_dir" "$scratch_dir/manual-ui.log" \
         > "$scratch_dir/owned-failure.log"
