@@ -42,8 +42,8 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 311 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 30 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 40 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |
-| [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 158 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
-| [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 106 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
+| [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 161 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
+| [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 114 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
 | [独立した架空PDF・原文契約・固定期待値](test-catalog/fixtures.md) | 13 | Linux契約検査。PDF描画・OCRはApple限定 |
 | [テスト一覧・対象検索・宣言整合性・CI接続](test-catalog/test-catalog.md) | 110 | Linux Python（隔離Gitリポジトリ） |
 | [Windows OCR候補のApple原画素比較（認識器の研究）](test-catalog/ocr-transfer-screen.md) | 9 | Apple macOS26／配布SDK27。iPhone・文書全体・採用合格は対象外 |
@@ -56,4 +56,4 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [従来型Vision・原画素4倍反復の認識器探索](test-catalog/ocr-legacy-line-screen.md) | 5 | Linux比較器／Mac SDK26 Native Vision（研究専用） |
 | [原教室コード・英語専用VisionとEnglishV1の独立比較](test-catalog/ocr-code-english-screen.md) | 14 | Linux契約検査／Mac SDK26 Native Vision（研究専用） |
 | [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 87 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
-| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 102 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |
+| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 105 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |

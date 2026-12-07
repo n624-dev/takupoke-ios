@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`594c44a607921b9d01be17b60e69e6f84498554e23f84167e9a8fd4ba6d053fc`
+`979941fae0522f7cd29d0d647d8dd5f136fe024eadc23133b42d7d48005fce86`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -34,7 +34,10 @@ bash tools/test-manual-ui.sh
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
 - `test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile`
 - `test_scrolled_se_lesson_is_required_in_both_small_language_groups_only`
+- `test_coverage_omits_only_screens_of_waived_tests`
 - `test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions`
+- `test_waived_failed_phase_is_accepted_only_for_the_waived_tests_missing_screens`
+- `test_waiver_admits_a_failed_review_run_and_reports_unreviewed_screens`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
 - `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`
@@ -74,7 +77,7 @@ bash tools/test-manual-ui.sh
 - `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
-- `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`
+- `test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
 

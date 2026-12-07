@@ -8,6 +8,9 @@ hang_watch_pid=""
 hang_stop_path=""
 silent_watch_pid=""
 silent_stop_path=""
+# Phases that failed; later phases still run so every selected case has a result.
+ui_failed_phases=""
+last_phase_failed=0
 host_failure_collected=0
 evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
 if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
@@ -387,12 +390,16 @@ PY_OWNED_UI
             ! capture_week_badges "$log_path" "$phase_status"; then
             if [[ "$phase_status" == "0" ]]; then phase_status=1; fi
         fi
+        last_phase_failed=0
         if [[ "$phase_status" != "0" ]]; then
             collect_host_failure
             # Only the synthetic app runs on this isolated simulator.
             xcrun simctl spawn "$simulator_id" log show --last 10m --style compact \
                 --predicate 'process == "Takupoke" AND eventMessage CONTAINS "Synthetic fixture initialization"' || true
-            exit 1
+            # Record the failure and continue with the remaining phases; the runner still exits 1.
+            last_phase_failed=1
+            ui_failed_phases="${ui_failed_phases:+$ui_failed_phases }$evidence_phase"
+            printf 'TAKUPOKE_UI_PHASE_FAILED phase=%s\n' "$evidence_phase"
         fi
 
     }
@@ -421,13 +428,18 @@ PY_OWNED_UI
             boot_simulator
         fi
         stage "test-phase-$phase-enter"
+        printf 'TAKUPOKE_UI_SELECTED phase=%s %s\n' "$phase" "${selected_checks[*]}"
         check_ui "$scratch_dir/$phase.log" "$phase" "${selected_checks[@]}" test-without-building
-        python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --phase "$phase" \
-            --mode verify --ios "$ios_major" --log "$scratch_dir/$phase.log"
+        if [[ "$last_phase_failed" == "0" ]]; then
+            python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --phase "$phase" \
+                --mode verify --ios "$ios_major" --log "$scratch_dir/$phase.log"
+        fi
         cat "$scratch_dir/$phase.log" >> "$scratch_dir/suite.log"
         stage "test-phase-$phase-complete"
     done < "$scratch_dir/phases"
-    python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode verify --ios "$ios_major" --log "$scratch_dir/suite.log"
+    if [[ -z "$ui_failed_phases" ]]; then
+        python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode verify --ios "$ios_major" --log "$scratch_dir/suite.log"
+    fi
     # Exercise the actual Simulator OS setting as well as live SwiftUI changes.
     if [[ "$system_size_check" == "1" ]]; then
         for content_size in extra-small extra-extra-extra-large accessibility-extra-extra-extra-large; do
@@ -436,13 +448,23 @@ PY_OWNED_UI
             app_container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)"
             mkdir -p "$app_container/Documents"
             printf '%s' "$content_size" > "$app_container/Documents/expected-text-size.txt"
+            printf 'TAKUPOKE_UI_SELECTED phase=%s %s\n' "text-size-$content_size" \
+                -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize
             check_ui "$scratch_dir/os-size.log" "text-size-$content_size" -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize test-without-building
-            python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" --log "$scratch_dir/os-size.log" --system-size-only
+            if [[ "$last_phase_failed" == "0" ]]; then
+                python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" --log "$scratch_dir/os-size.log" --system-size-only
+            fi
             stage "text-size-$content_size-complete"
         done
     fi
     if [[ "${TKPK_UI_PROBE_CASE:-all}" == "notifications" ]]; then
         python3 -B tools/notification_service_trace.py "$simulator_id" || true
+    fi
+    if [[ -n "$ui_failed_phases" ]]; then
+        # Every phase has run once. Fail while the owned device still exists, so the
+        # cleanup collects the host, runtime and accessibility diagnostics before deleting it.
+        printf 'TAKUPOKE_UI_FAILED_PHASES %s\n' "$ui_failed_phases"
+        exit 1
     fi
     collect_launch_trace
     stop_simulator_ci_trace

@@ -493,7 +493,7 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertEqual(result.returncode, 0 if failed is None else 1, result.stdout + result.stderr)
                 builds = [call for call in calls if call[0] == "xcodebuild" and
                           "-resolvePackageDependencies" not in call]
-                expected = cases[:1] if failed == cases[0] else cases
+                expected = cases  # the second case still runs after a failed first case
                 self.assertEqual(len(builds), 1 + len(expected))
                 self.assertEqual(builds[0][-1], "build-for-testing")
                 for build, test in zip(builds[1:], expected, strict=True):
@@ -636,7 +636,9 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         result, calls = self.run_synthetic_runner(27, "B", omit_result=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("XCTest completion differs", result.stderr)
-        self.assertEqual(len([call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" not in call]), 2)
+        # One build and each of the nine phases once; none is accepted without its completion.
+        self.assertEqual(len([call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" not in call]), 10)
+        self.assertIn("TAKUPOKE_UI_FAILED_PHASES ", result.stdout)
 
     def test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up(self):
         result, calls = self.run_synthetic_runner(27, "A", fail_build=True)
@@ -671,7 +673,9 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         self.assertFalse(any("test-without-building" in call for call in calls))
         self.assertTrue(any("devices://device/open?id=00000000-0000-0000-0000-000000000001" in call for call in calls))
 
-    def test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks(self):
+    def test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail(self):
+        # Since 2026-12-08 a failed phase no longer stops the remaining phases, so every
+        # selected case has a result; nothing is retried and the runner still fails.
         for flags, message in (({"fail_tests": True}, None),
                                ({"duplicate_result": True}, "XCTest completion differs")):
             with self.subTest(flags=flags):
@@ -681,15 +685,21 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                     self.assertIn(message, result.stderr)
                 self.assertIn("TAKUPOKE_AX_SERVICES ", result.stdout)
                 observations = [i for i, call in enumerate(calls) if call[-2:] == ["launchctl", "list"]]
-                deletion = calls.index(["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000001"])
+                # iOS 26 B replaces the device before notifications; diagnose the device in use at the end.
+                self.assertEqual(sum(call[:3] == ["xcrun", "simctl", "create"] for call in calls), 2)
+                deletion = len(calls) - 1 - calls[::-1].index(["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000002"])
                 self.assertTrue(observations and all(i < deletion for i in observations))
-                attempts = [call for call in calls if "test-without-building" in call]
-                self.assertEqual(len(attempts), 1)
-                selected = [arg.rsplit("/", 1)[1] for arg in attempts[0]
-                            if arg.startswith("-only-testing:")]
-                self.assertEqual(selected, [manifest.WEEK_MOTION_TEST])
+                attempts = [tuple(arg for arg in call if arg.startswith("-only-testing:"))
+                            for call in calls if "test-without-building" in call]
+                self.assertEqual(len(attempts), 9)
+                self.assertEqual(attempts[0], ("-only-testing:PickerTapChecks/ApplicationChecks/" + manifest.WEEK_MOTION_TEST,))
+                batches = attempts[:6]
+                self.assertEqual(len(set(batches)), 6, "A failed phase is never retried")
+                self.assertEqual(set(attempts[6:]),
+                                 {("-only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize",)})
+                self.assertIn("TAKUPOKE_UI_FAILED_PHASES week-motion ", result.stdout)
                 sizes = [call[-1] for call in calls if "content_size" in call]
-                self.assertEqual(sizes, ["large"])
+                self.assertEqual(sizes, ["large", "large"] + ["extra-small", "extra-extra-extra-large", "accessibility-extra-extra-extra-large"])
 
     def test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios(self):
         for ios in (26, 27):
@@ -702,12 +712,14 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                              if call[:3] == ["xcrun", "simctl", "spawn"] and call[4:6] == ["log", "show"])
                 self.assertLess(host, guest)
                 attempts = [call for call in calls if "test-without-building" in call]
-                self.assertEqual(len(attempts), 6)
-                selected = [arg.rsplit("/", 1)[1] for arg in attempts[-1]
+                # The OS text-size phases still run after the failed notification batch.
+                self.assertEqual(len(attempts), 9)
+                selected = [arg.rsplit("/", 1)[1] for arg in attempts[5]
                             if arg.startswith("-only-testing:")]
                 self.assertEqual(selected, ["testNotificationControlsAndAppearance", manifest.COUNTDOWN_NOTIFICATION_TEST])
+                self.assertIn("TAKUPOKE_UI_FAILED_PHASES notifications\n", result.stdout)
                 self.assertEqual([call[-1] for call in calls if "content_size" in call],
-                                 ["large"] * (2 if ios == 26 else 1))
+                                 ["large"] * (2 if ios == 26 else 1) + ["extra-small", "extra-extra-extra-large", "accessibility-extra-extra-extra-large"])
 
     def test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices(self):
         result, calls = self.run_synthetic_runner(26, "B", fail_notification_boot=True)

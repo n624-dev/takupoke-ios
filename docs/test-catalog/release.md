@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`c1647d7b767c1f7e96163df94acc6caa75ed8f60ab01d6eaae2b8916fef7fff5`
+`043f47a376b46bc6671ceb9f1d8156d9f30e3adb6881854881dd3a3ef2dca311`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -24,6 +24,7 @@ python3 -B -m unittest discover -s tests -v
 - [tools/publish.py](../../tools/publish.py)
 - [tools/release.py](../../tools/release.py)
 - [tools/release_gate.py](../../tools/release_gate.py)
+- [tools/release_waiver.py](../../tools/release_waiver.py)
 - [tools/resolve-xcode-packages.sh](../../tools/resolve-xcode-packages.sh)
 - [tools/timed_command.py](../../tools/timed_command.py)
 
@@ -127,6 +128,17 @@ python3 -B -m unittest discover -s tests -v
 - `test_missing_job_times_out_with_bounded_wait`
 - `test_api_failure_aborts_instead_of_allowing_publication`
 - `test_cli_rejects_untrusted_context_without_api_calls`
+
+## [tests/test_release_waiver.py](../../tests/test_release_waiver.py)
+
+- `test_empty_request_is_no_waiver`
+- `test_exact_user_approval_is_required_for_allowed_tests_only`
+- `test_only_waived_failures_with_every_other_selected_test_passing`
+- `test_unwaivable_shapes_are_rejected`
+- `test_job_must_fail_only_in_its_ui_test_step`
+- `test_waived_job_and_skipped_localization_are_accepted_from_their_logs`
+- `test_any_unwaivable_failure_still_blocks`
+- `test_without_waiver_a_failed_check_is_rejected_immediately`
 
 ## [tests/test_timed_command.py](../../tests/test_timed_command.py)
 

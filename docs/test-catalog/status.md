@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`670aa1ebc464626db72513b08fb863406b80d04902b59b6b4c600070c69d5f22`
+`f535d9c857241d2abef8f7126c22ae4ffd94108a90244dd178a1265a23080b14`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -121,6 +121,6 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
-- `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`
+- `test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`

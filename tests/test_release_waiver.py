@@ -1,0 +1,137 @@
+"""The user's release waiver accepts only exact, Apple-screen test failures."""
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import release_gate as gate
+import release_waiver as waiver
+
+COMMIT = "a" * 40
+FILES = "testSetupAndMaterialsCancelTheNativeFilePicker"
+SIZE = "testTimetableUsesSystemTextSize"
+PREFIX = "-only-testing:PickerTapChecks/ApplicationChecks/"
+
+
+def case(name, result):
+    return f"2026-12-08T01:00:00.0000000Z Test Case '-[PickerTapChecks.ApplicationChecks {name}]' {result} (1.0 seconds).\n"
+
+
+def log(results, *, selected=None, completed=True, extra=""):
+    selected = selected or [[name] for name, _ in results]
+    text = "".join(f"TAKUPOKE_UI_SELECTED phase=p{i} " + " ".join(PREFIX + name for name in names) + "\n"
+                   for i, names in enumerate(selected))
+    text += "".join(case(name, result) for name, result in results) + extra
+    return text + ("TAKUPOKE_UI_FAILED_PHASES p0\n" if completed else "")
+
+
+class WaiverParsingTests(unittest.TestCase):
+    def test_empty_request_is_no_waiver(self):
+        self.assertEqual(waiver.parse(COMMIT, "", ""), frozenset())
+
+    def test_exact_user_approval_is_required_for_allowed_tests_only(self):
+        tests = "testVoiceOverReadsTimetableCard," + FILES
+        approval = waiver.approval_text(COMMIT, {FILES, "testVoiceOverReadsTimetableCard"})
+        self.assertEqual(approval, f"User waived {COMMIT} {FILES},testVoiceOverReadsTimetableCard")
+        self.assertEqual(waiver.parse(COMMIT, tests, approval), {FILES, "testVoiceOverReadsTimetableCard"})
+        for tests, approval in (
+                (FILES, ""), (FILES, waiver.approval_text("b" * 40, {FILES})), ("", "User waived"),
+                (FILES + "," + FILES, waiver.approval_text(COMMIT, {FILES})),
+                # Notification delivery stays required (user decision 2026-12-06).
+                ("testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",
+                 waiver.approval_text(COMMIT, {"testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges"})),
+                ("testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable",
+                 waiver.approval_text(COMMIT, {"testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable"}))):
+            with self.subTest(tests=tests, approval=approval):
+                with self.assertRaises(ValueError):
+                    waiver.parse(COMMIT, tests, approval)
+        self.assertNotIn("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce", waiver.WAIVABLE_TESTS)
+
+
+class WaiverLogTests(unittest.TestCase):
+    def test_only_waived_failures_with_every_other_selected_test_passing(self):
+        text = log([("testA", "passed"), (FILES, "failed"), (SIZE, "passed"), (SIZE, "passed")],
+                   selected=[["testA", FILES], [SIZE], [SIZE]])
+        self.assertEqual(waiver.failed_tests(text, {FILES}), [FILES])
+
+    def test_unwaivable_shapes_are_rejected(self):
+        cases = {
+            "other failure": log([("testA", "failed"), (FILES, "failed")]),
+            "no failure": log([("testA", "passed")]),
+            "phases cut short": log([("testA", "passed"), (FILES, "failed")], completed=False),
+            "missing result": log([(FILES, "failed")], selected=[["testA", FILES]]),
+            "missing repeat": log([(FILES, "failed"), (SIZE, "passed")], selected=[[FILES], [SIZE], [SIZE]]),
+            "unselected result": log([(FILES, "failed"), ("testB", "passed")], selected=[[FILES]]),
+            "skipped": log([(FILES, "failed"), ("testA", "skipped")]),
+            "runner error": log([(FILES, "failed")], extra="Testing failed:\n\tMach error -308\n"),
+            "deadline": log([(FILES, "failed")], extra="TIMING timeout: App UI runner, limit=4200s\n"),
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(ValueError):
+                    waiver.failed_tests(text, {FILES})
+
+    def test_job_must_fail_only_in_its_ui_test_step(self):
+        text = log([("testA", "passed"), (FILES, "failed")])
+        steps = [{"name": "Set up job", "conclusion": "success"},
+                 {"name": "Exercise the additional warning and recovery routes at standard size", "conclusion": "failure"},
+                 {"name": "Retain the fictional screenshots and manifests for direct review", "conclusion": "success"}]
+        job = {"name": "Application iOS 27 UI W2", "status": "completed", "conclusion": "failure", "steps": steps}
+        self.assertEqual(waiver.waivable_job(job, text, {FILES}), [FILES])
+        for changed in ({**job, "conclusion": "cancelled"},
+                        {**job, "steps": steps[:2] + [{**steps[2], "conclusion": "failure"}]},
+                        {**job, "steps": [{"name": "Prepare exact iOS 26.5 with the shipping SDK", "conclusion": "failure"}]}):
+            with self.subTest(job=changed):
+                with self.assertRaises(ValueError):
+                    waiver.waivable_job(changed, text, {FILES})
+
+
+class GateWaiverTests(unittest.TestCase):
+    def jobs(self, **overrides):
+        jobs = []
+        for index, name in enumerate(sorted(gate.REQUIRED)):
+            jobs.append({"id": index + 1, "name": name, "run_id": 7, "run_attempt": 2, "head_sha": COMMIT,
+                         "status": "completed", "conclusion": "success"})
+        jobs.append({"id": 900, "name": "native-localization / Native iOS / localization-27-errors-W2", "run_id": 7,
+                     "run_attempt": 2, "head_sha": COMMIT, "status": "completed", "conclusion": "success"})
+        for job in jobs:
+            job.update(overrides.get(job["name"], {}))
+        return jobs
+
+    def failed(self, name):
+        return {"conclusion": "failure", "steps": [{"name": "Exercise app screens", "conclusion": "failure"}]}
+
+    def test_waived_job_and_skipped_localization_are_accepted_from_their_logs(self):
+        native = "native-localization / Native iOS / localization-27-errors-W2"
+        jobs = self.jobs(**{"Application iOS 27 UI W2": self.failed("w2"),
+                            gate.LOCALIZATION_JOB: {"conclusion": "skipped"},
+                            native: {"conclusion": "failure", "steps": [
+                                {"name": "Test real product UI localization with fictional data", "conclusion": "failure"}]}})
+        logs = {job["id"]: log([("testA", "passed"), (FILES, "failed")]) for job in jobs}
+        accepted = gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={FILES},
+                                       read_log=logs.__getitem__)
+        self.assertEqual(set(accepted), {"Application iOS 27 UI W2", native})
+
+    def test_any_unwaivable_failure_still_blocks(self):
+        jobs = self.jobs(**{"Application iOS 27 UI W2": self.failed("w2"),
+                            "Distribution tests": {"conclusion": "failure", "steps": []}})
+        with self.assertRaises(ValueError):
+            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={FILES},
+                                read_log=lambda _id: log([(FILES, "failed")]))
+        other_attempt = self.jobs(**{"Application iOS 27 UI W2": {**self.failed("w2"), "run_attempt": 1}})
+        with self.assertRaises(ValueError):
+            gate.require_waived(other_attempt, run_id=7, attempt=2, commit=COMMIT, waived={FILES},
+                                read_log=lambda _id: log([(FILES, "failed")]))
+
+    def test_without_waiver_a_failed_check_is_rejected_immediately(self):
+        jobs = self.jobs(**{"Application iOS 27 UI W2": self.failed("w2")})
+        run = {"id": 7, "run_attempt": 2, "head_sha": COMMIT, "head_branch": "main", "event": "workflow_dispatch",
+               "repository": {"full_name": gate.REPOSITORY}}
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            gate.check_snapshot(run, jobs, run_id=7, attempt=2, commit=COMMIT)
+        self.assertEqual(gate.check_snapshot(run, jobs, run_id=7, attempt=2, commit=COMMIT, waived={FILES}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

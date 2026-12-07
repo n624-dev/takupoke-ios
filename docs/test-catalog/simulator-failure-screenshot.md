@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`cb1dfadf9e020383bbc86470ad16edcb5a1de12b856c71f8823813a6ae94f62d`
+`b9ceb81773bbac16cec2c4329f6579fc6db630c4c4a5b483875f4e333d2a6f3d`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -44,7 +44,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
-- `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`
+- `test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
 

@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import time
+from release_waiver import parse as parse_waiver, waivable_job
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 
 REPOSITORY = "n624-dev/takupoke-ios"
@@ -12,6 +13,7 @@ WARNING_EVIDENCE_JOBS = {"Warning evidence / small-dark", "Warning evidence / sm
                          "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
                          "Warning evidence / permission-ios27"}
 LOCALIZATION_JOB = "Localization checks"
+NATIVE_LOCALIZATION_PREFIX = "native-localization / "
 REQUIRED = (ALL_UI_REQUIRED_JOBS | WARNING_EVIDENCE_JOBS
             | {"Distribution tests", "Native PDF and recovery tests", LOCALIZATION_JOB})
 
@@ -23,7 +25,7 @@ def api(path, *, pages=False):
     return json.loads(subprocess.check_output(args + [path], text=True))
 
 
-def check_snapshot(run, jobs, *, run_id, attempt, commit):
+def check_snapshot(run, jobs, *, run_id, attempt, commit, waived=frozenset()):
     if (run.get("id") != run_id or run.get("run_attempt") != attempt
             or run.get("head_sha") != commit or run.get("head_branch") != "main"
             or run.get("repository", {}).get("full_name") != REPOSITORY
@@ -40,15 +42,50 @@ def check_snapshot(run, jobs, *, run_id, attempt, commit):
                 or job.get("head_sha") != commit):
             raise ValueError("Required check belongs to another run, attempt or commit")
         found[name] = job
-        if job.get("status") == "completed" and job.get("conclusion") != "success":
+        if job.get("status") == "completed" and job.get("conclusion") != "success" and not waived:
             raise ValueError("Required check did not succeed: " + name)
     pending = sorted(name for name in REQUIRED
                      if name not in found or found[name].get("status") != "completed")
     return pending
 
 
+def job_log(job_id):
+    return subprocess.check_output(["gh", "api", f"repos/{REPOSITORY}/actions/jobs/{job_id}/logs"],
+                                   text=True, errors="replace", timeout=120)
+
+
+def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
+    """Accept unsuccessful required checks only as the user's exact waiver allows."""
+    by_name = {job.get("name"): job for job in jobs}
+    accepted = {}
+
+    def accept(job):
+        if (job.get("run_id") != run_id or job.get("run_attempt") != attempt or job.get("head_sha") != commit):
+            raise ValueError("A waived check belongs to another run, attempt or commit")
+        accepted[job["name"]] = waivable_job(job, read_log(job["id"]), waived)
+
+    for name in sorted(REQUIRED):
+        job = by_name[name]
+        if job.get("conclusion") == "success":
+            continue
+        if name == LOCALIZATION_JOB and job.get("conclusion") == "skipped":
+            natives = [item for item in jobs if item.get("name", "").startswith(NATIVE_LOCALIZATION_PREFIX)]
+            if not natives:
+                raise ValueError("Native localization checks are missing")
+            for native in natives:
+                if native.get("conclusion") != "success":
+                    accept(native)
+            continue
+        accept(job)
+    if not accepted:
+        raise ValueError("A waiver was given but every required check succeeded; publish without it")
+    for name, tests in sorted(accepted.items()):
+        print(f"Waived by the user: {name}: {', '.join(tests)}", flush=True)
+    return accepted
+
+
 def wait_for_checks(run_id, attempt, commit, *, timeout=2400, interval=60,
-                    read=api, clock=time.monotonic, sleep=time.sleep):
+                    read=api, clock=time.monotonic, sleep=time.sleep, waived=frozenset(), read_log=job_log):
     deadline = clock() + timeout
     previous = None
     while True:
@@ -57,10 +94,13 @@ def wait_for_checks(run_id, attempt, commit, *, timeout=2400, interval=60,
         pages = read(f"repos/{REPOSITORY}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100",
                      pages=True)
         jobs = [job for page in pages for job in page["jobs"]]
-        pending = check_snapshot(run, jobs, run_id=run_id, attempt=attempt, commit=commit)
+        pending = check_snapshot(run, jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived)
         if clock() > deadline:
             raise TimeoutError("Required publication checks timed out")
         if not pending:
+            if waived and any(job.get("conclusion") != "success" for job in jobs if job.get("name") in REQUIRED):
+                require_waived(jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived, read_log=read_log)
+                return
             print("All required checks succeeded for this run, attempt and commit.", flush=True)
             return
         if pending != previous:
@@ -85,7 +125,8 @@ def main():
     commit = os.environ["GITHUB_SHA"]
     if run_id <= 0 or attempt <= 0 or len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
         raise ValueError("Invalid publication context")
-    wait_for_checks(run_id, attempt, commit, timeout=args.timeout_seconds)
+    waived = parse_waiver(commit, os.environ.get("TKPK_WAIVED_TESTS", ""), os.environ.get("TKPK_WAIVER_APPROVAL", ""))
+    wait_for_checks(run_id, attempt, commit, timeout=args.timeout_seconds, waived=waived)
 
 
 if __name__ == "__main__":

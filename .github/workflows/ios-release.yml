@@ -18,6 +18,12 @@ on:
         type: string
       user_review:
         description: Exact approval attestation from the user after visual review
+      waived_tests:
+        description: Comma-separated Apple-screen UI tests the user waived for this commit (release_waiver.py)
+        type: string
+      waiver_approval:
+        description: "The user's exact waiver approval: User waived <commit> <tests>"
+        type: string
         type: string
 
 permissions:
@@ -610,10 +616,14 @@ jobs:
   release:
     name: Build and publish AltStore release
     needs: [checks, native-parsing, simulator-27-a, simulator-27-b, simulator-26-a, simulator-26-b, manual-27, manual-26, simulator-warning, warning-evidence-boundaries, localization-ready]
+    # Without a waiver every required check must succeed. With one, the job also starts after
+    # failed checks and release_gate.py accepts only failures the exact waiver allows.
     if: >-
+      always() && !cancelled() &&
       github.repository == 'n624-dev/takupoke-ios' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.review_run != '' && inputs.review_attempt != '' &&
-      inputs.codex_review != '' && inputs.user_review != ''
+      inputs.codex_review != '' && inputs.user_review != '' &&
+      (success() || inputs.waived_tests != '' && inputs.waiver_approval != '')
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -651,6 +661,8 @@ jobs:
       - name: Require this run's simulator checks before publishing
         env:
           GH_TOKEN: ${{ github.token }}
+          TKPK_WAIVED_TESTS: ${{ inputs.waived_tests }}
+          TKPK_WAIVER_APPROVAL: ${{ inputs.waiver_approval }}
         run: python3 -B tools/release_gate.py
       - name: Require both direct visual reviews and publish verified uploads together
         env:
@@ -659,6 +671,8 @@ jobs:
           TKPK_REVIEW_ATTEMPT: ${{ inputs.review_attempt }}
           TKPK_CODEX_REVIEW: ${{ inputs.codex_review }}
           TKPK_USER_REVIEW: ${{ inputs.user_review }}
+          TKPK_WAIVED_TESTS: ${{ inputs.waived_tests }}
+          TKPK_WAIVER_APPROVAL: ${{ inputs.waiver_approval }}
         run: python3 -B tools/publish.py --output "$RUNNER_TEMP/takupoke-output"
       - name: Remove build outputs
         if: always()

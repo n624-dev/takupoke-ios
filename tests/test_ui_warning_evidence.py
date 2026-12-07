@@ -2,6 +2,7 @@
 import argparse
 import base64
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
@@ -9,6 +10,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest.mock import patch
 import zipfile
 import zlib
@@ -317,6 +319,25 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 with self.subTest(language=language), self.assertRaisesRegex(ValueError, f"{checkpoint}/small-dark-timetable/{language}"):
                     review.check_coverage(without_lesson)
 
+    def test_coverage_omits_only_screens_of_waived_tests(self):
+        files = "testSetupAndMaterialsCancelTheNativeFilePicker"
+        registered = {key: entry for key, entry in evidence.checkpoints().items()
+                      if entry[0] in (files, TEST) and "captureProfile" not in entry[1]}
+        complete = {(key, major, "light", "large", "iPhone 16", language) for key in registered
+                    for major in (26, 27) for language in ("ja", "en")}
+        without_files = {item for item in complete if registered[item[0]][0] != files}
+        with patch.object(review, "read_json", return_value={"requiredCheckpoints": list(registered)}), \
+                patch.object(review, "checkpoints", return_value=registered):
+            review.check_coverage(complete)
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                review.check_coverage(without_files)
+            output = io.StringIO()
+            with redirect_stdout(output):
+                review.check_coverage(without_files, waived={files})
+            self.assertIn("Not reviewed under the user's waiver: ", output.getvalue())
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                review.check_coverage(without_files - {next(iter(without_files))}, waived={files})
+
     def test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions(self):
         test = "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption"
         positions = {"merged": "first-day-merged-periods", "next-day": "second-day-first-period"}
@@ -381,6 +402,48 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             archive.writestr(manifest["phase"] + "/manifest.json", json.dumps(manifest))
             archive.writestr(manifest["phase"] + "/" + capture["file"], png)
         return path
+
+    def test_waived_failed_phase_is_accepted_only_for_the_waived_tests_missing_screens(self):
+        files = "testSetupAndMaterialsCancelTheNativeFilePicker"
+        registered = evidence.checkpoints()
+        files_captures = sorted(identifier for identifier, (test, _) in registered.items() if test == files)
+        self.assertTrue(files_captures)
+        self.export_fixture()
+        capture = self.collect()[0]
+        failure = {"id": "failure-diagnostic", "state": "test-failure", "screen": "simulator", "test": files,
+                   "file": "failure-diagnostic.png", "sha256": hashlib.sha256(PNG).hexdigest()}
+        failed = dict(result="failed", tests=[files, TEST], missing=files_captures)
+        path = self.make_archive(capture=capture, **failed)
+        with zipfile.ZipFile(path, "a") as archive:
+            archive.writestr("ios-26-remaining/failure-diagnostic.png", PNG)
+        manifest_with_failure = None
+        with zipfile.ZipFile(path) as archive:
+            manifest_with_failure = json.loads(archive.read("ios-26-remaining/manifest.json"))
+        manifest_with_failure["screenshots"].append(failure)
+        rebuilt = self.root / "waived.zip"
+        with zipfile.ZipFile(path) as source, zipfile.ZipFile(rebuilt, "w") as archive:
+            for item in source.infolist():
+                data = source.read(item.filename)
+                if item.filename.endswith("manifest.json"):
+                    data = json.dumps(manifest_with_failure).encode("utf-8")
+                archive.writestr(item.filename, data)
+        requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            review.inspect_archive(rebuilt, **requirements)
+        _, images = review.inspect_archive(rebuilt, waived={files}, **requirements)
+        self.assertEqual(images, [(CAPTURE, 26, "light", "large", "iPhone 16", "ja")])
+        # A missing screen of any other test is never covered by the waiver.
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            review.inspect_archive(self.make_archive(capture=capture, **(failed | {"missing": [CAPTURE]})),
+                                   waived={files}, **requirements)
+
+    def test_waiver_admits_a_failed_review_run_and_reports_unreviewed_screens(self):
+        run = {"id": 123, "run_attempt": 2, "head_sha": COMMIT, "path": ".github/workflows/ios-release.yml",
+               "repository": {"full_name": review.REPO}, "head_branch": "main", "event": "workflow_dispatch",
+               "status": "completed", "conclusion": "failure"}
+        with self.assertRaises(ValueError):
+            review.validate_run(run, COMMIT, 123, 2)
+        review.validate_run(run, COMMIT, 123, 2, waived={"testVoiceOverReadsTimetableCard"})
 
     def test_review_checks_exact_commit_attempt_and_file_bytes(self):
         result = self.make_archive()

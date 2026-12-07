@@ -694,6 +694,7 @@
         "tools/publish.py",
         "tools/release.py",
         "tools/release_gate.py",
+        "tools/release_waiver.py",
         "tools/resolve-xcode-packages.sh",
         "tools/timed_command.py"
       ],
@@ -705,6 +706,7 @@
         "tests/test_github_api_response.py",
         "tests/test_parallel_build.py",
         "tests/test_release_gate.py",
+        "tests/test_release_waiver.py",
         "tests/test_timed_command.py",
         "tests/test_xcode_package_resolution.py",
         "tests/ObservedScreenGeometryTests.swift"

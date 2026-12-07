@@ -66,18 +66,21 @@ def evidence_name(group, attempt):
     return f"warning-evidence-{group}-attempt-{attempt}"
 
 
-def validate_run(run, commit, run_id, attempt):
+def validate_run(run, commit, run_id, attempt, waived=frozenset()):
+    # A user waiver (release_waiver.py) admits a failed attempt; its jobs are checked separately.
+    concluded = ("success", "failure") if waived else ("success",)
     if (run.get("id") != run_id or run.get("run_attempt") != attempt or run.get("head_sha") != commit
             or run.get("path") != ".github/workflows/ios-release.yml"
             or run.get("repository", {}).get("full_name") != REPO or run.get("head_branch") != "main"
             or run.get("event") not in ("push", "workflow_dispatch")
-            or run.get("status") != "completed" or run.get("conclusion") != "success"):
+            or run.get("status") != "completed" or run.get("conclusion") not in concluded):
         raise ValueError("Review must reference a successful, completed publication-workflow attempt for this main commit")
 
 
 def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iPhone 16", profile="ja",
-                    expected_tests=None, artifact_group=None):
+                    expected_tests=None, artifact_group=None, waived=frozenset()):
     registered = checkpoints()
+    waived_ids = {identifier for identifier, (test, _) in registered.items() if test in waived}
     expected_language = language_settings(profile)
     small_timetable_artifact = profile in SMALL_TIMETABLE_ARTIFACTS and artifact_group == SMALL_TIMETABLE_ARTIFACTS[profile]
     images = []
@@ -99,11 +102,14 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                 raise ValueError("Screenshot manifest is unexpectedly large")
             raw = bundle.read(name)
             manifest = json.loads(raw)
+            # Under a user waiver a failed phase is accepted when only waived tests' screens are missing.
+            failed_phase = (bool(waived) and manifest.get("result") == "failed"
+                            and set(manifest.get("missing", [None])) <= waived_ids)
             if (manifest.get("schemaVersion") != MANIFEST_SCHEMA or any(manifest.get(key) != value for key, value in expected_language.items()) or manifest.get("commit") != commit
                     or manifest.get("runID") != run_id or manifest.get("attempt") != attempt
                     or manifest.get("phase") != str(PurePosixPath(name).parent)
-                    or manifest.get("result") != "passed" or manifest.get("exportFailed")
-                    or manifest.get("missing") != []
+                    or (manifest.get("result") != "passed" and not failed_phase) or manifest.get("exportFailed")
+                    or (manifest.get("missing") != [] and not failed_phase)
                     or manifest.get("iOS") != {26: "26.5", 27: "27.0"}[major]
                     or manifest.get("device") != expected_device or not manifest.get("runtimeBuild")
                     or manifest.get("sdk") != "27.2" or manifest.get("appearance") not in ("light", "dark")
@@ -116,6 +122,14 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
             seen = set()
             for capture in manifest["screenshots"]:
                 identifier = capture["id"]
+                if failed_phase and identifier == "failure-diagnostic" and capture.get("state") == "test-failure":
+                    # The failure image is kept with its phase but is not a reviewed route.
+                    member = str(PurePosixPath(name).with_name(capture.get("file", "")))
+                    if (member not in paths or member in accounted or bundle.getinfo(member).file_size > MAX_BYTES
+                            or capture.get("sha256") != hashlib.sha256(bundle.read(member)).hexdigest()):
+                        raise ValueError("Failure diagnostic image missing or altered")
+                    accounted.add(member)
+                    continue
                 if identifier not in registered or identifier in seen:
                     raise ValueError("Unexpected or repeated screenshot checkpoint")
                 test, catalog_record = registered[identifier]
@@ -150,13 +164,13 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
             raise ValueError("Screenshot artifact contains unexpected files or has no manifest")
     if expected_tests is not None:
         required = {identifier for identifier, (test, entry) in registered.items() if test in expected_tests
-                    and ("captureProfile" not in entry or small_timetable_artifact)}
-        if {item[0] for item in images} != required:
+                    and test not in waived and ("captureProfile" not in entry or small_timetable_artifact)}
+        if {item[0] for item in images} - waived_ids != required:
             raise ValueError("A dedicated screenshot artifact lacks a registered native checkpoint")
     return digest.hexdigest(), images
 
 
-def check_coverage(images):
+def check_coverage(images, waived=frozenset()):
     images = set(images)
     required = set(read_json(CATALOG)["requiredCheckpoints"])
     registered = checkpoints()
@@ -196,14 +210,25 @@ def check_coverage(images):
             for language in languages:
                 if test == case and (identifier, os_version, appearance, size, device, language) not in images:
                     missing.append(f"{identifier}/{profile}/{language}")
+    unreviewed = sorted(item for item in missing if registered.get(item.split("/", 1)[0], ("",))[0] in waived)
+    if unreviewed:
+        print("Not reviewed under the user's waiver: " + ", ".join(unreviewed), flush=True)
+    missing = [item for item in missing if item not in unreviewed]
     if absent or missing:
         raise ValueError("Screenshot verification is incomplete. Missing route or native capture: "
                          + ", ".join(sorted(absent) + missing))
 
 
-def review_digest(commit, run_id, attempt, read=gh):
+def review_digest(commit, run_id, attempt, read=gh, waived=frozenset(), read_log=None):
     base = f"repos/{REPO}/actions"
-    validate_run(read(f"{base}/runs/{run_id}"), commit, run_id, attempt)
+    validate_run(read(f"{base}/runs/{run_id}"), commit, run_id, attempt, waived)
+    if waived:
+        from release_gate import REQUIRED, job_log, require_waived
+        jobs = [job for page in read(f"{base}/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", pages=True)
+                for job in page["jobs"]]
+        if any(job.get("conclusion") != "success" for job in jobs if job.get("name") in REQUIRED):
+            require_waived(jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived,
+                           read_log=read_log or job_log)
     pages = read(f"{base}/runs/{run_id}/artifacts?per_page=100", pages=True)
     by_name = {}
     expected = {evidence_name(group, attempt): (*context, "ja", group) for group, context in ARTIFACTS.items()}
@@ -234,11 +259,12 @@ def review_digest(commit, run_id, attempt, read=gh):
             major, device, profile, group = expected[name]
             digest, observed = inspect_archive(path, commit=commit, run_id=run_id, attempt=attempt,
                                                major=major, expected_device=device, profile=profile,
-                                               expected_tests=dedicated_tests.get(name), artifact_group=group)
+                                               expected_tests=dedicated_tests.get(name), artifact_group=group,
+                                               waived=waived)
             evidence[name] = digest
             images.extend(observed)
             path.unlink()
-    check_coverage(images)
+    check_coverage(images, waived)
     if duplicates := [entry[0] for entry, count in Counter(images).items() if count > 1]:
         raise ValueError("Ambiguous screenshot evidence: " + ", ".join(sorted(duplicates)))
     return hashlib.sha256(json.dumps(evidence, sort_keys=True).encode("utf-8")).hexdigest()
@@ -257,7 +283,9 @@ def require_release_review(commit, environment=os.environ):
     attempt = int(environment["TKPK_REVIEW_ATTEMPT"])
     if min(run_id, attempt) < 1:
         raise ValueError("An exact review run and attempt are required")
-    digest = review_digest(commit, run_id, attempt)
+    from release_waiver import parse as parse_waiver
+    waived = parse_waiver(commit, environment.get("TKPK_WAIVED_TESTS", ""), environment.get("TKPK_WAIVER_APPROVAL", ""))
+    digest = review_digest(commit, run_id, attempt, waived=waived)
     require_review_receipts(commit, run_id, attempt, digest,
                             environment["TKPK_CODEX_REVIEW"], environment["TKPK_USER_REVIEW"])
     print("Verified both direct visual-review attestations for screenshot SHA-256 " + digest)
@@ -268,12 +296,16 @@ def main():
     parser.add_argument("--commit", default=os.environ.get("GITHUB_SHA"))
     parser.add_argument("--run", required=True, type=int)
     parser.add_argument("--attempt", required=True, type=int)
+    parser.add_argument("--waived-tests", default="", help="Comma-separated tests the user waived for this commit")
+    parser.add_argument("--waiver-approval", default="", help="The user's exact waiver approval text")
     args = parser.parse_args()
     if not args.commit or len(args.commit) != 40 or any(c not in "0123456789abcdef" for c in args.commit):
         parser.error("An exact source commit is required")
     if min(args.run, args.attempt) < 1:
         parser.error("An exact review run and attempt are required")
-    digest = review_digest(args.commit, args.run, args.attempt)
+    from release_waiver import parse as parse_waiver
+    waived = parse_waiver(args.commit, args.waived_tests, args.waiver_approval)
+    digest = review_digest(args.commit, args.run, args.attempt, waived=waived)
     print("Verified screenshot evidence SHA-256 " + digest)
 
 

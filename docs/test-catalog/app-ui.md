@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`1ae1789bdccdbc48d621d3778e5505f2ac5670654cac7f00c3089fdcd31d0dc3`
+`0620365d979e18b80d47bc4f5d12bc10ff1f09c413f29e6266f40711b5c855da`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -379,7 +379,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
-- `test_failed_or_duplicate_first_batch_stops_without_retry_or_size_checks`
+- `test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
 
