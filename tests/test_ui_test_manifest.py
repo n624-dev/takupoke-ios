@@ -2163,11 +2163,24 @@ METHOD
                 self.assertIn("if: always()\n        " + cleanup, block)
                 self.assertLess(block.index("bash tools/test-manual-ui.sh"), block.index(cleanup))
         simulator = workflow.split("  simulator-27-a:\n", 1)[1].split("  manual-27:\n", 1)[0]
-        for ios, shard, minutes in ((27, "a", 75), (27, "b", 75), (26, "a", 80), (26, "b", 90)):
-            block = workflow.split(f"  simulator-{ios}-{shard}:\n", 1)[1]
+        # Each app UI runner stops itself early enough to print its failure summary and
+        # clean up before the job deadline: step limit + 120 s grace + preparation + 2 min.
+        for job, minutes, step, preparation in (("simulator-27-a", 75, 4200, 1), ("simulator-27-b", 80, 4500, 1),
+                                                ("simulator-26-a", 95, 5100, 5), ("simulator-26-b", 90, 4800, 5),
+                                                ("simulator-warning", 75, 3900, 5),
+                                                ("warning-evidence-boundaries", 45, 1800, 11)):
+            block = workflow.split(f"  {job}:\n", 1)[1]
             block = re.split(r"^  [a-z][a-z0-9-]*:\s*$", block, maxsplit=1, flags=re.MULTILINE)[0]
-            self.assertEqual(re.findall(r"^    timeout-minutes: (\d+)$", block, re.MULTILINE),
-                             [str(minutes)], (ios, shard))
+            self.assertEqual(re.findall(r"^    timeout-minutes: (\d+)$", block, re.MULTILINE), [str(minutes)], job)
+            runner = (f'python3 -B tools/timed_command.py --timeout {step} --cleanup-grace 120 '
+                      '"App UI runner" bash tools/test-app-ui.sh')
+            self.assertEqual(block.count(runner), 1, job)
+            self.assertEqual(block.count("bash tools/test-app-ui.sh"), 1, job)
+            self.assertLessEqual(step + 120 + (preparation + 2) * 60, minutes * 60, job)
+        localization = (ROOT / ".github/workflows/ios-localization.yml").read_text(encoding="utf-8")
+        self.assertIn('run: python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 '
+                      '"App UI runner" bash tools/test-app-ui.sh\n', localization)
+        self.assertLessEqual(3900 + 120 + (5 + 2) * 60, 75 * 60)
         self.assertNotIn("test-manual-ui.sh", simulator)
         probe=(ROOT/".github/workflows/manual-input-native-probe.yml").read_text(encoding="utf-8")
         for case in original|{selected,withdrawal}:

@@ -69,7 +69,7 @@ jobs:
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Test real product UI localization with fictional data
         if: matrix.case == ''
-        run: bash tools/test-app-ui.sh
+        run: python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
       - name: Test localized manual correction and recovery
         if: matrix.case != ''
         run: bash tools/test-manual-ui.sh
