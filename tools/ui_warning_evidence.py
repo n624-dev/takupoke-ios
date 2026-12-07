@@ -10,6 +10,7 @@ import zlib
 
 from simulator_failure_screenshot import native_failure_screenshot, PNG_END, PNG_START
 from ui_test_manifest import TIMETABLE_WARNING_TEST
+from xctest_spindump_excerpt import print_from_export as print_spindumps
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tests/ui-warning-evidence.json"
@@ -254,6 +255,12 @@ def collect(args):
                             raise
                         print("XCTest attachment export timed out; retrying once in a fresh directory.", flush=True)
                         continue
+                    if args.result == "failed" and (export_dir / "manifest.json").is_file():
+                        # A launch or idle timeout attaches a spindump; show why before the files are removed.
+                        try:
+                            print_spindumps(export_dir, read_json(export_dir / "manifest.json"))
+                        except Exception as error:  # Diagnostics never change the evidence result.
+                            print(f"TAKUPOKE_SPINDUMP unavailable: {type(error).__name__}", flush=True)
                     if (export_dir / "manifest.json").is_file():
                         records = export_checkpoints(export_dir, output, selected, registered, args.text_size, args.language)
                     break

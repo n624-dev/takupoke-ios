@@ -660,11 +660,13 @@
       ],
       "sources": [
         "tools/ui_warning_evidence.py",
+        "tools/xctest_spindump_excerpt.py",
         "tools/review_ui_warning_evidence.py",
         "tests/ui-warning-evidence.json"
       ],
       "checks": [
         "tests/test_ui_warning_evidence.py",
+        "tests/test_xctest_spindump_excerpt.py",
         "tests/test_application_ui_runner.py",
         "tests/test_manual_ui_runner.py",
         "tests/test_distribution.py",

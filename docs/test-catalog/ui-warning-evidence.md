@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`e1703f6f0b3d6ecd4119d3a8279b650cbf176ba8302fef8048b9f47592e6ec24`
+`998ecf5a0fa6a50dc8e48425b0afdfabb37e9bbd2331b5931866d03539cc78aa`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -14,6 +14,7 @@ bash tools/test-manual-ui.sh
 ## 変更時に確認するソース
 
 - [tools/ui_warning_evidence.py](../../tools/ui_warning_evidence.py)
+- [tools/xctest_spindump_excerpt.py](../../tools/xctest_spindump_excerpt.py)
 - [tools/review_ui_warning_evidence.py](../../tools/review_ui_warning_evidence.py)
 - [tests/ui-warning-evidence.json](../../tests/ui-warning-evidence.json)
 
@@ -42,6 +43,14 @@ bash tools/test-manual-ui.sh
 - `test_passing_xctest_without_its_required_capture_fails_collection`
 - `test_timed_out_attachment_export_uses_a_clean_directory_once`
 - `test_required_both_explicit_distinct_receipts`
+
+## [tests/test_xctest_spindump_excerpt.py](../../tests/test_xctest_spindump_excerpt.py)
+
+- `test_keeps_header_and_watched_processes_without_paths`
+- `test_large_blocks_and_reports_are_bounded`
+- `test_export_prints_only_named_spindump_text_attachments`
+- `test_failed_evidence_collection_prints_spindump_and_keeps_its_result`
+- `test_passed_collection_never_reads_spindumps`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 

@@ -263,7 +263,7 @@ else: print('Synthetic Xcode version')
                          "notification_service_trace.py", "manual_ui_diagnostics.py", "watch_app_hang.py",
                          "boot-simulator-ui.sh", "simulator-ci-trace.sh", "simulator_ci_trace.py",
                          "simulator_failure_screenshot.py", "ui_warning_evidence.py",
-                         "watch_silent_log.py", "ci_failure_summary.py"):
+                         "watch_silent_log.py", "ci_failure_summary.py", "xctest_spindump_excerpt.py"):
                 shutil.copyfile(ROOT / "tools" / name, repo / "tools" / name)
             shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", repo / "tests/ui-warning-evidence.json")
             for name in manifest.CHECK_SOURCES:

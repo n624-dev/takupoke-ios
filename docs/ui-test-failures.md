@@ -7847,3 +7847,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 再実行で別のケースが失敗：[27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388470119) `testLinkPreferencesSurviveRelaunch`（`ApplicationChecks.swift:246` アプリのプロセスIDなし）、[27英語errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388473512) `testChangeReviewShowsInvalidItemAndPreviewFailure`（値が空。入力直後の照会。`597a9fd6` の待機はこの試行に含まない）。
 - 2回続けて同じ失敗：[26英語バックグラウンド](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388473544) `testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges` がアプリの起動失敗（`ApplicationChecks.swift:246` `Failed to launch`、253.9秒）。偶発とは扱わず、原因を調べる。
 - [27英語errors-W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47707026731/job/146388473485)：テスト前の `xcrun simctl ui ... appearance` がCoreSimulatorの `addDevicePairAsync` 例外で異常終了した（実行環境）。続く後片付けで、追加した失敗要約が `logs[@]: unbound variable` で止まり、Simulatorの停止・削除と一時領域の削除が行われなかった。ログが一つもない場合、macOSのbash 3.2は `set -u` で空配列の展開を拒否する。Linuxのbash 5では再現しない。空配列でも展開できる形に直し、要約をサブシェルで実行して後片付けを止めないようにした。手動訂正の要約も同様にサブシェル化した。
+
+### 26英語の通知バックグラウンドでアプリの起動待ちが2回時間切れ（2026-12-07）
+
+- `677705a1` の47707026731試行1・2、iPhone 16／iOS 26.5／SDK 27.2／英語、`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges`。`ApplicationChecks.swift:246` の `Failed to launch ... Timed out while launching application via Xcode`、253.9秒／195.7秒。
+- 起動要求からアプリの `event-observer-installed` までが89.8秒／136.8秒（同ケースの成功4回は11.6〜15.5秒）。アプリはその後4秒程度で `application-ready`・`app-active` に達し、2回目の `scene-construction` まで成功例と同じ順序だった。その後XCTestは起動完了を認識せず、要求から約4分で時間切れになった。Simulatorの起動時間（140.1秒／476.5秒、成功例76.6〜466.8秒）とは対応しない。同じ実行の日本語版は成功。2回とも同じコミットで、直前のコミット（差分は並記復旧のテストのみ）では成功している。
+- 原因未確定。XCTestは時間切れ時にSpindumpを添付していたが、Runnerは取り出した後に表示せず削除していた。次の試行から、失敗時の撮影の取り出しで `TAKUPOKE_SPINDUMP` として関係プロセスの部分を出す。起動の待ち時間・再試行は追加しない。
