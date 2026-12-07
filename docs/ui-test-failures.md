@@ -7870,3 +7870,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - その他のアプリUI：[27通常W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47800801613/job/146569265720) `testSchoolEventsCancellationKeepsRetryAvailable`（`ServiceWarnings.swift:222` 待機が時間切れ）、[26英語 取り下げ](https://github.com/n624-dev/takupoke-ios/actions/runs/47800801613/job/146569596579)（`Navigation.swift:363` 資料一覧に安全な接触領域なし）。原因未確定。
 - 実行環境：[26通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47800801613/job/146569265814) はiOS 26.5の準備で失敗。[26 手動訂正 一件訂正](https://github.com/n624-dev/takupoke-ios/actions/runs/47800801613/job/146569265801) は終了値149でXCTestの結果なし（要約は「XCTest結果外の失敗」）。[26 手動訂正 高信頼](https://github.com/n624-dev/takupoke-ios/actions/runs/47800801613/job/146569265745) は2400秒の期限で停止（`UNFINISHED`）。
 - 監視中にGitHub APIが一時的にHTTP 502を返したが、次の確認で回復した。
+
+### 限定change-reviewの成功とメインスレッド採取の不成立（2026-12-08）
+
+- `e912bf34` の [限定47869011524](https://github.com/n624-dev/takupoke-ios/actions/runs/47869011524/job/146803440177)、iPhone 16／iOS 27.0／SDK 27.2／日本語。変更表の確認画面の2件は140.5秒・95.5秒で成功し、Spindumpは出なかった。統合実行でも同じケースは成功（95〜165秒）と失敗が混在しており、常に再現する停止ではない。限定成功は公開判定に算入しない。
+- `watch_app_hang.py` は47800801613の27英語errors-Aで `owned-app-unavailable` となり、過去の記録（6055・6454行付近の2件）もすべて同じ状態で、アプリのメインスレッドを一度も採取できていない。`simctl get_app_container` の失敗理由を残していなかった。終了値だけを `appContainerExit` に残し、simctlが答えない場合は `ps` の実行ファイルが当該Simulatorの `data/Containers/Bundle/Application/<UUID>/Takupoke.app/Takupoke` であることで同じアプリと判定する。別の端末やアプリは従来通り採取しない。採取対象に変更表の確認画面の2件を加えた。

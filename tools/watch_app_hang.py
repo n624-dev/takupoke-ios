@@ -15,9 +15,13 @@ LIBRARIES = {"Takupoke", "Takupoke.debug.dylib", "GRDB", "GRDBSQLite", "SwiftUI"
              "libsystem_platform.dylib", "libswiftCore.dylib", "libswift_Concurrency.dylib",
              "libsqlite3.dylib", "libswiftDispatch.dylib", "libobjc.A.dylib", "libxpc.dylib",
              "libsystem_c.dylib"}
+OWNED_EXECUTABLE = re.compile(r"/[^\n]*/Devices/[0-9A-F-]{36}/data/Containers/Bundle/Application/[0-9A-F-]{36}/Takupoke\.app/Takupoke")
 SNAPSHOT_PID = re.compile(r"Requesting snapshot of accessibility hierarchy for app with pid ([1-9]\d{0,7})\b")
 CASE = re.compile(r"Test Case '-\[PickerTapChecks.ApplicationChecks (test\w+)\]' (started|passed|failed)")
 TARGET_CASE = "testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch"
+# 47800801613: the app main thread stayed busy while these change-review queries timed out.
+TARGET_CASES = frozenset({TARGET_CASE, "testChangeReviewShowsInvalidItemAndPreviewFailure",
+                          "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope"})
 FRAME = re.compile(r"\s*[+|!: ]*\d+\s+(.+?)\s+\(in ([A-Za-z0-9_.-]+)\)")
 SYMBOL = re.compile(r"[A-Za-z0-9_.$:<>?&*, ()\[\]+=-]{1,240}")
 
@@ -49,12 +53,15 @@ def collect(simulator, pid, *, root=None):
     app = observe_command(["xcrun", "simctl", "get_app_container", simulator, BUNDLE, "app"], 5,
                           max_bytes=4096)
     bundle = app.stdout.strip()
-    if app.returncode != 0 or not Path(bundle).is_absolute() or Path(bundle).name != "Takupoke.app":
-        result["status"] = "owned-app-unavailable"
-        return result
+    # Every recorded attempt before 2026-12-08 stopped here without a reason; keep the exit code only.
+    result["appContainerExit"] = app.returncode
+    container = app.returncode == 0 and Path(bundle).is_absolute() and Path(bundle).name == "Takupoke.app"
     executable = observe_command(["ps", "-ww", "-p", str(pid), "-o", "comm="], 5, max_bytes=4096)
-    if executable.returncode != 0 or executable.stdout.strip() != str(Path(bundle) / "Takupoke"):
-        result["status"] = "process-mismatch-or-exited"
+    command = executable.stdout.strip() if executable.returncode == 0 else ""
+    # The installed test app inside this owned simulator, when simctl cannot answer in time.
+    installed = OWNED_EXECUTABLE.fullmatch(command) is not None and f"/Devices/{simulator}/data/" in command
+    if not (container and command == str(Path(bundle) / "Takupoke") or not container and installed):
+        result["status"] = "process-mismatch-or-exited" if container or command else "owned-app-unavailable"
         return result
     result["executableMatches"] = True
     with tempfile.TemporaryDirectory(prefix="takupoke-owned-stack-", dir=root) as directory:
@@ -100,7 +107,7 @@ def watch(log, stop, simulator, *, quiet=20, interval=.5, parent=None, sample=No
                     text = line.decode("utf-8", errors="replace")
                     case = CASE.search(text)
                     if case:
-                        active = case[1] == TARGET_CASE and case[2] == "started"
+                        active = case[1] in TARGET_CASES and case[2] == "started"
                         pid = None
                     match = SNAPSHOT_PID.search(text)
                     if active and match:

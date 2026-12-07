@@ -74,6 +74,34 @@ class AppHangObservationTests(unittest.TestCase):
         self.assertFalse(sample_files[0].parent.exists())
         self.assertNotIn("private", json.dumps(result))
 
+    def test_owned_installed_app_is_identified_when_simctl_cannot_answer(self):
+        device = "00000000-0000-0000-0000-0000000000AA"
+        owned = (f"/fictional/CoreSimulator/Devices/{device}/data/Containers/Bundle/Application/"
+                 "11111111-2222-3333-4444-555555555555/Takupoke.app/Takupoke")
+        other = owned.replace(device, "00000000-0000-0000-0000-0000000000BB")
+        for command, status in ((owned, "sampled"), (other, "process-mismatch-or-exited"),
+                                ("", "owned-app-unavailable")):
+            with self.subTest(status=status):
+                def observe(args, timeout, *, max_bytes):
+                    if args[0] == "xcrun":
+                        return subprocess.CompletedProcess(args, 1, "", "private simctl error")
+                    if args[0] == "ps":
+                        return subprocess.CompletedProcess(args, 0 if command else 1, command + "\n", "")
+                    Path(args[-1]).write_text(SAMPLE)
+                    return subprocess.CompletedProcess(args, 0, "", "")
+                with patch.object(module, "observe_command", side_effect=observe):
+                    result = module.collect(device, 123)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["appContainerExit"], 1)
+                self.assertEqual(result["executableMatches"], status == "sampled")
+                self.assertNotIn("private", json.dumps(result))
+                self.assertNotIn("fictional", json.dumps(result))
+
+    def test_change_review_cases_are_observed(self):
+        self.assertIn(module.TARGET_CASE, module.TARGET_CASES)
+        self.assertTrue({"testChangeReviewShowsInvalidItemAndPreviewFailure",
+                         "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope"} <= module.TARGET_CASES)
+
     def test_quiet_snapshot_samples_once_and_stop_marker_ends_observer(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -138,7 +138,7 @@ jobs:
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
-      TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context') && '1' || '0' }}
+      TKPK_UI_HANG_DIAGNOSTICS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'rows-context' || matrix.probe_case == 'change-review') && '1' || '0' }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe_case }}
       TKPK_UI_LANGUAGE: ${{ matrix.probe_case == 'localization-english-headings' && 'en' || inputs.language }}
       TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && '1' || '0' }}
