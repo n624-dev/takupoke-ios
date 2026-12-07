@@ -236,6 +236,9 @@ PROBE_GROUPS = {
     "countdown-notification-context": (SETTINGS_TEST, "testNotificationControlsAndAppearance", COUNTDOWN_NOTIFICATION_TEST),
     "countdown-calendar": ("testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent",),
     "parallel-recovery": ("testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",),
+    # 47800801613: both stopped on UI queries while the app main thread stayed busy.
+    "change-review": ("testChangeReviewShowsInvalidItemAndPreviewFailure",
+                      "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope"),
     "countdown-progress": (COUNTDOWN_PROGRESS_TEST,),
     "countdown": ("testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent",
                   COUNTDOWN_NOTIFICATION_TEST, COUNTDOWN_REMINDER_LAYOUT_TEST),
