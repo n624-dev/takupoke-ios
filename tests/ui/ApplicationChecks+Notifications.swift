@@ -260,6 +260,9 @@ extension ApplicationChecks {
         XCTAssertTrue(name.waitForExistence(timeout:10), app.debugDescription)
         name.tap()
         name.typeText("Fictional Recovery")
+        // typeText can return before the app has applied every key; wait for the exact value.
+        let typed = expectation(for: NSPredicate(format: "value == %@", "Fictional Recovery"), evaluatedWith: name)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 10), .completed)
         XCTAssertEqual(name.value as? String,"Fictional Recovery")
         tapToolbar("countdown-save",bar:ui("カウントダウンを設定", "Set Up Countdown"))
         XCTAssertTrue(app.staticTexts["Fictional Recovery"].waitForExistence(timeout:10), app.debugDescription)

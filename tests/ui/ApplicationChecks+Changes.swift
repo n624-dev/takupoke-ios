@@ -225,6 +225,9 @@ extension ApplicationChecks {
         XCTAssertTrue(dateHeader.isHittable && dateHeader.isEnabled)
         dateHeader.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         dateHeader.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "INVALID\n")
+        // typeText can return before the app has applied every key; wait for the exact value.
+        let invalid = expectation(for: NSPredicate(format: "value == %@", "INVALID"), evaluatedWith: dateHeader)
+        XCTAssertEqual(XCTWaiter.wait(for: [invalid], timeout: 10), .completed)
         XCTAssertEqual(dateHeader.value as? String, "INVALID")
         let apply = app.navigationBars[review].buttons[ui("反映する", "Apply")]
         XCTAssertFalse(apply.isEnabled)
@@ -283,6 +286,8 @@ extension ApplicationChecks {
         XCTAssertTrue(subject.isHittable && subject.isEnabled)
         subject.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         subject.typeText("-EDIT\n")
+        let edited = expectation(for: NSPredicate(format: "value == %@", "架空保存前科目A-EDIT"), evaluatedWith: subject)
+        XCTAssertEqual(XCTWaiter.wait(for: [edited], timeout: 10), .completed)
         XCTAssertEqual(subject.value as? String, "架空保存前科目A-EDIT")
         back(to: ui("すべての行", "All Rows"))
         back(to: review)
