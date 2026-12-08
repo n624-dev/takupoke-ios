@@ -587,6 +587,7 @@
         "tests/test_manual_ui_project.py",
         "tests/test_notification_service_trace.py",
         "tests/test_watch_app_hang.py",
+        "tests/test_simulator_runtime_selection.py",
         "tests/test_watch_silent_log.py",
         "tests/test_ci_failure_summary.py",
         "tests/test_application_ui_runner.py",

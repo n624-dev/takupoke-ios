@@ -177,6 +177,20 @@ if [[ -n "$evidence_dir" ]]; then
 fi
 python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" "$device_name" > "$scratch_dir/destinations" <<'PY'
 import json, os, sys
+def supporting(candidates, device):
+    # A version can be installed more than once (e.g. a device-specific iOS 27.2 build).
+    # Prefer the runtime that lists this device type; report what each candidate supports.
+    for r in candidates:
+        names = sorted(d.get('name', '?') for d in r.get('supportedDeviceTypes', []) if d.get('productFamily') == 'iPhone')
+        listed = any(d.get('identifier') == device['identifier'] for d in r.get('supportedDeviceTypes', []))
+        print('TAKUPOKE_RUNTIME_CANDIDATE ' + json.dumps({'identifier': r['identifier'], 'version': r['version'],
+              'build': r.get('buildversion'), 'device': device['name'], 'supportsDevice': listed,
+              'iPhones': names}), file=sys.stderr)
+    known = [r for r in candidates if 'supportedDeviceTypes' in r]
+    usable = [r for r in known if any(d.get('identifier') == device['identifier'] for d in r['supportedDeviceTypes'])]
+    if known and not usable:
+        raise SystemExit(f"No installed iOS {candidates[0]['version']} runtime supports {device['name']}")
+    return usable or candidates
 s = json.load(open(sys.argv[1]))
 runtimes = [r for r in s['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-') and int(r['version'].split('.')[0]) in (26,27)]
 if not runtimes: raise SystemExit('No supported iOS simulator runtime installed')
@@ -186,9 +200,9 @@ for major in ([int(sys.argv[2])] if sys.argv[2] else (27,26)):
         if sys.argv[2]: raise SystemExit(f'Required iOS {major} runtime not installed')
         print(f'iOS {major} runtime not installed', file=sys.stderr)
         continue
-    runtime=max(candidates,key=lambda r:tuple(map(int,r['version'].split('.'))))
     devices=[d for d in s['devicetypes'] if d['name']==sys.argv[3]]
     if len(devices) != 1: raise SystemExit('Required Simulator device type is not installed')
+    runtime=max(supporting(candidates, devices[0]),key=lambda r:tuple(map(int,r['version'].split('.'))))
     print(devices[0]['identifier'], runtime['identifier'], runtime['version'], runtime['buildversion'])
 PY
 while read -r device_type runtime runtime_version runtime_build; do

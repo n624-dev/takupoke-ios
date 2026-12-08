@@ -81,11 +81,25 @@ xcrun simctl list -j > "$scratch_dir/simulators.json"
 stage runtime-list-complete
 python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-26}" > "$scratch_dir/destination" <<'PY'
 import json,os,sys
+def supporting(candidates, device):
+    # A version can be installed more than once (e.g. a device-specific iOS 27.2 build).
+    # Prefer the runtime that lists this device type; report what each candidate supports.
+    for r in candidates:
+        names = sorted(d.get('name', '?') for d in r.get('supportedDeviceTypes', []) if d.get('productFamily') == 'iPhone')
+        listed = any(d.get('identifier') == device['identifier'] for d in r.get('supportedDeviceTypes', []))
+        print('TAKUPOKE_RUNTIME_CANDIDATE ' + json.dumps({'identifier': r['identifier'], 'version': r['version'],
+              'build': r.get('buildversion'), 'device': device['name'], 'supportsDevice': listed,
+              'iPhones': names}), file=sys.stderr)
+    known = [r for r in candidates if 'supportedDeviceTypes' in r]
+    usable = [r for r in known if any(d.get('identifier') == device['identifier'] for d in r['supportedDeviceTypes'])]
+    if known and not usable:
+        raise SystemExit(f"No installed iOS {candidates[0]['version']} runtime supports {device['name']}")
+    return usable or candidates
 s=json.load(open(sys.argv[1],encoding='utf-8')); major=int(sys.argv[2])
 runtimes=[r for r in s['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-') and int(r['version'].split('.')[0])==major and (major != 27 or r['version'] == os.environ.get('TKPK_IOS27_RUNTIME', '27.0'))]
 if major not in (26,27) or not runtimes:raise SystemExit('Required iOS runtime unavailable')
-runtime=max(runtimes,key=lambda r:tuple(map(int,r['version'].split('.'))))
 device=next(d for d in s['devicetypes'] if d['name']=='iPhone 16')
+runtime=max(supporting(runtimes, device),key=lambda r:tuple(map(int,r['version'].split('.'))))
 print(device['identifier'],runtime['identifier'],runtime['version'],runtime['buildversion'])
 PY
 read -r device_type runtime runtime_version runtime_build < "$scratch_dir/destination"
