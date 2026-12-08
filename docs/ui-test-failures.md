@@ -7875,3 +7875,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `e912bf34` の [限定47869011524](https://github.com/n624-dev/takupoke-ios/actions/runs/47869011524/job/146803440177)、iPhone 16／iOS 27.0／SDK 27.2／日本語。変更表の確認画面の2件は140.5秒・95.5秒で成功し、Spindumpは出なかった。統合実行でも同じケースは成功（95〜165秒）と失敗が混在しており、常に再現する停止ではない。限定成功は公開判定に算入しない。
 - `watch_app_hang.py` は47800801613の27英語errors-Aで `owned-app-unavailable` となり、過去の記録（6055・6454行付近の2件）もすべて同じ状態で、アプリのメインスレッドを一度も採取できていない。`simctl get_app_container` の失敗理由を残していなかった。終了値だけを `appContainerExit` に残し、simctlが答えない場合は `ps` の実行ファイルが当該Simulatorの `data/Containers/Bundle/Application/<UUID>/Takupoke.app/Takupoke` であることで同じアプリと判定する。別の端末やアプリは従来通り採取しない。採取対象に変更表の確認画面の2件を加えた。
+
+### 公開候補の統合CI 47927677409・試行1の失敗22件（2026-12-08）
+
+- `f55067cc`、試行1。66ジョブのうち22件失敗。OS画面側（Files取消4、iOS 27通知許可2、iOS設定、英語VoiceOver）は従来通り。
+- iOS 27の通知の有効化：[27日本語バックグラウンド](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011689886) ほか、[27英語バックグラウンド](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011690244)・[27英語言語変更](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011689879)・[27通常W1](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011435632) `testNotificationWarningAfterAuthorizationErrors` が `Notifications.swift:389`。アプリは `notification-auth-request` と `notification-auth-returned` を0.7ms差で記録し、`notification-auth-callback` は記録されない。テストはSpringBoardの許可ダイアログを45秒間探したが現れなかった。5回の統合実行すべてでiOS 27の通知の有効化を含むケースが失敗し、iOS 26の同じケースは成功している。許可の要求に対しiOS 27 Simulatorがダイアログを表示せず応答もしない状態で、配信の検証まで到達しない。原因未確定。
+- [26英語errors-A](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011689581)：`testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover` がUI照会の時間切れ（1259.9秒）の後、続く5件が5〜78秒で検証行なしに失敗した。失敗後も残りを実行する変更（`143858c4`）より前のコミットで、Runnerは同じ段階の中で連続失敗している。
+- `watch_app_hang.py` の判定修正後、[27通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011435689)・[26英語errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011689396) では同一アプリと判定できたが、`sample` の実行が失敗した（`sample-unavailable`）。Simulator内のプロセスに対する `sample` の可否は未確認。
+- その他のアプリUI・手動訂正（タブ選択未反映、アプリのプロセスなし、UI照会の時間切れ、週送りの記録未完了、ポップアップ、入力の待機など）は前回までと別のケースで起き、原因未確定。
