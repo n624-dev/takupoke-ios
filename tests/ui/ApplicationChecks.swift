@@ -172,6 +172,13 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         for (method, arguments) in initialConditions where name.contains(method) {
             app.launchArguments += arguments
         }
+        // iOS 27 Simulators rarely present the notification prompt (failure index, 2026-12-08).
+        // These cases verify delivery, so they enable notifications through provisional
+        // authorization; testNotificationPermissionPromptAndDenial keeps the real prompt.
+        if #available(iOS 27, *), ["testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",
+                                   "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"].contains(where: name.contains) {
+            app.launchArguments.append("--provisional-notification-authorization")
+        }
         if name.contains("testLinkPreferencesSurviveRelaunch") {
             do {
                 let fixture = try LoopbackBrowserFixture()

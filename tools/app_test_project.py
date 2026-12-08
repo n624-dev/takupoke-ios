@@ -442,6 +442,15 @@ def instrument_notification_permission(text):
         end, end + NOTIFICATION_AUTH_RETURNED)
 
 
+def instrument_provisional_notification_authorization(text):
+    # iOS 27 Simulators rarely present the notification prompt (failure index, 2026-12-08).
+    # Only the delivery cases opt in; the real prompt stays covered by its own case.
+    original = '            center.requestAuthorization(options: [.alert, .sound]) { granted, error in\n'
+    assert text.count(original) == 1, 'Provisional authorization insertion point missing'
+    return text.replace(original, original.replace(
+        '[.alert, .sound]', 'SimulatorNotificationWarningFixture.authorizationOptions'))
+
+
 def instrument_notification_warning_failures(text):
     insertions = {
         '            center.requestAuthorization(options: [.alert, .sound]) { granted, error in': '''
@@ -672,6 +681,7 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
         if path.name == 'ScheduleNotifications.swift':
             text = instrument_notification_warning_failures(text)
             text = instrument_notification_permission(text)
+            text = instrument_provisional_notification_authorization(text)
             text = instrument_retention_notifications(text)
         if path.name == 'CountdownModel.swift':
             text = instrument_countdown_notification_center(text)

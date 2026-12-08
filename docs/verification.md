@@ -10239,3 +10239,8 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 
 - 5回の統合実行でiOS 27.0 Simulatorの通知許可ダイアログが一度も表示されず、`requestAuthorization` の応答もなかった。同じ症状の外部報告（GitHubのxcode-27 runner、iOS 27.2では表示されたという別環境の報告）がある。実行イメージ `xcode-27-arm64` 20261123.0387.2 にはiOS 27.0・27.1・27.2のランタイムがある。iOS 27.0固定は2026-10-23（Xcode 27.0でiOS 27.1にiPhone 16を作成できなかったため）から。
 - `prepare-ios27-runtime.py`・`test-app-ui.sh`・`test-manual-ui.sh` は `TKPK_IOS27_RUNTIME`（既定27.0、限定比較で27.2のみ許可）で選ぶ。公開ワークフローは変更せず27.0のまま。限定診断に `runtime27` 入力と、通知許可・通知配信の2件をまとめた `ios27-notifications` を追加した。限定の結果は公開判定に算入しない。Linuxで全件成功。
+
+### 2026年12月8日 iOS 27の通知配信ケースの仮許可
+
+- 利用者の選択（2026-12-08）により、iOS 27の通知配信の2件（`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges`・`testNativeSettingsLanguageChangeDeliversExistingCountdownOnce`）は、テスト用アプリだけで `UNAuthorizationOptions.provisional` を加えて通知を有効にする。iOS 27.0・27.2のSimulatorでは許可ダイアログがほぼ表示されないため。配信・言語・一回だけの通知の検証は変えない。アプリ本体の要求（`[.alert, .sound]`）は変更せず、仮許可を許可済みとして扱う既存の判定を使う。許可ダイアログそのものは `testNotificationPermissionPromptAndDenial`（例外承認の対象）で扱う。iOS 26は従来通り実ダイアログ。
+- 生成コードの差し替え範囲（options式の1箇所のみ、診断記録は維持）と、対象ケースの限定をテストで固定した。Linuxで全件成功。macOSのCIでの実動作は未確認。
