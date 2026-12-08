@@ -7893,3 +7893,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `35e3e1c6`、限定 [27.0＋iPhone 17](https://github.com/n624-dev/takupoke-ios/actions/runs/48005023086)・[27.2＋iPhone 17](https://github.com/n624-dev/takupoke-ios/actions/runs/48005035998)、`ios27-notifications`。27.0＋iPhone 17では、通知配信のケースで許可ダイアログが表示され、`notification-auth-callback`・`granted` の後に成功した（79.3秒、iOS 27でこのケースが通知の有効化を通過した初めての記録）。同じ実行の許可・拒否のケースは従来通りダイアログが現れず失敗した。1回の比較で、端末差か偶然かは確定しない。
 - 27.2はiPhone 17でも `SimError 403 Incompatible device`。実行イメージの一覧ではiOS 27.2の行が2つあり、一方はiPhone Duoだけを載せている。Runnerは同じ版の候補から版番号だけで選び、端末への対応を確認していなかった。各候補の `supportedDeviceTypes` を記録し、端末に対応する候補だけから選ぶ。対応する候補がなければ、作成できるiPhoneを示して止める。
+
+### iOS 27.2の汎用ランタイムでも通知許可ダイアログが現れない（2026-12-08）
+
+- `8df527f7`、[限定48010024275](https://github.com/n624-dev/takupoke-ios/actions/runs/48010024275)、iPhone 17／SDK 27.2／日本語。候補の記録で、iOS 27.2は汎用 `com.apple.CoreSimulator.SimRuntime.iOS-27-2`（24B8117、iPhone 11〜18 Pro・Air・SE、iPhone 16を含む）と、iPhone Duo専用の `...iOS-27-2-iPhone19-4`（24B91016s）の2つが入っていた。従来の選び方は後者を選びうるため `Incompatible device` となっていた。修正後は汎用ランタイムでテストまで到達した。
+- 汎用27.2でも通知許可・通知配信の2件とも、`notification-auth-request` の後に許可ダイアログもコールバックもなく失敗した（101.0秒・118.0秒）。iOS 27.0（iPhone 16で5回、iPhone 17で1回）と同じ。iPhone 17＋27.0の1回だけ、配信のケースでダイアログが表示された。27.2へ上げても解消するとは言えない。
