@@ -15,6 +15,17 @@ WAIVABLE_TESTS = frozenset({
     "testNativeSettingsLanguageChangeKeepsSavedClass",  # iOS Settings per-app language
     "testVoiceOverReadsTimetableCard",  # English VoiceOver speech
 })
+# 2026-12-09 (user decision): iOS 27 Simulators never answered the notification authorization
+# request, even a provisional one. These cases may be waived on iOS 27 only when their log shows
+# the request without any answer and the same case passed on iOS 26 in the same attempt.
+# testNativeSettingsLanguageChangeDeliversExistingCountdownOnce runs only on iOS 27 and so has no
+# iOS 26 result to rely on; it stays required.
+IOS27_NOTIFICATION_TESTS = frozenset({
+    "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",
+    "testChangedDataProducesOneLocalNotification",
+    "testNotificationWarningAfterAuthorizationErrors",
+})
+ALL_WAIVABLE = WAIVABLE_TESTS | IOS27_NOTIFICATION_TESTS
 TEST_STEPS = ("Exercise ", "Test real product UI")
 SELECTED = re.compile(r"TAKUPOKE_UI_SELECTED phase=\S+ (.+)$")
 SELECTOR = re.compile(r"-only-testing:PickerTapChecks/ApplicationChecks/(test\w+)")
@@ -34,8 +45,8 @@ def parse(commit, tests, approval):
     if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
         raise ValueError("A waiver needs the exact commit")
     waived = frozenset(names)
-    if not names or len(waived) != len(names) or not waived <= WAIVABLE_TESTS:
-        raise ValueError("Only these tests can be waived: " + ", ".join(sorted(WAIVABLE_TESTS)))
+    if not names or len(waived) != len(names) or not waived <= ALL_WAIVABLE:
+        raise ValueError("Only these tests can be waived: " + ", ".join(sorted(ALL_WAIVABLE)))
     if approval != approval_text(commit, waived):
         raise ValueError("The waiver needs the user's exact approval: " + approval_text(commit, waived))
     return waived
@@ -68,11 +79,54 @@ def failed_tests(log, waived):
     return sorted(failed)
 
 
-def waivable_job(job, log, waived):
+def ios26_counterpart(name):
+    """The iOS 26 job that runs the same selection as an iOS 27 job, or None."""
+    for ios27, ios26 in (("Application iOS 27 UI ", "Application iOS 26 UI "),
+                         ("native-localization / Native iOS / localization-27-",
+                          "native-localization / Native iOS / localization-26-")):
+        if name.startswith(ios27):
+            return ios26 + name[len(ios27):]
+    return None
+
+
+def case_section(log, name):
+    lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
+    start = f"Test Case '-[PickerTapChecks.ApplicationChecks {name}]' started"
+    sections, current = [], None
+    for line in lines:
+        if line.startswith(start):
+            current = []
+        elif current is not None:
+            if CASE.search(line) and name in line:
+                sections.append("\n".join(current))
+                current = None
+            else:
+                current.append(line)
+    return sections
+
+
+def require_unanswered_ios27_authorization(job, log, name, counterpart_log):
+    if ios26_counterpart(job.get("name", "")) is None:
+        raise ValueError(f"{name} can be waived only on an iOS 27 job with an iOS 26 counterpart")
+    sections = case_section(log, name)
+    if not sections or any("stage=notification-auth-request" not in section
+                           or "stage=notification-auth-callback" in section for section in sections):
+        raise ValueError(f"{name} failed for another reason than an unanswered iOS 27 authorization request")
+    if counterpart_log is None:
+        raise ValueError(f"{name} has no iOS 26 result in this attempt")
+    results = [match[2] for match in CASE.finditer(counterpart_log) if match[1] == name]
+    if not results or any(result != "passed" for result in results):
+        raise ValueError(f"{name} did not pass on iOS 26 in this attempt")
+
+
+def waivable_job(job, log, waived, counterpart_log=None):
     """A completed job whose only failing step is its UI test step, failed only by waived tests."""
     steps = job.get("steps") or []
     bad = [step for step in steps if step.get("conclusion") not in ("success", "skipped")]
     if (job.get("status") != "completed" or job.get("conclusion") != "failure" or len(bad) != 1
             or bad[0].get("conclusion") != "failure" or not bad[0].get("name", "").startswith(TEST_STEPS)):
         raise ValueError("Only a completed job whose UI test step alone failed can be waived: " + job.get("name", "?"))
-    return failed_tests(log, waived)
+    failed = failed_tests(log, waived)
+    for name in set(failed) & IOS27_NOTIFICATION_TESTS:
+        require_unanswered_ios27_authorization(job, log, name, counterpart_log() if counterpart_log else None)
+    return failed

@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 import time
-from release_waiver import parse as parse_waiver, waivable_job
+from release_waiver import ios26_counterpart, parse as parse_waiver, waivable_job
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 
 REPOSITORY = "n624-dev/takupoke-ios"
@@ -62,7 +62,10 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
     def accept(job):
         if (job.get("run_id") != run_id or job.get("run_attempt") != attempt or job.get("head_sha") != commit):
             raise ValueError("A waived check belongs to another run, attempt or commit")
-        accepted[job["name"]] = waivable_job(job, read_log(job["id"]), waived)
+        counterpart = by_name.get(ios26_counterpart(job["name"]) or "")
+        accepted[job["name"]] = waivable_job(
+            job, read_log(job["id"]), waived,
+            counterpart_log=(lambda: read_log(counterpart["id"])) if counterpart else None)
 
     for name in sorted(REQUIRED):
         job = by_name[name]

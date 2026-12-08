@@ -38,15 +38,15 @@ class WaiverParsingTests(unittest.TestCase):
         for tests, approval in (
                 (FILES, ""), (FILES, waiver.approval_text("b" * 40, {FILES})), ("", "User waived"),
                 (FILES + "," + FILES, waiver.approval_text(COMMIT, {FILES})),
-                # Notification delivery stays required (user decision 2026-12-06).
-                ("testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",
-                 waiver.approval_text(COMMIT, {"testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges"})),
+                # Runs only on iOS 27, so it has no iOS 26 result and stays required (2026-12-09).
+                ("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce",
+                 waiver.approval_text(COMMIT, {"testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"})),
                 ("testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable",
                  waiver.approval_text(COMMIT, {"testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable"}))):
             with self.subTest(tests=tests, approval=approval):
                 with self.assertRaises(ValueError):
                     waiver.parse(COMMIT, tests, approval)
-        self.assertNotIn("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce", waiver.WAIVABLE_TESTS)
+        self.assertNotIn("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce", waiver.ALL_WAIVABLE)
 
 
 class WaiverLogTests(unittest.TestCase):
@@ -85,6 +85,61 @@ class WaiverLogTests(unittest.TestCase):
             with self.subTest(job=changed):
                 with self.assertRaises(ValueError):
                     waiver.waivable_job(changed, text, {FILES})
+
+
+class IOS27NotificationWaiverTests(unittest.TestCase):
+    TEST = "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges"
+    JOB = "native-localization / Native iOS / localization-27-notification-background-ja"
+
+    def job(self):
+        return {"name": self.JOB, "status": "completed", "conclusion": "failure",
+                "steps": [{"name": "Test real product UI localization with fictional data", "conclusion": "failure"}]}
+
+    def failing(self, *stages):
+        body = "".join(f"CI_SIMULATOR_EVENT pid=1 seq={i} stage={stage}\n" for i, stage in enumerate(stages))
+        return (f"TAKUPOKE_UI_SELECTED phase=p0 {PREFIX}{self.TEST}\n"
+                f"Test Case '-[PickerTapChecks.ApplicationChecks {self.TEST}]' started.\n" + body
+                + case(self.TEST, "failed") + "TAKUPOKE_UI_FAILED_PHASES p0\n")
+
+    def test_unanswered_request_with_ios26_pass_is_waivable(self):
+        log = self.failing("notification-auth-request", "notification-auth-returned")
+        self.assertEqual(waiver.ios26_counterpart(self.JOB),
+                         "native-localization / Native iOS / localization-26-notification-background-ja")
+        self.assertEqual(waiver.ios26_counterpart("Application iOS 27 UI W1"), "Application iOS 26 UI W1")
+        self.assertIsNone(waiver.ios26_counterpart("native-localization / Native iOS / localization-26-errors-A"))
+        self.assertEqual(waiver.waivable_job(self.job(), log, {self.TEST},
+                                             counterpart_log=lambda: case(self.TEST, "passed")), [self.TEST])
+
+    def test_answered_request_missing_or_failed_ios26_and_ios26_jobs_are_rejected(self):
+        unanswered = self.failing("notification-auth-request", "notification-auth-returned")
+        cases = {
+            "answered": (self.job(), self.failing("notification-auth-request", "notification-auth-callback"),
+                         lambda: case(self.TEST, "passed")),
+            "never requested": (self.job(), self.failing("application-ready"), lambda: case(self.TEST, "passed")),
+            "no iOS 26 job": (self.job(), unanswered, None),
+            "iOS 26 failed": (self.job(), unanswered, lambda: case(self.TEST, "failed")),
+            "iOS 26 absent": (self.job(), unanswered, lambda: case("testOther", "passed")),
+            "iOS 26 job itself": ({**self.job(), "name": "native-localization / Native iOS / localization-26-notification-background-ja"},
+                                  unanswered, lambda: case(self.TEST, "passed")),
+        }
+        for name, (job, log, counterpart) in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(ValueError):
+                    waiver.waivable_job(job, log, {self.TEST}, counterpart_log=counterpart)
+
+    def test_gate_reads_the_ios26_counterpart_from_the_same_attempt(self):
+        jobs = GateWaiverTests().jobs(**{gate.LOCALIZATION_JOB: {"conclusion": "skipped"}})
+        jobs += [{**self.job(), "id": 801, "run_id": 7, "run_attempt": 2, "head_sha": COMMIT},
+                 {"id": 802, "name": "native-localization / Native iOS / localization-26-notification-background-ja",
+                  "run_id": 7, "run_attempt": 2, "head_sha": COMMIT, "status": "completed", "conclusion": "success"}]
+        logs = {801: self.failing("notification-auth-request"), 802: case(self.TEST, "passed")}
+        accepted = gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={self.TEST},
+                                       read_log=logs.__getitem__)
+        self.assertEqual(accepted, {self.JOB: [self.TEST]})
+        logs[802] = case(self.TEST, "failed")
+        with self.assertRaises(ValueError):
+            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={self.TEST},
+                                read_log=logs.__getitem__)
 
 
 class GateWaiverTests(unittest.TestCase):
