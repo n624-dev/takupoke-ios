@@ -376,4 +376,29 @@ else: sys.exit(99)
                         expected='26.5' if '26' in script else '27.0'
                         self.assertIn('Comparison runtime: iOS '+expected,result.stdout)
 
+    def test_focused_comparison_selects_only_an_allowed_installed_ios27_runtime(self):
+        # 2026-12-08: compare the notification prompt on iOS 27.2; the default stays 27.0.
+        fake = '#!' + sys.executable + '\n' + r'''
+import json, os, sys
+args=sys.argv[1:]
+if args[:1] == ['--sdk']: print('27.2')
+elif args[:2] == ['simctl','list']:
+    print(json.dumps({'runtimes':[{'identifier':'com.apple.CoreSimulator.SimRuntime.iOS-'+v.replace('.','-'),'version':v,'isAvailable':True} for v in os.environ['INSTALLED'].split()]}))
+else: sys.exit(99)
+'''
+        for runtime, installed, success in [(None,'27.0 27.2',True),('27.0','27.0 27.2',True),('27.2','27.0 27.2',True),
+                                            ('27.2','27.0',False),('27.1','27.0 27.1 27.2',False),('28.0','27.2',False)]:
+            with self.subTest(runtime=runtime, installed=installed), tempfile.TemporaryDirectory() as directory:
+                tool=Path(directory)/'xcrun'; tool.write_text(fake); tool.chmod(0o700)
+                xcodebuild=Path(directory)/'xcodebuild'; xcodebuild.write_text('#!/bin/sh\nexit 9\n'); xcodebuild.chmod(0o700)
+                env=os.environ | {'PATH':directory+os.pathsep+os.environ['PATH'],'TKPK_EXPECTED_IOS_SDK':'27.2',
+                                  'INSTALLED':installed,'RUNNER_TEMP':directory}
+                env.pop('TKPK_IOS27_RUNTIME', None)
+                if runtime: env['TKPK_IOS27_RUNTIME']=runtime
+                result=subprocess.run([sys.executable,'-B',str(ROOT/'tools'/'prepare-ios27-runtime.py')],
+                                      env=env,text=True,capture_output=True,timeout=5)
+                self.assertEqual(result.returncode == 0,success,result.stdout+result.stderr)
+                if success:
+                    self.assertIn('Comparison runtime: iOS '+(runtime or '27.0'),result.stdout)
+
 if __name__=='__main__': unittest.main()

@@ -176,12 +176,12 @@ if [[ -n "$evidence_dir" ]]; then
     evidence_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 fi
 python3 - "$scratch_dir/simulators.json" "${TKPK_TEST_IOS:-}" "$device_name" > "$scratch_dir/destinations" <<'PY'
-import json, sys
+import json, os, sys
 s = json.load(open(sys.argv[1]))
 runtimes = [r for r in s['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-') and int(r['version'].split('.')[0]) in (26,27)]
 if not runtimes: raise SystemExit('No supported iOS simulator runtime installed')
 for major in ([int(sys.argv[2])] if sys.argv[2] else (27,26)):
-    candidates=[r for r in runtimes if int(r['version'].split('.')[0])==major and (major != 27 or r['version'] == '27.0')]
+    candidates=[r for r in runtimes if int(r['version'].split('.')[0])==major and (major != 27 or r['version'] == os.environ.get('TKPK_IOS27_RUNTIME', '27.0'))]
     if not candidates:
         if sys.argv[2]: raise SystemExit(f'Required iOS {major} runtime not installed')
         print(f'iOS {major} runtime not installed', file=sys.stderr)

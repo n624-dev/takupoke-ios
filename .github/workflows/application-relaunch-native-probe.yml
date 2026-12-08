@@ -41,6 +41,7 @@ on:
           - release-b-failures
           - parallel-recovery
           - change-review
+          - ios27-notifications
           - warning-picker
           - warning-countdown-input
           - localization-english-headings
@@ -71,6 +72,11 @@ on:
           - '27.0'
           - '27.1'
           - '27.2'
+      runtime27:
+        description: iOS 27 simulator runtime for the comparison; the release workflow keeps 27.0
+        type: choice
+        default: '27.0'
+        options: ['27.0', '27.2']
       sdk26:
         description: Compare iOS 26.5 using the shipping SDK; distribution stays unchanged
         type: choice
@@ -109,7 +115,7 @@ jobs:
           python3 -B tools/check_ui_fixture_sources.py app --probe-case "$TKPK_DIAGNOSTIC_CASE"
   focus:
     needs: source-check
-    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'release-b-failures') && format(' ({0})', matrix.probe_case) || '' }}
+    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'release-b-failures' || inputs.case == 'ios27-notifications') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -119,6 +125,7 @@ jobs:
           ${{ fromJSON(inputs.case == 'status-settings' && '["testSettingsAccountDataAndFileDetails","status-settings-overviews","status-settings-screen"]'
             || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]'
             || inputs.case == 'release-b-failures' && '["countdown-calendar","parallel-recovery"]'
+            || inputs.case == 'ios27-notifications' && '["warning-notification-denial","localization-notification-background"]'
             || format('[{0}]', toJSON(inputs.case))) }}
         exclude:
           - ios: 26
@@ -134,6 +141,7 @@ jobs:
         ${{ format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.ios == 26 && inputs.sdk26 || inputs.sdk27) }}
       TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && '26.5' || matrix.ios == 26 && inputs.sdk26 || inputs.sdk27 }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
+      TKPK_IOS27_RUNTIME: ${{ inputs.runtime27 }}
       TKPK_UI_PROBE_SDK27: ${{ inputs.sdk27 }}
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'
@@ -187,11 +195,13 @@ jobs:
             xcrun simctl list runtimes -j | python3 -c '
           import json, sys
           runtimes = json.load(sys.stdin)["runtimes"]
-          if not any(r.get("isAvailable") and r["version"] == "27.0"
+          import os
+          runtime = os.environ.get("TKPK_IOS27_RUNTIME", "27.0")
+          if not any(r.get("isAvailable") and r["version"] == runtime
                      and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
                      for r in runtimes):
-              raise SystemExit("Comparison requires unchanged iOS 27.0 runtime")
-          print("Comparison runtime: iOS 27.0")'
+              raise SystemExit("Comparison requires unchanged iOS " + runtime + " runtime")
+          print("Comparison runtime: iOS " + runtime)'
           fi
       - name: Exercise launch, native switches, permission, busy work and relaunch without retry or adoption credit
         run: |
