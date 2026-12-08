@@ -129,9 +129,11 @@ cleanup() {
         collect_launch_trace || true
         stop_simulator_ci_trace
         stage cleanup-shutdown-enter
-        xcrun simctl shutdown "$simulator_id" >/dev/null 2>&1 || true
+        python3 -B tools/timed_command.py --timeout 60 --cleanup-grace 5 \
+            "App simulator shutdown" xcrun simctl shutdown "$simulator_id" >/dev/null 2>&1 || true
         stage cleanup-delete-enter
-        xcrun simctl delete "$simulator_id" >/dev/null 2>&1 || true
+        python3 -B tools/timed_command.py --timeout 60 --cleanup-grace 5 \
+            "App simulator delete" xcrun simctl delete "$simulator_id" >/dev/null 2>&1 || true
     fi
     rm -rf "$scratch_dir"
     stage cleanup-complete
@@ -408,7 +410,9 @@ PY_OWNED_UI
         if [[ "$phase_status" != "0" ]]; then
             collect_host_failure
             # Only the synthetic app runs on this isolated simulator.
-            xcrun simctl spawn "$simulator_id" log show --last 10m --style compact \
+            # 48018339785: this read once stayed silent for 20 minutes on iOS 27.2; bound it.
+            python3 -B tools/timed_command.py --timeout 60 --cleanup-grace 5 "Fixture initialization log" \
+                xcrun simctl spawn "$simulator_id" log show --last 10m --style compact \
                 --predicate 'process == "Takupoke" AND eventMessage CONTAINS "Synthetic fixture initialization"' || true
             # Record the failure and continue with the remaining phases; the runner still exits 1.
             last_phase_failed=1

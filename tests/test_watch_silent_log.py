@@ -32,8 +32,12 @@ class SilentLogTests(unittest.TestCase):
     def test_missing_tools_are_reported_without_raising(self):
         def missing(*_arguments, **_options):
             raise FileNotFoundError
-        self.assertEqual(module.processes(missing), ["ps unavailable"])
-        self.assertEqual(module.booted(missing), ["simctl unavailable"])
+        self.assertEqual(module.processes(missing), ["ps unavailable: FileNotFoundError"])
+        self.assertEqual(module.booted(missing), ["simctl unavailable: FileNotFoundError"])
+
+        def slow(arguments, **options):
+            raise subprocess.TimeoutExpired(arguments, options["timeout"])
+        self.assertEqual(module.processes(slow), ["ps unavailable: TimeoutExpired"])
 
     def test_reports_once_per_quiet_period_and_resets_when_the_log_grows(self):
         with tempfile.TemporaryDirectory(prefix="takupoke-silent-") as directory:

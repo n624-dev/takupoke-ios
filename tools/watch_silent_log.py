@@ -22,8 +22,8 @@ def processes(run=subprocess.run):
     try:
         output = run(["ps", "-axo", "pid=,ppid=,etime=,stat=,comm="], capture_output=True, text=True,
                      timeout=10).stdout
-    except (OSError, subprocess.SubprocessError):
-        return ["ps unavailable"]
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"ps unavailable: {type(error).__name__}"]
     rows = []
     for line in output.splitlines():
         parts = line.split(None, 4)
@@ -39,8 +39,8 @@ def booted(run=subprocess.run):
     try:
         output = run(["xcrun", "simctl", "list", "devices", "booted"], capture_output=True, text=True,
                      timeout=20).stdout
-    except (OSError, subprocess.SubprocessError):
-        return ["simctl unavailable"]
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"simctl unavailable: {type(error).__name__}"]
     return [line.strip() for line in output.splitlines() if "(Booted)" in line][:10] or ["no booted simulator"]
 
 
