@@ -77,6 +77,11 @@ on:
         type: choice
         default: '27.0'
         options: ['27.0', '27.2']
+      device27:
+        description: iOS 27 comparison device; iOS 27.2 no longer offers iPhone 16
+        type: choice
+        default: iPhone 16
+        options: ['iPhone 16', 'iPhone 17']
       sdk26:
         description: Compare iOS 26.5 using the shipping SDK; distribution stays unchanged
         type: choice
@@ -142,6 +147,7 @@ jobs:
       TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && '26.5' || matrix.ios == 26 && inputs.sdk26 || inputs.sdk27 }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_IOS27_RUNTIME: ${{ inputs.runtime27 }}
+      TKPK_UI_TEST_DEVICE: ${{ matrix.ios == 27 && inputs.device27 || 'iPhone 16' }}
       TKPK_UI_PROBE_SDK27: ${{ inputs.sdk27 }}
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
       TKPK_UI_RELAUNCH_PROBE: '1'

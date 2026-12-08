@@ -7883,3 +7883,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - [26英語errors-A](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011689581)：`testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover` がUI照会の時間切れ（1259.9秒）の後、続く5件が5〜78秒で検証行なしに失敗した。失敗後も残りを実行する変更（`143858c4`）より前のコミットで、Runnerは同じ段階の中で連続失敗している。
 - `watch_app_hang.py` の判定修正後、[27通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011435689)・[26英語errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/47927677409/job/147011689396) では同一アプリと判定できたが、`sample` の実行が失敗した（`sample-unavailable`）。Simulator内のプロセスに対する `sample` の可否は未確認。
 - その他のアプリUI・手動訂正（タブ選択未反映、アプリのプロセスなし、UI照会の時間切れ、週送りの記録未完了、ポップアップ、入力の待機など）は前回までと別のケースで起き、原因未確定。
+
+### iOS 27.2の比較でiPhone 16を作成できない（2026-12-08）
+
+- `5496ef76`、限定 [27.0](https://github.com/n624-dev/takupoke-ios/actions/runs/47988893970)・[27.2](https://github.com/n624-dev/takupoke-ios/actions/runs/47988903382)、`ios27-notifications`、SDK 27.2、日本語。27.0は通知許可・通知配信の2件とも従来通り `notification-auth-request` の後にコールバックがなく失敗した。27.2は `simctl create` が `SimError 403 Incompatible device`（終了値147）で、テストに到達しなかった。実行イメージの一覧でもiOS 27.2で作成できるiPhoneは17・17e・18 Pro・18 Pro Max・Airで、iPhone 16はない。2026-10-23の27.1での停止と同じ種類。
+- 限定診断に `device27`（iPhone 16／iPhone 17）を追加し、iPhone 17で27.0と27.2を比べて、ランタイムの差と端末の差を分ける。
