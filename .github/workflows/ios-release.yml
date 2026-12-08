@@ -18,12 +18,12 @@ on:
         type: string
       user_review:
         description: Exact approval attestation from the user after visual review
+        type: string
       waived_tests:
         description: Comma-separated Apple-screen UI tests the user waived for this commit (release_waiver.py)
         type: string
       waiver_approval:
         description: "The user's exact waiver approval: User waived <commit> <tests>"
-        type: string
         type: string
 
 permissions:
@@ -36,6 +36,8 @@ defaults:
 env:
   PYTHONUNBUFFERED: '1'
   PYTHONDONTWRITEBYTECODE: '1'
+  # 2026-12-08 (user decision): test on the general iOS 27.2 runtime with iPhone 16.
+  TKPK_IOS27_RUNTIME: '27.2'
 
 jobs:
   checks:
@@ -123,7 +125,7 @@ jobs:
           persist-credentials: false
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 27.0 with the shipping SDK
+      - name: Prepare exact iOS 27.2 with the shipping SDK
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise app screens with synthetic data
         run: |
@@ -175,7 +177,7 @@ jobs:
           persist-credentials: false
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 27.0 with the shipping SDK
+      - name: Prepare exact iOS 27.2 with the shipping SDK
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise app screens with synthetic data
         run: |
@@ -454,7 +456,7 @@ jobs:
       - name: Prepare exact iOS 26.5 with the shipping SDK
         if: matrix.ios == 26
         run: python3 -B tools/prepare-ios26-runtime.py --hold-export
-      - name: Prepare exact iOS 27.0 with the shipping SDK
+      - name: Prepare exact iOS 27.2 with the shipping SDK
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise the additional warning and recovery routes at standard size
@@ -545,7 +547,7 @@ jobs:
       - name: Prepare exact iOS 26.5 with the shipping SDK
         if: matrix.ios == 26
         run: python3 -B tools/prepare-ios26-runtime.py --hold-export
-      - name: Prepare exact iOS 27.0 with the shipping SDK
+      - name: Prepare exact iOS 27.2 with the shipping SDK
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise warnings at the selected width, appearance and text size
@@ -601,7 +603,7 @@ jobs:
         run: plutil -lint Takupoke.xcodeproj/project.pbxproj Takupoke/Info.plist Takupoke/PrivacyInfo.xcprivacy
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 27.0 with the shipping SDK
+      - name: Prepare exact iOS 27.2 with the shipping SDK
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Build unsigned IPA and matching AltStore Source
         env:
@@ -650,7 +652,7 @@ jobs:
         run: plutil -lint Takupoke.xcodeproj/project.pbxproj Takupoke/Info.plist Takupoke/PrivacyInfo.xcprivacy
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 27.0 with the shipping SDK
+      - name: Prepare exact iOS 27.2 with the shipping SDK
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Build unsigned IPA and matching AltStore Source
         env:

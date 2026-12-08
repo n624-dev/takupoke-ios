@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # 2026-12-08 (user decision): test on the general iOS 27.2 runtime with iPhone 16.
+  TKPK_IOS27_RUNTIME: '27.2'
+
 jobs:
   prepare:
     name: Check localization sources and plan native trials
@@ -64,7 +68,7 @@ jobs:
       - name: Prepare exact iOS 26.5
         if: matrix.ios == 26
         run: python3 -B tools/prepare-ios26-runtime.py --hold-export
-      - name: Prepare exact iOS 27.0
+      - name: Prepare exact iOS 27.2
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Test real product UI localization with fictional data

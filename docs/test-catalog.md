@@ -43,7 +43,7 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 30 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 40 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |
 | [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 162 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
-| [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 114 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
+| [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 116 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
 | [独立した架空PDF・原文契約・固定期待値](test-catalog/fixtures.md) | 13 | Linux契約検査。PDF描画・OCRはApple限定 |
 | [テスト一覧・対象検索・宣言整合性・CI接続](test-catalog/test-catalog.md) | 111 | Linux Python（隔離Gitリポジトリ） |
 | [Windows OCR候補のApple原画素比較（認識器の研究）](test-catalog/ocr-transfer-screen.md) | 9 | Apple macOS26／配布SDK27。iPhone・文書全体・採用合格は対象外 |

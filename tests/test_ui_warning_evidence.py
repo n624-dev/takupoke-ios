@@ -195,10 +195,10 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             self.assertEqual(capture["nativeAppLanguage"], receipt[:2])
             captures.append(capture)
         requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=27, expected_tests=(test,))
-        path = self.make_archive(capture=captures[0], iOS="27.0", tests=[test], phase="ios-27-remaining")
+        path = self.make_archive(capture=captures[0], iOS="27.2", tests=[test], phase="ios-27-remaining")
         with self.assertRaisesRegex(ValueError, "lacks a registered native checkpoint"):
             review.inspect_archive(path, **requirements)
-        path = self.make_archive(capture=captures[0], iOS="27.0", tests=[test], phase="ios-27-remaining", screenshots=captures)
+        path = self.make_archive(capture=captures[0], iOS="27.2", tests=[test], phase="ios-27-remaining", screenshots=captures)
         with zipfile.ZipFile(path, "a") as archive:
             archive.writestr("ios-27-remaining/" + captures[1]["file"], PNG)
         digest, observations = review.inspect_archive(path, **requirements)
@@ -370,7 +370,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 [capture] = evidence.export_checkpoints(self.export, output, {test}, registered, "large", language)
                 self.assertEqual(capture["label"], label)
                 captures.append(capture)
-            for major, version in ((26, "26.5"), (27, "27.0")):
+            for major, version in ((26, "26.5"), (27, "27.2")):
                 phase = f"ios-{major}-remaining"
                 path = self.make_archive(capture=captures[0], iOS=version, tests=[test], phase=phase, profile=language,
                                          screenshots=captures)

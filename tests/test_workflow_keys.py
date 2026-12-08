@@ -1,0 +1,56 @@
+"""Workflow mappings never repeat a key (2026-12-08: a moved `type:` line went unnoticed)."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+KEY = re.compile(r"^( *)(- )?([A-Za-z0-9_.-]+):(?:\s|$)")
+
+
+def duplicate_keys(text):
+    """Return (line, key) for keys repeated within one mapping; block scalars are skipped."""
+    found = []
+    scopes = []  # (indent, keys) from outer to inner
+    scalar_indent = None
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if scalar_indent is not None:
+            if indent > scalar_indent:
+                continue
+            scalar_indent = None
+        match = KEY.match(line)
+        if not match:
+            continue
+        item = match[2] is not None
+        key_indent = indent + (2 if item else 0)
+        while scopes and (scopes[-1][0] > key_indent or (item and scopes[-1][0] >= key_indent)):
+            scopes.pop()
+        if not scopes or scopes[-1][0] < key_indent:
+            scopes.append((key_indent, set()))
+        keys = scopes[-1][1]
+        if match[3] in keys:
+            found.append((number, match[3]))
+        keys.add(match[3])
+        if re.search(r":\s*[|>][-+]?\s*(#.*)?$", line):
+            scalar_indent = indent
+    return found
+
+
+class WorkflowKeyTests(unittest.TestCase):
+    def test_detector_finds_a_repeated_input_type(self):
+        sample = ("on:\n  workflow_dispatch:\n    inputs:\n      a:\n        description: x\n"
+                  "        type: string\n        type: string\n      b:\n        type: string\n")
+        self.assertEqual(duplicate_keys(sample), [(7, "type")])
+        self.assertEqual(duplicate_keys("steps:\n  - name: a\n    run: |\n      name: b\n      name: c\n"
+                                        "  - name: d\n"), [])
+
+    def test_no_workflow_repeats_a_key(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            with self.subTest(workflow=path.name):
+                self.assertEqual(duplicate_keys(path.read_text(encoding="utf-8")), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

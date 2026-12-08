@@ -10244,3 +10244,9 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 
 - 利用者の選択（2026-12-08）により、iOS 27の通知配信の2件（`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges`・`testNativeSettingsLanguageChangeDeliversExistingCountdownOnce`）は、テスト用アプリだけで `UNAuthorizationOptions.provisional` を加えて通知を有効にする。iOS 27.0・27.2のSimulatorでは許可ダイアログがほぼ表示されないため。配信・言語・一回だけの通知の検証は変えない。アプリ本体の要求（`[.alert, .sound]`）は変更せず、仮許可を許可済みとして扱う既存の判定を使う。許可ダイアログそのものは `testNotificationPermissionPromptAndDenial`（例外承認の対象）で扱う。iOS 26は従来通り実ダイアログ。
 - 生成コードの差し替え範囲（options式の1箇所のみ、診断記録は維持）と、対象ケースの限定をテストで固定した。Linuxで全件成功。macOSのCIでの実動作は未確認。
+
+### 2026年12月8日 iOS 27のテストランタイムを27.2へ
+
+- 利用者の選択（2026-12-08、今回の公開から）により、`ios-release.yml` と `ios-localization.yml` で `TKPK_IOS27_RUNTIME: '27.2'` とし、汎用ランタイム `com.apple.CoreSimulator.SimRuntime.iOS-27-2`（24B8117、iPhone 16対応）で実行する。端末はiPhone 16のまま。スクリプトの既定値と限定比較は27.0も選べる。画面レビューのmanifestはiOS 27を `27.2` として照合する。iOS 27.0固定（2026-10-23）の理由だった作成失敗は、iPhone Duo専用の同じ版のランタイムを選んでいたことが原因と判明し、端末に対応する候補だけを選ぶよう修正済み。
+- 例外承認の入力を追加した際（`143858c4`）、`user_review` の `type: string` が `waiver_approval` の後ろへ移り、同じ入力に `type` が2つ、`user_review` に0という状態になっていた。修正し、全ワークフローで同じ階層のキーの重複を検出するテスト（PyYAMLに依存しない）を追加した。修正前のファイルで27行目の重複を検出することを確認した。
+- Linuxで全件成功。macOSのCIでの27.2実行は未確認。

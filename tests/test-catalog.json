@@ -708,6 +708,7 @@
         "tests/test_parallel_build.py",
         "tests/test_release_gate.py",
         "tests/test_release_waiver.py",
+        "tests/test_workflow_keys.py",
         "tests/test_timed_command.py",
         "tests/test_xcode_package_resolution.py",
         "tests/ObservedScreenGeometryTests.swift"

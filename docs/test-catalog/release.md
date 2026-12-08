@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`043f47a376b46bc6671ceb9f1d8156d9f30e3adb6881854881dd3a3ef2dca311`
+`de062b09158f6d8b8dc4f7aa8638fe3966c02725ec6f6fb21707ebc6f2655148`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -139,6 +139,11 @@ python3 -B -m unittest discover -s tests -v
 - `test_waived_job_and_skipped_localization_are_accepted_from_their_logs`
 - `test_any_unwaivable_failure_still_blocks`
 - `test_without_waiver_a_failed_check_is_rejected_immediately`
+
+## [tests/test_workflow_keys.py](../../tests/test_workflow_keys.py)
+
+- `test_detector_finds_a_repeated_input_type`
+- `test_no_workflow_repeats_a_key`
 
 ## [tests/test_timed_command.py](../../tests/test_timed_command.py)
 
