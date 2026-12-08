@@ -7898,3 +7898,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - `8df527f7`、[限定48010024275](https://github.com/n624-dev/takupoke-ios/actions/runs/48010024275)、iPhone 17／SDK 27.2／日本語。候補の記録で、iOS 27.2は汎用 `com.apple.CoreSimulator.SimRuntime.iOS-27-2`（24B8117、iPhone 11〜18 Pro・Air・SE、iPhone 16を含む）と、iPhone Duo専用の `...iOS-27-2-iPhone19-4`（24B91016s）の2つが入っていた。従来の選び方は後者を選びうるため `Incompatible device` となっていた。修正後は汎用ランタイムでテストまで到達した。
 - 汎用27.2でも通知許可・通知配信の2件とも、`notification-auth-request` の後に許可ダイアログもコールバックもなく失敗した（101.0秒・118.0秒）。iOS 27.0（iPhone 16で5回、iPhone 17で1回）と同じ。iPhone 17＋27.0の1回だけ、配信のケースでダイアログが表示された。27.2へ上げても解消するとは言えない。
+
+### 統合CI 48015538217の配布検査で実行環境の変数がLinuxの検査へ漏れた（2026-12-08）
+
+- `89a13001`、[Distribution tests](https://github.com/n624-dev/takupoke-ios/actions/runs/48015538217)。ワークフロー全体に置いた `TKPK_IOS27_RUNTIME: '27.2'` が単体テストへ引き継がれ、合成のSimulator一覧（27.0）を使うRunner・準備スクリプトの検査40件が失敗した。Appleのジョブは依存で未実行。ローカルでは変数を設定していなかったため再現せず、`TKPK_IOS27_RUNTIME=27.2` を与えて同じ40件を再現した。
+- 単体テストの実行を `env -u TKPK_IOS27_RUNTIME` で行い、変数を持つワークフローで単体テストがこの形で実行されることを検査で固定した。変数ありの環境で全481件の成功を確認した。

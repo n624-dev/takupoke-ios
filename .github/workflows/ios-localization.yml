@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B tools/check_localization.py
-      - run: python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
+      - run: env -u TKPK_IOS27_RUNTIME python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
       - id: matrix
         run: python3 -B tools/localization_test_matrix.py --github-output "$GITHUB_OUTPUT"
 

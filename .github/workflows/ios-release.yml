@@ -62,7 +62,8 @@ jobs:
           TKPK_TEST_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 -B tools/test_catalog.py check
       - name: Check release and failure handling
-        run: python3 -B -m unittest discover -s tests -v
+        # The synthetic runner tests choose their own runtimes; never inherit the job runtime.
+        run: env -u TKPK_IOS27_RUNTIME python3 -B -m unittest discover -s tests -v
       - name: Check generated app and manual UI Swift syntax
         run: |
           python3 -B tools/timed_command.py 'Generated app UI Swift syntax' python3 -B tools/check_ui_fixture_sources.py app
