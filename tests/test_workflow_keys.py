@@ -57,12 +57,13 @@ class HermeticUnitTestTests(unittest.TestCase):
         # 48015538217: the workflow-level TKPK_IOS27_RUNTIME reached the synthetic runner tests.
         for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
             text = path.read_text(encoding="utf-8")
-            if "TKPK_IOS27_RUNTIME" not in text:
+            if "TKPK_IOS27_RUNTIME" not in text and "TKPK_UI_WARM_LAUNCH" not in text:
                 continue
             for line in text.splitlines():
                 if "python3 -B -m unittest discover" in line:
                     with self.subTest(workflow=path.name, line=line.strip()):
-                        self.assertIn("env -u TKPK_IOS27_RUNTIME python3 -B -m unittest discover", line)
+                        self.assertIn("env -u TKPK_IOS27_RUNTIME -u TKPK_UI_WARM_LAUNCH python3 -B -m unittest discover",
+                                      line)
 
 
 if __name__ == "__main__":

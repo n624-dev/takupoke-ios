@@ -19,6 +19,9 @@ permissions:
 env:
   # 2026-12-08 (user decision): test on the general iOS 27.2 runtime with iPhone 16.
   TKPK_IOS27_RUNTIME: '27.2'
+  # 2026-12-10: launch the app once before the tests; the first XCTest launch after boot
+  # sometimes waited 1-3 minutes (failure index). Diagnosis-only probes keep it opt-in.
+  TKPK_UI_WARM_LAUNCH: '1'
 
 jobs:
   prepare:
@@ -32,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B tools/check_localization.py
-      - run: env -u TKPK_IOS27_RUNTIME python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
+      - run: env -u TKPK_IOS27_RUNTIME -u TKPK_UI_WARM_LAUNCH python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
       - id: matrix
         run: python3 -B tools/localization_test_matrix.py --github-output "$GITHUB_OUTPUT"
 
