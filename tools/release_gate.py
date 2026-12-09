@@ -62,10 +62,10 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
     def accept(job):
         if (job.get("run_id") != run_id or job.get("run_attempt") != attempt or job.get("head_sha") != commit):
             raise ValueError("A waived check belongs to another run, attempt or commit")
-        counterpart = by_name.get(ios26_counterpart(job["name"]) or "")
-        accepted[job["name"]] = waivable_job(
-            job, read_log(job["id"]), waived,
-            counterpart_log=(lambda: read_log(counterpart["id"])) if counterpart else None)
+        def counterpart_log(test, name=job["name"]):
+            counterpart = by_name.get(ios26_counterpart(name, test) or "")
+            return (lambda: read_log(counterpart["id"])) if counterpart else None
+        accepted[job["name"]] = waivable_job(job, read_log(job["id"]), waived, counterpart_log=counterpart_log)
 
     for name in sorted(REQUIRED):
         job = by_name[name]

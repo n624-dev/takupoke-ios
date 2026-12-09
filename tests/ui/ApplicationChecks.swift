@@ -279,6 +279,8 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         let foreground = app.state == .runningForeground ||
             (systemScreen && XCUIApplication(bundleIdentifier: "com.apple.springboard").state == .runningForeground)
         guard foreground, contained(anchor, in: target) else {
+            print("TAKUPOKE_VIEWPORT_INPUTS anchor=\(anchor.exists ? "\(anchor.frame)" : "missing") target=\(target)")
+            printViewportInputs("capture-" + id)
             XCTFail("The required warning screenshot anchor is not visible: " + id)
             return
         }

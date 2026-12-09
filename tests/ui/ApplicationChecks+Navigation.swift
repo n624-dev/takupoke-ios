@@ -154,6 +154,20 @@ extension ApplicationChecks {
                                                    keyboards: observedKeyboardFrames(), footers: [],
                                                    requiresKeyboard: requiresKeyboard)
     }
+    /// Print the observed inputs of the body viewport when it cannot be resolved (iPadOS 27.2
+    /// windowed iPhone apps, 48018339785). Frames only; no labels or values.
+    func printViewportInputs(_ reason: String) {
+        guard let root = try? app.snapshot(), let nodes = snapshotNodes(in: root) else {
+            print("TAKUPOKE_VIEWPORT_INPUTS reason=\(reason) snapshot=unavailable")
+            return
+        }
+        func frames(_ type: XCUIElement.ElementType) -> String {
+            nodes.filter { $0.elementType == type }.map { "\($0.frame)" }.joined(separator: " ")
+        }
+        print("TAKUPOKE_VIEWPORT_INPUTS reason=\(reason) app=\(root.frame) windows=[\(frames(.window))] "
+              + "navigationBars=[\(frames(.navigationBar))] tabBars=[\(frames(.tabBar))] "
+              + "keyboards=[\(frames(.keyboard))] screen=\(UIScreen.main.bounds)")
+    }
     func contained(_ element: XCUIElement, in viewport: CGRect) -> Bool {
         guard element.exists else { return false }
         let frame = element.frame
@@ -320,6 +334,7 @@ extension ApplicationChecks {
         print(
             "UI_VISIBLE final-frame=\(frame);viewport=\(final.viewport);navigation=\(navigation ?? "current")"
         )
+        if !isContained(final) { printViewportInputs("visible") }
         XCTAssertTrue(isContained(final), matchingSnapshot == nil
             ? "Element remains outside the visible content: " + app.debugDescription
             : "Element remains outside the observed visible content")

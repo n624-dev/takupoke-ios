@@ -42,6 +42,7 @@ on:
           - parallel-recovery
           - change-review
           - ios27-notifications
+          - ipad-compatibility
           - warning-picker
           - warning-countdown-input
           - localization-english-headings
@@ -78,10 +79,10 @@ on:
         default: '27.0'
         options: ['27.0', '27.2']
       device27:
-        description: iOS 27 comparison device; iOS 27.2 no longer offers iPhone 16
+        description: iOS 27 comparison device (iPad (A16) for the iPhone compatibility checks)
         type: choice
         default: iPhone 16
-        options: ['iPhone 16', 'iPhone 17']
+        options: ['iPhone 16', 'iPhone 17', 'iPad (A16)']
       sdk26:
         description: Compare iOS 26.5 using the shipping SDK; distribution stays unchanged
         type: choice
@@ -120,7 +121,7 @@ jobs:
           python3 -B tools/check_ui_fixture_sources.py app --probe-case "$TKPK_DIAGNOSTIC_CASE"
   focus:
     needs: source-check
-    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'release-b-failures' || inputs.case == 'ios27-notifications') && format(' ({0})', matrix.probe_case) || '' }}
+    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'release-b-failures' || inputs.case == 'ios27-notifications' || inputs.case == 'ipad-compatibility') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -131,6 +132,7 @@ jobs:
             || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]'
             || inputs.case == 'release-b-failures' && '["countdown-calendar","parallel-recovery"]'
             || inputs.case == 'ios27-notifications' && '["warning-notification-denial","localization-notification-background"]'
+            || inputs.case == 'ipad-compatibility' && '["localization-ipad","warning-ipad-compatibility"]'
             || format('[{0}]', toJSON(inputs.case))) }}
         exclude:
           - ios: 26

@@ -38,15 +38,15 @@ class WaiverParsingTests(unittest.TestCase):
         for tests, approval in (
                 (FILES, ""), (FILES, waiver.approval_text("b" * 40, {FILES})), ("", "User waived"),
                 (FILES + "," + FILES, waiver.approval_text(COMMIT, {FILES})),
-                # Runs only on iOS 27, so it has no iOS 26 result and stays required (2026-12-09).
-                ("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce",
-                 waiver.approval_text(COMMIT, {"testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"})),
+                # Other notification cases stay required.
+                ("testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList",
+                 waiver.approval_text(COMMIT, {"testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList"})),
                 ("testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable",
                  waiver.approval_text(COMMIT, {"testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable"}))):
             with self.subTest(tests=tests, approval=approval):
                 with self.assertRaises(ValueError):
                     waiver.parse(COMMIT, tests, approval)
-        self.assertNotIn("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce", waiver.ALL_WAIVABLE)
+        self.assertNotIn("testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList", waiver.ALL_WAIVABLE)
 
 
 class WaiverLogTests(unittest.TestCase):
@@ -108,7 +108,7 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
         self.assertEqual(waiver.ios26_counterpart("Application iOS 27 UI W1"), "Application iOS 26 UI W1")
         self.assertIsNone(waiver.ios26_counterpart("native-localization / Native iOS / localization-26-errors-A"))
         self.assertEqual(waiver.waivable_job(self.job(), log, {self.TEST},
-                                             counterpart_log=lambda: case(self.TEST, "passed")), [self.TEST])
+                                             counterpart_log=lambda _test: lambda: case(self.TEST, "passed")), [self.TEST])
 
     def test_answered_request_missing_or_failed_ios26_and_ios26_jobs_are_rejected(self):
         unanswered = self.failing("notification-auth-request", "notification-auth-returned")
@@ -125,7 +125,21 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
         for name, (job, log, counterpart) in cases.items():
             with self.subTest(name):
                 with self.assertRaises(ValueError):
-                    waiver.waivable_job(job, log, {self.TEST}, counterpart_log=counterpart)
+                    waiver.waivable_job(job, log, {self.TEST},
+                                        counterpart_log=(lambda _test, read=counterpart: read) if counterpart else None)
+
+    def test_ios27_only_language_change_uses_the_japanese_ios26_delivery_result(self):
+        language = "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"
+        job = {**self.job(), "name": "native-localization / Native iOS / localization-27-notification-language-change"}
+        self.assertEqual(waiver.ios26_counterpart(job["name"], language),
+                         "native-localization / Native iOS / localization-26-notification-background-ja")
+        log = self.failing("notification-auth-request").replace(self.TEST, language)
+        self.assertEqual(waiver.waivable_job(job, log, {language},
+                                             counterpart_log=lambda _test: lambda: case(self.TEST, "passed")), [language])
+        for evidence in (case(self.TEST, "failed"), case(language, "passed")):
+            with self.subTest(evidence=evidence):
+                with self.assertRaises(ValueError):
+                    waiver.waivable_job(job, log, {language}, counterpart_log=lambda _test, e=evidence: lambda: e)
 
     def test_gate_reads_the_ios26_counterpart_from_the_same_attempt(self):
         jobs = GateWaiverTests().jobs(**{gate.LOCALIZATION_JOB: {"conclusion": "skipped"}})

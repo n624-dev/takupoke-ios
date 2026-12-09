@@ -572,8 +572,16 @@ extension ApplicationChecks {
         XCTAssertGreaterThan(enlarged.exam, standard.exam)
         let accessibilityLarge = UITraitCollection(preferredContentSizeCategory: .accessibilityLarge)
         let calloutLineHeight = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: accessibilityLarge).lineHeight
-        let expectedDifference = NativeUILanguage.appLanguage == "en" ? calloutLineHeight : 0
-        XCTAssertEqual(enlarged.changes - enlarged.exam, expectedDifference, accuracy: 1)
+        if NativeUILanguage.appLanguage == "en" {
+            // The longer English change warning wraps to at least one more line. iOS 27.2 wraps it
+            // to two more lines than iOS 27.0 (48018339785); the exact count is the OS's choice.
+            XCTAssertGreaterThanOrEqual(enlarged.changes - enlarged.exam, calloutLineHeight - 1)
+            let difference = enlarged.changes - enlarged.exam
+            XCTAssertEqual(difference, (difference / calloutLineHeight).rounded() * calloutLineHeight, accuracy: 2,
+                           "The difference must be whole callout lines")
+        } else {
+            XCTAssertEqual(enlarged.changes - enlarged.exam, 0, accuracy: 1)
+        }
         app.buttons["fixture-type-size"].tap()
         app.buttons["標準"].tap()
         tab(ui("設定", "Settings"))

@@ -18,13 +18,19 @@ WAIVABLE_TESTS = frozenset({
 # 2026-12-09 (user decision): iOS 27 Simulators never answered the notification authorization
 # request, even a provisional one. These cases may be waived on iOS 27 only when their log shows
 # the request without any answer and the same case passed on iOS 26 in the same attempt.
-# testNativeSettingsLanguageChangeDeliversExistingCountdownOnce runs only on iOS 27 and so has no
-# iOS 26 result to rely on; it stays required.
 IOS27_NOTIFICATION_TESTS = frozenset({
     "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",
     "testChangedDataProducesOneLocalNotification",
     "testNotificationWarningAfterAuthorizationErrors",
+    "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce",
 })
+# Runs only on iOS 27. Its iOS 26 evidence is the Japanese background delivery case of the same
+# attempt (2026-12-09 user decision): delivery itself is verified there.
+IOS26_SUBSTITUTES = {
+    "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce": (
+        "native-localization / Native iOS / localization-26-notification-background-ja",
+        "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges"),
+}
 ALL_WAIVABLE = WAIVABLE_TESTS | IOS27_NOTIFICATION_TESTS
 TEST_STEPS = ("Exercise ", "Test real product UI")
 SELECTED = re.compile(r"TAKUPOKE_UI_SELECTED phase=\S+ (.+)$")
@@ -79,8 +85,10 @@ def failed_tests(log, waived):
     return sorted(failed)
 
 
-def ios26_counterpart(name):
-    """The iOS 26 job that runs the same selection as an iOS 27 job, or None."""
+def ios26_counterpart(name, test=None):
+    """The iOS 26 job holding the iOS 26 evidence for an iOS 27 job (and test), or None."""
+    if test in IOS26_SUBSTITUTES and name.startswith("native-localization / Native iOS / localization-27-"):
+        return IOS26_SUBSTITUTES[test][0]
     for ios27, ios26 in (("Application iOS 27 UI ", "Application iOS 26 UI "),
                          ("native-localization / Native iOS / localization-27-",
                           "native-localization / Native iOS / localization-26-")):
@@ -106,7 +114,7 @@ def case_section(log, name):
 
 
 def require_unanswered_ios27_authorization(job, log, name, counterpart_log):
-    if ios26_counterpart(job.get("name", "")) is None:
+    if ios26_counterpart(job.get("name", ""), name) is None:
         raise ValueError(f"{name} can be waived only on an iOS 27 job with an iOS 26 counterpart")
     sections = case_section(log, name)
     if not sections or any("stage=notification-auth-request" not in section
@@ -114,7 +122,8 @@ def require_unanswered_ios27_authorization(job, log, name, counterpart_log):
         raise ValueError(f"{name} failed for another reason than an unanswered iOS 27 authorization request")
     if counterpart_log is None:
         raise ValueError(f"{name} has no iOS 26 result in this attempt")
-    results = [match[2] for match in CASE.finditer(counterpart_log) if match[1] == name]
+    evidence = IOS26_SUBSTITUTES.get(name, (None, name))[1]
+    results = [match[2] for match in CASE.finditer(counterpart_log) if match[1] == evidence]
     if not results or any(result != "passed" for result in results):
         raise ValueError(f"{name} did not pass on iOS 26 in this attempt")
 
@@ -128,5 +137,6 @@ def waivable_job(job, log, waived, counterpart_log=None):
         raise ValueError("Only a completed job whose UI test step alone failed can be waived: " + job.get("name", "?"))
     failed = failed_tests(log, waived)
     for name in set(failed) & IOS27_NOTIFICATION_TESTS:
-        require_unanswered_ios27_authorization(job, log, name, counterpart_log() if counterpart_log else None)
+        reader = counterpart_log(name) if counterpart_log else None
+        require_unanswered_ios27_authorization(job, log, name, reader() if reader else None)
     return failed
