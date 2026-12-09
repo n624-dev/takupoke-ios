@@ -20,7 +20,7 @@ enum ObservedScreenGeometry {
         // iPadOS 27.2 reports the windowed iPhone app's window twice with the same frame
         // (48192077568). Identical frames are one region; different frames stay ambiguous.
         guard let first = matches.first,
-              matches.allSatisfy({ $0.equalTo(first) }) else { return .null }
+              matches.allSatisfy({ $0 == first }) else { return .null }
         return first
     }
 
