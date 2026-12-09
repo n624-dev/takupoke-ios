@@ -17,7 +17,11 @@ enum ObservedScreenGeometry {
         // An iPhone compatibility app can report a local application frame while
         // its actual window and controls use iPad display coordinates.
         let matches = windows().filter { contains(bar, in: $0, scale: scale) }
-        return matches.count == 1 ? matches[0] : .null
+        // iPadOS 27.2 reports the windowed iPhone app's window twice with the same frame
+        // (48192077568). Identical frames are one region; different frames stay ambiguous.
+        guard let first = matches.first,
+              matches.allSatisfy({ $0.equalTo(first) }) else { return .null }
+        return first
     }
 
     // Project the original body bounds from one coherent AX observation.

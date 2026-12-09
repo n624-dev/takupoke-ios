@@ -29,8 +29,16 @@ final class ObservedScreenGeometryTests: XCTestCase {
                                                                windows: [app, window], scale: 2), window)
             XCTAssertTrue(ObservedScreenGeometry.windowFrame(containing: bar, app: app,
                                                              windows: [app], scale: 2).isNull)
+            // The same window reported twice is one region (iPadOS 27.2); different windows
+            // that both contain the bar remain ambiguous.
+            XCTAssertEqual(ObservedScreenGeometry.windowFrame(containing: bar, app: app,
+                                                              windows: [window, window], scale: 2), window)
+            let screen = CGRect(x: 0, y: 0, width: 820, height: 1180)
             XCTAssertTrue(ObservedScreenGeometry.windowFrame(containing: bar, app: app,
-                                                             windows: [window, window], scale: 2).isNull)
+                                                             windows: [window, screen], scale: 2).isNull)
+            XCTAssertTrue(ObservedScreenGeometry.windowFrame(containing: bar, app: app,
+                                                             windows: [window, CGRect(x: 205, y: 0, width: 410, height: 1200)],
+                                                             scale: 2).isNull)
         }
         let observed = ObservedScreenGeometry.windowFrame(containing: navigation, app: app,
                                                            windows: [window], scale: 2)
