@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`b9ceb81773bbac16cec2c4329f6579fc6db630c4c4a5b483875f4e333d2a6f3d`
+`bfb7b3f4ba91c16a992a1cd59196b88e813407fbefce2a197de2f69c92016f0a`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -39,6 +39,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
 - `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
+- `test_warm_launch_is_opt_in_and_runs_once_before_the_first_test`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
 - `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`

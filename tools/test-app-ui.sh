@@ -306,6 +306,20 @@ PY_LANGUAGES
         python3 -B tools/check_localization.py --app "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
     fi
     boot_simulator
+    if [[ "${TKPK_UI_WARM_LAUNCH:-0}" == "1" ]]; then
+        # Opt-in diagnosis (2026-12-10): the first XCTest launch after boot sometimes waited
+        # 1-3 minutes for the app process. Measure one plain launch before the tests; the
+        # app requests no permission at launch, and each test still starts from --reset-fixture.
+        stage warm-launch-enter
+        warm_app="$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
+        python3 -B tools/timed_command.py --timeout 180 --cleanup-grace 5 "Warm app install" \
+            xcrun simctl install "$simulator_id" "$warm_app" || true
+        python3 -B tools/timed_command.py --timeout 300 --cleanup-grace 5 "Warm app launch" \
+            xcrun simctl launch "$simulator_id" jp.n624.takupoke.app-checks || true
+        python3 -B tools/timed_command.py --timeout 60 --cleanup-grace 5 "Warm app terminate" \
+            xcrun simctl terminate "$simulator_id" jp.n624.takupoke.app-checks || true
+        stage warm-launch-complete
+    fi
     capture_week_badges() {
         local container
         container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)" || return 1

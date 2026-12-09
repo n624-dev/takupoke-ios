@@ -252,7 +252,7 @@ else: print('Synthetic Xcode version')
                              missing_frontend=False, probe_case=None, fail_tests=False,
                              duplicate_result=False, fail_notification=False,
                              fail_notification_boot=False, fail_case=None, omit_identity=False,
-                             failure_evidence=False):
+                             failure_evidence=False, warm_launch=False):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -360,6 +360,8 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             }
             if fail_case:
                 environment["FAIL_CASE"] = fail_case
+            if warm_launch:
+                environment["TKPK_UI_WARM_LAUNCH"] = "1"
             if fail_notification:
                 environment["FAIL_NOTIFICATION"] = "1"
             if fail_notification_boot:
@@ -639,6 +641,20 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         # One build and each of the nine phases once; none is accepted without its completion.
         self.assertEqual(len([call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" not in call]), 10)
         self.assertIn("TAKUPOKE_UI_FAILED_PHASES ", result.stdout)
+
+    def test_warm_launch_is_opt_in_and_runs_once_before_the_first_test(self):
+        _, calls = self.run_synthetic_runner(27, "B")
+        self.assertFalse(any(call[:3] in (["xcrun", "simctl", "install"], ["xcrun", "simctl", "launch"]) for call in calls))
+        result, calls = self.run_synthetic_runner(27, "B", warm_launch=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        warm = [i for i, call in enumerate(calls)
+                if call[:3] in (["xcrun", "simctl", "install"], ["xcrun", "simctl", "launch"], ["xcrun", "simctl", "terminate"])]
+        self.assertEqual([calls[i][2] for i in warm], ["install", "launch", "terminate"])
+        boot = next(i for i, call in enumerate(calls) if call[:3] == ["xcrun", "simctl", "boot"])
+        first_test = next(i for i, call in enumerate(calls) if "test-without-building" in call)
+        self.assertLess(boot, warm[0])
+        self.assertLess(warm[-1], first_test)
+        self.assertEqual(calls[warm[1]][-1], "jp.n624.takupoke.app-checks")
 
     def test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up(self):
         result, calls = self.run_synthetic_runner(27, "A", fail_build=True)

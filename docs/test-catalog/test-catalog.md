@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`d14dd15553d1bd2e5df191db75106d18d9718f0e0823ee98dded762f744d7f36`
+`2c1f2904e9debbd87dacf2ac3f7a25be715d6c0b503ae177f0709224723e0ff3`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -125,6 +125,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
 - `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
+- `test_warm_launch_is_opt_in_and_runs_once_before_the_first_test`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
 - `test_owned_failure_before_xctest_uses_the_artifact_without_printing_the_png`

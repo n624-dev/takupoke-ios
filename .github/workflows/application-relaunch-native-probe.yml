@@ -92,6 +92,10 @@ on:
         description: Retain supported focused screenshots and manifests for 3 days
         type: boolean
         default: false
+      warm_launch:
+        description: Launch the app once with simctl before the tests and time it (diagnosis only)
+        type: boolean
+        default: false
       language:
         description: App language for the focused comparison
         type: choice
@@ -149,6 +153,7 @@ jobs:
       TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && '26.5' || matrix.ios == 26 && inputs.sdk26 || inputs.sdk27 }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_IOS27_RUNTIME: ${{ inputs.runtime27 }}
+      TKPK_UI_WARM_LAUNCH: ${{ inputs.warm_launch && '1' || '0' }}
       TKPK_UI_TEST_DEVICE: ${{ matrix.ios == 27 && inputs.device27 || 'iPhone 16' }}
       TKPK_UI_PROBE_SDK27: ${{ inputs.sdk27 }}
       TKPK_UI_PROBE_SDK26: ${{ inputs.sdk26 }}
