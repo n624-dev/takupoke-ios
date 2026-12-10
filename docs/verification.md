@@ -10267,3 +10267,7 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 
 - 限定 [48428253630](https://github.com/n624-dev/takupoke-ios/actions/runs/48428253630)・[48428271950](https://github.com/n624-dev/takupoke-ios/actions/runs/48428271950)（iOS 26.5・英語、事前起動あり）は4ジョブとも成功した。事前起動はインストール17〜70秒・起動5〜60秒で、その後のXCTestの起動は依頼から6〜34秒で準備できた。事前起動なしの限定2回は1回失敗していた。回数は少なく、恒常的な解消とは扱わない。
 - 利用者の判断（2026-12-10）により、`ios-release.yml`・`ios-localization.yml` で `TKPK_UI_WARM_LAUNCH: '1'` とし、アプリUIの各ジョブで最初のテストの前に一度だけ `simctl install`・`launch`・`terminate` を行う。検証内容は変えない。単体テストは `env -u TKPK_IOS27_RUNTIME -u TKPK_UI_WARM_LAUNCH` で実行し、その形を検査で固定した。両変数を与えた環境でもLinuxで全486件成功。
+
+### 2026年12月10日 Codexの代わりにClaudeが画像をレビューする
+
+- Codexが利用できないため、利用者の決定（2026-12-10）により、公開前の1人目の画像レビューをClaudeが同じ手順で行えるようにした。`review_ui_warning_evidence.py` は `codex_review` 入力に `Codex approved ...` または `Claude approved ...` を受け付ける。利用者の `User approved ...` は常に必要で、他の文言・大文字小文字違い・余分な空白は拒否する。Linuxでテストが成功。

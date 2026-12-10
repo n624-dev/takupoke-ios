@@ -600,6 +600,11 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         for codex, user in (("", good[1]), (good[0], ""), good[::-1], (good[0], good[1][:-1])):
             with self.subTest(codex=codex, user=user), self.assertRaises(ValueError):
                 review.require_review_receipts(COMMIT, 123, 2, digest, codex, user)
+        # Claude may stand in for Codex (2026-12-10); a user attestation never stands in for either.
+        review.require_review_receipts(COMMIT, 123, 2, digest, "Claude approved " + payload, good[1])
+        for reviewer in ("User approved " + payload, "claude approved " + payload, "Claude approved " + payload + " "):
+            with self.subTest(reviewer=reviewer), self.assertRaises(ValueError):
+                review.require_review_receipts(COMMIT, 123, 2, digest, reviewer, good[1])
         with patch.object(review, "review_digest") as lookup, self.assertRaises(ValueError):
             review.require_release_review(COMMIT, {})
         lookup.assert_not_called()

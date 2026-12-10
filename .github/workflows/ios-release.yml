@@ -14,7 +14,7 @@ on:
         description: Attempt of the reviewed run
         type: string
       codex_review:
-        description: Exact approval attestation from Codex after visual review
+        description: Exact approval attestation from Codex (or Claude while Codex is unavailable) after visual review
         type: string
       user_review:
         description: Exact approval attestation from the user after visual review

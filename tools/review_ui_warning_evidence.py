@@ -272,7 +272,9 @@ def review_digest(commit, run_id, attempt, read=gh, waived=frozenset(), read_log
 
 def require_review_receipts(commit, run_id, attempt, digest, codex, user):
     evidence = f"{commit} {run_id}.{attempt} {digest}"
-    if codex != "Codex approved " + evidence or user != "User approved " + evidence:
+    # The first reviewer is Codex; while Codex is unavailable the user chose Claude (2026-12-10).
+    # The workflow input keeps its name. The user's own approval is always required.
+    if codex not in ("Codex approved " + evidence, "Claude approved " + evidence) or user != "User approved " + evidence:
         raise ValueError("Exact, separate Codex and user visual-review approvals are required for these screenshots")
 
 
