@@ -7930,3 +7930,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 48198639857試行2の [26英語の通知配信](https://github.com/n624-dev/takupoke-ios/actions/runs/48198639857) は起動待ちの時間切れ（直近5回中4回失敗）。Spindumpではアプリは停止しておらず、起動処理側で待っていた。同じ試行の [27言語変更](https://github.com/n624-dev/takupoke-ios/actions/runs/48198639857) は仮許可で `notification-auth-callback`・`granted` を0.7秒で記録し（iOS 27で仮許可が初めて応答）、その後、英語へ切り替えた直後の起動要求からアプリのプロセス開始まで約80秒（automation sessionの準備だけで56秒）かかり、確認ボタンが15秒以内に操作可能にならず `NotificationAcceptance.swift:107` で失敗した。
 - 限定 [48421615763](https://github.com/n624-dev/takupoke-ios/actions/runs/48421615763)・[48421636325](https://github.com/n624-dev/takupoke-ios/actions/runs/48421636325)（iOS 26.5・英語・SDK 27.2）では通知配信が1勝1敗。成功は起動要求からプロセス開始まで約15秒、失敗はテスト開始から準備完了まで37秒、起動要求からプロセス開始まで約3分。どちらもジョブで最初のアプリ起動で、Simulatorの起動にも122秒かかっていた。原因未確定。
 - 限定診断に任意の `warm_launch` を追加した。テストの前に `simctl install`・`launch`・`terminate` を一度だけ行い、それぞれの時間を記録する。アプリは起動時に許可を求めず、各テストは従来通り `--reset-fixture` から始まる。既定では行わず、公開ワークフローは変更しない。
+
+### 統合CI 48433650251（事前起動あり）の失敗22件と、7回の比較（2026-12-10）
+
+- `9586626e`、試行1。66ジョブのうち22件失敗。7回の統合実行の失敗数は21・19・18・22・21・15・22。今回の22件中21件は事前起動を入れる前の実行でも失敗したジョブで、事前起動による悪化は確認できない。過去5回中4回失敗していた26英語の通知配信は成功した。
+- 初めて失敗したのは [iPhone用ビルドの確認](https://github.com/n624-dev/takupoke-ios/actions/runs/48433650251) の `MaterialPickerTapChecks.testReselectionWithMissingAppearanceReturn`（`MaterialPickerTapChecks.swift:161` UI照会、286.1秒、事前起動は使わない）。27英語errors-Aはステップ期限3900秒で停止した。
+- 毎回失敗するのはAppleの画面に依存する例外対象とiOS 27の通知の条件付き例外対象で、通常A・B・W1などは各ジョブ2〜5割程度の確率で別のケースが失敗する。利用者の判断（2026-12-10）により、偶発的な失敗はテスト側の修正を続けず、公開実行で失敗ジョブだけの再実行を繰り返し、残る例外対象を承認する手順で進める。テストの不安定さは公開後に継続して扱う。
