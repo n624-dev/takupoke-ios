@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`ed31afdcd5e51b884e894c7bf76985fe45a17b532170753ee34e50c66ff8e340`
+`3035d7c6b61ca36b0fb70dff7cd834f9b78d6946e4d9ca4969cfba94d0c26237`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -127,6 +127,8 @@ python3 -B -m unittest discover -s tests -v
 - `test_polling_uses_attempt_jobs_and_all_pages_until_success`
 - `test_missing_job_times_out_with_bounded_wait`
 - `test_api_failure_aborts_instead_of_allowing_publication`
+- `test_job_log_allows_escape_sequences_and_falls_back_for_older_gh`
+- `test_job_log_failure_is_raised`
 - `test_cli_rejects_untrusted_context_without_api_calls`
 
 ## [tests/test_release_waiver.py](../../tests/test_release_waiver.py)
@@ -134,6 +136,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_empty_request_is_no_waiver`
 - `test_exact_user_approval_is_required_for_allowed_tests_only`
 - `test_only_waived_failures_with_every_other_selected_test_passing`
+- `test_tolerated_warm_launch_timeout_does_not_block_a_waiver`
 - `test_unwaivable_shapes_are_rejected`
 - `test_job_must_fail_only_in_its_ui_test_step`
 - `test_unanswered_request_with_ios26_pass_is_waivable`

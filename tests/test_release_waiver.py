@@ -55,6 +55,11 @@ class WaiverLogTests(unittest.TestCase):
                    selected=[["testA", FILES], [SIZE], [SIZE]])
         self.assertEqual(waiver.failed_tests(text, {FILES}), [FILES])
 
+    def test_tolerated_warm_launch_timeout_does_not_block_a_waiver(self):
+        text = log([("testA", "passed"), (FILES, "failed")],
+                   extra="TIMING timeout: Warm app terminate, limit=60s\n")
+        self.assertEqual(waiver.failed_tests(text, {FILES}), [FILES])
+
     def test_unwaivable_shapes_are_rejected(self):
         cases = {
             "other failure": log([("testA", "failed"), (FILES, "failed")]),
@@ -66,6 +71,8 @@ class WaiverLogTests(unittest.TestCase):
             "skipped": log([(FILES, "failed"), ("testA", "skipped")]),
             "runner error": log([(FILES, "failed")], extra="Testing failed:\n\tMach error -308\n"),
             "deadline": log([(FILES, "failed")], extra="TIMING timeout: App UI runner, limit=4200s\n"),
+            "warm launch and deadline": log([(FILES, "failed")], extra="TIMING timeout: Warm app launch, limit=300s\n"
+                                            "TIMING timeout: App UI runner, limit=4200s\n"),
         }
         for name, text in cases.items():
             with self.subTest(name):

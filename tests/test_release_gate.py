@@ -119,6 +119,27 @@ class ReleaseGateTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             gate.wait_for_checks(123, 2, "a" * 40, read=read)
 
+    def test_job_log_allows_escape_sequences_and_falls_back_for_older_gh(self):
+        calls = []
+
+        def run(command, **_):
+            calls.append(command)
+            if "--allow-escape-sequences" in command:
+                return subprocess.CompletedProcess(command, 1, "", "unknown flag: --allow-escape-sequences")
+            return subprocess.CompletedProcess(command, 0, "\x1b[31mlog\n", "")
+
+        with patch.object(gate.subprocess, "run", side_effect=run):
+            self.assertEqual(gate.job_log(7), "\x1b[31mlog\n")
+        self.assertEqual(calls[0][-1], "--allow-escape-sequences")
+        self.assertNotIn("--allow-escape-sequences", calls[1])
+
+    def test_job_log_failure_is_raised(self):
+        failed = subprocess.CompletedProcess([], 1, "", "the response contains terminal escape sequences")
+        with patch.object(gate.subprocess, "run", return_value=failed) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                gate.job_log(7)
+        self.assertEqual(run.call_count, 1)
+
     def test_cli_rejects_untrusted_context_without_api_calls(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(gate, "wait_for_checks") as wait:
             with patch.object(sys, "argv", ["release_gate.py"]):

@@ -71,7 +71,10 @@ def failed_tests(log, waived):
             {"passed": passed, "failed": failed}.get(match[2], other)[match[1]] += 1
         if line.startswith("TAKUPOKE_UI_FAILED_PHASES "):
             completed_all_phases = True
-        if line.strip() == "Testing failed:" or line.startswith("TIMING timeout:"):
+        # The optional warm launch before the tests tolerates its own timeouts (|| true);
+        # every other runner, simulator or deadline failure stays unwaivable.
+        if line.strip() == "Testing failed:" or (line.startswith("TIMING timeout:")
+                                                  and not line.startswith("TIMING timeout: Warm app ")):
             raise ValueError("A runner, simulator or deadline failure is not waivable")
     if not completed_all_phases or not selected:
         raise ValueError("The runner did not report that every selected phase ran")

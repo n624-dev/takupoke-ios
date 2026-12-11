@@ -7936,3 +7936,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `9586626e`、試行1。66ジョブのうち22件失敗。7回の統合実行の失敗数は21・19・18・22・21・15・22。今回の22件中21件は事前起動を入れる前の実行でも失敗したジョブで、事前起動による悪化は確認できない。過去5回中4回失敗していた26英語の通知配信は成功した。
 - 初めて失敗したのは [iPhone用ビルドの確認](https://github.com/n624-dev/takupoke-ios/actions/runs/48433650251) の `MaterialPickerTapChecks.testReselectionWithMissingAppearanceReturn`（`MaterialPickerTapChecks.swift:161` UI照会、286.1秒、事前起動は使わない）。27英語errors-Aはステップ期限3900秒で停止した。
 - 毎回失敗するのはAppleの画面に依存する例外対象とiOS 27の通知の条件付き例外対象で、通常A・B・W1などは各ジョブ2〜5割程度の確率で別のケースが失敗する。利用者の判断（2026-12-10）により、偶発的な失敗はテスト側の修正を続けず、公開実行で失敗ジョブだけの再実行を繰り返し、残る例外対象を承認する手順で進める。テストの不安定さは公開後に継続して扱う。
+
+### main統合CI 48528984958の再実行と、ログ取得の失敗（2026-12-11）
+
+- `f65446f8`（main）。試行1の失敗15件・取消2件（取消はどちらもジョブ制限75分超過。同時に動いていた直前の全体CIと実行マシンを取り合った）。失敗ジョブだけを試行2〜4で再実行した。
+- 自動判定のログ取得が試行2〜4のすべてで失敗し、全件を「再実行が必要」と分類していた。gh 2.106.1（2026-12-04）から `gh api` が端末制御文字を含む応答の出力を拒み（`the response contains terminal escape sequences`）、ジョブログ（xcodebuildの色付き出力）が取得できなかった。`release_gate.job_log` も同じ呼び出しのため、公開ジョブの例外照合でも同じく失敗しうる。`--allow-escape-sequences` を付け、この指定を知らない古いghでは従来の呼び出しに戻すよう修正した。
+- 修正後の判定で、試行4の失敗10件は例外対象8件（Files取消3件、iOS 27通知許可、iOS 27設定、iOS 27通知の条件付き3件）と再実行が必要な2件：[27通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/48528984958/job/149882425934) `testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope`（`ApplicationChecks.swift:263` UI照会の時間切れ、326秒）、[26英語errors-B](https://github.com/n624-dev/takupoke-ios/actions/runs/48528984958/job/149882431573) `testNotificationControlsAndAppearance`（`Notifications.swift:460` 「Default」ボタン未検出）。後者では事前起動の終了が60秒の期限を超えた（`TIMING timeout: Warm app terminate`）。試行5で再実行した。

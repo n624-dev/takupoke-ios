@@ -50,8 +50,15 @@ def check_snapshot(run, jobs, *, run_id, attempt, commit, waived=frozenset()):
 
 
 def job_log(job_id):
-    return subprocess.check_output(["gh", "api", f"repos/{REPOSITORY}/actions/jobs/{job_id}/logs"],
-                                   text=True, errors="replace", timeout=120)
+    # gh 2.106+ refuses to print escape sequences without this flag; older gh lacks the flag.
+    command = ["gh", "api", f"repos/{REPOSITORY}/actions/jobs/{job_id}/logs"]
+    result = subprocess.run([*command, "--allow-escape-sequences"], capture_output=True,
+                            text=True, errors="replace", timeout=120)
+    if result.returncode != 0 and "unknown flag" in result.stderr:
+        result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=120)
+    if result.returncode != 0:
+        raise subprocess.CalledProcessError(result.returncode, command, result.stdout, result.stderr)
+    return result.stdout
 
 
 def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
