@@ -293,13 +293,14 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     // query starts, times out and when the system callback actually arrives.
     nonisolated(unsafe) static var queryTrace: (@Sendable (String) -> Void)?
     nonisolated(unsafe) private static var queryCount = 0
+    nonisolated private static let queryCountLock = NSLock()
 
     nonisolated static func notificationQuery<Value>(
         timeout: Duration, _ request: (@escaping @Sendable (Value) -> Void) -> Void
     ) async -> Value? {
         guard !Task.isCancelled else { return nil }
-        queryCount += 1
-        let trace = queryTrace, number = queryCount
+        let number = queryCountLock.withLock { queryCount += 1; return queryCount }
+        let trace = queryTrace
         trace?("notification-query-\(number)-start")
         let (results, continuation) = AsyncStream<Value>.makeStream(bufferingPolicy:.bufferingNewest(1))
         let timeoutTask = Task {
