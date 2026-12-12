@@ -83,41 +83,55 @@ class ReleaseGateTests(unittest.TestCase):
         self.run["event"] = "workflow_dispatch"
         self.assertEqual(self.snapshot(), [])
 
-    def test_polling_uses_attempt_jobs_and_all_pages_until_success(self):
-        now = [0]
+    def reviewed(self, *, run=None, jobs=None, waived=frozenset(), read_log=None):
         calls = []
-        sleeps = []
+        run = dict(self.run, path=gate.WORKFLOW_PATH, status="completed") if run is None else run
+        jobs = self.jobs if jobs is None else jobs
         def read(path, *, pages=False):
             calls.append((path, pages))
-            if not pages:
-                return self.run
-            jobs = copy.deepcopy(self.jobs)
-            if now[0] == 0:
-                jobs[0].update(status="in_progress", conclusion=None)
-            return [{"jobs": jobs[:1]}, {"jobs": jobs[1:]}]
-        def sleep(seconds):
-            sleeps.append(seconds)
-            now[0] += seconds
-        gate.wait_for_checks(123, 2, "a" * 40, read=read, clock=lambda: now[0], sleep=sleep)
-        self.assertEqual(sleeps, [60])
-        self.assertEqual([p for p, paged in calls if paged],
-                         [f"repos/{gate.REPOSITORY}/actions/runs/123/attempts/2/jobs?per_page=100"] * 2)
+            return [{"jobs": jobs[:1]}, {"jobs": jobs[1:]}] if pages else run
+        gate.verify_reviewed_run(123, 2, "a" * 40, read=read, waived=waived,
+                                 read_log=read_log or (lambda job_id: self.fail("no log expected")))
+        return calls
 
-    def test_missing_job_times_out_with_bounded_wait(self):
-        now = [0]
-        def read(path, *, pages=False):
-            return [{"jobs": []}] if pages else self.run
-        def sleep(seconds): now[0] += seconds
-        with self.assertRaises(TimeoutError):
-            gate.wait_for_checks(123, 2, "a" * 40, timeout=70, read=read,
-                                 clock=lambda: now[0], sleep=sleep)
-        self.assertEqual(now[0], 70)
+    def test_reviewed_run_is_read_once_with_its_attempt_jobs_and_all_pages(self):
+        calls = self.reviewed()
+        self.assertEqual(calls, [(f"repos/{gate.REPOSITORY}/actions/runs/123", False),
+                                 (f"repos/{gate.REPOSITORY}/actions/runs/123/attempts/2/jobs?per_page=100", True)])
+
+    def test_reviewed_run_must_be_a_completed_run_of_the_release_workflow(self):
+        complete = dict(self.run, path=gate.WORKFLOW_PATH, status="completed")
+        for key, value in (("status", "in_progress"), ("path", ".github/workflows/other.yml"),
+                           ("head_sha", "b" * 40), ("run_attempt", 3), ("head_branch", "feature")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.reviewed(run=complete | {key: value})
+
+    def test_reviewed_run_never_waits_for_missing_or_unfinished_checks(self):
+        for change in ("missing", "running"):
+            jobs = copy.deepcopy(self.jobs)
+            if change == "missing":
+                jobs.pop()
+            else:
+                jobs[0].update(status="in_progress", conclusion=None)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "missing or unfinished"):
+                self.reviewed(jobs=jobs)
+
+    def test_reviewed_run_failure_needs_the_exact_waiver(self):
+        jobs = copy.deepcopy(self.jobs)
+        jobs[0]["conclusion"] = "failure"
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self.reviewed(jobs=jobs)
+        with patch.object(gate, "require_waived") as waived:
+            self.reviewed(jobs=jobs, waived=frozenset({"testFictional"}))
+        waived.assert_called_once()
+        self.assertEqual(waived.call_args.kwargs["run_id"], 123)
+        self.assertEqual(waived.call_args.kwargs["attempt"], 2)
 
     def test_api_failure_aborts_instead_of_allowing_publication(self):
         def read(*args, **kwargs):
             raise subprocess.CalledProcessError(1, ["gh", "api"])
         with self.assertRaises(subprocess.CalledProcessError):
-            gate.wait_for_checks(123, 2, "a" * 40, read=read)
+            gate.verify_reviewed_run(123, 2, "a" * 40, read=read)
 
     def test_job_log_allows_escape_sequences_and_falls_back_for_older_gh(self):
         calls = []
@@ -141,8 +155,23 @@ class ReleaseGateTests(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
 
     def test_cli_rejects_untrusted_context_without_api_calls(self):
-        with patch.dict(os.environ, {}, clear=True), patch.object(gate, "wait_for_checks") as wait:
-            with patch.object(sys, "argv", ["release_gate.py"]):
-                with self.assertRaisesRegex(ValueError, "trusted main"):
+        trusted = {"GITHUB_REPOSITORY": gate.REPOSITORY, "GITHUB_REF": "refs/heads/main",
+                   "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ID": "900",
+                   "GITHUB_SHA": "a" * 40, "TKPK_REVIEW_RUN": "123", "TKPK_REVIEW_ATTEMPT": "2"}
+        for change, message in (({}, None), ({"GITHUB_EVENT_NAME": "push"}, "trusted main"),
+                                ({"GITHUB_REF": "refs/heads/feature"}, "trusted main"),
+                                ({"TKPK_REVIEW_RUN": ""}, "reviewed run"),
+                                ({"TKPK_REVIEW_ATTEMPT": "0"}, "reviewed run"),
+                                ({"TKPK_REVIEW_RUN": "900"}, "Invalid"),
+                                ({"GITHUB_SHA": "A" * 40}, "Invalid")):
+            environment = trusted | change
+            with self.subTest(change=change), patch.dict(os.environ, environment, clear=True), \
+                    patch.object(gate, "verify_reviewed_run") as verify, \
+                    patch.object(sys, "argv", ["release_gate.py"]):
+                if message is None:
                     gate.main()
-            wait.assert_not_called()
+                    verify.assert_called_once_with(123, 2, "a" * 40, waived=frozenset())
+                else:
+                    with self.assertRaisesRegex(ValueError, message):
+                        gate.main()
+                    verify.assert_not_called()

@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`eb442b6205b16a51601628b66fcf68bd7c7c9b82905bb0bfc73d136a9d4b7868`
+`741b5a33150533d2a4c19ec6b3e89c5aa3de4325be3ffea6cf5664b2aa0b2607`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -124,8 +124,10 @@ python3 -B -m unittest discover -s tests -v
 - `test_job_metadata_must_match_the_same_attempt_and_commit`
 - `test_duplicate_job_is_rejected`
 - `test_manual_main_run_is_allowed`
-- `test_polling_uses_attempt_jobs_and_all_pages_until_success`
-- `test_missing_job_times_out_with_bounded_wait`
+- `test_reviewed_run_is_read_once_with_its_attempt_jobs_and_all_pages`
+- `test_reviewed_run_must_be_a_completed_run_of_the_release_workflow`
+- `test_reviewed_run_never_waits_for_missing_or_unfinished_checks`
+- `test_reviewed_run_failure_needs_the_exact_waiver`
 - `test_api_failure_aborts_instead_of_allowing_publication`
 - `test_job_log_allows_escape_sequences_and_falls_back_for_older_gh`
 - `test_job_log_failure_is_raised`

@@ -1,9 +1,12 @@
-"""Wait for this run's required checks before publishing the locally built IPA."""
-import argparse
+"""Publish only after a completed run of this workflow passed every required check for this commit.
+
+The publishing dispatch does not repeat the checks: it reuses the reviewed run (TKPK_REVIEW_RUN and
+TKPK_REVIEW_ATTEMPT), which must be the latest attempt of a completed main run of the same workflow
+file at the same commit, so it tested exactly the source being published.
+"""
 import json
 import os
 import subprocess
-import time
 from release_waiver import ios26_counterpart, parse as parse_waiver, waivable_job
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 
@@ -94,49 +97,44 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
     return accepted
 
 
-def wait_for_checks(run_id, attempt, commit, *, timeout=2400, interval=60,
-                    read=api, clock=time.monotonic, sleep=time.sleep, waived=frozenset(), read_log=job_log):
-    deadline = clock() + timeout
-    previous = None
-    while True:
-        # Current run metadata also detects a newer rerun attempt.
-        run = read(f"repos/{REPOSITORY}/actions/runs/{run_id}")
-        pages = read(f"repos/{REPOSITORY}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100",
-                     pages=True)
-        jobs = [job for page in pages for job in page["jobs"]]
-        pending = check_snapshot(run, jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived)
-        if clock() > deadline:
-            raise TimeoutError("Required publication checks timed out")
-        if not pending:
-            if waived and any(job.get("conclusion") != "success" for job in jobs if job.get("name") in REQUIRED):
-                require_waived(jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived, read_log=read_log)
-                return
-            print("All required checks succeeded for this run, attempt and commit.", flush=True)
-            return
-        if pending != previous:
-            print("Waiting for: " + ", ".join(pending), flush=True)
-            previous = pending
-        remaining = deadline - clock()
-        if remaining <= 0:
-            raise TimeoutError("Required publication checks timed out")
-        sleep(min(interval, remaining))
+WORKFLOW_PATH = ".github/workflows/ios-release.yml"
+
+
+def verify_reviewed_run(run_id, attempt, commit, *, read=api, waived=frozenset(), read_log=job_log):
+    """Accept the completed reviewed run only when its required checks passed or the exact waiver covers them."""
+    run = read(f"repos/{REPOSITORY}/actions/runs/{run_id}")
+    if run.get("path") != WORKFLOW_PATH or run.get("status") != "completed":
+        raise ValueError("Publication checks must come from a completed run of the release workflow")
+    pages = read(f"repos/{REPOSITORY}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", pages=True)
+    jobs = [job for page in pages for job in page["jobs"]]
+    pending = check_snapshot(run, jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived)
+    if pending:
+        raise ValueError("Required checks are missing or unfinished in the reviewed run: " + ", ".join(pending))
+    if waived and any(job.get("conclusion") != "success" for job in jobs if job.get("name") in REQUIRED):
+        require_waived(jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived, read_log=read_log)
+        return
+    print(f"All required checks succeeded in run {run_id} attempt {attempt} for {commit}.", flush=True)
+
+
+def positive_integer(value):
+    if not value.isdigit() or int(value) <= 0:
+        raise ValueError("An exact reviewed run and attempt are required")
+    return int(value)
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--timeout-seconds", type=int, default=2400)
-    args = parser.parse_args()
     if (os.environ.get("GITHUB_REPOSITORY") != REPOSITORY
             or os.environ.get("GITHUB_REF") != "refs/heads/main"
-            or os.environ.get("GITHUB_EVENT_NAME") not in ("push", "workflow_dispatch")):
+            or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"):
         raise ValueError("Publication gate is restricted to the trusted main workflow")
-    run_id = int(os.environ["GITHUB_RUN_ID"])
-    attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
-    commit = os.environ["GITHUB_SHA"]
-    if run_id <= 0 or attempt <= 0 or len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+    current = positive_integer(os.environ.get("GITHUB_RUN_ID", ""))
+    run_id = positive_integer(os.environ.get("TKPK_REVIEW_RUN", ""))
+    attempt = positive_integer(os.environ.get("TKPK_REVIEW_ATTEMPT", ""))
+    commit = os.environ.get("GITHUB_SHA", "")
+    if run_id == current or len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
         raise ValueError("Invalid publication context")
     waived = parse_waiver(commit, os.environ.get("TKPK_WAIVED_TESTS", ""), os.environ.get("TKPK_WAIVER_APPROVAL", ""))
-    wait_for_checks(run_id, attempt, commit, timeout=args.timeout_seconds, waived=waived)
+    verify_reviewed_run(run_id, attempt, commit, waived=waived)
 
 
 if __name__ == "__main__":
