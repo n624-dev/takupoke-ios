@@ -10271,3 +10271,5 @@ Codexは両端末の画像を直接確認した。SEの設定で3種類のエラ
 ### 2026年12月10日 Codexの代わりにClaudeが画像をレビューする
 
 - Codexが利用できないため、利用者の決定（2026-12-10）により、公開前の1人目の画像レビューをClaudeが同じ手順で行えるようにした。`review_ui_warning_evidence.py` は `codex_review` 入力に `Codex approved ...` または `Claude approved ...` を受け付ける。利用者の `User approved ...` は常に必要で、他の文言・大文字小文字違い・余分な空白は拒否する。Linuxでテストが成功。
+
+- 2026-12-12：iOS 27の通知配信ケースの仮許可による回避（`0777317c`）を取り消した。iOS 27.2 Simulatorは仮許可を報告しながら `UNUserNotificationCenter.add` を `UNErrorDomain 2003`（Source is not authorized）で拒否することを診断で確認した（詳細は失敗索引）。iOS 26.5では同じ再起動後の予約が1秒以内に成立した。iOS 27の配信と言語切り替え後の通知は公開後の実機確認で扱う。

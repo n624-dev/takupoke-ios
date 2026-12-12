@@ -1252,26 +1252,6 @@ precondition(!absent)
             self.assertLess(route.index(fragment), capture)
         self.assertLess(capture, route.index('observeNativeNotification(title: title, body: body, in: system'))
 
-    def test_only_ios27_delivery_cases_use_provisional_authorization(self):
-        # 2026-12-08: iOS 27.0 and 27.2 Simulators rarely presented the notification prompt.
-        source = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text(encoding="utf-8")
-        generated = app_test_project.instrument_provisional_notification_authorization(
-            app_test_project.instrument_notification_permission(
-                app_test_project.instrument_notification_warning_failures(source)))
-        self.assertNotIn("options: [.alert, .sound])", generated)
-        self.assertEqual(generated.count("options: SimulatorNotificationWarningFixture.authorizationOptions)"), 1)
-        for stage in ("notification-auth-request", "notification-auth-callback", "notification-auth-returned"):
-            self.assertIn(stage, generated)
-        self.assertIn("options: [.alert, .sound])", source, "The product request itself is unchanged")
-        fixture = (ROOT / "tests/ui/ApplicationFixture+NotificationPermission.swift").read_text()
-        self.assertIn('contains("--provisional-notification-authorization")\n            ? [.alert, .sound, .provisional] : [.alert, .sound]', fixture)
-        launch = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
-        gate = launch.split("if #available(iOS 27, *), [", 1)[1].split("}", 1)[0]
-        self.assertIn('"testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges"', gate)
-        self.assertIn('"testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"', gate)
-        self.assertNotIn("testNotificationPermissionPromptAndDenial", gate)
-        self.assertEqual(launch.count("--provisional-notification-authorization"), 1)
-
     def test_notification_readiness_probe_observes_os_without_granting_or_saving(self):
         launch = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
         self.assertIn('"testNotificationControlsAndAppearance": ["--theme-probe", "--notification-permission-probe", "--fixture-input-trace"]', launch)

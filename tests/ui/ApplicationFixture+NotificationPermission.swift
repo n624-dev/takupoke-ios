@@ -1,15 +1,7 @@
 import SwiftUI
 import UIKit
-import UserNotifications
 
 enum SimulatorNotificationWarningFixture {
-    /// Delivery cases on iOS 27 enable notifications without the system prompt, which iOS 27
-    /// Simulators rarely present. The app treats provisional authorization as allowed.
-    static var authorizationOptions: UNAuthorizationOptions {
-        ProcessInfo.processInfo.arguments.contains("--provisional-notification-authorization")
-            ? [.alert, .sound, .provisional] : [.alert, .sound]
-    }
-
     static var rejectAuthorization: Bool {
         ProcessInfo.processInfo.arguments.contains("--notification-authorization-failure")
     }

@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`2c1f2904e9debbd87dacf2ac3f7a25be715d6c0b503ae177f0709224723e0ff3`
+`f9e802824e9c990b64d18d347e20c3514e2f44093891a0ab1ccf4b3ce75b71bf`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -82,7 +82,6 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_notification_switch_trace_preserves_setters_and_rejects_marker_drift`
 - `test_notification_background_fixture_only_changes_the_worker_input`
 - `test_pending_countdown_evidence_shows_the_real_event_card_with_diagnostics_hidden`
-- `test_only_ios27_delivery_cases_use_provisional_authorization`
 - `test_notification_readiness_probe_observes_os_without_granting_or_saving`
 - `test_actual_loopback_browser_input_serves_only_fictional_page_and_closes`
 - `test_browser_fixture_changes_only_native_network_input_and_rejects_other_urls`
