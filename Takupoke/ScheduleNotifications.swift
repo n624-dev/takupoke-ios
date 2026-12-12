@@ -289,17 +289,27 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         }
     }
 
+    // DIAGNOSIS BRANCH ONLY (not for main): the UI fixture records when each notification
+    // query starts, times out and when the system callback actually arrives.
+    nonisolated(unsafe) static var queryTrace: (@Sendable (String) -> Void)?
+    nonisolated(unsafe) private static var queryCount = 0
+
     nonisolated static func notificationQuery<Value>(
         timeout: Duration, _ request: (@escaping @Sendable (Value) -> Void) -> Void
     ) async -> Value? {
         guard !Task.isCancelled else { return nil }
+        queryCount += 1
+        let trace = queryTrace, number = queryCount
+        trace?("notification-query-\(number)-start")
         let (results, continuation) = AsyncStream<Value>.makeStream(bufferingPolicy:.bufferingNewest(1))
         let timeoutTask = Task {
             do { try await Task.sleep(for:timeout) } catch { return }
+            trace?("notification-query-\(number)-timeout")
             continuation.finish()
         }
         defer { timeoutTask.cancel(); continuation.finish() }
         request { value in
+            trace?("notification-query-\(number)-callback")
             continuation.yield(value)
             continuation.finish()
         }
