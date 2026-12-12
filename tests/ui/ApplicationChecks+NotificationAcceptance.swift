@@ -121,15 +121,22 @@ extension ApplicationChecks {
 
     private func observeNativeNotification(title: String, body: String, in system: XCUIApplication,
                                            timeout: TimeInterval) -> (image: XCUIScreenshot, label: String) {
-        let bodyMatches = system.staticTexts.matching(NSPredicate(format: "label == %@", body))
-        let titleMatches = system.staticTexts.matching(NSPredicate(format: "label == %@", title))
+        // A banner can disappear between separate queries; judge count and geometry
+        // from one system snapshot so its removal fails the predicate, not the test.
+        var captured: XCUIScreenshot?
         let visible = expectation(for: NSPredicate { _, _ in
-            bodyMatches.count == 1 && titleMatches.count == 1 &&
-                self.contained(bodyMatches.firstMatch, in: system.frame) &&
-                self.contained(titleMatches.firstMatch, in: system.frame)
+            guard let root = try? system.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+            let texts = nodes.filter { $0.elementType == .staticText }
+            let titles = texts.filter { $0.label == title }, bodies = texts.filter { $0.label == body }
+            guard titles.count == 1 && bodies.count == 1 && [titles[0].frame, bodies[0].frame].allSatisfy({
+                self.usable($0) && self.usable(root.frame)
+                    && ObservedScreenGeometry.contains($0, in: root.frame, scale: UIScreen.main.scale)
+            }) else { return false }
+            captured = XCUIScreen.main.screenshot()
+            return true
         }, evaluatedWith: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: timeout), .completed,
             "The expected native notification was not uniquely visible: " + system.debugDescription)
-        return (XCUIScreen.main.screenshot(), [titleMatches.firstMatch.label, bodyMatches.firstMatch.label].joined(separator: "\n"))
+        return (captured ?? XCUIScreen.main.screenshot(), [title, body].joined(separator: "\n"))
     }
 }
