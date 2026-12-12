@@ -32,8 +32,9 @@ class ManualRunnerTests(unittest.TestCase):
             self.assertIn('--cleanup-grace 120',command)
             command=command.replace('--cleanup-grace 120','--cleanup-grace 0.2')
             if filename=='ios-release.yml':
-                self.assertEqual(command.count('--timeout 2400'),1)
-                command=command.replace('--timeout 2400','--timeout 1')
+                # Grouped jobs (2026-12-12): every case of the group in Japanese and English.
+                self.assertEqual(command.count('--timeout 6000'),1)
+                command=command.replace('--timeout 6000','--timeout 1')
             focused = job == 'focus'
             prepared=filename=='ios-release.yml' or ios==27 or sdk26!='26.6'
             modes = ['ready', 'failed-preparation', 'blocked-preparation'] if prepared else ['ready']
@@ -67,7 +68,8 @@ class ManualRunnerTests(unittest.TestCase):
                     self.assertEqual(calls.read_text().splitlines(),['select']+(['prepare'] if prepared else [])+(['ui'] if mode in ('ready','capture') else []))
                     if mode=='blocked-preparation':self.assertIn('TIMING timeout:',result.stdout)
 
-    def run_runner(self, *, selected="", build_status=0, omit_result=False, ios=26, record_all=False, omit_identity=False):
+    def run_runner(self, *, selected="", build_status=0, omit_result=False, ios=26, record_all=False, omit_identity=False,
+                   group=None, languages="ja en", omit_for="", invalid=False):
         with tempfile.TemporaryDirectory(prefix="takupoke-manual-runner-") as directory:
             root = Path(directory)
             for folder in ("tools", "bin", "scratch", "tests"):
@@ -93,11 +95,14 @@ elif Path(sys.argv[0]).name == 'xcodebuild':
         names = json.loads(os.environ['CASES'])
         if selected.count('/') == 2: names = [selected.rsplit('/', 1)[1]]
         if os.environ['OMIT_RESULT'] == '1': names = names[1:]
+        language = os.environ.get('TEST_RUNNER_TKPK_UI_LANGUAGE', 'ja')
+        names = [name for name in names if language + ':' + name != os.environ.get('OMIT_FOR')]
         for name in names:
             if os.environ['OMIT_IDENTITY']!='1':
                 print('TAKUPOKE_UI_EXECUTION_IDENTITY '+json.dumps({'case':'-[PickerTapChecks.ManualAssistanceChecks '+name+']',
                     'udid':'00000000-0000-0000-0000-000000000001','runtime':'27.0.0' if os.environ['TKPK_TEST_IOS']=='27' else '26.5.0',
                     'simulatorCompileTarget':True,'pid':123}))
+                print('TAKUPOKE_UI_RUNNER_LANGUAGE '+os.environ.get('TEST_RUNNER_TKPK_UI_LANGUAGE','ja'))
             print("Test Case '-[PickerTapChecks.ManualAssistanceChecks " + name + "]' passed (1.0 seconds).")
 elif args[:2] == ['simctl', 'list']:
     print(json.dumps({'runtimes': [{'isAvailable': True, 'version': '26.5', 'buildversion': '23F77',
@@ -122,10 +127,19 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
                 "CASES": json.dumps(MANUAL_CASES), "OMIT_RESULT": str(int(omit_result)),
                 "OMIT_IDENTITY": str(int(omit_identity)),
                 "SYNTHETIC_DEVELOPER": str(developer), "DEVELOPER_DIR": str(developer),
+                "OMIT_FOR": omit_for,
             }
+            if group is not None:
+                environment.update(TKPK_MANUAL_CASES=" ".join(group), TKPK_MANUAL_LANGUAGES=languages)
             result = subprocess.run(["bash", "tools/test-manual-ui.sh"], cwd=root,
                                     env=environment, capture_output=True, text=True, timeout=20)
-            recorded = [json.loads(line) for line in calls.read_text().splitlines()]
+            recorded = [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+            if invalid:
+                # Rejected before any scratch data, build or device.
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual(recorded, [])
+                self.assertEqual(list((root / "scratch").iterdir()), [])
+                return result, recorded
             screenshots = [call for call in recorded if call[:3] == ["xcrun", "simctl", "io"] and call[4] == "screenshot"]
             self.assertEqual(len(screenshots), int(result.returncode != 0), result.stdout + result.stderr)
             # A failed runner states its short summary exactly once.
@@ -145,6 +159,7 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
                 self.assertEqual(len(boots), 1)
                 run = next(i for i, call in enumerate(recorded)
                            if call[0] == "xcodebuild" and call[-1] == "test-without-building")
+                self.assertEqual(sum(call[0] == "xcodebuild" and call[-1] == "build-for-testing" for call in recorded), 1)
                 self.assertLess(build, boots[0])
                 self.assertLess(boots[0], run)
             return result, recorded if record_all else [call for call in recorded if call[0] == "xcodebuild"]
@@ -167,6 +182,35 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
                 self.assertEqual(sum(call[-1] == "build-for-testing" for call in calls), 1)
                 self.assertEqual(sum(call[-1] == "test-without-building" for call in calls), 1)
                 self.assertIn("Verified selected manual UI XCTest completion: " + name, result.stdout)
+
+    def test_grouped_cases_run_in_japanese_then_english_on_one_build_and_device(self):
+        group = MANUAL_CASES[:2]
+        result, calls = self.run_runner(group=group)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        runs = [next(arg.rsplit("/", 1)[1] for arg in call if arg.startswith("-only-testing:"))
+                for call in calls if call[-1] == "test-without-building"]
+        self.assertEqual(runs, list(group) * 2)
+        self.assertEqual([line.split(" ", 1)[1] for line in result.stdout.splitlines() if line.startswith("TAKUPOKE_MANUAL_SELECTED ")],
+                         [f"language={language} case={case}" for language in ("ja", "en") for case in group])
+        # Each run has its own result bundle; every language was verified from the runner's own report.
+        bundles = [call[call.index("-resultBundlePath") + 1] for call in calls if "-resultBundlePath" in call]
+        self.assertEqual(bundles, [])  # Evidence and diagnostics are off in this synthetic job.
+        self.assertEqual(result.stdout.count("Verified selected manual UI XCTest completion: "), 4)
+        self.assertIn("Verified every grouped manual UI case in ja en.", result.stdout)
+
+    def test_a_failed_grouped_case_still_runs_the_rest_and_fails_the_job(self):
+        group = MANUAL_CASES[:2]
+        result, calls = self.run_runner(group=group, omit_for="en:" + group[0])
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(sum(call[-1] == "test-without-building" for call in calls), 4)
+        self.assertIn("TAKUPOKE_MANUAL_FAILED_CASES en:" + group[0], result.stdout)
+
+    def test_invalid_groups_are_rejected_before_any_work(self):
+        for options in (dict(group=("testUnknown",)), dict(group=MANUAL_CASES[:1] * 2),
+                        dict(group=MANUAL_CASES[:1], languages="en ja"), dict(group=MANUAL_CASES[:1], languages="fr"),
+                        dict(group=MANUAL_CASES[:1], selected=MANUAL_CASES[1])):
+            with self.subTest(options=options):
+                self.run_runner(invalid=True, **options)
 
     def test_shipping_27_uses_exact_27_0_when_newer_minor_is_available(self):
         result, calls = self.run_runner(ios=27, record_all=True)

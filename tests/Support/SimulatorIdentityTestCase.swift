@@ -108,6 +108,10 @@ class SimulatorIdentityTestCase: XCTestCase {
         // Actual Runner identity, once per case; no expected values are inputs.
         let actualCase = try simulatorExecutionCaseName(caseName: name, testClass: type(of: self))
         print("TAKUPOKE_UI_EXECUTION_IDENTITY " + (try simulatorExecutionIdentity(caseName: actualCase)))
+        #if canImport(UIKit)
+        // The runner checks that each case ran in the language of its pass.
+        print("TAKUPOKE_UI_RUNNER_LANGUAGE " + NativeUILanguage.language)
+        #endif
         #if !targetEnvironment(simulator)
         throw SimulatorIdentityFailure.notSimulator
         #endif
@@ -126,8 +130,16 @@ enum NativeUILanguage {
     static let language = "en"
     static let locale = "en_US"
     #else
-    static let language = "ja"
-    static let locale = "ja_JP"
+    // One Japanese build serves both languages of a paired job (2026-12-12): xcodebuild forwards
+    // TEST_RUNNER_TKPK_UI_LANGUAGE to this runner as TKPK_UI_LANGUAGE. Any other value stops the run.
+    static let language: String = {
+        switch ProcessInfo.processInfo.environment["TKPK_UI_LANGUAGE"] ?? "ja" {
+        case "ja": return "ja"
+        case "en": return "en"
+        default: fatalError("Unsupported runtime UI language")
+        }
+    }()
+    static var locale: String { language == "en" ? "en_US" : "ja_JP" }
     #endif
 
     static var launchArguments: [String] {

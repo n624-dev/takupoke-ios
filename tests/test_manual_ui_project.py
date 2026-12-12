@@ -130,17 +130,19 @@ class ManualUIProjectTests(unittest.TestCase):
 
     def test_completion_guard_rejects_missing_duplicate_skipped_failed_or_other_case(self):
         runner=(ROOT/"tools/test-manual-ui.sh").read_text(encoding="utf-8")
-        program=runner.split('python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime" <<\'PY\'\n',1)[1].split('\nPY',1)[0]
+        program=runner.split('TKPK_PASS_LANGUAGE="$current_language" python3 - "$case_dir/manual-ui.log" "$1" "$simulator_id" "$runtime" <<\'PY\'\n',1)[1].split('\nPY',1)[0]
         names=['testChangedOriginalCannotSubmitOrReplaceLastGood',
                'testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground',
                'testThreeFieldsRequireEachAcknowledgementAndFourRefuses',
                'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch',
                'testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption']
-        def line(name,status='passed'):
+        language='ja'
+        def line(name,status='passed',language='ja'):
             identity={'case':'-[PickerTapChecks.ManualAssistanceChecks '+name+']',
                       'udid':'00000000-0000-0000-0000-000000000001','runtime':'27.0.0',
                       'simulatorCompileTarget':True,'pid':123}
             return ('TAKUPOKE_UI_EXECUTION_IDENTITY '+json.dumps(identity)+'\n'+
+                    'TAKUPOKE_UI_RUNNER_LANGUAGE '+language+'\n'+
                     "Test Case '-[PickerTapChecks.ManualAssistanceChecks "+name+"]' "+status+" (1.0 seconds).\n")
         with tempfile.TemporaryDirectory() as scratch:
             log=Path(scratch)/'completed.log'
@@ -148,7 +150,7 @@ class ManualUIProjectTests(unittest.TestCase):
                 log.write_text(content,encoding='utf-8')
                 return subprocess.run(['python3','-c',program,str(log),selected,
                     '00000000-0000-0000-0000-000000000001','com.apple.CoreSimulator.SimRuntime.iOS-27-0'],
-                    capture_output=True,text=True,cwd=ROOT)
+                    capture_output=True,text=True,cwd=ROOT,env=os.environ|{'TKPK_PASS_LANGUAGE':'ja'})
             for name in names:
                 self.assertEqual(run(name,line(name)).returncode,0)
             whole=''.join(line(name) for name in names)
@@ -157,6 +159,8 @@ class ManualUIProjectTests(unittest.TestCase):
                        (names[0],line(names[0],'skipped')),(names[0],line(names[0],'failed')),
                        (names[0],line(names[1])),(names[0],whole),('',line(names[0])),
                        ('',whole+line(names[0])),('',whole+line('testUnknown')),('testUnknown',whole)]
+            # The grouped job's English run must not pass as Japanese, or the reverse.
+            negatives.append((names[0],line(names[0],language='en')))
             for selected,content in negatives:
                 self.assertNotEqual(run(selected,content).returncode,0,(selected,content))
 

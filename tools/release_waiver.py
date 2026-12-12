@@ -100,7 +100,8 @@ def ios26_counterpart(name, test=None):
     return None
 
 
-def case_section(log, name):
+def case_section(log, name, status=None):
+    """The output of each run of one case, optionally only the runs that ended with this status."""
     lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
     start = f"Test Case '-[PickerTapChecks.ApplicationChecks {name}]' started"
     sections, current = [], None
@@ -108,8 +109,9 @@ def case_section(log, name):
         if line.startswith(start):
             current = []
         elif current is not None:
-            if CASE.search(line) and name in line:
-                sections.append("\n".join(current))
+            if (match := CASE.search(line)) and match[1] == name:
+                if status is None or match[2] == status:
+                    sections.append("\n".join(current))
                 current = None
             else:
                 current.append(line)
@@ -119,7 +121,8 @@ def case_section(log, name):
 def require_unanswered_ios27_authorization(job, log, name, counterpart_log):
     if ios26_counterpart(job.get("name", ""), name) is None:
         raise ValueError(f"{name} can be waived only on an iOS 27 job with an iOS 26 counterpart")
-    sections = case_section(log, name)
+    # A paired job runs the case in Japanese and English; only its failed runs need the proof.
+    sections = case_section(log, name, "failed")
     if not sections or any("stage=notification-auth-request" not in section
                            or "stage=notification-auth-callback" in section for section in sections):
         raise ValueError(f"{name} failed for another reason than an unanswered iOS 27 authorization request")

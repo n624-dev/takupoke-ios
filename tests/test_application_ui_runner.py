@@ -1,3 +1,4 @@
+from collections import Counter
 """Run the actual UI shell orchestration with isolated Apple command doubles."""
 import base64
 import json
@@ -252,7 +253,8 @@ else: print('Synthetic Xcode version')
                              missing_frontend=False, probe_case=None, fail_tests=False,
                              duplicate_result=False, fail_notification=False,
                              fail_notification_boot=False, fail_case=None, omit_identity=False,
-                             failure_evidence=False, warm_launch=False):
+                             failure_evidence=False, warm_launch=False, extra_env=None, runtime_preparation=None,
+                             before_device=False):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -266,6 +268,13 @@ else: print('Synthetic Xcode version')
                          "watch_silent_log.py", "ci_failure_summary.py", "xctest_spindump_excerpt.py"):
                 shutil.copyfile(ROOT / "tools" / name, repo / "tools" / name)
             shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", repo / "tests/ui-warning-evidence.json")
+            if runtime_preparation is not None:
+                # Synthetic iOS 26.5 preparation: records itself and exits with the requested status.
+                (repo / "tools/prepare-ios26-runtime.py").write_text(
+                    "import json, os, sys\n"
+                    "with open(os.environ['CALLS'], 'a') as output:\n"
+                    "    output.write(json.dumps(['prepare-ios26'] + sys.argv[1:]) + '\\n')\n"
+                    f"sys.exit({int(runtime_preparation)})\n")
             for name in manifest.CHECK_SOURCES:
                 shutil.copyfile(ROOT / "tests/ui" / name, repo / "tests/ui" / name)
             (repo / "tools/app_test_project.py").write_text(
@@ -294,6 +303,9 @@ if Path(sys.argv[0]).name == 'xcodebuild':
                     'simulatorCompileTarget':True,'pid':123}
             print('TAKUPOKE_UI_EXECUTION_IDENTITY '+json.dumps(record),
                   file=sys.stderr if os.environ['TKPK_TEST_IOS']=='26' else sys.stdout)
+            # xcodebuild forwards TEST_RUNNER_ variables to the runner (the Japanese build follows it).
+            print('TAKUPOKE_UI_RUNNER_LANGUAGE '+{'pseudo':'en'}.get(os.environ.get('TEST_RUNNER_TKPK_UI_LANGUAGE','ja'),
+                  os.environ.get('TEST_RUNNER_TKPK_UI_LANGUAGE','ja')))
         print(f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' {status} (1.234 seconds).",
               file=sys.stderr if os.environ['TKPK_TEST_IOS'] == '26' else sys.stdout)
     if 'test-without-building' in args and os.environ.get('FAIL_TESTS'): sys.exit(45)
@@ -382,15 +394,24 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 environment["FAIL_DEVICE_WINDOW"] = "1"
             if probe_case:
                 environment.update(TKPK_UI_RELAUNCH_PROBE="1", TKPK_UI_PROBE_CASE=probe_case)
+            environment.update(extra_env or {})
             if failure_evidence:
                 environment.update(TKPK_UI_EVIDENCE_DIR=str(repo / "evidence"), GITHUB_SHA="a" * 40,
                                    GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2",
                                    FAKE_FAILURE_SCREENSHOT=base64.b64encode(FICTIONAL_SCREENSHOT).decode("ascii"))
             result = subprocess.run(["bash", "tools/test-app-ui.sh"], cwd=repo, env=environment,
                                     capture_output=True, text=True, timeout=15)
-            calls = [json.loads(line) for line in calls_file.read_text().splitlines()]
+            calls = [json.loads(line) for line in calls_file.read_text().splitlines()] if calls_file.exists() else []
             screenshots = [call for call in calls if call[:3] == ["xcrun", "simctl", "io"] and call[4] == "screenshot"]
-            self.assertEqual(len(screenshots), int(result.returncode != 0), result.stdout + result.stderr)
+            # A failure captures the owned device's screen; a failure before any device exists has none.
+            created = any(call[:3] == ["xcrun", "simctl", "create"] for call in calls)
+            if before_device:
+                # Stopped before any owned device existed: nothing to capture, shut down or delete.
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(created, result.stdout + result.stderr)
+                self.assertEqual(list((repo / "scratch").iterdir()), [], "Owned scratch data must be removed")
+                return result, calls
+            self.assertEqual(len(screenshots), int(result.returncode != 0 and created), result.stdout + result.stderr)
             # A failed runner states its short summary exactly once.
             self.assertEqual(result.stdout.count("::group::TAKUPOKE failure summary"), int(result.returncode != 0),
                              result.stdout + result.stderr)
@@ -641,6 +662,68 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         # One build and each of the nine phases once; none is accepted without its completion.
         self.assertEqual(len([call for call in calls if call[0] == "xcodebuild" and "-resolvePackageDependencies" not in call]), 10)
         self.assertIn("TAKUPOKE_UI_FAILED_PHASES ", result.stdout)
+
+    def test_english_pass_reuses_the_build_and_device_after_the_japanese_shard(self):
+        for shard in ("A", "W1"):
+            with self.subTest(shard=shard):
+                result, calls = self.run_synthetic_runner(27, shard, extra_env={"TKPK_UI_ENGLISH_PROBE": f"localization-errors-{shard}"})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(sum("build-for-testing" in call for call in calls), 1)
+                ran = Counter(arg.rsplit("/", 1)[1] for call in calls if "test-without-building" in call
+                              for arg in call if arg.startswith("-only-testing:"))
+                english = manifest.probe_groups()[f"localization-errors-{shard}"]
+                system_size = 3 if manifest.SYSTEM_SIZE_TEST in manifest.SHARDS[shard] else 0
+                self.assertEqual(ran, Counter(manifest.SHARDS[shard]) + Counter(english)
+                                 + Counter({manifest.SYSTEM_SIZE_TEST: system_size}))
+                # Each pass's results come from its own section of the runner log, in order.
+                output = result.stdout
+                self.assertLess(output.index("TAKUPOKE_UI_LANGUAGE_PASS END ja"), output.index("TAKUPOKE_UI_LANGUAGE_PASS BEGIN en"))
+                with tempfile.NamedTemporaryFile("w", suffix=".log") as log:
+                    log.write(output)
+                    log.flush()
+                    for arguments in (["--shard", shard, "--language-pass", "ja"],
+                                      ["--relaunch-probe", "--probe-case", f"localization-errors-{shard}", "--language-pass", "en"]):
+                        verified = subprocess.run([sys.executable, "-B", str(ROOT / "tools/ui_test_manifest.py"), *arguments,
+                                                   "--mode", "verify", "--ios", "27", "--runner-log", "--log", log.name],
+                                                  cwd=ROOT, capture_output=True, text=True)
+                        self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+                # A notification phase never reuses a device that already answered the permission prompt.
+                phases = [manifest.runner_phases(manifest.SHARDS[shard]), manifest.runner_phases(english)]
+                creates = sum(call[:3] == ["xcrun", "simctl", "create"] for call in calls)
+                self.assertEqual(creates, 1 + int(all("notifications" in pass_phases for pass_phases in phases)))
+
+    def test_english_pass_requires_the_same_japanese_shard(self):
+        for extra in ({"TKPK_UI_ENGLISH_PROBE": "localization-errors-B"},
+                      {"TKPK_UI_ENGLISH_PROBE": "localization-errors-A", "TKPK_UI_LANGUAGE": "en"},
+                      {"TKPK_UI_ENGLISH_PROBE": "localization-screens"}):
+            with self.subTest(extra=extra):
+                result, calls = self.run_synthetic_runner(27, "A", extra_env=extra, before_device=True)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertFalse(any("build-for-testing" in call for call in calls))
+
+    def test_ios26_runtime_is_prepared_while_the_generic_build_runs(self):
+        result, calls = self.run_synthetic_runner(26, "B", runtime_preparation=0,
+                                                  extra_env={"TKPK_IOS26_RUNTIME_IN_PARALLEL": "1"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual([call for call in calls if call[0] == "prepare-ios26"], [["prepare-ios26", "--hold-export"]])
+        builds = [call for call in calls if "build-for-testing" in call]
+        self.assertEqual(len(builds), 1)
+        self.assertEqual(builds[0][builds[0].index("-destination") + 1], "generic/platform=iOS Simulator")
+        self.assertIn("ARCHS=arm64", builds[0])
+        create = next(i for i, call in enumerate(calls) if call[:3] == ["xcrun", "simctl", "create"])
+        self.assertLess(calls.index(builds[0]), create)
+        self.assertLess(next(i for i, call in enumerate(calls) if call[0] == "prepare-ios26"), create)
+        # A failed preparation or build never creates or boots a device.
+        for failing in ({"runtime_preparation": 1}, {"runtime_preparation": 0, "fail_build": True}):
+            with self.subTest(failing=failing):
+                result, calls = self.run_synthetic_runner(26, "B", extra_env={"TKPK_IOS26_RUNTIME_IN_PARALLEL": "1"},
+                                                          before_device=True, **failing)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(any(call[:3] in (["xcrun", "simctl", "create"], ["xcrun", "simctl", "boot"]) for call in calls))
+        # iOS 27 ignores the option.
+        result, calls = self.run_synthetic_runner(27, "B", runtime_preparation=1, extra_env={"TKPK_IOS26_RUNTIME_IN_PARALLEL": "1"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(any(call[0] == "prepare-ios26" for call in calls))
 
     def test_warm_launch_is_opt_in_and_runs_once_before_the_first_test(self):
         _, calls = self.run_synthetic_runner(27, "B")

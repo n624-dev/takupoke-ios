@@ -117,13 +117,16 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes dependency resolution, build, simulator tests and owned cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 75
+    timeout-minutes: 140
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      # Japanese shard, then the English run of the same tests with the same build and device.
+      TKPK_UI_ENGLISH_PROBE: localization-errors-${{ matrix.shard }}
+      TKPK_CHECK_LOCALIZATION: '1'
       TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
       TKPK_UI_HANG_DIAGNOSTICS: '1'
@@ -138,8 +141,9 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 4200 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
-          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/timed_command.py --timeout 7800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass ja --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --relaunch-probe --probe-case "$TKPK_UI_ENGLISH_PROBE" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass en --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -148,9 +152,17 @@ jobs:
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
+      - name: Retain the English screenshots and manifests of the same tests for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-errors-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned-en/
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
-        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned" "$RUNNER_TEMP/takupoke-warning-evidence-owned-en"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -172,13 +184,16 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes build, the final notification runner, three OS text sizes and cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 80
+    timeout-minutes: 130
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      # Japanese shard, then the English run of the same tests with the same build and device.
+      TKPK_UI_ENGLISH_PROBE: localization-errors-${{ matrix.shard }}
+      TKPK_CHECK_LOCALIZATION: '1'
       TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
@@ -192,8 +207,9 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
-          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/timed_command.py --timeout 7500 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass ja --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --relaunch-probe --probe-case "$TKPK_UI_ENGLISH_PROBE" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass en --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -202,9 +218,17 @@ jobs:
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
+      - name: Retain the English screenshots and manifests of the same tests for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-errors-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned-en/
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
-        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned" "$RUNNER_TEMP/takupoke-warning-evidence-owned-en"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -226,13 +250,18 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes dependency resolution, build, simulator tests and owned cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 95
+    timeout-minutes: 160
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      # The app UI runner downloads and imports iOS 26.5 while it builds (2026-12-12).
+      TKPK_IOS26_RUNTIME_IN_PARALLEL: '1'
+      # Japanese shard, then the English run of the same tests with the same build and device.
+      TKPK_UI_ENGLISH_PROBE: localization-errors-${{ matrix.shard }}
+      TKPK_CHECK_LOCALIZATION: '1'
       TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
@@ -241,13 +270,12 @@ jobs:
           persist-credentials: false
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 26.5 with the shipping SDK
-        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 5100 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
-          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/timed_command.py --timeout 9000 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass ja --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --relaunch-probe --probe-case "$TKPK_UI_ENGLISH_PROBE" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass en --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -256,9 +284,17 @@ jobs:
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
+      - name: Retain the English screenshots and manifests of the same tests for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-errors-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned-en/
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
-        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned" "$RUNNER_TEMP/takupoke-warning-evidence-owned-en"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -283,13 +319,18 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes a fresh notification simulator, three system text sizes, and cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
       DEVELOPER_DIR: ${{ matrix.developer }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      # The app UI runner downloads and imports iOS 26.5 while it builds (2026-12-12).
+      TKPK_IOS26_RUNTIME_IN_PARALLEL: '1'
+      # Japanese shard, then the English run of the same tests with the same build and device.
+      TKPK_UI_ENGLISH_PROBE: localization-errors-${{ matrix.shard }}
+      TKPK_CHECK_LOCALIZATION: '1'
       TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
@@ -298,13 +339,12 @@ jobs:
           persist-credentials: false
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 26.5 with the shipping SDK
-        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 4800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
-          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/timed_command.py --timeout 6600 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass ja --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --relaunch-probe --probe-case "$TKPK_UI_ENGLISH_PROBE" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass en --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -313,9 +353,17 @@ jobs:
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
+      - name: Retain the English screenshots and manifests of the same tests for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-errors-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned-en/
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
-        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned" "$RUNNER_TEMP/takupoke-warning-evidence-owned-en"
       - name: Remove the owned app runner log
         if: always()
         run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
@@ -324,33 +372,37 @@ jobs:
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
 
   manual-27:
-    name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
+    name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.group }}
     needs: checks
     # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
     if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
-        ios: [27]
-        case:
-          - testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground
-          - testChangedOriginalCannotSubmitOrReplaceLastGood
-          - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
-          - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
-          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
+        # 2026-12-12: the five cases in two groups of about equal length (ui_test_manifest.MANUAL_GROUPS).
+        # Each case runs in Japanese and then English on one build and device.
         include:
           - ios: 27
-            runner: xcode-27
-            developer: /Applications/Xcode_27.2.app/Contents/Developer
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+            group: group-1
+            case1: testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
+            case2: testThreeFieldsRequireEachAcknowledgementAndFourRefuses
+            case3: ''
+          - ios: 27
+            group: group-2
+            case1: testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
+            case2: testChangedOriginalCannotSubmitOrReplaceLastGood
+            case3: testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground
+    runs-on: xcode-27
+    timeout-minutes: 110
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
-      DEVELOPER_DIR: ${{ matrix.developer }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TKPK_TEST_IOS: ${{ matrix.ios }}
-      TKPK_MANUAL_CASE: ${{ matrix.case }}
+      TKPK_MANUAL_CASES: ${{ matrix.case1 }} ${{ matrix.case2 }} ${{ matrix.case3 }}
+      TKPK_MANUAL_LANGUAGES: ja en
       TKPK_MANUAL_DIAGNOSTICS: '1'
+      TKPK_CHECK_LOCALIZATION: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -359,53 +411,97 @@ jobs:
           persist-credentials: false
       - name: Require exact manual source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Exercise one manual case and require its exact completion
+      - name: Exercise the grouped manual cases in both languages and require each exact completion
         run: |
-          python3 -B tools/timed_command.py --timeout 2400 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          python3 -B tools/timed_command.py --timeout 6000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios27-runtime.py
             bash tools/test-manual-ui.sh
           '
-      - name: Retain the fictional screenshots and manifests for direct review
+      - name: Retain the Japanese screenshots and manifests of case 1 for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case1 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/ios-${{ matrix.ios }}-manual-${{ matrix.case1 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the English screenshots and manifests of case 1 for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case1 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/localization-${{ matrix.ios }}-manual-${{ matrix.case1 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the Japanese screenshots and manifests of case 2 for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case2 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/ios-${{ matrix.ios }}-manual-${{ matrix.case2 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the English screenshots and manifests of case 2 for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case2 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/localization-${{ matrix.ios }}-manual-${{ matrix.case2 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the Japanese screenshots and manifests of case 3 for direct review
+        if: always() && matrix.case3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/ios-${{ matrix.ios }}-manual-${{ matrix.case3 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the English screenshots and manifests of case 3 for direct review
+        if: always() && matrix.case3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/localization-${{ matrix.ios }}-manual-${{ matrix.case3 }}/
           if-no-files-found: error
           retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
-        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+        run: rm -rf "$RUNNER_TEMP/takupoke-manual-evidence-owned"
 
   manual-26:
-    name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
+    name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.group }}
     needs: checks
     # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
     if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
-        ios: [26]
-        case:
-          - testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground
-          - testChangedOriginalCannotSubmitOrReplaceLastGood
-          - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
-          - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
-          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
+        # 2026-12-12: the five cases in two groups of about equal length (ui_test_manifest.MANUAL_GROUPS).
+        # Each case runs in Japanese and then English on one build and device.
         include:
           - ios: 26
-            runner: xcode-27
-            developer: /Applications/Xcode_27.2.app/Contents/Developer
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+            group: group-1
+            case1: testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
+            case2: testThreeFieldsRequireEachAcknowledgementAndFourRefuses
+            case3: ''
+          - ios: 26
+            group: group-2
+            case1: testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
+            case2: testChangedOriginalCannotSubmitOrReplaceLastGood
+            case3: testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground
+    runs-on: xcode-27
+    timeout-minutes: 110
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
-      DEVELOPER_DIR: ${{ matrix.developer }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TKPK_TEST_IOS: ${{ matrix.ios }}
-      TKPK_MANUAL_CASE: ${{ matrix.case }}
+      TKPK_MANUAL_CASES: ${{ matrix.case1 }} ${{ matrix.case2 }} ${{ matrix.case3 }}
+      TKPK_MANUAL_LANGUAGES: ja en
       TKPK_MANUAL_DIAGNOSTICS: '1'
+      TKPK_CHECK_LOCALIZATION: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -414,24 +510,64 @@ jobs:
           persist-credentials: false
       - name: Require exact manual source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Exercise one manual case and require its exact completion
+      - name: Exercise the grouped manual cases in both languages and require each exact completion
         run: |
-          python3 -B tools/timed_command.py --timeout 2400 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          python3 -B tools/timed_command.py --timeout 6000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios26-runtime.py --hold-export
             bash tools/test-manual-ui.sh
           '
-      - name: Retain the fictional screenshots and manifests for direct review
+      - name: Retain the Japanese screenshots and manifests of case 1 for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case1 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/ios-${{ matrix.ios }}-manual-${{ matrix.case1 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the English screenshots and manifests of case 1 for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case1 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/localization-${{ matrix.ios }}-manual-${{ matrix.case1 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the Japanese screenshots and manifests of case 2 for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case2 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/ios-${{ matrix.ios }}-manual-${{ matrix.case2 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the English screenshots and manifests of case 2 for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case2 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/localization-${{ matrix.ios }}-manual-${{ matrix.case2 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the Japanese screenshots and manifests of case 3 for direct review
+        if: always() && matrix.case3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/ios-${{ matrix.ios }}-manual-${{ matrix.case3 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the English screenshots and manifests of case 3 for direct review
+        if: always() && matrix.case3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-manual-evidence-owned/localization-${{ matrix.ios }}-manual-${{ matrix.case3 }}/
           if-no-files-found: error
           retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
-        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+        run: rm -rf "$RUNNER_TEMP/takupoke-manual-evidence-owned"
       - name: Remove the owned iOS 26 runtime export after simulator cleanup
         if: always()
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
@@ -458,13 +594,18 @@ jobs:
             shard: W2
             frontend: headless
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 150
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_SHARD: ${{ matrix.shard }}
+      # The app UI runner downloads and imports iOS 26.5 while it builds (2026-12-12).
+      TKPK_IOS26_RUNTIME_IN_PARALLEL: ${{ matrix.ios == 26 && '1' || '0' }}
+      # Japanese shard, then the English run of the same tests with the same build and device.
+      TKPK_UI_ENGLISH_PROBE: localization-errors-${{ matrix.shard }}
+      TKPK_CHECK_LOCALIZATION: '1'
       TKPK_UI_HANG_DIAGNOSTICS: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
@@ -473,14 +614,15 @@ jobs:
           persist-credentials: false
       - name: Select the active Xcode for CLI and GUI services
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 26.5 with the shipping SDK
-        if: matrix.ios == 26
-        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
       - name: Prepare exact iOS 27.2 with the shipping SDK
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise the additional warning and recovery routes at standard size
-        run: python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
+        run: |
+          set -euo pipefail
+          python3 -B tools/timed_command.py --timeout 8400 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass ja --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          python3 -B tools/ui_test_manifest.py --relaunch-probe --probe-case "$TKPK_UI_ENGLISH_PROBE" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --language-pass en --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -489,9 +631,20 @@ jobs:
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
           if-no-files-found: error
           retention-days: 3
+      - name: Retain the English screenshots and manifests of the same tests for direct review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-errors-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned-en/
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
-        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
+        run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned" "$RUNNER_TEMP/takupoke-warning-evidence-owned-en"
+      - name: Remove the owned app runner log
+        if: always()
+        run: python3 -B -c 'import os; from pathlib import Path; (Path(os.environ["RUNNER_TEMP"])/"takupoke-app-ui-runner-owned.log").unlink(missing_ok=True)'
       - name: Remove the owned iOS 26 runtime export after simulator cleanup
         if: always() && matrix.ios == 26
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export

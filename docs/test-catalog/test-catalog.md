@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`f9e802824e9c990b64d18d347e20c3514e2f44093891a0ab1ccf4b3ce75b71bf`
+`90dc0f55c0ba4759a28bf48f0f2f5614959a76f3c4b3971d45da6488a53ce5c7`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -98,6 +98,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_overlapping_manifest_is_rejected`
 - `test_passed_results_with_only_the_declared_voiceover_exception`
 - `test_empty_missing_extra_and_duplicate_results_fail`
+- `test_language_passes_and_runner_languages_are_exact`
 - `test_failure_and_unexpected_skip_fail`
 - `test_workflow_matrix_matches_gate_and_publish_follows_gate`
 - `test_apple_validation_lanes_can_start_after_distribution_checks`
@@ -124,6 +125,9 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
 - `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
+- `test_english_pass_reuses_the_build_and_device_after_the_japanese_shard`
+- `test_english_pass_requires_the_same_japanese_shard`
+- `test_ios26_runtime_is_prepared_while_the_generic_build_runs`
 - `test_warm_launch_is_opt_in_and_runs_once_before_the_first_test`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`

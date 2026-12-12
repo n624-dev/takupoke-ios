@@ -135,6 +135,28 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
                     waiver.waivable_job(job, log, {self.TEST},
                                         counterpart_log=(lambda _test, read=counterpart: read) if counterpart else None)
 
+    def test_paired_job_needs_the_proof_only_for_its_failed_run(self):
+        # 2026-12-12: an application job runs the case in Japanese and then English.
+        test = "testChangedDataProducesOneLocalNotification"
+        job = {"name": "Application iOS 27 UI A", "status": "completed", "conclusion": "failure",
+               "steps": [{"name": "Exercise app screens with synthetic data", "conclusion": "failure"}]}
+        def run(stages, status):
+            body = "".join(f"CI_SIMULATOR_EVENT pid=1 seq={i} stage={stage}\n" for i, stage in enumerate(stages))
+            return (f"TAKUPOKE_UI_SELECTED phase=notifications {PREFIX}{test}\n"
+                    f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' started.\n" + body + case(test, status))
+        passed = run(("notification-auth-request", "notification-auth-callback"), "passed")
+        unanswered = run(("notification-auth-request", "notification-auth-returned"), "failed")
+        answered = run(("notification-auth-request", "notification-auth-callback"), "failed")
+        ios26 = lambda _test: lambda: case(test, "passed") * 2
+        log = passed + unanswered + "TAKUPOKE_UI_FAILED_PHASES en:notifications\n"
+        self.assertEqual(waiver.waivable_job(job, log, {test}, counterpart_log=ios26), [test])
+        with self.assertRaises(ValueError):
+            waiver.waivable_job(job, answered + unanswered + "TAKUPOKE_UI_FAILED_PHASES notifications\n", {test},
+                                counterpart_log=ios26)
+        # The iOS 26 job of the pair must have passed in both languages.
+        with self.assertRaises(ValueError):
+            waiver.waivable_job(job, log, {test}, counterpart_log=lambda _test: lambda: case(test, "passed") + case(test, "failed"))
+
     def test_ios27_only_language_change_uses_the_japanese_ios26_delivery_result(self):
         language = "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"
         job = {**self.job(), "name": "native-localization / Native iOS / localization-27-notification-language-change"}

@@ -235,7 +235,16 @@ private extension Array {{
         matrix = native_jobs.matrix()
         groups = probe_groups()
         self.assertEqual(len({job["name"] for job in matrix}), len(matrix))
-        self.assertTrue(set(review.LOCALIZED_ARTIFACTS) <= {job["name"] for job in matrix})
+        paired = native_jobs.PAIRED_WITH_APPLICATION_JOBS | native_jobs.PAIRED_WITH_MANUAL_JOBS
+        self.assertFalse(paired & {job["name"] for job in matrix})
+        self.assertEqual(set(review.LOCALIZED_ARTIFACTS), {job["name"] for job in matrix} | paired)
+        # Since 2026-12-12 the application and manual jobs run these English probes after Japanese.
+        for name in sorted(paired):
+            ios = int(name.split("-")[1])
+            route = name.split("-", 2)[2]
+            matrix.append(dict(name=name, ios=ios, device="iPhone 16", language="en",
+                               case=route.removeprefix("manual-") if route.startswith("manual-") else "",
+                               probe="" if route.startswith("manual-") else "localization-" + route))
         required = {test for test, _ in checkpoints().values() if not test.startswith(("testNative", "testIPad"))}
         for ios in (26, 27):
             counts = Counter(test for job in matrix

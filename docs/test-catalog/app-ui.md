@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`321d4e1b4457e53d1ad4b68521f75314a42a16d0097641c9958025dc108c27f0`
+`6027ab66187ad82b4c3220167a8391255b332553daf7fae0d4f98e7db96b8b2c`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -163,6 +163,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_overlapping_manifest_is_rejected`
 - `test_passed_results_with_only_the_declared_voiceover_exception`
 - `test_empty_missing_extra_and_duplicate_results_fail`
+- `test_language_passes_and_runner_languages_are_exact`
 - `test_failure_and_unexpected_skip_fail`
 - `test_workflow_matrix_matches_gate_and_publish_follows_gate`
 - `test_apple_validation_lanes_can_start_after_distribution_checks`
@@ -380,6 +381,9 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
 - `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
+- `test_english_pass_reuses_the_build_and_device_after_the_japanese_shard`
+- `test_english_pass_requires_the_same_japanese_shard`
+- `test_ios26_runtime_is_prepared_while_the_generic_build_runs`
 - `test_warm_launch_is_opt_in_and_runs_once_before_the_first_test`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
@@ -444,6 +448,9 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_workflow_budget_includes_runtime_preparation_and_stops_before_ui_on_failure`
 - `test_whole_suite_uses_one_successful_owned_build`
 - `test_selected_case_uses_the_same_build_without_retesting_others`
+- `test_grouped_cases_run_in_japanese_then_english_on_one_build_and_device`
+- `test_a_failed_grouped_case_still_runs_the_rest_and_fails_the_job`
+- `test_invalid_groups_are_rejected_before_any_work`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`
 - `test_failed_build_never_starts_tests_or_becomes_success`
 - `test_missing_completion_refuses_even_after_successful_build`

@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`bfb7b3f4ba91c16a992a1cd59196b88e813407fbefce2a197de2f69c92016f0a`
+`e78b759d5ed1ee1b91da4f1e87f3ddca13ad5727ff9c389b7a482a233ec6466d`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -39,6 +39,9 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_passing_ui_completions_without_native_case_identities_fail_closed`
 - `test_all_shards_on_both_os_preserve_selection_and_os_size_checks`
 - `test_missing_xctest_completion_fails_shell_and_cleans_up`
+- `test_english_pass_reuses_the_build_and_device_after_the_japanese_shard`
+- `test_english_pass_requires_the_same_japanese_shard`
+- `test_ios26_runtime_is_prepared_while_the_generic_build_runs`
 - `test_warm_launch_is_opt_in_and_runs_once_before_the_first_test`
 - `test_failed_ui_build_does_not_boot_or_run_tests_and_still_cleans_up`
 - `test_failed_frontend_launch_does_not_run_ui_and_cleans_owned_device`
@@ -54,6 +57,9 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_workflow_budget_includes_runtime_preparation_and_stops_before_ui_on_failure`
 - `test_whole_suite_uses_one_successful_owned_build`
 - `test_selected_case_uses_the_same_build_without_retesting_others`
+- `test_grouped_cases_run_in_japanese_then_english_on_one_build_and_device`
+- `test_a_failed_grouped_case_still_runs_the_rest_and_fails_the_job`
+- `test_invalid_groups_are_rejected_before_any_work`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`
 - `test_failed_build_never_starts_tests_or_becomes_success`
 - `test_missing_completion_refuses_even_after_successful_build`

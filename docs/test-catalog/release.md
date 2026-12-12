@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`5eba685bffc020b40011887cc484c8210b8d25c09cb39c6402b3e211f1c311ec`
+`3355cf4fbd5d9eb23daa7a0a7445430562059290ede4fd585ba4f53121e008dc`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -46,7 +46,7 @@ python3 -B -m unittest discover -s tests -v
 ## [tests/test_development_release.py](../../tests/test_development_release.py)
 
 - `test_exact_successful_run_including_device_build_is_required`
-- `test_all_seventeen_checks_preserve_original_jobs_and_require_every_manual_case`
+- `test_all_eleven_checks_preserve_original_jobs_and_require_every_manual_group`
 - `test_wrong_identity_attempt_or_skipped_failure_never_qualifies`
 - `test_queued_aggregate_with_executing_exact_build_can_stage_but_never_publish`
 - `test_staging_rejects_nonexecuting_foreign_or_duplicate_build_job`
@@ -116,7 +116,7 @@ python3 -B -m unittest discover -s tests -v
 ## [tests/test_release_gate.py](../../tests/test_release_gate.py)
 
 - `test_all_required_jobs_succeed_while_release_itself_is_running`
-- `test_all_ten_manual_checks_reject_borrowed_source_or_attempt`
+- `test_all_four_grouped_manual_checks_reject_borrowed_source_or_attempt`
 - `test_missing_and_running_jobs_wait`
 - `test_each_required_job_is_individually_required`
 - `test_unsuccessful_completion_is_never_accepted`
@@ -143,6 +143,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_job_must_fail_only_in_its_ui_test_step`
 - `test_unanswered_request_with_ios26_pass_is_waivable`
 - `test_answered_request_missing_or_failed_ios26_and_ios26_jobs_are_rejected`
+- `test_paired_job_needs_the_proof_only_for_its_failed_run`
 - `test_ios27_only_language_change_uses_the_japanese_ios26_delivery_result`
 - `test_gate_reads_the_ios26_counterpart_from_the_same_attempt`
 - `test_waived_job_and_skipped_localization_are_accepted_from_their_logs`
@@ -162,6 +163,8 @@ python3 -B -m unittest discover -s tests -v
 - `test_exited_leader_does_not_leave_term_ignoring_descendant_running`
 - `test_child_output_and_exit_status_are_preserved`
 - `test_cancellation_reaches_child_and_allows_its_cleanup`
+- `test_permission_error_from_the_group_reaps_the_leader`
+- `test_permission_error_while_observing_the_group_ends_the_wait`
 
 ## [tests/test_xcode_package_resolution.py](../../tests/test_xcode_package_resolution.py)
 

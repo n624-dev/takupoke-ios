@@ -371,8 +371,18 @@ MANUAL_CASES = (
     "testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch",
     "testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption",
 )
+# 2026-12-12: each job runs its group in Japanese and then English on one build and device.
+# The groups take about the same time (measured in run 48776239886).
+MANUAL_GROUPS = {
+    "group-1": ("testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption",
+                "testThreeFieldsRequireEachAcknowledgementAndFourRefuses"),
+    "group-2": ("testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch",
+                "testChangedOriginalCannotSubmitOrReplaceLastGood",
+                "testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground"),
+}
+assert sorted(case for cases in MANUAL_GROUPS.values() for case in cases) == sorted(MANUAL_CASES)
 MANUAL_REQUIRED_JOBS = frozenset(
-    f"Manual correction iOS {ios} / {case}" for ios in (26, 27) for case in MANUAL_CASES
+    f"Manual correction iOS {ios} / {group}" for ios in (26, 27) for group in MANUAL_GROUPS
 )
 ALL_UI_REQUIRED_JOBS = REQUIRED_JOBS | MANUAL_REQUIRED_JOBS
 RESULT = re.compile(
@@ -479,6 +489,28 @@ def validate_execution_identities(log, expected, simulator, runtime, suite):
         raise ValueError("Native UI identities differ from selected cases")
 
 
+RUNNER_LANGUAGES = {"ja": "ja", "en": "en", "fr": "fr", "pseudo": "en"}
+
+
+def validate_runner_languages(log, expected, language):
+    """Every selected case reports the language its pass asked for (paired jobs share one build)."""
+    if language not in RUNNER_LANGUAGES:
+        raise ValueError("Unsupported UI pass language")
+    observed = re.findall(r"(?m)^[ \t]*TAKUPOKE_UI_RUNNER_LANGUAGE (\S+)$", log)
+    if len(observed) != len(expected) or set(observed) != {RUNNER_LANGUAGES[language]}:
+        raise ValueError(f"UI cases ran in another language than the {language} pass: {Counter(observed)}")
+
+
+def language_pass(log, language):
+    """The single section of a runner log that belongs to one language pass."""
+    begin = re.compile(rf"(?m)^(?:\ufeff?\d{{4}}-\d\d-\d\dT[\d:.]+Z )?TAKUPOKE_UI_LANGUAGE_PASS BEGIN {language}$")
+    end = re.compile(rf"(?m)^(?:\ufeff?\d{{4}}-\d\d-\d\dT[\d:.]+Z )?TAKUPOKE_UI_LANGUAGE_PASS END {language}$")
+    starts, ends = list(begin.finditer(log)), list(end.finditer(log))
+    if len(starts) != 1 or len(ends) != 1 or ends[0].start() < starts[0].end():
+        raise ValueError(f"The runner log lacks exactly one {language} pass")
+    return log[starts[0].end():ends[0].start()]
+
+
 def validate_results(log, expected, ios):
     results = RESULT.findall(log)
     counts = Counter(test for test, _ in results)
@@ -502,6 +534,7 @@ def main():
     groups = probe_groups()
     parser.add_argument("--probe-case", choices=(*RELAUNCH_PROBE_TESTS, *groups))
     parser.add_argument("--runner-log", action="store_true")
+    parser.add_argument("--language-pass", choices=("ja", "en"))
     args = parser.parse_args()
     validate_source(check_source())
     if args.relaunch_probe and (args.shard != "all" or args.system_size_only):
@@ -535,7 +568,12 @@ def main():
             tests = (SYSTEM_SIZE_TEST,)
         if args.runner_log and SYSTEM_SIZE_TEST in tests:
             tests += (SYSTEM_SIZE_TEST,) * 3
-        validate_results(args.log.read_text(encoding="utf-8", errors="replace"), tests, args.ios)
+        log = args.log.read_text(encoding="utf-8", errors="replace")
+        if args.language_pass:
+            if not args.runner_log:
+                parser.error("A language pass is verified from the complete runner log")
+            log = language_pass(log, args.language_pass)
+        validate_results(log, tests, args.ios)
         print(f"Verified {len(tests)} XCTest completions on iOS {args.ios}.")
 
 

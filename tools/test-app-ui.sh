@@ -16,6 +16,28 @@ evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
 if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
     evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
 fi
+# A paired job (2026-12-12) runs its Japanese shard and then the English probe of the same
+# tests with one build and device; each pass keeps its own evidence directory and logs.
+pass_language="${TKPK_UI_LANGUAGE:-ja}"
+pass_probe="${TKPK_UI_PROBE_CASE:-all}"
+pass_dir="$scratch_dir/pass-$pass_language"
+english_probe="${TKPK_UI_ENGLISH_PROBE:-}"
+english_evidence_dir=""
+case "$english_probe" in
+    "") ;;
+    localization-errors-A|localization-errors-B|localization-errors-W1|localization-errors-W2)
+        if [[ "$pass_language" != ja || "$pass_probe" != all || "${TKPK_UI_RELAUNCH_PROBE:-0}" != 0 ||
+              -z "${TKPK_UI_SHARD:-}" || "$english_probe" != "localization-errors-$TKPK_UI_SHARD" ]]; then
+            printf '%s\n' 'An English pass follows only the Japanese run of the same shard' >&2
+            rm -rf "$scratch_dir"
+            exit 2
+        fi
+        if [[ -n "$evidence_dir" ]]; then english_evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned-en"; fi
+        ;;
+    *) printf '%s\n' 'Invalid English pass selection' >&2; rm -rf "$scratch_dir"; exit 2 ;;
+esac
+device_used=0
+notifications_used=0
 stage() { printf 'TAKUPOKE_RUNNER stage=%s\n' "$1" >&2; }
 start_silent_watch() {
     silent_stop_path="$scratch_dir/silent-observer.stop"
@@ -32,7 +54,7 @@ stop_silent_watch() {
 }
 summarize_failure() {
     local status="$1" logs=() log
-    for log in "$scratch_dir"/*.log; do
+    for log in "$scratch_dir"/*.log "$scratch_dir"/pass-*/*.log; do
         # suite.log repeats the phase logs.
         if [[ -f "$log" && "$(basename "$log")" != suite.log ]]; then logs+=("$log"); fi
     done
@@ -94,7 +116,7 @@ collect_app_warning_evidence() {
     local bundle="$1" log="$2" fallback="$3" phase="$4" result="$5"
     shift 5
     python3 -B tools/ui_warning_evidence.py --xcresult "$bundle" --log "$log" --fallback-log "$fallback" \
-        --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
+        --language "$pass_language" --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
         --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
         --device "$device_name" --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
         --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" "$@"
@@ -103,6 +125,12 @@ cleanup() {
     local task_exit_status=$?
     stage cleanup-enter
     stop_silent_watch
+    if [[ -n "${runtime_preparation_pid:-}" ]]; then
+        # Interrupted during the parallel preparation: stop it (timed_command ends its group).
+        kill -TERM "$runtime_preparation_pid" 2>/dev/null || true
+        wait "$runtime_preparation_pid" 2>/dev/null || true
+        cat "$scratch_dir/runtime-preparation.log" 2>/dev/null || true
+    fi
     # First, while a cancelled job still has time: the observed failure in short form.
     # A subshell keeps any summary error (e.g. bash 3.2 set -u) from aborting simulator cleanup.
     if [[ "$task_exit_status" != "0" ]]; then (summarize_failure "$task_exit_status") || true; fi
@@ -142,6 +170,45 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# 2026-12-12: on iOS 26 the runtime download and import (3-4 minutes) run while the app and
+# tests are generated, resolved and built for the generic Simulator. The build needs no runtime;
+# the device is created and booted only after the import has finished.
+prebuilt=0
+if [[ "${TKPK_IOS26_RUNTIME_IN_PARALLEL:-0}" == 1 && "${TKPK_TEST_IOS:-}" == 26 ]]; then
+    stage parallel-runtime-enter
+    python3 -B tools/timed_command.py --timeout 900 --cleanup-grace 30 "Prepare exact iOS 26.5 in parallel" \
+        python3 -B tools/prepare-ios26-runtime.py --hold-export > "$scratch_dir/runtime-preparation.log" 2>&1 &
+    runtime_preparation_pid=$!
+    ios_major=26
+    project_dir="$scratch_dir/ios-26"
+    mkdir -p "$project_dir"
+    small_se=0
+    if [[ "${TKPK_UI_TEST_DEVICE:-iPhone 16}" == "iPhone SE (3rd generation)" ]]; then small_se=1; fi
+    prebuild_status=0
+    {
+        TKPK_VOICEOVER_AUTOMATION=0 TKPK_UI_SMALL_SE="$small_se" \
+            python3 -B tools/timed_command.py "App test project iOS 26" \
+            python3 -B tools/app_test_project.py "$project_dir" &&
+        bash tools/resolve-xcode-packages.sh "$project_dir/AppChecks.xcodeproj" AppChecks "$scratch_dir" &&
+        python3 -B tools/timed_command.py "App UI build iOS 26" \
+            xcodebuild -project "$project_dir/AppChecks.xcodeproj" -scheme AppChecks \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$scratch_dir/DerivedData" \
+            -clonedSourcePackagesDirPath "$scratch_dir/SourcePackages" -packageCachePath "$scratch_dir/PackageCache" \
+            -disablePackageRepositoryCache -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build-for-testing
+    } || prebuild_status=$?
+    runtime_status=0
+    wait "$runtime_preparation_pid" || runtime_status=$?
+    runtime_preparation_pid=""
+    cat "$scratch_dir/runtime-preparation.log"
+    if [[ "$prebuild_status" != 0 || "$runtime_status" != 0 ]]; then
+        printf 'TAKUPOKE_PARALLEL_PREPARATION build=%s runtime=%s\n' "$prebuild_status" "$runtime_status" >&2
+        exit 1
+    fi
+    prebuilt=1
+    prebuilt_small_se="$small_se"
+    stage parallel-runtime-complete
+fi
 stage runtime-list-enter
 xcrun simctl list -j > "$scratch_dir/simulators.json"
 stage runtime-list-complete
@@ -169,7 +236,6 @@ esac
 if [[ "${TKPK_UI_PROBE_CASE:-all}" != "all" ]]; then
     selection_args+=(--probe-case "$TKPK_UI_PROBE_CASE")
 fi
-system_size_check="$(python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode system-size)"
 device_name="${TKPK_UI_TEST_DEVICE:-iPhone 16}"
 appearance="${TKPK_UI_TEST_APPEARANCE:-light}"
 initial_text_size="${TKPK_UI_TEST_TEXT_SIZE:-large}"
@@ -216,10 +282,16 @@ while read -r device_type runtime runtime_version runtime_build; do
     if [[ "$ios_major" == "27" ]]; then voiceover="1"; fi
     small_se=0
     if [[ "$device_type" == com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation ]]; then small_se=1; fi
-    TKPK_VOICEOVER_AUTOMATION="$voiceover" TKPK_UI_SMALL_SE="$small_se" \
-        python3 -B tools/timed_command.py "App test project iOS $ios_major" \
-        python3 -B tools/app_test_project.py "$project_dir"
-    bash tools/resolve-xcode-packages.sh "$project_dir/AppChecks.xcodeproj" AppChecks "$scratch_dir"
+    if [[ "$prebuilt" == 1 && ( "$ios_major" != 26 || "$small_se" != "$prebuilt_small_se" ) ]]; then
+        printf '%s\n' 'The parallel build differs from the selected iOS 26 device' >&2
+        exit 1
+    fi
+    if [[ "$prebuilt" != 1 ]]; then
+        TKPK_VOICEOVER_AUTOMATION="$voiceover" TKPK_UI_SMALL_SE="$small_se" \
+            python3 -B tools/timed_command.py "App test project iOS $ios_major" \
+            python3 -B tools/app_test_project.py "$project_dir"
+        bash tools/resolve-xcode-packages.sh "$project_dir/AppChecks.xcodeproj" AppChecks "$scratch_dir"
+    fi
     create_simulator() {
         stage simulator-create-enter
         simulator_id="$(xcrun simctl create 'Takupoke App Checks' "$device_type" "$runtime")"
@@ -300,8 +372,10 @@ PY_LANGUAGES
         stage simulator-ready
     }
     create_simulator
-    python3 -B tools/timed_command.py "App UI build iOS $ios_major" \
-        xcodebuild "${xcode_args[@]}" build-for-testing
+    if [[ "$prebuilt" != 1 ]]; then
+        python3 -B tools/timed_command.py "App UI build iOS $ios_major" \
+            xcodebuild "${xcode_args[@]}" build-for-testing
+    fi
     if [[ "${TKPK_CHECK_LOCALIZATION:-0}" == 1 ]]; then
         python3 -B tools/check_localization.py --app "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
     fi
@@ -358,11 +432,12 @@ PY_BADGES
     verify_ui_phase() {
         local log_path="$1"
         shift
-        python3 - "$log_path" "$simulator_id" "$runtime" "$ios_major" "$@" <<'PY_OWNED_UI'
+        TKPK_PASS_LANGUAGE="$pass_language" python3 - "$log_path" "$simulator_id" "$runtime" "$ios_major" "$@" <<'PY_OWNED_UI'
 from pathlib import Path
 import sys
 sys.path.insert(0, 'tools')
-from ui_test_manifest import validate_execution_identities, validate_results
+import os
+from ui_test_manifest import validate_execution_identities, validate_results, validate_runner_languages
 prefix = '-only-testing:PickerTapChecks/ApplicationChecks/'
 arguments = sys.argv[5:]
 if any(not (arg.startswith(prefix) or arg == 'test-without-building') for arg in arguments):
@@ -372,6 +447,7 @@ if not expected: raise SystemExit('Owned UI selection is empty')
 log = Path(sys.argv[1]).read_text(encoding='utf-8', errors='replace')
 validate_results(log, expected, int(sys.argv[4]))
 validate_execution_identities(log, expected, sys.argv[2], sys.argv[3], 'ApplicationChecks')
+validate_runner_languages(log, expected, os.environ['TKPK_PASS_LANGUAGE'])
 print('Verified native identity for every selected application UI case.')
 PY_OWNED_UI
     }
@@ -387,12 +463,14 @@ PY_OWNED_UI
             hang_watch_pid=$!
         fi
         local phase_status=0
-        local result_bundle="$scratch_dir/$evidence_phase.xcresult"
-        local fallback_log="$scratch_dir/$evidence_phase-failure.log"
+        device_used=1
+        local result_bundle="$pass_dir/$evidence_phase.xcresult"
+        local fallback_log="$pass_dir/$evidence_phase-failure.log"
         local phase_args=("$@")
         if [[ -n "$evidence_dir" ]]; then phase_args=(-resultBundlePath "$result_bundle" "$@"); fi
         start_silent_watch "$log_path" "App UI $runtime $evidence_phase"
-        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${phase_args[@]}" 2>&1 \
+        TEST_RUNNER_TKPK_UI_LANGUAGE="$pass_language" \
+            python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${phase_args[@]}" 2>&1 \
             | tee "$log_path" | print_simulator_ci_output || phase_status=$?
         stop_silent_watch
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
@@ -430,66 +508,94 @@ PY_OWNED_UI
                 --predicate 'process == "Takupoke" AND eventMessage CONTAINS "Synthetic fixture initialization"' || true
             # Record the failure and continue with the remaining phases; the runner still exits 1.
             last_phase_failed=1
-            ui_failed_phases="${ui_failed_phases:+$ui_failed_phases }$evidence_phase"
+            ui_failed_phases="${ui_failed_phases:+$ui_failed_phases }${english_probe:+$pass_language:}$evidence_phase"
             printf 'TAKUPOKE_UI_PHASE_FAILED phase=%s\n' "$evidence_phase"
         fi
 
     }
+    recreate_simulator() {
+        collect_launch_trace
+        stop_simulator_ci_trace
+        shutdown_simulator
+        xcrun simctl delete "$simulator_id"
+        simulator_id=""
+        create_simulator
+        boot_simulator
+        device_used=0
+        notifications_used=0
+    }
     # Reuse the build and owned device. Start the motion measurement before
     # recovery/OCR, with the same gestures and case data. Keep separate input
     # Runner sessions and notification automation last. Never retry a phase.
-    : > "$scratch_dir/suite.log"
-    python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode phases > "$scratch_dir/phases"
-    while IFS= read -r phase; do
-        python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --phase "$phase" \
-            --mode selectors > "$scratch_dir/selectors"
-        selected_checks=()
-        while IFS= read -r selector; do selected_checks+=("$selector"); done < "$scratch_dir/selectors"
-        if [[ "${#selected_checks[@]}" == "0" ]]; then continue; fi
-        if [[ -s "$scratch_dir/suite.log" ]] &&
-           [[ ( "$ios_major" == "26" && "$phase" == "notifications" ) ||
-              ( "${TKPK_UI_PROBE_CASE:-all}" == "localization-screens-and-voiceover" && "$phase" == "voiceover" ) ]]; then
-            # The next Runner has lost its host after a successful UI batch.
-            # Give the untouched phase a clean device without rerunning tests.
-            collect_launch_trace
-            stop_simulator_ci_trace
-            shutdown_simulator
-            xcrun simctl delete "$simulator_id"
-            simulator_id=""
-            create_simulator
-            boot_simulator
-        fi
-        stage "test-phase-$phase-enter"
-        printf 'TAKUPOKE_UI_SELECTED phase=%s %s\n' "$phase" "${selected_checks[*]}"
-        check_ui "$scratch_dir/$phase.log" "$phase" "${selected_checks[@]}" test-without-building
-        if [[ "$last_phase_failed" == "0" ]]; then
-            python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --phase "$phase" \
-                --mode verify --ios "$ios_major" --log "$scratch_dir/$phase.log"
-        fi
-        cat "$scratch_dir/$phase.log" >> "$scratch_dir/suite.log"
-        stage "test-phase-$phase-complete"
-    done < "$scratch_dir/phases"
-    if [[ -z "$ui_failed_phases" ]]; then
-        python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode verify --ios "$ios_major" --log "$scratch_dir/suite.log"
-    fi
-    # Exercise the actual Simulator OS setting as well as live SwiftUI changes.
-    if [[ "$system_size_check" == "1" ]]; then
-        for content_size in extra-small extra-extra-extra-large accessibility-extra-extra-extra-large; do
-            stage "text-size-$content_size-enter"
-            xcrun simctl ui "$simulator_id" content_size "$content_size"
-            app_container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)"
-            mkdir -p "$app_container/Documents"
-            printf '%s' "$content_size" > "$app_container/Documents/expected-text-size.txt"
-            printf 'TAKUPOKE_UI_SELECTED phase=%s %s\n' "text-size-$content_size" \
-                -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize
-            check_ui "$scratch_dir/os-size.log" "text-size-$content_size" -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize test-without-building
-            if [[ "$last_phase_failed" == "0" ]]; then
-                python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" --log "$scratch_dir/os-size.log" --system-size-only
+    run_pass() {
+        local pass_args=("$@")
+        mkdir -p "$pass_dir"
+        printf 'TAKUPOKE_UI_LANGUAGE_PASS BEGIN %s\n' "$pass_language"
+        : > "$pass_dir/suite.log"
+        python3 -B tools/ui_test_manifest.py "${pass_args[@]}" --mode phases > "$pass_dir/phases"
+        while IFS= read -r phase; do
+            python3 -B tools/ui_test_manifest.py "${pass_args[@]}" --phase "$phase" \
+                --mode selectors > "$pass_dir/selectors"
+            selected_checks=()
+            while IFS= read -r selector; do selected_checks+=("$selector"); done < "$pass_dir/selectors"
+            if [[ "${#selected_checks[@]}" == "0" ]]; then continue; fi
+            if [[ "$device_used" == 1 ]] &&
+               [[ ( "$ios_major" == "26" && "$phase" == "notifications" ) ||
+                  ( "$phase" == "notifications" && "$notifications_used" == 1 ) ||
+                  ( "$pass_probe" == "localization-screens-and-voiceover" && "$phase" == "voiceover" ) ]]; then
+                # The next Runner has lost its host after a successful UI batch, and a
+                # notification phase needs a device that has never answered the permission
+                # prompt. Give the untouched phase a clean device without rerunning tests.
+                recreate_simulator
             fi
-            stage "text-size-$content_size-complete"
-        done
+            stage "test-phase-$phase-enter"
+            printf 'TAKUPOKE_UI_SELECTED phase=%s %s\n' "$phase" "${selected_checks[*]}"
+            check_ui "$pass_dir/$phase.log" "$phase" "${selected_checks[@]}" test-without-building
+            if [[ "$phase" == notifications ]]; then notifications_used=1; fi
+            if [[ "$last_phase_failed" == "0" ]]; then
+                python3 -B tools/ui_test_manifest.py "${pass_args[@]}" --phase "$phase" \
+                    --mode verify --ios "$ios_major" --log "$pass_dir/$phase.log"
+            fi
+            cat "$pass_dir/$phase.log" >> "$pass_dir/suite.log"
+            stage "test-phase-$phase-complete"
+        done < "$pass_dir/phases"
+        if [[ -z "$ui_failed_phases" ]]; then
+            python3 -B tools/ui_test_manifest.py "${pass_args[@]}" --mode verify --ios "$ios_major" --log "$pass_dir/suite.log"
+        fi
+        # Exercise the actual Simulator OS setting as well as live SwiftUI changes.
+        if [[ "$(python3 -B tools/ui_test_manifest.py "${pass_args[@]}" --mode system-size)" == "1" ]]; then
+            for content_size in extra-small extra-extra-extra-large accessibility-extra-extra-extra-large; do
+                stage "text-size-$content_size-enter"
+                xcrun simctl ui "$simulator_id" content_size "$content_size"
+                app_container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)"
+                mkdir -p "$app_container/Documents"
+                printf '%s' "$content_size" > "$app_container/Documents/expected-text-size.txt"
+                printf 'TAKUPOKE_UI_SELECTED phase=%s %s\n' "text-size-$content_size" \
+                    -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize
+                check_ui "$pass_dir/os-size.log" "text-size-$content_size" -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize test-without-building
+                if [[ "$last_phase_failed" == "0" ]]; then
+                    python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" --log "$pass_dir/os-size.log" --system-size-only
+                fi
+                stage "text-size-$content_size-complete"
+            done
+            if [[ -n "$english_probe" && "$pass_language" == ja ]]; then
+                # The English pass starts from the job's own text size.
+                content_size="$initial_text_size"
+                xcrun simctl ui "$simulator_id" content_size "$content_size"
+            fi
+        fi
+        printf 'TAKUPOKE_UI_LANGUAGE_PASS END %s\n' "$pass_language"
+    }
+    run_pass "${selection_args[@]}"
+    if [[ -n "$english_probe" ]]; then
+        # Same build, same device; failures of the Japanese pass still leave a complete English result.
+        pass_language=en
+        pass_probe="$english_probe"
+        pass_dir="$scratch_dir/pass-en"
+        evidence_dir="$english_evidence_dir"
+        run_pass --relaunch-probe --probe-case "$english_probe"
     fi
-    if [[ "${TKPK_UI_PROBE_CASE:-all}" == "notifications" ]]; then
+    if [[ "$pass_probe" == "notifications" ]]; then
         python3 -B tools/notification_service_trace.py "$simulator_id" || true
     fi
     if [[ -n "$ui_failed_phases" ]]; then

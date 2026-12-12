@@ -10,9 +10,16 @@ import time
 
 
 def terminate_owned_group(process, grace=15):
+    # macOS answers EPERM for a group whose members are all zombies (seen 2026-12-11 after a
+    # timed-out simctl terminate); nothing is left to signal, so only the leader is reaped.
     try:
         os.killpg(process.pid, signal.SIGTERM)
     except ProcessLookupError:
+        process.wait()
+        return
+    except PermissionError:
+        if process.poll() is None:
+            process.kill()
         process.wait()
         return
     # wait() only observes the leader. A child can ignore TERM after its
@@ -22,12 +29,12 @@ def terminate_owned_group(process, grace=15):
         process.poll()  # Reap our leader without mistaking it for the group.
         try:
             os.killpg(process.pid, 0)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             break
         if time.monotonic() >= deadline:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 pass
             break
         time.sleep(0.05)

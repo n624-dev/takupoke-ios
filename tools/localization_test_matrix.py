@@ -3,11 +3,22 @@ import argparse
 import json
 
 from review_ui_warning_evidence import DEDICATED_NATIVE_PROBES, LOCALIZED_ARTIFACTS
+from ui_test_manifest import MANUAL_CASES
+
+
+# The application UI jobs run these English probes after their Japanese shard on the same build and
+# device (2026-12-12) and upload the same artifact names, so this workflow no longer repeats them.
+PAIRED_WITH_APPLICATION_JOBS = frozenset(f"localization-{ios}-errors-{shard}"
+                                         for ios in (26, 27) for shard in ("A", "B", "W1", "W2"))
+# Likewise the grouped manual correction jobs run every case in English after Japanese.
+PAIRED_WITH_MANUAL_JOBS = frozenset(f"localization-{ios}-manual-{case}" for ios in (26, 27) for case in MANUAL_CASES)
 
 
 def matrix():
     jobs = []
     for artifact, (ios, device, language) in LOCALIZED_ARTIFACTS.items():
+        if artifact in PAIRED_WITH_APPLICATION_JOBS | PAIRED_WITH_MANUAL_JOBS:
+            continue
         route = artifact.removeprefix(f"localization-{ios}-")
         case = ""
         appearance, size = "light", "large"

@@ -145,3 +145,38 @@ time.sleep(30)
                 if process.poll() is None:
                     process.terminate()
                     process.wait(timeout=5)
+
+
+class ZombieGroupTests(unittest.TestCase):
+    """macOS answers EPERM for a group of zombies; cleanup must reap the leader, not crash."""
+
+    def load(self):
+        spec = importlib.util.spec_from_file_location("timed_command_under_test", TOOL)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_permission_error_from_the_group_reaps_the_leader(self):
+        from unittest.mock import MagicMock, patch
+        module = self.load()
+        for alive in (True, False):
+            process = MagicMock(pid=4242)
+            process.poll.return_value = None if alive else 0
+            with self.subTest(alive=alive), patch.object(module.os, "killpg", side_effect=PermissionError):
+                module.terminate_owned_group(process, grace=0.1)
+            process.wait.assert_called_once_with()
+            self.assertEqual(process.kill.called, alive)
+
+    def test_permission_error_while_observing_the_group_ends_the_wait(self):
+        from unittest.mock import MagicMock, patch
+        module = self.load()
+        process = MagicMock(pid=4242)
+        calls = []
+        def killpg(pid, sig):
+            calls.append(sig)
+            if sig == 0:
+                raise PermissionError
+        with patch.object(module.os, "killpg", side_effect=killpg):
+            module.terminate_owned_group(process, grace=5)
+        self.assertEqual(calls, [module.signal.SIGTERM, 0])
+        process.wait.assert_called_once_with()

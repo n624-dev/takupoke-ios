@@ -27,8 +27,8 @@ class ReleaseGateTests(unittest.TestCase):
         self.jobs.append(dict(name="Build and publish AltStore release", status="in_progress"))
         self.assertEqual(self.snapshot(), [])
 
-    def test_all_ten_manual_checks_reject_borrowed_source_or_attempt(self):
-        self.assertEqual(len(manifest.MANUAL_REQUIRED_JOBS),10)
+    def test_all_four_grouped_manual_checks_reject_borrowed_source_or_attempt(self):
+        self.assertEqual(len(manifest.MANUAL_REQUIRED_JOBS),4)
         for name in manifest.MANUAL_REQUIRED_JOBS:
             for key,value in (("run_id",999),("run_attempt",1),("head_sha","b"*40)):
                 changed=copy.deepcopy(self.jobs)
