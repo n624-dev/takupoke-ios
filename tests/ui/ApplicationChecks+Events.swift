@@ -104,6 +104,7 @@ extension ApplicationChecks {
             }
             XCTAssertTrue(field.exists && field.isHittable, app.debugDescription)
             field.tap()
+            let keyboard = app.keyboards.firstMatch
             waitForKeyboard()
             field.typeText(
                 (replacing ? String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) : "") + digits)
