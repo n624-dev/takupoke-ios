@@ -259,6 +259,7 @@ extension ApplicationChecks {
         let name = app.textFields["countdown-name"]
         XCTAssertTrue(name.waitForExistence(timeout:10), app.debugDescription)
         name.tap()
+        waitForKeyboard()
         name.typeText("Fictional Recovery")
         // typeText can return before the app has applied every key; wait for the exact value.
         let typed = expectation(for: NSPredicate(format: "value == %@", "Fictional Recovery"), evaluatedWith: name)
@@ -531,6 +532,7 @@ extension ApplicationChecks {
 
         func enterDay(_ value: String, replacingDigitCount count: Int) {
             digits.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            waitForKeyboard()
             digits.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + value)
             let input = expectation(for: NSPredicate { _, _ in
                 guard digits.exists, let observed = digits.value as? String else { return false }

@@ -1286,6 +1286,7 @@ extension ApplicationChecks {
         let year = visible(app.textFields.firstMatch, navigation: changes, searchEarlierRows: true)
         XCTAssertTrue(year.isHittable, app.debugDescription)
         year.tap()
+        waitForKeyboard()
         year.typeText("1899")
         let invalid = app.staticTexts[ui("西暦1900〜9998の学校年度を入力してください。", "Enter a school year from 1900 through 9998.")]
         XCTAssertTrue(invalid.waitForExistence(timeout: 10), app.debugDescription)

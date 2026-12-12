@@ -104,8 +104,7 @@ extension ApplicationChecks {
             }
             XCTAssertTrue(field.exists && field.isHittable, app.debugDescription)
             field.tap()
-            let keyboard = app.keyboards.firstMatch
-            XCTAssertTrue(keyboard.waitForExistence(timeout: 10), app.debugDescription)
+            waitForKeyboard()
             field.typeText(
                 (replacing ? String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) : "") + digits)
             let entered = expectation(
@@ -314,6 +313,7 @@ extension ApplicationChecks {
         let previous = field.value as? String ?? ""
         XCTAssertEqual(previous, "設定期間の経過率")
         field.tap()
+        waitForKeyboard()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + label)
         let entered = expectation(
             for: NSPredicate(format: "value == %@", label), evaluatedWith: field)
@@ -374,6 +374,7 @@ extension ApplicationChecks {
             let input = visible(app.textFields["countdown-name"])
             XCTAssertTrue(input.exists && input.isHittable, app.debugDescription)
             input.tap()
+            waitForKeyboard()
             input.typeText(name)
             let save = app.buttons["countdown-save"]
             XCTAssertTrue(save.isEnabled && save.isHittable, app.debugDescription)

@@ -22,6 +22,9 @@ TARGET_CASE = "testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelau
 # 47800801613: the app main thread stayed busy while these change-review queries timed out.
 TARGET_CASES = frozenset({TARGET_CASE, "testChangeReviewShowsInvalidItemAndPreviewFailure",
                           "testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope"})
+# 48941234764: XCTest retried AX queries while an English dialog or the first keyboard kept the
+# app busy in other cases. A failed query attempt samples the latest owned process in any case.
+RETRY = re.compile(r"\s+t =\s+\d+(?:\.\d+)?s\s.{1,400}\(retry 1\)$")
 FRAME = re.compile(r"\s*[+|!: ]*\d+\s+(.+?)\s+\(in ([A-Za-z0-9_.-]+)\)")
 SYMBOL = re.compile(r"[A-Za-z0-9_.$:<>?&*, ()\[\]+=-]{1,240}")
 
@@ -89,8 +92,10 @@ def watch(log, stop, simulator, *, quiet=20, interval=.5, parent=None, sample=No
     tail = b""
     last_change = time.monotonic()
     pid = None
+    latest = None
     active = False
     sampled = set()
+    retried = 0
     while not stop.exists() and os.getppid() == parent:
         if log.is_file() and not log.is_symlink():
             with log.open("rb") as stream:
@@ -108,10 +113,17 @@ def watch(log, stop, simulator, *, quiet=20, interval=.5, parent=None, sample=No
                     case = CASE.search(text)
                     if case:
                         active = case[1] in TARGET_CASES and case[2] == "started"
-                        pid = None
+                        pid = latest = None
                     match = SNAPSHOT_PID.search(text)
-                    if active and match:
-                        pid = int(match[1])
+                    if match:
+                        latest = int(match[1])
+                        if active:
+                            pid = latest
+                    if latest is not None and retried < 2 and RETRY.match(text) and not stop.exists():
+                        retried += 1
+                        result = collect(simulator, latest, root=log.parent) if sample is None else sample(simulator, latest)
+                        result["trigger"] = "query-retry"
+                        print("TAKUPOKE_APP_STACK " + json.dumps(result), flush=True)
         elapsed = time.monotonic() - last_change
         if active and pid is not None and pid not in sampled and len(sampled)<2 and elapsed >= quiet and not stop.exists():
             sampled.add(pid)

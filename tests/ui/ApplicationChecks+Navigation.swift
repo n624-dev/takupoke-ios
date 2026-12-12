@@ -131,6 +131,20 @@ extension ApplicationChecks {
     func usable(_ frame: CGRect) -> Bool {
         ObservedScreenGeometry.usable(frame)
     }
+    /// The first software keyboard of a fresh iOS 27 Simulator appeared 12-23 s after the field
+    /// began editing (48941234764; later ones about 1-2 s, iOS 26 about 4 s). Wait for that one
+    /// keyboard before typing so XCTest does not type before the tapped field holds focus.
+    func waitForKeyboard(in application: XCUIApplication? = nil, timeout: TimeInterval = 40,
+                         file: StaticString = #filePath, line: UInt = #line) {
+        let target = application ?? app
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let root = try? target.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+            let keyboards = nodes.filter { $0.elementType == .keyboard }
+            return keyboards.count == 1 && self.usable(keyboards[0].frame)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: timeout), .completed,
+                       "The software keyboard did not appear for the tapped field", file: file, line: line)
+    }
     var contentViewport: CGRect {
         contentViewport(navigation: nil)
     }

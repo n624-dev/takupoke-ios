@@ -329,6 +329,7 @@ extension ApplicationChecks {
         let search = preferences.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
         search.tap()
+        waitForKeyboard(in: preferences)
         search.typeText("Takupoke")
         let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: 10), preferences.debugDescription)

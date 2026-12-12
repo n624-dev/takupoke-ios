@@ -156,6 +156,35 @@ class AppHangObservationTests(unittest.TestCase):
                 module.watch(log, stop, "owned-device", quiet=2, sample=collect)
             self.assertEqual(calls, [123, 124])
 
+    def test_query_retry_samples_latest_process_in_any_case_at_most_twice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log, stop = root / "phase.log", root / "stop"
+            retry = "    t =    79.83s Checking existence of `\"Cancel Notifications\" Button` (retry 1)\n"
+            log.write_text("Test Case '-[PickerTapChecks.ApplicationChecks testOther]' started.\n"
+                           + retry +
+                           "Requesting snapshot of accessibility hierarchy for app with pid 321\n"
+                           "    t =    79.83s Checking existence of `x` (retry 2)\n"
+                           + retry + retry + retry)
+            clock, calls = [0.0], []
+
+            def sleep(_):
+                clock[0] += 1
+                if clock[0] == 3:
+                    stop.touch()
+
+            def collect(simulator, pid):
+                calls.append(pid)
+                return {"status": "observed"}
+
+            output = io.StringIO()
+            with patch.object(module.time, "monotonic", side_effect=lambda: clock[0]), \
+                    patch.object(module.time, "sleep", side_effect=sleep), redirect_stdout(output):
+                module.watch(log, stop, "owned-device", quiet=60, sample=collect)
+            self.assertEqual(calls, [321, 321])
+            self.assertEqual([json.loads(line.split(" ", 1)[1])["trigger"] for line in output.getvalue().splitlines()],
+                             ["query-retry", "query-retry"])
+
     def test_no_snapshot_or_finished_phase_does_not_sample(self):
         for text in ["private text\n", "Requesting snapshot of accessibility hierarchy for app with pid 0\n",
                      "Requesting snapshot of accessibility hierarchy for app with pid 123456789\n"]:
