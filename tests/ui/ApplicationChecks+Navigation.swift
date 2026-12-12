@@ -136,7 +136,10 @@ extension ApplicationChecks {
     /// keyboard before typing so XCTest does not type before the tapped field holds focus.
     func waitForKeyboard(in application: XCUIApplication? = nil, timeout: TimeInterval = 40,
                          file: StaticString = #filePath, line: UInt = #line) {
-        let target = application ?? app
+        guard let target: XCUIApplication = application ?? app else {
+            XCTFail("No application is available for the keyboard check", file: file, line: line)
+            return
+        }
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard let root = try? target.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
             let keyboards = nodes.filter { $0.elementType == .keyboard }
