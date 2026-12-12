@@ -2053,14 +2053,29 @@ METHOD
         self.assertIn("name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}", simulator)
         self.assertIn("TKPK_UI_SHARD: ${{ matrix.shard }}", simulator)
         release = workflow.split("  release:\n", 1)[1]
-        dependency = re.search(r"^    needs: \[([^\]]+)\]$", release, re.MULTILINE)
-        self.assertIsNotNone(dependency)
-        self.assertEqual({name.strip() for name in dependency.group(1).split(",")},
-                         {"checks", "native-parsing", "simulator-27-a", "simulator-27-b",
-                          "simulator-26-a", "simulator-26-b", "manual-27", "manual-26", "simulator-warning",
-                          "warning-evidence-boundaries", "localization-ready"})
+        # Publishing reuses the reviewed run of the same commit; it never waits for this run's checks.
+        self.assertIn("    needs: checks\n", release)
+        self.assertNotIn("always()", release.split("    runs-on:", 1)[0])
+        self.assertNotIn("waived_tests != ''", release.split("    runs-on:", 1)[0])
         self.assertIn("actions: read", release)
-        self.assertLess(release.index("tools/release_gate.py"), release.index("tools/publish.py"))
+        gate_step = release.index("tools/release_gate.py")
+        self.assertLess(gate_step, release.index("tools/build-ios.sh"))
+        self.assertLess(gate_step, release.index("tools/publish.py"))
+        gate_env = release[release.rindex("      - name:", 0, gate_step):gate_step]
+        for name in ("TKPK_REVIEW_RUN: ${{ inputs.review_run }}", "TKPK_REVIEW_ATTEMPT: ${{ inputs.review_attempt }}",
+                     "TKPK_WAIVED_TESTS: ${{ inputs.waived_tests }}", "TKPK_WAIVER_APPROVAL: ${{ inputs.waiver_approval }}"):
+            self.assertIn(name, gate_env)
+        jobs_by_key = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)", workflow.split("\njobs:\n", 1)[1],
+                                      re.MULTILINE | re.DOTALL))
+        reuse = "    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''\n"
+        for key in ("native-parsing", "simulator-27-a", "simulator-27-b", "simulator-26-a", "simulator-26-b",
+                    "manual-27", "manual-26", "simulator-warning", "warning-evidence-boundaries", "native-localization"):
+            with self.subTest(job=key):
+                self.assertIn(reuse, jobs_by_key[key])
+        self.assertEqual(set(jobs_by_key) - {"checks", "native-parsing", "simulator-27-a", "simulator-27-b",
+                                             "simulator-26-a", "simulator-26-b", "manual-27", "manual-26",
+                                             "simulator-warning", "warning-evidence-boundaries", "native-localization",
+                                             "localization-ready", "build-check", "release"}, set())
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                workflow, re.MULTILINE | re.DOTALL))
         warnings = re.findall(r"- ios: (26|27)\n\s+shard: (W[12])\n\s+frontend: (gui|headless)", jobs["simulator-warning"])
@@ -2090,7 +2105,8 @@ METHOD
                 second = jobs[f"simulator-26-{shard}"]
                 self.assertIn("    needs: checks\n", first)
                 self.assertIn("    needs: checks\n", second)
-                self.assertIsNone(re.search(r"^    if:", first + second, re.MULTILINE))
+                reuse = "    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''"
+                self.assertEqual(re.findall(r"^    if:.*$", first + second, re.MULTILINE), [reuse, reuse])
                 self.assertNotIn("continue-on-error", first + second)
                 for ios, block in ((27, first), (26, second)):
                     self.assertIn(f"- ios: {ios}\n            shard: {shard.upper()}", block)

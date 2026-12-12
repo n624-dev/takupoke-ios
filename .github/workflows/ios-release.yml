@@ -87,6 +87,8 @@ jobs:
   native-parsing:
     name: Native PDF and recovery tests
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -101,6 +103,8 @@ jobs:
   simulator-27-a:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -154,6 +158,8 @@ jobs:
   simulator-27-b:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -206,6 +212,8 @@ jobs:
   simulator-26-a:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -261,6 +269,8 @@ jobs:
   simulator-26-b:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -316,6 +326,8 @@ jobs:
   manual-27:
     name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -369,6 +381,8 @@ jobs:
   manual-26:
     name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -425,6 +439,8 @@ jobs:
   simulator-warning:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -483,6 +499,8 @@ jobs:
   warning-evidence-boundaries:
     name: Warning evidence / ${{ matrix.profile }}
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -573,6 +591,8 @@ jobs:
 
   native-localization:
     needs: checks
+    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
     uses: ./.github/workflows/ios-localization.yml
 
   localization-ready:
@@ -621,15 +641,14 @@ jobs:
 
   release:
     name: Build and publish AltStore release
-    needs: [checks, native-parsing, simulator-27-a, simulator-27-b, simulator-26-a, simulator-26-b, manual-27, manual-26, simulator-warning, warning-evidence-boundaries, localization-ready]
-    # Without a waiver every required check must succeed. With one, the job also starts after
-    # failed checks and release_gate.py accepts only failures the exact waiver allows.
+    # The dispatch skips the simulator checks and reuses the reviewed run of this exact commit:
+    # release_gate.py requires every required check there to have succeeded, or failed only as
+    # the user's exact waiver allows, before anything is built.
+    needs: checks
     if: >-
-      always() && !cancelled() &&
       github.repository == 'n624-dev/takupoke-ios' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.review_run != '' && inputs.review_attempt != '' &&
-      inputs.codex_review != '' && inputs.user_review != '' &&
-      (success() || inputs.waived_tests != '' && inputs.waiver_approval != '')
+      inputs.codex_review != '' && inputs.user_review != ''
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -649,6 +668,14 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
+      - name: Require the reviewed run's checks for this commit before building
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TKPK_REVIEW_RUN: ${{ inputs.review_run }}
+          TKPK_REVIEW_ATTEMPT: ${{ inputs.review_attempt }}
+          TKPK_WAIVED_TESTS: ${{ inputs.waived_tests }}
+          TKPK_WAIVER_APPROVAL: ${{ inputs.waiver_approval }}
+        run: python3 -B tools/release_gate.py
       - name: Assign version and build number
         id: version
         run: python3 -B tools/release.py version --github-output "$GITHUB_OUTPUT"
@@ -664,12 +691,6 @@ jobs:
           TKPK_BUILD: ${{ steps.version.outputs.build }}
           TKPK_COMMIT: ${{ github.sha }}
         run: bash tools/build-ios.sh "$RUNNER_TEMP/takupoke-output"
-      - name: Require this run's simulator checks before publishing
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TKPK_WAIVED_TESTS: ${{ inputs.waived_tests }}
-          TKPK_WAIVER_APPROVAL: ${{ inputs.waiver_approval }}
-        run: python3 -B tools/release_gate.py
       - name: Require both direct visual reviews and publish verified uploads together
         env:
           GH_TOKEN: ${{ github.token }}
