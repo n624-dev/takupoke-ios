@@ -150,6 +150,10 @@ struct SimulatorApplication: App {
         _ = FixtureNotificationDelivery.startedAt
         FixtureLaunchDiagnostics.record("init-enter")
         ScheduleNotifications.queryTrace = { FixtureCITrace.mark($0) }
+        FixtureCITrace.mark("pending-warmup-start")
+        UNUserNotificationCenter.current().getPendingNotificationRequests { @Sendable requests in
+            FixtureCITrace.mark("pending-warmup-callback-\(requests.count)")
+        }
         URLProtocol.registerClass(FixtureNetwork.self)
         FixtureLaunchDiagnostics.record("seed-enter")
         do { try Self.seed() } catch { fatalError("Synthetic fixture initialization failed: \(error)") }
