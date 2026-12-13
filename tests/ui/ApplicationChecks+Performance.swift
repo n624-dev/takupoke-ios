@@ -31,8 +31,7 @@ extension ApplicationChecks {
         visible(app.buttons["change-editor-row-2"], navigation: group).tap()
         screen("2行目")
         let grade = visible(app.textFields["change-editor-field-0"], navigation: "2行目")
-        grade.tap()
-        waitForKeyboard()
+        tapForKeyboard { grade.tap() }
         grade.typeText("0")
         let obsolete = performanceReport("workbook-obsolete-waiting", inEditor: true)
         XCTAssertTrue(obsolete.hasPrefix("generation="))
@@ -49,8 +48,7 @@ extension ApplicationChecks {
         back(to: review)
         visible(app.buttons["シート・見出しの設定"], navigation: review).tap()
         let header = visible(app.textFields["fixture-workbook-header-6"], navigation: review)
-        header.tap()
-        waitForKeyboard()
+        tapForKeyboard { header.tap() }
         header.typeText("9\n")
         XCTAssertTrue((header.value as? String)?.contains("9") == true)
         let closing = performanceReport("workbook-closing-waiting", inEditor: true)

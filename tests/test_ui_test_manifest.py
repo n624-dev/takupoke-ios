@@ -2142,7 +2142,7 @@ METHOD
         self.assertIn("ref: ${{ github.sha }}", manual)
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', manual)
         self.assertIn("fail-fast: false", manual)
-        self.assertIn("timeout-minutes: 45", manual)
+        self.assertIn("timeout-minutes: 55", manual)
         self.assertIn("bash tools/test-manual-ui.sh", manual)
         self.assertNotIn("continue-on-error", manual)
         self.assertEqual(manual.count("TKPK_MANUAL_DIAGNOSTICS: '1'"), 2)
@@ -2154,7 +2154,7 @@ METHOD
                 block = block.split("  manual-26:\n", 1)[0]
             self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", block)
             self.assertIn(f"TKPK_SIMULATOR_FRONTEND: {'gui' if ios == 26 else 'headless'}", block)
-            budget = 'python3 -B tools/timed_command.py --timeout 2400 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c'
+            budget = 'python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c'
             self.assertIn(budget, block)
             prepare = f"python3 -B tools/prepare-ios{ios}-runtime.py"
             self.assertIn(prepare, block)

@@ -134,6 +134,8 @@ extension ManualAssistanceChecks {
             XCTFail("The revealed native clear Button must remain operable");return
         }
         print("TAKUPOKE-MANUAL-CLEAR-TAP id=\(id);frame=\(clearFrame)")
+        ManualKeyboardConnectionFailures.observe()
+        let connectionFailures=ManualKeyboardConnectionFailures.count
         target.tap()
         let empty=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
             let current=self.recoveryList.descendants(matching:.any)
@@ -158,7 +160,27 @@ extension ManualAssistanceChecks {
         // The real clear button focuses its associated native editor. Open
         // the keyboard through that action, after locating the complete44px
         // control, instead of covering it by focusing the text field first.
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout:nativeStateTimeout),app.debugDescription)
+        // iOS 27 Simulators can fail the connection to the keyboard and end editing from UIKit
+        // (`_UIRemoteKeyboards _queue_failedConnection:`, 2026-12-13). Only when the fixture reports
+        // that OS path is the same editor tapped once to focus it again (user decision 2026-12-13).
+        func keyboardShown(since failures:Int) -> Bool {
+            let shown=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+                ManualKeyboardConnectionFailures.count != failures || self.app.keyboards.count == 1
+            },object:nil)
+            _ = XCTWaiter.wait(for:[shown],timeout:nativeStateTimeout)
+            return ManualKeyboardConnectionFailures.count == failures && app.keyboards.count == 1
+        }
+        if !keyboardShown(since:connectionFailures) && ManualKeyboardConnectionFailures.count != connectionFailures {
+            print("TAKUPOKE_KEYBOARD_CONNECTION_FAILED id=\(id)")
+            let retry=recoveryList.descendants(matching:.any)
+                .matching(identifier:"manual-value-"+id).allElementsBoundByAccessibilityElement
+            guard retry.count==1 else { XCTFail("The editor to focus again must be unique; matches=\(retry.count)");return }
+            let failures=ManualKeyboardConnectionFailures.count
+            retry[0].tap()
+            XCTAssertTrue(keyboardShown(since:failures),"The OS keyboard did not appear after one more tap; "+app.debugDescription)
+        } else {
+            XCTAssertTrue(app.keyboards.count == 1,app.debugDescription)
+        }
         let editors=recoveryList.descendants(matching:.any)
             .matching(identifier:"manual-value-"+id).allElementsBoundByAccessibilityElement
         guard editors.count==1 else {
@@ -249,5 +271,28 @@ extension ManualAssistanceChecks {
               bound.elementType == target.elementType, bound.identifier == identifier, bound.label == label,
               bound.frame == target.frame, bound.isEnabled, button.isHittable else { return nil }
         return target.frame
+    }
+}
+
+/// Counts the fixture's report of an OS keyboard connection failure (Darwin notification, no payload).
+enum ManualKeyboardConnectionFailures {
+    nonisolated(unsafe) private static var observed = 0
+    nonisolated(unsafe) private static var installed = false
+    private static let lock = NSLock()
+    private final class Token {}
+    private static let token = Token()
+
+    static var count: Int { lock.withLock { observed } }
+
+    static func observe() {
+        let install = lock.withLock { () -> Bool in
+            guard !installed else { return false }
+            installed = true
+            return true
+        }
+        guard install, let center = CFNotificationCenterGetDarwinNotifyCenter() else { return }
+        CFNotificationCenterAddObserver(center, Unmanaged.passUnretained(token).toOpaque(), { _, _, _, _, _ in
+            ManualKeyboardConnectionFailures.lock.withLock { ManualKeyboardConnectionFailures.observed += 1 }
+        }, "jp.n624.takupoke.ci.keyboard-connection-failed" as CFString, nil, .deliverImmediately)
     }
 }

@@ -223,8 +223,7 @@ extension ApplicationChecks {
         let dateHeader = visible(app.textFields["change-editor-header-2"], navigation: review)
         XCTAssertEqual(dateHeader.value as? String, "月日")
         XCTAssertTrue(dateHeader.isHittable && dateHeader.isEnabled)
-        dateHeader.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        waitForKeyboard()
+        tapForKeyboard { dateHeader.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() }
         dateHeader.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "INVALID\n")
         // typeText can return before the app has applied every key; wait for the exact value.
         let invalid = expectation(for: NSPredicate(format: "value == %@", "INVALID"), evaluatedWith: dateHeader)
@@ -285,8 +284,7 @@ extension ApplicationChecks {
         let subject = visible(editor.textFields["change-editor-field-6"], navigation: ui("2行目", "Row 2"), scrollLabels: subjects)
         XCTAssertEqual(subject.value as? String, "架空保存前科目A")
         XCTAssertTrue(subject.isHittable && subject.isEnabled)
-        subject.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        waitForKeyboard()
+        tapForKeyboard { subject.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() }
         subject.typeText("-EDIT\n")
         let edited = expectation(for: NSPredicate(format: "value == %@", "架空保存前科目A-EDIT"), evaluatedWith: subject)
         XCTAssertEqual(XCTWaiter.wait(for: [edited], timeout: 10), .completed)
@@ -533,8 +531,7 @@ extension ApplicationChecks {
             screen(blankYear)
             selectRows("change-select-row-\(row)", on: blankYear)
             let input = visible(app.textFields[groupValueField], navigation: blankYear)
-            input.tap()
-            waitForKeyboard()
+            tapForKeyboard { input.tap() }
             input.typeText(value + "\n")
             // Read the committed input from one snapshot after Return closes the keyboard.
             let deadline = ProcessInfo.processInfo.systemUptime + 10
@@ -642,8 +639,7 @@ extension ApplicationChecks {
         func enter(_ value: String, in column: Int) {
             let input = rowControl(field(column), row: 4)
             XCTAssertTrue(input.isEnabled && input.isHittable)
-            input.tap()
-            waitForKeyboard()
+            tapForKeyboard { input.tap() }
             input.typeText(value + "\n")
             let typed = expectation(for: NSPredicate(format: "value == %@", column == 2 ? ui("2032年7月13日", "2032-07-13") : value), evaluatedWith: input)
             XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 10), .completed)

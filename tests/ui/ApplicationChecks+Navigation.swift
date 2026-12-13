@@ -132,21 +132,38 @@ extension ApplicationChecks {
         ObservedScreenGeometry.usable(frame)
     }
     /// The first software keyboard of a fresh iOS 27 Simulator appeared 12-23 s after the field
-    /// began editing (48941234764; later ones about 1-2 s, iOS 26 about 4 s). Wait for that one
+    /// began editing (48941234764; later ones about 1-2 s, iOS 26 about 4 s). Tap, then wait for that
     /// keyboard before typing so XCTest does not type before the tapped field holds focus.
-    func waitForKeyboard(in application: XCUIApplication? = nil, timeout: TimeInterval = 40,
-                         file: StaticString = #filePath, line: UInt = #line) {
+    /// iOS 27 Simulators can also fail the connection to the keyboard and end editing from UIKit
+    /// (`_UIRemoteKeyboards _queue_failedConnection:`, 49090537886 and 2 more). Only when the fixture
+    /// reports that OS path is the same field tapped once more (2026-12-13 user decision).
+    func tapForKeyboard(in application: XCUIApplication? = nil, timeout: TimeInterval = 40,
+                        file: StaticString = #filePath, line: UInt = #line, _ tap: () -> Void) {
         guard let target: XCUIApplication = application ?? app else {
             XCTFail("No application is available for the keyboard check", file: file, line: line)
             return
         }
-        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard let root = try? target.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
-            let keyboards = nodes.filter { $0.elementType == .keyboard }
-            return keyboards.count == 1 && self.usable(keyboards[0].frame)
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: timeout), .completed,
-                       "The software keyboard did not appear for the tapped field", file: file, line: line)
+        KeyboardConnectionFailures.observe()
+        for attempt in 1...2 {
+            let failures = KeyboardConnectionFailures.count
+            tap()
+            let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                if KeyboardConnectionFailures.count != failures { return true }
+                guard let root = try? target.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+                let keyboards = nodes.filter { $0.elementType == .keyboard }
+                return keyboards.count == 1 && self.usable(keyboards[0].frame)
+            }, object: nil)
+            let result = XCTWaiter.wait(for: [shown], timeout: timeout)
+            guard KeyboardConnectionFailures.count == failures else {
+                print("TAKUPOKE_KEYBOARD_CONNECTION_FAILED attempt=\(attempt)")
+                if attempt == 1 { continue }
+                XCTFail("The OS keyboard connection failed again after one more tap", file: file, line: line)
+                return
+            }
+            XCTAssertEqual(result, .completed, "The software keyboard did not appear for the tapped field",
+                           file: file, line: line)
+            return
+        }
     }
     var contentViewport: CGRect {
         contentViewport(navigation: nil)
@@ -444,5 +461,28 @@ extension ApplicationChecks {
         // The caller must still verify actual UI and saved values within 45 seconds.
         control.coordinate(withNormalizedOffset: CGVector(
             dx: state == "0" ? 0.25 : 0.75, dy: 0.5)).press(forDuration: 0.05)
+    }
+}
+
+/// Counts the fixture's report of an OS keyboard connection failure (Darwin notification, no payload).
+enum KeyboardConnectionFailures {
+    nonisolated(unsafe) private static var observed = 0
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var installed = false
+    private final class Token {}
+    private static let token = Token()
+
+    static var count: Int { lock.withLock { observed } }
+
+    static func observe() {
+        let install = lock.withLock { () -> Bool in
+            guard !installed else { return false }
+            installed = true
+            return true
+        }
+        guard install, let center = CFNotificationCenterGetDarwinNotifyCenter() else { return }
+        CFNotificationCenterAddObserver(center, Unmanaged.passUnretained(token).toOpaque(), { _, _, _, _, _ in
+            KeyboardConnectionFailures.lock.withLock { KeyboardConnectionFailures.observed += 1 }
+        }, "jp.n624.takupoke.ci.keyboard-connection-failed" as CFString, nil, .deliverImmediately)
     }
 }

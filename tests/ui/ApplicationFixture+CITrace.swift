@@ -72,6 +72,38 @@ enum FixtureCITrace {
         }
         method_exchangeImplementations(original, observer)
         mark("event-observer-installed")
+        installKeyboardConnectionObserver()
+    }
+
+    // iOS 27 Simulators can fail the connection to the out-of-process keyboard; UIKit then ends
+    // editing from `-[_UIRemoteKeyboards _queue_failedConnection:]` (2026-12-13 diagnosis). Report
+    // only that OS path to the XCTest runner, so it can tap the same field once more. Editing ended
+    // by the app itself is never reported.
+    nonisolated static let keyboardConnectionFailed = "jp.n624.takupoke.ci.keyboard-connection-failed"
+
+    private static func installKeyboardConnectionObserver() {
+        for (cls, replacement) in [(UITextField.self as AnyClass, #selector(UITextField.ciTraceFieldResignFirstResponder)),
+                                   (UITextView.self as AnyClass, #selector(UITextView.ciTraceTextResignFirstResponder))] {
+            guard let original = class_getInstanceMethod(cls, #selector(UIResponder.resignFirstResponder)),
+                  let observer = class_getInstanceMethod(cls, replacement) else {
+                mark("keyboard-connection-observer-unavailable")
+                continue
+            }
+            if class_addMethod(cls, #selector(UIResponder.resignFirstResponder), method_getImplementation(observer),
+                               method_getTypeEncoding(observer)) {
+                class_replaceMethod(cls, replacement, method_getImplementation(original), method_getTypeEncoding(original))
+            } else {
+                method_exchangeImplementations(original, observer)
+            }
+        }
+    }
+
+    static func observeResign(_ responder: UIResponder) {
+        guard responder.isFirstResponder,
+              Thread.callStackSymbols.contains(where: { $0.contains("_queue_failedConnection") }) else { return }
+        mark("keyboard-connection-failed")
+        guard let center = CFNotificationCenterGetDarwinNotifyCenter() else { return }
+        CFNotificationCenterPostNotification(center, CFNotificationName(keyboardConnectionFailed as CFString), nil, nil, true)
     }
 
     // Only fixed ASCII stage identifiers are accepted. Never pass labels or values.
@@ -113,6 +145,20 @@ enum FixtureCITrace {
         }
         deliver()
         output.emit("delivered=\(dispatch)")
+    }
+}
+
+extension UITextField {
+    @objc fileprivate dynamic func ciTraceFieldResignFirstResponder() -> Bool {
+        FixtureCITrace.observeResign(self)
+        return ciTraceFieldResignFirstResponder()
+    }
+}
+
+extension UITextView {
+    @objc fileprivate dynamic func ciTraceTextResignFirstResponder() -> Bool {
+        FixtureCITrace.observeResign(self)
+        return ciTraceTextResignFirstResponder()
     }
 }
 

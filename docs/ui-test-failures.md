@@ -7992,3 +7992,4 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 3本とも `testChangeReviewShowsInvalidItemAndPreviewFailure`（`Changes.swift:227`）で再現した。タップから15.2・19.5・21.4秒後にキーボードが表示され、直後（または4.5秒後）に選択が外れた。
 - 選択を外した呼び出し元は3本とも同じで、`-[_UIRemoteKeyboards _queue_failedConnection:]` から `_didHandleKeyboardChange:...` を経た `UITextField resignFirstResponder`。アプリ・SwiftUIのフォーカス処理・`endEditing` は関与していない。
 - 結論：iOS 27 Simulatorでは、別プロセスで動くキーボードとの接続確立が遅れたうえに失敗し、UIKitが接続失敗の処理として入力欄の選択を外す。手動訂正の消去後に閉じる現象（UITextView）も同じ経緯と考える（同じ「遅れて表示→直後に閉じる」）。アプリの不具合ではない。
+- 対応（2026-12-13利用者承認）：テスト用アプリの `FixtureCITrace` が、入力欄の選択解除が `_queue_failedConnection` 経由（OSのキーボード接続失敗）の場合だけ、内容を含まないDarwin通知 `jp.n624.takupoke.ci.keyboard-connection-failed` を送る。テスト側（`tapForKeyboard`、手動訂正の消去後）は、その通知を受けた場合に限り同じ入力欄を1回だけタップし直す。アプリ自身による選択解除や、接続失敗の2回目は従来どおり失敗にする。
