@@ -135,8 +135,10 @@ extension ApplicationChecks {
     /// began editing (48941234764; later ones about 1-2 s, iOS 26 about 4 s). Tap, then wait for that
     /// keyboard before typing so XCTest does not type before the tapped field holds focus.
     /// iOS 27 Simulators can also fail the connection to the keyboard and end editing from UIKit
-    /// (`_UIRemoteKeyboards _queue_failedConnection:`, 49090537886 and 2 more). Only when the fixture
-    /// reports that OS path is the same field tapped once more (2026-12-13 user decision).
+    /// (`_UIRemoteKeyboards _queue_failedConnection:`, 49090537886 and 2 more), or from another
+    /// `_UIRemoteKeyboards` path right after showing it (49121500269 and 3 more). Only when the fixture
+    /// reports one of those OS keyboard paths is the same field tapped once more (2026-12-13 and
+    /// 2026-12-14 user decisions).
     func tapForKeyboard(in application: XCUIApplication? = nil, timeout: TimeInterval = 40,
                         file: StaticString = #filePath, line: UInt = #line, _ tap: () -> Void) {
         guard let target: XCUIApplication = application ?? app else {
@@ -157,7 +159,7 @@ extension ApplicationChecks {
             guard KeyboardConnectionFailures.count == failures else {
                 print("TAKUPOKE_KEYBOARD_CONNECTION_FAILED attempt=\(attempt)")
                 if attempt == 1 { continue }
-                XCTFail("The OS keyboard connection failed again after one more tap", file: file, line: line)
+                XCTFail("The OS keyboard ended editing again after one more tap", file: file, line: line)
                 return
             }
             XCTAssertEqual(result, .completed, "The software keyboard did not appear for the tapped field",
@@ -464,7 +466,7 @@ extension ApplicationChecks {
     }
 }
 
-/// Counts the fixture's report of an OS keyboard connection failure (Darwin notification, no payload).
+/// Counts the fixture's report of editing ended by the OS keyboard (Darwin notification, no payload).
 enum KeyboardConnectionFailures {
     nonisolated(unsafe) private static var observed = 0
     private static let lock = NSLock()

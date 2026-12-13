@@ -161,8 +161,9 @@ extension ManualAssistanceChecks {
         // the keyboard through that action, after locating the complete44px
         // control, instead of covering it by focusing the text field first.
         // iOS 27 Simulators can fail the connection to the keyboard and end editing from UIKit
-        // (`_UIRemoteKeyboards _queue_failedConnection:`, 2026-12-13). Only when the fixture reports
-        // that OS path is the same editor tapped once to focus it again (user decision 2026-12-13).
+        // (`_UIRemoteKeyboards _queue_failedConnection:`, 2026-12-13) or from another
+        // `_UIRemoteKeyboards` path (2026-12-14). Only when the fixture reports one of those OS paths
+        // is the same editor tapped once to focus it again (user decisions 2026-12-13 and 2026-12-14).
         func keyboardShown(since failures:Int) -> Bool {
             let shown=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
                 ManualKeyboardConnectionFailures.count != failures || self.app.keyboards.count == 1
@@ -274,7 +275,7 @@ extension ManualAssistanceChecks {
     }
 }
 
-/// Counts the fixture's report of an OS keyboard connection failure (Darwin notification, no payload).
+/// Counts the fixture's report of editing ended by the OS keyboard (Darwin notification, no payload).
 enum ManualKeyboardConnectionFailures {
     nonisolated(unsafe) private static var observed = 0
     nonisolated(unsafe) private static var installed = false

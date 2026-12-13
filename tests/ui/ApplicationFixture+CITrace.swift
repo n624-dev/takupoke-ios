@@ -76,9 +76,11 @@ enum FixtureCITrace {
     }
 
     // iOS 27 Simulators can fail the connection to the out-of-process keyboard; UIKit then ends
-    // editing from `-[_UIRemoteKeyboards _queue_failedConnection:]` (2026-12-13 diagnosis). Report
-    // only that OS path to the XCTest runner, so it can tap the same field once more. Editing ended
-    // by the app itself is never reported.
+    // editing from `-[_UIRemoteKeyboards _queue_failedConnection:]` (2026-12-13 diagnosis). Under
+    // first-boot load the same OS keyboard client also ends editing from other `_UIRemoteKeyboards`
+    // paths right after showing the keyboard (2026-12-14). Report only those OS keyboard paths to
+    // the XCTest runner, so it can tap the same field once more. Editing ended by the app itself is
+    // never reported.
     nonisolated static let keyboardConnectionFailed = "jp.n624.takupoke.ci.keyboard-connection-failed"
 
     private static func installKeyboardConnectionObserver() {
@@ -102,11 +104,14 @@ enum FixtureCITrace {
         guard responder.isFirstResponder else { return }
         let symbols = Thread.callStackSymbols
         // Fixed labels only: which path ended editing (app, remote keyboard, failed connection).
-        guard symbols.contains(where: { $0.contains("_queue_failedConnection") }) else {
-            mark(symbols.contains(where: { $0.contains("_UIRemoteKeyboards") }) ? "editing-ended-remote-keyboard" : "editing-ended")
+        if symbols.contains(where: { $0.contains("_queue_failedConnection") }) {
+            mark("keyboard-connection-failed")
+        } else if symbols.contains(where: { $0.contains("_UIRemoteKeyboards") }) {
+            mark("editing-ended-remote-keyboard")
+        } else {
+            mark("editing-ended")
             return
         }
-        mark("keyboard-connection-failed")
         guard let center = CFNotificationCenterGetDarwinNotifyCenter() else { return }
         CFNotificationCenterPostNotification(center, CFNotificationName(keyboardConnectionFailed as CFString), nil, nil, true)
     }
