@@ -59,8 +59,14 @@ class AppHangObservationTests(unittest.TestCase):
             if args[:2] == ["ps", "-o"]:
                 return subprocess.CompletedProcess(args, 0, " R+   99.5   1:02.50\n", "")
             if args[:2] == ["ps", "-A"]:
-                return subprocess.CompletedProcess(args, 0, " 80.0 /usr/libexec/busyd\n 1.0 /a/b/helper --private-arg\n"
-                                                   " 2.0 /a/b/helper\n 0.5 /x/y/z with space\n", "")
+                return subprocess.CompletedProcess(args, 0, " R  80.0 /usr/libexec/busyd\n U  1.0 /a/b/helper --private-arg\n"
+                                                   " Ss 2.0 /a/b/helper\n U  0.5 /x/y/z with space\n", "")
+            if args[:3] == ["sysctl", "-n", "vm.swapusage"]:
+                return subprocess.CompletedProcess(args, 0, "total = 4096.00M  used = 3012.25M  free = 1083.75M  (encrypted)\n", "")
+            if args[0] == "vm_stat":
+                return subprocess.CompletedProcess(args, 0, "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+                                                   "Pages free:                               1234.\nPageins:                                 55.\n"
+                                                   "Swapouts:                                 7.\n", "")
             if args[0] == "ps":
                 return subprocess.CompletedProcess(args, 0, "/owned/Takupoke.app/Takupoke\n", "")
             if args[0] == "sysctl":
@@ -80,6 +86,9 @@ class AppHangObservationTests(unittest.TestCase):
         self.assertEqual(result["loadAverage"], [12.5, 9.25, 4.0])
         self.assertEqual(result["busiest"], [["busyd", 80.0], ["helper", 2.0]])
         self.assertEqual(result["mostNumerous"], [["busyd", 1], ["helper", 1]])
+        self.assertEqual(result["processStates"], {"R": 1, "S": 1, "U": 2})
+        self.assertEqual(result["swapUsedMB"], 3012.25)
+        self.assertEqual(result["memory"], {"pageins": 55, "swapouts": 7, "pagesFree": 1234})
         self.assertEqual(len(result["frames"]), 3)
         self.assertEqual(len(sample_files), 1)
         self.assertFalse(sample_files[0].parent.exists())
@@ -102,7 +111,7 @@ class AppHangObservationTests(unittest.TestCase):
                         return subprocess.CompletedProcess(args, 0 if command else 1, command + "\n", "")
                     if args[0] == "sysctl":
                         return subprocess.CompletedProcess(args, 1, "", "private sysctl error")
-                    if args[:2] == ["ps", "-A"]:
+                    if args[:2] == ["ps", "-A"] or args[0] == "vm_stat":
                         return subprocess.CompletedProcess(args, 1, "private", "")
                     Path(args[-1]).write_text(SAMPLE)
                     return subprocess.CompletedProcess(args, 0, "", "")

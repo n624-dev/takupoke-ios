@@ -85,14 +85,30 @@ def collect(simulator, pid, *, root=None):
         result["loadAverage"] = [float(value) for value in averages]
     # 49104532878: load averages of 360-520 on the runner. Name the busiest processes (base names
     # of executables only, never arguments or paths).
-    busy = observe_command(["ps", "-A", "-o", "%cpu=,comm="], 5, max_bytes=262144)
+    busy = observe_command(["ps", "-A", "-o", "stat=,%cpu=,comm="], 5, max_bytes=262144)
     top = []
+    states = {}
     for line in busy.stdout.splitlines() if busy.returncode == 0 else []:
-        parts = line.strip().split(None, 1)
-        if len(parts) == 2 and NUMBER.fullmatch(parts[0]):
-            name = parts[1].rsplit("/", 1)[-1]
+        parts = line.strip().split(None, 2)
+        if len(parts) == 3 and PROCESS_STATE.fullmatch(parts[0]) and NUMBER.fullmatch(parts[1]):
+            states[parts[0][0]] = states.get(parts[0][0], 0) + 1
+            name = parts[2].rsplit("/", 1)[-1]
             if PROCESS_NAME.fullmatch(name):
-                top.append((float(parts[0]), name))
+                top.append((float(parts[1]), name))
+    if states:
+        # R runnable, U uninterruptible (disk or memory wait), S/I sleeping.
+        result["processStates"] = dict(sorted(states.items()))
+    swap = observe_command(["sysctl", "-n", "vm.swapusage"], 5, max_bytes=256)
+    used = re.search(r"used = (\d{1,9}(?:\.\d{1,2})?)M", swap.stdout) if swap.returncode == 0 else None
+    if used:
+        result["swapUsedMB"] = float(used[1])
+    pages = observe_command(["vm_stat"], 5, max_bytes=8192)
+    if pages.returncode == 0:
+        for key, label in (("Pageins", "pageins"), ("Pageouts", "pageouts"), ("Swapins", "swapins"),
+                           ("Swapouts", "swapouts"), ("Pages free", "pagesFree"), ("Pages compressed", "pagesCompressed")):
+            found = re.search(rf"^{key}:\s+(\d{{1,15}})\.$", pages.stdout, re.M)
+            if found:
+                result.setdefault("memory", {})[label] = int(found[1])
     if top:
         counts = {}
         for _, name in top:
