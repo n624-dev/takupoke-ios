@@ -99,8 +99,13 @@ enum FixtureCITrace {
     }
 
     static func observeResign(_ responder: UIResponder) {
-        guard responder.isFirstResponder,
-              Thread.callStackSymbols.contains(where: { $0.contains("_queue_failedConnection") }) else { return }
+        guard responder.isFirstResponder else { return }
+        let symbols = Thread.callStackSymbols
+        // Fixed labels only: which path ended editing (app, remote keyboard, failed connection).
+        guard symbols.contains(where: { $0.contains("_queue_failedConnection") }) else {
+            mark(symbols.contains(where: { $0.contains("_UIRemoteKeyboards") }) ? "editing-ended-remote-keyboard" : "editing-ended")
+            return
+        }
         mark("keyboard-connection-failed")
         guard let center = CFNotificationCenterGetDarwinNotifyCenter() else { return }
         CFNotificationCenterPostNotification(center, CFNotificationName(keyboardConnectionFailed as CFString), nil, nil, true)
