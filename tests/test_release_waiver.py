@@ -171,10 +171,18 @@ class IOS27PendingReadWaiverTests(unittest.TestCase):
         return {"name": self.JOB, "status": "completed", "conclusion": "failure",
                 "steps": [{"name": "Exercise app screens", "conclusion": "failure"}]}
 
-    def failing(self, *stages):
-        body = "".join(f"CI_SIMULATOR_EVENT pid=1 seq={i} stage={stage}\n" for i, stage in enumerate(stages))
+    WARNING = "Unable to check scheduled Countdown notifications. Please retry."
+
+    def failure(self, path="tests/ui/ApplicationChecks+Notifications.swift", warning=WARNING):
+        return (f"2026-12-12T15:59:50.4360430Z /Users/runner/work/x/{path}:233: error: -[PickerTapChecks.ApplicationChecks "
+                f"{self.TEST}] : XCTAssertTrue failed\n  StaticText, 0x1, label: '{warning}'\n")
+
+    def failing(self, *stages, failure=None):
+        body = "".join(f"2026-12-12T15:59:37.9684000Z CI_SIMULATOR_EVENT pid=1 seq={i} uptime=1.0 stage={stage}\n"
+                       for i, stage in enumerate(stages))
         return (f"TAKUPOKE_UI_SELECTED phase=p0 {PREFIX}{self.TEST}\n"
                 f"Test Case '-[PickerTapChecks.ApplicationChecks {self.TEST}]' started.\n" + body
+                + (self.failure() if failure is None else failure)
                 + case(self.TEST, "failed") + "TAKUPOKE_UI_FAILED_PHASES p0\n")
 
     def waive(self, log, counterpart=lambda: case(TEST_STORAGE, "passed"), job=None):
@@ -195,6 +203,17 @@ class IOS27PendingReadWaiverTests(unittest.TestCase):
             "authorization only": (self.failing("notification-auth-request"), lambda: case(TEST_STORAGE, "passed"), None),
             "delivered read only": (self.failing("retention-notice-delivered-request-0a1b2c3d"),
                                     lambda: case(TEST_STORAGE, "passed"), None),
+            "other failure line": (self.failing("retention-notice-pending-request-0a1b2c3d",
+                                                failure=self.failure(path="tests/ui/ApplicationChecks.swift")),
+                                   lambda: case(TEST_STORAGE, "passed"), None),
+            "no unconfirmed warning": (self.failing("retention-notice-pending-request-0a1b2c3d",
+                                                    failure=self.failure(warning="Cancel Notifications")),
+                                       lambda: case(TEST_STORAGE, "passed"), None),
+            "rerun section answered": (unanswered.replace("TAKUPOKE_UI_FAILED_PHASES p0\n", "") + self.failing(
+                "retention-notice-pending-request-0a1b2c3d", "retention-notice-pending-callback-0a1b2c3d").split("\n", 1)[1],
+                lambda: case(TEST_STORAGE, "passed"), None),
+            "request outside the case": ("CI_SIMULATOR_EVENT pid=1 seq=0 stage=retention-notice-pending-request-0a1b2c3d\n"
+                                         + self.failing("application-ready"), lambda: case(TEST_STORAGE, "passed"), None),
             "no iOS 26 job": (unanswered, None, None),
             "iOS 26 failed": (unanswered, lambda: case(TEST_STORAGE, "failed"), None),
             "iOS 26 job itself": (unanswered, lambda: case(TEST_STORAGE, "passed"), {**self.job(), "name": "Application iOS 26 UI A"}),
@@ -208,6 +227,15 @@ class IOS27PendingReadWaiverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             waiver.waivable_job(self.job(), self.failing("retention-notice-pending-request-0a1b2c3d"), set(),
                                 counterpart_log=lambda _test: lambda: case(TEST_STORAGE, "passed"))
+        exact = waiver.approval_text(COMMIT, [self.TEST])
+        self.assertEqual(waiver.parse(COMMIT, self.TEST, exact), {self.TEST})
+        with self.assertRaises(ValueError):
+            waiver.parse(COMMIT, self.TEST, exact.replace(COMMIT, "b" * 40))
+
+    def test_japanese_warning_is_accepted(self):
+        log = self.failing("retention-notice-pending-request-0a1b2c3d",
+                           failure=self.failure(warning="予約済みのカウントダウン通知を確認できません。もう一度お試しください。"))
+        self.assertEqual(self.waive(log), [self.TEST])
 
 
 TEST_STORAGE = IOS27PendingReadWaiverTests.TEST

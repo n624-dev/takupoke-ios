@@ -32,6 +32,10 @@ IOS27_PENDING_READ_TESTS = frozenset({
     "testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration",
 })
 PENDING_READ = re.compile(r"stage=retention-notice-pending-(request|callback)-([0-9a-f]{8})\b")
+# The failure itself must be the app's unconfirmed-notices warning (shown when that read timed out).
+PENDING_READ_WARNINGS = ("予約済みのカウントダウン通知を確認できません。もう一度お試しください。",
+                         "Unable to check scheduled Countdown notifications. Please retry.")
+FAILURE = re.compile(r"(\S+\.swift):\d+: error: -\[PickerTapChecks\.ApplicationChecks (test\w+)\]")
 # Runs only on iOS 27. Its iOS 26 evidence is the Japanese background delivery case of the same
 # attempt (2026-12-09 user decision): delivery itself is verified there.
 IOS26_SUBSTITUTES = {
@@ -125,13 +129,18 @@ def case_section(log, name):
 
 
 def unanswered_pending_read(section):
+    failures = FAILURE.findall(section)
+    if not failures or any(not path.endswith("/ApplicationChecks+Notifications.swift") for path, _ in failures):
+        return False
+    if not any(warning in section for warning in PENDING_READ_WARNINGS):
+        return False
     reads = {}
     for phase, read in PENDING_READ.findall(section):
         reads.setdefault(read, set()).add(phase)
     return any(phases == {"request"} for phases in reads.values())
 
 
-def require_unanswered_ios27_authorization(job, log, name, counterpart_log):
+def require_unanswered_ios27_notification_request(job, log, name, counterpart_log):
     if ios26_counterpart(job.get("name", ""), name) is None:
         raise ValueError(f"{name} can be waived only on an iOS 27 job with an iOS 26 counterpart")
     sections = case_section(log, name)
@@ -159,5 +168,5 @@ def waivable_job(job, log, waived, counterpart_log=None):
     failed = failed_tests(log, waived)
     for name in set(failed) & IOS27_NOTIFICATION_TESTS:
         reader = counterpart_log(name) if counterpart_log else None
-        require_unanswered_ios27_authorization(job, log, name, reader() if reader else None)
+        require_unanswered_ios27_notification_request(job, log, name, reader() if reader else None)
     return failed
