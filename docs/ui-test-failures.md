@@ -7977,3 +7977,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 公開CI [48992978522](https://github.com/n624-dev/takupoke-ios/actions/runs/48992978522) のiOS 26手動訂正 `testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption`：試行1は301秒時点のUI照会の期限切れ、試行2はケース実行中に全体2400秒で停止（`UNFINISHED`）。準備（iOS 26ランタイム・ビルド165秒・起動446秒）に約21分、ケース本体は同試行のiOS 27で1251.9秒。成功した26明示選択も2389.2秒で、上限との差は11秒だった。
 - 対応（2026-12-13利用者承認）：公開CIの手動訂正ジョブ（iOS 26・27）の全体上限を3000秒、ジョブ上限を55分にする。検査内容・回収の猶予120秒は変えない。
 - 同試行1のiOS 27手動2件（`Input.swift:161`）は、消去後のキーボード表示が6.3・8.6秒遅れた回だけで、表示直後に操作なしで閉じた（成功7件は0.4〜3.2秒）。診断ブランチ `claude/manual-keyboard-diagnosis` で選択解除の呼び出し元を記録する単独実行2件（[49062742071](https://github.com/n624-dev/takupoke-ios/actions/runs/49062742071)・[49062744264](https://github.com/n624-dev/takupoke-ios/actions/runs/49062744264)）は表示1.3〜1.5秒で再現せず、両方成功。試行2では同2件とも成功。原因未確定。
+
+### 公開CI 48992978522 の試行2〜5（2026-12-13）
+
+- `863f47d4`（main）。免除できない失敗は試行1から順に12・2・2・1・1件。試行5で再実行の上限（5回）に到達。
+- 試行4 [ローカライズ26エラーW2](https://github.com/n624-dev/takupoke-ios/actions/runs/48992978522/job/150968355842)：`testChangeReviewShowsUnusablePreviousEdit` で `Failed to get background assertion ... Timed out while acquiring background assertion`（`ApplicationChecks.swift:246`、アプリの再起動時）。前の試行では成功。
+- 試行5 [27通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/48992978522/job/150986138691)：
+  - `testChangeReviewShowsInvalidItemAndPreviewFailure`（`Changes.swift:227`）：見出し欄のタップ（field-edit-began、uptime 712.54）から18.8秒後にキーボードを表示し、0.03秒後に操作なしで閉じて編集が終了した。40秒のキーボード待ちが失敗。手動訂正（UITextView）の消去後と同じ「遅れて表示されたキーボードが直後に閉じる」現象が、別画面のUITextFieldでも起きた。成功した回は表示が速い。アプリの別々の入力欄で共通することから、iOS 27 Simulatorのキーボード側の不調と考えるが未確定。
+  - `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`（`Navigation.swift:189`）：UI照会の期限切れ。
