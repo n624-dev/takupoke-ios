@@ -8003,3 +8003,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - Spotlightを止めた実験（`claude/spotlight-off-experiment`、[49107983307](https://github.com/n624-dev/takupoke-ios/actions/runs/49107983307) ほか3本）でも負荷は360〜730のままで、原因ではない。
 - メモリ：スワップ0MB、空き64〜200MB、圧縮メモリ約4.5GB（292697ページ×16KB）、ファイルの読み直し累計80万〜120万ページ。負荷が高い時は `ps`・`sysctl` 自体が5秒で返らないこともあった。
 - 見立て：Runner（`xcode-27`）のメモリに対してXcode・iOS 27 Simulator・アプリ・XCTestが多すぎ、メモリ圧縮とファイルの読み直しにCPUを取られて、キーボード接続の遅延・失敗、AX照会の期限切れ、数分の停止が起きている。Runnerのメモリ量・CPU数は未計測。
+- 計測（`claude/runner-memory-experiment`、mainには入れない）：60秒ごとにメモリ使用量の多いプロセス（名前ごとの合計）と実行待ちのプロセスを記録し、`change-review` をiOS 27.2で2本実行した（[49116684223](https://github.com/n624-dev/takupoke-ios/actions/runs/49116684223)・[49116687551](https://github.com/n624-dev/takupoke-ios/actions/runs/49116687551)、どちらも成功）。
+  - Runner（`xcode-27`）は物理メモリ7GB（`hw.memsize` 7516192768）、CPU 3個。
+  - ビルド中は負荷23〜45、使用メモリ（RSSの合計）11〜12GB。ビルド後に `xcodebuild`・`SWBBuildService`・`swift-frontend` は残っていない。
+  - Simulatorの起動後、使用メモリの合計は21GB→37GBまで増え、プロセスは約550個→約900個、負荷は190→640、空きメモリは約70MBのままだった。テスト中に減らない。
+  - 多い順（テスト中）：iOS 27 Simulator内のホーム画面関連（`SpringBoard` 約0.5GB、壁紙の `MercuryPosterExtension`・`PosterBoard` 計約0.75GB、ウィジェット `chronod`・`WidgetRenderer_Default`・`FitnessWidget`・`RemindersWidgetExtension`・`ShortcutsWidgetExtension`・`PassbookWidgetsExtension-iPhone`・`NewsToday2` 各約0.3GB、`Family`・`Spotlight`・`sharingd`・`callservicesd`・`homed` 各約0.3GB、シェーダー変換 `MTLCompilerService` 11〜12個 計約0.35GB）。アプリ（`Takupoke`）は約0.45〜0.49GB、XCTestの実行役は約0.3GB。macOS側は `SetStoreUpdateService` が12個→22個に増えて約0.6GB、`mdworker_shared` 10〜17個で約0.4GB。
+  - 実行待ちに多いのは `mdworker_shared`・`SetStoreUpdateService`・`xpcproxy_sim`（Simulator内のプロセス起動）・`MTLCompilerService`。
+- 見立て（更新）：7GBのRunnerに対し、テストに不要なSimulator内のホーム画面・壁紙・ウィジェット類が数GBを占め、メモリ不足による読み直しで全体が遅くなっている。
