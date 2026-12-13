@@ -88,6 +88,7 @@ def collect(simulator, pid, *, root=None):
     busy = observe_command(["ps", "-A", "-o", "stat=,%cpu=,comm="], 5, max_bytes=262144)
     top = []
     states = {}
+    runnable = {}
     for line in busy.stdout.splitlines() if busy.returncode == 0 else []:
         parts = line.strip().split(None, 2)
         if len(parts) == 3 and PROCESS_STATE.fullmatch(parts[0]) and NUMBER.fullmatch(parts[1]):
@@ -95,9 +96,13 @@ def collect(simulator, pid, *, root=None):
             name = parts[2].rsplit("/", 1)[-1]
             if PROCESS_NAME.fullmatch(name):
                 top.append((float(parts[1]), name))
+                if parts[0][0] == "R":
+                    runnable[name] = runnable.get(name, 0) + 1
     if states:
         # R runnable, U uninterruptible (disk or memory wait), S/I sleeping.
         result["processStates"] = dict(sorted(states.items()))
+        result["runnable"] = sorted(([name, count] for name, count in runnable.items()),
+                                    key=lambda item: (-item[1], item[0]))[:12]
     swap = observe_command(["sysctl", "-n", "vm.swapusage"], 5, max_bytes=256)
     used = re.search(r"used = (\d{1,9}(?:\.\d{1,2})?)M", swap.stdout) if swap.returncode == 0 else None
     if used:
@@ -105,7 +110,8 @@ def collect(simulator, pid, *, root=None):
     pages = observe_command(["vm_stat"], 5, max_bytes=8192)
     if pages.returncode == 0:
         for key, label in (("Pageins", "pageins"), ("Pageouts", "pageouts"), ("Swapins", "swapins"),
-                           ("Swapouts", "swapouts"), ("Pages free", "pagesFree"), ("Pages compressed", "pagesCompressed")):
+                           ("Swapouts", "swapouts"), ("Pages free", "pagesFree"), ("Pages stored in compressor", "pagesCompressed"),
+                           ("Pages purgeable", "pagesPurgeable"), ("File-backed pages", "pagesFileBacked")):
             found = re.search(rf"^{key}:\s+(\d{{1,15}})\.$", pages.stdout, re.M)
             if found:
                 result.setdefault("memory", {})[label] = int(found[1])

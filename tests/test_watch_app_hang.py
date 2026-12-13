@@ -87,6 +87,7 @@ class AppHangObservationTests(unittest.TestCase):
         self.assertEqual(result["busiest"], [["busyd", 80.0], ["helper", 2.0]])
         self.assertEqual(result["mostNumerous"], [["busyd", 1], ["helper", 1]])
         self.assertEqual(result["processStates"], {"R": 1, "S": 1, "U": 2})
+        self.assertEqual(result["runnable"], [["busyd", 1]])
         self.assertEqual(result["swapUsedMB"], 3012.25)
         self.assertEqual(result["memory"], {"pageins": 55, "swapouts": 7, "pagesFree": 1234})
         self.assertEqual(len(result["frames"]), 3)
