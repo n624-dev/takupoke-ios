@@ -56,10 +56,14 @@ class AppHangObservationTests(unittest.TestCase):
         def command(args, timeout, *, max_bytes):
             if args[0] == "xcrun":
                 return subprocess.CompletedProcess(args, 0, "/owned/Takupoke.app\n", "")
+            if args[:2] == ["ps", "-o"]:
+                return subprocess.CompletedProcess(args, 0, " R+   99.5   1:02.50\n", "")
             if args[0] == "ps":
                 return subprocess.CompletedProcess(args, 0, "/owned/Takupoke.app/Takupoke\n", "")
+            if args[0] == "sysctl":
+                return subprocess.CompletedProcess(args, 0, "{ 12.50 9.25 4.00 }\n", "")
             self.assertEqual(args[:4], ["sample", "123", "1", "10"])
-            self.assertEqual(timeout, 5)
+            self.assertEqual(timeout, 30)
             path = Path(args[-1])
             sample_files.append(path)
             path.write_text(SAMPLE)
@@ -69,6 +73,8 @@ class AppHangObservationTests(unittest.TestCase):
             result = module.collect("owned-device", 123)
         self.assertEqual(result["status"], "sampled")
         self.assertTrue(result["executableMatches"])
+        self.assertEqual((result["appState"], result["appCPU"], result["appCPUTime"]), ("R+", 99.5, "1:02.50"))
+        self.assertEqual(result["loadAverage"], [12.5, 9.25, 4.0])
         self.assertEqual(len(result["frames"]), 3)
         self.assertEqual(len(sample_files), 1)
         self.assertFalse(sample_files[0].parent.exists())
@@ -85,8 +91,12 @@ class AppHangObservationTests(unittest.TestCase):
                 def observe(args, timeout, *, max_bytes):
                     if args[0] == "xcrun":
                         return subprocess.CompletedProcess(args, 1, "", "private simctl error")
+                    if args[:2] == ["ps", "-o"]:
+                        return subprocess.CompletedProcess(args, 0, "private-state x y\n", "")
                     if args[0] == "ps":
                         return subprocess.CompletedProcess(args, 0 if command else 1, command + "\n", "")
+                    if args[0] == "sysctl":
+                        return subprocess.CompletedProcess(args, 1, "", "private sysctl error")
                     Path(args[-1]).write_text(SAMPLE)
                     return subprocess.CompletedProcess(args, 0, "", "")
                 with patch.object(module, "observe_command", side_effect=observe):
@@ -96,6 +106,8 @@ class AppHangObservationTests(unittest.TestCase):
                 self.assertEqual(result["executableMatches"], status == "sampled")
                 self.assertNotIn("private", json.dumps(result))
                 self.assertNotIn("fictional", json.dumps(result))
+                self.assertNotIn("appState", result)
+                self.assertNotIn("loadAverage", result)
 
     def test_change_review_cases_are_observed(self):
         self.assertIn(module.TARGET_CASE, module.TARGET_CASES)

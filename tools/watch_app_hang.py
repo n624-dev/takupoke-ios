@@ -26,6 +26,10 @@ TARGET_CASES = frozenset({TARGET_CASE, "testChangeReviewShowsInvalidItemAndPrevi
 # app busy in other cases. A failed query attempt samples the latest owned process in any case.
 RETRY = re.compile(r"\s+t =\s+\d+(?:\.\d+)?s\s.{1,400}\(retry 1\)$")
 FRAME = re.compile(r"\s*[+|!: ]*\d+\s+(.+?)\s+\(in ([A-Za-z0-9_.-]+)\)")
+PROCESS_STATE = re.compile(r"[A-Za-z+<]{1,8}")
+NUMBER = re.compile(r"\d{1,6}(?:\.\d{1,4})?")
+CPU_TIME = re.compile(r"[0-9:.]{1,16}")
+SAMPLE_TIMEOUT = 30
 SYMBOL = re.compile(r"[A-Za-z0-9_.$:<>?&*, ()\[\]+=-]{1,240}")
 
 
@@ -67,9 +71,21 @@ def collect(simulator, pid, *, root=None):
         result["status"] = "process-mismatch-or-exited" if container or command else "owned-app-unavailable"
         return result
     result["executableMatches"] = True
+    # Whether the app itself or the whole machine stalled (49101609792: deliveries stopped for
+    # minutes and a 5 s sample never finished). Only fixed-format numbers and process states.
+    state = observe_command(["ps", "-o", "stat=,%cpu=,time=", "-p", str(pid)], 5, max_bytes=256)
+    fields = state.stdout.split() if state.returncode == 0 else []
+    if len(fields) == 3 and PROCESS_STATE.fullmatch(fields[0]) and NUMBER.fullmatch(fields[1]) \
+            and CPU_TIME.fullmatch(fields[2]):
+        result["appState"], result["appCPU"], result["appCPUTime"] = fields[0], float(fields[1]), fields[2]
+    load = observe_command(["sysctl", "-n", "vm.loadavg"], 5, max_bytes=256)
+    averages = load.stdout.strip().strip("{}").split() if load.returncode == 0 else []
+    if len(averages) == 3 and all(NUMBER.fullmatch(value) for value in averages):
+        result["loadAverage"] = [float(value) for value in averages]
     with tempfile.TemporaryDirectory(prefix="takupoke-owned-stack-", dir=root) as directory:
         path = Path(directory) / "sample.txt"
-        sampled = observe_command(["sample", str(pid), "1", "10", "-file", str(path)], 5,
+        # A 5 s limit never finished on a stalled runner (sampleExit -1, 150684785751, 49101609792).
+        sampled = observe_command(["sample", str(pid), "1", "10", "-file", str(path)], SAMPLE_TIMEOUT,
                                   max_bytes=65536)
         result["sampleExit"] = sampled.returncode
         if sampled.returncode != 0 or not path.is_file() or path.is_symlink():
