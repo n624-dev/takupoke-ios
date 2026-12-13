@@ -7985,3 +7985,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 試行5 [27通常W2](https://github.com/n624-dev/takupoke-ios/actions/runs/48992978522/job/150986138691)：
   - `testChangeReviewShowsInvalidItemAndPreviewFailure`（`Changes.swift:227`）：見出し欄のタップ（field-edit-began、uptime 712.54）から18.8秒後にキーボードを表示し、0.03秒後に操作なしで閉じて編集が終了した。40秒のキーボード待ちが失敗。手動訂正（UITextView）の消去後と同じ「遅れて表示されたキーボードが直後に閉じる」現象が、別画面のUITextFieldでも起きた。成功した回は表示が速い。アプリの別々の入力欄で共通することから、iOS 27 Simulatorのキーボード側の不調と考えるが未確定。
   - `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`（`Navigation.swift:189`）：UI照会の期限切れ。
+
+### 原因確定：iOS 27 Simulatorでキーボードとの接続が切れ、UIKitが入力欄の選択を外す（2026-12-13）
+
+- 診断ブランチ `claude/manual-keyboard-diagnosis`（mainには入れない）で、UITextView・UITextFieldの `resignFirstResponder`・画面から外れる時・`endEditing` の呼び出し元（関数名のみ）を記録し、`change-review` をiOS 27.2で3本同時に単独実行した（[49090537886](https://github.com/n624-dev/takupoke-ios/actions/runs/49090537886)・[49090540588](https://github.com/n624-dev/takupoke-ios/actions/runs/49090540588)・[49090543194](https://github.com/n624-dev/takupoke-ios/actions/runs/49090543194)）。
+- 3本とも `testChangeReviewShowsInvalidItemAndPreviewFailure`（`Changes.swift:227`）で再現した。タップから15.2・19.5・21.4秒後にキーボードが表示され、直後（または4.5秒後）に選択が外れた。
+- 選択を外した呼び出し元は3本とも同じで、`-[_UIRemoteKeyboards _queue_failedConnection:]` から `_didHandleKeyboardChange:...` を経た `UITextField resignFirstResponder`。アプリ・SwiftUIのフォーカス処理・`endEditing` は関与していない。
+- 結論：iOS 27 Simulatorでは、別プロセスで動くキーボードとの接続確立が遅れたうえに失敗し、UIKitが接続失敗の処理として入力欄の選択を外す。手動訂正の消去後に閉じる現象（UITextView）も同じ経緯と考える（同じ「遅れて表示→直後に閉じる」）。アプリの不具合ではない。
