@@ -58,6 +58,9 @@ class AppHangObservationTests(unittest.TestCase):
                 return subprocess.CompletedProcess(args, 0, "/owned/Takupoke.app\n", "")
             if args[:2] == ["ps", "-o"]:
                 return subprocess.CompletedProcess(args, 0, " R+   99.5   1:02.50\n", "")
+            if args[:2] == ["ps", "-A"]:
+                return subprocess.CompletedProcess(args, 0, " 80.0 /usr/libexec/busyd\n 1.0 /a/b/helper --private-arg\n"
+                                                   " 2.0 /a/b/helper\n 0.5 /x/y/z with space\n", "")
             if args[0] == "ps":
                 return subprocess.CompletedProcess(args, 0, "/owned/Takupoke.app/Takupoke\n", "")
             if args[0] == "sysctl":
@@ -75,6 +78,8 @@ class AppHangObservationTests(unittest.TestCase):
         self.assertTrue(result["executableMatches"])
         self.assertEqual((result["appState"], result["appCPU"], result["appCPUTime"]), ("R+", 99.5, "1:02.50"))
         self.assertEqual(result["loadAverage"], [12.5, 9.25, 4.0])
+        self.assertEqual(result["busiest"], [["busyd", 80.0], ["helper", 2.0]])
+        self.assertEqual(result["mostNumerous"], [["busyd", 1], ["helper", 1]])
         self.assertEqual(len(result["frames"]), 3)
         self.assertEqual(len(sample_files), 1)
         self.assertFalse(sample_files[0].parent.exists())
@@ -97,6 +102,8 @@ class AppHangObservationTests(unittest.TestCase):
                         return subprocess.CompletedProcess(args, 0 if command else 1, command + "\n", "")
                     if args[0] == "sysctl":
                         return subprocess.CompletedProcess(args, 1, "", "private sysctl error")
+                    if args[:2] == ["ps", "-A"]:
+                        return subprocess.CompletedProcess(args, 1, "private", "")
                     Path(args[-1]).write_text(SAMPLE)
                     return subprocess.CompletedProcess(args, 0, "", "")
                 with patch.object(module, "observe_command", side_effect=observe):

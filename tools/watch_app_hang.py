@@ -29,6 +29,7 @@ FRAME = re.compile(r"\s*[+|!: ]*\d+\s+(.+?)\s+\(in ([A-Za-z0-9_.-]+)\)")
 PROCESS_STATE = re.compile(r"[A-Za-z+<]{1,8}")
 NUMBER = re.compile(r"\d{1,6}(?:\.\d{1,4})?")
 CPU_TIME = re.compile(r"[0-9:.]{1,16}")
+PROCESS_NAME = re.compile(r"[A-Za-z0-9_.+-]{1,64}")
 SAMPLE_TIMEOUT = 30
 SYMBOL = re.compile(r"[A-Za-z0-9_.$:<>?&*, ()\[\]+=-]{1,240}")
 
@@ -82,6 +83,24 @@ def collect(simulator, pid, *, root=None):
     averages = load.stdout.strip().strip("{}").split() if load.returncode == 0 else []
     if len(averages) == 3 and all(NUMBER.fullmatch(value) for value in averages):
         result["loadAverage"] = [float(value) for value in averages]
+    # 49104532878: load averages of 360-520 on the runner. Name the busiest processes (base names
+    # of executables only, never arguments or paths).
+    busy = observe_command(["ps", "-A", "-o", "%cpu=,comm="], 5, max_bytes=262144)
+    top = []
+    for line in busy.stdout.splitlines() if busy.returncode == 0 else []:
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and NUMBER.fullmatch(parts[0]):
+            name = parts[1].rsplit("/", 1)[-1]
+            if PROCESS_NAME.fullmatch(name):
+                top.append((float(parts[0]), name))
+    if top:
+        counts = {}
+        for _, name in top:
+            counts[name] = counts.get(name, 0) + 1
+        result["processCount"] = len(top)
+        result["busiest"] = [[name, cpu] for cpu, name in sorted(top, reverse=True)[:10]]
+        result["mostNumerous"] = sorted(([name, count] for name, count in counts.items()),
+                                        key=lambda item: (-item[1], item[0]))[:8]
     with tempfile.TemporaryDirectory(prefix="takupoke-owned-stack-", dir=root) as directory:
         path = Path(directory) / "sample.txt"
         # A 5 s limit never finished on a stalled runner (sampleExit -1, 150684785751, 49101609792).
