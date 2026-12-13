@@ -7995,3 +7995,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 対応（2026-12-13利用者承認）：テスト用アプリの `FixtureCITrace` が、入力欄の選択解除が `_queue_failedConnection` 経由（OSのキーボード接続失敗）の場合だけ、内容を含まないDarwin通知 `jp.n624.takupoke.ci.keyboard-connection-failed` を送る。テスト側（`tapForKeyboard`、手動訂正の消去後）は、その通知を受けた場合に限り同じ入力欄を1回だけタップし直す。アプリ自身による選択解除や、接続失敗の2回目は従来どおり失敗にする。
 - 検証（`claude/ios27-pending-waiver`、`change-review` をiOS 27.2で単独実行）：[49094848308](https://github.com/n624-dev/takupoke-ios/actions/runs/49094848308) 成功、[49094851186](https://github.com/n624-dev/takupoke-ios/actions/runs/49094851186) はキーボード表示0.03秒後に閉じたが接続失敗の通知がなく再タップせず失敗（経路の記録を入れる前のため経路は不明）。経路の記録（`editing-ended`・`editing-ended-remote-keyboard`・`keyboard-connection-failed`）を加えた6本（[49099721106](https://github.com/n624-dev/takupoke-ios/actions/runs/49099721106) ほか）では接続失敗は起きず、5本成功。手動訂正 [49094853939](https://github.com/n624-dev/takupoke-ios/actions/runs/49094853939) も成功。再タップの実動作は未確認。
 - 別の失敗（同ケース、診断 [49097743637](https://github.com/n624-dev/takupoke-ios/actions/runs/49097743637)・検証 [49101609792](https://github.com/n624-dev/takupoke-ios/actions/runs/49101609792)）：見出し欄を出すスクロールの途中で、アプリへのタッチ配送が5〜7.6分止まり（uptime 707→1014、779→1236）、XCTestは「App event loop idle notification not received」。指を離す配送が失われ、次の見出し欄のタップが古いタッチの続き（phase=1→3）として届き、入力欄が選択されなかった。停止中の `sample` は再び `sample-unavailable`（`sampleExit -1`）でスタックは取れていない。原因未確定。
+
+### 調査中：iOS 27の単独実行で実行マシン全体が過負荷になっている（2026-12-13）
+
+- `watch_app_hang.py` の `sample` は5秒の上限で毎回 `sampleExit -1` だった。上限を30秒にし、停止時のアプリの状態・ロードアベレージ・プロセス（名前のみ）・メモリを記録した（`claude/ios27-pending-waiver`）。
+- `change-review` のiOS 27.2単独実行13本（[49104532878](https://github.com/n624-dev/takupoke-ios/actions/runs/49104532878)〜[49112076750](https://github.com/n624-dev/takupoke-ios/actions/runs/49112076750)）で、照会の再試行・20秒の無応答の時点のロードアベレージは360〜730。プロセス約900個、うち実行待ち（R）160〜247個、ディスク待ち（U）0〜14個。CPU使用率の合計はおよそ2台分。
+- Spotlightを止めた実験（`claude/spotlight-off-experiment`、[49107983307](https://github.com/n624-dev/takupoke-ios/actions/runs/49107983307) ほか3本）でも負荷は360〜730のままで、原因ではない。
+- メモリ：スワップ0MB、空き64〜200MB、圧縮メモリ約4.5GB（292697ページ×16KB）、ファイルの読み直し累計80万〜120万ページ。負荷が高い時は `ps`・`sysctl` 自体が5秒で返らないこともあった。
+- 見立て：Runner（`xcode-27`）のメモリに対してXcode・iOS 27 Simulator・アプリ・XCTestが多すぎ、メモリ圧縮とファイルの読み直しにCPUを取られて、キーボード接続の遅延・失敗、AX照会の期限切れ、数分の停止が起きている。Runnerのメモリ量・CPU数は未計測。
