@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`3035d7c6b61ca36b0fb70dff7cd834f9b78d6946e4d9ca4969cfba94d0c26237`
+`e4ea6e55f57274c88491182ef0aaae3932c1768c4a19f2bed73c19318f193446`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -143,6 +143,9 @@ python3 -B -m unittest discover -s tests -v
 - `test_answered_request_missing_or_failed_ios26_and_ios26_jobs_are_rejected`
 - `test_ios27_only_language_change_uses_the_japanese_ios26_delivery_result`
 - `test_gate_reads_the_ios26_counterpart_from_the_same_attempt`
+- `test_unanswered_pending_read_with_ios26_pass_is_waivable`
+- `test_answered_or_absent_reads_and_missing_ios26_evidence_are_rejected`
+- `test_storage_case_still_requires_the_users_exact_approval`
 - `test_waived_job_and_skipped_localization_are_accepted_from_their_logs`
 - `test_any_unwaivable_failure_still_blocks`
 - `test_without_waiver_a_failed_check_is_rejected_immediately`

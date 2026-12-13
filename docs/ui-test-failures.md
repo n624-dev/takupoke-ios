@@ -7963,3 +7963,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 原因未確定（調査中）：
   - [27英語エラーA](https://github.com/n624-dev/takupoke-ios/actions/runs/48941234764/job/150634021493) `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration`：試行1は `Notifications.swift:233`（取消完了の文が出ない）、試行2は `:198`（「Cancel Notifications」が10秒間操作可にならない）。失敗時の画面では確認ダイアログ（吹き出し型）とボタンが表示されていた。日本語版（27通常A）は同じ形の吹き出しで2回とも成功。英語では吹き出しの表示中だけアプリのAX取得が1回10〜20秒かかり（日本語では約0.2秒）、撮影に20秒、ボタンの存在確認は再試行の末に10秒の待機を使い切った。アプリ本体が何で止まっていたかは未記録。
   - [27通常B](https://github.com/n624-dev/takupoke-ios/actions/runs/48941234764/job/150634017641) 試行2：`launchReady` で `does not have a process ID`。失敗時の画面ではアプリがホームを表示中で、XCTest側がプロセスを見失った。
+
+### 結論：iOS 27.2 Simulatorは通知の予約一覧の読み取りに応答しない（2026-12-13）
+
+- 対象：`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration`（カウントダウン破損からの回復）。iOS 27で「予約済みのカウントダウン通知を確認できません」と表示され、`ApplicationChecks+Notifications.swift:233` で失敗する。単独実行で英語・日本語とも再現（日本語 [48993097073](https://github.com/n624-dev/takupoke-ios/actions/runs/48993097073)）。英語表示に固有ではない。
+- 診断ブランチ（`claude/pending-read-diagnosis`、mainには入れない）で、アプリの通知照会ごとに開始・6秒の打ち切り・実際の応答の時刻を記録した。英語 [48993570706](https://github.com/n624-dev/takupoke-ios/actions/runs/48993570706)：最初の照会（uptime 1013.6）は1019.9で打ち切られ、ケース終了まで約13秒、応答なし。
+- 起動直後に打ち切りなしの予約一覧の読み取りを1回追加した [48995177343](https://github.com/n624-dev/takupoke-ios/actions/runs/48995177343)：読み取り（uptime 559.26）はケース終了まで約41秒応答なし。アプリ本体の照会も同じく6秒で打ち切られた。`usernotificationsd` は動作中（ログ取得は期限切れ）。
+- 結論：アプリの6秒の期限が短いのではなく、iOS 27.2 Simulatorの通知サービスが予約一覧の読み取りに40秒以上応答しない。12-09の許可要求への無応答と同系統。期限の延長・事前の読み取りは効果がない（事前の読み取りも応答なし）。同じ公開CI [48992978522](https://github.com/n624-dev/takupoke-ios/actions/runs/48992978522) の27通常Aでは同ケースが313.6秒で成功しており、応答する場合もある。
+- 対応（2026-12-13利用者承認）：予約一覧の読み取り要求と応答をテスト用アプリで記録し（`--countdown-storage-corrupt`）、iOS 27のジョブで要求に応答がなく、同じ試行のiOS 26で同ケースが成功した場合に限り、条件付き例外にできる（`release_waiver.py`）。

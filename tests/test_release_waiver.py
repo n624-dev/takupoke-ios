@@ -163,6 +163,56 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
                                 read_log=logs.__getitem__)
 
 
+class IOS27PendingReadWaiverTests(unittest.TestCase):
+    TEST = "testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration"
+    JOB = "Application iOS 27 UI A"
+
+    def job(self):
+        return {"name": self.JOB, "status": "completed", "conclusion": "failure",
+                "steps": [{"name": "Exercise app screens", "conclusion": "failure"}]}
+
+    def failing(self, *stages):
+        body = "".join(f"CI_SIMULATOR_EVENT pid=1 seq={i} stage={stage}\n" for i, stage in enumerate(stages))
+        return (f"TAKUPOKE_UI_SELECTED phase=p0 {PREFIX}{self.TEST}\n"
+                f"Test Case '-[PickerTapChecks.ApplicationChecks {self.TEST}]' started.\n" + body
+                + case(self.TEST, "failed") + "TAKUPOKE_UI_FAILED_PHASES p0\n")
+
+    def waive(self, log, counterpart=lambda: case(TEST_STORAGE, "passed"), job=None):
+        return waiver.waivable_job(job or self.job(), log, {self.TEST},
+                                   counterpart_log=(lambda _test: counterpart) if counterpart else None)
+
+    def test_unanswered_pending_read_with_ios26_pass_is_waivable(self):
+        log = self.failing("retention-notice-pending-request-0a1b2c3d", "retention-notice-pending-request-11112222",
+                           "retention-notice-pending-callback-11112222")
+        self.assertEqual(self.waive(log), [self.TEST])
+
+    def test_answered_or_absent_reads_and_missing_ios26_evidence_are_rejected(self):
+        unanswered = self.failing("retention-notice-pending-request-0a1b2c3d")
+        cases = {
+            "answered": (self.failing("retention-notice-pending-request-0a1b2c3d",
+                                      "retention-notice-pending-callback-0a1b2c3d"), lambda: case(TEST_STORAGE, "passed"), None),
+            "never read": (self.failing("application-ready"), lambda: case(TEST_STORAGE, "passed"), None),
+            "authorization only": (self.failing("notification-auth-request"), lambda: case(TEST_STORAGE, "passed"), None),
+            "delivered read only": (self.failing("retention-notice-delivered-request-0a1b2c3d"),
+                                    lambda: case(TEST_STORAGE, "passed"), None),
+            "no iOS 26 job": (unanswered, None, None),
+            "iOS 26 failed": (unanswered, lambda: case(TEST_STORAGE, "failed"), None),
+            "iOS 26 job itself": (unanswered, lambda: case(TEST_STORAGE, "passed"), {**self.job(), "name": "Application iOS 26 UI A"}),
+        }
+        for name, (log, counterpart, job) in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(ValueError):
+                    self.waive(log, counterpart, job)
+
+    def test_storage_case_still_requires_the_users_exact_approval(self):
+        with self.assertRaises(ValueError):
+            waiver.waivable_job(self.job(), self.failing("retention-notice-pending-request-0a1b2c3d"), set(),
+                                counterpart_log=lambda _test: lambda: case(TEST_STORAGE, "passed"))
+
+
+TEST_STORAGE = IOS27PendingReadWaiverTests.TEST
+
+
 class GateWaiverTests(unittest.TestCase):
     def jobs(self, **overrides):
         jobs = []

@@ -1780,6 +1780,9 @@ METHOD
                 self.assertEqual(generated.count(f'FixtureCITrace.mark("retention-notice-{stage}-{phase}-\\(fixtureRetentionRead)")'), 1)
             for phase in ("start", "end"):
                 self.assertEqual(generated.count(f'FixtureCITrace.mark("retention-update-{stage}-removal-{phase}")'), 1)
+        for flag in ("--retention-corrupt", "--countdown-storage-corrupt"):
+            self.assertEqual(generated.count(f'ProcessInfo.processInfo.arguments.contains("{flag}")'),
+                             2 if flag == "--countdown-storage-corrupt" else 6)
         reads = list(app_test_project.retention_notice_read_insertions())
         removals = list(app_test_project.retention_notice_removal_insertions())
         for _, observed in reads:

@@ -464,7 +464,10 @@ def retention_notice_read_insertions():
     for operation, stage in (('getPendingNotificationRequests', 'pending'),
                              ('getDeliveredNotifications', 'delivered')):
         original = f'            center.{operation}(completionHandler:callback)\n'
-        flag = 'ProcessInfo.processInfo.arguments.contains("--retention-corrupt")'
+        # The countdown storage case also needs this evidence: iOS 27.2 left its pending read
+        # unanswered, and the release waiver requires the request without its callback.
+        flag = ('(ProcessInfo.processInfo.arguments.contains("--retention-corrupt")'
+                ' || ProcessInfo.processInfo.arguments.contains("--countdown-storage-corrupt"))')
         observed = (f'            let fixtureRetentionRead = {flag} ? UUID().uuidString.prefix(8).lowercased() : nil\n'
                     f'            if let fixtureRetentionRead {{ FixtureCITrace.mark("retention-notice-{stage}-request-\\(fixtureRetentionRead)") }}\n'
                     f'            center.{operation} {{ requests in\n'

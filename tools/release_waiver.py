@@ -23,7 +23,15 @@ IOS27_NOTIFICATION_TESTS = frozenset({
     "testChangedDataProducesOneLocalNotification",
     "testNotificationWarningAfterAuthorizationErrors",
     "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce",
+    "testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration",
 })
+# 2026-12-13 (user decision): iOS 27.2 Simulators left the pending notification read unanswered
+# for 40+ seconds (diagnosis runs 48993570706, 48995177343). This case needs that read instead of
+# the authorization request, so its evidence is a traced pending read without its callback.
+IOS27_PENDING_READ_TESTS = frozenset({
+    "testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration",
+})
+PENDING_READ = re.compile(r"stage=retention-notice-pending-(request|callback)-([0-9a-f]{8})\b")
 # Runs only on iOS 27. Its iOS 26 evidence is the Japanese background delivery case of the same
 # attempt (2026-12-09 user decision): delivery itself is verified there.
 IOS26_SUBSTITUTES = {
@@ -116,12 +124,22 @@ def case_section(log, name):
     return sections
 
 
+def unanswered_pending_read(section):
+    reads = {}
+    for phase, read in PENDING_READ.findall(section):
+        reads.setdefault(read, set()).add(phase)
+    return any(phases == {"request"} for phases in reads.values())
+
+
 def require_unanswered_ios27_authorization(job, log, name, counterpart_log):
     if ios26_counterpart(job.get("name", ""), name) is None:
         raise ValueError(f"{name} can be waived only on an iOS 27 job with an iOS 26 counterpart")
     sections = case_section(log, name)
-    if not sections or any("stage=notification-auth-request" not in section
-                           or "stage=notification-auth-callback" in section for section in sections):
+    if name in IOS27_PENDING_READ_TESTS:
+        if not sections or not all(unanswered_pending_read(section) for section in sections):
+            raise ValueError(f"{name} failed for another reason than an unanswered iOS 27 pending notification read")
+    elif not sections or any("stage=notification-auth-request" not in section
+                             or "stage=notification-auth-callback" in section for section in sections):
         raise ValueError(f"{name} failed for another reason than an unanswered iOS 27 authorization request")
     if counterpart_log is None:
         raise ValueError(f"{name} has no iOS 26 result in this attempt")
