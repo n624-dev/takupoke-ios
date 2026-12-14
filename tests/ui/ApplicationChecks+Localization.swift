@@ -330,7 +330,8 @@ extension ApplicationChecks {
         // keyboard did not appear on loaded iOS 27 runners (release 49168143989, both language cases),
         // and Settings runs outside the fixture, so the fixture cannot report that OS path.
         let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
-        XCTAssertTrue(preferences.cells.firstMatch.waitForExistence(timeout: 10), preferences.debugDescription)
+        // Wait for the Apps page itself; the previous list stays on screen during the push animation.
+        XCTAssertTrue(preferences.navigationBars["Apps"].waitForExistence(timeout: 10), preferences.debugDescription)
         for _ in 0..<20 where !(entry.exists && entry.isHittable) { preferences.swipeUp() }
         XCTAssertTrue(entry.isHittable, preferences.debugDescription)
         entry.tap()
