@@ -8030,3 +8030,6 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 免除できない失敗は試行1から順に13・4・4・3・3件。試行5で上限に到達し、利用者承認で6回目を1回だけ実行。
 - 試行5の残り：iOS 27 UI W2・localization-27-errors-W2はUI照会の期限切れ（試行ごとに別のテスト）。localization-27-notification-language-change（`testNativeSettingsLanguageChangeDeliversExistingCountdownOnce`）は、試行1・3が設定アプリの検索欄でキーボードが出ず（`Localization.swift:331`）、試行2は通知許可の応答なし（免除可）、試行4・5は通知スイッチへの接触後も値0のまま許可要求も出なかった（接触の消失）。
 - 設定アプリはテスト用アプリの外で動くため、キーボードの再タップの通知は届かない。対策案（`claude/settings-language-no-keyboard`）：アプリの言語設定を開く際、検索せずに「アプリ」一覧をスクロールして「Takupoke」を探す。
+- 試行6（利用者承認）：免除できない失敗は localization-27-errors-W2 の1件（Simulatorが起動直後に停止、`Unable to lookup in current state: Shutdown`、テスト0件）。試行7（利用者承認）：3件（iOS 26 UI W2 `testChangeReviewShowsInvalidItemAndPreviewFailure` のタブ選択、localization-26-errors-W2 `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable`、通知の言語変更のスイッチ接触の消失）。iOS 26 UI W2・localization-26-errors-W2は試行6まで免除の判定だったが、一括再実行でやり直され別のテストを落とした。
+- 経緯：12月にiOS 27のジョブが加わって以降、公開CI（48528984958・48776239886・48992978522・49168143989）は再実行だけでは一度も通っていない（11月末までは2〜6回で通過）。約60ジョブを同じ実行で通す必要があり、一括再実行のたびに別のジョブが負荷で落ちる。通っても公開の実行で全検査がもう一度走る。
+- 対応（2026-12-15利用者承認）：①公開の実行は確認済みの実行の結果を照合して使い、検査を繰り返さない（`release_gate.py`）。②再実行は例外にできない失敗を含むジョブだけを1つずつ行う。部分的な再実行でも、その試行のAPIには全ジョブが同じ試行番号で載ることを確認した（49168143989 試行7で66ジョブ）。③設定アプリのアプリ別言語は検索せず一覧のスクロールで開く。
