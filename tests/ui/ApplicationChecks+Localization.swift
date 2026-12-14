@@ -326,12 +326,13 @@ extension ApplicationChecks {
         for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
         XCTAssertTrue(apps.isHittable, preferences.debugDescription)
         apps.tap()
-        let search = preferences.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10), preferences.debugDescription)
-        tapForKeyboard(in: preferences) { search.tap() }
-        search.typeText("Takupoke")
+        // Scroll the alphabetical Apps list instead of searching. The Settings search field's
+        // keyboard did not appear on loaded iOS 27 runners (release 49168143989, both language cases),
+        // and Settings runs outside the fixture, so the fixture cannot report that OS path.
         let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), preferences.debugDescription)
+        XCTAssertTrue(preferences.cells.firstMatch.waitForExistence(timeout: 10), preferences.debugDescription)
+        for _ in 0..<20 where !(entry.exists && entry.isHittable) { preferences.swipeUp() }
+        XCTAssertTrue(entry.isHittable, preferences.debugDescription)
         entry.tap()
         let language = preferences.cells.containing(.staticText, identifier: "Language").firstMatch
         XCTAssertTrue(language.waitForExistence(timeout: 10), preferences.debugDescription)

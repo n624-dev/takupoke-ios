@@ -8024,3 +8024,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 再タップを広げた `a1f4982d`（[49128477650](https://github.com/n624-dev/takupoke-ios/actions/runs/49128477650)・[49128486117](https://github.com/n624-dev/takupoke-ios/actions/runs/49128486117)・[49128494421](https://github.com/n624-dev/takupoke-ios/actions/runs/49128494421)）：3本とも成功。キーボード側からの選択解除は起きず、再タップは実際には動いていない。テストが意図した選択解除は各1回 `editing-ended`（アプリ側）と記録され、余計な再タップは起きていない。
   - テスト前に負荷が下がるのを待つ実験（[49128445132](https://github.com/n624-dev/takupoke-ios/actions/runs/49128445132)・[49128453216](https://github.com/n624-dev/takupoke-ios/actions/runs/49128453216)、1分平均の負荷40未満まで）：負荷が40を下回るまで908秒・1091秒（15〜18分）かかった。その後のテスト中の負荷の最大は258・185（待たない場合は500〜700）。テスト時間は241・223秒（待たない場合206〜270秒）で大差なし。
   - ビルド前にSimulatorを起動する実験（[49128461365](https://github.com/n624-dev/takupoke-ios/actions/runs/49128461365)・[49128469568](https://github.com/n624-dev/takupoke-ios/actions/runs/49128469568)）：ビルドが687秒・475秒になった（通常95〜160秒）。負荷の最大は726・617で下がらない。採用しない。
+
+### 公開CI 49168143989（`9c2b2641`）の試行1〜5（2026-12-14）
+
+- 免除できない失敗は試行1から順に13・4・4・3・3件。試行5で上限に到達し、利用者承認で6回目を1回だけ実行。
+- 試行5の残り：iOS 27 UI W2・localization-27-errors-W2はUI照会の期限切れ（試行ごとに別のテスト）。localization-27-notification-language-change（`testNativeSettingsLanguageChangeDeliversExistingCountdownOnce`）は、試行1・3が設定アプリの検索欄でキーボードが出ず（`Localization.swift:331`）、試行2は通知許可の応答なし（免除可）、試行4・5は通知スイッチへの接触後も値0のまま許可要求も出なかった（接触の消失）。
+- 設定アプリはテスト用アプリの外で動くため、キーボードの再タップの通知は届かない。対策案（`claude/settings-language-no-keyboard`）：アプリの言語設定を開く際、検索せずに「アプリ」一覧をスクロールして「Takupoke」を探す。
