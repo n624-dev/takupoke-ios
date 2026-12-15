@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`1d117cbdd13df1e1113a269ef37defdc3765388389d7a5d44a4ea6d4129795e8`
+`856395219eb66fbfc261f4a43ce4e74cf9efd7fe70ecc5697822e8818532fc1c`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -141,14 +141,17 @@ python3 -B -m unittest discover -s tests -v
 - `test_verification_reports_retries_and_rejects_a_second_failure`
 - `test_waiver_parsing_counts_a_passed_retry_as_passed`
 - `test_twins_and_manifest_selections`
-- `test_failures_that_passed_on_ios26_are_covered`
-- `test_a_truncated_ios27_log_is_covered_only_by_tests_that_passed_on_ios26`
+- `test_only_tests_passed_by_a_successful_twin_are_covered`
 - `test_a_skipped_ios26_result_never_covers`
-- `test_only_the_real_twin_is_accepted`
+- `test_manual_twins_read_their_own_suite`
 - `test_ios27_failures_covered_by_ios26_need_no_waiver`
 - `test_uncovered_ios27_failures_still_need_the_user_waiver`
+- `test_ios27_only_tests_are_never_covered`
+- `test_a_step_failure_with_all_tests_passed_is_not_covered`
+- `test_cancelled_crashed_or_truncated_ios27_jobs_are_not_covered`
 - `test_a_twin_from_another_attempt_is_rejected`
 - `test_ios26_failures_are_never_covered`
+- `test_manual_ios27_failures_are_covered_only_after_a_complete_run`
 
 ## [tests/test_release_waiver.py](../../tests/test_release_waiver.py)
 

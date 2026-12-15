@@ -154,6 +154,10 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
                  {"id": 802, "name": "native-localization / Native iOS / localization-26-notification-background-ja",
                   "run_id": 7, "run_attempt": 2, "head_sha": COMMIT, "status": "completed", "conclusion": "success"}]
         logs = {801: self.failing("notification-auth-request"), 802: case(self.TEST, "passed")}
+        with self.assertRaisesRegex(ValueError, "without its retry"):
+            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(),
+                                read_log=logs.__getitem__)
+        logs[801] += case(self.TEST, "failed")
         # The iOS 26 twin passed the same test in this attempt: covered without a waiver (2026-12-15).
         self.assertEqual(gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(),
                                              read_log=logs.__getitem__), {})

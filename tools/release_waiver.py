@@ -51,6 +51,8 @@ TEST_STEPS = ("Exercise ", "Test real product UI")
 SELECTED = re.compile(r"TAKUPOKE_UI_SELECTED phase=\S+ (.+)$")
 SELECTOR = re.compile(r"-only-testing:PickerTapChecks/ApplicationChecks/(test\w+)")
 CASE = re.compile(r"Test Case '-\[PickerTapChecks\.ApplicationChecks (test\w+)\]' (passed|failed|skipped) \(")
+MANUAL_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.ManualAssistanceChecks (test\w+)\]' (passed|failed|skipped) \(")
+MANUAL_JOB = re.compile(r"Manual correction iOS (?:26|27) / (test\w+)")
 TIMESTAMP = re.compile(r"^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ")
 
 
@@ -107,6 +109,24 @@ def failed_tests(log, waived):
     if not final_failed or not final_failed <= waived:
         raise ValueError("Failures outside the waived tests: " + ", ".join(sorted(final_failed - waived)))
     return sorted(final_failed)
+
+
+def manual_failed_tests(log, case, waived):
+    """The waived failure of a manual correction job that ran its one case to completion."""
+    lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
+    if "TAKUPOKE_MANUAL_RUNNER stage=test-enter" not in lines:
+        raise ValueError("The manual runner did not reach its test")
+    if any(line.strip() == "Testing failed:" or line.startswith("TIMING timeout:") for line in lines):
+        raise ValueError("A runner, simulator or deadline failure is not waivable")
+    results = [(match[1], match[2]) for line in lines if (match := MANUAL_CASE.search(line))]
+    try:
+        outcomes, _ = retry_results(results, [case])
+    except ValueError:
+        raise ValueError("A selected test lacks its exact result") from None
+    if outcomes[case] != ["failed"] or case not in waived:
+        raise ValueError("Failures outside the waived tests: "
+                         + (case if outcomes[case] == ["failed"] else "none (" + ",".join(outcomes[case]) + ")"))
+    return [case]
 
 
 def ios26_counterpart(name, test=None):
@@ -170,7 +190,7 @@ def require_unanswered_ios27_notification_request(job, log, name, counterpart_lo
 def waivable_job(job, log, waived, counterpart_log=None, covered=frozenset()):
     """A completed job whose only failing step is its UI test step, failed only by waived tests.
 
-    `covered` lists tests of an iOS 27 job that passed in its iOS 26 twin (twin_coverage); they
+    `covered` lists tests of an iOS 27 job that passed in its successful iOS 26 twin (twin_passed); they
     may fail here without a waiver.
     """
     steps = job.get("steps") or []
@@ -178,7 +198,9 @@ def waivable_job(job, log, waived, counterpart_log=None, covered=frozenset()):
     if (job.get("status") != "completed" or job.get("conclusion") != "failure" or len(bad) != 1
             or bad[0].get("conclusion") != "failure" or not bad[0].get("name", "").startswith(TEST_STEPS)):
         raise ValueError("Only a completed job whose UI test step alone failed can be waived: " + job.get("name", "?"))
-    failed = failed_tests(log, frozenset(waived) | frozenset(covered))
+    allowed = frozenset(waived) | frozenset(covered)
+    manual = MANUAL_JOB.fullmatch(job.get("name", ""))
+    failed = manual_failed_tests(log, manual[1], allowed) if manual else failed_tests(log, allowed)
     for name in (set(failed) & IOS27_NOTIFICATION_TESTS) - set(covered):
         reader = counterpart_log(name) if counterpart_log else None
         require_unanswered_ios27_notification_request(job, log, name, reader() if reader else None)
@@ -224,39 +246,22 @@ def job_tests(name):
     return frozenset(tests)
 
 
-def run_outcomes(log):
-    """Each case's run outcomes in a job log; a failure followed by its single retry is one run."""
-    lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
-    results = [(match[1], match[2]) for line in lines if (match := CASE.search(line))]
-    outcomes = {}
-    for test, status in results:
-        outcomes.setdefault(test, []).append(status)
-    collapsed = {}
-    for test, statuses in outcomes.items():
-        runs, index = [], 0
-        while index < len(statuses):
-            if statuses[index] == "failed" and index + 1 < len(statuses):
-                runs.append(statuses[index + 1])
-                index += 2
-            else:
-                runs.append(statuses[index])
-                index += 1
-        collapsed[test] = runs
-    return collapsed
+def twin_passed(name, twin, twin_log):
+    """Tests of an iOS 27 job that its successful iOS 26 twin selected and passed (never skipped).
 
-
-def twin_coverage(name, log, twin_name, twin_log):
-    """Split an iOS 27 job's unpassed tests into those its iOS 26 twin passed and the rest."""
-    if ios26_twin(name) != twin_name:
-        raise ValueError(f"{twin_name} is not the iOS 26 twin of {name}")
-    ours, theirs = run_outcomes(log), run_outcomes(twin_log)
-    twin_tests = job_tests(twin_name)
-    covered, uncovered = [], []
-    for test in sorted(job_tests(name)):
-        if ours.get(test) and all(outcome == "passed" for outcome in ours[test]):
-            continue
-        if test in twin_tests and theirs.get(test) and all(outcome == "passed" for outcome in theirs[test]):
-            covered.append(test)
-        else:
-            uncovered.append(test)
-    return covered, uncovered
+    Only the twin's results are read here. The iOS 27 job itself must still be a completed job whose
+    UI test step alone failed, with every selected case reported (waivable_job with `covered`).
+    """
+    if ios26_twin(name) != twin.get("name"):
+        raise ValueError(f"{twin.get('name')} is not the iOS 26 twin of {name}")
+    if twin.get("status") != "completed" or twin.get("conclusion") != "success":
+        return frozenset()
+    pattern = MANUAL_CASE if MANUAL_JOB.fullmatch(name) else CASE
+    results = {}
+    for line in twin_log.splitlines():
+        if match := pattern.search(TIMESTAMP.sub("", line)):
+            results.setdefault(match[1], []).append(match[2])
+    shared = job_tests(name) & job_tests(twin["name"])
+    # A successful twin retried at most once per run, so its final outcome per test is its last result.
+    return frozenset(test for test in shared if results.get(test) and results[test][-1] == "passed"
+                     and "skipped" not in results[test])

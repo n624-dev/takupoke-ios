@@ -152,8 +152,12 @@ silent_watch_pid=$!
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
     "${build_args[@]}" "${diagnostic_args[@]}" -retry-tests-on-failure -test-iterations 2 \
     "$only_testing" test-without-building \
-    2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output
+    2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output || manual_status=$?
 stop_silent_watch
+if [[ "${manual_status:-0}" != 0 ]]; then
+    python3 -B -c 'import sys; sys.path.insert(0, "tools"); from ui_test_manifest import report_retries; report_retries(open(sys.argv[1], encoding="utf-8", errors="replace").read(), "ManualAssistanceChecks")' "$scratch_dir/manual-ui.log" || true
+    exit "$manual_status"
+fi
 stage test-complete
 stage completion-verification-enter
 python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime" <<'PY'

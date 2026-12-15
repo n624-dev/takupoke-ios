@@ -400,6 +400,9 @@ PY_OWNED_UI
         stop_silent_watch
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
             phase_status=1
+        elif [[ "$phase_status" != "0" ]]; then
+            # Verification reports retries after success; report them for a failed phase too.
+            python3 -B -c 'import sys; sys.path.insert(0, "tools"); from ui_test_manifest import report_retries; report_retries(open(sys.argv[1], encoding="utf-8", errors="replace").read())' "$log_path" || true
         fi
         capture_failed_simulator_screen "$phase_status" "$simulator_id" "$scratch_dir" "$log_path" > "$fallback_log"
         print_simulator_ci_output "$fallback_log"

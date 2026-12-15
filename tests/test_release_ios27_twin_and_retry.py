@@ -15,12 +15,16 @@ W2_27 = "Application iOS 27 UI W2"
 W2_26 = "Application iOS 26 UI W2"
 SCREENS_27 = "native-localization / Native iOS / localization-27-screens-en"
 SCREENS_26 = "native-localization / Native iOS / localization-26-screens-en"
+MANUAL_27, MANUAL_26 = "Manual correction iOS 27 / ", "Manual correction iOS 26 / "
 
 
 def passing(name, *, failing=(), skipped=()):
-    """A complete log of a job's manifest selection with the given failures (no retry)."""
+    """A complete log of a job's manifest selection; each failure fails its in-job retry too."""
     tests = sorted(waiver.job_tests(name))
-    results = [(test, "failed" if test in failing else "skipped" if test in skipped else "passed") for test in tests]
+    results = []
+    for test in tests:
+        status = "failed" if test in failing else "skipped" if test in skipped else "passed"
+        results += [(test, status)] * (2 if status == "failed" else 1)
     return log(results, selected=[tests])
 
 
@@ -82,35 +86,41 @@ class IOS27TwinTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             waiver.job_tests("Application iOS 27 UI Z")
 
-    def test_failures_that_passed_on_ios26_are_covered(self):
-        failing = sorted(waiver.job_tests(W2_27))[:2]
-        covered, uncovered = waiver.twin_coverage(W2_27, passing(W2_27, failing=failing), W2_26, passing(W2_26))
-        self.assertEqual((covered, uncovered), (failing, []))
-        covered, uncovered = waiver.twin_coverage(W2_27, passing(W2_27, failing=failing), W2_26,
-                                                  passing(W2_26, failing=failing[:1]))
-        self.assertEqual((covered, uncovered), (failing[1:], failing[:1]))
+    def twin(self, name, conclusion="success"):
+        return {"name": name, "status": "completed", "conclusion": conclusion}
 
-    def test_a_truncated_ios27_log_is_covered_only_by_tests_that_passed_on_ios26(self):
-        covered, uncovered = waiver.twin_coverage(W2_27, "", W2_26, passing(W2_26))
-        self.assertEqual(set(covered), waiver.job_tests(W2_27))
-        self.assertEqual(uncovered, [])
-        covered, uncovered = waiver.twin_coverage(SCREENS_27, "", SCREENS_26, passing(SCREENS_26))
-        self.assertEqual(uncovered, [manifest.VOICEOVER_TEST])
+    def test_only_tests_passed_by_a_successful_twin_are_covered(self):
+        self.assertEqual(waiver.twin_passed(W2_27, self.twin(W2_26), passing(W2_26)), waiver.job_tests(W2_27))
+        self.assertEqual(waiver.twin_passed(W2_27, self.twin(W2_26, "failure"), passing(W2_26)), frozenset())
+        # English iOS 27 screens add VoiceOver, which the iOS 26 twin does not select.
+        covered = waiver.twin_passed(SCREENS_27, self.twin(SCREENS_26), passing(SCREENS_26))
+        self.assertNotIn(manifest.VOICEOVER_TEST, covered)
+        with self.assertRaises(ValueError):
+            waiver.twin_passed(W2_27, self.twin("Application iOS 26 UI W1"), passing("Application iOS 26 UI W1"))
 
     def test_a_skipped_ios26_result_never_covers(self):
         voiceover = manifest.VOICEOVER_TEST
         shard = next(name for name, tests in manifest.SHARDS.items() if voiceover in tests)
         ios27, ios26 = f"Application iOS 27 UI {shard}", f"Application iOS 26 UI {shard}"
-        covered, uncovered = waiver.twin_coverage(ios27, passing(ios27, failing=(voiceover,)), ios26,
-                                                  passing(ios26, skipped=(voiceover,)))
-        self.assertEqual(uncovered, [voiceover])
+        covered = waiver.twin_passed(ios27, self.twin(ios26), passing(ios26, skipped=(voiceover,)))
+        self.assertNotIn(voiceover, covered)
 
-    def test_only_the_real_twin_is_accepted(self):
-        with self.assertRaises(ValueError):
-            waiver.twin_coverage(W2_27, "", "Application iOS 26 UI W1", passing("Application iOS 26 UI W1"))
+    def test_manual_twins_read_their_own_suite(self):
+        test = manifest.MANUAL_CASES[0]
+        line = f"Test Case '-[PickerTapChecks.ManualAssistanceChecks {test}]' passed (1.0 seconds).\n"
+        self.assertEqual(waiver.twin_passed(MANUAL_27 + test, self.twin(MANUAL_26 + test), line), {test})
+
+
+def manual_log(test, *results, reached=True, extra=""):
+    text = "TAKUPOKE_MANUAL_RUNNER stage=test-enter\n" if reached else ""
+    text += "".join(f"Test Case '-[PickerTapChecks.ManualAssistanceChecks {test}]' {result} (1.0 seconds).\n"
+                    for result in results)
+    return text + extra
 
 
 class GateTwinTests(unittest.TestCase):
+    FAILED_STEP = {"conclusion": "failure", "steps": [{"name": "Exercise app screens", "conclusion": "failure"}]}
+
     def jobs(self, **overrides):
         return GateWaiverTests().jobs(**overrides)
 
@@ -118,41 +128,94 @@ class GateTwinTests(unittest.TestCase):
         return {job["id"]: by_name.get(job["name"], passing(job["name"]) if waiver_selection(job["name"]) else "")
                 for job in jobs}
 
+    def gate(self, jobs, logs, waived=frozenset()):
+        return gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=waived,
+                                   read_log=logs.__getitem__)
+
     def test_ios27_failures_covered_by_ios26_need_no_waiver(self):
-        failing = sorted(waiver.job_tests(W2_27))[:1]
-        jobs = self.jobs(**{W2_27: {"conclusion": "failure", "steps": [
-            {"name": "Exercise app screens", "conclusion": "failure"}]}})
+        failing = sorted(waiver.job_tests(W2_27))[:2]
+        jobs = self.jobs(**{W2_27: self.FAILED_STEP})
         logs = self.logs(jobs, **{W2_27: passing(W2_27, failing=failing)})
-        self.assertEqual(gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(),
-                                             read_log=logs.__getitem__), {})
+        self.assertEqual(self.gate(jobs, logs), {})
+        # A covered failure needs no waiver, so a waiver that nothing needs is refused.
+        with self.assertRaisesRegex(ValueError, "no required check needed it"):
+            self.gate(jobs, logs, waived={FILES})
 
     def test_uncovered_ios27_failures_still_need_the_user_waiver(self):
+        jobs = self.jobs(**{W2_27: self.FAILED_STEP, W2_26: self.FAILED_STEP})
+        logs = self.logs(jobs, **{W2_27: passing(W2_27, failing=(FILES,)), W2_26: passing(W2_26, failing=(FILES,))})
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self.gate(jobs, logs)
+        self.assertEqual(self.gate(jobs, logs, waived={FILES}).get(W2_27), [FILES])
+
+    def test_ios27_only_tests_are_never_covered(self):
+        jobs = self.jobs(**{SCREENS_27: {"conclusion": "failure", "steps": [
+            {"name": "Test real product UI localization with fictional data", "conclusion": "failure"}]},
+            gate.LOCALIZATION_JOB: {"conclusion": "skipped"}})
+        jobs.append({"id": 901, "name": SCREENS_27, "run_id": 7, "run_attempt": 2, "head_sha": COMMIT,
+                     "status": "completed", "conclusion": "failure", "steps": [
+                         {"name": "Test real product UI localization with fictional data", "conclusion": "failure"}]})
+        jobs.append({"id": 902, "name": SCREENS_26, "run_id": 7, "run_attempt": 2, "head_sha": COMMIT,
+                     "status": "completed", "conclusion": "success"})
+        jobs = [job for job in jobs if job["name"] != SCREENS_27 or job["id"] == 901]
+        logs = self.logs(jobs, **{SCREENS_27: passing(SCREENS_27, failing=(manifest.VOICEOVER_TEST,))})
+        with self.assertRaisesRegex(ValueError, manifest.VOICEOVER_TEST):
+            self.gate(jobs, logs)
+
+    def test_a_step_failure_with_all_tests_passed_is_not_covered(self):
         jobs = self.jobs(**{W2_27: {"conclusion": "failure", "steps": [
-            {"name": "Exercise app screens", "conclusion": "failure"}]}})
-        other = sorted(waiver.job_tests(W2_27) - {FILES})[0]
-        logs = self.logs(jobs, **{W2_27: passing(W2_27, failing=(FILES, other)), W2_26: passing(W2_26, failing=(FILES,))})
-        with self.assertRaisesRegex(ValueError, "not passed on iOS 26: " + FILES):
-            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(),
-                                read_log=logs.__getitem__)
-        # With the exact waiver the Files failure is waived and the other failure is covered by iOS 26.
-        self.assertEqual(gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={FILES},
-                                             read_log=logs.__getitem__), {W2_27: [FILES]})
+            {"name": "Exercise app screens", "conclusion": "success"},
+            {"name": "Retain the fictional screenshots", "conclusion": "failure"}]}})
+        with self.assertRaisesRegex(ValueError, "UI test step alone failed"):
+            self.gate(jobs, self.logs(jobs))
+        jobs = self.jobs(**{W2_27: self.FAILED_STEP})
+        with self.assertRaisesRegex(ValueError, "Failures outside the waived tests"):
+            self.gate(jobs, self.logs(jobs))
+
+    def test_cancelled_crashed_or_truncated_ios27_jobs_are_not_covered(self):
+        cancelled = self.jobs(**{W2_27: {"conclusion": "cancelled", "steps": [
+            {"name": "Exercise app screens", "conclusion": "cancelled"}]}})
+        with self.assertRaisesRegex(ValueError, "UI test step alone failed"):
+            self.gate(cancelled, self.logs(cancelled, **{W2_27: ""}))
+        jobs = self.jobs(**{W2_27: self.FAILED_STEP})
+        tests = sorted(waiver.job_tests(W2_27))
+        for text, message in (("", "every selected phase ran"),
+                              (log([(tests[0], "failed")], selected=[tests]), "lacks its exact result"),
+                              (passing(W2_27, failing=tests[:1]).replace("TAKUPOKE_UI_FAILED_PHASES", "X"),
+                               "every selected phase ran"),
+                              (passing(W2_27, failing=tests[:1]) + "TIMING timeout: App UI runner, limit=1s\n",
+                               "runner, simulator or deadline")):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                self.gate(jobs, self.logs(jobs, **{W2_27: text}))
 
     def test_a_twin_from_another_attempt_is_rejected(self):
-        jobs = self.jobs(**{W2_27: {"conclusion": "failure", "steps": [
-            {"name": "Exercise app screens", "conclusion": "failure"}]}, W2_26: {"run_attempt": 1}})
+        jobs = self.jobs(**{W2_27: self.FAILED_STEP, W2_26: {"run_attempt": 1}})
         logs = self.logs(jobs, **{W2_27: passing(W2_27, failing=sorted(waiver.job_tests(W2_27))[:1])})
         with self.assertRaisesRegex(ValueError, "another run, attempt or commit"):
-            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(),
-                                read_log=logs.__getitem__)
+            self.gate(jobs, logs)
 
     def test_ios26_failures_are_never_covered(self):
-        jobs = self.jobs(**{W2_26: {"conclusion": "failure", "steps": [
-            {"name": "Exercise app screens", "conclusion": "failure"}]}})
+        jobs = self.jobs(**{W2_26: self.FAILED_STEP})
         logs = self.logs(jobs, **{W2_26: passing(W2_26, failing=sorted(waiver.job_tests(W2_26))[:1])})
         with self.assertRaisesRegex(ValueError, "did not succeed"):
-            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(),
-                                read_log=logs.__getitem__)
+            self.gate(jobs, logs)
+
+    def test_manual_ios27_failures_are_covered_only_after_a_complete_run(self):
+        test = manifest.MANUAL_CASES[0]
+        step = {"conclusion": "failure", "steps": [
+            {"name": "Exercise one manual case and require its exact completion", "conclusion": "failure"}]}
+        jobs = self.jobs(**{MANUAL_27 + test: step})
+        passed26 = manual_log(test, "passed")
+        self.assertEqual(self.gate(jobs, self.logs(jobs, **{MANUAL_27 + test: manual_log(test, "failed", "failed"),
+                                                           MANUAL_26 + test: passed26})), {})
+        for text, message in ((manual_log(test, "failed"), "without its retry"),
+                              (manual_log(test, "failed", "failed", "failed"), "lacks its exact result"),
+                              (manual_log(test, reached=False), "did not reach"),
+                              (manual_log(test, extra="TIMING timeout: Manual preparation and UI runner, limit=3000s\n"),
+                               "runner, simulator or deadline"),
+                              (manual_log(test, "failed", "passed"), "Failures outside")):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                self.gate(jobs, self.logs(jobs, **{MANUAL_27 + test: text, MANUAL_26 + test: passed26}))
 
 
 def waiver_selection(name):

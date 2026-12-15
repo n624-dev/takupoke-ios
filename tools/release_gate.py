@@ -7,7 +7,7 @@ file at the same commit, so it tested exactly the source being published.
 import json
 import os
 import subprocess
-from release_waiver import ios26_counterpart, ios26_twin, parse as parse_waiver, twin_coverage, waivable_job
+from release_waiver import CASE, MANUAL_CASE, failed_tests, ios26_counterpart, ios26_twin, manual_failed_tests, MANUAL_JOB, parse as parse_waiver, twin_passed, waivable_job
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 
 REPOSITORY = "n624-dev/takupoke-ios"
@@ -80,24 +80,30 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
             counterpart = by_name.get(ios26_counterpart(name, test) or "")
             return (lambda: read_log(counterpart["id"])) if counterpart else None
         log = read_log(job["id"])
-        covered = []
+        covered = frozenset()
         twin = by_name.get(ios26_twin(job["name"]) or "")
         if twin is not None:
-            if (twin.get("run_id") != run_id or twin.get("run_attempt") != attempt or twin.get("head_sha") != commit
-                    or twin.get("status") != "completed"):
+            if twin.get("run_id") != run_id or twin.get("run_attempt") != attempt or twin.get("head_sha") != commit:
                 raise ValueError("The iOS 26 twin belongs to another run, attempt or commit: " + twin.get("name", "?"))
-            covered, uncovered = twin_coverage(job["name"], log, twin["name"], read_log(twin["id"]))
-            if not uncovered:
-                covered_by_twin[job["name"]] = covered
-                return
-            if not waived:
-                raise ValueError(f"Required check did not succeed: {job['name']} (not passed on iOS 26: "
-                                 + ", ".join(uncovered) + ")")
-        elif not waived:
+            covered = twin_passed(job["name"], twin, read_log(twin["id"]))
+        if not waived and not covered:
             raise ValueError("Required check did not succeed: " + job["name"])
-        tests = waivable_job(job, log, waived, counterpart_log=counterpart_log, covered=frozenset(covered))
-        if covered:
-            covered_by_twin[job["name"]] = covered
+        # The iOS 27 job must still have run every selected case with only its UI test step failing;
+        # a runner, simulator, timeout or other step failure is never covered by the twin.
+        tests = waivable_job(job, log, waived, counterpart_log=counterpart_log, covered=covered)
+        manual = MANUAL_JOB.fullmatch(job["name"])
+        allowed = frozenset(waived) | covered
+        failed = manual_failed_tests(log, manual[1], allowed) if manual else failed_tests(log, allowed)
+        twin_failures = sorted(set(failed) & covered)
+        statuses = {}
+        for line in log.splitlines():
+            if match := (MANUAL_CASE if manual else CASE).search(line):
+                statuses.setdefault(match[1], []).append(match[2])
+        # Every run uses one in-job retry, so a covered failure must show both of its attempts failing.
+        if unretried := [test for test in twin_failures if statuses.get(test, []).count("failed") < 2]:
+            raise ValueError(f"{job['name']}: a failure without its retry is not covered: " + ", ".join(unretried))
+        if twin_failures:
+            covered_by_twin[job["name"]] = twin_failures
         if tests:
             accepted[job["name"]] = tests
 

@@ -523,6 +523,17 @@ def retry_results(results, expected):
     return final, sorted(retried)
 
 
+def report_retries(log, suite="ApplicationChecks"):
+    """Print every retried case of a phase that failed before its verification (best effort)."""
+    runs = {}
+    pattern = rf"Test Case '-\[PickerTapChecks\.{suite} (test\w+)\]' (passed|skipped|failed) \("
+    for test, status in re.findall(pattern, log):
+        runs.setdefault(test, []).append(status)
+    for test, statuses in sorted(runs.items()):
+        if "failed" in statuses and len(statuses) > 1:
+            print(f"TAKUPOKE_UI_RETRIED {test} outcomes={','.join(statuses)} (phase failed)", flush=True)
+
+
 def validate_results(log, expected, ios):
     final, retried = retry_results(RESULT.findall(log), expected)
     for test in retried:
