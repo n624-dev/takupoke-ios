@@ -39,10 +39,10 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 230 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [確認訂正・画像比較・入力変更・実操作](test-catalog/manual.md) | 139 | Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認 |
 | [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 51 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
-| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 332 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
+| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 334 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 30 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 43 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |
-| [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 166 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
+| [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 167 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
 | [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 150 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
 | [独立した架空PDF・原文契約・固定期待値](test-catalog/fixtures.md) | 13 | Linux契約検査。PDF描画・OCRはApple限定 |
 | [テスト一覧・対象検索・宣言整合性・CI接続](test-catalog/test-catalog.md) | 113 | Linux Python（隔離Gitリポジトリ） |
@@ -56,4 +56,4 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [従来型Vision・原画素4倍反復の認識器探索](test-catalog/ocr-legacy-line-screen.md) | 5 | Linux比較器／Mac SDK26 Native Vision（研究専用） |
 | [原教室コード・英語専用VisionとEnglishV1の独立比較](test-catalog/ocr-code-english-screen.md) | 14 | Linux契約検査／Mac SDK26 Native Vision（研究専用） |
 | [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 90 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
-| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 107 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |
+| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 108 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |

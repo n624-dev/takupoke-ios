@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`e4b7090704a36b6de22b6198ae65113b9f7dbd0b385d1905d82e3f49a4cc30ca`
+`42d10b9df4096e50c4a70a4940cbcced9b5997cc47be09938901868fc19383af`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -38,6 +38,7 @@ bash tools/test-manual-ui.sh
 ## [tests/test_ui_warning_evidence.py](../../tests/test_ui_warning_evidence.py)
 
 - `test_only_the_registered_synthetic_png_is_exported`
+- `test_a_case_attested_by_its_deferred_retry_is_skipped_not_rejected`
 - `test_native_attachment_suffix_preserves_the_checkpoint_owner_and_text_size`
 - `test_native_attachment_suffix_rejects_non_index_uuid_forms`
 - `test_unknown_checkpoint_unselected_test_and_unsafe_paths_fail_closed`

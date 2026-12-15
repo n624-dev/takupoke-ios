@@ -22,7 +22,8 @@ RETRY_AFTER_READY_SECONDS = int(os.environ.get("TKPK_UI_RETRY_AFTER_READY_SECOND
 MAX_RETRY_CASES = 6
 # Per retried case: its first duration plus Runner start-up, never less than this.
 MIN_CASE_SECONDS = 120
-DEADLINE_MARGIN_SECONDS = 300
+# Simulator cleanup and the screenshot upload still run after the runner ends.
+DEADLINE_MARGIN_SECONDS = 420
 VOICEOVER_TEST = "testVoiceOverReadsTimetableCard"
 
 
@@ -32,8 +33,13 @@ def results(log, suite):
     return [(match[1], match[2], float(match[3])) for match in pattern.finditer(log)]
 
 
-def candidates(log, expected, suite, ios):
-    """The failed cases of a completed phase, or [] when the phase is not retryable."""
+def candidates(log, expected, suite, ios, simulator=None, runtime=None):
+    """The failed cases of a completed phase, or [] when the phase is not retryable.
+
+    With `simulator` and `runtime`, every case of the phase must also have its native execution
+    identity on that owned device, as a passing phase's verification requires; a retry can only
+    rescue a phase whose other cases are verified exactly like a passing phase.
+    """
     lines = log.splitlines()
     if any(line.strip() == "Testing failed:" or line.startswith("TIMING timeout:") for line in lines):
         return []
@@ -45,6 +51,12 @@ def candidates(log, expected, suite, ios):
         if status == "failed":
             failed.append(test)
         elif status == "skipped" and not (test == VOICEOVER_TEST and ios == 26):
+            return []
+    if failed and simulator is not None:
+        from ui_test_manifest import validate_execution_identities
+        try:
+            validate_execution_identities(log, expected, simulator, runtime, suite)
+        except ValueError:
             return []
     return sorted(set(failed))
 
@@ -75,10 +87,13 @@ def main(argv=None):
     find.add_argument("--log", required=True)
     find.add_argument("--suite", default="ApplicationChecks")
     find.add_argument("--ios", type=int, required=True)
+    find.add_argument("--simulator")
+    find.add_argument("--runtime")
     find.add_argument("selectors", nargs="*")
     schedule = sub.add_parser("plan")
     schedule.add_argument("--ready", type=float, required=True)
-    schedule.add_argument("--deadline", type=float, default=0)
+    schedule.add_argument("--deadline", type=float, action="append", default=[],
+                          help="Epoch seconds; the earliest non-zero deadline applies (step and job limits)")
     schedule.add_argument("--suite", default="ApplicationChecks")
     schedule.add_argument("--fresh-device", type=int, choices=(0, 1), default=0)
     schedule.add_argument("--log", action="append", default=[])
@@ -88,7 +103,9 @@ def main(argv=None):
         prefix = f"-only-testing:PickerTapChecks/{args.suite}/"
         expected = [item[len(prefix):] for item in args.selectors if item.startswith(prefix)]
         text = open(args.log, encoding="utf-8", errors="replace").read()
-        for test in candidates(text, expected, args.suite, args.ios):
+        if (args.simulator is None) != (args.runtime is None):
+            parser.error("--simulator and --runtime go together")
+        for test in candidates(text, expected, args.suite, args.ios, args.simulator, args.runtime):
             print(test)
         return 0
     durations = {}
@@ -96,8 +113,9 @@ def main(argv=None):
         for test, status, seconds in results(open(path, encoding="utf-8", errors="replace").read(), args.suite):
             if status == "failed" and test in args.tests:
                 durations[test] = max(durations.get(test, 0), seconds)
+    deadline = min((value for value in args.deadline if value > 0), default=0)
     wait, reason = plan(time.time(), args.ready, [durations.get(test, 0) for test in args.tests],
-                        args.deadline, fresh_device=bool(args.fresh_device))
+                        deadline, fresh_device=bool(args.fresh_device))
     print(f"skip {reason}" if reason else f"wait {wait}")
     return 0
 

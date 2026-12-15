@@ -7,7 +7,7 @@ file at the same commit, so it tested exactly the source being published.
 import json
 import os
 import subprocess
-from release_waiver import CASE, MANUAL_CASE, failed_tests, ios26_counterpart, ios26_twin, manual_failed_tests, MANUAL_JOB, parse as parse_waiver, twin_passed, waivable_job
+from release_waiver import failed_tests, ios26_counterpart, ios26_twin, manual_failed_tests, MANUAL_JOB, parse as parse_waiver, twin_passed, waivable_job
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 
 REPOSITORY = "n624-dev/takupoke-ios"
@@ -93,25 +93,13 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log, c
         tests = waivable_job(job, log, waived, counterpart_log=counterpart_log, covered=covered)
         manual = MANUAL_JOB.fullmatch(job["name"])
         allowed = frozenset(waived) | covered
-        failed = manual_failed_tests(log, manual[1], allowed) if manual else failed_tests(log, allowed)
+        details = {}
+        failed = (manual_failed_tests(log, manual[1], allowed, details) if manual
+                  else failed_tests(log, allowed, details))
         twin_failures = sorted(set(failed) & covered)
-        statuses = {}
-        for line in log.splitlines():
-            if match := (MANUAL_CASE if manual else CASE).search(line):
-                statuses.setdefault(match[1], []).append(match[2])
-        # Every run uses one in-job retry, so a covered failure must show both of its attempts failing.
-        def unretried_failure(runs):
-            # Pair each run's result with its retry in log order; a failed run must be "failed, failed".
-            index = 0
-            while index < len(runs):
-                if runs[index] == "failed":
-                    if index + 1 >= len(runs) or runs[index + 1] != "failed":
-                        return True
-                    index += 2
-                else:
-                    index += 1
-            return False
-        if unretried := [test for test in twin_failures if unretried_failure(statuses.get(test, []))]:
+        # A covered failure must also have failed its deferred retry, unless the runner logged
+        # that the retry was skipped (too many cases or too close to its deadline, ui_retry.py).
+        if not details["retry_skipped"] and (unretried := [t for t in twin_failures if t not in details["retried"]]):
             raise ValueError(f"{job['name']}: a failure without its retry is not covered: " + ", ".join(unretried))
         if twin_failures:
             covered_by_twin[job["name"]] = twin_failures

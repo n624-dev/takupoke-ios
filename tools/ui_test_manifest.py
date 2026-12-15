@@ -495,9 +495,10 @@ def retry_results(results, expected):
     """Map each expected case to the outcomes of its runs and list the retried cases.
 
     `results` are (test, status) pairs in log order and `expected` lists each selected run (a case
-    may be selected more than once). A failed result is followed later by its single deferred
-    retry (tools/ui_retry.py) when the job retried it; the retry's status is that run's outcome. Unexpected or missing
-    cases and any other number of runs are rejected.
+    may be selected more than once). Every first run precedes every deferred retry
+    (tools/ui_retry.py runs them at the end of the job), so a case's first len(selected) results
+    are its runs and any later results are the single retries of its failed runs, in order. A
+    retry of a passed run, a partial retry, or a missing or unexpected case is rejected.
     """
     wanted = Counter(expected)
     runs = {}
@@ -507,17 +508,16 @@ def retry_results(results, expected):
         raise ValueError(f"XCTest completion differs from selection: { {t: len(r) for t, r in runs.items()} }")
     final, retried = {}, []
     for test, statuses in runs.items():
-        outcomes, index = [], 0
-        while index < len(statuses):
-            if statuses[index] == "failed" and index + 1 < len(statuses):
-                outcomes.append(statuses[index + 1])
-                retried.append(test)
-                index += 2
-            else:
-                outcomes.append(statuses[index])
-                index += 1
-        if len(outcomes) != wanted[test]:
+        count = wanted[test]
+        originals, retries = statuses[:count], statuses[count:]
+        failures = [index for index, status in enumerate(originals) if status == "failed"]
+        if len(originals) != count or (retries and len(retries) != len(failures)):
             raise ValueError(f"XCTest completion differs from selection: {test} {statuses}")
+        outcomes = list(originals)
+        for index, status in zip(failures, retries):
+            outcomes[index] = status
+        if retries:
+            retried.append(test)
         final[test] = outcomes
     return final, sorted(retried)
 

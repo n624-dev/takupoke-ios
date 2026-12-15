@@ -75,7 +75,7 @@ def parse(commit, tests, approval):
     return waived
 
 
-def failed_tests(log, waived):
+def failed_tests(log, waived, details=None):
     """Return the waived tests that failed, or raise unless only waived tests failed."""
     lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
     selected = Counter()
@@ -102,16 +102,19 @@ def failed_tests(log, waived):
     # A failed case is retried once at the end of the same job (ui_retry.py); the
     # retry's result is that run's outcome. Missing, extra or unretried results stay rejected.
     try:
-        outcomes, _ = retry_results(results, list(selected.elements()))
+        outcomes, retried = retry_results(results, list(selected.elements()))
     except ValueError:
         raise ValueError("A selected test lacks its exact result") from None
+    if details is not None:
+        details["retried"] = set(retried)
+        details["retry_skipped"] = any(line.startswith("TAKUPOKE_UI_RETRY_SKIPPED ") for line in lines)
     final_failed = {name for name, runs in outcomes.items() if "failed" in runs}
     if not final_failed or not final_failed <= waived:
         raise ValueError("Failures outside the waived tests: " + ", ".join(sorted(final_failed - waived)))
     return sorted(final_failed)
 
 
-def manual_failed_tests(log, case, waived):
+def manual_failed_tests(log, case, waived, details=None):
     """The waived failure of a manual correction job that ran its one case to completion."""
     lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
     if "TAKUPOKE_MANUAL_RUNNER stage=test-enter" not in lines:
@@ -120,9 +123,12 @@ def manual_failed_tests(log, case, waived):
         raise ValueError("A runner, simulator or deadline failure is not waivable")
     results = [(match[1], match[2]) for line in lines if (match := MANUAL_CASE.search(line))]
     try:
-        outcomes, _ = retry_results(results, [case])
+        outcomes, retried = retry_results(results, [case])
     except ValueError:
         raise ValueError("A selected test lacks its exact result") from None
+    if details is not None:
+        details["retried"] = set(retried)
+        details["retry_skipped"] = any(line.startswith("TAKUPOKE_UI_RETRY_SKIPPED ") for line in lines)
     if outcomes[case] != ["failed"] or case not in waived:
         raise ValueError("Failures outside the waived tests: "
                          + (case if outcomes[case] == ["failed"] else "none (" + ",".join(outcomes[case]) + ")"))

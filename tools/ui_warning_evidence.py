@@ -157,12 +157,16 @@ def write_image(output, test, settings, data, *, dimensions=None):
             "width": width, "height": height}
 
 
-def export_checkpoints(export_dir, output, selected, registered, text_size, profile="ja"):
+def export_checkpoints(export_dir, output, selected, registered, text_size, profile="ja", excluded=frozenset()):
     screenshots = []
     settings = language_settings(profile)
     seen = set()
     for group in read_json(export_dir / "manifest.json"):
         test = IDENTIFIER.fullmatch(group.get("testIdentifier", ""))
+        if test is not None and test[1] in excluded:
+            # A case attested by its deferred retry's own phase (tools/ui_retry.py); its first,
+            # failed run is never attested here.
+            continue
         labels = {}
         captures = group.get("attachments", [])
         for attachment in captures:
@@ -232,6 +236,9 @@ def collect(args):
     if not (args.run_id > 0 and args.attempt > 0 and args.device and args.build and args.runtime and args.sdk):
         raise ValueError("Screenshot evidence requires an actual Simulator and CI identity")
     selected = set(args.tests)
+    excluded = set(filter(None, getattr(args, "excluded_tests", "").split(",")))
+    if excluded & selected or any(not re.fullmatch(r"test\w+", test) for test in excluded):
+        raise ValueError("Excluded tests must be other XCTest cases of the phase")
     context = {"device": args.device, "iOS": args.runtime, "sdk": args.sdk,
                "appearance": args.appearance, "systemTextSize": args.text_size}
     registered = {identifier: (test, entry) for identifier, (test, entry) in checkpoints().items()
@@ -262,7 +269,8 @@ def collect(args):
                         except Exception as error:  # Diagnostics never change the evidence result.
                             print(f"TAKUPOKE_SPINDUMP unavailable: {type(error).__name__}", flush=True)
                     if (export_dir / "manifest.json").is_file():
-                        records = export_checkpoints(export_dir, output, selected, registered, args.text_size, args.language)
+                        records = export_checkpoints(export_dir, output, selected, registered, args.text_size, args.language,
+                                                     excluded=frozenset(excluded))
                     break
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         export_error = error
@@ -315,6 +323,8 @@ def main():
     parser.add_argument("--text-size", choices=sorted(TEXT_SIZES), required=True)
     parser.add_argument("--language", choices=LANGUAGE_PROFILES, required=True)
     parser.add_argument("--result", choices=("passed", "failed"), required=True)
+    parser.add_argument("--excluded-tests", default="",
+                        help="Comma-separated cases of this phase attested by their deferred retry instead")
     parser.add_argument("tests", nargs="*")
     collect(parser.parse_args())
 

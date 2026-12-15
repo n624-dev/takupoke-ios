@@ -128,6 +128,9 @@ jobs:
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
       TKPK_UI_HANG_DIAGNOSTICS: '1'
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 75 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -182,6 +185,9 @@ jobs:
       TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 80 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -236,6 +242,9 @@ jobs:
       TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 95 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -293,6 +302,9 @@ jobs:
       TKPK_UI_EVIDENCE: '1'
       TKPK_VOICEOVER_AUTOMATION: ${{ matrix.voiceover }}
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 90 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -353,6 +365,9 @@ jobs:
       TKPK_MANUAL_DIAGNOSTICS: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 55 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -408,6 +423,9 @@ jobs:
       TKPK_MANUAL_DIAGNOSTICS: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 55 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -468,6 +486,9 @@ jobs:
       TKPK_UI_HANG_DIAGNOSTICS: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 75 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -561,6 +582,9 @@ jobs:
       TKPK_UI_PROBE_CASE: ${{ matrix.probe }}
       TKPK_UI_EVIDENCE: '1'
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 45 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

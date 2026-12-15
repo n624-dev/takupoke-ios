@@ -82,6 +82,13 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(list(self.result.iterdir()), [self.result / capture["file"]])
         self.assertEqual((self.result / capture["file"]).read_bytes(), PNG)
 
+    def test_a_case_attested_by_its_deferred_retry_is_skipped_not_rejected(self):
+        self.export_fixture()
+        with self.assertRaisesRegex(ValueError, "Unregistered evidence"):
+            evidence.export_checkpoints(self.export, self.result, {"testOther"}, evidence.checkpoints(), "large")
+        self.assertEqual(evidence.export_checkpoints(self.export, self.result, {"testOther"}, evidence.checkpoints(),
+                                                     "large", excluded=frozenset({TEST})), [])
+
     def test_native_attachment_suffix_preserves_the_checkpoint_owner_and_text_size(self):
         checkpoint = "week-narrow-header-accessibility"
         text_size = "accessibility-extra-extra-extra-large"

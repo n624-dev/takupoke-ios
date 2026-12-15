@@ -170,11 +170,12 @@ if [[ "$manual_status" != 0 ]]; then
     fi
     while IFS= read -r case_name; do retry_tests+=("$case_name"); done < <(
         python3 -B tools/ui_retry.py candidates --log "$scratch_dir/manual-ui.log" --suite ManualAssistanceChecks \
-            --ios "${runtime_version%%.*}" -- "${retry_selection[@]}" 2>/dev/null || true)
+            --ios "${runtime_version%%.*}" --simulator "$simulator_id" --runtime "$runtime" \
+            -- "${retry_selection[@]}" 2>/dev/null || true)
     retry_plan="skip no retryable case"
     if [[ "${#retry_tests[@]}" -gt 0 ]]; then
         retry_plan="$(python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
-            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --suite ManualAssistanceChecks \
+            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --deadline "${TKPK_JOB_DEADLINE:-0}" --suite ManualAssistanceChecks \
             --log "$scratch_dir/manual-ui.log" "${retry_tests[@]}")" || retry_plan="skip planning failed"
     fi
     if [[ "$retry_plan" != wait\ * ]]; then
@@ -192,6 +193,7 @@ if [[ "$manual_status" != 0 ]]; then
         manual_bundle="$scratch_dir/ManualRetryResults.xcresult"
         retry_diagnostics=(-collect-test-diagnostics never -resultBundlePath "$manual_bundle")
     fi
+    cp "$scratch_dir/manual-ui.log" "$scratch_dir/manual-first.log"
     manual_evidence_log="$scratch_dir/manual-retry.log"
     printf 'TAKUPOKE_UI_RETRY_SELECTED phase=manual %s\n' "${retry_args[*]}"
     manual_status=0
@@ -201,6 +203,9 @@ if [[ "$manual_status" != 0 ]]; then
     cat "$scratch_dir/manual-retry.log" >> "$scratch_dir/manual-ui.log"
     if [[ "$manual_status" != 0 ]]; then
         printf 'TAKUPOKE_UI_RETRY_FAILED phase=manual tests=%s\n' "${retry_tests[*]}"
+        # As in the app runner, the first run's failure is the attested failure evidence.
+        manual_bundle="$scratch_dir/ManualResults.xcresult"
+        manual_evidence_log="$scratch_dir/manual-first.log"
         exit "$manual_status"
     fi
 fi

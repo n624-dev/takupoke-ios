@@ -53,8 +53,17 @@ class RetryResultTests(unittest.TestCase):
         final, retried = manifest.retry_results(results, [size] * 4)
         self.assertEqual(final[size], ["passed"] * 4)
         self.assertEqual(retried, [size])
-        with self.assertRaises(ValueError):
-            manifest.retry_results(results[:-1], [size] * 4)
+        # Retries follow every first run: two failed runs, both retried, pair in order (reviewed 2026-12-15).
+        final, _ = manifest.retry_results([(size, "failed"), (size, "failed"), (size, "passed"), (size, "passed"),
+                                           (size, "passed"), (size, "failed")], [size] * 4)
+        self.assertEqual(final[size], ["passed", "failed", "passed", "passed"])
+        # An unretried failure stays a failure; a partial retry or a retry of a passed run is rejected.
+        self.assertEqual(manifest.retry_results(results[:-1], [size] * 4)[0][size],
+                         ["passed", "failed", "passed", "passed"])
+        for bad in ([(size, "failed"), (size, "failed"), (size, "passed")],
+                    [(size, "passed"), (size, "passed"), (size, "passed")]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                manifest.retry_results(bad, [size] * 2)
 
     def test_verification_reports_retries_and_rejects_a_second_failure(self):
         text = case("testA", "failed") + case("testA", "passed") + case("testB", "passed")
@@ -219,12 +228,18 @@ class GateTwinTests(unittest.TestCase):
         ios27 = f"Application iOS 27 UI {shard}"
         jobs = self.jobs(**{ios27: self.FAILED_STEP})
         tests = sorted(waiver.job_tests(ios27))
-        # The first run's retry passed, the second run failed once without its retry.
+        # Both runs failed but only one retry ran: rejected as an incomplete result.
         results = [(test, "passed") for test in tests if test != size] + [
-            (size, "failed"), (size, "passed"), (size, "failed")]
+            (size, "failed"), (size, "failed"), (size, "failed")]
         text = log(results, selected=[tests, [size]])
-        with self.assertRaisesRegex(ValueError, "without its retry"):
+        with self.assertRaisesRegex(ValueError, "lacks its exact result"):
             self.gate(jobs, self.logs(jobs, **{ios27: text}))
+        # No retry at all is covered only when the runner logged that it skipped the retry.
+        unretried = log([(test, "failed" if test == size else "passed") for test in tests], selected=[tests])
+        with self.assertRaisesRegex(ValueError, "without its retry"):
+            self.gate(jobs, self.logs(jobs, **{ios27: unretried}))
+        skipped = unretried + "TAKUPOKE_UI_RETRY_SKIPPED reason=7 failed cases exceed the retry limit of 6\n"
+        self.assertEqual(self.gate(jobs, self.logs(jobs, **{ios27: skipped})), {})
 
     def test_a_twin_from_another_attempt_is_rejected(self):
         jobs = self.jobs(**{W2_27: self.FAILED_STEP, W2_26: {"run_attempt": 1}})

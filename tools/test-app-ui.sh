@@ -100,7 +100,8 @@ collect_app_warning_evidence() {
         --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$ios_major-$phase" \
         --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
         --device "$device_name" --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
-        --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" "$@"
+        --appearance "$appearance" --text-size "${content_size:-$initial_text_size}" --result "$result" \
+        --excluded-tests "${evidence_excluded:-}" "$@"
 }
 cleanup() {
     local task_exit_status=$?
@@ -117,6 +118,22 @@ cleanup() {
           -n "${runtime_version:-}" && -n "${evidence_sdk:-}" ]]; then
         collect_app_warning_evidence "$scratch_dir/RunnerFailureResults.xcresult" "$scratch_dir/runner-diagnostics.log" \
             "$fallback_log" runner-failure failed || true
+    fi
+    # A deferred phase whose retry never ran (the runner stopped first) keeps its failure evidence.
+    if [[ "$task_exit_status" != "0" && -n "$evidence_dir" && -s "$scratch_dir/deferred-retries" &&
+          -n "${evidence_sdk:-}" ]] && declare -F collect_deferred_evidence > /dev/null; then
+        local pending_phase pending_log pending_size pending_tests pending_selector
+        while IFS=$'\t' read -r pending_phase pending_log pending_size pending_tests; do
+            if grep -qxF "$pending_phase" "$scratch_dir/deferred-collected" 2>/dev/null; then continue; fi
+            local pending_selected=()
+            while IFS= read -r pending_selector; do
+                case "$pending_selector" in
+                    -only-testing:PickerTapChecks/ApplicationChecks/*) pending_selected+=("${pending_selector##*/}") ;;
+                esac
+            done < "$scratch_dir/deferred-$pending_phase.selectors"
+            content_size="$pending_size"
+            (collect_deferred_evidence "$pending_phase" "$pending_log" failed "" "${pending_selected[@]}") || true
+        done < "$scratch_dir/deferred-retries"
     fi
     stop_hang_watch
     if [[ -n "$simulator_id" ]]; then
@@ -213,6 +230,8 @@ PY
 while read -r device_type runtime runtime_version runtime_build; do
     ios_major="${runtime##*.iOS-}"
     ios_major="${ios_major%%-*}"
+    # Deferred retries belong to one destination only.
+    rm -f "$scratch_dir/deferred-retries" "$scratch_dir/deferred-collected" "$scratch_dir"/deferred-*.selectors
     project_dir="$scratch_dir/ios-$ios_major"
     mkdir -p "$project_dir"
     voiceover="0"
@@ -405,7 +424,8 @@ PY_OWNED_UI
         elif [[ "$phase_status" != "0" && "$ui_retry_mode" == "0" ]]; then
             # Only test failures of a complete phase are retried, at the end of the job.
             local retry_cases
-            retry_cases="$(python3 -B tools/ui_retry.py candidates --log "$log_path" --ios "$ios_major" -- "$@" || true)"
+            retry_cases="$(python3 -B tools/ui_retry.py candidates --log "$log_path" --ios "$ios_major" \
+                --simulator "$simulator_id" --runtime "$runtime" -- "$@" || true)"
             if [[ -n "$retry_cases" ]]; then
                 deferred=1
                 printf '%s\t%s\t%s\t%s\n' "$evidence_phase" "$log_path" "${content_size:-$initial_text_size}" \
@@ -458,13 +478,18 @@ PY_OWNED_UI
            ( "${TKPK_UI_PROBE_CASE:-all}" == "localization-screens-and-voiceover" && "$1" == "voiceover" ) ]]
     }
     collect_deferred_evidence() {
-        # $1 phase, $2 log, $3 result, $4.. the tests to attest
-        local phase="$1" log_path="$2" result="$3"
-        shift 3
+        # $1 phase, $2 log, $3 result, $4 cases attested by the retry instead, $5.. the tests to attest
+        local phase="$1" log_path="$2" result="$3" excluded="$4" status=0
+        shift 4
         [[ -n "$evidence_dir" ]] || return 0
+        printf '%s\n' "$phase" >> "$scratch_dir/deferred-collected"
         if [[ "$result" == passed && "$#" == 0 ]]; then return 0; fi
+        rm -rf "${evidence_dir:?}/ios-$ios_major-$phase"
+        evidence_excluded="$excluded"
         collect_app_warning_evidence "$scratch_dir/$phase.xcresult" "$log_path" "$scratch_dir/$phase-failure.log" \
-            "$phase" "$result" "$@"
+            "$phase" "$result" "$@" || status=$?
+        evidence_excluded=""
+        return "$status"
     }
     retry_one_phase() {
         local phase="$1" log_path="$2" size="$3" tests="$4"
@@ -503,7 +528,9 @@ PY_OWNED_UI
                     --ios "$ios_major" --log "$scratch_dir/combined-$phase.log" || passed=1
             fi
         fi
-        if [[ "$passed" == "0" ]] && collect_deferred_evidence "$phase" "$log_path" passed "${remaining[@]}"; then
+        # bash 3.2 (macOS) treats an empty array as unbound under set -u.
+        if [[ "$passed" == "0" ]] && collect_deferred_evidence "$phase" "$log_path" passed "$(printf '%s,' $tests)" \
+            ${remaining[@]+"${remaining[@]}"}; then
             if [[ "$phase" != text-size-* ]]; then cat "$scratch_dir/retry-$phase.log" >> "$scratch_dir/suite.log"; fi
             local kept="" item
             for item in $ui_failed_phases; do [[ "$item" == "$phase" ]] || kept="${kept:+$kept }$item"; done
@@ -512,7 +539,7 @@ PY_OWNED_UI
         else
             # Keep only the original phase's evidence so no screen is attested twice.
             if [[ -n "$evidence_dir" ]]; then rm -rf "${evidence_dir:?}/ios-$ios_major-retry-$phase"; fi
-            collect_deferred_evidence "$phase" "$log_path" failed "${all_tests[@]}" || true
+            collect_deferred_evidence "$phase" "$log_path" failed "" "${all_tests[@]}" || true
             printf 'TAKUPOKE_UI_RETRY_FAILED phase=%s tests=%s\n' "$phase" "$tests"
         fi
         stage "retry-$phase-complete"
@@ -526,7 +553,7 @@ PY_OWNED_UI
             if needs_fresh_device "$phase"; then fresh=1; fi
         done < "$scratch_dir/deferred-retries"
         plan="$(python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
-            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --fresh-device "$fresh" "${logs[@]}" "${all[@]}")" \
+            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --deadline "${TKPK_JOB_DEADLINE:-0}" --fresh-device "$fresh" "${logs[@]}" "${all[@]}")" \
             || plan="skip planning failed"
         if [[ "$plan" != wait\ * ]]; then
             printf 'TAKUPOKE_UI_RETRY_SKIPPED reason=%s\n' "${plan#skip }"
@@ -536,7 +563,7 @@ PY_OWNED_UI
                     if [[ "$selector" == "$prefix"* ]]; then selected+=("${selector#"$prefix"}"); fi
                 done < "$scratch_dir/deferred-$phase.selectors"
                 content_size="$size"
-                collect_deferred_evidence "$phase" "$log_path" failed "${selected[@]}" || true
+                collect_deferred_evidence "$phase" "$log_path" failed "" "${selected[@]}" || true
             done < "$scratch_dir/deferred-retries"
             return 0
         fi
