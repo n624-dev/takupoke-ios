@@ -325,6 +325,8 @@ extension ApplicationChecks {
         // boot, also in a newly launched Settings (49557103784, 49579564576; 2026-12-16 user
         // decision). The language itself is still chosen on the actual iOS Settings page.
         let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        // A stopped app would start again with its earlier launch arguments; require the running one.
+        XCTAssertNotEqual(app.state, .notRunning, app.debugDescription)
         app.open(URL(string: "takupoke-fixture://open-ios-settings")!)
         XCTAssertTrue(preferences.wait(for: .runningForeground, timeout: 60), preferences.debugDescription)
         let language = preferences.cells.containing(.staticText, identifier: "Language").firstMatch
