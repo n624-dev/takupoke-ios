@@ -1,5 +1,6 @@
 # Sourced by UI runners. This observer owns only its process and device log stream.
 simulator_ci_trace_pid=""
+runner_load_log_pid=""
 simulator_ci_failure_screen_attempted=0
 
 print_simulator_ci_output() {
@@ -31,6 +32,9 @@ capture_failed_simulator_screen() {
 start_simulator_ci_trace() {
     python3 -B tools/simulator_ci_trace.py "$1" &
     simulator_ci_trace_pid=$!
+    # Runner load and memory once a minute while the simulator runs (2026-12-15 user decision).
+    python3 -B tools/runner_load_log.py 60 &
+    runner_load_log_pid=$!
 }
 
 stop_simulator_ci_trace() {
@@ -38,5 +42,10 @@ stop_simulator_ci_trace() {
         kill -TERM "$simulator_ci_trace_pid" 2>/dev/null || true
         wait "$simulator_ci_trace_pid" || true
         simulator_ci_trace_pid=""
+    fi
+    if [[ -n "${runner_load_log_pid:-}" ]]; then
+        kill -TERM "$runner_load_log_pid" 2>/dev/null || true
+        wait "$runner_load_log_pid" || true
+        runner_load_log_pid=""
     fi
 }

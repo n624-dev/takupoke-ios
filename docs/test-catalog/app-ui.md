@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`62c538eb1a6386a2d3b2a0f98b275da172000e269b000848e7431c784c519eea`
+`84f25a3369f22b255365b578321f3674a91b70957c00ad1368712e0d43a4ad00`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -81,6 +81,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tools/prepare-ios27-runtime.py](../../tools/prepare-ios27-runtime.py)
 - [tools/boot-simulator-ui.sh](../../tools/boot-simulator-ui.sh)
 - [tools/simulator-ci-trace.sh](../../tools/simulator-ci-trace.sh)
+- [tools/runner_load_log.py](../../tools/runner_load_log.py)
 - [tools/simulator_ci_trace.py](../../tools/simulator_ci_trace.py)
 - [tests/Support/SimulatorIdentityTestCase.swift](../../tests/Support/SimulatorIdentityTestCase.swift)
 - [tools/select-ci-xcode.py](../../tools/select-ci-xcode.py)
@@ -432,6 +433,12 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_every_selected_case_requires_one_actual_owned_runner_identity`
 - `test_missing_duplicated_foreign_host_and_malformed_proofs_fail_closed`
 - `test_real_swift_identity_cannot_certify_a_host_process_as_a_simulator`
+
+## [tests/test_runner_load_log.py](../../tests/test_runner_load_log.py)
+
+- `test_sample_reports_load_memory_swap_and_process_count`
+- `test_missing_tools_still_print_one_line`
+- `test_runners_start_and_stop_it_with_the_simulator_trace`
 
 ## [tests/test_simulator_ci_trace.py](../../tests/test_simulator_ci_trace.py)
 
