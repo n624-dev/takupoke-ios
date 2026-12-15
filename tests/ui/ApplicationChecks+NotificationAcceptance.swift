@@ -68,17 +68,19 @@ extension ApplicationChecks {
         captureWarningEvidence("localized-countdown-pending-english", anchor: visible(pendingCard, navigation: "Countdown"))
         app.terminate()
 
-        // Settings and SpringBoard still use English. The new alert body
-        // therefore proves that iOS used the app preference at presentation.
+        // The app reserves catalog keys and iOS chooses the delivery language
+        // (docs/notifications-background.md). With the app stopped, the iOS 27 Simulator kept the
+        // English system language after the per-app switch to Japanese (probes 49539550514,
+        // 49539572052 and 49539592402, 2026-12-15 user decision). Either catalog body proves one
+        // on-time delivery of the existing request; two bodies would be a duplicate.
         selectSystemAppLanguage("Japanese")
         XCTAssertLessThan(Date(), fire, "Switch the per-app language while the native request is pending")
         XCTAssertEqual(app.state, .notRunning, "Leave the app stopped as iOS resolves the alert at delivery")
         let system = showNativeNotificationCenter()
-        let body = "カウントダウンを確認してください。"
-        let delivered = observeNativeNotification(title: title, body: body, in: system,
+        let bodies = ["カウントダウンを確認してください。", "Check the countdown."]
+        let delivered = observeNativeNotification(title: title, anyOf: bodies, in: system,
             timeout: max(1, fire.timeIntervalSinceNow + 60))
         XCTAssertEqual(app.state, .notRunning)
-        XCTAssertFalse(system.staticTexts["Check the countdown."].exists)
 
         app.launchArguments = ["--observe-localized-countdown"]
         launchReady(waitForReadyMarker: false)
@@ -87,13 +89,17 @@ extension ApplicationChecks {
         read.tap()
         assertNoticeObservation(observation, equals: "pending=0;delivered=1;id=true;planned=false;metadata=true;on-time=true")
         assertNoticeObservation("fixture-localized-notice-title", equals: title)
-        assertNoticeObservation("fixture-localized-notice-body", equals: body)
+        assertNoticeObservation("fixture-localized-notice-body", anyOf: bodies)
         saveWarningEvidence("localized-countdown-delivered-japanese", screenshot: delivered.image, label: delivered.label)
     }
 
     private func assertNoticeObservation(_ id: String, equals value: String) {
+        assertNoticeObservation(id, anyOf: [value])
+    }
+
+    private func assertNoticeObservation(_ id: String, anyOf values: [String]) {
         let element = app.staticTexts[id]
-        let observed = expectation(for: NSPredicate(format: "exists == true AND label == %@", value), evaluatedWith: element)
+        let observed = expectation(for: NSPredicate(format: "exists == true AND label IN %@", values), evaluatedWith: element)
         XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: 30), .completed, "Unexpected observation for \(id): \(element.label)")
     }
 
@@ -121,22 +127,30 @@ extension ApplicationChecks {
 
     private func observeNativeNotification(title: String, body: String, in system: XCUIApplication,
                                            timeout: TimeInterval) -> (image: XCUIScreenshot, label: String) {
+        observeNativeNotification(title: title, anyOf: [body], in: system, timeout: timeout)
+    }
+
+    /// Exactly one notification with the title and exactly one of the candidate bodies.
+    private func observeNativeNotification(title: String, anyOf candidates: [String], in system: XCUIApplication,
+                                           timeout: TimeInterval) -> (image: XCUIScreenshot, label: String) {
         // A banner can disappear between separate queries; judge count and geometry
         // from one system snapshot so its removal fails the predicate, not the test.
         var captured: XCUIScreenshot?
+        var shown: String?
         let visible = expectation(for: NSPredicate { _, _ in
             guard let root = try? system.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
             let texts = nodes.filter { $0.elementType == .staticText }
-            let titles = texts.filter { $0.label == title }, bodies = texts.filter { $0.label == body }
+            let titles = texts.filter { $0.label == title }, bodies = texts.filter { candidates.contains($0.label) }
             guard titles.count == 1 && bodies.count == 1 && [titles[0].frame, bodies[0].frame].allSatisfy({
                 self.usable($0) && self.usable(root.frame)
                     && ObservedScreenGeometry.contains($0, in: root.frame, scale: UIScreen.main.scale)
             }) else { return false }
             captured = XCUIScreen.main.screenshot()
+            shown = bodies[0].label
             return true
         }, evaluatedWith: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: timeout), .completed,
             "The expected native notification was not uniquely visible: " + system.debugDescription)
-        return (captured ?? XCUIScreen.main.screenshot(), [title, body].joined(separator: "\n"))
+        return (captured ?? XCUIScreen.main.screenshot(), [title, shown ?? candidates[0]].joined(separator: "\n"))
     }
 }

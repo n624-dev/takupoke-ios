@@ -1255,7 +1255,7 @@ precondition(!absent)
                          'title, "1 notification scheduled"'):
             self.assertLess(hidden, route.index(fragment))
             self.assertLess(route.index(fragment), capture)
-        self.assertLess(capture, route.index('observeNativeNotification(title: title, body: body, in: system'))
+        self.assertLess(capture, route.index('observeNativeNotification(title: title, anyOf: bodies, in: system'))
 
     def test_notification_readiness_probe_observes_os_without_granting_or_saving(self):
         launch = (ROOT / "tests/ui/ApplicationChecks.swift").read_text()
