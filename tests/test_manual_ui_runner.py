@@ -32,8 +32,8 @@ class ManualRunnerTests(unittest.TestCase):
             self.assertIn('--cleanup-grace 120',command)
             command=command.replace('--cleanup-grace 120','--cleanup-grace 0.2')
             if filename=='ios-release.yml':
-                self.assertEqual(command.count('--timeout 3000'),1)
-                command=command.replace('--timeout 3000','--timeout 1')
+                self.assertEqual(command.count('--timeout 4500'),1)
+                command=command.replace('--timeout 4500','--timeout 1')
             focused = job == 'focus'
             prepared=filename=='ios-release.yml' or ios==27 or sdk26!='26.6'
             modes = ['ready', 'failed-preparation', 'blocked-preparation'] if prepared else ['ready']

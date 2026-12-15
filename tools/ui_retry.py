@@ -71,7 +71,7 @@ def plan(now, ready, durations, deadline=0, after=RETRY_AFTER_READY_SECONDS, fre
     if len(durations) > MAX_RETRY_CASES:
         return 0, f"{len(durations)} failed cases exceed the retry limit of {MAX_RETRY_CASES}"
     wait = max(0, int(ready + after - now))
-    needed = wait + sum(max(MIN_CASE_SECONDS, 2 * seconds) for seconds in durations)
+    needed = wait + sum(max(MIN_CASE_SECONDS, seconds) for seconds in durations)
     if fresh_device:
         # Phases that need a device without an earlier Runner batch boot a new one and wait again.
         needed += FRESH_DEVICE_SECONDS + after

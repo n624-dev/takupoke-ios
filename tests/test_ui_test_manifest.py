@@ -2158,7 +2158,7 @@ METHOD
         self.assertIn("ref: ${{ github.sha }}", manual)
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', manual)
         self.assertIn("fail-fast: false", manual)
-        self.assertIn("timeout-minutes: 55", manual)
+        self.assertIn("timeout-minutes: 80", manual)
         self.assertIn("bash tools/test-manual-ui.sh", manual)
         self.assertNotIn("continue-on-error", manual)
         self.assertEqual(manual.count("TKPK_MANUAL_DIAGNOSTICS: '1'"), 2)
@@ -2170,7 +2170,7 @@ METHOD
                 block = block.split("  manual-26:\n", 1)[0]
             self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", block)
             self.assertIn(f"TKPK_SIMULATOR_FRONTEND: {'gui' if ios == 26 else 'headless'}", block)
-            budget = 'python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c'
+            budget = 'python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c'
             self.assertIn(budget, block)
             prepare = f"python3 -B tools/prepare-ios{ios}-runtime.py"
             self.assertIn(prepare, block)
@@ -2184,10 +2184,10 @@ METHOD
         simulator = workflow.split("  simulator-27-a:\n", 1)[1].split("  manual-27:\n", 1)[0]
         # Each app UI runner stops itself early enough to print its failure summary and
         # clean up before the job deadline: step limit + 120 s grace + preparation + 2 min.
-        for job, minutes, step, preparation in (("simulator-27-a", 75, 4200, 1), ("simulator-27-b", 80, 4500, 1),
-                                                ("simulator-26-a", 95, 5100, 5), ("simulator-26-b", 90, 4800, 5),
-                                                ("simulator-warning", 75, 3900, 5),
-                                                ("warning-evidence-boundaries", 45, 1800, 11)):
+        for job, minutes, step, preparation in (("simulator-27-a", 100, 5700, 1), ("simulator-27-b", 105, 6000, 1),
+                                                ("simulator-26-a", 120, 6600, 5), ("simulator-26-b", 115, 6300, 5),
+                                                ("simulator-warning", 100, 5400, 5),
+                                                ("warning-evidence-boundaries", 70, 3300, 11)):
             block = workflow.split(f"  {job}:\n", 1)[1]
             block = re.split(r"^  [a-z][a-z0-9-]*:\s*$", block, maxsplit=1, flags=re.MULTILINE)[0]
             self.assertEqual(re.findall(r"^    timeout-minutes: (\d+)$", block, re.MULTILINE), [str(minutes)], job)
@@ -2197,9 +2197,9 @@ METHOD
             self.assertEqual(block.count("bash tools/test-app-ui.sh"), 1, job)
             self.assertLessEqual(step + 120 + (preparation + 2) * 60, minutes * 60, job)
         localization = (ROOT / ".github/workflows/ios-localization.yml").read_text(encoding="utf-8")
-        self.assertIn('run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3900 )) python3 -B tools/timed_command.py '
-                      '--timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh\n', localization)
-        self.assertLessEqual(3900 + 120 + (5 + 2) * 60, 75 * 60)
+        self.assertIn('run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 5400 )) python3 -B tools/timed_command.py '
+                      '--timeout 5400 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh\n', localization)
+        self.assertLessEqual(5400 + 120 + (5 + 2) * 60, 100 * 60)
         self.assertNotIn("test-manual-ui.sh", simulator)
         probe=(ROOT/".github/workflows/manual-input-native-probe.yml").read_text(encoding="utf-8")
         for case in original|{selected,withdrawal}:

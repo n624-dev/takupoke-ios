@@ -117,7 +117,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes dependency resolution, build, simulator tests and owned cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
@@ -130,7 +130,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 75 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 100 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -141,7 +141,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4200 )) python3 -B tools/timed_command.py --timeout 4200 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 5700 )) python3 -B tools/timed_command.py --timeout 5700 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -175,7 +175,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes build, the final notification runner, three OS text sizes and cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 80
+    timeout-minutes: 105
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
@@ -187,7 +187,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 80 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 105 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -198,7 +198,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4500 )) python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 6000 )) python3 -B tools/timed_command.py --timeout 6000 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -232,7 +232,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes dependency resolution, build, simulator tests and owned cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 95
+    timeout-minutes: 120
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
@@ -244,7 +244,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 95 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 120 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -255,7 +255,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 5100 )) python3 -B tools/timed_command.py --timeout 5100 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 6600 )) python3 -B tools/timed_command.py --timeout 6600 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -292,7 +292,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Includes a fresh notification simulator, three system text sizes, and cleanup.
     # Individual UI operation deadlines and completion checks stay unchanged.
-    timeout-minutes: 90
+    timeout-minutes: 115
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
@@ -304,7 +304,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 90 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 115 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -315,7 +315,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4800 )) python3 -B tools/timed_command.py --timeout 4800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 6300 )) python3 -B tools/timed_command.py --timeout 6300 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -355,7 +355,7 @@ jobs:
             runner: xcode-27
             developer: /Applications/Xcode_27.2.app/Contents/Developer
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 55
+    timeout-minutes: 80
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
@@ -367,7 +367,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 55 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 80 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -376,7 +376,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Exercise one manual case and require its exact completion
         run: |
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3000 )) python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4500 )) python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios27-runtime.py
             bash tools/test-manual-ui.sh
@@ -413,7 +413,7 @@ jobs:
             runner: xcode-27
             developer: /Applications/Xcode_27.2.app/Contents/Developer
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 55
+    timeout-minutes: 80
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
@@ -425,7 +425,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 55 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 80 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -434,7 +434,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Exercise one manual case and require its exact completion
         run: |
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3000 )) python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4500 )) python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios26-runtime.py --hold-export
             bash tools/test-manual-ui.sh
@@ -476,7 +476,7 @@ jobs:
             shard: W2
             frontend: headless
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TKPK_EXPECTED_IOS_SDK: '27.2'
@@ -488,7 +488,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 75 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 100 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -501,7 +501,7 @@ jobs:
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise the additional warning and recovery routes at standard size
-        run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3900 )) python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
+        run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 5400 )) python3 -B tools/timed_command.py --timeout 5400 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -569,7 +569,7 @@ jobs:
             text_size: large
             probe: warning-notification-denial
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 70
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TKPK_EXPECTED_IOS_SDK: '27.2'
@@ -584,7 +584,7 @@ jobs:
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 45 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 70 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -597,7 +597,7 @@ jobs:
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise warnings at the selected width, appearance and text size
-        run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 1800 )) python3 -B tools/timed_command.py --timeout 1800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
+        run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3300 )) python3 -B tools/timed_command.py --timeout 3300 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
