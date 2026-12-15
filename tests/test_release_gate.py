@@ -48,8 +48,18 @@ class ReleaseGateTests(unittest.TestCase):
                 self.assertEqual(gate.check_snapshot(self.run, remaining, **self.context), [job["name"]])
                 failed = copy.deepcopy(self.jobs)
                 failed[index]["conclusion"] = "failure"
+                for number, item in enumerate(failed):
+                    item.setdefault("id", 1000 + number)
+                if gate.ios26_twin(job["name"]) is None and job["name"] != gate.LOCALIZATION_JOB:
+                    with self.assertRaisesRegex(ValueError, "did not succeed"):
+                        gate.check_snapshot(self.run, failed, **self.context)
+                    continue
+                # iOS 27 jobs with an iOS 26 twin and the localization summary are judged from logs:
+                # without a passing twin result or a waiver they are still rejected.
+                self.assertEqual(gate.check_snapshot(self.run, failed, **self.context), [])
                 with self.assertRaisesRegex(ValueError, "did not succeed"):
-                    gate.check_snapshot(self.run, failed, **self.context)
+                    gate.require_waived(failed, run_id=self.context["run_id"], attempt=self.context["attempt"],
+                                        commit=self.context["commit"], waived=frozenset(), read_log=lambda _: "")
 
     def test_unsuccessful_completion_is_never_accepted(self):
         for conclusion in ["failure", "cancelled", "timed_out", "skipped", "neutral", None]:

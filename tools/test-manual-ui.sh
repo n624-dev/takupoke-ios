@@ -148,8 +148,10 @@ stage test-enter
 python3 -B tools/watch_silent_log.py --log "$scratch_dir/manual-ui.log" --stop "$scratch_dir/silent-observer.stop" \
     --label "Manual UI ${manual_case:-all}" &
 silent_watch_pid=$!
+# A failed case is retried once in this job and reported (2026-12-15 user decision).
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
-    "${build_args[@]}" "${diagnostic_args[@]}" "$only_testing" test-without-building \
+    "${build_args[@]}" "${diagnostic_args[@]}" -retry-tests-on-failure -test-iterations 2 \
+    "$only_testing" test-without-building \
     2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output
 stop_silent_watch
 stage test-complete
@@ -158,7 +160,7 @@ python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime"
 from collections import Counter
 import re,sys
 sys.path.insert(0,'tools')
-from ui_test_manifest import MANUAL_CASES,validate_execution_identities
+from ui_test_manifest import MANUAL_CASES,retry_results,validate_execution_identities
 log=open(sys.argv[1],encoding='utf-8').read()
 expected=set(MANUAL_CASES)
 selected=sys.argv[2]
@@ -166,7 +168,10 @@ if selected:
     if selected not in expected:raise SystemExit('Invalid manual UI case selection')
     expected={selected}
 rows=re.findall(r"Test Case '-\[PickerTapChecks\.ManualAssistanceChecks (test\w+)\]' (passed|failed|skipped) \([\d.]+ seconds\)\.",log)
-if Counter(name for name,_ in rows)!=Counter(expected) or any(status!='passed' for _,status in rows):raise SystemExit('Manual UI completion mismatch')
+try:final,retried=retry_results(rows,sorted(expected))
+except ValueError:raise SystemExit('Manual UI completion mismatch')
+for name in retried:print(f"TAKUPOKE_UI_RETRIED {name} outcomes={','.join(final[name])}")
+if any(status!='passed' for outcomes in final.values() for status in outcomes):raise SystemExit('Manual UI completion mismatch')
 validate_execution_identities(log,expected,sys.argv[3],sys.argv[4],'ManualAssistanceChecks')
 print(f'Verified {len(expected)} manual UI XCTest completions.' if not selected else 'Verified selected manual UI XCTest completion: '+selected)
 PY

@@ -392,7 +392,10 @@ PY_OWNED_UI
         local phase_args=("$@")
         if [[ -n "$evidence_dir" ]]; then phase_args=(-resultBundlePath "$result_bundle" "$@"); fi
         start_silent_watch "$log_path" "App UI $runtime $evidence_phase"
-        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" "${phase_args[@]}" 2>&1 \
+        # A failed case is retried once in this job and reported (2026-12-15 user decision,
+        # ui_test_manifest.RETRY_ARGUMENTS); verify_ui_phase accepts only that single retry.
+        python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" \
+            -retry-tests-on-failure -test-iterations 2 "${phase_args[@]}" 2>&1 \
             | tee "$log_path" | print_simulator_ci_output || phase_status=$?
         stop_silent_watch
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then

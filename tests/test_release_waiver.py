@@ -154,9 +154,12 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
                  {"id": 802, "name": "native-localization / Native iOS / localization-26-notification-background-ja",
                   "run_id": 7, "run_attempt": 2, "head_sha": COMMIT, "status": "completed", "conclusion": "success"}]
         logs = {801: self.failing("notification-auth-request"), 802: case(self.TEST, "passed")}
-        accepted = gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={self.TEST},
-                                       read_log=logs.__getitem__)
-        self.assertEqual(accepted, {self.JOB: [self.TEST]})
+        # The iOS 26 twin passed the same test in this attempt: covered without a waiver (2026-12-15).
+        self.assertEqual(gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(),
+                                             read_log=logs.__getitem__), {})
+        with self.assertRaisesRegex(ValueError, "no required check needed it"):
+            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={self.TEST},
+                                read_log=logs.__getitem__)
         logs[802] = case(self.TEST, "failed")
         with self.assertRaises(ValueError):
             gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived={self.TEST},
@@ -282,6 +285,11 @@ class GateWaiverTests(unittest.TestCase):
         jobs = self.jobs(**{"Application iOS 27 UI W2": self.failed("w2")})
         run = {"id": 7, "run_attempt": 2, "head_sha": COMMIT, "head_branch": "main", "event": "workflow_dispatch",
                "repository": {"full_name": gate.REPOSITORY}}
+        # An iOS 27 job with an iOS 26 twin is judged from the logs, not rejected by the snapshot.
+        self.assertEqual(gate.check_snapshot(run, jobs, run_id=7, attempt=2, commit=COMMIT), [])
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            gate.require_waived(jobs, run_id=7, attempt=2, commit=COMMIT, waived=frozenset(), read_log=lambda _: "")
+        jobs = self.jobs(**{"Application iOS 26 UI W2": self.failed("w2")})
         with self.assertRaisesRegex(ValueError, "did not succeed"):
             gate.check_snapshot(run, jobs, run_id=7, attempt=2, commit=COMMIT)
         self.assertEqual(gate.check_snapshot(run, jobs, run_id=7, attempt=2, commit=COMMIT, waived={FILES}), [])

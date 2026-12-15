@@ -450,8 +450,15 @@ def validate_execution_identities(log, expected, simulator, runtime, suite):
         raise ValueError("Invalid UI execution identity scope")
     target = uuid.UUID(simulator)
     records = re.findall(r"(?m)^[ \t]*TAKUPOKE_UI_EXECUTION_IDENTITY ([^\r\n]+)$", log)
-    if len(records) != len(expected):
-        raise ValueError("Each UI case requires exactly one native identity")
+    # One identity per run: a case retried once in the same job (RETRY_ARGUMENTS) has two.
+    results = re.findall(r"Test Case '-\[PickerTapChecks\." + re.escape(suite)
+                         + r" (test\w+)\]' (passed|failed|skipped) \(", log)
+    runs = Counter(expected)
+    if results:
+        retry_results(results, list(expected))
+        runs = Counter(test for test, _ in results)
+    if len(records) != sum(runs.values()):
+        raise ValueError("Each UI case run requires exactly one native identity")
     cases = []
     def unique_object(pairs):
         value = dict(pairs)
@@ -475,19 +482,56 @@ def validate_execution_identities(log, expected, simulator, runtime, suite):
             cases.append(case.group(1))
         except (ValueError, TypeError, KeyError, AttributeError):
             raise ValueError("Invalid native UI execution identity") from None
-    if Counter(cases) != Counter(expected):
+    if Counter(cases) != runs:
         raise ValueError("Native UI identities differ from selected cases")
 
 
-def validate_results(log, expected, ios):
-    results = RESULT.findall(log)
-    counts = Counter(test for test, _ in results)
-    if counts != Counter(expected):
-        raise ValueError(f"XCTest completion differs from selection: {dict(counts)}")
+# 2026-12-15 (user decision): xcodebuild retries a failed case once in the same job
+# (-retry-tests-on-failure -test-iterations 2). A case therefore has one result, or a failure
+# followed by its single retry. Every retry is reported (TAKUPOKE_UI_RETRIED) and never hidden.
+RETRY_ARGUMENTS = ("-retry-tests-on-failure", "-test-iterations", "2")
+
+
+def retry_results(results, expected):
+    """Map each expected case to the outcomes of its runs and list the retried cases.
+
+    `results` are (test, status) pairs in log order and `expected` lists each selected run (a case
+    may be selected more than once). Every run uses RETRY_ARGUMENTS, so a failed result is always
+    followed by its single retry; the retry's status is that run's outcome. Unexpected or missing
+    cases and any other number of runs are rejected.
+    """
+    wanted = Counter(expected)
+    runs = {}
     for test, status in results:
+        runs.setdefault(test, []).append(status)
+    if set(runs) != set(wanted):
+        raise ValueError(f"XCTest completion differs from selection: { {t: len(r) for t, r in runs.items()} }")
+    final, retried = {}, []
+    for test, statuses in runs.items():
+        outcomes, index = [], 0
+        while index < len(statuses):
+            if statuses[index] == "failed" and index + 1 < len(statuses):
+                outcomes.append(statuses[index + 1])
+                retried.append(test)
+                index += 2
+            else:
+                outcomes.append(statuses[index])
+                index += 1
+        if len(outcomes) != wanted[test]:
+            raise ValueError(f"XCTest completion differs from selection: {test} {statuses}")
+        final[test] = outcomes
+    return final, sorted(retried)
+
+
+def validate_results(log, expected, ios):
+    final, retried = retry_results(RESULT.findall(log), expected)
+    for test in retried:
+        print(f"TAKUPOKE_UI_RETRIED {test} outcomes={','.join(final[test])}", flush=True)
+    for test, outcomes in final.items():
         required = "skipped" if test == VOICEOVER_TEST and ios == 26 else "passed"
-        if status != required:
-            raise ValueError(f"Unexpected XCTest result: {test} {status}, expected {required}")
+        for status in outcomes:
+            if status != required:
+                raise ValueError(f"Unexpected XCTest result: {test} {status}, expected {required}")
 
 
 def main():

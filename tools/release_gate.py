@@ -7,7 +7,7 @@ file at the same commit, so it tested exactly the source being published.
 import json
 import os
 import subprocess
-from release_waiver import ios26_counterpart, parse as parse_waiver, waivable_job
+from release_waiver import ios26_counterpart, ios26_twin, parse as parse_waiver, twin_coverage, waivable_job
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 
 REPOSITORY = "n624-dev/takupoke-ios"
@@ -45,7 +45,9 @@ def check_snapshot(run, jobs, *, run_id, attempt, commit, waived=frozenset()):
                 or job.get("head_sha") != commit):
             raise ValueError("Required check belongs to another run, attempt or commit")
         found[name] = job
-        if job.get("status") == "completed" and job.get("conclusion") != "success" and not waived:
+        # iOS 27 jobs with an iOS 26 twin and the localization summary are judged by require_waived.
+        if (job.get("status") == "completed" and job.get("conclusion") != "success" and not waived
+                and ios26_twin(name) is None and name != LOCALIZATION_JOB):
             raise ValueError("Required check did not succeed: " + name)
     pending = sorted(name for name in REQUIRED
                      if name not in found or found[name].get("status") != "completed")
@@ -69,13 +71,35 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
     by_name = {job.get("name"): job for job in jobs}
     accepted = {}
 
+    covered_by_twin = {}
+
     def accept(job):
         if (job.get("run_id") != run_id or job.get("run_attempt") != attempt or job.get("head_sha") != commit):
             raise ValueError("A waived check belongs to another run, attempt or commit")
         def counterpart_log(test, name=job["name"]):
             counterpart = by_name.get(ios26_counterpart(name, test) or "")
             return (lambda: read_log(counterpart["id"])) if counterpart else None
-        accepted[job["name"]] = waivable_job(job, read_log(job["id"]), waived, counterpart_log=counterpart_log)
+        log = read_log(job["id"])
+        covered = []
+        twin = by_name.get(ios26_twin(job["name"]) or "")
+        if twin is not None:
+            if (twin.get("run_id") != run_id or twin.get("run_attempt") != attempt or twin.get("head_sha") != commit
+                    or twin.get("status") != "completed"):
+                raise ValueError("The iOS 26 twin belongs to another run, attempt or commit: " + twin.get("name", "?"))
+            covered, uncovered = twin_coverage(job["name"], log, twin["name"], read_log(twin["id"]))
+            if not uncovered:
+                covered_by_twin[job["name"]] = covered
+                return
+            if not waived:
+                raise ValueError(f"Required check did not succeed: {job['name']} (not passed on iOS 26: "
+                                 + ", ".join(uncovered) + ")")
+        elif not waived:
+            raise ValueError("Required check did not succeed: " + job["name"])
+        tests = waivable_job(job, log, waived, counterpart_log=counterpart_log, covered=frozenset(covered))
+        if covered:
+            covered_by_twin[job["name"]] = covered
+        if tests:
+            accepted[job["name"]] = tests
 
     for name in sorted(REQUIRED):
         job = by_name[name]
@@ -90,8 +114,10 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
                     accept(native)
             continue
         accept(job)
-    if not accepted:
-        raise ValueError("A waiver was given but every required check succeeded; publish without it")
+    if waived and not accepted:
+        raise ValueError("A waiver was given but no required check needed it; publish without it")
+    for name, tests in sorted(covered_by_twin.items()):
+        print(f"iOS 27 failure covered by its iOS 26 twin: {name}: {', '.join(tests)}", flush=True)
     for name, tests in sorted(accepted.items()):
         print(f"Waived by the user: {name}: {', '.join(tests)}", flush=True)
     return accepted
@@ -110,7 +136,7 @@ def verify_reviewed_run(run_id, attempt, commit, *, read=api, waived=frozenset()
     pending = check_snapshot(run, jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived)
     if pending:
         raise ValueError("Required checks are missing or unfinished in the reviewed run: " + ", ".join(pending))
-    if waived and any(job.get("conclusion") != "success" for job in jobs if job.get("name") in REQUIRED):
+    if any(job.get("conclusion") != "success" for job in jobs if job.get("name") in REQUIRED):
         require_waived(jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived, read_log=read_log)
         return
     print(f"All required checks succeeded in run {run_id} attempt {attempt} for {commit}.", flush=True)

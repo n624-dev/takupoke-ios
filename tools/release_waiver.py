@@ -9,6 +9,9 @@ waivable. The two notification-delivery tests are deliberately not waivable.
 from collections import Counter
 import re
 
+from localization_test_matrix import matrix as localization_matrix
+from ui_test_manifest import MANUAL_CASES, NOTIFICATION_DENIAL_TEST, SHARDS, probe_groups, retry_results
+
 WAIVABLE_TESTS = frozenset({
     "testSetupAndMaterialsCancelTheNativeFilePicker",  # Files' own Cancel button
     "testNotificationPermissionPromptAndDenial",  # iOS 27 system permission prompt
@@ -75,12 +78,14 @@ def failed_tests(log, waived):
     lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
     selected = Counter()
     passed, failed, other = Counter(), Counter(), Counter()
+    results = []
     completed_all_phases = False
     for line in lines:
         if match := SELECTED.search(line):
             selected.update(SELECTOR.findall(match[1]))
         elif match := CASE.search(line):
             {"passed": passed, "failed": failed}.get(match[2], other)[match[1]] += 1
+            results.append((match[1], match[2]))
         if line.startswith("TAKUPOKE_UI_FAILED_PHASES "):
             completed_all_phases = True
         # The optional warm launch before the tests tolerates its own timeouts (|| true);
@@ -92,12 +97,16 @@ def failed_tests(log, waived):
         raise ValueError("The runner did not report that every selected phase ran")
     if other or set(failed) - set(selected) or set(passed) - set(selected):
         raise ValueError("Unexpected or skipped test results")
-    if not failed or not set(failed) <= waived:
-        raise ValueError("Failures outside the waived tests: " + ", ".join(sorted(set(failed) - waived)))
-    for name, count in selected.items():
-        if passed[name] + failed[name] != count or (name not in waived and failed[name]):
-            raise ValueError("A selected test lacks its exact result: " + name)
-    return sorted(failed)
+    # A failed case is retried once in the same job (ui_test_manifest.RETRY_ARGUMENTS); the
+    # retry's result is that run's outcome. Missing, extra or unretried results stay rejected.
+    try:
+        outcomes, _ = retry_results(results, list(selected.elements()))
+    except ValueError:
+        raise ValueError("A selected test lacks its exact result") from None
+    final_failed = {name for name, runs in outcomes.items() if "failed" in runs}
+    if not final_failed or not final_failed <= waived:
+        raise ValueError("Failures outside the waived tests: " + ", ".join(sorted(final_failed - waived)))
+    return sorted(final_failed)
 
 
 def ios26_counterpart(name, test=None):
@@ -158,15 +167,96 @@ def require_unanswered_ios27_notification_request(job, log, name, counterpart_lo
         raise ValueError(f"{name} did not pass on iOS 26 in this attempt")
 
 
-def waivable_job(job, log, waived, counterpart_log=None):
-    """A completed job whose only failing step is its UI test step, failed only by waived tests."""
+def waivable_job(job, log, waived, counterpart_log=None, covered=frozenset()):
+    """A completed job whose only failing step is its UI test step, failed only by waived tests.
+
+    `covered` lists tests of an iOS 27 job that passed in its iOS 26 twin (twin_coverage); they
+    may fail here without a waiver.
+    """
     steps = job.get("steps") or []
     bad = [step for step in steps if step.get("conclusion") not in ("success", "skipped")]
     if (job.get("status") != "completed" or job.get("conclusion") != "failure" or len(bad) != 1
             or bad[0].get("conclusion") != "failure" or not bad[0].get("name", "").startswith(TEST_STEPS)):
         raise ValueError("Only a completed job whose UI test step alone failed can be waived: " + job.get("name", "?"))
-    failed = failed_tests(log, waived)
-    for name in set(failed) & IOS27_NOTIFICATION_TESTS:
+    failed = failed_tests(log, frozenset(waived) | frozenset(covered))
+    for name in (set(failed) & IOS27_NOTIFICATION_TESTS) - set(covered):
         reader = counterpart_log(name) if counterpart_log else None
         require_unanswered_ios27_notification_request(job, log, name, reader() if reader else None)
-    return failed
+    return [name for name in failed if name not in covered]
+
+
+# 2026-12-15 (user decision): until iOS 27 Simulators are stable, an iOS 27 job that has an iOS 26
+# twin running the same tests does not block publication for tests that passed in that twin in the
+# same attempt. Tests that run only on iOS 27 (or are skipped on iOS 26, such as VoiceOver) still
+# have to pass on iOS 27 or be waived by the user as before. Every covered failure is reported.
+IOS27_TWINS = (
+    ("Application iOS 27 UI ", "Application iOS 26 UI "),
+    ("Manual correction iOS 27 / ", "Manual correction iOS 26 / "),
+    ("native-localization / Native iOS / localization-27-", "native-localization / Native iOS / localization-26-"),
+    ("Warning evidence / permission-ios27", "Warning evidence / permission-ios26"),
+)
+NATIVE_LOCALIZATION = "native-localization / Native iOS / "
+
+
+def ios26_twin(name):
+    """The iOS 26 job that runs the same selection as an iOS 27 job, or None."""
+    for ios27, ios26 in IOS27_TWINS:
+        if name.startswith(ios27):
+            return ios26 + name[len(ios27):]
+    return None
+
+
+def job_tests(name):
+    """The UI tests a required job selects, from the manifests (not from its possibly truncated log)."""
+    tests = None
+    if match := re.fullmatch(r"Application iOS (?:26|27) UI (\w+)", name):
+        tests = SHARDS.get(match[1])
+    elif match := re.fullmatch(r"Manual correction iOS (?:26|27) / (test\w+)", name):
+        tests = (match[1],) if match[1] in MANUAL_CASES else None
+    elif name in ("Warning evidence / permission-ios26", "Warning evidence / permission-ios27"):
+        tests = (NOTIFICATION_DENIAL_TEST,)
+    elif name.startswith(NATIVE_LOCALIZATION):
+        entry = {job["name"]: job for job in localization_matrix()}.get(name[len(NATIVE_LOCALIZATION):])
+        if entry:
+            tests = (entry["case"],) if entry["case"] else probe_groups().get(entry["probe"])
+    if not tests or any(not re.fullmatch(r"test\w+", test) for test in tests):
+        raise ValueError("Unknown test selection for " + name)
+    return frozenset(tests)
+
+
+def run_outcomes(log):
+    """Each case's run outcomes in a job log; a failure followed by its single retry is one run."""
+    lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
+    results = [(match[1], match[2]) for line in lines if (match := CASE.search(line))]
+    outcomes = {}
+    for test, status in results:
+        outcomes.setdefault(test, []).append(status)
+    collapsed = {}
+    for test, statuses in outcomes.items():
+        runs, index = [], 0
+        while index < len(statuses):
+            if statuses[index] == "failed" and index + 1 < len(statuses):
+                runs.append(statuses[index + 1])
+                index += 2
+            else:
+                runs.append(statuses[index])
+                index += 1
+        collapsed[test] = runs
+    return collapsed
+
+
+def twin_coverage(name, log, twin_name, twin_log):
+    """Split an iOS 27 job's unpassed tests into those its iOS 26 twin passed and the rest."""
+    if ios26_twin(name) != twin_name:
+        raise ValueError(f"{twin_name} is not the iOS 26 twin of {name}")
+    ours, theirs = run_outcomes(log), run_outcomes(twin_log)
+    twin_tests = job_tests(twin_name)
+    covered, uncovered = [], []
+    for test in sorted(job_tests(name)):
+        if ours.get(test) and all(outcome == "passed" for outcome in ours[test]):
+            continue
+        if test in twin_tests and theirs.get(test) and all(outcome == "passed" for outcome in theirs[test]):
+            covered.append(test)
+        else:
+            uncovered.append(test)
+    return covered, uncovered
