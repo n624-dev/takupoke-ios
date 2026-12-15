@@ -107,11 +107,19 @@ def failed_tests(log, waived, details=None):
         raise ValueError("A selected test lacks its exact result") from None
     if details is not None:
         details["retried"] = set(retried)
-        details["retry_skipped"] = any(line.startswith("TAKUPOKE_UI_RETRY_SKIPPED ") for line in lines)
+        details["retry_skipped"] = skipped_retries(lines)
     final_failed = {name for name, runs in outcomes.items() if "failed" in runs}
     if not final_failed or not final_failed <= waived:
         raise ValueError("Failures outside the waived tests: " + ", ".join(sorted(final_failed - waived)))
     return sorted(final_failed)
+
+
+SKIPPED_RETRY = re.compile(r"TAKUPOKE_UI_RETRY_SKIPPED tests=(test\w+(?:,test\w+)*) reason=")
+
+
+def skipped_retries(lines):
+    """Cases whose deferred retry the runner skipped for capacity or its deadline (ui_retry.plan)."""
+    return {test for line in lines if (match := SKIPPED_RETRY.match(line)) for test in match[1].split(",")}
 
 
 def manual_failed_tests(log, case, waived, details=None):
@@ -128,7 +136,7 @@ def manual_failed_tests(log, case, waived, details=None):
         raise ValueError("A selected test lacks its exact result") from None
     if details is not None:
         details["retried"] = set(retried)
-        details["retry_skipped"] = any(line.startswith("TAKUPOKE_UI_RETRY_SKIPPED ") for line in lines)
+        details["retry_skipped"] = skipped_retries(lines)
     if outcomes[case] != ["failed"] or case not in waived:
         raise ValueError("Failures outside the waived tests: "
                          + (case if outcomes[case] == ["failed"] else "none (" + ",".join(outcomes[case]) + ")"))

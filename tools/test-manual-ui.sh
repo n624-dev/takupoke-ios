@@ -156,6 +156,11 @@ python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebui
     "${build_args[@]}" "${diagnostic_args[@]}" "$only_testing" test-without-building \
     2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output || manual_status=$?
 stop_silent_watch
+retry_bundle=""
+if [[ "$manual_status" != 0 && "${TKPK_UI_DEFERRED_RETRY:-1}" != 1 ]]; then
+    printf 'TAKUPOKE_UI_RETRY_NOT_RUN phase=manual reason=deferred retry disabled\n'
+    exit "$manual_status"
+fi
 if [[ "$manual_status" != 0 ]]; then
     # Deferred retry (2026-12-15 user decision, tools/ui_retry.py): a completed run whose cases
     # only failed runs those cases once more, no earlier than 10 minutes after the boot.
@@ -172,14 +177,19 @@ if [[ "$manual_status" != 0 ]]; then
         python3 -B tools/ui_retry.py candidates --log "$scratch_dir/manual-ui.log" --suite ManualAssistanceChecks \
             --ios "${runtime_version%%.*}" --simulator "$simulator_id" --runtime "$runtime" \
             -- "${retry_selection[@]}" 2>/dev/null || true)
-    retry_plan="skip no retryable case"
+    retry_plan="no retryable case"
     if [[ "${#retry_tests[@]}" -gt 0 ]]; then
         retry_plan="$(python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
             --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --deadline "${TKPK_JOB_DEADLINE:-0}" --suite ManualAssistanceChecks \
-            --log "$scratch_dir/manual-ui.log" "${retry_tests[@]}")" || retry_plan="skip planning failed"
+            --log "$scratch_dir/manual-ui.log" "${retry_tests[@]}")" || retry_plan="planning failed"
     fi
     if [[ "$retry_plan" != wait\ * ]]; then
-        printf 'TAKUPOKE_UI_RETRY_SKIPPED phase=manual reason=%s\n' "${retry_plan#skip }"
+        # Only a planned skip names its cases; the release gate lets an iOS 26 twin cover exactly those.
+        if [[ "$retry_plan" == skip\ * ]]; then
+            printf 'TAKUPOKE_UI_RETRY_SKIPPED tests=%s reason=%s\n' "$(IFS=,; printf '%s' "${retry_tests[*]}")" "${retry_plan#skip }"
+        else
+            printf 'TAKUPOKE_UI_RETRY_NOT_RUN phase=manual reason=%s\n' "$retry_plan"
+        fi
         exit "$manual_status"
     fi
     printf 'TAKUPOKE_UI_RETRY_WAIT phase=manual seconds=%s tests=%s\n' "${retry_plan#wait }" "${retry_tests[*]}"
@@ -190,11 +200,12 @@ if [[ "$manual_status" != 0 ]]; then
     for case_name in "${retry_tests[@]}"; do retry_args+=("-only-testing:PickerTapChecks/ManualAssistanceChecks/$case_name"); done
     retry_diagnostics=("${diagnostic_args[@]}")
     if [[ "${#diagnostic_args[@]}" -gt 2 ]]; then
-        manual_bundle="$scratch_dir/ManualRetryResults.xcresult"
-        retry_diagnostics=(-collect-test-diagnostics never -resultBundlePath "$manual_bundle")
+        retry_bundle="$scratch_dir/ManualRetryResults.xcresult"
+        retry_diagnostics=(-collect-test-diagnostics never -resultBundlePath "$retry_bundle")
     fi
+    # Until the retry is verified, any failure (also an interruption) attests the first run.
     cp "$scratch_dir/manual-ui.log" "$scratch_dir/manual-first.log"
-    manual_evidence_log="$scratch_dir/manual-retry.log"
+    manual_evidence_log="$scratch_dir/manual-first.log"
     printf 'TAKUPOKE_UI_RETRY_SELECTED phase=manual %s\n' "${retry_args[*]}"
     manual_status=0
     python3 -B tools/timed_command.py 'Manual UI deferred retry' xcodebuild \
@@ -203,9 +214,6 @@ if [[ "$manual_status" != 0 ]]; then
     cat "$scratch_dir/manual-retry.log" >> "$scratch_dir/manual-ui.log"
     if [[ "$manual_status" != 0 ]]; then
         printf 'TAKUPOKE_UI_RETRY_FAILED phase=manual tests=%s\n' "${retry_tests[*]}"
-        # As in the app runner, the first run's failure is the attested failure evidence.
-        manual_bundle="$scratch_dir/ManualResults.xcresult"
-        manual_evidence_log="$scratch_dir/manual-first.log"
         exit "$manual_status"
     fi
 fi
@@ -231,4 +239,9 @@ validate_execution_identities(log,expected,sys.argv[3],sys.argv[4],'ManualAssist
 print(f'Verified {len(expected)} manual UI XCTest completions.' if not selected else 'Verified selected manual UI XCTest completion: '+selected)
 PY
 stage completion-verification-complete
+if [[ -n "$retry_bundle" ]]; then
+    # The verified retry passed: its own bundle and log attest the case.
+    manual_bundle="$retry_bundle"
+    manual_evidence_log="$scratch_dir/manual-retry.log"
+fi
 if [[ -n "$evidence_dir" ]]; then collect_manual_warning_evidence passed large; fi

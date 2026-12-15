@@ -76,6 +76,9 @@ jobs:
       TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && '1' || '0' }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
+      - name: Record the job deadline
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + ${{ (matrix.case == 'testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch' || matrix.case == 'testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption' || (matrix.ios == 26 && inputs.sdk26 != '26.6')) && 45 || 35 }} * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

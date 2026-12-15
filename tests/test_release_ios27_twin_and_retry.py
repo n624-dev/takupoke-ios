@@ -238,8 +238,13 @@ class GateTwinTests(unittest.TestCase):
         unretried = log([(test, "failed" if test == size else "passed") for test in tests], selected=[tests])
         with self.assertRaisesRegex(ValueError, "without its retry"):
             self.gate(jobs, self.logs(jobs, **{ios27: unretried}))
-        skipped = unretried + "TAKUPOKE_UI_RETRY_SKIPPED reason=7 failed cases exceed the retry limit of 6\n"
+        skipped = unretried + f"TAKUPOKE_UI_RETRY_SKIPPED tests=testOther,{size} reason=7 failed cases exceed the limit\n"
         self.assertEqual(self.gate(jobs, self.logs(jobs, **{ios27: skipped})), {})
+        # A skip for other cases, or a retry that was not run for another reason, covers nothing.
+        for line in ("TAKUPOKE_UI_RETRY_SKIPPED tests=testOther reason=deadline\n",
+                     "TAKUPOKE_UI_RETRY_NOT_RUN phase=manual reason=no retryable case\n"):
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, "without its retry"):
+                self.gate(jobs, self.logs(jobs, **{ios27: unretried + line}))
 
     def test_a_twin_from_another_attempt_is_rejected(self):
         jobs = self.jobs(**{W2_27: self.FAILED_STEP, W2_26: {"run_attempt": 1}})

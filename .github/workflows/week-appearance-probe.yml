@@ -48,6 +48,8 @@ jobs:
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_UI_PROBE_CASE: ${{ inputs.focus || 'week-motion' }}
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.ios == 26 && 'gui' || 'headless' }}
+      # Diagnoses first runs only: no deferred retry (tools/ui_retry.py).
+      TKPK_UI_DEFERRED_RETRY: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -98,8 +98,9 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log, c
                   else failed_tests(log, allowed, details))
         twin_failures = sorted(set(failed) & covered)
         # A covered failure must also have failed its deferred retry, unless the runner logged
-        # that the retry was skipped (too many cases or too close to its deadline, ui_retry.py).
-        if not details["retry_skipped"] and (unretried := [t for t in twin_failures if t not in details["retried"]]):
+        # that it skipped this case's retry (too many cases or too close to a deadline, ui_retry.py).
+        if unretried := [t for t in twin_failures
+                         if t not in details["retried"] and t not in details["retry_skipped"]]:
             raise ValueError(f"{job['name']}: a failure without its retry is not covered: " + ", ".join(unretried))
         if twin_failures:
             covered_by_twin[job["name"]] = twin_failures

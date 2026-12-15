@@ -90,7 +90,7 @@ class RunnerScriptTests(unittest.TestCase):
         runner = (ROOT / "tools/test-manual-ui.sh").read_text()
         self.assertNotIn("-retry-tests-on-failure", runner)
         self.assertIn('cat "$scratch_dir/manual-retry.log" >> "$scratch_dir/manual-ui.log"', runner)
-        self.assertIn('manual_bundle="$scratch_dir/ManualRetryResults.xcresult"', runner)
+        self.assertIn('retry_bundle="$scratch_dir/ManualRetryResults.xcresult"', runner)
 
     def test_the_earliest_deadline_applies(self):
         import io
@@ -113,6 +113,17 @@ class RunnerScriptTests(unittest.TestCase):
                 minutes = re.search(r"(?m)^    timeout-minutes: (\d+)$", block)[1]
                 self.assertIn(f'echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + {minutes} * 60 ))" >> "$GITHUB_ENV"', block)
                 self.assertLess(block.index("Record the job deadline"), block.index("actions/checkout"))
+
+    def test_skips_name_their_cases_and_probes_bound_or_disable_the_retry(self):
+        for name in ("test-app-ui.sh", "test-manual-ui.sh"):
+            runner = (ROOT / "tools" / name).read_text()
+            self.assertIn("printf 'TAKUPOKE_UI_RETRY_SKIPPED tests=%s reason=%s\\n'", runner)
+            self.assertIn("TAKUPOKE_UI_RETRY_NOT_RUN", runner)
+            self.assertIn('"${TKPK_UI_DEFERRED_RETRY:-1}"', runner)
+        workflows = ROOT / ".github/workflows"
+        for name in ("application-relaunch-native-probe.yml", "week-appearance-probe.yml"):
+            self.assertIn("TKPK_UI_DEFERRED_RETRY: '0'", (workflows / name).read_text())
+        self.assertIn('echo "TKPK_JOB_DEADLINE=', (workflows / "manual-input-native-probe.yml").read_text())
 
     def test_release_runners_receive_their_deadline(self):
         for name in ("ios-release.yml", "ios-localization.yml"):

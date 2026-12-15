@@ -148,6 +148,8 @@ jobs:
     # measured launches. Allow the existing longer diagnostic runner budget.
     timeout-minutes: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
     env:
+      # Diagnoses first runs only: no deferred retry (tools/ui_retry.py).
+      TKPK_UI_DEFERRED_RETRY: '0'
       DEVELOPER_DIR: >-
         ${{ format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.ios == 26 && inputs.sdk26 || inputs.sdk27) }}
       TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && '26.5' || matrix.ios == 26 && inputs.sdk26 || inputs.sdk27 }}

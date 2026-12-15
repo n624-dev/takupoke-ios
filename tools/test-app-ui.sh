@@ -119,22 +119,6 @@ cleanup() {
         collect_app_warning_evidence "$scratch_dir/RunnerFailureResults.xcresult" "$scratch_dir/runner-diagnostics.log" \
             "$fallback_log" runner-failure failed || true
     fi
-    # A deferred phase whose retry never ran (the runner stopped first) keeps its failure evidence.
-    if [[ "$task_exit_status" != "0" && -n "$evidence_dir" && -s "$scratch_dir/deferred-retries" &&
-          -n "${evidence_sdk:-}" ]] && declare -F collect_deferred_evidence > /dev/null; then
-        local pending_phase pending_log pending_size pending_tests pending_selector
-        while IFS=$'\t' read -r pending_phase pending_log pending_size pending_tests; do
-            if grep -qxF "$pending_phase" "$scratch_dir/deferred-collected" 2>/dev/null; then continue; fi
-            local pending_selected=()
-            while IFS= read -r pending_selector; do
-                case "$pending_selector" in
-                    -only-testing:PickerTapChecks/ApplicationChecks/*) pending_selected+=("${pending_selector##*/}") ;;
-                esac
-            done < "$scratch_dir/deferred-$pending_phase.selectors"
-            content_size="$pending_size"
-            (collect_deferred_evidence "$pending_phase" "$pending_log" failed "" "${pending_selected[@]}") || true
-        done < "$scratch_dir/deferred-retries"
-    fi
     stop_hang_watch
     if [[ -n "$simulator_id" ]]; then
         if [[ "$task_exit_status" != "0" ]]; then
@@ -154,6 +138,25 @@ cleanup() {
         stage cleanup-delete-enter
         python3 -B tools/timed_command.py --timeout 60 --cleanup-grace 5 \
             "App simulator delete" xcrun simctl delete "$simulator_id" >/dev/null 2>&1 || true
+    fi
+    # A deferred phase whose retry never ran (the runner stopped first) keeps its failure evidence,
+    # after the simulator diagnostics and cleanup so a short cancellation grace keeps those first.
+    if [[ "$task_exit_status" != "0" && -n "$evidence_dir" && -s "$scratch_dir/deferred-retries" &&
+          -n "${evidence_sdk:-}" ]] && declare -F collect_deferred_evidence > /dev/null; then
+        local pending_phase pending_log pending_size pending_tests pending_selector
+        while IFS=$'\t' read -r pending_phase pending_log pending_size pending_tests; do
+            if grep -qxF "$pending_phase" "$scratch_dir/deferred-collected" 2>/dev/null; then continue; fi
+            local pending_selected=()
+            while IFS= read -r pending_selector; do
+                case "$pending_selector" in
+                    -only-testing:PickerTapChecks/ApplicationChecks/*) pending_selected+=("${pending_selector##*/}") ;;
+                esac
+            done < "$scratch_dir/deferred-$pending_phase.selectors"
+            content_size="$pending_size"
+            # A retry interrupted after its own evidence was written must not attest a screen twice.
+            rm -rf "${evidence_dir:?}/ios-$ios_major-retry-$pending_phase"
+            (collect_deferred_evidence "$pending_phase" "$pending_log" failed "" "${pending_selected[@]}") < /dev/null || true
+        done < "$scratch_dir/deferred-retries"
     fi
     rm -rf "$scratch_dir"
     stage cleanup-complete
@@ -421,7 +424,7 @@ PY_OWNED_UI
         local deferred=0
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
             phase_status=1
-        elif [[ "$phase_status" != "0" && "$ui_retry_mode" == "0" ]]; then
+        elif [[ "$phase_status" != "0" && "$ui_retry_mode" == "0" && "${TKPK_UI_DEFERRED_RETRY:-1}" == "1" ]]; then
             # Only test failures of a complete phase are retried, at the end of the job.
             local retry_cases
             retry_cases="$(python3 -B tools/ui_retry.py candidates --log "$log_path" --ios "$ios_major" \
@@ -554,16 +557,22 @@ PY_OWNED_UI
         done < "$scratch_dir/deferred-retries"
         plan="$(python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
             --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --deadline "${TKPK_JOB_DEADLINE:-0}" --fresh-device "$fresh" "${logs[@]}" "${all[@]}")" \
-            || plan="skip planning failed"
+            || plan="planning failed"
         if [[ "$plan" != wait\ * ]]; then
-            printf 'TAKUPOKE_UI_RETRY_SKIPPED reason=%s\n' "${plan#skip }"
+            # Only a planned skip (too many cases or too close to a deadline) names its cases; the
+            # release gate lets an iOS 26 twin cover exactly those unretried failures.
+            if [[ "$plan" == skip\ * ]]; then
+                printf 'TAKUPOKE_UI_RETRY_SKIPPED tests=%s reason=%s\n' "$(IFS=,; printf '%s' "${all[*]}")" "${plan#skip }"
+            else
+                printf 'TAKUPOKE_UI_RETRY_NOT_RUN reason=%s\n' "$plan"
+            fi
             while IFS=$'\t' read -r phase log_path size tests; do
                 local selected=() selector prefix="-only-testing:PickerTapChecks/ApplicationChecks/"
                 while IFS= read -r selector; do
                     if [[ "$selector" == "$prefix"* ]]; then selected+=("${selector#"$prefix"}"); fi
                 done < "$scratch_dir/deferred-$phase.selectors"
                 content_size="$size"
-                collect_deferred_evidence "$phase" "$log_path" failed "" "${selected[@]}" || true
+                collect_deferred_evidence "$phase" "$log_path" failed "" "${selected[@]}" < /dev/null || true
             done < "$scratch_dir/deferred-retries"
             return 0
         fi
