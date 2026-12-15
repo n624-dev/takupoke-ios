@@ -72,6 +72,11 @@ class ManifestTests(unittest.TestCase):
         source = (ROOT / "tests/ui/ApplicationChecks+Timetable.swift").read_text()
         test = block(source, "@MainActor func testVoiceOverReadsTimetableCard()")
         self.assertIn("let startupDeadline = clock.now + .seconds(45)", test)
+        restart = test.split("if !speechAvailable {", 1)[1].split("let subject", 1)[0]
+        self.assertEqual(restart.count("try service.disable()"), 1)
+        self.assertEqual(restart.count("try service.enable()"), 1)
+        self.assertIn("heading.isHittable", restart)
+        self.assertIn("speechAvailable = try await awaitSpeech(until: clock.now + .seconds(45))", restart)
         focus, observation = test.split("let cardDeadline = clock.now + .seconds(15)", 1)
         self.assertIn("try service.moveForward()", focus)
         self.assertIn("if speechAvailable {", focus)
@@ -81,6 +86,16 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("try service.currentSpeech().utterance", observation)
         self.assertNotIn("moveForward()", observation)
         self.assertIn("XCTAssertTrue(card.contains(name), card)", observation)
+
+    def test_settings_apps_list_is_opened_again_in_one_new_settings_process(self):
+        source = (ROOT / "tests/ui/ApplicationChecks+Localization.swift").read_text()
+        helper = block(source, "func selectSystemAppLanguage(_ name: String)")
+        self.assertIn("for attempt in 1...2 {", helper)
+        self.assertIn('preferences.navigationBars["Apps"].waitForExistence(timeout: 10)', helper)
+        self.assertIn("preferences.cells.firstMatch.waitForExistence(timeout: 30)", helper)
+        self.assertEqual(helper.count("preferences.terminate()"), 2)
+        self.assertIn("for _ in 0..<20 where !(entry.exists && entry.isHittable)", helper)
+        self.assertNotIn("searchFields", helper)
 
     def test_material_section_order_uses_overlapping_native_scroll_search(self):
         checks = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()

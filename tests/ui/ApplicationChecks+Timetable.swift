@@ -785,21 +785,39 @@ extension ApplicationChecks {
             heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
             print("UI_VOICEOVER phase=heading-touched")
             let clock = ContinuousClock()
+            func awaitSpeech(until deadline: ContinuousClock.Instant) async throws -> Bool {
+                while clock.now < deadline {
+                    do {
+                        _ = try service.currentSpeech()
+                        return clock.now <= deadline
+                    } catch {
+                        let failure = error as NSError
+                        guard failure.domain == XCUIVoiceOverService.Error.errorDomain,
+                            failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
+                        else { throw error }
+                    }
+                    if clock.now < deadline { try await Task.sleep(for: .milliseconds(100)) }
+                }
+                return false
+            }
             let startupDeadline = clock.now + .seconds(45)
-            var speechAvailable = false
-            while clock.now < startupDeadline && !speechAvailable {
-                do {
-                    _ = try service.currentSpeech()
-                    speechAvailable = clock.now <= startupDeadline
-                } catch {
-                    let failure = error as NSError
-                    guard failure.domain == XCUIVoiceOverService.Error.errorDomain,
-                        failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
-                    else { throw error }
+            var speechAvailable = try await awaitSpeech(until: startupDeadline)
+            if !speechAvailable {
+                // 49557103784: the first VoiceOver start after boot spoke nothing for 180 s, while
+                // enabling it again spoke within 0.01 s. Restart the OS service once, as a user
+                // would toggle VoiceOver, and touch the same visible heading again.
+                try service.disable()
+                try service.enable()
+                print("UI_VOICEOVER phase=restarted;value=\(service.isEnabled ? 1 : 0)")
+                guard heading.exists, usable(heading.frame), navigation.frame.contains(heading.frame),
+                    pageFrame.contains(heading.frame), heading.isHittable
+                else {
+                    XCTFail("VoiceOver heading has no visible physical hit region after restarting VoiceOver")
+                    return
                 }
-                if !speechAvailable && clock.now < startupDeadline {
-                    try await Task.sleep(for: .milliseconds(100))
-                }
+                heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
+                print("UI_VOICEOVER phase=heading-touched-again")
+                speechAvailable = try await awaitSpeech(until: clock.now + .seconds(45))
             }
             print("UI_VOICEOVER phase=speech-observed;value=\(speechAvailable ? 1 : 0)")
             let subject = "架空科目甲"

@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`0ff8bdf72defa4872a377b031819ce2cd228ed8365b87a4a7202a4ee4e7128d7`
+`fa0cef8d8bb6add73b3ae7825949a13059a24e774c02353e33a43f41ba711a8a`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -109,6 +109,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure`
 - `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_voiceover_observes_the_focused_card_after_the_startup_deadline`
+- `test_settings_apps_list_is_opened_again_in_one_new_settings_process`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
 - `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`

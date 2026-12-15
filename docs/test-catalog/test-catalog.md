@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`16aa149cc4f867033887932ce8eb7db41a9c5e7e07c975f7e5368890d666c415`
+`769b0775adac3d7461ef9e8e3fe196d66d255f84b7728ba70c5cea3a98a90ac5`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -42,6 +42,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure`
 - `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_voiceover_observes_the_focused_card_after_the_startup_deadline`
+- `test_settings_apps_list_is_opened_again_in_one_new_settings_process`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
 - `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
