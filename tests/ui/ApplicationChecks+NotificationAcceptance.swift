@@ -35,7 +35,7 @@ extension ApplicationChecks {
         tab(ui("設定", "Settings"))
         openNotificationSettings()
         enableChangeNotifications(thumbDragDuration: noticeSwitchDragDuration)
-        // The app stays running so it can open its own iOS Settings page; the switch ends it.
+        app.terminate()
         ensureJapaneseIsAPreferredSystemLanguage()
         selectSystemAppLanguage("English")
         app.launchArguments = ["--schedule-localized-countdown", "--observe-localized-countdown"]
@@ -66,6 +66,7 @@ extension ApplicationChecks {
                                                      title, "1 notification scheduled")).firstMatch
         XCTAssertTrue(pendingCard.waitForExistence(timeout: 15), app.debugDescription)
         captureWarningEvidence("localized-countdown-pending-english", anchor: visible(pendingCard, navigation: "Countdown"))
+        app.terminate()
 
         // The app reserves catalog keys and iOS chooses the delivery language
         // (docs/notifications-background.md). With the app stopped, the iOS 27 Simulator kept the

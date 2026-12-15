@@ -171,14 +171,6 @@ struct SimulatorApplication: App {
                     }
                 }
                 .onAppear { FixtureLaunchDiagnostics.record("content-appeared") }
-                .onOpenURL { url in
-                    // Test-only route (tools/app_test_project.py registers the scheme): open this app's
-                    // own page in iOS Settings with the same system URL as the "Open iOS Settings" button.
-                    guard url.scheme == "takupoke-fixture", url.host == "open-ios-settings",
-                          let settings = URL(string: UIApplication.openSettingsURLString) else { return }
-                    FixtureCITrace.mark("open-ios-settings")
-                    UIApplication.shared.open(settings)
-                }
                 .overlay(alignment: .bottomLeading) {
                     if ProcessInfo.processInfo.arguments.contains("--countdown-notifications") {
                         VStack(alignment: .leading) {

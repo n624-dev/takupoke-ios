@@ -320,27 +320,43 @@ extension ApplicationChecks {
     }
 
     func selectSystemAppLanguage(_ name: String) {
-        // Open this app's own page in iOS Settings through the app, with the system URL that the
-        // app's "Open iOS Settings" button uses. The Settings Apps list stayed empty for minutes after
-        // boot, also in a newly launched Settings (49557103784, 49579564576; 2026-12-16 user
-        // decision). The language itself is still chosen on the actual iOS Settings page.
         let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        app.open(URL(string: "takupoke-fixture://open-ios-settings")!)
-        XCTAssertTrue(preferences.wait(for: .runningForeground, timeout: 60), preferences.debugDescription)
+        let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
+        // 49557103784: one Settings process kept its Apps list empty for about 240 s, while a newly
+        // launched Settings listed 13 apps within 0.1 s. Open the list once more in a new Settings
+        // process, as a user would after closing Settings; the list itself is never bypassed.
+        for attempt in 1...2 {
+            preferences.launch()
+            let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
+            for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
+            XCTAssertTrue(apps.isHittable, preferences.debugDescription)
+            apps.tap()
+            // Scroll the alphabetical Apps list instead of searching. The Settings search field's
+            // keyboard did not appear on loaded iOS 27 runners (release 49168143989, both language cases),
+            // and Settings runs outside the fixture, so the fixture cannot report that OS path.
+            // Wait for the Apps page itself; the previous list stays on screen during the push animation.
+            XCTAssertTrue(preferences.navigationBars["Apps"].waitForExistence(timeout: 10), preferences.debugDescription)
+            let listed = preferences.cells.firstMatch.waitForExistence(timeout: 30)
+            print("SETTINGS_APPS attempt=\(attempt);listed=\(listed ? 1 : 0);cells=\(preferences.cells.count)")
+            if listed { break }
+            if attempt == 2 {
+                XCTFail("Settings did not list any app in two Settings processes: " + preferences.debugDescription)
+                return
+            }
+            preferences.terminate()
+            XCTAssertTrue(preferences.wait(for: .notRunning, timeout: 30), preferences.debugDescription)
+        }
+        for _ in 0..<20 where !(entry.exists && entry.isHittable) { preferences.swipeUp() }
+        XCTAssertTrue(entry.isHittable, preferences.debugDescription)
+        entry.tap()
         let language = preferences.cells.containing(.staticText, identifier: "Language").firstMatch
-        XCTAssertTrue(language.waitForExistence(timeout: 30), preferences.debugDescription)
-        print("SETTINGS_APP_PAGE opened=1")
+        XCTAssertTrue(language.waitForExistence(timeout: 10), preferences.debugDescription)
         language.tap()
         let choice = preferences.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@",
             name, name == "Japanese" ? "日本語" : name)).firstMatch
         for _ in 0..<4 where !choice.isHittable { preferences.swipeUp() }
         XCTAssertTrue(choice.isHittable, preferences.debugDescription)
         choice.tap()
-        // iOS ends the app for its new language. Leave it stopped either way, as before this route.
-        let ended = app.wait(for: .notRunning, timeout: 30)
-        print("SETTINGS_APP_LANGUAGE ended-by-system=\(ended ? 1 : 0)")
-        if !ended { app.terminate() }
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 30), app.debugDescription)
         preferences.terminate()
     }
 
