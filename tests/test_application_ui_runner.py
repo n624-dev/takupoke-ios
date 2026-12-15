@@ -783,3 +783,22 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         attempts = [call for call in calls if "test-without-building" in call]
         self.assertEqual(len(attempts), 5, "Do not start or retry notifications after failed boot")
         self.assertEqual([call[-1] for call in calls if "content_size" in call], ["large"])
+
+
+class FixtureURLSchemeTests(unittest.TestCase):
+    def test_only_the_copied_fixture_plist_receives_the_test_url_scheme(self):
+        import plistlib
+        import app_test_project
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "Info.plist"
+            shutil.copyfile(ROOT / "Takupoke/Info.plist", copied)
+            app_test_project.register_fixture_url_scheme(copied)
+            with open(copied, "rb") as stream:
+                info = plistlib.load(stream)
+            self.assertEqual(info["CFBundleURLTypes"], [{"CFBundleURLName": "jp.n624.takupoke.app-checks.fixture",
+                                                         "CFBundleURLSchemes": ["takupoke-fixture"]}])
+            with open(ROOT / "Takupoke/Info.plist", "rb") as stream:
+                product = plistlib.load(stream)
+            self.assertEqual({key: value for key, value in info.items() if key != "CFBundleURLTypes"}, product)
+            with self.assertRaises(ValueError):
+                app_test_project.register_fixture_url_scheme(copied)

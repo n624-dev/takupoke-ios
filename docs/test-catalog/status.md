@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`083cb341d3b4bda32a952859b9e719c01ffe03dca6b9a667b681291fcadfc204`
+`66f763d1cb0f5dca1a09aa4dc49060fa502a9a06e42b34e844c6264382eaa15c`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -127,3 +127,4 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
+- `test_only_the_copied_fixture_plist_receives_the_test_url_scheme`

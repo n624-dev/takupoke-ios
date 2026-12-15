@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`4c0fc72a6a27416ec7a0b3b679b1b9d987d37284e82097b8e1fa93bbae34edb9`
+`0284fa3a29efea2401597a7323f999f6d3822cee3127f36bcc6583b77c07349c`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -86,6 +86,7 @@ bash tools/test-manual-ui.sh
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
+- `test_only_the_copied_fixture_plist_receives_the_test_url_scheme`
 
 ## [tests/test_manual_ui_runner.py](../../tests/test_manual_ui_runner.py)
 
@@ -137,7 +138,7 @@ bash tools/test-manual-ui.sh
 - `test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure`
 - `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_voiceover_observes_the_focused_card_after_the_startup_deadline`
-- `test_settings_apps_list_is_opened_again_in_one_new_settings_process`
+- `test_settings_language_is_chosen_on_the_apps_own_ios_settings_page`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
 - `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`

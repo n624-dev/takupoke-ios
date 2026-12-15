@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`3017d84fcc7cb403bebc9420ebfcd61fe8eefa787a04ff2f8473a83b7dfc98c9`
+`c943d61d5b123264c8dfec5227c46c29ed8fb24aee9c7a2755ab649c76ad3ad9`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -50,6 +50,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
+- `test_only_the_copied_fixture_plist_receives_the_test_url_scheme`
 
 ## [tests/test_manual_ui_runner.py](../../tests/test_manual_ui_runner.py)
 

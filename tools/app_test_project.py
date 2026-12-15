@@ -1,6 +1,7 @@
 """Build the real app UI with synthetic local stores in an isolated project."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import re
 import shutil
@@ -862,7 +863,28 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
         raise ValueError('UI fixture files differ from registered sources')
     for name in FIXTURE_SOURCES[1:]:
         shutil.copyfile(repo/'tests/ui'/name, copied/name)
+    register_fixture_url_scheme(copied/'Info.plist')
     return copied
+
+
+FIXTURE_URL_SCHEME = 'takupoke-fixture'
+
+
+def register_fixture_url_scheme(info_path):
+    """Let the disposable fixture app receive one test-only URL; the product Info.plist is unchanged.
+
+    The UI test opens the app's own page in iOS Settings through the app, as the app's
+    "Open iOS Settings" button does (49579564576: the Settings Apps list stayed empty
+    for minutes after boot, also in a new Settings process; 2026-12-16 user decision).
+    """
+    with open(info_path, 'rb') as stream:
+        info = plistlib.load(stream)
+    if 'CFBundleURLTypes' in info:
+        raise ValueError('The product Info.plist already declares URL types')
+    info['CFBundleURLTypes'] = [{'CFBundleURLName': 'jp.n624.takupoke.app-checks.fixture',
+                                 'CFBundleURLSchemes': [FIXTURE_URL_SCHEME]}]
+    with open(info_path, 'wb') as stream:
+        plistlib.dump(info, stream)
 
 
 def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None, mapping_baseline=False):

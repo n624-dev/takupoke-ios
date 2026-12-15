@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`769b0775adac3d7461ef9e8e3fe196d66d255f84b7728ba70c5cea3a98a90ac5`
+`4b398cdf13ab383c726e24d70492a15f86cc007a46c75e3385144101e5f5af82`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -42,7 +42,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure`
 - `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_voiceover_observes_the_focused_card_after_the_startup_deadline`
-- `test_settings_apps_list_is_opened_again_in_one_new_settings_process`
+- `test_settings_language_is_chosen_on_the_apps_own_ios_settings_page`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
 - `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
@@ -136,6 +136,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
+- `test_only_the_copied_fixture_plist_receives_the_test_url_scheme`
 
 ## [tests/test_workflow_source_paths.py](../../tests/test_workflow_source_paths.py)
 

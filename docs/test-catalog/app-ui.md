@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`fa0cef8d8bb6add73b3ae7825949a13059a24e774c02353e33a43f41ba711a8a`
+`c36e53317281a72ac7a769e97076ddcebc7ba202a605aac3d30b5c19eb3f19ba`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -109,7 +109,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure`
 - `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_voiceover_observes_the_focused_card_after_the_startup_deadline`
-- `test_settings_apps_list_is_opened_again_in_one_new_settings_process`
+- `test_settings_language_is_chosen_on_the_apps_own_ios_settings_page`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
 - `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
@@ -395,6 +395,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
+- `test_only_the_copied_fixture_plist_receives_the_test_url_scheme`
 
 ## [tests/test_timetable_change_names.py](../../tests/test_timetable_change_names.py)
 
