@@ -188,6 +188,19 @@ class GateTwinTests(unittest.TestCase):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 self.gate(jobs, self.logs(jobs, **{W2_27: text}))
 
+    def test_each_failed_run_must_fail_its_own_retry(self):
+        size = manifest.SYSTEM_SIZE_TEST
+        shard = next(name for name, tests in manifest.SHARDS.items() if size in tests)
+        ios27 = f"Application iOS 27 UI {shard}"
+        jobs = self.jobs(**{ios27: self.FAILED_STEP})
+        tests = sorted(waiver.job_tests(ios27))
+        # The first run's retry passed, the second run failed once without its retry.
+        results = [(test, "passed") for test in tests if test != size] + [
+            (size, "failed"), (size, "passed"), (size, "failed")]
+        text = log(results, selected=[tests, [size]])
+        with self.assertRaisesRegex(ValueError, "without its retry"):
+            self.gate(jobs, self.logs(jobs, **{ios27: text}))
+
     def test_a_twin_from_another_attempt_is_rejected(self):
         jobs = self.jobs(**{W2_27: self.FAILED_STEP, W2_26: {"run_attempt": 1}})
         logs = self.logs(jobs, **{W2_27: passing(W2_27, failing=sorted(waiver.job_tests(W2_27))[:1])})

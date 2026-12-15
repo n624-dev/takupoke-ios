@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`856395219eb66fbfc261f4a43ce4e74cf9efd7fe70ecc5697822e8818532fc1c`
+`e6a6adb16f0ef96fec9192f0791d511f3a2fa62fde6758e78dcdacad22cba9c1`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -149,6 +149,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_ios27_only_tests_are_never_covered`
 - `test_a_step_failure_with_all_tests_passed_is_not_covered`
 - `test_cancelled_crashed_or_truncated_ios27_jobs_are_not_covered`
+- `test_each_failed_run_must_fail_its_own_retry`
 - `test_a_twin_from_another_attempt_is_rejected`
 - `test_ios26_failures_are_never_covered`
 - `test_manual_ios27_failures_are_covered_only_after_a_complete_run`

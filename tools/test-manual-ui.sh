@@ -149,6 +149,7 @@ python3 -B tools/watch_silent_log.py --log "$scratch_dir/manual-ui.log" --stop "
     --label "Manual UI ${manual_case:-all}" &
 silent_watch_pid=$!
 # A failed case is retried once in this job and reported (2026-12-15 user decision).
+manual_status=0
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
     "${build_args[@]}" "${diagnostic_args[@]}" -retry-tests-on-failure -test-iterations 2 \
     "$only_testing" test-without-building \

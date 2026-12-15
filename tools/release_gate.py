@@ -100,7 +100,18 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
             if match := (MANUAL_CASE if manual else CASE).search(line):
                 statuses.setdefault(match[1], []).append(match[2])
         # Every run uses one in-job retry, so a covered failure must show both of its attempts failing.
-        if unretried := [test for test in twin_failures if statuses.get(test, []).count("failed") < 2]:
+        def unretried_failure(runs):
+            # Pair each run's result with its retry in log order; a failed run must be "failed, failed".
+            index = 0
+            while index < len(runs):
+                if runs[index] == "failed":
+                    if index + 1 >= len(runs) or runs[index + 1] != "failed":
+                        return True
+                    index += 2
+                else:
+                    index += 1
+            return False
+        if unretried := [test for test in twin_failures if unretried_failure(statuses.get(test, []))]:
             raise ValueError(f"{job['name']}: a failure without its retry is not covered: " + ", ".join(unretried))
         if twin_failures:
             covered_by_twin[job["name"]] = twin_failures
