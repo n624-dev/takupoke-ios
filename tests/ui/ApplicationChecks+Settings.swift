@@ -1529,17 +1529,29 @@ extension ApplicationChecks {
                 cancelCenter = CGPoint(x: button.frame.midX, y: button.frame.midY)
                 return true
             }, object: app)
-            guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed,
-                  !ambiguous, let cancelCenter else {
+            // The remote Files bar appeared up to 15.5 s after the guide under first-boot load
+            // (probe 49521685732, 2026-12-15); 10 s failed 11 of 11 earlier runs.
+            guard XCTWaiter.wait(for: [ready], timeout: 30) == .completed,
+                  !ambiguous, cancelCenter != nil else {
                 XCTFail("Files must expose one visible, enabled Cancel button (\(observation)): " + app.debugDescription)
                 return
             }
+            // The snapshot reports the remote Files subtree relative to its host view (y=119),
+            // so its Cancel centre (y=32) missed the button at screen y=151. The live query of
+            // the same single button reports screen coordinates, which the native touch uses.
+            let liveCancel = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].buttons
+                .matching(NSPredicate(format: "identifier == %@ OR label IN %@", "Cancel", ["Cancel", "キャンセル"]))
+            let button = liveCancel.element(boundBy: 0)
+            guard liveCancel.count == 1, usable(button.frame),
+                  app.frame.contains(button.frame), button.isEnabled else {
+                XCTFail("Files must expose one live, enabled Cancel button: " + app.debugDescription)
+                return
+            }
+            let screenPoint = CGPoint(x: button.frame.midX, y: button.frame.midY)
             captureWarningEvidence(checkpoint, anchor: guide, viewport: app.frame, systemScreen: true)
-            // The remote picker changes the application's reported frame origin.
-            // The observed button and the native touch both use screen coordinates.
-            print("FILES_CANCEL screen-point=\(cancelCenter)")
+            print("FILES_CANCEL screen-point=\(screenPoint) snapshot-point=\(cancelCenter!)")
             do {
-                try NativeTestContacts.send([.init(start: cancelCenter, end: cancelCenter, duration: 0.05, pauseAfterLift: 0)],
+                try NativeTestContacts.send([.init(start: screenPoint, end: screenPoint, duration: 0.05, pauseAfterLift: 0)],
                                             named: "Cancel native file picker")
             } catch {
                 XCTFail("Native Files cancellation contact failed: \(error)")

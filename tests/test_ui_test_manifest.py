@@ -55,9 +55,14 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("observed.frame.contains(button.frame)", case)
         self.assertIn("root.frame.contains(button.frame)", case)
         self.assertIn("button.isEnabled", case)
-        self.assertIn("!ambiguous, let cancelCenter", case)
+        # The snapshot locates exactly one Cancel; its frame is relative to the remote host, so the
+        # touch uses the same single button's live (screen) frame (probe 49521685732).
+        self.assertIn("XCTWaiter.wait(for: [ready], timeout: 30)", case)
+        self.assertIn("!ambiguous, cancelCenter != nil else", case)
+        self.assertIn("guard liveCancel.count == 1, usable(button.frame)", case)
+        self.assertIn("app.frame.contains(button.frame), button.isEnabled else", case)
         self.assertIn("captureWarningEvidence(checkpoint", case)
-        self.assertEqual(case.count("NativeTestContacts.send([.init(start: cancelCenter, end: cancelCenter, duration: 0.05"), 1)
+        self.assertEqual(case.count("NativeTestContacts.send([.init(start: screenPoint, end: screenPoint, duration: 0.05"), 1)
         self.assertNotIn("app.frame.origin", case)
         self.assertIn("guide.waitForNonExistence(timeout: 15)", case)
         self.assertIn('checkpoint: "files-native-picker-cancel"', case)
