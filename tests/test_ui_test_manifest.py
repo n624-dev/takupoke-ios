@@ -87,16 +87,6 @@ class ManifestTests(unittest.TestCase):
         self.assertNotIn("moveForward()", observation)
         self.assertIn("XCTAssertTrue(card.contains(name), card)", observation)
 
-    def test_settings_apps_list_is_opened_again_in_one_new_settings_process(self):
-        source = (ROOT / "tests/ui/ApplicationChecks+Localization.swift").read_text()
-        helper = block(source, "func selectSystemAppLanguage(_ name: String)")
-        self.assertIn("for attempt in 1...2 {", helper)
-        self.assertIn('preferences.navigationBars["Apps"].waitForExistence(timeout: 10)', helper)
-        self.assertIn("preferences.cells.firstMatch.waitForExistence(timeout: 30)", helper)
-        self.assertEqual(helper.count("preferences.terminate()"), 2)
-        self.assertIn("for _ in 0..<20 where !(entry.exists && entry.isHittable)", helper)
-        self.assertNotIn("searchFields", helper)
-
     def test_material_section_order_uses_overlapping_native_scroll_search(self):
         checks = (ROOT / "tests/ui/ApplicationChecks+Settings.swift").read_text()
         details = block(checks, "func testSettingsAccountDataAndFileDetails()")

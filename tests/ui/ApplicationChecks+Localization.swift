@@ -321,31 +321,17 @@ extension ApplicationChecks {
 
     func selectSystemAppLanguage(_ name: String) {
         let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        preferences.launch()
+        let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
+        for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
+        XCTAssertTrue(apps.isHittable, preferences.debugDescription)
+        apps.tap()
+        // Scroll the alphabetical Apps list instead of searching. The Settings search field's
+        // keyboard did not appear on loaded iOS 27 runners (release 49168143989, both language cases),
+        // and Settings runs outside the fixture, so the fixture cannot report that OS path.
         let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
-        // 49557103784: one Settings process kept its Apps list empty for about 240 s, while a newly
-        // launched Settings listed 13 apps within 0.1 s. Open the list once more in a new Settings
-        // process, as a user would after closing Settings; the list itself is never bypassed.
-        for attempt in 1...2 {
-            preferences.launch()
-            let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
-            for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
-            XCTAssertTrue(apps.isHittable, preferences.debugDescription)
-            apps.tap()
-            // Scroll the alphabetical Apps list instead of searching. The Settings search field's
-            // keyboard did not appear on loaded iOS 27 runners (release 49168143989, both language cases),
-            // and Settings runs outside the fixture, so the fixture cannot report that OS path.
-            // Wait for the Apps page itself; the previous list stays on screen during the push animation.
-            XCTAssertTrue(preferences.navigationBars["Apps"].waitForExistence(timeout: 10), preferences.debugDescription)
-            let listed = preferences.cells.firstMatch.waitForExistence(timeout: 30)
-            print("SETTINGS_APPS attempt=\(attempt);listed=\(listed ? 1 : 0);cells=\(preferences.cells.count)")
-            if listed { break }
-            if attempt == 2 {
-                XCTFail("Settings did not list any app in two Settings processes: " + preferences.debugDescription)
-                return
-            }
-            preferences.terminate()
-            XCTAssertTrue(preferences.wait(for: .notRunning, timeout: 30), preferences.debugDescription)
-        }
+        // Wait for the Apps page itself; the previous list stays on screen during the push animation.
+        XCTAssertTrue(preferences.navigationBars["Apps"].waitForExistence(timeout: 10), preferences.debugDescription)
         for _ in 0..<20 where !(entry.exists && entry.isHittable) { preferences.swipeUp() }
         XCTAssertTrue(entry.isHittable, preferences.debugDescription)
         entry.tap()

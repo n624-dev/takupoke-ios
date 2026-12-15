@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`4c0fc72a6a27416ec7a0b3b679b1b9d987d37284e82097b8e1fa93bbae34edb9`
+`c84325c452dd175292096f0d797d4416ca4e8ce0cf5237931583df0964ff79b0`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -137,7 +137,6 @@ bash tools/test-manual-ui.sh
 - `test_generated_source_preflight_parses_final_manual_sources_and_reports_compiler_failure`
 - `test_native_file_picker_cancel_uses_the_observed_remote_button`
 - `test_voiceover_observes_the_focused_card_after_the_startup_deadline`
-- `test_settings_apps_list_is_opened_again_in_one_new_settings_process`
 - `test_material_section_order_uses_overlapping_native_scroll_search`
 - `test_both_countdown_edit_routes_typecheck_with_the_current_initializer`
 - `test_localized_pdf_recovery_title_compiles_with_the_real_document_kind`
