@@ -62,6 +62,17 @@ class RetryResultTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             manifest.validate_results(case("testA", "failed") + case("testA", "failed"), ["testA"], 27)
 
+    def test_a_deferred_retry_at_the_end_of_the_job_is_paired_with_its_failure(self):
+        retry = "TAKUPOKE_UI_RETRY_SELECTED phase=p0 -only-testing:PickerTapChecks/ApplicationChecks/" + FILES + "\n"
+        text = log([(FILES, "failed"), ("testA", "passed")], selected=[["testA", FILES]],
+                   extra=retry + case(FILES, "failed"))
+        self.assertEqual(waiver.failed_tests(text, {FILES}), [FILES])
+        text = log([(FILES, "failed"), ("testA", "passed")], selected=[["testA", FILES]],
+                   extra=retry + case(FILES, "passed") + case("testA", "failed"))
+        # A passed case never runs again; an extra result is rejected.
+        with self.assertRaisesRegex(ValueError, "lacks its exact result"):
+            waiver.failed_tests(text, {FILES})
+
     def test_waiver_parsing_counts_a_passed_retry_as_passed(self):
         text = log([("testA", "failed"), ("testA", "passed"), (FILES, "failed"), (FILES, "failed")],
                    selected=[["testA", FILES]])
@@ -116,6 +127,20 @@ def manual_log(test, *results, reached=True, extra=""):
     text += "".join(f"Test Case '-[PickerTapChecks.ManualAssistanceChecks {test}]' {result} (1.0 seconds).\n"
                     for result in results)
     return text + extra
+
+
+class LocalizedManualTwinTests(unittest.TestCase):
+    def test_localized_manual_jobs_use_the_manual_suite_and_step(self):
+        test = manifest.MANUAL_CASES[0]
+        ios27 = f"native-localization / Native iOS / localization-27-manual-{test}"
+        ios26 = f"native-localization / Native iOS / localization-26-manual-{test}"
+        line = f"Test Case '-[PickerTapChecks.ManualAssistanceChecks {test}]' passed (1.0 seconds).\n"
+        self.assertEqual(waiver.twin_passed(ios27, {"name": ios26, "status": "completed", "conclusion": "success"},
+                                            line), {test})
+        job = {"name": ios27, "status": "completed", "conclusion": "failure", "steps": [
+            {"name": "Test localized manual correction and recovery", "conclusion": "failure"}]}
+        self.assertEqual(waiver.waivable_job(job, manual_log(test, "failed", "failed"), frozenset(),
+                                             covered=frozenset({test})), [])
 
 
 class GateTwinTests(unittest.TestCase):

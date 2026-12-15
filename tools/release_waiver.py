@@ -47,12 +47,12 @@ IOS26_SUBSTITUTES = {
         "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges"),
 }
 ALL_WAIVABLE = WAIVABLE_TESTS | IOS27_NOTIFICATION_TESTS
-TEST_STEPS = ("Exercise ", "Test real product UI")
+TEST_STEPS = ("Exercise ", "Test real product UI", "Test localized manual correction")
 SELECTED = re.compile(r"TAKUPOKE_UI_SELECTED phase=\S+ (.+)$")
 SELECTOR = re.compile(r"-only-testing:PickerTapChecks/ApplicationChecks/(test\w+)")
 CASE = re.compile(r"Test Case '-\[PickerTapChecks\.ApplicationChecks (test\w+)\]' (passed|failed|skipped) \(")
 MANUAL_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.ManualAssistanceChecks (test\w+)\]' (passed|failed|skipped) \(")
-MANUAL_JOB = re.compile(r"Manual correction iOS (?:26|27) / (test\w+)")
+MANUAL_JOB = re.compile(r"(?:Manual correction iOS (?:26|27) / |native-localization / Native iOS / localization-(?:26|27)-manual-)(test\w+)")
 TIMESTAMP = re.compile(r"^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ")
 
 
@@ -99,7 +99,7 @@ def failed_tests(log, waived):
         raise ValueError("The runner did not report that every selected phase ran")
     if other or set(failed) - set(selected) or set(passed) - set(selected):
         raise ValueError("Unexpected or skipped test results")
-    # A failed case is retried once in the same job (ui_test_manifest.RETRY_ARGUMENTS); the
+    # A failed case is retried once at the end of the same job (ui_retry.py); the
     # retry's result is that run's outcome. Missing, extra or unretried results stay rejected.
     try:
         outcomes, _ = retry_results(results, list(selected.elements()))

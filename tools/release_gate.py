@@ -66,7 +66,7 @@ def job_log(job_id):
     return result.stdout
 
 
-def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
+def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log, covered_out=None):
     """Accept unsuccessful required checks only as the user's exact waiver allows."""
     by_name = {job.get("name"): job for job in jobs}
     accepted = {}
@@ -133,6 +133,8 @@ def require_waived(jobs, *, run_id, attempt, commit, waived, read_log=job_log):
         accept(job)
     if waived and not accepted:
         raise ValueError("A waiver was given but no required check needed it; publish without it")
+    if covered_out is not None:
+        covered_out.update(covered_by_twin)
     for name, tests in sorted(covered_by_twin.items()):
         print(f"iOS 27 failure covered by its iOS 26 twin: {name}: {', '.join(tests)}", flush=True)
     for name, tests in sorted(accepted.items()):

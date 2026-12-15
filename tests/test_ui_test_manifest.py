@@ -2197,8 +2197,8 @@ METHOD
             self.assertEqual(block.count("bash tools/test-app-ui.sh"), 1, job)
             self.assertLessEqual(step + 120 + (preparation + 2) * 60, minutes * 60, job)
         localization = (ROOT / ".github/workflows/ios-localization.yml").read_text(encoding="utf-8")
-        self.assertIn('run: python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 '
-                      '"App UI runner" bash tools/test-app-ui.sh\n', localization)
+        self.assertIn('run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3900 )) python3 -B tools/timed_command.py '
+                      '--timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh\n', localization)
         self.assertLessEqual(3900 + 120 + (5 + 2) * 60, 75 * 60)
         self.assertNotIn("test-manual-ui.sh", simulator)
         probe=(ROOT/".github/workflows/manual-input-native-probe.yml").read_text(encoding="utf-8")

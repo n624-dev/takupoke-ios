@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`84f25a3369f22b255365b578321f3674a91b70957c00ad1368712e0d43a4ad00`
+`7643406afe9738d06552805885fd4f4305e38c40c92737a87503c8a4de96f501`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -92,6 +92,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tests/ui/ApplicationFixture+ServiceWarnings.swift](../../tests/ui/ApplicationFixture+ServiceWarnings.swift)
 - [tools/recovery_warning_fixture.py](../../tools/recovery_warning_fixture.py)
 - [tests/ui/ApplicationFixture+Performance.swift](../../tests/ui/ApplicationFixture+Performance.swift)
+- [tools/ui_retry.py](../../tools/ui_retry.py)
 
 ## [tests/MainColorTests.swift](../../tests/MainColorTests.swift)
 
@@ -389,6 +390,8 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail`
+- `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
+- `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
 
@@ -505,3 +508,16 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testLargeWorkbookAcceptsInputAndClosesDuringVerification`
 - `testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload`
 - `testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules`
+
+## [tests/test_ui_retry.py](../../tests/test_ui_retry.py)
+
+- `test_only_failed_cases_of_a_complete_phase_are_retried`
+- `test_incomplete_or_runner_failures_are_not_retried`
+- `test_the_ios26_voiceover_skip_is_expected`
+- `test_the_cli_reads_selectors_and_manual_suite`
+- `test_waits_until_ten_minutes_after_the_simulator_was_ready`
+- `test_too_many_cases_or_a_close_deadline_skip_the_retry`
+- `test_retried_results_verify_as_one_run`
+- `test_app_runner_defers_failed_cases_to_the_end`
+- `test_manual_runner_defers_its_retry`
+- `test_release_runners_receive_their_deadline`

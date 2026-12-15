@@ -252,7 +252,7 @@ else: print('Synthetic Xcode version')
                              missing_frontend=False, probe_case=None, fail_tests=False,
                              duplicate_result=False, fail_notification=False,
                              fail_notification_boot=False, fail_case=None, omit_identity=False,
-                             failure_evidence=False, warm_launch=False):
+                             failure_evidence=False, warm_launch=False, fail_once=None, fail_result=None):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -263,7 +263,8 @@ else: print('Synthetic Xcode version')
                          "notification_service_trace.py", "manual_ui_diagnostics.py", "watch_app_hang.py",
                          "boot-simulator-ui.sh", "simulator-ci-trace.sh", "simulator_ci_trace.py",
                          "simulator_failure_screenshot.py", "ui_warning_evidence.py",
-                         "watch_silent_log.py", "ci_failure_summary.py", "xctest_spindump_excerpt.py"):
+                         "watch_silent_log.py", "ci_failure_summary.py", "xctest_spindump_excerpt.py",
+                         "ui_retry.py", "runner_load_log.py"):
                 shutil.copyfile(ROOT / "tools" / name, repo / "tools" / name)
             shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", repo / "tests/ui-warning-evidence.json")
             for name in manifest.CHECK_SOURCES:
@@ -285,8 +286,15 @@ if Path(sys.argv[0]).name == 'xcodebuild':
     tests = [arg.rsplit('/', 1)[1] for arg in args if arg.startswith('-only-testing:')]
     if os.environ.get('OMIT_RESULT'): tests = tests[1:]
     if os.environ.get('DUPLICATE_RESULT') and tests: tests += tests[:1]
+    failed_now = False
     for test in tests:
         status = 'skipped' if os.environ['TKPK_TEST_IOS'] == '26' and test == 'testVoiceOverReadsTimetableCard' else 'passed'
+        once = Path(os.environ['CALLS'] + '.failed-once')
+        if test == os.environ.get('FAIL_ONCE') and not once.exists():
+            once.write_text('1'); status = 'failed'
+        if test == os.environ.get('FAIL_RESULT'):
+            status = 'failed'
+        failed_now = failed_now or status == 'failed'
         if not os.environ.get('OMIT_IDENTITY'):
             owned=args[args.index('-destination')+1].split('id=',1)[1]
             record={'case':'-[PickerTapChecks.ApplicationChecks '+test+']','udid':owned,
@@ -297,6 +305,7 @@ if Path(sys.argv[0]).name == 'xcodebuild':
         print(f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' {status} (1.234 seconds).",
               file=sys.stderr if os.environ['TKPK_TEST_IOS'] == '26' else sys.stdout)
     if 'test-without-building' in args and os.environ.get('FAIL_TESTS'): sys.exit(45)
+    if failed_now: sys.exit(65)
     if os.environ.get('FAIL_CASE') in tests: sys.exit(49)
     if os.environ.get('FAIL_NOTIFICATION') and 'testNotificationControlsAndAppearance' in tests: sys.exit(46)
 elif Path(sys.argv[0]).name == 'log': print('[]')
@@ -360,6 +369,11 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             }
             if fail_case:
                 environment["FAIL_CASE"] = fail_case
+            if fail_once:
+                environment["FAIL_ONCE"] = fail_once
+            if fail_result:
+                environment["FAIL_RESULT"] = fail_result
+            environment["TKPK_UI_RETRY_AFTER_READY_SECONDS"] = "0"
             if warm_launch:
                 environment["TKPK_UI_WARM_LAUNCH"] = "1"
             if fail_notification:
@@ -390,7 +404,8 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                                     capture_output=True, text=True, timeout=15)
             calls = [json.loads(line) for line in calls_file.read_text().splitlines()]
             screenshots = [call for call in calls if call[:3] == ["xcrun", "simctl", "io"] and call[4] == "screenshot"]
-            self.assertEqual(len(screenshots), int(result.returncode != 0), result.stdout + result.stderr)
+            # A case rescued by its deferred retry still captured the screen when it first failed.
+            self.assertEqual(len(screenshots), int(result.returncode != 0 or bool(fail_once)), result.stdout + result.stderr)
             # A failed runner states its short summary exactly once.
             self.assertEqual(result.stdout.count("::group::TAKUPOKE failure summary"), int(result.returncode != 0),
                              result.stdout + result.stderr)
@@ -716,6 +731,31 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertIn("TAKUPOKE_UI_FAILED_PHASES week-motion ", result.stdout)
                 sizes = [call[-1] for call in calls if "content_size" in call]
                 self.assertEqual(sizes, ["large", "large"] + ["extra-small", "extra-extra-extra-large", "accessibility-extra-extra-extra-large"])
+
+    def test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job(self):
+        target = manifest.SHARDS["A"][0]
+        result, calls = self.run_synthetic_runner(27, "A", fail_once=target)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        attempts = [tuple(arg.rsplit("/", 1)[1] for arg in call if arg.startswith("-only-testing:"))
+                    for call in calls if "test-without-building" in call]
+        self.assertEqual(attempts[-1], (target,), "The retry runs last and only the failed case")
+        self.assertEqual(sum(target in attempt for attempt in attempts), 2)
+        uninstall = calls.index(["xcrun", "simctl", "uninstall", "00000000-0000-0000-0000-000000000001",
+                                 "jp.n624.takupoke.app-checks"])
+        self.assertLess(uninstall, max(i for i, call in enumerate(calls) if "test-without-building" in call))
+        self.assertIn(f"TAKUPOKE_UI_RETRY_DEFERRED phase=", result.stdout)
+        self.assertIn(f"TAKUPOKE_UI_RETRY_PASSED phase=", result.stdout)
+        self.assertIn(f"TAKUPOKE_UI_RETRIED {target} outcomes=passed", result.stdout)
+        self.assertNotIn("TAKUPOKE_UI_FAILED_PHASES", result.stdout)
+
+    def test_a_case_that_fails_its_retry_keeps_the_job_failed(self):
+        target = manifest.SHARDS["A"][0]
+        result, calls = self.run_synthetic_runner(27, "A", fail_result=target)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        attempts = [call for call in calls if "test-without-building" in call]
+        self.assertEqual(sum(any(arg.endswith("/" + target) for arg in call) for call in attempts), 2)
+        self.assertIn("TAKUPOKE_UI_RETRY_FAILED phase=", result.stdout)
+        self.assertRegex(result.stdout, r"TAKUPOKE_UI_FAILED_PHASES \S+ retry-\S+")
 
     def test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios(self):
         for ios in (26, 27):

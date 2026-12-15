@@ -338,6 +338,24 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 review.check_coverage(without_files - {next(iter(without_files))}, waived={files})
 
+    def test_coverage_excuses_only_ios27_screens_of_tests_covered_by_ios26(self):
+        files = "testSetupAndMaterialsCancelTheNativeFilePicker"
+        registered = {key: entry for key, entry in evidence.checkpoints().items()
+                      if entry[0] in (files, TEST) and "captureProfile" not in entry[1]}
+        complete = {(key, major, "light", "large", "iPhone 16", language) for key in registered
+                    for major in (26, 27) for language in ("ja", "en")}
+        without_27 = {item for item in complete if not (registered[item[0]][0] == files and item[1] == 27)}
+        without_26 = {item for item in complete if not (registered[item[0]][0] == files and item[1] == 26)}
+        with patch.object(review, "read_json", return_value={"requiredCheckpoints": list(registered)}), \
+                patch.object(review, "checkpoints", return_value=registered):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                review.check_coverage(without_27, covered={files})
+            self.assertIn("Not reviewed on iOS 27 (failed there, passed in its iOS 26 twin): ", output.getvalue())
+            # The iOS 26 screens of a covered test are still required.
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                review.check_coverage(without_26, covered={files})
+
     def test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions(self):
         test = "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption"
         positions = {"merged": "first-day-merged-periods", "next-day": "second-day-first-period"}
@@ -432,6 +450,9 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             review.inspect_archive(rebuilt, **requirements)
         _, images = review.inspect_archive(rebuilt, waived={files}, **requirements)
         self.assertEqual(images, [(CAPTURE, 26, "light", "large", "iPhone 16", "ja")])
+        # An iOS 26 twin covers iOS 27 failures only; an iOS 26 phase still needs its screens.
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            review.inspect_archive(rebuilt, covered={files}, **requirements)
         # A missing screen of any other test is never covered by the waiver.
         with self.assertRaisesRegex(ValueError, "incomplete"):
             review.inspect_archive(self.make_archive(capture=capture, **(failed | {"missing": [CAPTURE]})),
@@ -444,6 +465,40 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             review.validate_run(run, COMMIT, 123, 2)
         review.validate_run(run, COMMIT, 123, 2, waived={"testVoiceOverReadsTimetableCard"})
+        # A run whose failures its iOS 26 twins cover is admitted; review_digest then checks every job.
+        review.validate_run(run, COMMIT, 123, 2, failure_allowed=True)
+        with self.assertRaises(ValueError):
+            review.validate_run(run | {"conclusion": "cancelled"}, COMMIT, 123, 2, failure_allowed=True)
+
+    def test_review_digest_admits_a_failed_run_only_through_the_release_gate(self):
+        import release_gate
+        run = {"id": 123, "run_attempt": 2, "head_sha": COMMIT, "path": ".github/workflows/ios-release.yml",
+               "repository": {"full_name": review.REPO}, "head_branch": "main", "event": "push",
+               "status": "completed", "conclusion": "failure"}
+        failed = "Application iOS 27 UI W2"
+
+        def read(path, pages=False):
+            if path.endswith("/runs/123"):
+                return run
+            if "/jobs" in path:
+                return [{"jobs": [{"name": failed, "conclusion": "failure"}]}]
+            return [{"artifacts": []}]
+
+        def covered(jobs, *, covered_out, waived, **_):
+            self.assertEqual(waived, frozenset())
+            covered_out[failed] = ["testSetupAndMaterialsCancelTheNativeFilePicker"]
+            return {}
+
+        with patch.object(release_gate, "require_waived", side_effect=covered) as gate:
+            with self.assertRaisesRegex(ValueError, "Missing screenshot artifacts"):
+                review.review_digest(COMMIT, 123, 2, read=read)
+            gate.assert_called_once()
+        with patch.object(release_gate, "require_waived", side_effect=ValueError("Required check did not succeed")):
+            with self.assertRaisesRegex(ValueError, "Required check did not succeed"):
+                review.review_digest(COMMIT, 123, 2, read=read)
+        failed = "Unrequired job"
+        with self.assertRaisesRegex(ValueError, "successful, completed"):
+            review.review_digest(COMMIT, 123, 2, read=read)
 
     def test_review_checks_exact_commit_attempt_and_file_bytes(self):
         result = self.make_archive()

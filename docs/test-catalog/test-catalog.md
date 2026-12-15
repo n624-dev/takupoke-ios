@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`f9e802824e9c990b64d18d347e20c3514e2f44093891a0ab1ccf4b3ce75b71bf`
+`16aa149cc4f867033887932ce8eb7db41a9c5e7e07c975f7e5368890d666c415`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -131,6 +131,8 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail`
+- `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
+- `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
 

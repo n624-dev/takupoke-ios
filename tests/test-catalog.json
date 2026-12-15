@@ -573,7 +573,8 @@
         "tests/ui/ApplicationFixture+MaterialWarnings.swift",
         "tests/ui/ApplicationFixture+ServiceWarnings.swift",
         "tools/recovery_warning_fixture.py",
-        "tests/ui/ApplicationFixture+Performance.swift"
+        "tests/ui/ApplicationFixture+Performance.swift",
+        "tools/ui_retry.py"
       ],
       "checks": [
         "tests/MainColorTests.swift",
@@ -606,7 +607,8 @@
         "tests/ui/ApplicationChecks+WeekAppearance.swift",
         "tests/ui/ApplicationChecks+CountdownWarnings.swift",
         "tests/ui/ApplicationChecks+ServiceWarnings.swift",
-        "tests/ui/ApplicationChecks+Performance.swift"
+        "tests/ui/ApplicationChecks+Performance.swift",
+        "tests/test_ui_retry.py"
       ]
     },
     {

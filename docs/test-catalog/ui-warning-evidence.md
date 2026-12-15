@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`f1c3a46e4fe58012f5f07b4022d705b405c04933928ee5f7131c4236d3c84d63`
+`046519607d2f7691c735a94ffd09943072058c1832100a59096af063ed9d3040`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -35,9 +35,11 @@ bash tools/test-manual-ui.sh
 - `test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile`
 - `test_scrolled_se_lesson_is_required_in_both_small_language_groups_only`
 - `test_coverage_omits_only_screens_of_waived_tests`
+- `test_coverage_excuses_only_ios27_screens_of_tests_covered_by_ios26`
 - `test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions`
 - `test_waived_failed_phase_is_accepted_only_for_the_waived_tests_missing_screens`
 - `test_waiver_admits_a_failed_review_run_and_reports_unreviewed_screens`
+- `test_review_digest_admits_a_failed_run_only_through_the_release_gate`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
 - `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`
@@ -79,6 +81,8 @@ bash tools/test-manual-ui.sh
 - `test_missing_selected_xcode_frontend_fails_without_running_ui`
 - `test_failed_owned_device_window_does_not_run_ui_and_cleans_up`
 - `test_failed_or_duplicate_batches_run_each_remaining_phase_once_and_fail`
+- `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
+- `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
 

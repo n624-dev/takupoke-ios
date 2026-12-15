@@ -10,6 +10,9 @@ silent_watch_pid=""
 silent_stop_path=""
 # Phases that failed; later phases still run so every selected case has a result.
 ui_failed_phases=""
+# Deferred retry of failed cases at the end of the job (tools/ui_retry.py, 2026-12-15).
+ui_retry_mode=0
+simulator_ready_epoch=0
 last_phase_failed=0
 host_failure_collected=0
 evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
@@ -297,6 +300,7 @@ PY_LANGUAGES
             xcrun simctl ui "$simulator_id" appearance "$appearance"
             [[ "$(xcrun simctl ui "$simulator_id" appearance)" == "$appearance" ]]
         fi
+        simulator_ready_epoch="$(date +%s)"
         stage simulator-ready
     }
     create_simulator
@@ -392,22 +396,30 @@ PY_OWNED_UI
         local phase_args=("$@")
         if [[ -n "$evidence_dir" ]]; then phase_args=(-resultBundlePath "$result_bundle" "$@"); fi
         start_silent_watch "$log_path" "App UI $runtime $evidence_phase"
-        # A failed case is retried once in this job and reported (2026-12-15 user decision,
-        # ui_test_manifest.RETRY_ARGUMENTS); verify_ui_phase accepts only that single retry.
         python3 -B tools/timed_command.py "App UI $runtime shard $shard" xcodebuild "${xcode_args[@]}" \
-            -retry-tests-on-failure -test-iterations 2 "${phase_args[@]}" 2>&1 \
-            | tee "$log_path" | print_simulator_ci_output || phase_status=$?
+            "${phase_args[@]}" 2>&1 | tee "$log_path" | print_simulator_ci_output || phase_status=$?
         stop_silent_watch
+        local deferred=0
         if [[ "$phase_status" == "0" ]] && ! verify_ui_phase "$log_path" "$@"; then
             phase_status=1
-        elif [[ "$phase_status" != "0" ]]; then
-            # Verification reports retries after success; report them for a failed phase too.
-            python3 -B -c 'import sys; sys.path.insert(0, "tools"); from ui_test_manifest import report_retries; report_retries(open(sys.argv[1], encoding="utf-8", errors="replace").read())' "$log_path" || true
+        elif [[ "$phase_status" != "0" && "$ui_retry_mode" == "0" ]]; then
+            # Only test failures of a complete phase are retried, at the end of the job.
+            local retry_cases
+            retry_cases="$(python3 -B tools/ui_retry.py candidates --log "$log_path" --ios "$ios_major" -- "$@" || true)"
+            if [[ -n "$retry_cases" ]]; then
+                deferred=1
+                printf '%s\t%s\t%s\t%s\n' "$evidence_phase" "$log_path" "${content_size:-$initial_text_size}" \
+                    "$(printf '%s ' $retry_cases)" >> "$scratch_dir/deferred-retries"
+                printf '%s\n' "$@" > "$scratch_dir/deferred-$evidence_phase.selectors"
+                printf 'TAKUPOKE_UI_RETRY_DEFERRED phase=%s tests=%s\n' "$evidence_phase" "$(printf '%s ' $retry_cases)"
+            fi
         fi
         capture_failed_simulator_screen "$phase_status" "$simulator_id" "$scratch_dir" "$log_path" > "$fallback_log"
         print_simulator_ci_output "$fallback_log"
         stop_hang_watch
-        if [[ -n "$evidence_dir" ]]; then
+        # A deferred phase's screenshots are collected after its retry; a failed retry keeps
+        # the original phase's failure evidence only, so no screen is captured twice.
+        if [[ -n "$evidence_dir" && "$deferred" == "0" && ! ( "$ui_retry_mode" == "1" && "$phase_status" != "0" ) ]]; then
             local outcome=passed
             if [[ "$phase_status" != 0 ]]; then outcome=failed; fi
             local tests=()
@@ -441,9 +453,132 @@ PY_OWNED_UI
         fi
 
     }
+    needs_fresh_device() {
+        [[ ( "$ios_major" == "26" && "$1" == "notifications" ) ||
+           ( "${TKPK_UI_PROBE_CASE:-all}" == "localization-screens-and-voiceover" && "$1" == "voiceover" ) ]]
+    }
+    collect_deferred_evidence() {
+        # $1 phase, $2 log, $3 result, $4.. the tests to attest
+        local phase="$1" log_path="$2" result="$3"
+        shift 3
+        [[ -n "$evidence_dir" ]] || return 0
+        if [[ "$result" == passed && "$#" == 0 ]]; then return 0; fi
+        collect_app_warning_evidence "$scratch_dir/$phase.xcresult" "$log_path" "$scratch_dir/$phase-failure.log" \
+            "$phase" "$result" "$@"
+    }
+    retry_one_phase() {
+        local phase="$1" log_path="$2" size="$3" tests="$4"
+        local prefix="-only-testing:PickerTapChecks/ApplicationChecks/"
+        local selectors=() all_tests=() remaining=() test selector
+        for test in $tests; do selectors+=("$prefix$test"); done
+        while IFS= read -r selector; do
+            if [[ "$selector" == "$prefix"* ]]; then all_tests+=("${selector#"$prefix"}"); fi
+        done < "$scratch_dir/deferred-$phase.selectors"
+        for test in "${all_tests[@]}"; do
+            if [[ " $tests " != *" $test "* ]]; then remaining+=("$test"); fi
+        done
+        # A clean install: no authorization or data from earlier phases reaches the retry.
+        xcrun simctl uninstall "$simulator_id" jp.n624.takupoke.app-checks >/dev/null 2>&1 || true
+        content_size="$size"
+        xcrun simctl ui "$simulator_id" content_size "$content_size"
+        if [[ "$phase" == text-size-* ]]; then
+            xcrun simctl install "$simulator_id" "$scratch_dir/DerivedData/Build/Products/Debug-iphonesimulator/Takupoke.app"
+            app_container="$(xcrun simctl get_app_container "$simulator_id" jp.n624.takupoke.app-checks data)"
+            mkdir -p "$app_container/Documents"
+            printf '%s' "$content_size" > "$app_container/Documents/expected-text-size.txt"
+        fi
+        stage "retry-$phase-enter"
+        printf 'TAKUPOKE_UI_RETRY_SELECTED phase=%s %s\n' "$phase" "${selectors[*]}"
+        ui_retry_mode=1
+        check_ui "$scratch_dir/retry-$phase.log" "retry-$phase" "${selectors[@]}" test-without-building
+        ui_retry_mode=0
+        local passed="$last_phase_failed"
+        if [[ "$passed" == "0" ]]; then
+            cat "$log_path" "$scratch_dir/retry-$phase.log" > "$scratch_dir/combined-$phase.log"
+            if [[ "$phase" == text-size-* ]]; then
+                python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" \
+                    --log "$scratch_dir/combined-$phase.log" --system-size-only || passed=1
+            else
+                python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --phase "$phase" --mode verify \
+                    --ios "$ios_major" --log "$scratch_dir/combined-$phase.log" || passed=1
+            fi
+        fi
+        if [[ "$passed" == "0" ]] && collect_deferred_evidence "$phase" "$log_path" passed "${remaining[@]}"; then
+            if [[ "$phase" != text-size-* ]]; then cat "$scratch_dir/retry-$phase.log" >> "$scratch_dir/suite.log"; fi
+            local kept="" item
+            for item in $ui_failed_phases; do [[ "$item" == "$phase" ]] || kept="${kept:+$kept }$item"; done
+            ui_failed_phases="$kept"
+            printf 'TAKUPOKE_UI_RETRY_PASSED phase=%s tests=%s\n' "$phase" "$tests"
+        else
+            # Keep only the original phase's evidence so no screen is attested twice.
+            if [[ -n "$evidence_dir" ]]; then rm -rf "${evidence_dir:?}/ios-$ios_major-retry-$phase"; fi
+            collect_deferred_evidence "$phase" "$log_path" failed "${all_tests[@]}" || true
+            printf 'TAKUPOKE_UI_RETRY_FAILED phase=%s tests=%s\n' "$phase" "$tests"
+        fi
+        stage "retry-$phase-complete"
+    }
+    run_deferred_retries() {
+        [[ -s "$scratch_dir/deferred-retries" ]] || return 0
+        local phase log_path size tests all=() logs=() fresh=0 plan
+        while IFS=$'\t' read -r phase log_path size tests; do
+            for test in $tests; do all+=("$test"); done
+            logs+=(--log "$log_path")
+            if needs_fresh_device "$phase"; then fresh=1; fi
+        done < "$scratch_dir/deferred-retries"
+        plan="$(python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
+            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --fresh-device "$fresh" "${logs[@]}" "${all[@]}")" \
+            || plan="skip planning failed"
+        if [[ "$plan" != wait\ * ]]; then
+            printf 'TAKUPOKE_UI_RETRY_SKIPPED reason=%s\n' "${plan#skip }"
+            while IFS=$'\t' read -r phase log_path size tests; do
+                local selected=() selector prefix="-only-testing:PickerTapChecks/ApplicationChecks/"
+                while IFS= read -r selector; do
+                    if [[ "$selector" == "$prefix"* ]]; then selected+=("${selector#"$prefix"}"); fi
+                done < "$scratch_dir/deferred-$phase.selectors"
+                content_size="$size"
+                collect_deferred_evidence "$phase" "$log_path" failed "${selected[@]}" || true
+            done < "$scratch_dir/deferred-retries"
+            return 0
+        fi
+        local wait="${plan#wait }"
+        local round
+        for round in same fresh; do
+            local entries=()
+            while IFS= read -r line; do
+                phase="${line%%$'\t'*}"
+                if { [[ "$round" == fresh ]] && needs_fresh_device "$phase"; } ||
+                   { [[ "$round" == same ]] && ! needs_fresh_device "$phase"; }; then entries+=("$line"); fi
+            done < "$scratch_dir/deferred-retries"
+            [[ "${#entries[@]}" -gt 0 ]] || continue
+            if [[ "$round" == fresh ]]; then
+                # These phases need a device without an earlier Runner batch; its boot load is
+                # waited out like the first one.
+                collect_launch_trace
+                stop_simulator_ci_trace
+                shutdown_simulator
+                xcrun simctl delete "$simulator_id"
+                simulator_id=""
+                create_simulator
+                boot_simulator
+            fi
+            wait="$(python3 -c 'import sys,time; print(max(0, int(float(sys.argv[1]) + float(sys.argv[2]) - time.time())))' \
+                "$simulator_ready_epoch" "$(python3 -B -c 'import sys; sys.path.insert(0, "tools"); import ui_retry; print(ui_retry.RETRY_AFTER_READY_SECONDS)')")"
+            printf 'TAKUPOKE_UI_RETRY_WAIT seconds=%s round=%s\n' "$wait" "$round"
+            sleep "$wait"
+            local entry
+            for entry in "${entries[@]}"; do
+                IFS=$'\t' read -r phase log_path size tests <<< "$entry"
+                retry_one_phase "$phase" "$log_path" "$size" "$tests"
+            done
+        done
+        if [[ -z "$ui_failed_phases" ]]; then
+            python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode verify --ios "$ios_major" --log "$scratch_dir/suite.log"
+        fi
+    }
     # Reuse the build and owned device. Start the motion measurement before
     # recovery/OCR, with the same gestures and case data. Keep separate input
-    # Runner sessions and notification automation last. Never retry a phase.
+    # Runner sessions and notification automation last. A phase is never rerun; only its failed
+    # cases are retried once at the end of the job (run_deferred_retries).
     : > "$scratch_dir/suite.log"
     python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode phases > "$scratch_dir/phases"
     while IFS= read -r phase; do
@@ -488,9 +623,9 @@ PY_OWNED_UI
             printf '%s' "$content_size" > "$app_container/Documents/expected-text-size.txt"
             printf 'TAKUPOKE_UI_SELECTED phase=%s %s\n' "text-size-$content_size" \
                 -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize
-            check_ui "$scratch_dir/os-size.log" "text-size-$content_size" -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize test-without-building
+            check_ui "$scratch_dir/os-size-$content_size.log" "text-size-$content_size" -only-testing:PickerTapChecks/ApplicationChecks/testTimetableUsesSystemTextSize test-without-building
             if [[ "$last_phase_failed" == "0" ]]; then
-                python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" --log "$scratch_dir/os-size.log" --system-size-only
+                python3 -B tools/ui_test_manifest.py --shard "$shard" --mode verify --ios "$ios_major" --log "$scratch_dir/os-size-$content_size.log" --system-size-only
             fi
             stage "text-size-$content_size-complete"
         done
@@ -498,6 +633,7 @@ PY_OWNED_UI
     if [[ "${TKPK_UI_PROBE_CASE:-all}" == "notifications" ]]; then
         python3 -B tools/notification_service_trace.py "$simulator_id" || true
     fi
+    run_deferred_retries
     if [[ -n "$ui_failed_phases" ]]; then
         # Every phase has run once. Fail while the owned device still exists, so the
         # cleanup collects the host, runtime and accessibility diagnostics before deleting it.

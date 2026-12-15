@@ -138,7 +138,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 4200 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4200 )) python3 -B tools/timed_command.py --timeout 4200 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -192,7 +192,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4500 )) python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -246,7 +246,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 5100 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 5100 )) python3 -B tools/timed_command.py --timeout 5100 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -303,7 +303,7 @@ jobs:
       - name: Exercise app screens with synthetic data
         run: |
           set -euo pipefail
-          python3 -B tools/timed_command.py --timeout 4800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4800 )) python3 -B tools/timed_command.py --timeout 4800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh 2>&1 | tee "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
           python3 -B tools/ui_test_manifest.py --shard "$TKPK_UI_SHARD" --mode verify --ios "$TKPK_TEST_IOS" --runner-log --log "$RUNNER_TEMP/takupoke-app-ui-runner-owned.log"
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
@@ -361,7 +361,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Exercise one manual case and require its exact completion
         run: |
-          python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3000 )) python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios27-runtime.py
             bash tools/test-manual-ui.sh
@@ -416,7 +416,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Exercise one manual case and require its exact completion
         run: |
-          python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3000 )) python3 -B tools/timed_command.py --timeout 3000 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios26-runtime.py --hold-export
             bash tools/test-manual-ui.sh
@@ -480,7 +480,7 @@ jobs:
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise the additional warning and recovery routes at standard size
-        run: python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
+        run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3900 )) python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -573,7 +573,7 @@ jobs:
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise warnings at the selected width, appearance and text size
-        run: python3 -B tools/timed_command.py --timeout 1800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
+        run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 1800 )) python3 -B tools/timed_command.py --timeout 1800 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
       - name: Retain the fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

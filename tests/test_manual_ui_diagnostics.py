@@ -283,7 +283,9 @@ rm() { echo "delete-$*" >> "$CALLS"; }
         self.assertIn("settings['PRODUCT_BUNDLE_IDENTIFIER']='" + module.BUNDLE + "'", (ROOT / 'tools/app_test_project.py').read_text())
         self.assertIn('${TKPK_MANUAL_DIAGNOSTICS:-0}', runner)
         self.assertIn("any(status!='passed' for outcomes in final.values() for status in outcomes)", runner)
-        self.assertIn('-retry-tests-on-failure -test-iterations 2', runner)
+        self.assertNotIn('-retry-tests-on-failure', runner)
+        self.assertIn('tools/ui_retry.py candidates', runner)
+        self.assertIn('TAKUPOKE_UI_RETRY_SELECTED phase=manual', runner)
         self.assertIn('app.wait(for:.runningForeground,timeout:10)', checks)
         self.assertLess(checks.index('guard app.state != .notRunning'), checks.index('        app.activate()'))
         three = checks.split('func testThreeFieldsRequireEachAcknowledgementAndFourRefuses()', 1)[1].split('func test', 1)[0]

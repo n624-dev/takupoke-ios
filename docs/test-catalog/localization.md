@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`f07cb31400296a493c98e759abb49fab30ca6bacfee754a104547fa18bb4020c`
+`e4b7090704a36b6de22b6198ae65113b9f7dbd0b385d1905d82e3f49a4cc30ca`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -52,9 +52,11 @@ bash tools/test-manual-ui.sh
 - `test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile`
 - `test_scrolled_se_lesson_is_required_in_both_small_language_groups_only`
 - `test_coverage_omits_only_screens_of_waived_tests`
+- `test_coverage_excuses_only_ios27_screens_of_tests_covered_by_ios26`
 - `test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions`
 - `test_waived_failed_phase_is_accepted_only_for_the_waived_tests_missing_screens`
 - `test_waiver_admits_a_failed_review_run_and_reports_unreviewed_screens`
+- `test_review_digest_admits_a_failed_run_only_through_the_release_gate`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
 - `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`

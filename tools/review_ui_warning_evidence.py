@@ -66,9 +66,10 @@ def evidence_name(group, attempt):
     return f"warning-evidence-{group}-attempt-{attempt}"
 
 
-def validate_run(run, commit, run_id, attempt, waived=frozenset()):
-    # A user waiver (release_waiver.py) admits a failed attempt; its jobs are checked separately.
-    concluded = ("success", "failure") if waived else ("success",)
+def validate_run(run, commit, run_id, attempt, waived=frozenset(), failure_allowed=False):
+    # A user waiver or an iOS 26 twin (release_waiver.py) admits a failed attempt; its jobs are
+    # checked separately.
+    concluded = ("success", "failure") if waived or failure_allowed else ("success",)
     if (run.get("id") != run_id or run.get("run_attempt") != attempt or run.get("head_sha") != commit
             or run.get("path") != ".github/workflows/ios-release.yml"
             or run.get("repository", {}).get("full_name") != REPO or run.get("head_branch") != "main"
@@ -78,8 +79,10 @@ def validate_run(run, commit, run_id, attempt, waived=frozenset()):
 
 
 def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iPhone 16", profile="ja",
-                    expected_tests=None, artifact_group=None, waived=frozenset()):
+                    expected_tests=None, artifact_group=None, waived=frozenset(), covered=frozenset()):
     registered = checkpoints()
+    # Tests that failed on iOS 27 and passed in their iOS 26 twin are excused on iOS 27 only.
+    waived = frozenset(waived) | (frozenset(covered) if major == 27 else frozenset())
     waived_ids = {identifier for identifier, (test, _) in registered.items() if test in waived}
     expected_language = language_settings(profile)
     small_timetable_artifact = profile in SMALL_TIMETABLE_ARTIFACTS and artifact_group == SMALL_TIMETABLE_ARTIFACTS[profile]
@@ -170,7 +173,7 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
     return digest.hexdigest(), images
 
 
-def check_coverage(images, waived=frozenset()):
+def check_coverage(images, waived=frozenset(), covered=frozenset()):
     images = set(images)
     required = set(read_json(CATALOG)["requiredCheckpoints"])
     registered = checkpoints()
@@ -213,7 +216,11 @@ def check_coverage(images, waived=frozenset()):
     unreviewed = sorted(item for item in missing if registered.get(item.split("/", 1)[0], ("",))[0] in waived)
     if unreviewed:
         print("Not reviewed under the user's waiver: " + ", ".join(unreviewed), flush=True)
-    missing = [item for item in missing if item not in unreviewed]
+    twin_only = sorted(item for item in missing if item not in unreviewed and item.endswith("/iOS 27")
+                       and registered.get(item.split("/", 1)[0], ("",))[0] in covered)
+    if twin_only:
+        print("Not reviewed on iOS 27 (failed there, passed in its iOS 26 twin): " + ", ".join(twin_only), flush=True)
+    missing = [item for item in missing if item not in unreviewed and item not in twin_only]
     if absent or missing:
         raise ValueError("Screenshot verification is incomplete. Missing route or native capture: "
                          + ", ".join(sorted(absent) + missing))
@@ -221,14 +228,19 @@ def check_coverage(images, waived=frozenset()):
 
 def review_digest(commit, run_id, attempt, read=gh, waived=frozenset(), read_log=None):
     base = f"repos/{REPO}/actions"
-    validate_run(read(f"{base}/runs/{run_id}"), commit, run_id, attempt, waived)
-    if waived:
+    run = read(f"{base}/runs/{run_id}")
+    validate_run(run, commit, run_id, attempt, waived, failure_allowed=True)
+    by_twin = {}
+    if run.get("conclusion") != "success":
         from release_gate import REQUIRED, job_log, require_waived
         jobs = [job for page in read(f"{base}/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", pages=True)
                 for job in page["jobs"]]
         if any(job.get("conclusion") != "success" for job in jobs if job.get("name") in REQUIRED):
             require_waived(jobs, run_id=run_id, attempt=attempt, commit=commit, waived=waived,
-                           read_log=read_log or job_log)
+                           read_log=read_log or job_log, covered_out=by_twin)
+        elif not waived:
+            validate_run(run, commit, run_id, attempt)
+    covered = frozenset(test for tests in by_twin.values() for test in tests)
     pages = read(f"{base}/runs/{run_id}/artifacts?per_page=100", pages=True)
     by_name = {}
     expected = {evidence_name(group, attempt): (*context, "ja", group) for group, context in ARTIFACTS.items()}
@@ -260,11 +272,11 @@ def review_digest(commit, run_id, attempt, read=gh, waived=frozenset(), read_log
             digest, observed = inspect_archive(path, commit=commit, run_id=run_id, attempt=attempt,
                                                major=major, expected_device=device, profile=profile,
                                                expected_tests=dedicated_tests.get(name), artifact_group=group,
-                                               waived=waived)
+                                               waived=waived, covered=covered)
             evidence[name] = digest
             images.extend(observed)
             path.unlink()
-    check_coverage(images, waived)
+    check_coverage(images, waived, covered)
     if duplicates := [entry[0] for entry, count in Counter(images).items() if count > 1]:
         raise ValueError("Ambiguous screenshot evidence: " + ", ".join(sorted(duplicates)))
     return hashlib.sha256(json.dumps(evidence, sort_keys=True).encode("utf-8")).hexdigest()

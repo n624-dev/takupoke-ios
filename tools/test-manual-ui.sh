@@ -17,12 +17,14 @@ if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
     evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
 fi
 diagnostic_started="$(python3 -c 'import time; print(time.time())')"
+manual_bundle="$scratch_dir/ManualResults.xcresult"
+manual_evidence_log="$scratch_dir/manual-ui.log"
 stage() { printf 'TAKUPOKE_MANUAL_RUNNER stage=%s\n' "$1"; }
 collect_manual_warning_evidence() {
     local result="$1"
     local size="$2"
-    python3 -B tools/ui_warning_evidence.py --xcresult "$scratch_dir/ManualResults.xcresult" \
-        --log "$scratch_dir/manual-ui.log" --fallback-log "$scratch_dir/owned-failure.log" \
+    python3 -B tools/ui_warning_evidence.py --xcresult "$manual_bundle" \
+        --log "$manual_evidence_log" --fallback-log "$scratch_dir/owned-failure.log" \
         --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$runtime_version-manual" --commit "$GITHUB_SHA" \
         --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "iPhone 16" \
         --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
@@ -143,21 +145,64 @@ if [[ -n "$evidence_dir" ]]; then
     xcrun simctl ui "$simulator_id" appearance light
     [[ "$(xcrun simctl ui "$simulator_id" appearance)" == light ]]
 fi
+simulator_ready_epoch="$(date +%s)"
 stage boot-complete
 stage test-enter
 python3 -B tools/watch_silent_log.py --log "$scratch_dir/manual-ui.log" --stop "$scratch_dir/silent-observer.stop" \
     --label "Manual UI ${manual_case:-all}" &
 silent_watch_pid=$!
-# A failed case is retried once in this job and reported (2026-12-15 user decision).
 manual_status=0
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
-    "${build_args[@]}" "${diagnostic_args[@]}" -retry-tests-on-failure -test-iterations 2 \
-    "$only_testing" test-without-building \
+    "${build_args[@]}" "${diagnostic_args[@]}" "$only_testing" test-without-building \
     2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output || manual_status=$?
 stop_silent_watch
-if [[ "${manual_status:-0}" != 0 ]]; then
-    python3 -B -c 'import sys; sys.path.insert(0, "tools"); from ui_test_manifest import report_retries; report_retries(open(sys.argv[1], encoding="utf-8", errors="replace").read(), "ManualAssistanceChecks")' "$scratch_dir/manual-ui.log" || true
-    exit "$manual_status"
+if [[ "$manual_status" != 0 ]]; then
+    # Deferred retry (2026-12-15 user decision, tools/ui_retry.py): a completed run whose cases
+    # only failed runs those cases once more, no earlier than 10 minutes after the boot.
+    retry_tests=()
+    if [[ "$only_testing" == *"/ManualAssistanceChecks/"* ]]; then
+        retry_selection=("$only_testing")
+    else
+        retry_selection=()
+        while IFS= read -r case_name; do
+            retry_selection+=("-only-testing:PickerTapChecks/ManualAssistanceChecks/$case_name")
+        done < <(python3 -B -c 'import sys; sys.path.insert(0, "tools"); from ui_test_manifest import MANUAL_CASES; print("\n".join(MANUAL_CASES))')
+    fi
+    while IFS= read -r case_name; do retry_tests+=("$case_name"); done < <(
+        python3 -B tools/ui_retry.py candidates --log "$scratch_dir/manual-ui.log" --suite ManualAssistanceChecks \
+            --ios "${runtime_version%%.*}" -- "${retry_selection[@]}" 2>/dev/null || true)
+    retry_plan="skip no retryable case"
+    if [[ "${#retry_tests[@]}" -gt 0 ]]; then
+        retry_plan="$(python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
+            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --suite ManualAssistanceChecks \
+            --log "$scratch_dir/manual-ui.log" "${retry_tests[@]}")" || retry_plan="skip planning failed"
+    fi
+    if [[ "$retry_plan" != wait\ * ]]; then
+        printf 'TAKUPOKE_UI_RETRY_SKIPPED phase=manual reason=%s\n' "${retry_plan#skip }"
+        exit "$manual_status"
+    fi
+    printf 'TAKUPOKE_UI_RETRY_WAIT phase=manual seconds=%s tests=%s\n' "${retry_plan#wait }" "${retry_tests[*]}"
+    sleep "${retry_plan#wait }"
+    # A clean install: no authorization or data from the failed run reaches the retry.
+    xcrun simctl uninstall "$simulator_id" jp.n624.takupoke.app-checks >/dev/null 2>&1 || true
+    retry_args=()
+    for case_name in "${retry_tests[@]}"; do retry_args+=("-only-testing:PickerTapChecks/ManualAssistanceChecks/$case_name"); done
+    retry_diagnostics=("${diagnostic_args[@]}")
+    if [[ "${#diagnostic_args[@]}" -gt 2 ]]; then
+        manual_bundle="$scratch_dir/ManualRetryResults.xcresult"
+        retry_diagnostics=(-collect-test-diagnostics never -resultBundlePath "$manual_bundle")
+    fi
+    manual_evidence_log="$scratch_dir/manual-retry.log"
+    printf 'TAKUPOKE_UI_RETRY_SELECTED phase=manual %s\n' "${retry_args[*]}"
+    manual_status=0
+    python3 -B tools/timed_command.py 'Manual UI deferred retry' xcodebuild \
+        "${build_args[@]}" "${retry_diagnostics[@]}" "${retry_args[@]}" test-without-building \
+        2>&1 | tee "$scratch_dir/manual-retry.log" | print_simulator_ci_output || manual_status=$?
+    cat "$scratch_dir/manual-retry.log" >> "$scratch_dir/manual-ui.log"
+    if [[ "$manual_status" != 0 ]]; then
+        printf 'TAKUPOKE_UI_RETRY_FAILED phase=manual tests=%s\n' "${retry_tests[*]}"
+        exit "$manual_status"
+    fi
 fi
 stage test-complete
 stage completion-verification-enter

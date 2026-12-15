@@ -450,7 +450,7 @@ def validate_execution_identities(log, expected, simulator, runtime, suite):
         raise ValueError("Invalid UI execution identity scope")
     target = uuid.UUID(simulator)
     records = re.findall(r"(?m)^[ \t]*TAKUPOKE_UI_EXECUTION_IDENTITY ([^\r\n]+)$", log)
-    # One identity per run: a case retried once in the same job (RETRY_ARGUMENTS) has two.
+    # One identity per run: a case retried once at the end of the job (ui_retry.py) has two.
     results = re.findall(r"Test Case '-\[PickerTapChecks\." + re.escape(suite)
                          + r" (test\w+)\]' (passed|failed|skipped) \(", log)
     runs = Counter(expected)
@@ -486,18 +486,17 @@ def validate_execution_identities(log, expected, simulator, runtime, suite):
         raise ValueError("Native UI identities differ from selected cases")
 
 
-# 2026-12-15 (user decision): xcodebuild retries a failed case once in the same job
-# (-retry-tests-on-failure -test-iterations 2). A case therefore has one result, or a failure
-# followed by its single retry. Every retry is reported (TAKUPOKE_UI_RETRIED) and never hidden.
-RETRY_ARGUMENTS = ("-retry-tests-on-failure", "-test-iterations", "2")
+# 2026-12-15 (user decision): a failed case is retried once at the end of its job
+# (tools/ui_retry.py). A case therefore has one result, or a failure followed later in the log by
+# its single retry. Every retry is reported (TAKUPOKE_UI_RETRIED) and never hidden.
 
 
 def retry_results(results, expected):
     """Map each expected case to the outcomes of its runs and list the retried cases.
 
     `results` are (test, status) pairs in log order and `expected` lists each selected run (a case
-    may be selected more than once). Every run uses RETRY_ARGUMENTS, so a failed result is always
-    followed by its single retry; the retry's status is that run's outcome. Unexpected or missing
+    may be selected more than once). A failed result is followed later by its single deferred
+    retry (tools/ui_retry.py) when the job retried it; the retry's status is that run's outcome. Unexpected or missing
     cases and any other number of runs are rejected.
     """
     wanted = Counter(expected)
@@ -521,17 +520,6 @@ def retry_results(results, expected):
             raise ValueError(f"XCTest completion differs from selection: {test} {statuses}")
         final[test] = outcomes
     return final, sorted(retried)
-
-
-def report_retries(log, suite="ApplicationChecks"):
-    """Print every retried case of a phase that failed before its verification (best effort)."""
-    runs = {}
-    pattern = rf"Test Case '-\[PickerTapChecks\.{suite} (test\w+)\]' (passed|skipped|failed) \("
-    for test, status in re.findall(pattern, log):
-        runs.setdefault(test, []).append(status)
-    for test, statuses in sorted(runs.items()):
-        if "failed" in statuses and len(statuses) > 1:
-            print(f"TAKUPOKE_UI_RETRIED {test} outcomes={','.join(statuses)} (phase failed)", flush=True)
 
 
 def validate_results(log, expected, ios):

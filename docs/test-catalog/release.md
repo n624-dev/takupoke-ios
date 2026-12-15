@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`e6a6adb16f0ef96fec9192f0791d511f3a2fa62fde6758e78dcdacad22cba9c1`
+`fe01f4f4fd6125d4616c9177158d40a3f08effc8803cf9297d972ac9d68f5f6d`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -139,11 +139,13 @@ python3 -B -m unittest discover -s tests -v
 - `test_missing_extra_and_unexpected_runs_are_rejected`
 - `test_repeated_selection_keeps_each_run_and_its_retry`
 - `test_verification_reports_retries_and_rejects_a_second_failure`
+- `test_a_deferred_retry_at_the_end_of_the_job_is_paired_with_its_failure`
 - `test_waiver_parsing_counts_a_passed_retry_as_passed`
 - `test_twins_and_manifest_selections`
 - `test_only_tests_passed_by_a_successful_twin_are_covered`
 - `test_a_skipped_ios26_result_never_covers`
 - `test_manual_twins_read_their_own_suite`
+- `test_localized_manual_jobs_use_the_manual_suite_and_step`
 - `test_ios27_failures_covered_by_ios26_need_no_waiver`
 - `test_uncovered_ios27_failures_still_need_the_user_waiver`
 - `test_ios27_only_tests_are_never_covered`

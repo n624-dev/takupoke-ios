@@ -63,6 +63,9 @@ jobs:
       TKPK_UI_HANG_DIAGNOSTICS: '1'
       TKPK_CHECK_LOCALIZATION: '1'
     steps:
+      # A deferred UI retry (tools/ui_retry.py) must finish before the 75-minute job limit.
+      - name: Record the job start
+        run: echo "TKPK_JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -76,10 +79,10 @@ jobs:
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Test real product UI localization with fictional data
         if: matrix.case == ''
-        run: python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
+        run: TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 3900 )) python3 -B tools/timed_command.py --timeout 3900 --cleanup-grace 120 "App UI runner" bash tools/test-app-ui.sh
       - name: Test localized manual correction and recovery
         if: matrix.case != ''
-        run: bash tools/test-manual-ui.sh
+        run: TKPK_UI_RUNNER_DEADLINE=$(( TKPK_JOB_STARTED + 75 * 60 - 300 )) bash tools/test-manual-ui.sh
       - name: Retain localized fictional screenshots and manifests for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
