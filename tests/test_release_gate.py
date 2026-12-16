@@ -185,3 +185,77 @@ class ReleaseGateTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, message):
                         gate.main()
                     verify.assert_not_called()
+
+
+class OwnerOverrideTests(unittest.TestCase):
+    """2026-12-16 owner decision: publish a tested run's source without the check and review gates."""
+
+    def setUp(self):
+        self.source, self.commit = "a" * 40, "b" * 40
+        self.override = f"Owner override {self.source} 123.2"
+        self.run = dict(id=123, run_attempt=2, head_sha=self.source, head_branch="main", status="completed",
+                        path=gate.WORKFLOW_PATH, repository=dict(full_name=gate.REPOSITORY))
+        self.files = [dict(filename="tools/release_gate.py"), dict(filename="docs/distribution.md")]
+        self.jobs = [dict(name="Application iOS 26 UI B", conclusion="failure")]
+
+    def read(self, path, *, pages=False):
+        if path.endswith("/runs/123"):
+            return self.run
+        if "/compare/" in path:
+            self.assertTrue(path.endswith(f"/compare/{self.source}...{self.commit}"))
+            return dict(status="ahead", behind_by=0, files=self.files)
+        self.assertTrue(pages)
+        return [dict(jobs=self.jobs)]
+
+    def verify(self, override=None, commit=None):
+        return gate.verify_owner_override(123, 2, commit or self.commit, override or self.override, read=self.read)
+
+    def test_failed_checks_are_reported_but_accepted_for_a_tooling_only_descendant(self):
+        with patch("builtins.print") as printed:
+            self.assertEqual(self.verify(), self.source)
+        self.assertIn("Application iOS 26 UI B: failure", str(printed.call_args_list))
+        self.assertEqual(self.verify(commit=self.source), self.source)
+
+    def test_text_must_name_the_exact_tested_commit_run_and_attempt(self):
+        for text in ("", "Owner override", f"Owner override {self.source} 123.1",
+                     f"Owner override {self.source} 124.2", f"owner override {self.source} 123.2",
+                     f"Owner override {'A' * 40} 123.2", self.override + " "):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "must be"):
+                gate.verify_owner_override(123, 2, self.commit, text, read=self.read)
+        with self.assertRaisesRegex(ValueError, "latest attempt"):
+            self.verify(override=f"Owner override {self.commit} 123.2")
+
+    def test_run_must_be_the_completed_latest_main_attempt_of_the_release_workflow(self):
+        for key, value in (("status", "in_progress"), ("path", "x.yml"), ("head_branch", "feature"),
+                           ("run_attempt", 3), ("repository", dict(full_name="other/repo"))):
+            self.setUp()
+            self.run[key] = value
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "latest attempt"):
+                self.verify()
+
+    def test_app_source_changes_after_the_tested_run_are_refused(self):
+        for files in ([dict(filename="Takupoke/App.swift")],
+                      [dict(filename="tools/publish.py", previous_filename="tools/build-ios.sh")],
+                      [dict(filename="docs/a.md")] * 300):
+            self.files = files
+            with self.subTest(files=files[:1]), self.assertRaises(ValueError):
+                self.verify()
+
+    def test_cli_uses_the_override_instead_of_the_checks_and_refuses_a_waiver_with_it(self):
+        trusted = {"GITHUB_REPOSITORY": gate.REPOSITORY, "GITHUB_REF": "refs/heads/main",
+                   "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ID": "900",
+                   "GITHUB_SHA": self.commit, "TKPK_REVIEW_RUN": "123", "TKPK_REVIEW_ATTEMPT": "2",
+                   "TKPK_OWNER_OVERRIDE": self.override}
+        with patch.dict(os.environ, trusted, clear=True), patch.object(gate, "verify_reviewed_run") as checks, \
+                patch.object(gate, "verify_owner_override") as owner:
+            gate.main()
+        owner.assert_called_once_with(123, 2, self.commit, self.override)
+        checks.assert_not_called()
+        with patch.dict(os.environ, trusted | {"TKPK_WAIVED_TESTS": "x"}, clear=True), \
+                patch.object(gate, "verify_owner_override") as owner, self.assertRaisesRegex(ValueError, "waiver"):
+            gate.main()
+        owner.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

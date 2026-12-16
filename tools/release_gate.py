@@ -3,9 +3,14 @@
 The publishing dispatch does not repeat the checks: it reuses the reviewed run (TKPK_REVIEW_RUN and
 TKPK_REVIEW_ATTEMPT), which must be the latest attempt of a completed main run of the same workflow
 file at the same commit, so it tested exactly the source being published.
+
+TKPK_OWNER_OVERRIDE (2026-12-16 owner decision) is the owner's exception: the exact text
+"Owner override <tested commit> <run>.<attempt>" publishes that run's tested source without the
+required-check and screenshot-review gates, from a later main commit that changes only release tooling.
 """
 import json
 import os
+import re
 import subprocess
 from release_waiver import failed_tests, ios26_counterpart, ios26_twin, manual_failed_tests, MANUAL_JOB, parse as parse_waiver, twin_passed, waivable_job
 from ui_test_manifest import ALL_UI_REQUIRED_JOBS
@@ -150,6 +155,43 @@ def verify_reviewed_run(run_id, attempt, commit, *, read=api, waived=frozenset()
     print(f"All required checks succeeded in run {run_id} attempt {attempt} for {commit}.", flush=True)
 
 
+# A later main commit may add only these files to the tested commit, so the app source stays identical.
+OVERRIDE_FILES = {".github/workflows/ios-release.yml", "tools/release_gate.py", "tools/publish.py",
+                  "tests/test_release_gate.py", "tests/test-catalog.json"}
+OVERRIDE_FOLDERS = ("docs/",)
+
+
+def verify_owner_override(run_id, attempt, commit, override, *, read=api):
+    """Accept the owner's exception only for the latest attempt of a completed run of a tooling-only ancestor."""
+    match = re.fullmatch(r"Owner override ([0-9a-f]{40}) ([1-9][0-9]*)\.([1-9][0-9]*)", override)
+    if not match or int(match[2]) != run_id or int(match[3]) != attempt:
+        raise ValueError("The owner override must be: Owner override <tested commit> <run>.<attempt>")
+    source = match[1]
+    run = read(f"repos/{REPOSITORY}/actions/runs/{run_id}")
+    if (run.get("path") != WORKFLOW_PATH or run.get("status") != "completed" or run.get("head_sha") != source
+            or run.get("head_branch") != "main" or run.get("run_attempt") != attempt
+            or run.get("repository", {}).get("full_name") != REPOSITORY):
+        raise ValueError("The owner override needs the latest attempt of a completed main run at the tested commit")
+    if source != commit:
+        comparison = read(f"repos/{REPOSITORY}/compare/{source}...{commit}")
+        files = comparison.get("files", [])
+        if comparison.get("status") != "ahead" or comparison.get("behind_by") != 0 or len(files) >= 300:
+            raise ValueError("The publishing commit must be a direct descendant of the tested commit")
+        names = {name for item in files for name in (item["filename"], item.get("previous_filename")) if name}
+        if outside := sorted(name for name in names
+                             if name not in OVERRIDE_FILES and not name.startswith(OVERRIDE_FOLDERS)):
+            raise ValueError("The owner override cannot publish source changes made after the tested run: "
+                             + ", ".join(outside))
+    pages = read(f"repos/{REPOSITORY}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", pages=True)
+    jobs = [job for page in pages for job in page["jobs"]]
+    for job in sorted(jobs, key=lambda item: item.get("name", "")):
+        if job.get("name") in REQUIRED and job.get("conclusion") != "success":
+            print(f"Owner override accepts: {job['name']}: {job.get('conclusion')}", flush=True)
+    print(f"Owner override: publishing the source of {source} tested in run {run_id} attempt {attempt}.",
+          flush=True)
+    return source
+
+
 def positive_integer(value):
     if not value.isdigit() or int(value) <= 0:
         raise ValueError("An exact reviewed run and attempt are required")
@@ -167,6 +209,11 @@ def main():
     commit = os.environ.get("GITHUB_SHA", "")
     if run_id == current or len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
         raise ValueError("Invalid publication context")
+    if override := os.environ.get("TKPK_OWNER_OVERRIDE", ""):
+        if os.environ.get("TKPK_WAIVED_TESTS") or os.environ.get("TKPK_WAIVER_APPROVAL"):
+            raise ValueError("The owner override replaces the waiver; leave the waiver inputs empty")
+        verify_owner_override(run_id, attempt, commit, override)
+        return
     waived = parse_waiver(commit, os.environ.get("TKPK_WAIVED_TESTS", ""), os.environ.get("TKPK_WAIVER_APPROVAL", ""))
     verify_reviewed_run(run_id, attempt, commit, waived=waived)
 

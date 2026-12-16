@@ -25,6 +25,9 @@ on:
       waiver_approval:
         description: "The user's exact waiver approval: User waived <commit> <tests>"
         type: string
+      owner_override:
+        description: "Owner exception, replaces both reviews and the check gate: Owner override <tested commit> <run>.<attempt>"
+        type: string
 
 permissions:
   contents: read
@@ -672,7 +675,7 @@ jobs:
     if: >-
       github.repository == 'n624-dev/takupoke-ios' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.review_run != '' && inputs.review_attempt != '' &&
-      inputs.codex_review != '' && inputs.user_review != ''
+      (inputs.owner_override != '' || (inputs.codex_review != '' && inputs.user_review != ''))
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -699,6 +702,7 @@ jobs:
           TKPK_REVIEW_ATTEMPT: ${{ inputs.review_attempt }}
           TKPK_WAIVED_TESTS: ${{ inputs.waived_tests }}
           TKPK_WAIVER_APPROVAL: ${{ inputs.waiver_approval }}
+          TKPK_OWNER_OVERRIDE: ${{ inputs.owner_override }}
         run: python3 -B tools/release_gate.py
       - name: Assign version and build number
         id: version
@@ -724,6 +728,7 @@ jobs:
           TKPK_USER_REVIEW: ${{ inputs.user_review }}
           TKPK_WAIVED_TESTS: ${{ inputs.waived_tests }}
           TKPK_WAIVER_APPROVAL: ${{ inputs.waiver_approval }}
+          TKPK_OWNER_OVERRIDE: ${{ inputs.owner_override }}
         run: python3 -B tools/publish.py --output "$RUNNER_TEMP/takupoke-output"
       - name: Remove build outputs
         if: always()

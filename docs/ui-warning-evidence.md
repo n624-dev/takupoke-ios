@@ -47,6 +47,8 @@ XCTestの失敗画像には、撮影時のテスト名をPNGのチェックサ�
 
 6. 利用者が例外を承認した場合（[テスト保守方針](test-maintenance-policy.md)）、例外のテストの画面は撮影されず、直接レビューの対象から外れる（2026-12-08利用者選択）。レビュー用のSHA-256は `review_ui_warning_evidence.py --waived-tests <テスト> --waiver-approval <承認文>` で求め、出力の「Not reviewed under the user's waiver」の画面を検証記録に未確認として残す。失敗した段階の撮影は、欠けている画面が例外のテストのものだけである場合に限り受理し、失敗時の画像はレビュー対象に含めない。
 
+7. 所有者の例外公開（2026-12-16利用者決定）: 利用者が公開実行の `owner_override` に `Owner override <検査したSHA> <RUN>.<ATTEMPT>` を指定した場合だけ、その実行（完了したmainの最新試行）で検査したコミットのソースを、必須チェックの失敗と画像の直接レビュー・承認入力なしで公開する。公開するmainのコミットは検査したコミットの子孫で、追加の変更が公開ツール（`.github/workflows/ios-release.yml`・`tools/release_gate.py`・`tools/publish.py`・`tests/test_release_gate.py`・`tests/test-catalog.json`）と `docs/` だけの場合に限る（`release_gate.py` の `verify_owner_override`、`publish.py` でも再確認）。成功しなかった必須ジョブはログに残す。`waived_tests`・`waiver_approval`・`codex_review`・`user_review` は空にする。入力が空の通常の公開は従来どおり。
+
 ## 現時点の検証
 
 撮影台帳は必須チェックポイント301件を製品画面のXCTestに接続する。言語別の撮影では画面で観測したアクセシビリティのラベルとアプリが解決した言語・地域をPNGのSHA-256に対応付ける。週の警告は全画面と実要素の切り出しを別々のチェックポイントに登録する。標準文字のiPhone 16では、架空の単独1時限の授業内容が初期画面で読めることを確認する。iPhone SE（第3世代）では、同じ週を実際に縦スクロールして火曜1限の科目・教員・教室とカード全体が表示領域に収まった時点で撮影する。このチェックポイントはiOS 26.5／SDK 27.2／ダーク／標準文字の日本語・英語の小型端末枠に各1枚必要とする。#206の独立した任意訂正ケースは、解除後に残した確認、元のOCR値に戻ったプレビュー、差し替えた訂正の採用を撮り、採用記録を再起動前後に照合する。候補ごとの実行結果と、画像の直接レビュー・公開・実機確認の状況は[検証記録](verification.md)を参照。

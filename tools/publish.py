@@ -9,6 +9,7 @@ import tempfile
 
 from release import ASSETS, sha256, validate
 from review_ui_warning_evidence import require_release_review
+from release_gate import positive_integer, verify_owner_override
 
 
 def gh(*args, output=None):
@@ -68,7 +69,12 @@ def publish(output):
     if api(f"repos/{repo}/commits/main")["sha"] != commit:
         print("A newer main commit exists; this run will not publish.")
         return
-    require_release_review(commit)
+    if override := os.environ.get("TKPK_OWNER_OVERRIDE", ""):
+        # The owner's exception (release_gate.py) replaces both visual reviews; check it again here.
+        verify_owner_override(positive_integer(os.environ.get("TKPK_REVIEW_RUN", "")),
+                              positive_integer(os.environ.get("TKPK_REVIEW_ATTEMPT", "")), commit, override)
+    else:
+        require_release_review(commit)
 
     # Refuse to move latest backwards when an old run is retried. Any download
     # failure aborts publication instead of assuming that no prior release exists.
