@@ -205,6 +205,7 @@ class OwnerOverrideTests(unittest.TestCase):
             self.assertTrue(path.endswith(f"/compare/{self.source}...{self.commit}"))
             return dict(status="ahead", behind_by=0, files=self.files)
         self.assertTrue(pages)
+        self.assertEqual(path, f"repos/{gate.REPOSITORY}/actions/runs/123/attempts/2/jobs?per_page=30")
         return [dict(jobs=self.jobs)]
 
     def verify(self, override=None, commit=None):

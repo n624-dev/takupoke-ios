@@ -1,3 +1,7 @@
+## 2026-12-16 公開前の試行5のジョブ一覧取得で HTTP 502
+
+- `6be70554` の[公開実行49808065031・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/49808065031/job/153462413892) は xcode-27（SDK 27.2 指定）のビルド前に停止。アプリのテストは未開始。対象は実行49676036761の試行5。GitHub API で `per_page=100` の 502 がローカルでも再現し、30件ずつの全ページ取得は成功した。サーバー側の原因は未確定。例外公開の照会だけ30件に減らし、全ページ取得とエラー時の停止を維持する。
+
 ## #248 iOS 27の通常英語で学科行とデータ詳細のAX照会が停止（2026-12-03）
 
 - `f64235b4`、[限定実行47045097249・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/47045097249/attempts/1) の `localization-27-screens-en`、iPhone 16／iOS 27.0（24A434）／SDK 27.2、英語 `en_US`、標準文字。`testNativeLocalizedClassAndDepartmentSettings` はクラス設定の撮影と「Syllabus Department」への遷移を完了。05:56:59 UTCに `ApplicationChecks+Navigation.swift:250` で `No Department Selected` の `StaticText` を取得できず、最終枠はnull、本文枠はy=113〜769pt。操作の配送後、最終AXには実Listと行のButtonがあり、通信ネットワーク工学科の原文ラベルはy=-6〜66.3pt。学科の撮影は未到達。

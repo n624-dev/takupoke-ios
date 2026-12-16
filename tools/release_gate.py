@@ -182,7 +182,7 @@ def verify_owner_override(run_id, attempt, commit, override, *, read=api):
                              if name not in OVERRIDE_FILES and not name.startswith(OVERRIDE_FOLDERS)):
             raise ValueError("The owner override cannot publish source changes made after the tested run: "
                              + ", ".join(outside))
-    pages = read(f"repos/{REPOSITORY}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", pages=True)
+    pages = read(f"repos/{REPOSITORY}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=30", pages=True)
     jobs = [job for page in pages for job in page["jobs"]]
     for job in sorted(jobs, key=lambda item: item.get("name", "")):
         if job.get("name") in REQUIRED and job.get("conclusion") != "success":
