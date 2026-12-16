@@ -59,6 +59,13 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
         releasedAt = CACurrentMediaTime()
         FixtureCITrace.mark("week-motion-release")
         releasePoint = point(body)
+        // 49676036761 (iOS 26 UI B): under load the display link did not fire twice within the
+        // 0.30 s hold, so no pre-release image was drawn (attempts 0, ready geometry observed).
+        // The release handler runs before the page moves; draw the last frame shown while the
+        // finger was still down once more here, from the same window and ready geometry.
+        if fingerDown, badgeImage == nil, badgeFrame != nil, badgeDrawAttempts < 2 {
+            drawBadge(trigger: "release")
+        }
         cancelBadgeCapture()
     }
     func cancelBadgeCapture() {
@@ -186,9 +193,14 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
     }
 
     @objc private func sampleBadge() {
-        guard fingerDown, let frame = badgeFrame, let window = dragBody?.window else { return }
+        guard fingerDown, badgeFrame != nil, dragBody?.window != nil else { return }
         // Wait for a display opportunity after SwiftUI reported the ready geometry.
         guard waitedForBadgeFrame else { waitedForBadgeFrame = true; return }
+        drawBadge(trigger: "display-link")
+    }
+
+    private func drawBadge(trigger: String) {
+        guard let frame = badgeFrame, let window = dragBody?.window else { return }
         badgeDrawAttempts += 1
         let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
         var drewWindow = false
@@ -201,7 +213,7 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
             ["x": value.minX, "y": value.minY, "width": value.width, "height": value.height]
         }
         badgeImage = image
-        badge = ["frame": rectangle(frame), "visible": rectangle(visible)]
+        badge = ["frame": rectangle(frame), "visible": rectangle(visible), "trigger": trigger]
     }
 }
 

@@ -381,6 +381,15 @@ OBSERVE
         self.assertIn('XCTAssertEqual(record["gridMetricReadsDuringMotion"] as? Int, 0,', frames)
         self.assertIn('XCTAssertEqual(record["gridGeometryWritesDuringMotion"] as? Int, 0,', frames)
         self.assertIn('XCTAssertEqual(record["weekContentBuildsAfterArrival"] as? Int, 0,', frames)
+        recorder = (ROOT / "tests/ui/ApplicationFixture+WeekMotion.swift").read_text()
+        # A loaded runner may not fire the display link during the hold; the release handler
+        # runs before the page moves, so it draws the still-pulled frame once as a fallback.
+        released = recorder.split("func released(body: UIView) {", 1)[1].split("\n    }\n", 1)[0]
+        self.assertLess(released.index('drawBadge(trigger: "release")'), released.index("cancelBadgeCapture()"))
+        self.assertIn("if fingerDown, badgeImage == nil, badgeFrame != nil, badgeDrawAttempts < 2", released)
+        self.assertIn('drawBadge(trigger: "display-link")', recorder)
+        self.assertEqual(recorder.count("drawHierarchy("), 1)
+        self.assertEqual(recorder.count("afterScreenUpdates: false"), 1)
         grid_fixture = (ROOT / "tests/ui/ApplicationFixture+Grid.swift").read_text()
         self.assertLess(grid_fixture.index("if isDisplayed && !motion.isRecording"),
                         grid_fixture.index(".accessibilityValue(read())"))

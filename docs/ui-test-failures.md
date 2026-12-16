@@ -8078,3 +8078,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 見立て：起動後12〜22分ほど、設定アプリのアプリ一覧が作られない時間がある。設定アプリの起動し直しでは早まらず、時間がたつと出る。
   - 一覧が出るまで待ったsettingsの1本は、その後の設定アプリ終了（`Failed to terminate com.apple.Preferences`）で失敗し、ジョブ最後のやり直しで成功した。
   - 言語変更の3本は、通知の許可要求に応答がない既知の例外(a)で失敗した。うち1本はやり直しでも同じ失敗。
+
+### リリース実行 49676036761（f0e543ab、2026-12-16）
+- iOS 26 UI B：`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` が1回目・やり直しとも `ApplicationChecks+WeekAppearance.swift:409`（離す前のガラスの撮影がない）で失敗。例外にできないテスト。
+  - やり直しの記録：準備完了の位置は受け取っていた（`badgeReadyObserved=true`）が、撮影の試行は0回（`badgeDrawAttempts=0`）。撮影は画面更新の通知（display link）の2回目で行うが、高負荷で0.30秒の押し続けの間に2回来なかった。
+  - アプリの動き自体は正常（到着0.25秒、完了0.48秒）。テスト側の撮影の仕組みが負荷に弱い。
+  - 対応：利用者の判断で、実行全体の完了後にこのジョブだけ再実行する。並行して、指を離す処理（ページが動き出す前に呼ばれる）で、まだ撮れていなければ押したままの画面を一度だけ撮る修正を `claude/week-badge-capture-at-release` で用意する（mainへの反映は別途承認）。
