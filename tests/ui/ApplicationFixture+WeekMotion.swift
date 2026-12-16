@@ -56,16 +56,17 @@ final class FixtureWeekMotionRecorder: NSObject, ObservableObject {
     }
     func released(body: UIView) {
         guard enabled else { return }
-        releasedAt = CACurrentMediaTime()
-        FixtureCITrace.mark("week-motion-release")
-        releasePoint = point(body)
         // 49676036761 (iOS 26 UI B): under load the display link did not fire twice within the
         // 0.30 s hold, so no pre-release image was drawn (attempts 0, ready geometry observed).
         // The release handler runs before the page moves; draw the last frame shown while the
         // finger was still down once more here, from the same window and ready geometry.
+        // Draw before taking the release time so the render is not counted as app latency.
         if fingerDown, badgeImage == nil, badgeFrame != nil, badgeDrawAttempts < 2 {
             drawBadge(trigger: "release")
         }
+        releasedAt = CACurrentMediaTime()
+        FixtureCITrace.mark("week-motion-release")
+        releasePoint = point(body)
         cancelBadgeCapture()
     }
     func cancelBadgeCapture() {

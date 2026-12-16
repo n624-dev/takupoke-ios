@@ -386,6 +386,10 @@ OBSERVE
         # runs before the page moves, so it draws the still-pulled frame once as a fallback.
         released = recorder.split("func released(body: UIView) {", 1)[1].split("\n    }\n", 1)[0]
         self.assertLess(released.index('drawBadge(trigger: "release")'), released.index("cancelBadgeCapture()"))
+        self.assertLess(released.index('drawBadge(trigger: "release")'), released.index("releasedAt = CACurrentMediaTime()"))
+        ended = generated_grid.split("case .ended:", 1)[1].split("case .failed", 1)[0]
+        self.assertLess(ended.index("FixtureWeekMotionRecorder.shared.released(body: self)"), ended.index("progress.update(distance: 0"))
+        self.assertLess(ended.index("FixtureWeekMotionRecorder.shared.released(body: self)"), ended.index("motion.release("))
         self.assertIn("if fingerDown, badgeImage == nil, badgeFrame != nil, badgeDrawAttempts < 2", released)
         self.assertIn('drawBadge(trigger: "display-link")', recorder)
         self.assertEqual(recorder.count("drawHierarchy("), 1)
