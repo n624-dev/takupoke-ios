@@ -8093,3 +8093,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 問い：アプリの機能に属するファイル（時間割の `Takupoke/TimetableView+Cards.swift`）だけを変えたとき、その機能のテストだけが iOS 26・27 で選ばれ、Swiftの単体テストも実行されるか。
 - 元にするコミット：`claude/ci-tiers`。確認用のブランチ `claude/ci-tiers-probe-app` でコメント1行だけを変え、`suite=auto`、`base` に `claude/ci-tiers` の先頭を指定して手動実行する。mainには入れない。
 - 期待：計画は `selected`。時間割の区分のテスト（時間割・週の見た目のUIテスト、言語別のタブと iPad の確認）を含むジョブだけが両OSで起動し、`Native PDF and recovery tests` と `Check iPhone build outside development distribution` も起動する。手動訂正と、時間割と無関係な警告撮影は起動しない。
+- 結果（実行 50464359988、試行1・2）：選択は期待どおり。計画は `selected` で、各ジョブの `TKPK_UI_ONLY_TESTS` は時間割の区分の17件だった。`Native PDF and recovery tests` は成功、`Full suite`・手動訂正・公開は起動しなかった。iOS 27 のUI（A・B・W1）と言語別（8件）はすべて試行1で成功した。
+  - 試行1の失敗はすべて iOS 26 で、どれもテストの結果が出る前に止まった（成功0件・失敗0件、または `failure outside XCTest results`）：UI A（CoreSimulatorService の接続切れ、exit 53）、UI W1（シミュレータ `(null)`）、UI B（`week-motion` の段階が結果を残さず終了）、証拠撮影 small-dark-timetable（iOS 26.5 のランタイムが使えなくなった）、言語別 26-screens-ja・26-screens-en・26-errors-A（exit 53）。そのときのランナーの負荷は300〜690、空きメモリは約60MBだった。
+  - 失敗したジョブだけを試行2で再実行した（全体の再実行はしていない）。証拠撮影と言語別 26-screens-en・26-screens-ja は成功した。iOS 26 の UI A・B・W1 と言語別 26-errors-A は、同時に動くジョブが少なくても再び同じ理由（接続切れ、ランタイムが使えない。負荷310〜510）で、テスト前に止まった。
+  - `Check iPhone build outside development distribution` は試行1・2とも `Build unsigned IPA and matching AltStore Source` の段階で期限（40分）を超えて止まった。ログは残っていない。今日の確認用の3回の実行でも、すべて失敗か期限切れだった。選択とは別の問題として扱う。
+  - 結論：機能ごとの選択は正しく動く。残った失敗は iOS 26 のシミュレータの基盤によるもので、選んだテストの中身の失敗はない。
+- 判断（2026-12-19利用者決定）：失敗したジョブのやり直しは、実行全体が終わった後に失敗したジョブだけを1回自動で行う（`.github/workflows/auto-rerun.yml`）。全体の再実行はしない。
