@@ -8076,3 +8076,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 言語変更の1回目の失敗は通知の許可要求に応答がない既知の例外（a）。やり直しで成功した。
   - アプリの終了失敗（d）：4本とも `testNativeLocalizedSupportAndSetupRoutes` が成功し、再現しなかった。
 - 確認 [49661653932](https://github.com/n624-dev/takupoke-ios/actions/runs/49661653932)・[49661660332](https://github.com/n624-dev/takupoke-ios/actions/runs/49661660332)（`claude/fix-verify-probe-3`）：設定の画面を直接開く方式は4回とも失敗。設定アプリはアプリの画面ではなくトップ画面で開いた（起動から23分後のやり直しも同じ）。`XCUIApplication.open(URL)` は前面に戻すだけでなく、アプリを新しいプロセスで起動し直していた。この方式は取り消し、アプリ一覧の経路（a938c178と同じ）に戻した。失敗時の設定のトップ画面には「Optimizing Search and Siri」（`com.apple.settings.spotlightIndexingProgress`）が出ていた。一覧が空になることとの関係を調べる（2026-12-16利用者承認）。VoiceOverの再有効化は3回目の確認でも1回目で成功。言語変更の3回は通知の許可要求に応答がない既知の例外(a)で先に失敗。settingsの1本はテスト準備中に実行側が停止（既知のRunner資源）。
+
+### 検査の選択（`tools/ci_scope.py`）の確認実行（2026-12-19）
+- 問い：`ios-release.yml` の `plan` ジョブが変更に応じて実行するジョブを選び、選んだテストだけを iOS 26・27 で実行できるか。
+- 元にするコミット：`claude/ci-tiers`（`suite=auto`、`base` にこのブランチの先頭を指定）。
+  - ① `claude/ci-tiers-probe-docs`：ドキュメント1行だけの変更。期待は `none`（Linuxの検査と計画だけ、Appleのジョブは起動しない）。
+  - ② `claude/ci-tiers-probe-test`：`testSetupAndMaterialsCancelTheNativeFilePicker` の中のコメント1行だけの変更。期待は `selected`（iOS 26/27 UI W2 と localization-26/27-errors-W2 の4ジョブだけ、各ジョブで実行するテストはこの1件）。
+- どちらのブランチもmainには入れない。
