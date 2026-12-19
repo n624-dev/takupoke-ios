@@ -25,6 +25,16 @@ on:
       waiver_approval:
         description: "The user's exact waiver approval: User waived <commit> <tests>"
         type: string
+      suite:
+        description: "full: every check (required before publishing); auto: only the checks this commit's changes affect"
+        type: choice
+        default: full
+        options:
+          - full
+          - auto
+      base:
+        description: "With suite auto: the commit to compare against (default: this branch's merge base with main)"
+        type: string
       owner_override:
         description: "Owner exception, replaces both reviews and the check gate: Owner override <tested commit> <run>.<attempt>"
         type: string
@@ -87,11 +97,56 @@ jobs:
           bash -n tools/resolve-xcode-packages.sh
           git diff --check
 
+  plan:
+    name: Choose the checks for this change
+    # 2026-12-19 user decision: run every check before publishing (a manual dispatch), and only the
+    # checks a change can affect otherwise. tools/ci_scope.py explains each choice in its log.
+    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      suite: ${{ steps.scope.outputs.suite }}
+      full: ${{ steps.scope.outputs.full }}
+      only_tests: ${{ steps.scope.outputs.only_tests }}
+      native_parsing: ${{ steps.scope.outputs.native_parsing }}
+      app_27_a: ${{ steps.scope.outputs.app_27_a }}
+      app_27_b: ${{ steps.scope.outputs.app_27_b }}
+      app_26_a: ${{ steps.scope.outputs.app_26_a }}
+      app_26_b: ${{ steps.scope.outputs.app_26_b }}
+      warning: ${{ steps.scope.outputs.warning }}
+      warning_any: ${{ steps.scope.outputs.warning_any }}
+      evidence: ${{ steps.scope.outputs.evidence }}
+      evidence_any: ${{ steps.scope.outputs.evidence_any }}
+      manual: ${{ steps.scope.outputs.manual }}
+      manual_any: ${{ steps.scope.outputs.manual_any }}
+      localization: ${{ steps.scope.outputs.localization }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: scope
+        env:
+          TKPK_SCOPE_EVENT: ${{ github.event_name }}
+          TKPK_SCOPE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base }}
+          TKPK_SCOPE_SUITE: ${{ inputs.suite }}
+        run: python3 -B tools/ci_scope.py --event "$TKPK_SCOPE_EVENT" --base "$TKPK_SCOPE_BASE" --suite "$TKPK_SCOPE_SUITE" --github-output "$GITHUB_OUTPUT"
+
+  full-suite:
+    name: Full suite
+    # Publishing requires this job (release_gate.py): only a full run of the tested commit has it.
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Every check of the release workflow was scheduled in this run.'
+
   native-parsing:
     name: Native PDF and recovery tests
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.native_parsing == 'true'
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -105,9 +160,9 @@ jobs:
 
   simulator-27-a:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.app_27_a == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -122,6 +177,7 @@ jobs:
     # Individual UI operation deadlines and completion checks stay unchanged.
     timeout-minutes: 100
     env:
+      TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
       DEVELOPER_DIR: ${{ matrix.developer }}
@@ -163,9 +219,9 @@ jobs:
 
   simulator-27-b:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.app_27_b == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -180,6 +236,7 @@ jobs:
     # Individual UI operation deadlines and completion checks stay unchanged.
     timeout-minutes: 105
     env:
+      TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
       DEVELOPER_DIR: ${{ matrix.developer }}
@@ -220,9 +277,9 @@ jobs:
 
   simulator-26-a:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.app_26_a == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -237,6 +294,7 @@ jobs:
     # Individual UI operation deadlines and completion checks stay unchanged.
     timeout-minutes: 120
     env:
+      TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
       DEVELOPER_DIR: ${{ matrix.developer }}
@@ -280,9 +338,9 @@ jobs:
 
   simulator-26-b:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.app_26_b == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -297,6 +355,7 @@ jobs:
     # Individual UI operation deadlines and completion checks stay unchanged.
     timeout-minutes: 115
     env:
+      TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
       DEVELOPER_DIR: ${{ matrix.developer }}
@@ -340,19 +399,15 @@ jobs:
 
   manual-27:
     name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.manual_any == 'true'
     strategy:
       fail-fast: false
       matrix:
         ios: [27]
-        case:
-          - testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground
-          - testChangedOriginalCannotSubmitOrReplaceLastGood
-          - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
-          - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
-          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
+        # Every case in ui_test_manifest.MANUAL_CASES, or the cases tools/ci_scope.py selected.
+        case: ${{ fromJSON(needs.plan.outputs.manual) }}
         include:
           - ios: 27
             runner: xcode-27
@@ -398,19 +453,15 @@ jobs:
 
   manual-26:
     name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.manual_any == 'true'
     strategy:
       fail-fast: false
       matrix:
         ios: [26]
-        case:
-          - testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground
-          - testChangedOriginalCannotSubmitOrReplaceLastGood
-          - testThreeFieldsRequireEachAcknowledgementAndFourRefuses
-          - testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch
-          - testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption
+        # Every case in ui_test_manifest.MANUAL_CASES, or the cases tools/ci_scope.py selected.
+        case: ${{ fromJSON(needs.plan.outputs.manual) }}
         include:
           - ios: 26
             runner: xcode-27
@@ -459,28 +510,17 @@ jobs:
 
   simulator-warning:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.warning_any == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - ios: 26
-            shard: W1
-            frontend: gui
-          - ios: 26
-            shard: W2
-            frontend: gui
-          - ios: 27
-            shard: W1
-            frontend: headless
-          - ios: 27
-            shard: W2
-            frontend: headless
+      # The full list is tools/ci_scope.py WARNING_MATRIX.
+      matrix: ${{ fromJSON(needs.plan.outputs.warning) }}
     runs-on: xcode-27
     timeout-minutes: 100
     env:
+      TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
@@ -522,58 +562,17 @@ jobs:
 
   warning-evidence-boundaries:
     name: Warning evidence / ${{ matrix.profile }}
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.evidence_any == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - profile: small-dark
-            ios: 26
-            device: iPhone SE (3rd generation)
-            frontend: gui
-            appearance: dark
-            text_size: accessibility-large
-            probe: warning-boundaries
-          - profile: small-dark-timetable
-            ios: 26
-            device: iPhone SE (3rd generation)
-            frontend: gui
-            appearance: dark
-            text_size: large
-            probe: warning-timetable-boundary
-          - profile: large-light
-            ios: 27
-            device: iPhone 16 Pro Max
-            frontend: headless
-            appearance: light
-            text_size: extra-extra-extra-large
-            probe: warning-boundaries
-          - profile: ipad-compatibility
-            ios: 27
-            device: iPad (A16)
-            frontend: headless
-            appearance: light
-            text_size: large
-            probe: warning-ipad-compatibility
-          - profile: permission-ios26
-            ios: 26
-            device: iPhone 16
-            frontend: gui
-            appearance: light
-            text_size: large
-            probe: warning-notification-denial
-          - profile: permission-ios27
-            ios: 27
-            device: iPhone 16
-            frontend: headless
-            appearance: light
-            text_size: large
-            probe: warning-notification-denial
+      # The full list is tools/ci_scope.py EVIDENCE_MATRIX.
+      matrix: ${{ fromJSON(needs.plan.outputs.evidence) }}
     runs-on: xcode-27
     timeout-minutes: 70
     env:
+      TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
@@ -617,10 +616,12 @@ jobs:
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
 
   native-localization:
-    needs: checks
-    # A publishing dispatch reuses its reviewed run's results instead of repeating these checks.
-    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''
+    needs: [checks, plan]
+    # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.localization == 'true'
     uses: ./.github/workflows/ios-localization.yml
+    with:
+      only_tests: ${{ needs.plan.outputs.only_tests }}
 
   localization-ready:
     name: Localization checks

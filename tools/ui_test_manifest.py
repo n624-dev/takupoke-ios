@@ -3,6 +3,7 @@ import argparse
 import json
 from collections import Counter
 from pathlib import Path
+import os
 import re
 import uuid
 
@@ -415,6 +416,18 @@ def selected_tests(shard):
     return SHARDS[shard]
 
 
+def only_selected(tests, value=None):
+    """Keep only the tests a selected CI run chose (tools/ci_scope.py); empty means every test."""
+    value = os.environ.get("TKPK_UI_ONLY_TESTS", "") if value is None else value
+    if not value:
+        return tuple(tests)
+    chosen = set(value.split(","))
+    kept = tuple(test for test in tests if test in chosen)
+    if not kept:
+        raise SystemExit("No selected UI test belongs to this job")
+    return kept
+
+
 def phase_tests(tests, phase):
     if phase == "all":
         return tuple(tests)
@@ -556,6 +569,7 @@ def main():
     tests = RELAUNCH_PROBE_TESTS if args.relaunch_probe else selected_tests(args.shard)
     if args.probe_case:
         tests = groups.get(args.probe_case, (args.probe_case,))
+    tests = only_selected(tests)
     if args.phase != "all" and (args.runner_log or args.system_size_only):
         parser.error("Runner and OS size verification require the full selection")
     if args.mode == "phases" and args.phase != "all":

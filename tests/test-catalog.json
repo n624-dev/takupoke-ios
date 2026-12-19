@@ -691,6 +691,7 @@
         "Takupoke.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
         "tools/build-ios-app.sh",
         "tools/build-ios.sh",
+        "tools/ci_scope.py",
         "tools/development_publish_dispatch.py",
         "tools/development_release.py",
         "tools/parallel_build.py",
@@ -704,6 +705,7 @@
         "tools/timed_command.py"
       ],
       "checks": [
+        "tests/test_ci_scope.py",
         "tests/test_coreai_runtime_packaging.py",
         "tests/test_development_publish_dispatch.py",
         "tests/test_development_release.py",

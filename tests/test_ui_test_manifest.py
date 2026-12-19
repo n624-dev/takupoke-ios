@@ -15,6 +15,7 @@ from test_manual_input_lifecycle import block
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import ci_scope
 import release_gate
 import ui_test_manifest as manifest
 import app_test_project
@@ -2009,7 +2010,7 @@ METHOD
                          "Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
                          "Warning evidence / large-light",
                          "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
-                         "Warning evidence / permission-ios27", "Localization checks"})
+                         "Warning evidence / permission-ios27", "Localization checks", "Full suite"})
         self.assertIn(manifest.SYSTEM_SIZE_TEST, manifest.SHARDS["B"])
 
     def test_missing_obsolete_or_duplicate_source_tests_fail(self):
@@ -2080,18 +2081,30 @@ METHOD
             self.assertIn(name, gate_env)
         jobs_by_key = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)", workflow.split("\njobs:\n", 1)[1],
                                       re.MULTILINE | re.DOTALL))
-        reuse = "    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''\n"
-        for key in ("native-parsing", "simulator-27-a", "simulator-27-b", "simulator-26-a", "simulator-26-b",
-                    "manual-27", "manual-26", "simulator-warning", "warning-evidence-boundaries", "native-localization"):
+        reuse = "github.event_name != 'workflow_dispatch' || inputs.review_run == ''"
+        # Each Apple lane runs only when tools/ci_scope.py scheduled it; publishing still reuses its run.
+        for key, output in (("native-parsing", "native_parsing"), ("simulator-27-a", "app_27_a"),
+                            ("simulator-27-b", "app_27_b"), ("simulator-26-a", "app_26_a"),
+                            ("simulator-26-b", "app_26_b"), ("manual-27", "manual_any"), ("manual-26", "manual_any"),
+                            ("simulator-warning", "warning_any"), ("warning-evidence-boundaries", "evidence_any"),
+                            ("native-localization", "localization")):
             with self.subTest(job=key):
-                self.assertIn(reuse, jobs_by_key[key])
-        self.assertEqual(set(jobs_by_key) - {"checks", "native-parsing", "simulator-27-a", "simulator-27-b",
+                self.assertIn(f"    if: ({reuse}) && needs.plan.outputs.{output} == 'true'\n", jobs_by_key[key])
+                self.assertIn("    needs: [checks, plan]\n", jobs_by_key[key])
+                self.assertIn(f"      {output}: ${{{{ steps.scope.outputs.{output} }}}}\n", jobs_by_key["plan"])
+        self.assertIn(f"    if: {reuse}\n", jobs_by_key["plan"])
+        self.assertIn("    name: Full suite\n", jobs_by_key["full-suite"])
+        self.assertIn("    if: needs.plan.outputs.full == 'true'\n", jobs_by_key["full-suite"])
+        self.assertEqual(release_gate.FULL_SUITE_JOB, "Full suite")
+        self.assertIn(release_gate.FULL_SUITE_JOB, release_gate.REQUIRED)
+        self.assertEqual(set(jobs_by_key) - {"checks", "plan", "full-suite", "native-parsing", "simulator-27-a", "simulator-27-b",
                                              "simulator-26-a", "simulator-26-b", "manual-27", "manual-26",
                                              "simulator-warning", "warning-evidence-boundaries", "native-localization",
                                              "localization-ready", "build-check", "release"}, set())
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                workflow, re.MULTILINE | re.DOTALL))
-        warnings = re.findall(r"- ios: (26|27)\n\s+shard: (W[12])\n\s+frontend: (gui|headless)", jobs["simulator-warning"])
+        self.assertIn("matrix: ${{ fromJSON(needs.plan.outputs.warning) }}", jobs["simulator-warning"])
+        warnings = [(str(entry["ios"]), entry["shard"], entry["frontend"]) for entry in ci_scope.WARNING_MATRIX]
         self.assertEqual(warnings, [(ios, shard, {"26": "gui", "27": "headless"}[ios])
                                     for ios in ("26", "27") for shard in manifest.WARNING_SHARDS])
         self.assertEqual({f"Application iOS {ios} UI {shard}" for ios, shard, _ in warnings},
@@ -2116,10 +2129,12 @@ METHOD
             with self.subTest(shard=shard):
                 first = jobs[f"simulator-27-{shard}"]
                 second = jobs[f"simulator-26-{shard}"]
-                self.assertIn("    needs: checks\n", first)
-                self.assertIn("    needs: checks\n", second)
-                reuse = "    if: github.event_name != 'workflow_dispatch' || inputs.review_run == ''"
-                self.assertEqual(re.findall(r"^    if:.*$", first + second, re.MULTILINE), [reuse, reuse])
+                self.assertIn("    needs: [checks, plan]\n", first)
+                self.assertIn("    needs: [checks, plan]\n", second)
+                reuse = "    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs."
+                self.assertEqual(re.findall(r"^    if:.*$", first + second, re.MULTILINE),
+                                 [reuse + f"app_27_{shard} == 'true'", reuse + f"app_26_{shard} == 'true'"])
+                self.assertIn("TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}", first + second)
                 self.assertNotIn("continue-on-error", first + second)
                 for ios, block in ((27, first), (26, second)):
                     self.assertIn(f"- ios: {ios}\n            shard: {shard.upper()}", block)
@@ -2138,7 +2153,7 @@ METHOD
                 self.assertLess(second.index("bash tools/test-app-ui.sh"), second.index(cleanup))
         for lane in ("native-parsing", "manual-26", "manual-27"):
             with self.subTest(lane=lane):
-                self.assertIn("    needs: checks\n", jobs[lane])
+                self.assertIn("    needs: [checks, plan]\n", jobs[lane])
                 self.assertNotIn("continue-on-error", jobs[lane])
 
     def test_manual_matrix_requires_every_unchanged_case_on_both_os_separately(self):
@@ -2146,8 +2161,9 @@ METHOD
         manual = workflow.split("  manual-27:\n", 1)[1].split("  build-check:\n", 1)[0]
         self.assertIn("ios: [27]", manual)
         self.assertIn("ios: [26]", manual)
-        cases = re.findall(r"^          - (test\w+)$", manual, re.MULTILINE)
-        self.assertEqual(cases, list(manifest.MANUAL_CASES) * 2)
+        self.assertEqual(manual.count("        case: ${{ fromJSON(needs.plan.outputs.manual) }}\n"), 2)
+        self.assertEqual(ci_scope.plan(ROOT, "workflow_dispatch", "", "full")["manual"], list(manifest.MANUAL_CASES))
+        cases = list(manifest.MANUAL_CASES) * 2
         declared = re.findall(r"\bfunc\s+(test\w+)\s*\(", manifest.manual_check_source())
         self.assertCountEqual(cases, declared * 2)
         self.assertEqual(len(declared), 5)
@@ -2161,7 +2177,7 @@ METHOD
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
         self.assertEqual(len(expanded), 10)
         self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 18)
-        self.assertEqual(len(release_gate.REQUIRED), 27)  # Includes W1 and W2 on both OSes, six environment checks, and localization.
+        self.assertEqual(len(release_gate.REQUIRED), 28)  # W1/W2 on both OSes, six environment checks, localization, full suite.
         self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
         self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)

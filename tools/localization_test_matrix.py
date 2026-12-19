@@ -3,6 +3,7 @@ import argparse
 import json
 
 from review_ui_warning_evidence import DEDICATED_NATIVE_PROBES, LOCALIZED_ARTIFACTS
+from ui_test_manifest import probe_groups
 
 
 def matrix():
@@ -38,11 +39,22 @@ def matrix():
     return jobs
 
 
+def selected(jobs, only_tests):
+    """Keep the jobs that run a test chosen by tools/ci_scope.py; empty keeps every job."""
+    if not only_tests:
+        return jobs
+    chosen, groups = set(only_tests.split(",")), probe_groups()
+    return [job for job in jobs if chosen & set((job["case"],) if job["case"] else groups[job["probe"]])]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--github-output", type=argparse.FileType("a"), required=True)
+    parser.add_argument("--only-tests", default="")
     args = parser.parse_args()
-    args.github_output.write("matrix=" + json.dumps({"include": matrix()}, separators=(",", ":")) + "\n")
+    jobs = selected(matrix(), args.only_tests)
+    args.github_output.write("matrix=" + json.dumps({"include": jobs}, separators=(",", ":")) + "\n")
+    args.github_output.write(f"any={'true' if jobs else 'false'}\n")
 
 
 if __name__ == "__main__":

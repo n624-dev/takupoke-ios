@@ -22,8 +22,11 @@ WARNING_EVIDENCE_JOBS = {"Warning evidence / small-dark", "Warning evidence / sm
                          "Warning evidence / permission-ios27"}
 LOCALIZATION_JOB = "Localization checks"
 NATIVE_LOCALIZATION_PREFIX = "native-localization / "
+# "Full suite" runs only when tools/ci_scope.py scheduled every check (2026-12-19 user decision),
+# so a run that tested only the checks a change could affect cannot be published.
+FULL_SUITE_JOB = "Full suite"
 REQUIRED = (ALL_UI_REQUIRED_JOBS | WARNING_EVIDENCE_JOBS
-            | {"Distribution tests", "Native PDF and recovery tests", LOCALIZATION_JOB})
+            | {"Distribution tests", "Native PDF and recovery tests", LOCALIZATION_JOB, FULL_SUITE_JOB})
 
 
 def api(path, *, pages=False):

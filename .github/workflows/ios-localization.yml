@@ -2,6 +2,11 @@ name: Native iOS localization
 
 on:
   workflow_call:
+    inputs:
+      only_tests:
+        description: Comma-separated UI tests chosen by tools/ci_scope.py; empty runs every job
+        type: string
+        default: ''
   pull_request:
     branches: ['codex/243-integrated']
     paths:
@@ -30,6 +35,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      any: ${{ steps.matrix.outputs.any }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,11 +43,14 @@ jobs:
       - run: python3 -B tools/check_localization.py
       - run: env -u TKPK_IOS27_RUNTIME -u TKPK_UI_WARM_LAUNCH python3 -B -m unittest discover -s tests -p 'test_localization.py' -v
       - id: matrix
-        run: python3 -B tools/localization_test_matrix.py --github-output "$GITHUB_OUTPUT"
+        env:
+          TKPK_ONLY_TESTS: ${{ inputs.only_tests }}
+        run: python3 -B tools/localization_test_matrix.py --only-tests "$TKPK_ONLY_TESTS" --github-output "$GITHUB_OUTPUT"
 
   native:
     name: Native iOS / ${{ matrix.name }}
     needs: prepare
+    if: needs.prepare.outputs.any == 'true'
     runs-on: xcode-27
     timeout-minutes: 100
     strategy:
@@ -58,6 +67,7 @@ jobs:
       TKPK_UI_TEST_APPEARANCE: ${{ matrix.appearance }}
       TKPK_UI_TEST_TEXT_SIZE: ${{ matrix.textSize }}
       TKPK_MANUAL_CASE: ${{ matrix.case }}
+      TKPK_UI_ONLY_TESTS: ${{ inputs.only_tests }}
       TKPK_UI_RELAUNCH_PROBE: '1'
       TKPK_UI_EVIDENCE: '1'
       TKPK_UI_HANG_DIAGNOSTICS: '1'

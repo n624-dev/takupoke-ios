@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`0e162ee1bc0c37b7f68eed6041aaf974f91340c6cb13a268f80cb9a27a3a15c8`
+`5088a86649d739010b540fb277605ee6be0a6205d30ec1f62549978dd448b556`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -16,6 +16,7 @@ python3 -B -m unittest discover -s tests -v
 - [Takupoke.xcodeproj/project.xcworkspace/contents.xcworkspacedata](../../Takupoke.xcodeproj/project.xcworkspace/contents.xcworkspacedata)
 - [tools/build-ios-app.sh](../../tools/build-ios-app.sh)
 - [tools/build-ios.sh](../../tools/build-ios.sh)
+- [tools/ci_scope.py](../../tools/ci_scope.py)
 - [tools/development_publish_dispatch.py](../../tools/development_publish_dispatch.py)
 - [tools/development_release.py](../../tools/development_release.py)
 - [tools/parallel_build.py](../../tools/parallel_build.py)
@@ -27,6 +28,25 @@ python3 -B -m unittest discover -s tests -v
 - [tools/release_waiver.py](../../tools/release_waiver.py)
 - [tools/resolve-xcode-packages.sh](../../tools/resolve-xcode-packages.sh)
 - [tools/timed_command.py](../../tools/timed_command.py)
+
+## [tests/test_ci_scope.py](../../tests/test_ci_scope.py)
+
+- `test_documentation_runs_no_simulator_job`
+- `test_test_body_selects_only_that_test`
+- `test_helper_change_selects_its_direct_and_indirect_callers`
+- `test_setup_and_tests_no_release_job_runs_need_the_full_suite`
+- `test_tests_no_release_job_runs_need_the_full_suite`
+- `test_braces_in_strings_and_comments_keep_function_spans`
+- `test_deleting_an_attribute_touches_the_following_function`
+- `test_change_outside_any_function_needs_the_full_suite`
+- `test_shared_and_unknown_files_need_the_full_suite`
+- `test_missing_base_and_manual_dispatch_run_everything`
+- `test_auto_dispatch_chooses_from_the_diff`
+- `test_jobs_follow_the_selected_tests_on_both_os`
+- `test_matrix_lists_cover_every_evidence_profile_and_probe`
+- `test_runner_filter_keeps_only_chosen_tests_and_refuses_an_empty_job`
+- `test_localization_matrix_keeps_only_jobs_running_a_chosen_test`
+- `test_outputs_are_single_line_github_values`
 
 ## [tests/test_coreai_runtime_packaging.py](../../tests/test_coreai_runtime_packaging.py)
 

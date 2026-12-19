@@ -1,0 +1,239 @@
+import io
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import ci_scope
+import localization_test_matrix
+import ui_test_manifest as manifest
+
+CHECKS = """import XCTest
+
+extension ApplicationChecks {
+    func testFirst() {
+        helper()
+        XCTAssertTrue(true)
+    }
+
+    func testSecond() {
+        XCTAssertTrue(true)
+    }
+
+    func testThird() {
+        nested()
+    }
+
+    private func helper() {
+        let value = 1
+        XCTAssertEqual(value, 1)
+    }
+
+    private func nested() {
+        helper()
+    }
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testBraces() {
+        let text = "{ unbalanced"
+        XCTAssertFalse(text.isEmpty) // }
+    }
+
+    @MainActor
+    func testFourth() {
+        XCTAssertTrue(true)
+    }
+}
+
+let shared = 1
+"""
+
+
+class ScopeRepository:
+    """A temporary Git repository holding one UI check file and the real catalogue."""
+
+    def __init__(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.run("init", "-q")
+        self.write("tests/ui/ApplicationChecks+Scope.swift", CHECKS)
+        self.write("tests/test-catalog.json", (ROOT / "tests/test-catalog.json").read_text(encoding="utf-8"))
+        self.write("docs/guide.md", "guide\n")
+        self.commit()
+        self.base = self.run("rev-parse", "HEAD").strip()
+
+    def run(self, *args):
+        return subprocess.check_output(["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                                        *args], cwd=self.root, text=True)
+
+    def write(self, path, text):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def edit(self, old, new, path="tests/ui/ApplicationChecks+Scope.swift"):
+        text = (self.root / path).read_text(encoding="utf-8")
+        self.assertion(old in text)
+        self.write(path, text.replace(old, new, 1))
+
+    @staticmethod
+    def assertion(value):
+        if not value:
+            raise AssertionError("fixture text not found")
+
+    def commit(self):
+        self.run("add", "-A")
+        self.run("commit", "-q", "-m", "change")
+
+    def plan(self):
+        self.commit()
+        fixture_tests = {"testFirst", "testSecond", "testThird", "testBraces", "testFourth"}
+        with patch.object(ci_scope, "runnable_tests", return_value=fixture_tests):
+            return ci_scope.plan(self.root, "push", self.base, "")
+
+    def close(self):
+        self.directory.cleanup()
+
+
+class ScopeTests(unittest.TestCase):
+    def setUp(self):
+        self.repository = ScopeRepository()
+        self.addCleanup(self.repository.close)
+
+    def test_documentation_runs_no_simulator_job(self):
+        self.repository.write("docs/guide.md", "changed\n")
+        outputs = self.repository.plan()
+        self.assertEqual(outputs["suite"], "none")
+        self.assertFalse(outputs["localization"] or outputs["warning_any"] or outputs["manual_any"])
+        self.assertFalse(any(outputs[key] for key in ci_scope.APP_JOBS))
+        self.assertFalse(outputs["full"])
+
+    def test_test_body_selects_only_that_test(self):
+        self.repository.edit("XCTAssertTrue(true)\n    }\n\n    func testThird", "XCTAssertFalse(false)\n    }\n\n    func testThird")
+        outputs = self.repository.plan()
+        self.assertEqual(outputs["suite"], "selected")
+        self.assertEqual(outputs["only_tests"], "testSecond")
+        self.assertFalse(outputs["full"])
+
+    def test_helper_change_selects_its_direct_and_indirect_callers(self):
+        self.repository.edit("let value = 1", "let value = 2")
+        self.assertEqual(self.repository.plan()["only_tests"], "testFirst,testThird")
+
+    def test_setup_and_tests_no_release_job_runs_need_the_full_suite(self):
+        self.repository.edit("continueAfterFailure = false", "continueAfterFailure = true")
+        outputs = self.repository.plan()
+        self.assertEqual(outputs["suite"], "full")
+        self.assertIn("setUp is not reached", outputs["reason"])
+
+    def test_tests_no_release_job_runs_need_the_full_suite(self):
+        self.repository.edit("let value = 1", "let value = 2")
+        self.repository.commit()
+        with patch.object(ci_scope, "runnable_tests", return_value={"testFirst"}):
+            outputs = ci_scope.plan(self.repository.root, "push", self.repository.base, "")
+        self.assertEqual(outputs["suite"], "full")
+        self.assertIn("testThird", outputs["reason"])
+
+    def test_braces_in_strings_and_comments_keep_function_spans(self):
+        self.repository.edit("XCTAssertFalse(text.isEmpty) // }", "XCTAssertFalse(text.isEmpty) // } changed")
+        self.assertEqual(self.repository.plan()["only_tests"], "testBraces")
+
+    def test_deleting_an_attribute_touches_the_following_function(self):
+        self.repository.edit("    @MainActor\n    func testFourth", "    func testFourth")
+        self.assertEqual(self.repository.plan()["suite"], "full")
+
+    def test_change_outside_any_function_needs_the_full_suite(self):
+        self.repository.edit("let shared = 1", "let shared = 2")
+        outputs = self.repository.plan()
+        self.assertEqual(outputs["suite"], "full")
+        self.assertIn("outside a function", outputs["reason"])
+        self.assertEqual(outputs["only_tests"], "")
+        self.assertTrue(outputs["full"])
+
+    def test_shared_and_unknown_files_need_the_full_suite(self):
+        for path in ("Takupoke/TimetableSchedule.swift", "Takupoke/ContentView.swift",
+                     "tests/ui/ApplicationFixture.swift", "tools/test-app-ui.sh", ".github/workflows/ios-release.yml",
+                     "Takupoke/Localizable.xcstrings", "Takupoke.xcodeproj/project.pbxproj"):
+            with self.subTest(path=path):
+                repository = ScopeRepository()
+                self.addCleanup(repository.close)
+                repository.write(path, "changed\n")
+                outputs = repository.plan()
+                self.assertEqual(outputs["suite"], "full")
+                self.assertIn(path, outputs["reason"])
+
+    def test_missing_base_and_manual_dispatch_run_everything(self):
+        for event, base, suite in (("push", ci_scope.ZERO, ""), ("push", "", ""), ("workflow_dispatch", "", "full"),
+                                   ("workflow_dispatch", "", ""), ("workflow_dispatch", "", "auto")):
+            with self.subTest(event=event, base=base, suite=suite):
+                outputs = ci_scope.plan(self.repository.root, event, base, suite)
+                self.assertEqual(outputs["suite"], "full")
+                self.assertTrue(all(outputs[key] for key in ci_scope.APP_JOBS))
+                self.assertEqual(outputs["warning"]["include"], ci_scope.WARNING_MATRIX)
+                self.assertEqual(outputs["evidence"]["include"], ci_scope.EVIDENCE_MATRIX)
+                self.assertEqual(outputs["manual"], list(manifest.MANUAL_CASES))
+                self.assertTrue(outputs["native_parsing"] and outputs["localization"])
+
+    def test_auto_dispatch_chooses_from_the_diff(self):
+        self.repository.write("docs/guide.md", "changed\n")
+        self.repository.commit()
+        self.assertEqual(ci_scope.plan(self.repository.root, "workflow_dispatch", self.repository.base, "auto")["suite"],
+                         "none")
+
+
+class SelectionTests(unittest.TestCase):
+    def test_jobs_follow_the_selected_tests_on_both_os(self):
+        test = manifest.SHARDS["W2"][0]
+        app, warning, evidence, manual = ci_scope.entries({test})
+        self.assertFalse(any(app.values()))
+        self.assertEqual([(entry["ios"], entry["shard"]) for entry in warning], [(26, "W2"), (27, "W2")])
+        self.assertEqual(manual, [])
+        case = manifest.MANUAL_CASES[0]
+        self.assertEqual(ci_scope.entries({case})[3], [case])
+        app, *_ = ci_scope.entries({manifest.SHARDS["A"][0]})
+        self.assertEqual({key for key, value in app.items() if value}, {"app_27_a", "app_26_a"})
+
+    def test_matrix_lists_cover_every_evidence_profile_and_probe(self):
+        groups = manifest.probe_groups()
+        self.assertEqual(len({entry["profile"] for entry in ci_scope.EVIDENCE_MATRIX}), 6)
+        self.assertTrue(all(entry["probe"] in groups for entry in ci_scope.EVIDENCE_MATRIX))
+        self.assertEqual({f"Warning evidence / {entry['profile']}" for entry in ci_scope.EVIDENCE_MATRIX},
+                         __import__("release_gate").WARNING_EVIDENCE_JOBS)
+
+    def test_runner_filter_keeps_only_chosen_tests_and_refuses_an_empty_job(self):
+        tests = manifest.SHARDS["A"][:3]
+        self.assertEqual(manifest.only_selected(tests, ""), tuple(tests))
+        self.assertEqual(manifest.only_selected(tests, tests[1] + ",other"), (tests[1],))
+        with self.assertRaises(SystemExit):
+            manifest.only_selected(tests, "other")
+        with patch.dict(os.environ, {"TKPK_UI_ONLY_TESTS": tests[2]}):
+            self.assertEqual(manifest.only_selected(tests), (tests[2],))
+
+    def test_localization_matrix_keeps_only_jobs_running_a_chosen_test(self):
+        jobs = localization_test_matrix.matrix()
+        self.assertEqual(localization_test_matrix.selected(jobs, ""), jobs)
+        case = manifest.MANUAL_CASES[0]
+        kept = localization_test_matrix.selected(jobs, case)
+        self.assertEqual({job["case"] for job in kept}, {case})
+        self.assertEqual({job["ios"] for job in kept}, {26, 27})
+        self.assertEqual(localization_test_matrix.selected(jobs, "testDoesNotExist"), [])
+
+    def test_outputs_are_single_line_github_values(self):
+        stream = io.StringIO()
+        ci_scope.write(ci_scope.plan(ROOT, "workflow_dispatch", "", "full"), stream)
+        lines = stream.getvalue().splitlines()
+        self.assertIn("suite=full", lines)
+        self.assertIn("full=true", lines)
+        self.assertIn("only_tests=", lines)
+        self.assertTrue(any(line.startswith("warning={\"include\":[") for line in lines))
+
+
+if __name__ == "__main__":
+    unittest.main()
