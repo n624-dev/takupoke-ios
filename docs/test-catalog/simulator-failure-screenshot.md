@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`3017d84fcc7cb403bebc9420ebfcd61fe8eefa787a04ff2f8473a83b7dfc98c9`
+`90311a5eca6f8648f96d57cbed982e43821abca48439bbff23b0dd9ea3d15af9`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -56,6 +56,10 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_workflow_budget_includes_runtime_preparation_and_stops_before_ui_on_failure`
 - `test_whole_suite_uses_one_successful_owned_build`
 - `test_selected_case_uses_the_same_build_without_retesting_others`
+- `test_group_runs_its_cases_in_one_test_run_on_one_build_and_simulator`
+- `test_group_evidence_is_collected_per_case_without_the_other_cases`
+- `test_single_case_evidence_keeps_its_original_location`
+- `test_unknown_group_is_refused_before_any_build`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`
 - `test_failed_build_never_starts_tests_or_becomes_success`
 - `test_missing_completion_refuses_even_after_successful_build`

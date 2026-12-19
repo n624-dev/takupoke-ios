@@ -235,12 +235,20 @@ private extension Array {{
         matrix = native_jobs.matrix()
         groups = probe_groups()
         self.assertEqual(len({job["name"] for job in matrix}), len(matrix))
-        self.assertTrue(set(review.LOCALIZED_ARTIFACTS) <= {job["name"] for job in matrix})
+        # A grouped manual job uploads one artifact per case of its group (2026-12-20).
+        uploaded = {job["name"] for job in matrix if not job["case"]} | {
+            f"localization-{job['ios']}-manual-{job[key]}" for job in matrix if job["case"]
+            for key in ("case1", "case2", "case3") if job[key]}
+        self.assertEqual(set(review.LOCALIZED_ARTIFACTS), uploaded)
+        for job in matrix:
+            if job["case"]:
+                self.assertEqual(tuple(filter(None, (job["case1"], job["case2"], job["case3"]))),
+                                 native_jobs.job_tests(job))
         required = {test for test, _ in checkpoints().values() if not test.startswith(("testNative", "testIPad"))}
         for ios in (26, 27):
             counts = Counter(test for job in matrix
                              if job["language"] == "en" and job["ios"] == ios and job["device"] == "iPhone 16"
-                             for test in ([job["case"]] if job["case"] else groups[job["probe"]])
+                             for test in native_jobs.job_tests(job, groups)
                              if test in required)
             self.assertEqual(counts, Counter(required))
 

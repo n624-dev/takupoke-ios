@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`a42bf9462f60702f1a9631ccf74f502eefafe30b34a6ee2d9f4f9949ddb9286d`
+`cb28daee1c41ea8c7d863ac11b5b1a1d0c1817f988e8925bdd55edee36e32d0b`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -154,6 +154,10 @@ bash tools/test-manual-ui.sh
 - `test_workflow_budget_includes_runtime_preparation_and_stops_before_ui_on_failure`
 - `test_whole_suite_uses_one_successful_owned_build`
 - `test_selected_case_uses_the_same_build_without_retesting_others`
+- `test_group_runs_its_cases_in_one_test_run_on_one_build_and_simulator`
+- `test_group_evidence_is_collected_per_case_without_the_other_cases`
+- `test_single_case_evidence_keeps_its_original_location`
+- `test_unknown_group_is_refused_before_any_build`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`
 - `test_failed_build_never_starts_tests_or_becomes_success`
 - `test_missing_completion_refuses_even_after_successful_build`

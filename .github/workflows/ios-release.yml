@@ -399,53 +399,65 @@ jobs:
         run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export
 
   manual-27:
-    name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
+    name: Manual correction iOS 27 / ${{ matrix.group }}
     needs: [checks, plan]
     # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
     if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.manual_any == 'true'
     strategy:
       fail-fast: false
       matrix:
-        ios: [27]
-        # Every case in ui_test_manifest.MANUAL_CASES, or the cases tools/ci_scope.py selected.
-        case: ${{ fromJSON(needs.plan.outputs.manual) }}
-        include:
-          - ios: 27
-            runner: xcode-27
-            developer: /Applications/Xcode_27.2.app/Contents/Developer
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 80
+        # Every group in ui_test_manifest.MANUAL_GROUPS, or the groups holding a case tools/ci_scope.py
+        # selected. A group runs its cases on one build and simulator (2026-12-20, CI stage 2).
+        include: ${{ fromJSON(needs.plan.outputs.manual) }}
+    runs-on: xcode-27
+    timeout-minutes: 100
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
-      DEVELOPER_DIR: ${{ matrix.developer }}
-      TKPK_TEST_IOS: ${{ matrix.ios }}
-      TKPK_MANUAL_CASE: ${{ matrix.case }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TKPK_TEST_IOS: '27'
+      TKPK_MANUAL_CASE: ${{ matrix.group }}
       TKPK_MANUAL_DIAGNOSTICS: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 80 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 100 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Require exact manual source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Exercise one manual case and require its exact completion
+      - name: Exercise one group of manual cases and require their exact completion
         run: |
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4500 )) python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 5700 )) python3 -B tools/timed_command.py --timeout 5700 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios27-runtime.py
             bash tools/test-manual-ui.sh
           '
-      - name: Retain the fictional screenshots and manifests for direct review
+      - name: Retain the fictional screenshots and manifests of case 1 for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          name: warning-evidence-ios-27-manual-${{ matrix.case1 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case1 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 2 for direct review
+        if: always() && matrix.case2 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-27-manual-${{ matrix.case2 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case2 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 3 for direct review
+        if: always() && matrix.case3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-27-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case3 }}/
           if-no-files-found: error
           retention-days: 3
       - name: Remove the owned screenshot staging directory
@@ -453,53 +465,65 @@ jobs:
         run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
 
   manual-26:
-    name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}
+    name: Manual correction iOS 26 / ${{ matrix.group }}
     needs: [checks, plan]
     # A publishing dispatch reuses its reviewed run's results; tools/ci_scope.py picks the rest.
     if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.manual_any == 'true'
     strategy:
       fail-fast: false
       matrix:
-        ios: [26]
-        # Every case in ui_test_manifest.MANUAL_CASES, or the cases tools/ci_scope.py selected.
-        case: ${{ fromJSON(needs.plan.outputs.manual) }}
-        include:
-          - ios: 26
-            runner: xcode-27
-            developer: /Applications/Xcode_27.2.app/Contents/Developer
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 80
+        # Every group in ui_test_manifest.MANUAL_GROUPS, or the groups holding a case tools/ci_scope.py
+        # selected. A group runs its cases on one build and simulator (2026-12-20, CI stage 2).
+        include: ${{ fromJSON(needs.plan.outputs.manual) }}
+    runs-on: xcode-27
+    timeout-minutes: 100
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: gui
-      DEVELOPER_DIR: ${{ matrix.developer }}
-      TKPK_TEST_IOS: ${{ matrix.ios }}
-      TKPK_MANUAL_CASE: ${{ matrix.case }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TKPK_TEST_IOS: '26'
+      TKPK_MANUAL_CASE: ${{ matrix.group }}
       TKPK_MANUAL_DIAGNOSTICS: '1'
       TKPK_UI_EVIDENCE: '1'
     steps:
       # A deferred UI retry (tools/ui_retry.py) must also finish before this job's limit.
       - name: Record the job deadline
-        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 80 * 60 ))" >> "$GITHUB_ENV"
+        run: echo "TKPK_JOB_DEADLINE=$(( $(date +%s) + 100 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Require exact manual source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Exercise one manual case and require its exact completion
+      - name: Exercise one group of manual cases and require their exact completion
         run: |
-          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 4500 )) python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
+          TKPK_UI_RUNNER_DEADLINE=$(( $(date +%s) + 5700 )) python3 -B tools/timed_command.py --timeout 5700 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c '
             python3 -B tools/select-ci-xcode.py
             python3 -B tools/prepare-ios26-runtime.py --hold-export
             bash tools/test-manual-ui.sh
           '
-      - name: Retain the fictional screenshots and manifests for direct review
+      - name: Retain the fictional screenshots and manifests of case 1 for direct review
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: warning-evidence-ios-${{ matrix.ios }}-manual-${{ matrix.case }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          name: warning-evidence-ios-26-manual-${{ matrix.case1 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case1 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 2 for direct review
+        if: always() && matrix.case2 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-26-manual-${{ matrix.case2 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case2 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 3 for direct review
+        if: always() && matrix.case3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-26-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case3 }}/
           if-no-files-found: error
           retention-days: 3
       - name: Remove the owned screenshot staging directory

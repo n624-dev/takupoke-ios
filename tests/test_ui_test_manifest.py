@@ -2176,13 +2176,14 @@ METHOD
     def test_manual_matrix_requires_every_unchanged_case_on_both_os_separately(self):
         workflow = (ROOT / ".github/workflows/ios-release.yml").read_text(encoding="utf-8")
         manual = workflow.split("  manual-27:\n", 1)[1].split("  build-check:\n", 1)[0]
-        self.assertIn("ios: [27]", manual)
-        self.assertIn("ios: [26]", manual)
-        self.assertEqual(manual.count("        case: ${{ fromJSON(needs.plan.outputs.manual) }}\n"), 2)
-        self.assertEqual(ci_scope.plan(ROOT, "workflow_dispatch", "", "full")["manual"], list(manifest.MANUAL_CASES))
-        cases = list(manifest.MANUAL_CASES) * 2
+        # 2026-12-20 (CI stage 2): each job runs one group of cases on one build and simulator.
+        self.assertEqual(manual.count("        include: ${{ fromJSON(needs.plan.outputs.manual) }}\n"), 2)
+        self.assertEqual(ci_scope.plan(ROOT, "workflow_dispatch", "", "full")["manual"],
+                         [manifest.manual_matrix_entry(group) for group in manifest.MANUAL_GROUPS])
+        cases = [case for group in manifest.MANUAL_GROUPS.values() for case in group]
         declared = re.findall(r"\bfunc\s+(test\w+)\s*\(", manifest.manual_check_source())
-        self.assertCountEqual(cases, declared * 2)
+        self.assertCountEqual(cases, declared)
+        self.assertCountEqual(cases, manifest.MANUAL_CASES)
         self.assertEqual(len(declared), 5)
         original={"testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
                   "testChangedOriginalCannotSubmitOrReplaceLastGood",
@@ -2190,30 +2191,45 @@ METHOD
         selected="testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch"
         withdrawal="testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption"
         self.assertEqual(set(declared),original|{selected,withdrawal})
-        expanded = {f"Manual correction iOS {ios} / {case}" for ios in (26, 27) for case in cases}
+        for group, members in manifest.MANUAL_GROUPS.items():
+            self.assertEqual(manifest.manual_selection(group), members)
+            self.assertLessEqual(len(members), 3)
+        for case in manifest.MANUAL_CASES:
+            self.assertEqual(manifest.manual_selection(case), (case,))
+        with self.assertRaises(ValueError):
+            manifest.manual_selection("group-9")
+        expanded = {f"Manual correction iOS {ios} / {group}" for ios in (26, 27) for group in manifest.MANUAL_GROUPS}
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
-        self.assertEqual(len(expanded), 10)
-        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 18)
-        self.assertEqual(len(release_gate.REQUIRED), 28)  # W1/W2 on both OSes, six environment checks, localization, full suite.
-        self.assertIn("name: Manual correction iOS ${{ matrix.ios }} / ${{ matrix.case }}", manual)
-        self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.case }}", manual)
-        self.assertIn("TKPK_TEST_IOS: ${{ matrix.ios }}", manual)
+        self.assertEqual(len(expanded), 4)
+        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 12)
+        self.assertEqual(len(release_gate.REQUIRED), 22)  # W1/W2 on both OSes, six environment checks, localization, full suite.
+        self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.group }}", manual)
         self.assertIn("ref: ${{ github.sha }}", manual)
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', manual)
         self.assertIn("fail-fast: false", manual)
-        self.assertIn("timeout-minutes: 80", manual)
         self.assertIn("bash tools/test-manual-ui.sh", manual)
         self.assertNotIn("continue-on-error", manual)
         self.assertEqual(manual.count("TKPK_MANUAL_DIAGNOSTICS: '1'"), 2)
         self.assertEqual(workflow.count("TKPK_MANUAL_DIAGNOSTICS"), 2)
         for ios in (26, 27):
-            self.assertIn(f"- ios: {ios}\n            runner: xcode-27\n            developer: /Applications/Xcode_27.2.app/Contents/Developer", manual)
             block = manual.split(f"  manual-{ios}:\n", 1)[-1]
             if ios == 27:
                 block = block.split("  manual-26:\n", 1)[0]
+            self.assertIn(f"name: Manual correction iOS {ios} / ${{{{ matrix.group }}}}", block)
+            self.assertIn(f"TKPK_TEST_IOS: '{ios}'", block)
+            block = block.split("\n  simulator-warning:\n", 1)[0]
+            self.assertEqual(re.findall(r"^    timeout-minutes: (\d+)$", block, re.MULTILINE), ["100"])
+            self.assertEqual(block.count('+ 100 * 60 ))'), 1)
+            self.assertIn("runs-on: xcode-27\n", block)
+            self.assertIn("DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer", block)
             self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", block)
             self.assertIn(f"TKPK_SIMULATOR_FRONTEND: {'gui' if ios == 26 else 'headless'}", block)
-            budget = 'python3 -B tools/timed_command.py --timeout 4500 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c'
+            # Each case of the group keeps its own evidence artifact for the release review.
+            for index in (1, 2, 3):
+                self.assertIn(f"name: warning-evidence-ios-{ios}-manual-${{{{ matrix.case{index} }}}}-attempt-", block)
+                self.assertIn(f"path: ${{{{ runner.temp }}}}/takupoke-warning-evidence-owned/${{{{ matrix.case{index} }}}}/", block)
+            self.assertIn("if: always() && matrix.case3 != ''", block)
+            budget = 'python3 -B tools/timed_command.py --timeout 5700 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c'
             self.assertIn(budget, block)
             prepare = f"python3 -B tools/prepare-ios{ios}-runtime.py"
             self.assertIn(prepare, block)

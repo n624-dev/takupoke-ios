@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`8b2e06fd72344e6ee8b68675cb1912fc22360e190b463944a5149888b4b5798d`
+`24809003a84fb450982abca97b385a95e0cffdc363db5b6690b783a1461fa79d`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -92,6 +92,10 @@ bash tools/test-manual-ui.sh
 - `test_workflow_budget_includes_runtime_preparation_and_stops_before_ui_on_failure`
 - `test_whole_suite_uses_one_successful_owned_build`
 - `test_selected_case_uses_the_same_build_without_retesting_others`
+- `test_group_runs_its_cases_in_one_test_run_on_one_build_and_simulator`
+- `test_group_evidence_is_collected_per_case_without_the_other_cases`
+- `test_single_case_evidence_keeps_its_original_location`
+- `test_unknown_group_is_refused_before_any_build`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`
 - `test_failed_build_never_starts_tests_or_becomes_success`
 - `test_missing_completion_refuses_even_after_successful_build`

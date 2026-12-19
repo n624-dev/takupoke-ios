@@ -9,8 +9,8 @@ waivable. The two notification-delivery tests are deliberately not waivable.
 from collections import Counter
 import re
 
-from localization_test_matrix import matrix as localization_matrix
-from ui_test_manifest import MANUAL_CASES, NOTIFICATION_DENIAL_TEST, SHARDS, probe_groups, retry_results
+from localization_test_matrix import job_tests as localization_job_tests, matrix as localization_matrix
+from ui_test_manifest import MANUAL_CASES, MANUAL_GROUPS, NOTIFICATION_DENIAL_TEST, SHARDS, manual_selection, probe_groups, retry_results
 
 WAIVABLE_TESTS = frozenset({
     "testSetupAndMaterialsCancelTheNativeFilePicker",  # Files' own Cancel button
@@ -52,7 +52,8 @@ SELECTED = re.compile(r"TAKUPOKE_UI_SELECTED phase=\S+ (.+)$")
 SELECTOR = re.compile(r"-only-testing:PickerTapChecks/ApplicationChecks/(test\w+)")
 CASE = re.compile(r"Test Case '-\[PickerTapChecks\.ApplicationChecks (test\w+)\]' (passed|failed|skipped) \(")
 MANUAL_CASE = re.compile(r"Test Case '-\[PickerTapChecks\.ManualAssistanceChecks (test\w+)\]' (passed|failed|skipped) \(")
-MANUAL_JOB = re.compile(r"(?:Manual correction iOS (?:26|27) / |native-localization / Native iOS / localization-(?:26|27)-manual-)(test\w+)")
+# A manual job runs one case (older runs) or a group of cases (ui_test_manifest.MANUAL_GROUPS).
+MANUAL_JOB = re.compile(r"(?:Manual correction iOS (?:26|27) / |native-localization / Native iOS / localization-(?:26|27)-manual-)(test\w+|group-\d+)")
 TIMESTAMP = re.compile(r"^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ")
 
 
@@ -122,25 +123,32 @@ def skipped_retries(lines):
     return {test for line in lines if (match := SKIPPED_RETRY.match(line)) for test in match[1].split(",")}
 
 
-def manual_failed_tests(log, case, waived, details=None):
-    """The waived failure of a manual correction job that ran its one case to completion."""
+def manual_failed_tests(log, selection, waived, details=None):
+    """The waived failures of a manual correction job that ran its case or group to completion."""
     lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
     if "TAKUPOKE_MANUAL_RUNNER stage=test-enter" not in lines:
         raise ValueError("The manual runner did not reach its test")
     if any(line.strip() == "Testing failed:" or line.startswith("TIMING timeout:") for line in lines):
         raise ValueError("A runner, simulator or deadline failure is not waivable")
+    try:
+        cases = manual_selection(selection)
+    except ValueError:
+        raise ValueError("Unknown manual selection: " + selection) from None
     results = [(match[1], match[2]) for line in lines if (match := MANUAL_CASE.search(line))]
     try:
-        outcomes, retried = retry_results(results, [case])
+        outcomes, retried = retry_results(results, sorted(cases))
     except ValueError:
         raise ValueError("A selected test lacks its exact result") from None
     if details is not None:
         details["retried"] = set(retried)
         details["retry_skipped"] = skipped_retries(lines)
-    if outcomes[case] != ["failed"] or case not in waived:
+    # A case's final outcome is its last run; a case that failed and then passed its retry passed.
+    failed = [case for case in cases if outcomes[case][-1] == "failed"]
+    if not failed or set(failed) - set(waived) or any(outcomes[case][-1] != "passed" for case in cases if case not in failed):
         raise ValueError("Failures outside the waived tests: "
-                         + (case if outcomes[case] == ["failed"] else "none (" + ",".join(outcomes[case]) + ")"))
-    return [case]
+                         + (",".join(sorted(set(failed) - set(waived))) if failed else
+                            "none (" + ",".join(f"{case}={'/'.join(outcomes[case])}" for case in cases) + ")"))
+    return failed
 
 
 def ios26_counterpart(name, test=None):
@@ -247,14 +255,14 @@ def job_tests(name):
     tests = None
     if match := re.fullmatch(r"Application iOS (?:26|27) UI (\w+)", name):
         tests = SHARDS.get(match[1])
-    elif match := re.fullmatch(r"Manual correction iOS (?:26|27) / (test\w+)", name):
-        tests = (match[1],) if match[1] in MANUAL_CASES else None
+    elif match := re.fullmatch(r"Manual correction iOS (?:26|27) / (test\w+|group-\d+)", name):
+        tests = MANUAL_GROUPS.get(match[1]) or ((match[1],) if match[1] in MANUAL_CASES else None)
     elif name in ("Warning evidence / permission-ios26", "Warning evidence / permission-ios27"):
         tests = (NOTIFICATION_DENIAL_TEST,)
     elif name.startswith(NATIVE_LOCALIZATION):
         entry = {job["name"]: job for job in localization_matrix()}.get(name[len(NATIVE_LOCALIZATION):])
         if entry:
-            tests = (entry["case"],) if entry["case"] else probe_groups().get(entry["probe"])
+            tests = localization_job_tests(entry)
     if not tests or any(not re.fullmatch(r"test\w+", test) for test in tests):
         raise ValueError("Unknown test selection for " + name)
     return frozenset(tests)

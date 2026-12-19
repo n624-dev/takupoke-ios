@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`1bac9a7c6310916e2d62037005845c0a936dc511d0e6a537abaf648ff08f5a17`
+`5a31838036e5c83f6634003b665e92c54550a1cefd9d775295255682eb9bd683`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -456,6 +456,10 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_workflow_budget_includes_runtime_preparation_and_stops_before_ui_on_failure`
 - `test_whole_suite_uses_one_successful_owned_build`
 - `test_selected_case_uses_the_same_build_without_retesting_others`
+- `test_group_runs_its_cases_in_one_test_run_on_one_build_and_simulator`
+- `test_group_evidence_is_collected_per_case_without_the_other_cases`
+- `test_single_case_evidence_keeps_its_original_location`
+- `test_unknown_group_is_refused_before_any_build`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`
 - `test_failed_build_never_starts_tests_or_becomes_success`
 - `test_missing_completion_refuses_even_after_successful_build`

@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`eebfd745710e1908777a627dfbb3337bca15edb72f0d13b770d4df1a08ff462f`
+`3ef4a4387fc8aca36f679e2ae984b571bca899fb71701a215cbc3fecbb90008a`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -71,7 +71,7 @@ python3 -B -m unittest discover -s tests -v
 ## [tests/test_development_release.py](../../tests/test_development_release.py)
 
 - `test_exact_successful_run_including_device_build_is_required`
-- `test_all_seventeen_checks_preserve_original_jobs_and_require_every_manual_case`
+- `test_all_eleven_checks_preserve_original_jobs_and_require_every_manual_group`
 - `test_wrong_identity_attempt_or_skipped_failure_never_qualifies`
 - `test_queued_aggregate_with_executing_exact_build_can_stage_but_never_publish`
 - `test_staging_rejects_nonexecuting_foreign_or_duplicate_build_job`
@@ -142,7 +142,7 @@ python3 -B -m unittest discover -s tests -v
 ## [tests/test_release_gate.py](../../tests/test_release_gate.py)
 
 - `test_all_required_jobs_succeed_while_release_itself_is_running`
-- `test_all_ten_manual_checks_reject_borrowed_source_or_attempt`
+- `test_all_four_manual_group_checks_reject_borrowed_source_or_attempt`
 - `test_missing_and_running_jobs_wait`
 - `test_each_required_job_is_individually_required`
 - `test_unsuccessful_completion_is_never_accepted`

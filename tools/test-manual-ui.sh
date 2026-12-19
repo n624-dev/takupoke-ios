@@ -3,12 +3,25 @@ set -euo pipefail
 source tools/simulator-ci-trace.sh
 # Exact allowlist only; the unset default requires every registered completion.
 manual_case="${TKPK_MANUAL_CASE:-}"
-case "$manual_case" in
-    "") only_testing="-only-testing:PickerTapChecks/ManualAssistanceChecks" ;;
-    testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground|testChangedOriginalCannotSubmitOrReplaceLastGood|testThreeFieldsRequireEachAcknowledgementAndFourRefuses|testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch|testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption)
-        only_testing="-only-testing:PickerTapChecks/ManualAssistanceChecks/$manual_case" ;;
-    *) printf '%s\n' 'Invalid manual UI case selection' >&2; exit 2 ;;
-esac
+# One case, or a group of cases (ui_test_manifest.MANUAL_GROUPS) that shares one build and simulator.
+manual_tests=()
+only_testing=("-only-testing:PickerTapChecks/ManualAssistanceChecks")
+if [[ -n "$manual_case" ]]; then
+    while IFS= read -r case_name; do manual_tests+=("$case_name"); done < <(
+        python3 -B -c 'import sys; sys.path.insert(0, "tools"); from ui_test_manifest import manual_selection
+try: print("\n".join(manual_selection(sys.argv[1])))
+except ValueError as error: raise SystemExit(str(error))' "$manual_case") || true
+    if [[ "${#manual_tests[@]}" == 0 ]]; then printf '%s\n' 'Invalid manual UI case selection' >&2; exit 2; fi
+    only_testing=()
+    for case_name in "${manual_tests[@]}"; do
+        only_testing+=("-only-testing:PickerTapChecks/ManualAssistanceChecks/$case_name")
+    done
+fi
+# A group writes each case's evidence to its own directory, uploaded as that case's artifact.
+grouped_evidence=0
+if [[ "${#manual_tests[@]}" -gt 1 || ( -n "$manual_case" && "$manual_case" != "${manual_tests[0]:-}" ) ]]; then
+    grouped_evidence=1
+fi
 scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/takupoke-manual-ui.XXXXXX")"
 simulator_id=""
 silent_watch_pid=""
@@ -19,16 +32,40 @@ fi
 diagnostic_started="$(python3 -c 'import time; print(time.time())')"
 manual_bundle="$scratch_dir/ManualResults.xcresult"
 manual_evidence_log="$scratch_dir/manual-ui.log"
+retry_tests=()
 stage() { printf 'TAKUPOKE_MANUAL_RUNNER stage=%s\n' "$1"; }
-collect_manual_warning_evidence() {
-    local result="$1"
-    local size="$2"
-    python3 -B tools/ui_warning_evidence.py --xcresult "$manual_bundle" \
-        --log "$manual_evidence_log" --fallback-log "$scratch_dir/owned-failure.log" \
-        --language "${TKPK_UI_LANGUAGE:-ja}" --output "$evidence_dir" --phase "ios-$runtime_version-manual" --commit "$GITHUB_SHA" \
+collect_case_warning_evidence() {
+    local result="$1" size="$2" output="$3" case_name="$4" bundle="$manual_bundle" log="$manual_evidence_log"
+    # A group's bundle also holds the other cases' screenshots; each case's artifact excludes them.
+    local excluded="" name
+    if [[ "$grouped_evidence" == 1 ]]; then
+        for name in "${manual_tests[@]}"; do
+            [[ "$name" == "$case_name" ]] || excluded="${excluded:+$excluded,}$name"
+        done
+    fi
+    # After a passing deferred retry, a retried case is attested by the retry; the others by the first run.
+    if [[ -n "${retry_bundle:-}" && " ${retry_tests[*]} " != *" $case_name "* ]]; then
+        bundle="$scratch_dir/ManualResults.xcresult"
+        log="$scratch_dir/manual-first.log"
+    fi
+    python3 -B tools/ui_warning_evidence.py --xcresult "$bundle" \
+        --log "$log" --fallback-log "$scratch_dir/owned-failure.log" \
+        --language "${TKPK_UI_LANGUAGE:-ja}" --output "$output" --phase "ios-$runtime_version-manual" --commit "$GITHUB_SHA" \
         --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "iPhone 16" \
         --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
-        --appearance light --text-size "$size" --result "$result" "$manual_case"
+        --appearance light --text-size "$size" --result "$result" --excluded-tests "$excluded" "$case_name"
+}
+collect_manual_warning_evidence() {
+    local result="$1" size="$2" case_name status=0
+    if [[ "$grouped_evidence" == 0 ]]; then
+        collect_case_warning_evidence "$result" "$size" "$evidence_dir" "$manual_case"
+        return
+    fi
+    for case_name in "${manual_tests[@]}"; do
+        if [[ "$result" == failed && -d "$evidence_dir/$case_name/ios-$runtime_version-manual" ]]; then continue; fi
+        collect_case_warning_evidence "$result" "$size" "$evidence_dir/$case_name" "$case_name" || status=$?
+    done
+    return "$status"
 }
 stop_silent_watch() {
     if [[ -n "${silent_watch_pid:-}" ]]; then
@@ -50,7 +87,7 @@ cleanup() {
         > "$scratch_dir/owned-failure.log"
     print_simulator_ci_output "$scratch_dir/owned-failure.log"
     if [[ "$original_exit" != 0 && -n "$evidence_dir" && -n "${evidence_sdk:-}" && -n "${runtime_version:-}" &&
-          ! -d "$evidence_dir/ios-$runtime_version-manual" ]]; then
+          ( "$grouped_evidence" == 1 || ! -d "$evidence_dir/ios-$runtime_version-manual" ) ]]; then
         collect_manual_warning_evidence failed large || true
     fi
     # Capture before shutdown/delete, including test failure or interrupted commands.
@@ -153,7 +190,7 @@ python3 -B tools/watch_silent_log.py --log "$scratch_dir/manual-ui.log" --stop "
 silent_watch_pid=$!
 manual_status=0
 python3 -B tools/timed_command.py 'Manual UI checks without rebuilding' xcodebuild \
-    "${build_args[@]}" "${diagnostic_args[@]}" "$only_testing" test-without-building \
+    "${build_args[@]}" "${diagnostic_args[@]}" "${only_testing[@]}" test-without-building \
     2>&1 | tee "$scratch_dir/manual-ui.log" | print_simulator_ci_output || manual_status=$?
 stop_silent_watch
 retry_bundle=""
@@ -164,9 +201,8 @@ fi
 if [[ "$manual_status" != 0 ]]; then
     # Deferred retry (2026-12-15 user decision, tools/ui_retry.py): a completed run whose cases
     # only failed runs those cases once more, no earlier than 10 minutes after the boot.
-    retry_tests=()
-    if [[ "$only_testing" == *"/ManualAssistanceChecks/"* ]]; then
-        retry_selection=("$only_testing")
+    if [[ "${#manual_tests[@]}" != 0 ]]; then
+        retry_selection=("${only_testing[@]}")
     else
         retry_selection=()
         while IFS= read -r case_name; do
@@ -223,13 +259,13 @@ python3 - "$scratch_dir/manual-ui.log" "$manual_case" "$simulator_id" "$runtime"
 from collections import Counter
 import re,sys
 sys.path.insert(0,'tools')
-from ui_test_manifest import MANUAL_CASES,retry_results,validate_execution_identities
+from ui_test_manifest import MANUAL_CASES,manual_selection,retry_results,validate_execution_identities
 log=open(sys.argv[1],encoding='utf-8').read()
 expected=set(MANUAL_CASES)
 selected=sys.argv[2]
 if selected:
-    if selected not in expected:raise SystemExit('Invalid manual UI case selection')
-    expected={selected}
+    try:expected=set(manual_selection(selected))
+    except ValueError:raise SystemExit('Invalid manual UI case selection')
 rows=re.findall(r"Test Case '-\[PickerTapChecks\.ManualAssistanceChecks (test\w+)\]' (passed|failed|skipped) \([\d.]+ seconds\)\.",log)
 try:final,retried=retry_results(rows,sorted(expected))
 except ValueError:raise SystemExit('Manual UI completion mismatch')

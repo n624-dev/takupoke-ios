@@ -372,8 +372,39 @@ MANUAL_CASES = (
     "testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch",
     "testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption",
 )
+# 2026-12-20 (CI stage 2): each job runs one group of cases on one build and simulator, so a run
+# boots four simulators for these cases instead of ten (the localized English jobs likewise).
+# The groups take about the same time (job times of run 50482264571); at most three cases each,
+# because each case uploads its own evidence artifact.
+MANUAL_GROUPS = {
+    "group-1": ("testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption",
+                "testThreeFieldsRequireEachAcknowledgementAndFourRefuses",
+                "testChangedOriginalCannotSubmitOrReplaceLastGood"),
+    "group-2": ("testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
+                "testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch"),
+}
+assert sorted(case for cases in MANUAL_GROUPS.values() for case in cases) == sorted(MANUAL_CASES)
+assert all(len(cases) <= 3 for cases in MANUAL_GROUPS.values())
+
+
+def manual_selection(name):
+    """The cases one manual job runs: a single case (older runs) or a group."""
+    if name in MANUAL_GROUPS:
+        return MANUAL_GROUPS[name]
+    if name in MANUAL_CASES:
+        return (name,)
+    raise ValueError("Invalid manual UI case selection")
+
+
+def manual_matrix_entry(group):
+    """Workflow matrix fields of a grouped manual job; case1..case3 name its evidence uploads."""
+    cases = MANUAL_GROUPS[group]
+    return {"group": group, **{f"case{index}": (cases[index - 1] if index <= len(cases) else "")
+                               for index in (1, 2, 3)}}
+
+
 MANUAL_REQUIRED_JOBS = frozenset(
-    f"Manual correction iOS {ios} / {case}" for ios in (26, 27) for case in MANUAL_CASES
+    f"Manual correction iOS {ios} / {group}" for ios in (26, 27) for group in MANUAL_GROUPS
 )
 ALL_UI_REQUIRED_JOBS = REQUIRED_JOBS | MANUAL_REQUIRED_JOBS
 RESULT = re.compile(

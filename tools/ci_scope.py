@@ -22,7 +22,7 @@ import subprocess
 from pathlib import Path
 
 import localization_test_matrix
-from ui_test_manifest import MANUAL_CASES, SHARDS, probe_groups
+from ui_test_manifest import MANUAL_CASES, MANUAL_GROUPS, SHARDS, manual_matrix_entry, probe_groups
 
 ROOT = Path(__file__).resolve().parents[1]
 ZERO = "0" * 40
@@ -303,7 +303,7 @@ def runnable_tests(localization=True):
     tests = {test for shard in SHARDS.values() for test in shard} | set(MANUAL_CASES)
     tests |= {test for entry in EVIDENCE_MATRIX for test in groups[entry["probe"]]}
     for job in localization_test_matrix.matrix() if localization else ():
-        tests |= {job["case"]} if job["case"] else set(groups[job["probe"]])
+        tests |= set(localization_test_matrix.job_tests(job, groups))
     return tests
 
 
@@ -317,7 +317,7 @@ def entries(selected):
     outputs = {key: wanted(SHARDS[shard]) for key, (_, shard) in APP_JOBS.items()}
     warning = [entry for entry in WARNING_MATRIX if wanted(SHARDS[entry["shard"]])]
     evidence = [entry for entry in EVIDENCE_MATRIX if wanted(groups[entry["probe"]])]
-    manual = [case for case in MANUAL_CASES if wanted((case,))]
+    manual = [manual_matrix_entry(group) for group, cases in MANUAL_GROUPS.items() if wanted(cases)]
     return outputs, warning, evidence, manual
 
 

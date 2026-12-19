@@ -180,7 +180,7 @@ class ScopeTests(unittest.TestCase):
                 self.assertTrue(all(outputs[key] for key in ci_scope.APP_JOBS))
                 self.assertEqual(outputs["warning"]["include"], ci_scope.WARNING_MATRIX)
                 self.assertEqual(outputs["evidence"]["include"], ci_scope.EVIDENCE_MATRIX)
-                self.assertEqual(outputs["manual"], list(manifest.MANUAL_CASES))
+                self.assertEqual(outputs["manual"], [manifest.manual_matrix_entry(group) for group in manifest.MANUAL_GROUPS])
                 self.assertTrue(outputs["native_parsing"] and outputs["localization"])
                 self.assertEqual(outputs["localization_tests"], "")
 
@@ -248,7 +248,7 @@ class AppAreaTests(unittest.TestCase):
         outputs = self.change("Takupoke/PDFSchoolParser.swift", ci_scope.APP_AREAS["pdf-recovery"]["checks"])
         self.assertEqual(outputs["suite"], "selected")
         self.assertTrue(outputs["native_parsing"])
-        self.assertEqual(outputs["manual"], list(manifest.MANUAL_CASES))
+        self.assertEqual(outputs["manual"], [manifest.manual_matrix_entry(group) for group in manifest.MANUAL_GROUPS])
 
     def test_an_area_without_its_check_file_needs_the_full_suite(self):
         outputs = self.change("Takupoke/SettingsView.swift")
@@ -263,8 +263,12 @@ class SelectionTests(unittest.TestCase):
         self.assertFalse(any(app.values()))
         self.assertEqual([(entry["ios"], entry["shard"]) for entry in warning], [(26, "W2"), (27, "W2")])
         self.assertEqual(manual, [])
+        # A selected case runs its whole group (2026-12-20): one build and simulator for the group.
         case = manifest.MANUAL_CASES[0]
-        self.assertEqual(ci_scope.entries({case})[3], [case])
+        group = next(name for name, cases in manifest.MANUAL_GROUPS.items() if case in cases)
+        self.assertEqual(ci_scope.entries({case})[3], [manifest.manual_matrix_entry(group)])
+        self.assertEqual(manifest.manual_matrix_entry(group)["group"], group)
+        self.assertIn(case, [value for key, value in manifest.manual_matrix_entry(group).items() if key != "group"])
         app, *_ = ci_scope.entries({manifest.SHARDS["A"][0]})
         self.assertEqual({key for key, value in app.items() if value}, {"app_27_a", "app_26_a"})
 
@@ -289,7 +293,9 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(localization_test_matrix.selected(jobs, ""), jobs)
         case = manifest.MANUAL_CASES[0]
         kept = localization_test_matrix.selected(jobs, case)
-        self.assertEqual({job["case"] for job in kept}, {case})
+        group = next(name for name, cases in manifest.MANUAL_GROUPS.items() if case in cases)
+        self.assertEqual({job["case"] for job in kept}, {group})
+        self.assertEqual({job["name"] for job in kept}, {f"localization-{ios}-manual-{group}" for ios in (26, 27)})
         self.assertEqual({job["ios"] for job in kept}, {26, 27})
         self.assertEqual(localization_test_matrix.selected(jobs, "testDoesNotExist"), [])
 

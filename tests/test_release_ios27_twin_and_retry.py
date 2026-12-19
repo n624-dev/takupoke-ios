@@ -131,25 +131,39 @@ class IOS27TwinTests(unittest.TestCase):
         self.assertEqual(waiver.twin_passed(MANUAL_27 + test, self.twin(MANUAL_26 + test), line), {test})
 
 
-def manual_log(test, *results, reached=True, extra=""):
+def manual_log(test, *results, reached=True, extra="", others=()):
+    """A manual runner log; `others` are the rest of the group's cases, which passed."""
     text = "TAKUPOKE_MANUAL_RUNNER stage=test-enter\n" if reached else ""
+    text += "".join(f"Test Case '-[PickerTapChecks.ManualAssistanceChecks {other}]' passed (1.0 seconds).\n"
+                    for other in others)
     text += "".join(f"Test Case '-[PickerTapChecks.ManualAssistanceChecks {test}]' {result} (1.0 seconds).\n"
                     for result in results)
     return text + extra
 
 
+def manual_group(test):
+    """The group of a manual case and the group's other cases (ui_test_manifest.MANUAL_GROUPS)."""
+    group = next(name for name, cases in manifest.MANUAL_GROUPS.items() if test in cases)
+    return group, tuple(case for case in manifest.MANUAL_GROUPS[group] if case != test)
+
+
 class LocalizedManualTwinTests(unittest.TestCase):
     def test_localized_manual_jobs_use_the_manual_suite_and_step(self):
         test = manifest.MANUAL_CASES[0]
-        ios27 = f"native-localization / Native iOS / localization-27-manual-{test}"
-        ios26 = f"native-localization / Native iOS / localization-26-manual-{test}"
+        group, others = manual_group(test)
+        ios27 = f"native-localization / Native iOS / localization-27-manual-{group}"
+        ios26 = f"native-localization / Native iOS / localization-26-manual-{group}"
         line = f"Test Case '-[PickerTapChecks.ManualAssistanceChecks {test}]' passed (1.0 seconds).\n"
         self.assertEqual(waiver.twin_passed(ios27, {"name": ios26, "status": "completed", "conclusion": "success"},
                                             line), {test})
         job = {"name": ios27, "status": "completed", "conclusion": "failure", "steps": [
             {"name": "Test localized manual correction and recovery", "conclusion": "failure"}]}
-        self.assertEqual(waiver.waivable_job(job, manual_log(test, "failed", "failed"), frozenset(),
+        self.assertEqual(waiver.waivable_job(job, manual_log(test, "failed", "failed", others=others), frozenset(),
                                              covered=frozenset({test})), [])
+        # Every case of the group needs its result, not only the failed one.
+        with self.assertRaisesRegex(ValueError, "lacks its exact result"):
+            waiver.waivable_job(job, manual_log(test, "failed", "failed", others=others[1:]), frozenset(),
+                                covered=frozenset({test}))
 
 
 class GateTwinTests(unittest.TestCase):
@@ -260,20 +274,32 @@ class GateTwinTests(unittest.TestCase):
 
     def test_manual_ios27_failures_are_covered_only_after_a_complete_run(self):
         test = manifest.MANUAL_CASES[0]
+        group, others = manual_group(test)
         step = {"conclusion": "failure", "steps": [
-            {"name": "Exercise one manual case and require its exact completion", "conclusion": "failure"}]}
-        jobs = self.jobs(**{MANUAL_27 + test: step})
-        passed26 = manual_log(test, "passed")
-        self.assertEqual(self.gate(jobs, self.logs(jobs, **{MANUAL_27 + test: manual_log(test, "failed", "failed"),
-                                                           MANUAL_26 + test: passed26})), {})
-        for text, message in ((manual_log(test, "failed"), "without its retry"),
-                              (manual_log(test, "failed", "failed", "failed"), "lacks its exact result"),
-                              (manual_log(test, reached=False), "did not reach"),
-                              (manual_log(test, extra="TIMING timeout: Manual preparation and UI runner, limit=3000s\n"),
+            {"name": "Exercise one group of manual cases and require their exact completion", "conclusion": "failure"}]}
+        jobs = self.jobs(**{MANUAL_27 + group: step})
+        self.assertIn(MANUAL_27 + group, {job["name"] for job in jobs})
+        passed26 = manual_log(test, "passed", others=others)
+        self.assertEqual(self.gate(jobs, self.logs(jobs, **{
+            MANUAL_27 + group: manual_log(test, "failed", "failed", others=others), MANUAL_26 + group: passed26})), {})
+        for text, message in ((manual_log(test, "failed", others=others), "without its retry"),
+                              (manual_log(test, "failed", "failed", "failed", others=others), "lacks its exact result"),
+                              (manual_log(test, "failed", "failed", others=others[1:]), "lacks its exact result"),
+                              (manual_log(test, reached=False, others=others), "did not reach"),
+                              (manual_log(test, others=others,
+                                          extra="TIMING timeout: Manual preparation and UI runner, limit=3000s\n"),
                                "runner, simulator or deadline"),
-                              (manual_log(test, "failed", "passed"), "Failures outside")):
+                              (manual_log(test, "failed", "passed", others=others), "Failures outside")):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
-                self.gate(jobs, self.logs(jobs, **{MANUAL_27 + test: text, MANUAL_26 + test: passed26}))
+                self.gate(jobs, self.logs(jobs, **{MANUAL_27 + group: text, MANUAL_26 + group: passed26}))
+        # Several failed cases of one group are covered when the iOS 26 twin passed each of them.
+        both = manual_log(test, "failed", "failed", others=others[1:]) + manual_log(
+            others[0], "failed", "failed", reached=False)
+        self.assertEqual(self.gate(jobs, self.logs(jobs, **{MANUAL_27 + group: both, MANUAL_26 + group: passed26})), {})
+        # A twin that did not succeed covers nothing.
+        failed26 = self.jobs(**{MANUAL_27 + group: step, MANUAL_26 + group: step})
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self.gate(failed26, self.logs(failed26, **{MANUAL_27 + group: both, MANUAL_26 + group: passed26}))
 
 
 def waiver_selection(name):

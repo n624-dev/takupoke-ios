@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from ui_test_manifest import MANUAL_CASES
+from ui_test_manifest import MANUAL_CASES, MANUAL_GROUPS
 
 
 class ManualRunnerTests(unittest.TestCase):
@@ -32,8 +32,9 @@ class ManualRunnerTests(unittest.TestCase):
             self.assertIn('--cleanup-grace 120',command)
             command=command.replace('--cleanup-grace 120','--cleanup-grace 0.2')
             if filename=='ios-release.yml':
-                self.assertEqual(command.count('--timeout 4500'),1)
-                command=command.replace('--timeout 4500','--timeout 1')
+                # A group of up to three cases (2026-12-20) within the 100-minute job.
+                self.assertEqual(command.count('--timeout 5700'),1)
+                command=command.replace('--timeout 5700','--timeout 1')
             focused = job == 'focus'
             prepared=filename=='ios-release.yml' or ios==27 or sdk26!='26.6'
             modes = ['ready', 'failed-preparation', 'blocked-preparation'] if prepared else ['ready']
@@ -67,7 +68,8 @@ class ManualRunnerTests(unittest.TestCase):
                     self.assertEqual(calls.read_text().splitlines(),['select']+(['prepare'] if prepared else [])+(['ui'] if mode in ('ready','capture') else []))
                     if mode=='blocked-preparation':self.assertIn('TIMING timeout:',result.stdout)
 
-    def run_runner(self, *, selected="", build_status=0, omit_result=False, ios=26, record_all=False, omit_identity=False):
+    def run_runner(self, *, selected="", build_status=0, omit_result=False, ios=26, record_all=False, omit_identity=False,
+                   evidence=None):
         with tempfile.TemporaryDirectory(prefix="takupoke-manual-runner-") as directory:
             root = Path(directory)
             for folder in ("tools", "bin", "scratch", "tests"):
@@ -89,9 +91,9 @@ if Path(sys.argv[0]).name == 'xcode-select': print(os.environ['SYNTHETIC_DEVELOP
 elif Path(sys.argv[0]).name == 'xcodebuild':
     if args[-1] == 'build-for-testing': sys.exit(int(os.environ['BUILD_STATUS']))
     if args[-1] == 'test-without-building':
-        selected = next(arg.split(':', 1)[1] for arg in args if arg.startswith('-only-testing:'))
+        selected = [arg.split(':', 1)[1] for arg in args if arg.startswith('-only-testing:')]
         names = json.loads(os.environ['CASES'])
-        if selected.count('/') == 2: names = [selected.rsplit('/', 1)[1]]
+        if all(item.count('/') == 2 for item in selected): names = [item.rsplit('/', 1)[1] for item in selected]
         if os.environ['OMIT_RESULT'] == '1': names = names[1:]
         for name in names:
             if os.environ['OMIT_IDENTITY']!='1':
@@ -106,12 +108,30 @@ elif args[:2] == ['simctl', 'list']:
         'devices': {'com.apple.CoreSimulator.SimRuntime.iOS-' + ('27-0' if os.environ['TKPK_TEST_IOS'] == '27' else '26-5'):
             [{'udid': '00000000-0000-0000-0000-000000000001', 'state': 'Booted'}]}}))
 elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-000000000001')
+elif args[:2] == ['simctl', 'ui'] and args[3:] == ['appearance']: print('light')
+elif args[:3] == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print('27.2')
 '''
             for name in ("xcrun", "xcodebuild", "xcode-select", "open", "codesign"):
                 path = root / "bin" / name
                 path.write_text(fake)
                 path.chmod(0o755)
             calls = root / "calls.jsonl"
+            extra = {}
+            if evidence is not None:
+                # The evidence collector is replaced by a recorder of its arguments.
+                (root / "tools/ui_warning_evidence.py").write_text(
+                    "import json, os, sys\nfrom pathlib import Path\n"
+                    "args = sys.argv[1:]\n"
+                    "with open(os.environ['EVIDENCE_CALLS'], 'a') as f: f.write(json.dumps(args) + '\\n')\n"
+                    "out = Path(args[args.index('--output') + 1]) / args[args.index('--phase') + 1]\n"
+                    "out.mkdir(parents=True)\n")
+                git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+                subprocess.run(git + ["init", "-q"], cwd=root, check=True)
+                subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "fixture"], cwd=root, check=True)
+                head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True,
+                                      text=True).stdout.strip()
+                extra = {"TKPK_UI_EVIDENCE_DIR": str(evidence), "GITHUB_SHA": head, "GITHUB_RUN_ID": "1",
+                         "GITHUB_RUN_ATTEMPT": "1", "EVIDENCE_CALLS": str(root / "evidence.jsonl")}
             developer = root / 'Xcode.app/Contents/Developer'
             (developer / 'Applications/Simulator.app').mkdir(parents=True)
             environment = os.environ | {
@@ -122,7 +142,7 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
                 "CASES": json.dumps(MANUAL_CASES), "OMIT_RESULT": str(int(omit_result)),
                 "OMIT_IDENTITY": str(int(omit_identity)),
                 "SYNTHETIC_DEVELOPER": str(developer), "DEVELOPER_DIR": str(developer),
-            }
+            } | extra
             result = subprocess.run(["bash", "tools/test-manual-ui.sh"], cwd=root,
                                     env=environment, capture_output=True, text=True, timeout=20)
             recorded = [json.loads(line) for line in calls.read_text().splitlines()]
@@ -147,6 +167,8 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
                            if call[0] == "xcodebuild" and call[-1] == "test-without-building")
                 self.assertLess(build, boots[0])
                 self.assertLess(boots[0], run)
+            if evidence is not None:
+                self.evidence_calls = [json.loads(line) for line in (root / "evidence.jsonl").read_text().splitlines()]
             return result, recorded if record_all else [call for call in recorded if call[0] == "xcodebuild"]
 
     def test_whole_suite_uses_one_successful_owned_build(self):
@@ -167,6 +189,56 @@ elif args[:2] == ['simctl', 'create']: print('00000000-0000-0000-0000-0000000000
                 self.assertEqual(sum(call[-1] == "build-for-testing" for call in calls), 1)
                 self.assertEqual(sum(call[-1] == "test-without-building" for call in calls), 1)
                 self.assertIn("Verified selected manual UI XCTest completion: " + name, result.stdout)
+
+    def test_group_runs_its_cases_in_one_test_run_on_one_build_and_simulator(self):
+        for group, cases in MANUAL_GROUPS.items():
+            with self.subTest(group=group):
+                result, calls = self.run_runner(selected=group)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(sum(call[-1] == "build-for-testing" for call in calls), 1)
+                runs = [call for call in calls if call[-1] == "test-without-building"]
+                self.assertEqual(len(runs), 1)
+                self.assertEqual([arg for arg in runs[0] if arg.startswith("-only-testing:")],
+                                 [f"-only-testing:PickerTapChecks/ManualAssistanceChecks/{case}" for case in cases])
+                self.assertIn("Verified selected manual UI XCTest completion: " + group, result.stdout)
+
+    def test_group_evidence_is_collected_per_case_without_the_other_cases(self):
+        for group, cases in MANUAL_GROUPS.items():
+            with self.subTest(group=group), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "evidence"
+                result, _ = self.run_runner(selected=group, evidence=output)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(len(self.evidence_calls), len(cases))
+                for case, args in zip(cases, self.evidence_calls):
+                    self.assertEqual(args[-1], case)
+                    self.assertEqual(args[args.index("--output") + 1], str(output / case))
+                    self.assertEqual(args[args.index("--result") + 1], "passed")
+                    excluded = args[args.index("--excluded-tests") + 1]
+                    self.assertEqual(set(filter(None, excluded.split(","))), set(cases) - {case})
+                    self.assertTrue((output / case / "ios-26.5-manual").is_dir())
+
+    def test_single_case_evidence_keeps_its_original_location(self):
+        case = MANUAL_CASES[0]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evidence"
+            result, _ = self.run_runner(selected=case, evidence=output)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            [args] = self.evidence_calls
+            self.assertEqual((args[args.index("--output") + 1], args[args.index("--excluded-tests") + 1], args[-1]),
+                             (str(output), "", case))
+
+    def test_unknown_group_is_refused_before_any_build(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tools").mkdir()
+            for name in ("test-manual-ui.sh", "ui_test_manifest.py", "simulator-ci-trace.sh"):
+                shutil.copyfile(ROOT / "tools" / name, root / "tools" / name)
+            (root / "tests").mkdir()
+            shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", root / "tests/ui-warning-evidence.json")
+            result = subprocess.run(["bash", "tools/test-manual-ui.sh"], cwd=root, capture_output=True, text=True,
+                                    env=os.environ | {"TKPK_MANUAL_CASE": "group-9"}, timeout=20)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("Invalid manual UI case selection", result.stderr)
 
     def test_shipping_27_uses_exact_27_0_when_newer_minor_is_available(self):
         result, calls = self.run_runner(ios=27, record_all=True)
