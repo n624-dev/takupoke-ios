@@ -8,6 +8,12 @@
 A manual dispatch is full unless it asks for "auto". Pushes and pull requests choose from the
 diff. Anything that cannot be traced to specific tests (shared fixtures, runners, the project,
 helpers outside a test function) runs the full suite.
+
+App code (2026-12-19 user decision "画面ごとに絞る"): every file and folder under Takupoke/ belongs
+to exactly one entry of APP_AREAS. A feature area runs every release test of its UI check files and
+its named extra tests on both iOS versions; the "shared" area (storage, app shell, resources) and
+any file the table does not list run the full suite. The full run before publishing still catches
+a screen this table misses.
 """
 import argparse
 import json
@@ -26,12 +32,79 @@ DOCUMENT_PREFIXES = ("docs/",)
 LINUX_ONLY = {
     "tools/ci_scope.py", "tools/release_gate.py", "tools/publish.py", "tools/release_waiver.py",
     "tools/test_catalog.py", "tools/test_catalog_inventory.py", "tests/test-catalog.json",
+    # Read only by tools/release.py when publishing; tests/test_distribution.py validates it.
+    "distribution/release-notes.txt",
 }
 LINUX_ONLY_PATTERNS = (re.compile(r"tests/test_[\w-]+\.py"), re.compile(r"[^/]+\.md"),
                        re.compile(r"tools/ocr-[\w-]+/.*"),
                        re.compile(r"\.github/workflows/(?!ios-release\.yml$|ios-localization\.yml$)[\w-]+\.yml"))
 # UI check files: an edit inside one test function selects only that test.
 CHECK_FILE = re.compile(r"tests/ui/(?:ApplicationChecks|ManualAssistanceChecks)(?:\+\w+)?\.swift")
+
+# Feature areas of the app (Takupoke/<entry>). Patterns are full matches against the entry name.
+# "checks": UI check files whose release tests run; "tests": further tests by name, such as the
+# localized routes through the area's screens. Any app change also runs the Swift package tests
+# (the "Native PDF and recovery tests" job runs `swift test` over every unit test).
+APP_AREAS = {
+    "shared": dict(files=(
+        r"ApplicationData\.swift", r"ContentView\.swift", r"TakupokeApp\.swift", r"LocalMaterialDatabase(\+\w+)?\.swift",
+        r"LegacyDatabaseMigration\.swift", r"SchoolDataRetention\.swift", r"SchoolDate\.swift",
+        r"JapaneseDateDisplay\.swift", r"MainColor\.swift", r"LoadingRow\.swift", r"BoundedHTTPResponse\.swift",
+        r"BoundedXML\.swift", r"CancellationLinkedTask\.swift", r"BackgroundRefresh\.swift", r"Info\.plist",
+        r"InfoPlist\.xcstrings", r"Localizable\.xcstrings", r"Assets\.xcassets", r"AppIcon\.icon",
+        r"PrivacyInfo\.xcprivacy", r"StatusPresentation\.swift", r"StatusRow\.swift"),
+        checks=(), tests=()),
+    "timetable": dict(files=(
+        r"Timetable(?!Times)\w*(\+\w+)?\.swift", r"Home\w*\.swift"),
+        checks=("ApplicationChecks+Timetable.swift", "ApplicationChecks+WeekAppearance.swift"),
+        tests=("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeIPadCompatibilityInBothOrientations")),
+    "lesson-times": dict(files=(r"TimetableTimes\w*\.swift",),
+        checks=("ApplicationChecks+Timetable.swift",),
+        tests=("testTimetableTimesRevisionFailureKeepsSavedTimes", "testNativeLocalizedTabRoutesKeepSchoolData")),
+    "changes": dict(files=(r"Change\w*(\+\w+)?\.swift", r"XLSXReader(\+\w+)?\.swift"),
+        checks=("ApplicationChecks+Changes.swift",),
+        tests=("testChangedRoomInHomeWeekAndList", "testChangedDataProducesOneLocalNotification",
+               "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges")),
+    "countdown-notifications": dict(files=(
+        r"Countdown\w*\.swift", r"ScheduleNotification\w*\.swift", r"NotificationSettingsView\.swift"),
+        checks=("ApplicationChecks+Notifications.swift", "ApplicationChecks+CountdownWarnings.swift",
+                "ApplicationChecks+NotificationAcceptance.swift"),
+        tests=("testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel",
+               "testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent",
+               "testNativeLocalizedTabRoutesKeepSchoolData")),
+    "school-events": dict(files=(r"SchoolEvents\w*\.swift",),
+        checks=("ApplicationChecks+Events.swift",),
+        tests=("testSchoolEventsFirstFetchFailureAndRecovery", "testSchoolEventsCachedFetchFailurePreservesResult",
+               "testSchoolEventsCancellationKeepsRetryAvailable", "testSchoolEventsSaveFailureAllowsRetry",
+               "testSchoolEventsSourceUnverifiedPreservesResult", "testTimetableCommonClocksAndEventOnlyWeekScale",
+               "testNativeLocalizedTabRoutesKeepSchoolData")),
+    "service-status": dict(files=(r"ServiceStatus\w*\.swift", r"AppStatusView\.swift"),
+        checks=("ApplicationChecks+ServiceWarnings.swift",),
+        tests=("testStatusScreenUsesPublicResourcesAndDataRoutes", "testNativeLocalizedDataSettingsRoutes")),
+    "settings-account": dict(files=(
+        r"SettingsView\.swift", r"AccountData\w*\.swift", r"Link\w*\.swift", r"SafariLinkView\.swift",
+        r"Mapping\w*(\+\w+)?\.swift", r"AboutView\.swift", r"LegalDocumentView\.swift", r"LegalDocuments",
+        r"OpenSourceLicensesView\.swift", r"LicenseDocuments", r"UsageHelpView\.swift"),
+        checks=("ApplicationChecks+Settings.swift",),
+        tests=("testNativeLocalizedDataSettingsRoutes", "testNativeLocalizedClassAndDepartmentSettings",
+               "testNativeLocalizedSupportAndSetupRoutes", "testNativeSettingsLanguageChangeKeepsSavedClass",
+               "testMergedCardsFromAllSources")),
+    "materials": dict(files=(
+        r"Material\w*(\+\w+)?\.swift", r"SelectedFile\w*\.swift", r"GuidedDocumentPicker\.swift",
+        r"SavedPDF\w*\.swift", r"WebPDFDownloader\.swift", r"FilePipeline\.swift", r"FileRefreshDiagnostics\.swift",
+        r"PipelineWorkspace\.swift", r"SetupView\.swift", r"ScopedMaterialSelection\.swift"),
+        checks=("ApplicationChecks+Settings.swift",),
+        tests=("testSetupAndMaterialsCancelTheNativeFilePicker", "testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",
+               "testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails",
+               "testNativeLocalizedSupportAndSetupRoutes", "testNativeLocalizedDataSettingsRoutes")),
+    "pdf-recovery": dict(files=(
+        r"PDF\w*(\+\w+)?\.swift", r"Recovery\w*\.swift", r"RecoveryPromptResources", r"\w+RecoveryProvider\.swift",
+        r"LocalRecoveryModelManager\.swift", r"SpecialSchedule\w*(\+\w+)?\.swift"),
+        checks=("ApplicationChecks+Recovery.swift", "ManualAssistanceChecks+Cases.swift"),
+        tests=("testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails", "testMergedCardsFromAllSources",
+               "testUnopenableSavedPDFShowsRecoveryGuidance", "testNativeLocalizedDataSettingsRoutes")),
+}
+APP_ROOT = "Takupoke/"
 
 APP_JOBS = {"app_27_a": (27, "A"), "app_27_b": (27, "B"), "app_26_a": (26, "A"), "app_26_b": (26, "B")}
 WARNING_MATRIX = [
@@ -175,24 +248,52 @@ def reaching_tests(catalogue, name):
         affected |= callers
 
 
+def app_area(path):
+    """The APP_AREAS key of an app file (Takupoke/<entry>[/...]); unknown entries raise Full."""
+    entry = path[len(APP_ROOT):].split("/", 1)[0]
+    areas = [name for name, area in APP_AREAS.items() if any(re.fullmatch(p, entry) for p in area["files"])]
+    if len(areas) != 1:
+        raise Full(f"{path} is in {'no' if not areas else 'more than one'} app area")
+    return areas[0]
+
+
+def area_tests(root, name, runnable):
+    """Release tests of an app area: its check files' tests and its named tests, on both iOS versions."""
+    area = APP_AREAS[name]
+    tests = set(area["tests"])
+    for check in area["checks"]:
+        path = root / "tests/ui" / check
+        if not path.exists():
+            raise Full(f"app area {name}: tests/ui/{check} is missing")
+        tests |= set(re.findall(r"^\s*(?:@\w+\s+)*func\s+(test\w+)\s*\(", path.read_text(encoding="utf-8"), re.MULTILINE))
+    if missing := sorted(set(area["tests"]) - runnable):
+        raise Full(f"app area {name}: no release job runs " + ", ".join(missing))
+    return tests & runnable
+
+
 def classify(root, base, paths):
-    """Return (suite, selected tests)."""
-    selected = set()
+    """Return (suite, selected tests, native parsing)."""
+    selected, native_parsing = set(), False
     catalogue = check_functions(root)
+    runnable = runnable_tests()
     for path in sorted(paths):
         if path.startswith(DOCUMENT_PREFIXES) or path in LINUX_ONLY or any(
                 pattern.fullmatch(path) for pattern in LINUX_ONLY_PATTERNS):
             continue
         if CHECK_FILE.fullmatch(path):
-            selected |= check_file_tests(root, base, path, catalogue)
+            tests = check_file_tests(root, base, path, catalogue)
+            if outside := sorted(tests - runnable):
+                raise Full("no release job runs " + ", ".join(outside))
+            selected |= tests
+        elif path.startswith(APP_ROOT):
+            name = app_area(path)
+            if name == "shared":
+                raise Full(f"{path} is shared by every screen")
+            selected |= area_tests(root, name, runnable)
+            native_parsing = True  # Every unit test of the app runs in the native job.
         else:
-            # App code (2026-12-19 review): the catalogue maps many app files only to performance
-            # probes or to no UI check, and the localized routes exercise every screen.
             raise Full(f"{path} is shared by every simulator job")
-    runnable = runnable_tests()
-    if outside := sorted(selected - runnable):
-        raise Full("no release job runs " + ", ".join(outside))
-    return ("selected", selected) if selected else ("none", set())
+    return ("selected", selected, native_parsing) if selected else ("none", set(), False)
 
 
 def runnable_tests():
@@ -220,7 +321,7 @@ def entries(selected):
 
 
 def plan(root, event, base, suite):
-    reason = ""
+    reason, native = "", False
     if event == "workflow_dispatch" and suite != "auto":
         chosen, selected = "full", None
         reason = "manual dispatch"
@@ -233,7 +334,7 @@ def plan(root, event, base, suite):
                 raise Full("no base commit to compare")
             git("rev-parse", "--verify", base + "^{commit}", root=root)
             paths = set(filter(None, git("diff", "--name-only", "--no-renames", base, root=root).splitlines()))
-            chosen, selected = classify(root, base, paths)
+            chosen, selected, native = classify(root, base, paths)
             reason = f"{len(paths)} changed files"
         except Full as error:
             chosen, selected, reason = "full", None, str(error)
@@ -245,8 +346,8 @@ def plan(root, event, base, suite):
         "suite": chosen,
         "reason": reason,
         "only_tests": "" if selected is None else ",".join(sorted(selected)),
-        # Only test files can be selected; app code always runs the full suite with these checks.
-        "native_parsing": chosen == "full",
+        # The Swift package tests (every unit test) run in full runs and for any app change.
+        "native_parsing": chosen == "full" or native,
         **jobs,
         "warning": {"include": warning},
         "warning_any": bool(warning),

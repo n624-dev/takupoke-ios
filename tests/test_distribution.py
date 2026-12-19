@@ -138,6 +138,10 @@ class DistributionTests(IPAFixture):
         with self.assertRaisesRegex(ValueError, "Source does not match"):
             release.validate(self.output)
 
+    def test_repository_release_notes_are_valid(self):
+        # tools/ci_scope.py runs no simulator job for a release-notes-only change; this is its check.
+        self.assertTrue(release.validate_notes(release.NOTES.read_text(encoding="utf-8")))
+
     def test_missing_or_empty_notes_stop_generation(self):
         self.write_ipa()
         self.notes.write_text(" \n", encoding="utf-8")

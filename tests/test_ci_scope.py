@@ -158,7 +158,7 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(outputs["full"])
 
     def test_shared_and_unknown_files_need_the_full_suite(self):
-        for path in ("Takupoke/TimetableSchedule.swift", "Takupoke/ContentView.swift",
+        for path in ("Takupoke/NewFeature.swift", "Takupoke/ContentView.swift", "Takupoke/LocalMaterialDatabase+Schema.swift",
                      "tests/ui/ApplicationFixture.swift", "tools/test-app-ui.sh", ".github/workflows/ios-release.yml",
                      "Takupoke/Localizable.xcstrings", "Takupoke.xcodeproj/project.pbxproj"):
             with self.subTest(path=path):
@@ -186,6 +186,66 @@ class ScopeTests(unittest.TestCase):
         self.repository.commit()
         self.assertEqual(ci_scope.plan(self.repository.root, "workflow_dispatch", self.repository.base, "auto")["suite"],
                          "none")
+
+
+class AppAreaTests(unittest.TestCase):
+    def test_every_app_entry_belongs_to_exactly_one_area(self):
+        for entry in sorted((ROOT / "Takupoke").iterdir()):
+            with self.subTest(entry=entry.name):
+                self.assertIn(ci_scope.app_area(f"Takupoke/{entry.name}"), ci_scope.APP_AREAS)
+        with self.assertRaises(ci_scope.Full):
+            ci_scope.app_area("Takupoke/UnlistedScreen.swift")
+
+    def test_every_area_runs_release_tests_from_existing_check_files(self):
+        runnable = ci_scope.runnable_tests()
+        for name, area in ci_scope.APP_AREAS.items():
+            with self.subTest(area=name):
+                tests = ci_scope.area_tests(ROOT, name, runnable)
+                if name == "shared":
+                    self.assertEqual(tests, set())
+                    continue
+                self.assertTrue(tests)
+                self.assertLessEqual(set(area["tests"]), tests)
+
+    def change(self, path, checks=()):
+        repository = ScopeRepository()
+        self.addCleanup(repository.close)
+        for check in checks:
+            repository.write(f"tests/ui/{check}", (ROOT / "tests/ui" / check).read_text(encoding="utf-8"))
+        repository.write(path, "original\n")
+        repository.commit()
+        repository.base = repository.run("rev-parse", "HEAD").strip()
+        repository.write(path, "changed\n")
+        repository.run("add", "-A")
+        repository.run("commit", "-q", "-m", "change")
+        return ci_scope.plan(repository.root, "push", repository.base, "")
+
+    def test_a_screen_change_runs_its_area_on_both_os(self):
+        area = ci_scope.APP_AREAS["timetable"]
+        outputs = self.change("Takupoke/TimetableView+Cards.swift", area["checks"])
+        self.assertEqual(outputs["suite"], "selected")
+        selected = set(outputs["only_tests"].split(","))
+        self.assertIn("testVoiceOverReadsTimetableCard", selected)
+        self.assertIn("testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable", selected)
+        self.assertLessEqual(set(area["tests"]), selected)
+        self.assertNotIn("testRecoveryModelRuntimeFailureCanRetry", selected)
+        self.assertTrue(outputs["native_parsing"])  # swift test runs every unit test of the app.
+        self.assertFalse(outputs["full"])
+        app, warning, evidence, manual = ci_scope.entries(selected)
+        for ios in (26, 27):
+            self.assertTrue(any(app[key] for key, (version, _) in ci_scope.APP_JOBS.items() if version == ios)
+                            or any(entry["ios"] == ios for entry in warning))
+
+    def test_pdf_and_recovery_also_run_the_manual_cases(self):
+        outputs = self.change("Takupoke/PDFSchoolParser.swift", ci_scope.APP_AREAS["pdf-recovery"]["checks"])
+        self.assertEqual(outputs["suite"], "selected")
+        self.assertTrue(outputs["native_parsing"])
+        self.assertEqual(outputs["manual"], list(manifest.MANUAL_CASES))
+
+    def test_an_area_without_its_check_file_needs_the_full_suite(self):
+        outputs = self.change("Takupoke/SettingsView.swift")
+        self.assertEqual(outputs["suite"], "full")
+        self.assertIn("missing", outputs["reason"])
 
 
 class SelectionTests(unittest.TestCase):

@@ -8088,3 +8088,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - ② [50454070102](https://github.com/n624-dev/takupoke-ios/actions/runs/50454070102)：計画は `selected`。iOS 26/27 UI W2 と localization-26/27-errors-W2 の4ジョブだけが起動し、各ジョブで `testSetupAndMaterialsCancelTheNativeFilePicker` の1件だけを実行して全件成功した（各 `Executed 1 test, with 0 failures`）。
   - ②の「Check iPhone build outside development distribution」は、同じジョブ内のファイル選択の検査 `MaterialPickerTapChecks.testReselectionThroughActualButtons` で失敗した。標準の「Cancel」が30秒以内に一意に操作可能にならなかった。変更はコメント1行で、既知のOS側の不安定（Filesの取消）と同じ症状。
 - 決定（2026-12-19利用者）：このビルド確認は区分が `none` のときは起動しない。`selected`・`full` では従来どおり実行する。
+
+### アプリのコードの機能ごとの選択（`APP_AREAS`）の確認実行（2026-12-19）
+- 問い：アプリの機能に属するファイル（時間割の `Takupoke/TimetableView+Cards.swift`）だけを変えたとき、その機能のテストだけが iOS 26・27 で選ばれ、Swiftの単体テストも実行されるか。
+- 元にするコミット：`claude/ci-tiers`。確認用のブランチ `claude/ci-tiers-probe-app` でコメント1行だけを変え、`suite=auto`、`base` に `claude/ci-tiers` の先頭を指定して手動実行する。mainには入れない。
+- 期待：計画は `selected`。時間割の区分のテスト（時間割・週の見た目のUIテスト、言語別のタブと iPad の確認）を含むジョブだけが両OSで起動し、`Native PDF and recovery tests` と `Check iPhone build outside development distribution` も起動する。手動訂正と、時間割と無関係な警告撮影は起動しない。

@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`5088a86649d739010b540fb277605ee6be0a6205d30ec1f62549978dd448b556`
+`eebfd745710e1908777a627dfbb3337bca15edb72f0d13b770d4df1a08ff462f`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -42,6 +42,11 @@ python3 -B -m unittest discover -s tests -v
 - `test_shared_and_unknown_files_need_the_full_suite`
 - `test_missing_base_and_manual_dispatch_run_everything`
 - `test_auto_dispatch_chooses_from_the_diff`
+- `test_every_app_entry_belongs_to_exactly_one_area`
+- `test_every_area_runs_release_tests_from_existing_check_files`
+- `test_a_screen_change_runs_its_area_on_both_os`
+- `test_pdf_and_recovery_also_run_the_manual_cases`
+- `test_an_area_without_its_check_file_needs_the_full_suite`
 - `test_jobs_follow_the_selected_tests_on_both_os`
 - `test_matrix_lists_cover_every_evidence_profile_and_probe`
 - `test_runner_filter_keeps_only_chosen_tests_and_refuses_an_empty_job`
@@ -91,6 +96,7 @@ python3 -B -m unittest discover -s tests -v
 - `test_application_target_compiles_every_production_swift_file`
 - `test_source_matches_ipa_and_immutable_download`
 - `test_notes_are_snapshotted_and_must_match_source`
+- `test_repository_release_notes_are_valid`
 - `test_missing_or_empty_notes_stop_generation`
 - `test_metadata_mismatches_fail_before_source_generation`
 - `test_undeclared_permissions_and_profiles_fail`
