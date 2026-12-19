@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`e219fed52ff4f16836b9961d06275ecffaba4a731ab7cc01c0a6ce0de9b0692b`
+`8b2e06fd72344e6ee8b68675cb1912fc22360e190b463944a5149888b4b5798d`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -203,3 +203,4 @@ bash tools/test-manual-ui.sh
 - `test_relaunch_diagnosis_cannot_replace_the_full_shard_gate`
 - `test_diagnostic_selection_requires_exact_completion_and_cannot_select_full_shards`
 - `test_outer_runner_log_rejects_no_tests_and_missing_os_size_runs`
+- `test_auto_rerun_reruns_only_failed_jobs_once_and_never_publishing`

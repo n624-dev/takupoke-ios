@@ -765,6 +765,7 @@
       ],
       "sources": [
         ".github/workflows/ios-release.yml",
+        ".github/workflows/auto-rerun.yml",
         "tests/test-catalog.json",
         "tools/test_catalog.py",
         "tools/test_catalog_inventory.py",

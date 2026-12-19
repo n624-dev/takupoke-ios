@@ -2456,3 +2456,21 @@ METHOD
                     result = subprocess.run(command + ["--ios", str(ios), "--log", str(path)],
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode == 0, success, result.stderr)
+
+
+class AutoRerunWorkflowTests(unittest.TestCase):
+    """2026-12-19 user decision: rerun only the failed release jobs, once, after the run ends."""
+
+    def test_auto_rerun_reruns_only_failed_jobs_once_and_never_publishing(self):
+        workflow = (ROOT / ".github/workflows/auto-rerun.yml").read_text(encoding="utf-8")
+        release = (ROOT / ".github/workflows/ios-release.yml").read_text(encoding="utf-8")
+        name = re.search(r"^name: (.+)$", release, re.MULTILINE)[1]
+        self.assertIn(f"    workflows: [{name}]\n    types: [completed]\n", workflow)
+        self.assertIn("permissions:\n  actions: write\n\n", workflow)
+        self.assertIn("github.event.workflow_run.conclusion == 'failure'", workflow)
+        self.assertIn("github.event.workflow_run.run_attempt == 1", workflow)
+        self.assertIn("github.repository == 'n624-dev/takupoke-ios'", workflow)
+        self.assertEqual(re.findall(r"gh run rerun [^\n]*", workflow), ['gh run rerun "$RUN_ID" --failed'])
+        self.assertIn("grep -qxF 'Build and publish AltStore release'", workflow)
+        self.assertIn("name: Build and publish AltStore release\n", release)
+        self.assertNotIn("gh run cancel", workflow)

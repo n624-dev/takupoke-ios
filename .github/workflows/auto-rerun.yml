@@ -1,0 +1,46 @@
+name: Rerun failed release jobs once
+
+# 2026-12-19 user decision: after the whole release run has finished, rerun only its failed jobs
+# (and the jobs that depend on them), once. Never rerun the whole run, never a second time, and
+# never a failed publish job; anything left after the automatic rerun goes to the owner.
+
+on:
+  workflow_run:
+    workflows: [iOS build and AltStore release]
+    types: [completed]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: auto-rerun-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun-failed:
+    name: Rerun failed jobs once
+    if: >-
+      github.repository == 'n624-dev/takupoke-ios' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rerun only the failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          failed="$(gh run view "$RUN_ID" --json jobs \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name')"
+          printf 'Failed jobs in run %s:\n%s\n' "$RUN_ID" "$failed"
+          if [ -z "$failed" ]; then
+            echo "No failed job to rerun."
+            exit 0
+          fi
+          if printf '%s\n' "$failed" | grep -qxF 'Build and publish AltStore release'; then
+            echo "The publish job failed; it is never rerun automatically."
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --failed

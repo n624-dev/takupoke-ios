@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`16aa149cc4f867033887932ce8eb7db41a9c5e7e07c975f7e5368890d666c415`
+`d16d0d880c15c1cefefc4336308d566f5ae117fce711eca9a0fad12494e910df`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -15,6 +15,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 ## 変更時に確認するソース
 
 - [.github/workflows/ios-release.yml](../../.github/workflows/ios-release.yml)
+- [.github/workflows/auto-rerun.yml](../../.github/workflows/auto-rerun.yml)
 - [tests/test-catalog.json](../../tests/test-catalog.json)
 - [tools/test_catalog.py](../../tools/test_catalog.py)
 - [tools/test_catalog_inventory.py](../../tools/test_catalog_inventory.py)
@@ -107,6 +108,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_relaunch_diagnosis_cannot_replace_the_full_shard_gate`
 - `test_diagnostic_selection_requires_exact_completion_and_cannot_select_full_shards`
 - `test_outer_runner_log_rejects_no_tests_and_missing_os_size_runs`
+- `test_auto_rerun_reruns_only_failed_jobs_once_and_never_publishing`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 
