@@ -633,8 +633,8 @@ jobs:
 
   build-check:
     name: Check iPhone build outside development distribution
-    needs: checks
-    if: github.repository != 'n624-dev/takupoke-ios' || github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    needs: [checks, plan]
+    if: (github.repository != 'n624-dev/takupoke-ios' || github.ref != 'refs/heads/main' || github.event_name == 'pull_request') && needs.plan.outputs.suite != 'none'
     runs-on: xcode-27
     timeout-minutes: 40
     env:

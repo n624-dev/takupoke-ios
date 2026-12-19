@@ -2116,6 +2116,8 @@ METHOD
         self.assertIn("needs: native-localization", jobs["localization-ready"])
         self.assertNotIn("continue-on-error", jobs["localization-ready"])
         self.assertIn("Xcode_26.6.app", jobs["native-parsing"])
+        self.assertIn("    needs: [checks, plan]\n", jobs["build-check"])
+        self.assertIn("&& needs.plan.outputs.suite != 'none'\n", jobs["build-check"])
         for job in ("build-check", "release"):
             self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", jobs[job])
             self.assertIn("DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer", jobs[job])
