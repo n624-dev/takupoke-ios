@@ -120,6 +120,7 @@ jobs:
       manual: ${{ steps.scope.outputs.manual }}
       manual_any: ${{ steps.scope.outputs.manual_any }}
       localization: ${{ steps.scope.outputs.localization }}
+      localization_tests: ${{ steps.scope.outputs.localization_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -621,7 +622,8 @@ jobs:
     if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.localization == 'true'
     uses: ./.github/workflows/ios-localization.yml
     with:
-      only_tests: ${{ needs.plan.outputs.only_tests }}
+      # Only UI test file changes choose localization tests; an app area never does (2026-12-19).
+      only_tests: ${{ needs.plan.outputs.localization_tests }}
 
   localization-ready:
     name: Localization checks

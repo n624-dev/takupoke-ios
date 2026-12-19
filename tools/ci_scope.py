@@ -57,52 +57,46 @@ APP_AREAS = {
     "timetable": dict(files=(
         r"Timetable(?!Times)\w*(\+\w+)?\.swift", r"Home\w*\.swift"),
         checks=("ApplicationChecks+Timetable.swift", "ApplicationChecks+WeekAppearance.swift"),
-        tests=("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeIPadCompatibilityInBothOrientations")),
+        tests=()),
     "lesson-times": dict(files=(r"TimetableTimes\w*\.swift",),
         checks=("ApplicationChecks+Timetable.swift",),
-        tests=("testTimetableTimesRevisionFailureKeepsSavedTimes", "testNativeLocalizedTabRoutesKeepSchoolData")),
+        tests=("testTimetableTimesRevisionFailureKeepsSavedTimes",)),
     "changes": dict(files=(r"Change\w*(\+\w+)?\.swift", r"XLSXReader(\+\w+)?\.swift"),
         checks=("ApplicationChecks+Changes.swift",),
-        tests=("testChangedRoomInHomeWeekAndList", "testChangedDataProducesOneLocalNotification",
-               "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges")),
+        tests=("testChangedRoomInHomeWeekAndList", "testChangedDataProducesOneLocalNotification")),
     "countdown-notifications": dict(files=(
         r"Countdown\w*\.swift", r"ScheduleNotification\w*\.swift", r"NotificationSettingsView\.swift"),
         checks=("ApplicationChecks+Notifications.swift", "ApplicationChecks+CountdownWarnings.swift",
                 "ApplicationChecks+NotificationAcceptance.swift"),
         tests=("testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel",
-               "testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent",
-               "testNativeLocalizedTabRoutesKeepSchoolData")),
+               "testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent")),
     "school-events": dict(files=(r"SchoolEvents\w*\.swift",),
         checks=("ApplicationChecks+Events.swift",),
         tests=("testSchoolEventsFirstFetchFailureAndRecovery", "testSchoolEventsCachedFetchFailurePreservesResult",
                "testSchoolEventsCancellationKeepsRetryAvailable", "testSchoolEventsSaveFailureAllowsRetry",
-               "testSchoolEventsSourceUnverifiedPreservesResult", "testTimetableCommonClocksAndEventOnlyWeekScale",
-               "testNativeLocalizedTabRoutesKeepSchoolData")),
+               "testSchoolEventsSourceUnverifiedPreservesResult", "testTimetableCommonClocksAndEventOnlyWeekScale")),
     "service-status": dict(files=(r"ServiceStatus\w*\.swift", r"AppStatusView\.swift"),
         checks=("ApplicationChecks+ServiceWarnings.swift",),
-        tests=("testStatusScreenUsesPublicResourcesAndDataRoutes", "testNativeLocalizedDataSettingsRoutes")),
+        tests=("testStatusScreenUsesPublicResourcesAndDataRoutes",)),
     "settings-account": dict(files=(
         r"SettingsView\.swift", r"AccountData\w*\.swift", r"Link\w*\.swift", r"SafariLinkView\.swift",
         r"Mapping\w*(\+\w+)?\.swift", r"AboutView\.swift", r"LegalDocumentView\.swift", r"LegalDocuments",
         r"OpenSourceLicensesView\.swift", r"LicenseDocuments", r"UsageHelpView\.swift"),
         checks=("ApplicationChecks+Settings.swift",),
-        tests=("testNativeLocalizedDataSettingsRoutes", "testNativeLocalizedClassAndDepartmentSettings",
-               "testNativeLocalizedSupportAndSetupRoutes", "testNativeSettingsLanguageChangeKeepsSavedClass",
-               "testMergedCardsFromAllSources")),
+        tests=("testMergedCardsFromAllSources",)),
     "materials": dict(files=(
         r"Material\w*(\+\w+)?\.swift", r"SelectedFile\w*\.swift", r"GuidedDocumentPicker\.swift",
         r"SavedPDF\w*\.swift", r"WebPDFDownloader\.swift", r"FilePipeline\.swift", r"FileRefreshDiagnostics\.swift",
         r"PipelineWorkspace\.swift", r"SetupView\.swift", r"ScopedMaterialSelection\.swift"),
         checks=("ApplicationChecks+Settings.swift",),
         tests=("testSetupAndMaterialsCancelTheNativeFilePicker", "testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",
-               "testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails",
-               "testNativeLocalizedSupportAndSetupRoutes", "testNativeLocalizedDataSettingsRoutes")),
+               "testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails")),
     "pdf-recovery": dict(files=(
         r"PDF\w*(\+\w+)?\.swift", r"Recovery\w*\.swift", r"RecoveryPromptResources", r"\w+RecoveryProvider\.swift",
         r"LocalRecoveryModelManager\.swift", r"SpecialSchedule\w*(\+\w+)?\.swift"),
         checks=("ApplicationChecks+Recovery.swift", "ManualAssistanceChecks+Cases.swift"),
         tests=("testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails", "testMergedCardsFromAllSources",
-               "testUnopenableSavedPDFShowsRecoveryGuidance", "testNativeLocalizedDataSettingsRoutes")),
+               "testUnopenableSavedPDFShowsRecoveryGuidance")),
 }
 APP_ROOT = "Takupoke/"
 
@@ -258,7 +252,10 @@ def app_area(path):
 
 
 def area_tests(root, name, runnable):
-    """Release tests of an app area: its check files' tests and its named tests, on both iOS versions."""
+    """Release tests of an app area: its check files' tests and its named tests, on both iOS versions.
+
+    `runnable` excludes the localization jobs: an app area never starts them (2026-12-19 user
+    decision); the shared strings and the full run before publishing cover the languages."""
     area = APP_AREAS[name]
     tests = set(area["tests"])
     for check in area["checks"]:
@@ -272,10 +269,11 @@ def area_tests(root, name, runnable):
 
 
 def classify(root, base, paths):
-    """Return (suite, selected tests, native parsing)."""
-    selected, native_parsing = set(), False
+    """Return (suite, selected tests, native parsing, tests for the localization jobs)."""
+    selected, native_parsing, localized = set(), False, set()
     catalogue = check_functions(root)
     runnable = runnable_tests()
+    outside_localization = runnable_tests(localization=False)
     for path in sorted(paths):
         if path.startswith(DOCUMENT_PREFIXES) or path in LINUX_ONLY or any(
                 pattern.fullmatch(path) for pattern in LINUX_ONLY_PATTERNS):
@@ -285,23 +283,26 @@ def classify(root, base, paths):
             if outside := sorted(tests - runnable):
                 raise Full("no release job runs " + ", ".join(outside))
             selected |= tests
+            localized |= tests
         elif path.startswith(APP_ROOT):
             name = app_area(path)
             if name == "shared":
                 raise Full(f"{path} is shared by every screen")
-            selected |= area_tests(root, name, runnable)
+            selected |= area_tests(root, name, outside_localization)
             native_parsing = True  # Every unit test of the app runs in the native job.
         else:
             raise Full(f"{path} is shared by every simulator job")
-    return ("selected", selected, native_parsing) if selected else ("none", set(), False)
+    if not selected:
+        return "none", set(), False, set()
+    return "selected", selected, native_parsing, localized
 
 
-def runnable_tests():
-    """Every test some release job can run."""
+def runnable_tests(localization=True):
+    """Every test some release job can run (without `localization`, outside the localization jobs)."""
     groups = probe_groups()
     tests = {test for shard in SHARDS.values() for test in shard} | set(MANUAL_CASES)
     tests |= {test for entry in EVIDENCE_MATRIX for test in groups[entry["probe"]]}
-    for job in localization_test_matrix.matrix():
+    for job in localization_test_matrix.matrix() if localization else ():
         tests |= {job["case"]} if job["case"] else set(groups[job["probe"]])
     return tests
 
@@ -321,7 +322,7 @@ def entries(selected):
 
 
 def plan(root, event, base, suite):
-    reason, native = "", False
+    reason, native, localized = "", False, None
     if event == "workflow_dispatch" and suite != "auto":
         chosen, selected = "full", None
         reason = "manual dispatch"
@@ -334,12 +335,12 @@ def plan(root, event, base, suite):
                 raise Full("no base commit to compare")
             git("rev-parse", "--verify", base + "^{commit}", root=root)
             paths = set(filter(None, git("diff", "--name-only", "--no-renames", base, root=root).splitlines()))
-            chosen, selected, native = classify(root, base, paths)
+            chosen, selected, native, localized = classify(root, base, paths)
             reason = f"{len(paths)} changed files"
         except Full as error:
-            chosen, selected, reason = "full", None, str(error)
+            chosen, selected, localized, reason = "full", None, None, str(error)
         except subprocess.CalledProcessError:
-            chosen, selected, reason = "full", None, "base commit unavailable"
+            chosen, selected, localized, reason = "full", None, None, "base commit unavailable"
     jobs, warning, evidence, manual = entries(selected) if chosen != "none" else (
         {key: False for key in APP_JOBS}, [], [], [])
     return {
@@ -355,7 +356,9 @@ def plan(root, event, base, suite):
         "evidence_any": bool(evidence),
         "manual": manual,
         "manual_any": bool(manual),
-        "localization": chosen != "none",
+        # Only UI test file changes start the localization jobs; app areas never do.
+        "localization": chosen == "full" or bool(localized),
+        "localization_tests": "" if localized is None else ",".join(sorted(localized)),
         "full": chosen == "full",
     }
 

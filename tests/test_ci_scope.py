@@ -122,6 +122,8 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(outputs["suite"], "selected")
         self.assertEqual(outputs["only_tests"], "testSecond")
         self.assertFalse(outputs["full"])
+        self.assertTrue(outputs["localization"])  # A UI test file change still runs its localization jobs.
+        self.assertEqual(outputs["localization_tests"], "testSecond")
 
     def test_helper_change_selects_its_direct_and_indirect_callers(self):
         self.repository.edit("let value = 1", "let value = 2")
@@ -180,6 +182,7 @@ class ScopeTests(unittest.TestCase):
                 self.assertEqual(outputs["evidence"]["include"], ci_scope.EVIDENCE_MATRIX)
                 self.assertEqual(outputs["manual"], list(manifest.MANUAL_CASES))
                 self.assertTrue(outputs["native_parsing"] and outputs["localization"])
+                self.assertEqual(outputs["localization_tests"], "")
 
     def test_auto_dispatch_chooses_from_the_diff(self):
         self.repository.write("docs/guide.md", "changed\n")
@@ -197,7 +200,7 @@ class AppAreaTests(unittest.TestCase):
             ci_scope.app_area("Takupoke/UnlistedScreen.swift")
 
     def test_every_area_runs_release_tests_from_existing_check_files(self):
-        runnable = ci_scope.runnable_tests()
+        runnable = ci_scope.runnable_tests(localization=False)
         for name, area in ci_scope.APP_AREAS.items():
             with self.subTest(area=name):
                 tests = ci_scope.area_tests(ROOT, name, runnable)
@@ -231,6 +234,11 @@ class AppAreaTests(unittest.TestCase):
         self.assertNotIn("testRecoveryModelRuntimeFailureCanRetry", selected)
         self.assertTrue(outputs["native_parsing"])  # swift test runs every unit test of the app.
         self.assertFalse(outputs["full"])
+        # 2026-12-19 user decision: an app area never starts the localization jobs.
+        self.assertFalse(outputs["localization"])
+        self.assertEqual(outputs["localization_tests"], "")
+        self.assertLessEqual(selected, ci_scope.runnable_tests(localization=False))
+        self.assertFalse(any(test.startswith(("testNativeLocalized", "testNativeIPad")) for test in selected))
         app, warning, evidence, manual = ci_scope.entries(selected)
         for ios in (26, 27):
             self.assertTrue(any(app[key] for key, (version, _) in ci_scope.APP_JOBS.items() if version == ios)

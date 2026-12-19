@@ -2112,6 +2112,8 @@ METHOD
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", workflow.split("jobs:\n", 1)[0])
         self.assertNotIn("TKPK_SIMULATOR_FRONTEND", jobs["checks"])
         self.assertIn("uses: ./.github/workflows/ios-localization.yml", jobs["native-localization"])
+        self.assertIn("      only_tests: ${{ needs.plan.outputs.localization_tests }}\n", jobs["native-localization"])
+        self.assertNotIn("needs.plan.outputs.only_tests", jobs["native-localization"])
         self.assertIn("name: Localization checks", jobs["localization-ready"])
         self.assertIn("needs: native-localization", jobs["localization-ready"])
         self.assertNotIn("continue-on-error", jobs["localization-ready"])
