@@ -8076,6 +8076,18 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 言語変更の1回目の失敗は通知の許可要求に応答がない既知の例外（a）。やり直しで成功した。
   - アプリの終了失敗（d）：4本とも `testNativeLocalizedSupportAndSetupRoutes` が成功し、再現しなかった。
 - 確認 [49661653932](https://github.com/n624-dev/takupoke-ios/actions/runs/49661653932)・[49661660332](https://github.com/n624-dev/takupoke-ios/actions/runs/49661660332)（`claude/fix-verify-probe-3`）：設定の画面を直接開く方式は4回とも失敗。設定アプリはアプリの画面ではなくトップ画面で開いた（起動から23分後のやり直しも同じ）。`XCUIApplication.open(URL)` は前面に戻すだけでなく、アプリを新しいプロセスで起動し直していた。この方式は取り消し、アプリ一覧の経路（a938c178と同じ）に戻した。失敗時の設定のトップ画面には「Optimizing Search and Siri」（`com.apple.settings.spotlightIndexingProgress`）が出ていた。一覧が空になることとの関係を調べる（2026-12-16利用者承認）。VoiceOverの再有効化は3回目の確認でも1回目で成功。言語変更の3回は通知の許可要求に応答がない既知の例外(a)で先に失敗。settingsの1本はテスト準備中に実行側が停止（既知のRunner資源）。
+- 設定一覧と索引の関係（[49673761251](https://github.com/n624-dev/takupoke-ios/actions/runs/49673761251)・[49673766531](https://github.com/n624-dev/takupoke-ios/actions/runs/49673766531)、`claude/settings-index-probe`。最初の言語切り替えの前に設定アプリを開き直し、トップ画面の「Optimizing Search and Siri」の有無とアプリ一覧の行数を記録）：
+  - 表示は4回とも、一覧が出た後も出たままだった。一覧が空かどうかとは関係しない。
+  - 一覧が空だった2本では、一覧が出るまでSimulator起動後（`systemUptime`）742秒と1331秒かかった。いずれも同じ設定アプリの開き直しの途中で出た。1本は起動後1365秒の1回目で、すでに出ていた。
+  - 見立て：起動後12〜22分ほど、設定アプリのアプリ一覧が作られない時間がある。設定アプリの起動し直しでは早まらず、時間がたつと出る。
+  - 一覧が出るまで待ったsettingsの1本は、その後の設定アプリ終了（`Failed to terminate com.apple.Preferences`）で失敗し、ジョブ最後のやり直しで成功した。
+  - 言語変更の3本は、通知の許可要求に応答がない既知の例外(a)で失敗した。うち1本はやり直しでも同じ失敗。
+
+### リリース実行 49676036761（f0e543ab、2026-12-16）
+- iOS 26 UI B：`testPreparedWeeksMoveContinuouslyAndKeepTheirHeadersStable` が1回目・やり直しとも `ApplicationChecks+WeekAppearance.swift:409`（離す前のガラスの撮影がない）で失敗。例外にできないテスト。
+  - やり直しの記録：準備完了の位置は受け取っていた（`badgeReadyObserved=true`）が、撮影の試行は0回（`badgeDrawAttempts=0`）。撮影は画面更新の通知（display link）の2回目で行うが、高負荷で0.30秒の押し続けの間に2回来なかった。
+  - アプリの動き自体は正常（到着0.25秒、完了0.48秒）。テスト側の撮影の仕組みが負荷に弱い。
+  - 対応：利用者の判断で、実行全体の完了後にこのジョブだけ再実行する。並行して、指を離す処理（ページが動き出す前に呼ばれる）で、まだ撮れていなければ押したままの画面を一度だけ撮る修正を `claude/week-badge-capture-at-release` で用意する（mainへの反映は別途承認）。
 
 ### 検査の選択（`tools/ci_scope.py`）の確認実行（2026-12-19）
 - 問い：`ios-release.yml` の `plan` ジョブが変更に応じて実行するジョブを選び、選んだテストだけを iOS 26・27 で実行できるか。
