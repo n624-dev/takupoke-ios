@@ -8083,3 +8083,8 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - ① `claude/ci-tiers-probe-docs`：ドキュメント1行だけの変更。期待は `none`（Linuxの検査と計画だけ、Appleのジョブは起動しない）。
   - ② `claude/ci-tiers-probe-test`：`testSetupAndMaterialsCancelTheNativeFilePicker` の中のコメント1行だけの変更。期待は `selected`（iOS 26/27 UI W2 と localization-26/27-errors-W2 の4ジョブだけ、各ジョブで実行するテストはこの1件）。
 - どちらのブランチもmainには入れない。
+- 結果（2026-12-19）：
+  - ① [50454067667](https://github.com/n624-dev/takupoke-ios/actions/runs/50454067667)：計画は `none`。iOS 26/27のUI・手動訂正・警告撮影・言語別のジョブはすべて起動しなかった。配布テストは成功。ただし選択の対象外の「Check iPhone build outside development distribution」は起動し、IPA作成の段階で40分の期限に達して取り消された（ログは取得できず）。
+  - ② [50454070102](https://github.com/n624-dev/takupoke-ios/actions/runs/50454070102)：計画は `selected`。iOS 26/27 UI W2 と localization-26/27-errors-W2 の4ジョブだけが起動し、各ジョブで `testSetupAndMaterialsCancelTheNativeFilePicker` の1件だけを実行して全件成功した（各 `Executed 1 test, with 0 failures`）。
+  - ②の「Check iPhone build outside development distribution」は、同じジョブ内のファイル選択の検査 `MaterialPickerTapChecks.testReselectionThroughActualButtons` で失敗した。標準の「Cancel」が30秒以内に一意に操作可能にならなかった。変更はコメント1行で、既知のOS側の不安定（Filesの取消）と同じ症状。
+- 判断待ち：このビルド確認は変更の内容によらず毎回起動し、ファイル選択のUI検査を含む。①のような変更でも必要かを利用者に確認する。
