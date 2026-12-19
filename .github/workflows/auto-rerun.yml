@@ -2,7 +2,7 @@ name: Rerun failed release jobs once
 
 # 2026-12-19 user decision: after the whole release run has finished, rerun only its failed jobs
 # (and the jobs that depend on them), once. Never rerun the whole run, never a second time, and
-# never a failed publish job; anything left after the automatic rerun goes to the owner.
+# never a publishing run or a failed publish job; anything left after the automatic rerun goes to the owner.
 
 on:
   workflow_run:
@@ -32,8 +32,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          failed="$(gh run view "$RUN_ID" --json jobs \
-            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name')"
+          jobs="$(gh run view "$RUN_ID" --json jobs)"
+          # A publishing dispatch (review_run set) skips the plan job; a rerun there could publish
+          # without a new manual dispatch, so only test runs (the plan job succeeded) are rerun.
+          plan="$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name == "Choose the checks for this change") | .conclusion')"
+          if [ "$plan" != "success" ]; then
+            echo "Not a test run (plan job: ${plan:-absent}); nothing is rerun automatically."
+            exit 0
+          fi
+          failed="$(printf '%s' "$jobs" \
+            | jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name')"
           printf 'Failed jobs in run %s:\n%s\n' "$RUN_ID" "$failed"
           if [ -z "$failed" ]; then
             echo "No failed job to rerun."

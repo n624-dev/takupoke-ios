@@ -2476,3 +2476,6 @@ class AutoRerunWorkflowTests(unittest.TestCase):
         self.assertIn("grep -qxF 'Build and publish AltStore release'", workflow)
         self.assertIn("name: Build and publish AltStore release\n", release)
         self.assertNotIn("gh run cancel", workflow)
+        self.assertIn('select(.name == "Choose the checks for this change") | .conclusion', workflow)
+        self.assertIn('if [ "$plan" != "success" ]; then', workflow)
+        self.assertIn("name: Choose the checks for this change\n", release)

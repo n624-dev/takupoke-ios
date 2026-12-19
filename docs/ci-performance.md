@@ -24,7 +24,7 @@ GitHubの手動監視は開始時刻と過去の所要時間から次の確認�
   - 上記以外（テスト用アプリの部品、実行スクリプト、プロジェクト、ワークフロー、文字列・画像などの資源）も、どのテストに影響するか決められないため全体です。比較元のコミットがない場合も全体です。
 - 選んだテストは `TKPK_UI_ONLY_TESTS` で各ジョブに渡し、`ui_test_manifest.py` と `localization_test_matrix.py` がジョブごとの対象を絞ります。選んだテストを含まないジョブは起動しません。手動訂正は選んだケースだけを両OSで実行します。
 - `Check iPhone build outside development distribution`（配布用ビルドとファイル選択の検査）は、区分が「なし」のときは起動しません。「選択」と「全体」では従来どおり実行します（2026-12-19利用者決定。ドキュメントだけの変更でもこのジョブだけが40分の期限まで動いたため）。
-- 失敗したジョブの自動のやり直し（2026-12-19利用者決定）：`.github/workflows/auto-rerun.yml` が、`iOS build and AltStore release` の実行全体が「失敗」で終わったとき、1回目の実行に限り、失敗したジョブ（と、その結果を待つジョブ）だけを1回やり直します（`gh run rerun <run> --failed`）。実行全体のやり直しはしません。2回目の実行が失敗しても自動では続けず、利用者に報告します（その後の扱いは従来どおり `release_waiver.py`）。キャンセルされた実行と、公開ジョブ（`Build and publish AltStore release`）が失敗した実行はやり直しません。この仕組みは `main` にあるときだけ動きます。
+- 失敗したジョブの自動のやり直し（2026-12-19利用者決定）：`.github/workflows/auto-rerun.yml` が、`iOS build and AltStore release` の実行全体が「失敗」で終わったとき、1回目の実行に限り、失敗したジョブ（と、その結果を待つジョブ）だけを1回やり直します（`gh run rerun <run> --failed`）。実行全体のやり直しはしません。2回目の実行が失敗しても自動では続けず、利用者に報告します（その後の扱いは従来どおり `release_waiver.py`）。キャンセルされた実行、公開用の手動実行（`review_run` を指定し、`Choose the checks for this change` が動かない実行。やり直すと新たな手動実行なしに公開まで進むため）、公開ジョブ（`Build and publish AltStore release`）が失敗した実行はやり直しません。この仕組みは `main` にあるときだけ動きます。
 - iOS 26・27のどちらかだけにはしません（2026-12-19利用者判断）。アプリにはOSで分岐する処理があり、過去の失敗もOSごとに違ったためです。
 - 公開には全体の実行が必要です。`release_gate.py` は必須チェックに `Full suite` を含め、選択の実行では公開できません。例外は利用者が明示する `owner_override`（2026-12-16利用者決定）だけで、これは必須チェックの判定そのものを行いません。公開前の全体は、Actionsの `iOS build and AltStore release` を `main` で手動実行します（`suite` は `full` のまま）。定期実行は行いません（2026-12-19利用者決定）。
 
