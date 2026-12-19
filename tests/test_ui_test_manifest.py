@@ -2157,17 +2157,17 @@ METHOD
                     self.assertIn(f"- ios: {ios}\n            shard: {shard.upper()}", block)
                     self.assertIn("bash tools/test-app-ui.sh", block)
                     self.assertIn("--runner-log", block)
-                    self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", block)
+                    self.assertIn(f"TKPK_EXPECTED_IOS_SDK: '{'26.5' if ios == 26 else '27.2'}'", block)
                     self.assertIn(f"TKPK_SIMULATOR_FRONTEND: {'gui' if ios == 26 else 'headless'}", block)
-                self.assertIn("runner: xcode-27", second)
-                self.assertIn("developer: /Applications/Xcode_27.2.app/Contents/Developer", second)
+                # 2026-12-20 (user decision): iOS 26 uses the macos-26 image's preinstalled iOS 26.5
+                # with Xcode 26.6; nothing is downloaded or exported.
+                self.assertIn("runner: macos-26", second)
+                self.assertIn("developer: /Applications/Xcode_26.6.app/Contents/Developer", second)
                 prepare = "python3 -B tools/prepare-ios26-runtime.py"
-                self.assertIn(prepare, second)
+                self.assertIn("run: " + prepare + "\n", second)
                 self.assertLess(second.index(prepare), second.index("bash tools/test-app-ui.sh"))
-                self.assertIn("run: " + prepare + " --hold-export\n", second)
-                cleanup = "run: " + prepare + " --cleanup-export\n"
-                self.assertIn("if: always()\n        " + cleanup, second)
-                self.assertLess(second.index("bash tools/test-app-ui.sh"), second.index(cleanup))
+                self.assertNotIn("--hold-export", second)
+                self.assertNotIn("--cleanup-export", second)
         for lane in ("native-parsing", "manual-26", "manual-27"):
             with self.subTest(lane=lane):
                 self.assertIn("    needs: [checks, plan]\n", jobs[lane])
@@ -2220,9 +2220,11 @@ METHOD
             block = block.split("\n  simulator-warning:\n", 1)[0]
             self.assertEqual(re.findall(r"^    timeout-minutes: (\d+)$", block, re.MULTILINE), ["100"])
             self.assertEqual(block.count('+ 100 * 60 ))'), 1)
-            self.assertIn("runs-on: xcode-27\n", block)
-            self.assertIn("DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer", block)
-            self.assertIn("TKPK_EXPECTED_IOS_SDK: '27.2'", block)
+            # 2026-12-20 (user decision): iOS 26 on the macos-26 image with Xcode 26.6 (SDK 26.5).
+            runner, xcode, sdk = ("macos-26", "26.6", "26.5") if ios == 26 else ("xcode-27", "27.2", "27.2")
+            self.assertIn(f"runs-on: {runner}\n", block)
+            self.assertIn(f"DEVELOPER_DIR: /Applications/Xcode_{xcode}.app/Contents/Developer", block)
+            self.assertIn(f"TKPK_EXPECTED_IOS_SDK: '{sdk}'", block)
             self.assertIn(f"TKPK_SIMULATOR_FRONTEND: {'gui' if ios == 26 else 'headless'}", block)
             # Each case of the group keeps its own evidence artifact for the release review.
             for index in (1, 2, 3):
@@ -2236,10 +2238,9 @@ METHOD
             self.assertLess(block.index(budget), block.index("python3 -B tools/select-ci-xcode.py"))
             self.assertLess(block.index(prepare), block.index("bash tools/test-manual-ui.sh"))
             if ios == 26:
-                self.assertIn(prepare + " --hold-export\n", block)
-                cleanup = "run: " + prepare + " --cleanup-export\n"
-                self.assertIn("if: always()\n        " + cleanup, block)
-                self.assertLess(block.index("bash tools/test-manual-ui.sh"), block.index(cleanup))
+                self.assertIn(prepare + "\n", block)
+                self.assertNotIn("--hold-export", block)
+                self.assertNotIn("--cleanup-export", block)
         simulator = workflow.split("  simulator-27-a:\n", 1)[1].split("  manual-27:\n", 1)[0]
         # Each app UI runner stops itself early enough to print its failure summary and
         # clean up before the job deadline: step limit + 120 s grace + preparation + 2 min.

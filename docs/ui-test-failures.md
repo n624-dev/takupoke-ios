@@ -8118,3 +8118,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 変更：`claude/ci-consolidate`。日本語・英語の手動訂正のジョブを20件から8件にする（`ui_test_manifest.MANUAL_GROUPS`）。
 - 参考にした時間（実行 50482264571、ケースごとのジョブ、準備を含む）：iOS 27 は 15〜26分、iOS 26 の成功は 22分。英語は iOS 27 が 19〜25分、iOS 26 の成功は 35〜50分（`testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption` が50分）。iOS 26 の英語の `group-1` が最も長くなる見込みで、100分を超えた場合はグループを3つに分け直す。
 - 確かめ方：このブランチで全体の検査を1回実行し、8件のジョブの時間・ケースごとの結果・アップロードされた成果物の名前（ケースごとに10件ずつ、日本語と英語）を確認する。
+
+### main の全体の検査 50482264571（b8e5daee、2026-12-19）と自動のやり直し
+- 試行1：iOS 27 はすべて成功。iOS 26 は UI A・B・W1、手動訂正4件、警告撮影3件、言語別の iOS 26 の多くが失敗した。どれもテストの結果が出る前に止まった（CoreSimulatorService の接続が切れる、iOS 26.5 のシミュレータが使えない、端末が (null) になる。負荷 300〜760）。
+- 自動のやり直し：`auto-rerun.yml` が main で初めて動き（[50512005105](https://github.com/n624-dev/takupoke-ios/actions/runs/50512005105)）、失敗したジョブだけを試行2として1回やり直した。試行2の後は設計どおり動かなかった（[50525055623](https://github.com/n624-dev/takupoke-ios/actions/runs/50525055623) は skipped）。
+- 試行2：やり直した iOS 26 のジョブのうち成功は `Manual correction iOS 26 / testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`、`Warning evidence / permission-ios26`、`localization-26-errors-W2` だけで、ほかは同じ理由で失敗した（例：UI A はシミュレータ起動後の負荷 615〜681 で、テスト用のプロセスが接続前に落ちた）。
+- iOS 26 のジョブは毎回 iOS 26.5（23F77、8.52GB）をダウンロードし、取り込んでから使っていた（`prepare-ios26-runtime.py`）。`xcode-27` の実行マシンには iOS 27 系のシミュレータしか入っていない。
+- 判断（2026-12-20利用者決定）：iOS 26 のジョブを `macos-26`・Xcode 26.6 に移し、最初から入っている iOS 26.5 を使う。配布物とSDKが揃わなくなることは受け入れる。成果物で `xcode-27` のビルドを `macos-26` に渡す方式（Xcode 26.6 で 27.2 のテスト部品を動かす）は採らない。手動訂正のまとめ（`claude/ci-consolidate`）と一緒に確かめる。

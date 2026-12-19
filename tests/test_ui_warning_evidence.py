@@ -264,7 +264,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         xcresult = self.root / "owned.xcresult"
         xcresult.mkdir()
         args = dict(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining", result="passed",
-                    device="iPhone SE (3rd generation)", runtime="26.5", build="23F77", sdk="27.2",
+                    device="iPhone SE (3rd generation)", runtime="26.5", build="23F77", sdk="26.5",
                     appearance="dark", text_size="large", xcresult=xcresult, log=self.root / "native.log",
                     fallback_log=self.root / "fallback.log", tests=[test])
 
@@ -420,8 +420,10 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             capture = self.collect()[0]
         manifest = {"schemaVersion": evidence.MANIFEST_SCHEMA, **evidence.language_settings(profile), "commit": COMMIT, "runID": 123, "attempt": 2, "phase": "ios-26-remaining",
                     "result": "passed", "device": "iPhone 16", "iOS": "26.5", "runtimeBuild": "23F77",
-                    "sdk": "27.2", "appearance": "light", "systemTextSize": "large", "tests": [TEST],
+                    "appearance": "light", "systemTextSize": "large", "tests": [TEST],
                     "missing": [], "exportFailed": False, "screenshots": [capture]} | changes
+        # iOS 26 runs with Xcode 26.6 (SDK 26.5) on the macos-26 image since 2026-12-20; iOS 27 with SDK 27.2.
+        manifest.setdefault("sdk", "26.5" if str(manifest["iOS"]).startswith("26") else "27.2")
         path = self.root / "archive.zip"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr(manifest["phase"] + "/manifest.json", json.dumps(manifest))
@@ -573,7 +575,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                     "TAKUPOKE_UI_IMAGE END simulator-failure 1\n")
         args = argparse.Namespace(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining",
                                   result="failed", device="iPhone 16", runtime="26.5", build="23F77",
-                                  sdk="27.2", appearance="light", text_size="large", xcresult=self.root / "absent",
+                                  sdk="26.5", appearance="light", text_size="large", xcresult=self.root / "absent",
                                   log=log, fallback_log=fallback, tests=[TEST, later], language="ja")
         for index, (image_log, owner, expected) in enumerate(((log, " " + TEST, TEST),
                 (log, " testUnselectedCase", "xctest"), (fallback, "", "simulator-runner"))):
@@ -597,7 +599,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         output = self.root / "output"
         args = argparse.Namespace(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining",
                                   result="passed", device="iPhone 16", runtime="26.5", build="23F77",
-                                  sdk="27.2", appearance="light", text_size="large", xcresult=xcresult,
+                                  sdk="26.5", appearance="light", text_size="large", xcresult=xcresult,
                                   log=self.root / "native.log", fallback_log=self.root / "fallback.log",
                                   output=output, tests=[TEST], language="ja")
         with patch.object(evidence.subprocess, "run") as command:
@@ -617,7 +619,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                              for name in sorted(expected)])
         args = argparse.Namespace(commit=COMMIT, run_id=123, attempt=2, phase="ios-26-remaining",
                                   result="passed", device="iPhone 16", runtime="26.5", build="23F77",
-                                  sdk="27.2", appearance="light", text_size="large", xcresult=xcresult,
+                                  sdk="26.5", appearance="light", text_size="large", xcresult=xcresult,
                                   log=self.root / "native.log", fallback_log=self.root / "fallback.log",
                                   output=self.root / "retry", tests=[TEST], language="ja")
         destinations = []

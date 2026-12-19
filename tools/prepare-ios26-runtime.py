@@ -1,4 +1,4 @@
-"""Prepare exact iOS 26.5 on the shipping toolchain in a disposable hosted runner."""
+"""Prepare exact iOS 26.5 in a disposable hosted runner: the preinstalled runtime with Xcode 26.6, or a download for a newer SDK."""
 import argparse, json, os, re, shutil, subprocess, tempfile, time, uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -44,7 +44,7 @@ if args.cleanup_export:
     raise SystemExit(0)
 
 expected_sdk = os.environ.get("TKPK_EXPECTED_IOS_SDK", "27.0")
-if expected_sdk not in ("27.0", "27.1", "27.2"):
+if expected_sdk not in ("26.5", "27.0", "27.1", "27.2"):
     raise SystemExit("Unsupported explicit comparison SDK")
 actual_sdk = subprocess.run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"],
                             check=True, capture_output=True, text=True, timeout=30).stdout.strip()
@@ -228,6 +228,19 @@ def reclaim_owned_asset(before, download_id, download_image, asset_path):
         raise SystemExit("The newly owned MobileAsset must be fully reclaimed before import")
 
 versions, registered, pinned = available26()
+if expected_sdk == "26.5":
+    # 2026-12-20 (user decision): iOS 26 jobs run on the macos-26 image with Xcode 26.6, whose
+    # iOS 26.5 runtime is preinstalled. Nothing is downloaded, imported or replaced here.
+    if args.hold_export:
+        raise SystemExit("The preinstalled iOS 26.5 runtime needs no owned export")
+    listed = json.loads(subprocess.run(["xcrun", "simctl", "list", "runtimes", "-j"], check=True,
+                                       capture_output=True, text=True, timeout=30).stdout)["runtimes"]
+    exact = [r for r in listed if r.get("isAvailable") and r.get("version") == "26.5"
+             and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
+    if not versions or max(versions) != (26, 5) or len(exact) != 1 or not exact[0].get("buildversion"):
+        raise SystemExit("Require one available preinstalled iOS 26.5 runtime")
+    print("Comparison runtime: preinstalled iOS 26.5 (build " + exact[0]["buildversion"] + ") with SDK " + expected_sdk)
+    raise SystemExit(0)
 if not versions:
     if registered:
         raise SystemExit("Registered iOS 26 runtime is unavailable; refusing replacement")

@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`5a31838036e5c83f6634003b665e92c54550a1cefd9d775295255682eb9bd683`
+`311914b788bcbad141815ca37f8dbc7287e289470ecc9fe238a544c12ca0a723`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -421,6 +421,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 ## [tests/test_prepare_ios27_runtime.py](../../tests/test_prepare_ios27_runtime.py)
 
 - `test_ios26_export_lives_until_explicit_job_cleanup_including_preparation_failures`
+- `test_ios26_on_xcode_26_6_only_requires_the_preinstalled_runtime`
 - `test_ios26_export_cleanup_rejects_unknown_directories_and_symlinks`
 - `test_exact_installed_download_import_and_failures`
 - `test_new_toolchain_requires_exact_sdk_without_changing_either_runtime`

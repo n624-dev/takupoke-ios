@@ -285,6 +285,44 @@ with patch.object(Path,'exists',observed_exists):
                     self.assertEqual(cleaned.returncode,0,cleaned.stderr);self.assertEqual(list(scratch.iterdir()),[])
                 self.assertEqual(calls.read_text(),before)
 
+    def test_ios26_on_xcode_26_6_only_requires_the_preinstalled_runtime(self):
+        # 2026-12-20 (user decision): the macos-26 image has iOS 26.5 preinstalled; nothing is
+        # downloaded, imported, deleted or exported with SDK 26.5.
+        fake = "#!" + sys.executable + """
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ['CALLS'], 'a') as f: f.write(json.dumps([os.path.basename(sys.argv[0])] + args) + '\\n')
+if args[:3] == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print(os.environ['SDK'])
+elif args[:3] == ['simctl', 'list', 'runtimes']:
+    print(json.dumps({'runtimes': [{'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-' + v.replace('.', '-'),
+        'version': v, 'buildversion': 'fictional', 'isAvailable': True} for v in os.environ['VERSIONS'].split(',') if v]}))
+else: sys.exit(9)
+"""
+        cases = (("26.5", "26.2,26.4,26.5", [], 0), ("26.5", "26.2,26.4", [], 1), ("26.5", "", [], 1),
+                 ("26.5", "26.5,26.5", [], 1),
+                 ("26.5", "26.5", ["--hold-export"], 1), ("26.6", "26.5", [], 1), ("27.2", "26.5", [], 1))
+        for sdk, versions, extra, status in cases:
+            with self.subTest(sdk=sdk, versions=versions, extra=extra), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory); (root / "temp").mkdir()
+                for name in ("xcrun", "xcodebuild", "sudo"):
+                    (root / name).write_text(fake); (root / name).chmod(0o700)
+                calls = root / "calls"
+                env = os.environ | {"PATH": directory + os.pathsep + os.environ["PATH"], "CALLS": str(calls),
+                                    "RUNNER_TEMP": str(root / "temp"), "TKPK_EXPECTED_IOS_SDK": sdk, "SDK": sdk,
+                                    "VERSIONS": versions, "GITHUB_ACTIONS": "true", "RUNNER_OS": "macOS"}
+                result = subprocess.run([sys.executable, "-B", str(ROOT / "tools/prepare-ios26-runtime.py"), *extra],
+                                        env=env, capture_output=True, text=True, timeout=15)
+                if sdk == "27.2":
+                    # The download path still applies to a newer SDK; here it only must not report success.
+                    self.assertNotEqual(result.returncode, 0)
+                    continue
+                self.assertEqual(result.returncode != 0, bool(status), result.stdout + result.stderr)
+                commands = [json.loads(line)[0] for line in calls.read_text().splitlines()] if calls.exists() else []
+                self.assertEqual(set(commands) - {"xcrun"}, set())
+                self.assertEqual(list((root / "temp").iterdir()), [])
+                if not status:
+                    self.assertIn("preinstalled iOS 26.5 (build fictional) with SDK 26.5", result.stdout)
+
     def test_ios26_export_cleanup_rejects_unknown_directories_and_symlinks(self):
         for kind in ('unmarked','wrong-marker','directory-symlink','marker-symlink'):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:

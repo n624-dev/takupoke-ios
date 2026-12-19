@@ -51,14 +51,15 @@ jobs:
     name: Native iOS / ${{ matrix.name }}
     needs: prepare
     if: needs.prepare.outputs.any == 'true'
-    runs-on: xcode-27
+    # 2026-12-20 (user decision): iOS 26 runs on the macos-26 image's preinstalled iOS 26.5 with Xcode 26.6.
+    runs-on: ${{ matrix.ios == 26 && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      TKPK_EXPECTED_IOS_SDK: '27.2'
+      DEVELOPER_DIR: ${{ matrix.ios == 26 && '/Applications/Xcode_26.6.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && '26.5' || '27.2' }}
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_LANGUAGE: ${{ matrix.language }}
@@ -81,9 +82,9 @@ jobs:
           persist-credentials: false
       - name: Select the shipping Xcode
         run: python3 -B tools/select-ci-xcode.py
-      - name: Prepare exact iOS 26.5
+      - name: Require the preinstalled iOS 26.5 runtime
         if: matrix.ios == 26
-        run: python3 -B tools/prepare-ios26-runtime.py --hold-export
+        run: python3 -B tools/prepare-ios26-runtime.py
       - name: Prepare exact iOS 27.2
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
@@ -129,6 +130,3 @@ jobs:
       - name: Remove the owned screenshot staging directory
         if: always()
         run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
-      - name: Remove the owned iOS 26 runtime export after simulator cleanup
-        if: always() && matrix.ios == 26
-        run: python3 -B tools/prepare-ios26-runtime.py --cleanup-export

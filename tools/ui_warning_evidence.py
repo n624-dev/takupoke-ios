@@ -28,7 +28,7 @@ MANIFEST_SCHEMA = 3
 LANGUAGE_FIELDS = ("requestedLanguage", "appLanguage", "locale", "pseudolocalized")
 SMALL_TIMETABLE_PROFILE = "small-dark-timetable"
 SMALL_TIMETABLE_CONTEXT = {
-    "device": "iPhone SE (3rd generation)", "iOS": "26.5", "sdk": "27.2",
+    "device": "iPhone SE (3rd generation)", "iOS": "26.5", "sdk": "26.5",
     "appearance": "dark", "systemTextSize": "large",
 }
 SMALL_TIMETABLE_LANGUAGES = ("ja", "en")

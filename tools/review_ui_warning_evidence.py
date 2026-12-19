@@ -115,7 +115,7 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                     or (manifest.get("missing") != [] and not failed_phase)
                     or manifest.get("iOS") != {26: "26.5", 27: "27.2"}[major]
                     or manifest.get("device") != expected_device or not manifest.get("runtimeBuild")
-                    or manifest.get("sdk") != "27.2" or manifest.get("appearance") not in ("light", "dark")
+                    or manifest.get("sdk") != {26: "26.5", 27: "27.2"}[major] or manifest.get("appearance") not in ("light", "dark")
                     or manifest.get("systemTextSize") not in TEXT_SIZES):
                 raise ValueError("An evidence manifest is incomplete or belongs to another commit, attempt or environment")
             if expected_tests is not None and manifest.get("tests") != sorted(expected_tests):
