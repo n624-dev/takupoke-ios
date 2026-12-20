@@ -47,6 +47,9 @@ struct FileCheckRun: Equatable, Sendable {
     let startedAt: Date
     private(set) var finishedAt: Date?
     private(set) var outcomes: [Source: Outcome]
+    /// The pipeline request that first answered for each file. Stopping the run stops only
+    /// these, not a re-download or selection the user started later.
+    private(set) var requests: [Source: UUID] = [:]
 
     init(id: UUID = UUID(), sources: [Source], deferred: Set<Source> = [], startedAt: Date = Date()) {
         self.id = id
@@ -71,6 +74,7 @@ struct FileCheckRun: Equatable, Sendable {
                 if cancelled { outcomes[source] = .cancelled }
                 continue
             }
+            if requests[source] == nil { requests[source] = status.requestID }
             // A new selection replaces the file this run was asked to check (#237 ch.8).
             outcomes[source] = status.reason == .selection ? .replaced : Self.outcome(of: status)
         }
@@ -98,6 +102,21 @@ struct FileCheckRun: Equatable, Sendable {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true { outcomes[source] = .failed }
         finishedAt = max(date, startedAt)
+    }
+
+    /// The files to stop when the user stops this run, given the pipeline's current state.
+    /// A file this run's request is working on is stopped. A file that was requested at the
+    /// start but has not begun is stopped too, so the running operation skips it. A file that
+    /// waits in a queue, or that another operation is working on, is left alone (#237).
+    func sourcesToStop(statuses: [Source: FilePipeline.Status], active: Set<Source>) -> [Source] {
+        sources.filter { source in
+            guard outcomes[source]?.isFinished != true else { return false }
+            if let request = requests[source] {
+                guard let status = statuses[source] else { return false }
+                return status.requestID == request && status.requestFinishedAt == nil
+            }
+            return !deferred.contains(source) && !active.contains(source)
+        }
     }
 
     static func outcome(of status: FilePipeline.Status) -> Outcome {
@@ -207,7 +226,12 @@ extension FileRefreshDiagnostics.Source {
 }
 
 extension Notification.Name {
-    /// Posted by the file models when the user stops their operations. The object is the set
-    /// of `FileRefreshDiagnostics.Source` raw values whose pending checks were discarded.
+    /// Posted by the file models when their operations are stopped. The object is the set of
+    /// `FileRefreshDiagnostics.Source` raw values whose pending checks were discarded; the
+    /// user info says whether the user stopped them (`FileCheckCancellation.userInitiatedKey`).
     static let fileChecksCancelled = Notification.Name("fileChecksCancelled")
+}
+
+enum FileCheckCancellation {
+    static let userInitiatedKey = "userInitiated"
 }

@@ -319,7 +319,7 @@ final class MaterialsModel: ObservableObject {
         generation = UUID()
         setFileMonitoring(false)
         pauseAutomaticChecks()
-        cancelCurrentOperation()
+        cancelCurrentOperation(userInitiated: false)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
                 self.worker.close()
@@ -346,13 +346,18 @@ final class MaterialsModel: ObservableObject {
         fileMonitor.resume()
     }
 
-    func cancelCurrentOperation() {
+    /// `userInitiated` is false when the app stops the work itself (a period change); the
+    /// file checks then do not report that the user stopped them.
+    func cancelCurrentOperation(userInitiated: Bool = true) {
         // Manual checks that wait for registration or for this model are stopped too, and
         // their runs report the cancellation instead of a failure (#237).
         let hadPendingChecks = !pendingManualChecks.isEmpty
         pendingManualChecks.removeAll()
-        defer { NotificationCenter.default.post(name: .fileChecksCancelled, object: Set(["timetable", "changes"])) }
         guard busy || hadPendingChecks || ["timetable", "changes"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
+        defer {
+            NotificationCenter.default.post(name: .fileChecksCancelled, object: Set(["timetable", "changes"]),
+                                            userInfo: [FileCheckCancellation.userInitiatedKey: userInitiated])
+        }
         FileRefreshDiagnostics.shared.record(.cancelled)
         // A delayed retry has no model operation completion to clear this flag.
         cancellationRequested = busy

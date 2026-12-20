@@ -136,4 +136,18 @@ final class FileCheckRunTests: XCTestCase {
         XCTAssertEqual(run.resultMessage, "1ファイルを確認しました。変更はありません。通常時間割は選び直したため、確認を取りやめました。")
         XCTAssertEqual(run.resultTone, .neutral)
     }
+
+    func testStoppingTheRunStopsOnlyItsOwnRequests() {
+        var run = FileCheckRun(sources: [.timetable, .changes, .exam, .examReturn], deferred: [.exam], startedAt: start)
+        let own = status(.parsing, finished: false)
+        run.update(statuses: [.timetable: own])
+        // The user's own re-download later replaces the check's request for the file.
+        let redownload = status(.access, startedAfter: 3, finished: false)
+        var statuses: [FileRefreshDiagnostics.Source: FilePipeline.Status] = [.timetable: own]
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, active: [.timetable, .examReturn]), [.timetable, .changes],
+                       "an unstarted requested file is stopped; a queued one and one busy with other work are not")
+        statuses[.timetable] = redownload
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, active: [.timetable, .changes, .examReturn]), [],
+                       "a later request for the same file is not the run's own")
+    }
 }

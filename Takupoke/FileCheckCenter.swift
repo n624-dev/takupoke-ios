@@ -32,7 +32,8 @@ final class FileCheckCenter: ObservableObject {
     init() {
         cancellationObserver = NotificationCenter.default.addObserver(forName: .fileChecksCancelled, object: nil, queue: .main) { note in
             let sources = Set((note.object as? Set<String> ?? []).compactMap(Source.init(rawValue:)))
-            MainActor.assumeIsolated { FileCheckCenter.shared.noteCancelled(sources) }
+            let userInitiated = note.userInfo?[FileCheckCancellation.userInitiatedKey] as? Bool ?? true
+            MainActor.assumeIsolated { FileCheckCenter.shared.noteCancelled(sources, userInitiated: userInitiated) }
         }
     }
 
@@ -106,9 +107,15 @@ final class FileCheckCenter: ObservableObject {
     }
 
     /// The model stopped these files' operations; checks that never started end as cancelled.
-    private func noteCancelled(_ sources: Set<Source>) {
+    private func noteCancelled(_ sources: Set<Source>, userInitiated: Bool) {
         guard !sources.isEmpty else { return }
-        for run in allRuns where !run.isFinished && run.sources.contains(where: sources.contains) { userCancelled.insert(run.id) }
+        // Only runs that still had one of these files open were stopped by it. A period change
+        // stops them too, but that is not reported as the user's cancellation.
+        if userInitiated {
+            for run in allRuns where !run.isFinished && sources.contains(where: { run.sources.contains($0) && !run.outcome($0).isFinished }) {
+                userCancelled.insert(run.id)
+            }
+        }
         if var run = selectedFiles, !run.isFinished { run.cancel(sources); selectedFiles = run }
         if var run = statusFiles, !run.isFinished { run.cancel(sources); statusFiles = run }
         for (source, var run) in singleFiles where !run.isFinished { run.cancel(sources); singleFiles[source] = run }
