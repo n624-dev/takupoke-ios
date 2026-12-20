@@ -25,7 +25,9 @@ final class FileCheckCenter: ObservableObject {
     /// A run whose remaining files only wait in a queue that does not move is ended after this,
     /// counted from when the queue stopped moving.
     private static let pendingLimit: TimeInterval = 300
-    private var stalledSince: [UUID: Date] = [:]
+    private var stalledSince: [UUID: (since: Date, completed: Int)] = [:]
+    /// Runs the user stopped (on any screen), as opposed to files cancelled by a period change.
+    private var userCancelled = Set<UUID>()
 
     init() {
         cancellationObserver = NotificationCenter.default.addObserver(forName: .fileChecksCancelled, object: nil, queue: .main) { note in
@@ -80,20 +82,33 @@ final class FileCheckCenter: ObservableObject {
 
     /// The user stopped the file operations; unfinished runs report the cancellation.
     func cancelRunning() {
-        for run in allRuns where !run.isFinished { cancelled.insert(run.id) }
+        for run in allRuns where !run.isFinished { cancelled.insert(run.id); userCancelled.insert(run.id) }
         refresh()
+    }
+
+    func wasCancelledByUser(_ id: UUID?) -> Bool {
+        guard let id else { return false }
+        return userCancelled.contains(id)
+    }
+
+    /// Another unfinished check also waits for this file, so stopping one check must not
+    /// take the file away from the other.
+    func isAwaited(_ source: Source, byOtherThan id: UUID) -> Bool {
+        allRuns.contains { $0.id != id && $0.sources.contains(source) && !$0.outcome(source).isFinished }
     }
 
     /// Stops only this run (the status screen's own cancel button).
     func cancel(_ id: UUID?) {
         guard let id, run(id)?.isFinished == false else { return }
         cancelled.insert(id)
+        userCancelled.insert(id)
         refresh()
     }
 
     /// The model stopped these files' operations; checks that never started end as cancelled.
     private func noteCancelled(_ sources: Set<Source>) {
         guard !sources.isEmpty else { return }
+        for run in allRuns where !run.isFinished && run.sources.contains(where: sources.contains) { userCancelled.insert(run.id) }
         if var run = selectedFiles, !run.isFinished { run.cancel(sources); selectedFiles = run }
         if var run = statusFiles, !run.isFinished { run.cancel(sources); statusFiles = run }
         for (source, var run) in singleFiles where !run.isFinished { run.cancel(sources); singleFiles[source] = run }
@@ -113,7 +128,7 @@ final class FileCheckCenter: ObservableObject {
             if let deadline, Date() >= deadline { return }
             // Task.sleep throws at once in a cancelled task, so the wait uses the run loop's pace.
             if Task.isCancelled {
-                await withCheckedContinuation { continuation in
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { continuation.resume() }
                 }
             } else {
@@ -157,14 +172,16 @@ final class FileCheckCenter: ObservableObject {
             let stalled = !run.isFinished && idle && active.isDisjoint(with: run.sources)
             if stalled && pending.isDisjoint(with: run.sources) {
                 run.finishRemaining()
-            } else if stalled {
-                let since = stalledSince[run.id] ?? now
-                stalledSince[run.id] = since
-                if now.timeIntervalSince(since) > Self.pendingLimit { run.finishRemaining() }
             } else {
-                stalledSince[run.id] = nil
+                // Counted from the last time a file of this run finished, so a model that is
+                // busy now and then does not keep the run open forever.
+                let mark = stalledSince[run.id]
+                if mark == nil || mark?.completed != run.completedCount {
+                    stalledSince[run.id] = (now, run.completedCount)
+                } else if stalled, let since = mark?.since, now.timeIntervalSince(since) > Self.pendingLimit {
+                    run.finishRemaining()
+                }
             }
-            if run.isFinished { stalledSince[run.id] = nil }
             return run
         }
         if let run = selectedFiles, !run.isFinished {
@@ -175,6 +192,8 @@ final class FileCheckCenter: ObservableObject {
             let next = advanced(run)
             if next != run { statusFiles = next }
         }
+        let open = Set(allRuns.filter { !$0.isFinished }.map(\.id))
+        stalledSince = stalledSince.filter { open.contains($0.key) }
         for (source, run) in singleFiles where !run.isFinished {
             let next = advanced(run)
             if next != run { singleFiles[source] = next }

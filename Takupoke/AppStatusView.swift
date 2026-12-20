@@ -577,23 +577,22 @@ final class StatusCheckCenter: ObservableObject {
         cancelled = true
         task?.cancel()
         if let run = FileCheckCenter.shared.run(files), !run.isFinished {
-            // Queued checks of this run are just taken out of the queue. Only a file whose
-            // running check belongs to this run is stopped; a selection, a re-download or an
-            // automatic check that happens to run is left alone.
-            var running: [FileRefreshDiagnostics.Source] = []
-            for source in run.sources {
-                switch run.outcome(source) {
-                case .pending, .waitingForPrevious:
-                    if let kind = MaterialKind(rawValue: source.rawValue) { models.materials.pendingManualChecks.remove(kind) }
-                    if let kind = SpecialScheduleKind(rawValue: source.rawValue) { models.specials.pendingManualChecks.remove(kind) }
-                case .running:
-                    if let status = FilePipeline.shared.snapshot[source], status.reason == .manual,
-                       status.startedAt >= run.startedAt, status.requestFinishedAt == nil { running.append(source) }
-                default: break
-                }
+            // Only this run's own work is stopped. A file another unfinished check also waits
+            // for is left to that check. A file busy with a selection, a re-download or an
+            // automatic check is left alone too.
+            let center = FileCheckCenter.shared
+            var stop: [FileRefreshDiagnostics.Source] = []
+            for source in run.sources where !run.outcome(source).isFinished && !center.isAwaited(source, byOtherThan: run.id) {
+                if let kind = MaterialKind(rawValue: source.rawValue) { models.materials.pendingManualChecks.remove(kind) }
+                if let kind = SpecialScheduleKind(rawValue: source.rawValue) { models.specials.pendingManualChecks.remove(kind) }
+                let status = FilePipeline.shared.snapshot[source]
+                let ours = status.map { $0.reason == .manual && $0.startedAt >= run.startedAt && $0.requestFinishedAt == nil } ?? false
+                // Cancelling a file that has not started yet makes it skipped when its turn
+                // comes inside the operation that is already running.
+                if ours || !FilePipeline.shared.activeSources.contains(source) { stop.append(source) }
             }
-            if !running.isEmpty { FilePipeline.shared.cancel(running) }
-            FileCheckCenter.shared.cancel(files)
+            if !stop.isEmpty { FilePipeline.shared.cancel(stop) }
+            center.cancel(files)
         }
         if eventsRunning { models.events.cancel() }
     }
@@ -608,7 +607,7 @@ final class StatusCheckCenter: ObservableObject {
             if fileRun?.resultTone == .attention { attention = true }
         }
         // The files can also be stopped from the Timetable Files screen or a file's details.
-        let filesCancelled = fileRun.map { run in run.sources.contains { run.outcome($0) == .cancelled } } ?? false
+        let filesCancelled = FileCheckCenter.shared.wasCancelledByUser(files)
         if !cancelled && distributedChecked {
             let distributed: [(String, Bool, Bool)] = [
                 (String(localized: "リンク一覧"), models.links.updateAvailable, models.links.failed),
