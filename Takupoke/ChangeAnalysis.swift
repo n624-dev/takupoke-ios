@@ -138,7 +138,7 @@ struct ScheduleChange: Codable, Equatable {
         } else if value.contains("~") {
             let bounds = value.split(separator: "~", omittingEmptySubsequences: false)
             guard bounds.count == 2, let first = Int(bounds[0]), let last = Int(bounds[1]),
-                  (1...8).contains(first), (1...8).contains(last), first < last else { return nil }
+                  TimetablePeriods.all.contains(first), TimetablePeriods.all.contains(last), first < last else { return nil }
             return Array(first...last)
         } else {
             parts = [value]
@@ -149,7 +149,7 @@ struct ScheduleChange: Codable, Equatable {
             return Int(number)
         }
         guard periods.count == parts.count, !periods.isEmpty,
-              periods.allSatisfy({ (1...8).contains($0) }),
+              periods.allSatisfy({ TimetablePeriods.all.contains($0) }),
               Set(periods).count == periods.count else { return nil }
         return periods
     }

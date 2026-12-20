@@ -54,7 +54,7 @@ extension TimetableView {
             TimetableSchedule.fullDayEventTitle(plan: index.plan(on: day), hasCards: !layout.placements.isEmpty)
         return DayGridLayout(day: day, layout: layout, width: laneWidth(Double(layout.laneCount)),
                              fullDayEventTitle: title, hasWarning: !issues.isEmpty || !pending.isEmpty,
-                             unconfirmedPeriods: issues.isEmpty ? pending : Set(1...8))
+                             unconfirmedPeriods: issues.isEmpty ? pending : Set(TimetablePeriods.all))
     }
 
     func laneWidth(_ lanes: Double) -> CGFloat {
@@ -62,7 +62,9 @@ extension TimetableView {
     }
 
     func gridRowHeights(_ columns: [DayGridLayout], days: [SchoolDate]) -> [CGFloat] {
-        var heights = (1...8).map { period -> CGFloat in
+        // At least 8 rows; more when a day of the shown week has later periods (#259).
+        let periodCount = columns.map(\.layout.periodCount).max() ?? TimetablePeriods.minimum
+        var heights = (1...periodCount).map { period -> CGFloat in
             let clock = commonPeriodTime(period, days: days).map(TimetableDisplayText.periodTime)
             let clockHeight = clock.map { measuredTextHeight($0, font: gridUIFont(9), width: periodColumnWidth) } ?? 0
             return max(gridRowHeight, gridUIFont(15, weight: .semibold).lineHeight +
@@ -83,8 +85,8 @@ extension TimetableView {
             guard let title = column.fullDayEventTitle else { continue }
             let required = measuredTextHeight(TimetableDisplayText.kana(title),
                                              font: gridUIFont(14, weight: .semibold), width: column.width - 6) + 6
-            let available = heights.reduce(0, +) + 7 * gridSpacing
-            if required > available { heights[7] += required - available }
+            let available = heights.reduce(0, +) + CGFloat(heights.count - 1) * gridSpacing
+            if required > available { heights[heights.count - 1] += required - available }
         }
         return heights
     }

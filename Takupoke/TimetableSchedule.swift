@@ -131,6 +131,12 @@ enum TimetableSchedule {
         "12:50〜13:35", "13:35〜14:20", "14:30〜15:15", "15:15〜16:00"
     ]
 
+    /// The standard time of a period. Periods after the 8th have no standard time; only times
+    /// the school's data gives are shown for them (#259).
+    static func normalPeriodTime(_ period: Int) -> String? {
+        normalPeriodTimes.indices.contains(period - 1) ? normalPeriodTimes[period - 1] : nil
+    }
+
     static func compatibleAdditionalClass(_ candidate: String, with primary: String) -> Bool {
         (firstYearHomerooms.contains(primary) && firstYearDepartments.contains(candidate)) ||
         (firstYearDepartments.contains(primary) && firstYearHomerooms.contains(candidate))
@@ -295,5 +301,19 @@ enum ChangeRange: String, CaseIterable {
         case .week: return NSLocalizedString("この週", comment: "Timetable changes filter for the currently displayed week.")
         case .all: return NSLocalizedString("全件", comment: "Timetable changes filter with no date restriction.")
         }
+    }
+}
+
+/// The timetable shows at least 8 periods and grows when the shown data has later ones (#259).
+enum TimetablePeriods {
+    static let minimum = 8
+    /// Guards against abnormal input only (user decision 2026-12-21). A later period is reported
+    /// as a row that could not be read, not dropped silently.
+    static let limit = 12
+    static let all = 1...limit
+
+    /// The periods to show for these last periods, from 1 to at least the 8th.
+    static func shown(upTo lastPeriods: some Sequence<Int>) -> ClosedRange<Int> {
+        1...min(limit, max(minimum, lastPeriods.max() ?? minimum))
     }
 }

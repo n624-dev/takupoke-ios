@@ -59,7 +59,7 @@ extension TimetableView {
                         Color.clear.frame(width: periodColumnWidth, height: gridRowHeight)
                     } else {
                         VStack(spacing: gridSpacing) {
-                            ForEach(1...8, id: \.self) { period in
+                            ForEach(1...rowHeights.count, id: \.self) { period in
                                 let commonTime = commonPeriodTime(period, days: days)
                                 VStack(spacing: 2) {
                                     Text(period, format: .number.locale(JapaneseDateDisplay.locale)).font(periodNumberFont)

@@ -84,7 +84,7 @@ extension TimetableSchedule {
 
         func blocks(for className: String, isInternationalStudent: Bool,
                     matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [GridBlock] {
-            let slots = (1...8).compactMap { period in
+            let slots = TimetablePeriods.all.compactMap { period in
                 projectedSlot(for: className, period: period).map { (period, $0) }
             }
             return TimetableSchedule.blocks(slots: slots, isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule)
@@ -95,7 +95,7 @@ extension TimetableSchedule {
                               changes: ChangeAnalysis?, includesChanges: Bool, events: PDFAnalysis?,
                               specials: [SpecialScheduleAnalysis], isInternationalStudent: Bool,
                               matchedByRule: ((String, String, Int?) -> Bool)?,
-                              sourceIndex: SourceIndex?, periods: ClosedRange<Int> = 1...8) -> DayChangePlan {
+                              sourceIndex: SourceIndex?, periods: ClosedRange<Int> = TimetablePeriods.all) -> DayChangePlan {
         struct SharedEffect: Hashable {
             let row: Int
             let previous: ChangeEditionProvenance?
@@ -174,6 +174,13 @@ extension TimetableSchedule {
         let laneCount: Int
         let placements: [DayPlacement]
         let emptyPeriods: [Int]
+        /// The last period this day needs: the 8th, or a later one its cards reach (#259).
+        var periodCount: Int { TimetablePeriods.shown(upTo: placements.map(\.card.block.endPeriod)).upperBound }
+
+        /// Empty periods when the week shows `count` periods; the rows after this day's own end are empty too.
+        func emptyPeriods(upTo count: Int) -> [Int] {
+            emptyPeriods + (periodCount < count ? Array(periodCount + 1...count) : [])
+        }
     }
 
     static func blocks(on day: SchoolDate, className: String, timetable: PDFAnalysis?,
@@ -317,7 +324,8 @@ extension TimetableSchedule {
     }
 
     private static func placeDayCards(_ cards: [DayCard]) -> DayLayout {
-        let occupancy = (1...8).map { period in
+        let periods = TimetablePeriods.shown(upTo: cards.map(\.block.endPeriod))
+        let occupancy = periods.map { period in
             cards.count { $0.block.startPeriod <= period && period <= $0.block.endPeriod }
         }
         let laneCount = max(1, occupancy.max() ?? 0)
@@ -346,7 +354,7 @@ extension TimetableSchedule {
 
     private static func placeComponent(_ cards: [DayCard], filling dayLanes: Int) -> [DayPlacement] {
         guard !cards.isEmpty else { return [] }
-        let laneCount = (1...8).map { period in
+        let laneCount = TimetablePeriods.all.map { period in
             cards.count { $0.block.startPeriod <= period && period <= $0.block.endPeriod }
         }.max()!
         var laneEnds = Array(repeating: 0, count: laneCount)
@@ -438,7 +446,7 @@ extension TimetableSchedule {
     }
 
     private static func simultaneousCounts(_ cards: [DayCard], indices: [Int]) -> [Int] {
-        (0...8).map { period in
+        (0...TimetablePeriods.limit).map { period in
             indices.count { cards[$0].block.startPeriod <= period && period <= cards[$0].block.endPeriod }
         }
     }

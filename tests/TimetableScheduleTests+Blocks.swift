@@ -598,4 +598,32 @@ extension TimetableScheduleTests {
         schedule = TimetableDaySchedule(timetable: nil, changes: changes, events: nil, specials: [], includesChanges: false)
         XCTAssertTrue(schedule.pendingChangePeriods(on: day, classes: classes).isEmpty)
     }
+
+    func testChangesAfterTheEighthPeriodAddRowsOnlyWhereNeeded() throws {
+        // #259: at least 8 rows; a make-up lesson in the 9th period adds a row, without a made-up time.
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-06"))
+        let className = "1_A"
+        var normal = timetable(term: "前期")
+        normal.lessons = [PDFLesson(className: className, weekday: day.schoolWeekday, period: 1,
+                                    names: .init(subject: "架空通常科目"), sourceText: "架空通常科目", page: 1)]
+        let makeUp = ScheduleChange(change_date: day.iso8601, class_name: className, period: "8,9",
+                                    before_subject: "", after_subject: "架空補講科目A", teacher: "架空教員A",
+                                    room: "架空教室A", note: "補講", raw_text: "", canonical_text: "")
+        let changes = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: nil,
+                                     parsedAt: Date(timeIntervalSince1970: 0), records: [makeUp])
+        let layout = TimetableSchedule.dayLayout(on: day, classes: [className], timetable: normal, changes: changes,
+            includesChanges: true, events: nil, specials: [], isInternationalStudent: false)
+        XCTAssertEqual(layout.periodCount, 9)
+        XCTAssertTrue(layout.placements.contains { $0.card.block.startPeriod == 8 && $0.card.block.endPeriod == 9 })
+        XCTAssertFalse(layout.emptyPeriods.contains(9))
+        let plain = TimetableSchedule.dayLayout(on: day, classes: [className], timetable: normal, changes: nil,
+            includesChanges: false, events: nil, specials: [], isInternationalStudent: false)
+        XCTAssertEqual(plain.periodCount, 8)
+        XCTAssertEqual(plain.emptyPeriods(upTo: 9), Array(2...9), "a shorter day of the week shows the added row as empty")
+        XCTAssertEqual(TimetablePeriods.shown(upTo: [3]), 1...8)
+        XCTAssertEqual(TimetablePeriods.shown(upTo: [10]), 1...10)
+        XCTAssertEqual(TimetablePeriods.shown(upTo: [40]), 1...12)
+        XCTAssertEqual(TimetableSchedule.normalPeriodTime(8), "15:15〜16:00")
+        XCTAssertNil(TimetableSchedule.normalPeriodTime(9), "no standard time is made up for the 9th period")
+    }
 }

@@ -13,7 +13,7 @@ extension TimetableSchedule {
             if !plan.weekendEventLabels.isEmpty { return true }
             if plan.isNoClass && !plan.apiNoClass { return false }
             return classes.contains { className in
-                (1...8).contains { period in
+                TimetablePeriods.all.contains { period in
                     let item = slot(on: day, period: period, className: className, timetable: timetable,
                                     changes: changes, includesChanges: includesChanges, events: events,
                                     specials: specials,sourceIndex:sourceIndex)
@@ -79,7 +79,7 @@ extension TimetableSchedule {
             if !Self.events(on: day, analysis: events).isEmpty { return true }
             if includesChanges && hasPendingChanges(on: day, classes: classes, changes: changes, sourceIndex: sourceIndex) { return true }
             return classes.contains { className in
-                (1...8).contains { period in
+                TimetablePeriods.all.contains { period in
                     let slot = slot(on: day, period: period, className: className, timetable: timetable,
                                     changes: changes, includesChanges: includesChanges, events: events,
                                     specials: specials, sourceIndex: sourceIndex)

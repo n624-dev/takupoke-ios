@@ -122,7 +122,7 @@ struct TimetableDaySchedule {
         let applicable = specials.filter { $0.applies(date: day.iso8601, className: className) }
         if applicable.isEmpty {
             let plan = sourceIndex.plan(on:day)
-            return plan.apiTest || plan.apiTestReturn ? nil : (customTimes?.time(on: day, period: period) ?? TimetableSchedule.normalPeriodTimes[period - 1])
+            return plan.apiTest || plan.apiTestReturn ? nil : (customTimes?.time(on: day, period: period) ?? TimetableSchedule.normalPeriodTime(period))
         }
         let times = Set(applicable.compactMap { $0.periodTime(on: day.iso8601, period: period) })
         return times.count == 1 && applicable.allSatisfy({ $0.periodTime(on: day.iso8601, period: period) != nil })
@@ -234,6 +234,7 @@ struct TimetableDaySchedule {
         }
     }
 
+    /// For normal (PDF) lessons, which are always within the 8 standard periods.
     func normalTime(from start: Int, to end: Int, on day: SchoolDate? = nil) -> String {
         let first = day.flatMap { customTimes?.time(on: $0, period: start) } ?? TimetableSchedule.normalPeriodTimes[start - 1]
         let last = day.flatMap { customTimes?.time(on: $0, period: end) } ?? TimetableSchedule.normalPeriodTimes[end - 1]
@@ -257,7 +258,7 @@ extension TimetableDaySchedule {
 
     func changePlan(on day: SchoolDate, classes: [String], international: Bool,
                     matchedByRule: ((String, String, Int?) -> Bool)? = nil,
-                    periods: ClosedRange<Int> = 1...8) -> TimetableSchedule.DayChangePlan {
+                    periods: ClosedRange<Int> = TimetablePeriods.all) -> TimetableSchedule.DayChangePlan {
         TimetableSchedule.dayChangePlan(on: day, classes: classes, timetable: timetable, changes: changes,
             includesChanges: includesChanges, events: events, specials: specials, isInternationalStudent: international,
             matchedByRule: matchedByRule, sourceIndex: sourceIndex, periods: periods)
@@ -294,7 +295,7 @@ extension TimetableDaySchedule {
         var subjects: [String] = []
         var seen = Set<String>()
         for name in classes {
-            for period in 1...8 {
+            for period in TimetablePeriods.all {
                 for application in plan.applications(for: name, period: period) {
                     guard case .special(.exam, let original, _, _) = application.affectedLesson,
                           let change = application.memberships[name], !change.isCancellation,
@@ -348,9 +349,11 @@ extension TimetableDaySchedule {
             item = nil
             sources = specials.filter { $0.applies(date: day.iso8601, className: className) }
             if sources.isEmpty {
-                return (block.startPeriod...block.endPeriod).map {
-                    customTimes?.time(on: day, period: $0) ?? TimetableSchedule.normalPeriodTimes[$0 - 1]
+                // A period after the 8th has a time only when the school's data gives one (#259).
+                let times = (block.startPeriod...block.endPeriod).compactMap {
+                    customTimes?.time(on: day, period: $0) ?? TimetableSchedule.normalPeriodTime($0)
                 }
+                return times.count == block.endPeriod - block.startPeriod + 1 ? times : []
             }
         }
         guard !sources.isEmpty else { return [] }
@@ -384,7 +387,7 @@ extension TimetableDaySchedule {
         if case .normal = block.content {
             // Normal cards are a visual merge; their internal breaks remain.
             clocks = (block.startPeriod...block.endPeriod).map { period in
-                customTimes?.time(on: day, period: period) ?? TimetableSchedule.normalPeriodTimes[period - 1]
+                customTimes?.time(on: day, period: period) ?? TimetableSchedule.normalPeriodTime(period)
             }
         } else if let explicit = explicitSpecialClock(block, on: day, className: className) {
             clocks = [explicit]
@@ -583,7 +586,7 @@ extension TimetableDaySchedule {
     func pendingChangePeriods(on day: SchoolDate, classes: [String]) -> Set<Int> {
         guard includesChanges else { return [] }
         let targets = sourceIndex.pendingChanges(on: day, classes: classes)
-        return Set(targets.flatMap { ScheduleChange.periods(in: $0.period) ?? Array(1...8) })
+        return Set(targets.flatMap { ScheduleChange.periods(in: $0.period) ?? Array(1...TimetablePeriods.minimum) })
     }
 
     func weekIssues(on days: [SchoolDate], classes: [String]) -> [WeekIssue] {

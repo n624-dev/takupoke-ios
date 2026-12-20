@@ -196,7 +196,12 @@ extension TimetableScheduleTests {
         XCTAssertEqual(change("2,1").detailPeriods, [2, 1])
         XCTAssertEqual(change("１・３限").detailPeriods, [1, 3])
         XCTAssertEqual(change("1限、3限").detailPeriods, [1, 3])
-        XCTAssertNil(change("8,9").detailPeriods)
+        // Periods after the 8th are read as written, up to the 12th (#259).
+        XCTAssertEqual(change("8,9").detailPeriods, [8, 9])
+        XCTAssertEqual(change("7〜9").detailPeriods, [7, 8, 9])
+        XCTAssertEqual(change("10,11,12").detailPeriods, [10, 11, 12])
+        XCTAssertNil(change("13").detailPeriods)
+        XCTAssertNil(change("11〜13").detailPeriods)
         XCTAssertNil(change("1,").detailPeriods)
         let analysis = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx",
                                       defaultYear: nil, parsedAt: Date(timeIntervalSince1970: 0), records: [change("1, 2")])

@@ -3,7 +3,7 @@ import UIKit
 
 extension TimetableView {
     func dayColumn(_ column: DayGridLayout, days: [SchoolDate], rowHeights: [CGFloat]) -> some View {
-        let totalHeight = rowHeights.reduce(0, +) + 7 * gridSpacing
+        let totalHeight = rowHeights.reduce(0, +) + CGFloat(rowHeights.count - 1) * gridSpacing
         return Group {
             if let title = column.fullDayEventTitle {
                 fullDayEventCard(title, width: column.width, height: totalHeight)
@@ -34,7 +34,7 @@ extension TimetableView {
             offsets.append(offsets[offsets.count - 1] + height + gridSpacing)
         }
         return ZStack(alignment: .topLeading) {
-            ForEach(column.layout.emptyPeriods, id: \.self) { period in
+            ForEach(column.layout.emptyPeriods(upTo: rowHeights.count), id: \.self) { period in
                 Group {
                     if column.unconfirmedPeriods.contains(period) {
                         Image(systemName: "questionmark").foregroundStyle(.secondary)

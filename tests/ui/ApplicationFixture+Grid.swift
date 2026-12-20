@@ -114,7 +114,7 @@ extension TimetableView {
                 cards.append(card)
             }
             if FixtureGridMeasurements.capturesRectangleGeometry, column.fullDayEventTitle == nil {
-                for period in column.layout.emptyPeriods {
+                for period in column.layout.emptyPeriods(upTo: heights.count) {
                     let key = "\(column.day.iso8601)|\(period)"
                     var empty: [String: Any] = ["day": column.day.iso8601, "period": period]
                     if let frame = fixtureGridMeasurements.emptyFrames[key] { empty["frame"] = frameValues(frame) }
