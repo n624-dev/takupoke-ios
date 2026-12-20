@@ -161,11 +161,11 @@ struct SchoolEventsWarnings: View {
     var body: some View {
         if !model.ready {
             if model.failed && !model.busy {
-                InlineWarning("学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。")
+                InlineWarning(verbatim: ReferenceTimetableNotice.unavailable(.schoolEvents))
                 Button("学校行事を再読み込み") { model.loadIfNeeded() }
             } else {
                 LoadingRow(title: "学校行事を読み込み中⋯")
-                Text("学校行事は未確認です。通常時間割は参考表示です。")
+                Text(ReferenceTimetableNotice.checking(.schoolEvents))
                     .font(.caption).foregroundStyle(.secondary)
             }
         } else {

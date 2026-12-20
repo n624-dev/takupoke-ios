@@ -2288,13 +2288,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can download files up to 50 MiB each. The previous file is still available."
+            "value": "You can download files up to 50 MiB each."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1ファイル50 MiBまで取得できます。前回のファイルは保持しています。"
+            "value": "1ファイル50 MiBまで取得できます。"
           }
         }
       }
@@ -2701,23 +2701,6 @@
         }
       }
     },
-    "Better Stackの公開監視結果です。この端末での認証や、配信データの内容の正確さとは別の情報です。表示中は3分ごとに確認します。": {
-      "comment": "Text in service status.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "These are public monitoring results from Better Stack. They are separate from authentication on this device and the accuracy of published data. Checks run every three minutes while this screen is open."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Better Stackの公開監視結果です。この端末での認証や、配信データの内容の正確さとは別の情報です。表示中は3分ごとに確認します。"
-          }
-        }
-      }
-    },
     "OSのAIモデルが準備中です。準備が完了してから再試行してください。": {
       "comment": "On-device AI availability and next step for PDF recovery.",
       "extractionState": "manual",
@@ -2788,20 +2771,20 @@
         }
       }
     },
-    "PDFの年度・学期とアプリの対象期間が一致しません。対象期間の資料を確認してください。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "PDFの年度・学期とアプリの対象期間が一致しません。対象期間の資料を確認してください。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The school year or term in the PDF does not match the period used by the app. Check the file for the intended period. The last successful result is still available."
+            "value": "The school year or term in the PDF does not match the period used by the app. Check the file for the intended period."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDFの年度・学期とアプリの対象期間が一致しません。対象期間の資料を確認してください。前回の正常結果を保持しています。"
+            "value": "PDFの年度・学期とアプリの対象期間が一致しません。対象期間の資料を確認してください。"
           }
         }
       }
@@ -2895,38 +2878,38 @@
         }
       }
     },
-    "PDFを読み取れませんでした。元のPDFを確認してください。前回の正常結果を保持しています。": {
+    "PDFを読み取れませんでした。元のPDFを確認してください。": {
       "comment": "PDF recovery warning when the failed part is unknown.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to read the PDF. Check the original PDF. The last successful result is still available."
+            "value": "Unable to read the PDF. Check the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDFを読み取れませんでした。元のPDFを確認してください。前回の正常結果を保持しています。"
+            "value": "PDFを読み取れませんでした。元のPDFを確認してください。"
           }
         }
       }
     },
-    "PDFを読み取れませんでした。確認できなかった箇所は%@です。元のPDFを確認してください。前回の正常結果を保持しています。": {
+    "PDFを読み取れませんでした。確認できなかった箇所は%@です。元のPDFを確認してください。": {
       "comment": "PDF recovery warning. The placeholder identifies the part of the PDF that could not be verified.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to read the PDF. Unable to verify %@. Check the original PDF. The last successful result is still available."
+            "value": "Unable to read the PDF. Unable to verify %@. Check the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDFを読み取れませんでした。確認できなかった箇所は%@です。元のPDFを確認してください。前回の正常結果を保持しています。"
+            "value": "PDFを読み取れませんでした。確認できなかった箇所は%@です。元のPDFを確認してください。"
           }
         }
       }
@@ -3966,23 +3949,6 @@
         }
       }
     },
-    "この授業の見出し・クラス欄・罫線・採用行の位置だけを取得します。本文・教員名・教室名・画像は含みません。自動送信はしません。": {
-      "comment": "Text in exam and exam return analysis.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Downloads position information for the headings, class column, grid lines, and adopted rows for this lesson. It doesn’t include the text, teacher names, room names, or images and is never sent automatically."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この授業の見出し・クラス欄・罫線・採用行の位置だけを取得します。本文・教員名・教室名・画像は含みません。自動送信はしません。"
-          }
-        }
-      }
-    },
     "この日に適用できる通常時間割がありません。": {
       "comment": "This day falls outside the saved Regular Timetable term.",
       "localizations": {
@@ -4000,19 +3966,19 @@
         }
       }
     },
-    "この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。": {
+    "まだ採用していません。入力した内容と前回からの変更を確認してください。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing is applied yet. Review your entries and changes from any comparable previous results."
+            "value": "Nothing is applied yet. Review your entries and the changes from the previous results."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。"
+            "value": "まだ採用していません。入力した内容と前回からの変更を確認してください。"
           }
         }
       }
@@ -4957,7 +4923,7 @@
         }
       }
     },
-    "オレンジの枠が訂正箇所です。原本の対象セルを拡大し、スクロールして確認できます。": {
+    "オレンジの枠が訂正箇所です。元のPDFの対象セルを拡大し、スクロールして確認できます。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
@@ -4969,7 +4935,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オレンジの枠が訂正箇所です。原本の対象セルを拡大し、スクロールして確認できます。"
+            "value": "オレンジの枠が訂正箇所です。元のPDFの対象セルを拡大し、スクロールして確認できます。"
           }
         }
       }
@@ -5894,13 +5860,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to download the file contents. Check your OneDrive connection. If the problem continues, open the file in Files and select it again. The previous file is still available."
+            "value": "Unable to download the file contents. Check your OneDrive connection. If the problem continues, open the file in Files and select it again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ファイルの内容を取得できませんでした。OneDriveの通信状態を確認してください。続く場合は「ファイル」で一度開いてから選び直してください。前回のファイルは保持しています。"
+            "value": "ファイルの内容を取得できませんでした。OneDriveの通信状態を確認してください。続く場合は「ファイル」で一度開いてから選び直してください。"
           }
         }
       }
@@ -5980,13 +5946,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file was read, but its access permission could not be saved. The previous file is still available. Select the file again."
+            "value": "The file was read, but its access permission could not be saved. Select the file again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ファイルは読み取れましたが、次回のアクセス情報を保存できませんでした。前回のファイルは保持しています。ファイルを選び直してください。"
+            "value": "ファイルは読み取れましたが、次回のアクセス情報を保存できませんでした。ファイルを選び直してください。"
           }
         }
       }
@@ -6016,13 +5982,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify permission to access the file. Select the file again. The previous file is still available."
+            "value": "Unable to verify permission to access the file. Select the file again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ファイルへのアクセス許可を確認できません。ファイルを選び直してください。前回のファイルは保持しています。"
+            "value": "ファイルへのアクセス許可を確認できません。ファイルを選び直してください。"
           }
         }
       }
@@ -6389,19 +6355,19 @@
         }
       }
     },
-    "モデルの取得には通信します。学校の資料・OCR文字・授業情報は外部へ送信されません。": {
+    "モデルの取得には通信します。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloading a model uses the network. School materials, OCR text, and lesson information aren’t sent externally."
+            "value": "Downloading a model uses the network."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "モデルの取得には通信します。学校の資料・OCR文字・授業情報は外部へ送信されません。"
+            "value": "モデルの取得には通信します。"
           }
         }
       }
@@ -8094,13 +8060,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to locate the saved file. Select the file again. The previous file is still available."
+            "value": "Unable to locate the saved file. Select the file again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存したファイルの場所を確認できません。ファイルを選び直してください。前回のファイルは保持しています。"
+            "value": "保存したファイルの場所を確認できません。ファイルを選び直してください。"
           }
         }
       }
@@ -8112,13 +8078,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The reference to the saved file has expired. Select the file again. The previous file is still available."
+            "value": "The reference to the saved file has expired. Select the file again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存したファイルへの参照が古くなりました。ファイルを選び直してください。前回のファイルは保持しています。"
+            "value": "保存したファイルへの参照が古くなりました。ファイルを選び直してください。"
           }
         }
       }
@@ -9169,20 +9135,20 @@
         }
       }
     },
-    "元PDFの本文は登録元と一致しています。": {
+    "学校の元PDFと配信データの内容は一致しています。": {
       "comment": "User-facing explanation of whether the original School Events PDF is up to date.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original PDF matches the version registered by the provider."
+            "value": "The school's original PDF matches the distributed data."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "元PDFの本文は登録元と一致しています。"
+            "value": "学校の元PDFと配信データの内容は一致しています。"
           }
         }
       }
@@ -9366,20 +9332,20 @@
         }
       }
     },
-    "元のPDFを再確認できませんでした。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "元のPDFを再確認できませんでした。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to check the original PDF again. The last successful result is still available."
+            "value": "Unable to check the original PDF again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "元のPDFを再確認できませんでした。前回の正常結果を保持しています。"
+            "value": "元のPDFを再確認できませんでした。"
           }
         }
       }
@@ -10390,20 +10356,20 @@
         }
       }
     },
-    "前回の正常結果を保持しています。同じファイルは旧処理の終了後に再取得できます。": {
+    "同じファイルは旧処理の終了後に再取得できます。": {
       "comment": "Status shown for local files, distributed data, and their latest update.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The last successful result is still available. You can download the same file again when the previous operation ends."
+            "value": "You can download the same file again when the previous operation ends."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "前回の正常結果を保持しています。同じファイルは旧処理の終了後に再取得できます。"
+            "value": "同じファイルは旧処理の終了後に再取得できます。"
           }
         }
       }
@@ -10442,19 +10408,19 @@
         }
       }
     },
-    "前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。": {
+    "前回の結果と比較できないため、変更箇所は表示していません。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The previous results can’t be compared because the school year, target, and text range can’t be matched. Changes aren’t inferred."
+            "value": "Changes aren’t shown because the previous results can’t be compared."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。"
+            "value": "前回の結果と比較できないため、変更箇所は表示していません。"
           }
         }
       }
@@ -10720,20 +10686,20 @@
         }
       }
     },
-    "原文に基づいて結果を確認できませんでした。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "原文に基づいて結果を確認できませんでした。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the result against the original text. The last successful result is still available."
+            "value": "Unable to verify the result against the original text."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原文に基づいて結果を確認できませんでした。前回の正常結果を保持しています。"
+            "value": "原文に基づいて結果を確認できませんでした。"
           }
         }
       }
@@ -10773,7 +10739,7 @@
         }
       }
     },
-    "原本から訂正対象を確認しています⋯": {
+    "元のPDFから訂正対象を確認しています⋯": {
       "comment": "Status or next step shown while recovering a PDF on this device.",
       "extractionState": "manual",
       "localizations": {
@@ -10786,12 +10752,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本から訂正対象を確認しています⋯"
+            "value": "元のPDFから訂正対象を確認しています⋯"
           }
         }
       }
     },
-    "原本との照合": {
+    "元のPDFとの照合": {
       "comment": "Section heading in PDF recovery.",
       "localizations": {
         "en": {
@@ -10803,12 +10769,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本との照合"
+            "value": "元のPDFとの照合"
           }
         }
       }
     },
-    "原本と一致することを確認": {
+    "元のPDFと一致することを確認": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
@@ -10820,12 +10786,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本と一致することを確認"
+            "value": "元のPDFと一致することを確認"
           }
         }
       }
     },
-    "原本と入力内容を照合してください。": {
+    "元のPDFと入力内容を照合してください。": {
       "comment": "Status or next step shown while recovering a PDF on this device.",
       "extractionState": "manual",
       "localizations": {
@@ -10838,12 +10804,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本と入力内容を照合してください。"
+            "value": "元のPDFと入力内容を照合してください。"
           }
         }
       }
     },
-    "原本と入力内容を確認しています⋯": {
+    "元のPDFと入力内容を確認しています⋯": {
       "comment": "Status or next step shown while recovering a PDF on this device.",
       "extractionState": "manual",
       "localizations": {
@@ -10856,12 +10822,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本と入力内容を確認しています⋯"
+            "value": "元のPDFと入力内容を確認しています⋯"
           }
         }
       }
     },
-    "原本と照合して、確認が必要な%lld項目を入力してください。": {
+    "元のPDFと照合して、確認が必要な%lld項目を入力してください。": {
       "comment": "Number of fields to enter after checking the original PDF.",
       "extractionState": "manual",
       "localizations": {
@@ -10886,12 +10852,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本と照合して、確認が必要な%lld項目を入力してください。"
+            "value": "元のPDFと照合して、確認が必要な%lld項目を入力してください。"
           }
         }
       }
     },
-    "原本と照合して、確認が必要な項目を入力してください。": {
+    "元のPDFと照合して、確認が必要な項目を入力してください。": {
       "comment": "Status or next step shown while recovering a PDF on this device.",
       "extractionState": "manual",
       "localizations": {
@@ -10904,12 +10870,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本と照合して、確認が必要な項目を入力してください。"
+            "value": "元のPDFと照合して、確認が必要な項目を入力してください。"
           }
         }
       }
     },
-    "原本と照合して、選択した%lld項目を確認してください。": {
+    "元のPDFと照合して、選択した%lld項目を確認してください。": {
       "comment": "Number of selected fields to check against the original PDF.",
       "extractionState": "manual",
       "localizations": {
@@ -10934,12 +10900,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本と照合して、選択した%lld項目を確認してください。"
+            "value": "元のPDFと照合して、選択した%lld項目を確認してください。"
           }
         }
       }
     },
-    "原本と訂正する本文を確認しています⋯": {
+    "元のPDFと訂正する本文を確認しています⋯": {
       "comment": "Status or next step shown while recovering a PDF on this device.",
       "extractionState": "manual",
       "localizations": {
@@ -10952,12 +10918,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本と訂正する本文を確認しています⋯"
+            "value": "元のPDFと訂正する本文を確認しています⋯"
           }
         }
       }
     },
-    "原本の対象セル・訂正箇所を強調": {
+    "元のPDFの対象セル・訂正箇所を強調": {
       "comment": "VoiceOver label in PDF recovery.",
       "localizations": {
         "en": {
@@ -10969,7 +10935,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本の対象セル・訂正箇所を強調"
+            "value": "元のPDFの対象セル・訂正箇所を強調"
           }
         }
       }
@@ -10992,7 +10958,7 @@
         }
       }
     },
-    "原本の該当箇所": {
+    "元のPDFの該当箇所": {
       "comment": "VoiceOver label in PDF recovery.",
       "localizations": {
         "en": {
@@ -11004,7 +10970,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本の該当箇所"
+            "value": "元のPDFの該当箇所"
           }
         }
       }
@@ -11026,25 +10992,25 @@
         }
       }
     },
-    "原本または入力内容を確認できませんでした。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "元のPDFまたは入力内容を確認できませんでした。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the original or your entries. The last successful result is still available."
+            "value": "Unable to verify the original or your entries."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本または入力内容を確認できませんでした。前回の正常結果を保持しています。"
+            "value": "元のPDFまたは入力内容を確認できませんでした。"
           }
         }
       }
     },
-    "原本を確認して入力した%lld項目を含みます。": {
+    "元のPDFを確認して入力した%lld項目を含みます。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
@@ -11068,7 +11034,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本を確認して入力した%lld項目を含みます。"
+            "value": "元のPDFを確認して入力した%lld項目を含みます。"
           }
         }
       }
@@ -11217,13 +11183,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to download the file. Check that it opens in Files, then select it again if needed. The previous file is still available."
+            "value": "Unable to download the file. Check that it opens in Files, then select it again if needed."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "取得できませんでした。「ファイル」で対象のファイルを開けるか確認し、必要なら選び直してください。前回のファイルは保持しています。"
+            "value": "取得できませんでした。「ファイル」で対象のファイルを開けるか確認し、必要なら選び直してください。"
           }
         }
       }
@@ -11235,13 +11201,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The download was canceled. The previous file is still available."
+            "value": "The download was canceled."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "取得を中止しました。前回のファイルは保持しています。"
+            "value": "取得を中止しました。"
           }
         }
       }
@@ -12452,38 +12418,38 @@
         }
       }
     },
-    "学校の元PDFと採用原本に差異があり、配信元の更新待ちです。": {
+    "学校の元PDFと配信データに差異があるため、配信元の更新待ちです。": {
       "comment": "Application label for public service monitoring and publisher status.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The school's original PDF differs from the version in use. An update from the data provider is pending."
+            "value": "The school's original PDF differs from the distributed data, so an update from the data provider is pending."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学校の元PDFと採用原本に差異があり、配信元の更新待ちです。"
+            "value": "学校の元PDFと配信データに差異があるため、配信元の更新待ちです。"
           }
         }
       }
     },
-    "学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。": {
+    "学校の元PDFと配信データに差異があるため、配信元の更新待ちです。端末で再取得しても解消しません。": {
       "comment": "User-facing explanation of whether the original School Events PDF is up to date.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The school's original PDF differs from the version in use. The data provider needs to review the content and make any updates. Downloading again here will not resolve this. The saved events are displayed."
+            "value": "The school's original PDF differs from the distributed data, so an update from the data provider is pending. Downloading again on this device will not resolve this."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。"
+            "value": "学校の元PDFと配信データに差異があるため、配信元の更新待ちです。端末で再取得しても解消しません。"
           }
         }
       }
@@ -12678,24 +12644,6 @@
         }
       }
     },
-    "学校行事APIの内容を確認できません。保存済みの結果は保持しています。": {
-      "comment": "Error while downloading School Events, with confirmation of saved results.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unable to verify the response from the School Events API. The saved results are still available."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "学校行事APIの内容を確認できません。保存済みの結果は保持しています。"
-          }
-        }
-      }
-    },
     "学校行事PDFの取得先を利用できません。前回のファイルは保持しています。": {
       "comment": "File download error and any steps needed to regain access.",
       "extractionState": "manual",
@@ -12703,13 +12651,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The School Events PDF source is unavailable. The previous file is still available."
+            "value": "The School Events PDF source is unavailable."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学校行事PDFの取得先を利用できません。前回のファイルは保持しています。"
+            "value": "学校行事PDFの取得先を利用できません。"
           }
         }
       }
@@ -12721,13 +12669,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to download the School Events PDF from the web. Check your connection and retry. The previous file is still available."
+            "value": "Unable to download the School Events PDF from the web. Check your connection and retry."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学校行事PDFをWebから取得できませんでした。通信状態を確認して再試行してください。前回のファイルは保持しています。"
+            "value": "学校行事PDFをWebから取得できませんでした。通信状態を確認して再試行してください。"
           }
         }
       }
@@ -12750,19 +12698,20 @@
         }
       }
     },
-    "学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。": {
-      "comment": "Warning in school events. Failure loading stored School Events.",
+    "学校行事を確認できないため、通常の時間割を表示しています。": {
+      "comment": "Saved School Events could not be read, so only the Regular Timetable is shown.",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load saved School Events. The Regular Timetable is shown for reference."
+            "value": "Unable to verify School Events, so the Regular Timetable is shown."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。"
+            "value": "学校行事を確認できないため、通常の時間割を表示しています。"
           }
         }
       }
@@ -12781,24 +12730,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校行事の取得を中止しました。"
-          }
-        }
-      }
-    },
-    "学校行事の取得を中止しました。保存済みの結果は保持しています。": {
-      "comment": "Error while downloading School Events, with confirmation of saved results.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The School Events download was canceled. The saved results are still available."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "学校行事の取得を中止しました。保存済みの結果は保持しています。"
           }
         }
       }
@@ -12872,19 +12803,20 @@
         }
       }
     },
-    "学校行事は未確認です。通常時間割は参考表示です。": {
-      "comment": "Text in school events. Pending load of saved School Events.",
+    "学校行事を確認中のため、通常の時間割を表示しています。": {
+      "comment": "Saved School Events are still loading, so only the Regular Timetable is shown.",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "School Events have not been checked. The Regular Timetable is shown for reference."
+            "value": "Checking School Events, so the Regular Timetable is shown for now."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学校行事は未確認です。通常時間割は参考表示です。"
+            "value": "学校行事を確認中のため、通常の時間割を表示しています。"
           }
         }
       }
@@ -12920,24 +12852,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。"
-          }
-        }
-      }
-    },
-    "学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。保存済みの結果は保持しています。": {
-      "comment": "Error while downloading School Events, with confirmation of saved results.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unable to save School Events. Check the available storage on your device and retry. The saved results are still available."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "学校行事を保存できませんでした。端末の空き容量を確認して再試行してください。保存済みの結果は保持しています。"
           }
         }
       }
@@ -13007,24 +12921,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校行事を取得できませんでした。通信状態を確認して再試行してください。"
-          }
-        }
-      }
-    },
-    "学校行事を取得できませんでした。通信状態を確認して再試行してください。保存済みの結果は保持しています。": {
-      "comment": "Error while downloading School Events, with confirmation of saved results.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unable to download School Events. Check your connection and retry. The saved results are still available."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "学校行事を取得できませんでした。通信状態を確認して再試行してください。保存済みの結果は保持しています。"
           }
         }
       }
@@ -13321,38 +13217,38 @@
         }
       }
     },
-    "対応していないPDFの構造です。元のPDFを確認してください。前回の正常結果を保持しています。": {
+    "対応していないPDFの構造です。元のPDFを確認してください。": {
       "comment": "PDF recovery warning when the failed part is unknown.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This PDF structure is unsupported. Check the original PDF. The last successful result is still available."
+            "value": "This PDF structure is unsupported. Check the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "対応していないPDFの構造です。元のPDFを確認してください。前回の正常結果を保持しています。"
+            "value": "対応していないPDFの構造です。元のPDFを確認してください。"
           }
         }
       }
     },
-    "対応していないPDFの構造です。確認できなかった箇所は%@です。元のPDFを確認してください。前回の正常結果を保持しています。": {
+    "対応していないPDFの構造です。確認できなかった箇所は%@です。元のPDFを確認してください。": {
       "comment": "PDF recovery warning. The placeholder identifies the part of the PDF that could not be verified.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This PDF structure is unsupported. Unable to verify %@. Check the original PDF. The last successful result is still available."
+            "value": "This PDF structure is unsupported. Unable to verify %@. Check the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "対応していないPDFの構造です。確認できなかった箇所は%@です。元のPDFを確認してください。前回の正常結果を保持しています。"
+            "value": "対応していないPDFの構造です。確認できなかった箇所は%@です。元のPDFを確認してください。"
           }
         }
       }
@@ -13853,20 +13749,20 @@
         }
       }
     },
-    "復旧を中止しました。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "復旧を中止しました。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recovery was canceled. The last successful result is still available."
+            "value": "Recovery was canceled."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復旧を中止しました。前回の正常結果を保持しています。"
+            "value": "復旧を中止しました。"
           }
         }
       }
@@ -16505,20 +16401,20 @@
         }
       }
     },
-    "最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the latest analysis failure. Close this screen and reanalyze the file on its analysis screen before starting recovery. The last successful result is still available."
+            "value": "Unable to verify the latest analysis failure. Close this screen and reanalyze the file on its analysis screen before starting recovery."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。前回の正常結果を保持しています。"
+            "value": "最新の通常解析の失敗を確認できませんでした。この画面を閉じ、資料の解析画面で再解析してから復旧を開始してください。"
           }
         }
       }
@@ -17655,7 +17551,7 @@
         }
       }
     },
-    "確認が必要な%lld項目を原本と照合してください。入力後に資料全体の結果を確認し、採用を選べます。": {
+    "確認が必要な%lld項目を元のPDFと照合してください。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
@@ -17664,13 +17560,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Check the %lld field against the original. After entering the value, review the full document results and choose whether to use them."
+                  "value": "Check the %lld field against the original PDF."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Check the %lld fields against the original. After entering the values, review the full document results and choose whether to use them."
+                  "value": "Check the %lld fields against the original PDF."
                 }
               }
             }
@@ -17679,7 +17575,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認が必要な%lld項目を原本と照合してください。入力後に資料全体の結果を確認し、採用を選べます。"
+            "value": "確認が必要な%lld項目を元のPDFと照合してください。"
           }
         }
       }
@@ -17701,7 +17597,7 @@
         }
       }
     },
-    "確認が必要な項目が上限の%lld件を超えています。元のPDFを確認してください。前回の正常結果を保持しています。": {
+    "確認が必要な項目が上限の%lld件を超えています。元のPDFを確認してください。": {
       "comment": "Maximum number of fields that can be checked in manual PDF recovery.",
       "extractionState": "manual",
       "localizations": {
@@ -17711,13 +17607,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "More than %lld field needs review, exceeding the limit. Check the original PDF. The last successful result is still available."
+                  "value": "More than %lld field needs review, exceeding the limit. Check the original PDF."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "More than %lld fields need review, exceeding the limit. Check the original PDF. The last successful result is still available."
+                  "value": "More than %lld fields need review, exceeding the limit. Check the original PDF."
                 }
               }
             }
@@ -17726,7 +17622,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認が必要な項目が上限の%lld件を超えています。元のPDFを確認してください。前回の正常結果を保持しています。"
+            "value": "確認が必要な項目が上限の%lld件を超えています。元のPDFを確認してください。"
           }
         }
       }
@@ -18446,20 +18342,20 @@
         }
       }
     },
-    "端末に保存された原本を確認できませんでした。資料の解析画面で状態を確認してください。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "端末に保存された元のPDFを確認できませんでした。資料の解析画面で状態を確認してください。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the original saved on this device. Check its status on the file analysis screen. The last successful result is still available."
+            "value": "Unable to verify the original saved on this device. Check its status on the file analysis screen."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末に保存された原本を確認できませんでした。資料の解析画面で状態を確認してください。前回の正常結果を保持しています。"
+            "value": "端末に保存された元のPDFを確認できませんでした。資料の解析画面で状態を確認してください。"
           }
         }
       }
@@ -18568,38 +18464,38 @@
         }
       }
     },
-    "端末内AIの出力を原本で確認できませんでした。元のPDFを確認してください。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "端末内AIの出力を元のPDFで確認できませんでした。元のPDFを確認してください。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the on-device AI result against the original. Check the original PDF. The last successful result is still available."
+            "value": "Unable to verify the on-device AI result against the original. Check the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末内AIの出力を原本で確認できませんでした。元のPDFを確認してください。前回の正常結果を保持しています。"
+            "value": "端末内AIの出力を元のPDFで確認できませんでした。元のPDFを確認してください。"
           }
         }
       }
     },
-    "端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On-device AI encountered a temporary problem. Please retry later. The last successful result is still available."
+            "value": "On-device AI encountered a temporary problem. Please retry later."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。前回の正常結果を保持しています。"
+            "value": "端末内AIの実行に一時的な問題が発生しました。時間をおいて再試行してください。"
           }
         }
       }
@@ -20154,37 +20050,37 @@
         }
       }
     },
-    "訂正する授業の科目名を長押しすると、科目・教員・教室を選べます。確認が必要な項目を含め合計3項目まで、原本を見て訂正できます。": {
+    "科目名を長押しして訂正できます（最大3項目）。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touch and hold a lesson’s subject to choose its subject, teacher, or room. You can correct up to three fields in all, including fields that need review."
+            "value": "Touch and hold a subject to correct it (up to three fields)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "訂正する授業の科目名を長押しすると、科目・教員・教室を選べます。確認が必要な項目を含め合計3項目まで、原本を見て訂正できます。"
+            "value": "科目名を長押しして訂正できます（最大3項目）。"
           }
         }
       }
     },
-    "訂正する本文と元のPDFを確認できませんでした。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "訂正する本文と元のPDFを確認できませんでした。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the text to correct and the original PDF. The last successful result is still available."
+            "value": "Unable to verify the text to correct and the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "訂正する本文と元のPDFを確認できませんでした。前回の正常結果を保持しています。"
+            "value": "訂正する本文と元のPDFを確認できませんでした。"
           }
         }
       }
@@ -20501,36 +20397,38 @@
         }
       }
     },
-    "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。": {
-      "comment": "Warning in today’s timetable on Home. Warning in weekly timetable. Failure loading saved information about the special timetables.",
+    "試験・返却資料を確認できないため、通常の時間割を表示しています。": {
+      "comment": "Saved Exam and Exam Return documents could not be read, so only the Regular Timetable is shown.",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load the saved Exam and Exam Return documents. The Regular Timetable is shown for reference."
+            "value": "Unable to verify the Exam and Exam Return documents, so the Regular Timetable is shown."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。"
+            "value": "試験・返却資料を確認できないため、通常の時間割を表示しています。"
           }
         }
       }
     },
-    "試験・返却資料は未確認です。通常時間割は参考表示です。": {
-      "comment": "Text in today’s timetable on Home. Text in weekly timetable. Pending load of saved information about the special timetables.",
+    "試験・返却資料を確認中のため、通常の時間割を表示しています。": {
+      "comment": "Saved Exam and Exam Return documents are still loading, so only the Regular Timetable is shown.",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exam and Exam Return documents have not been checked. The Regular Timetable is shown for reference."
+            "value": "Checking the Exam and Exam Return documents, so the Regular Timetable is shown for now."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "試験・返却資料は未確認です。通常時間割は参考表示です。"
+            "value": "試験・返却資料を確認中のため、通常の時間割を表示しています。"
           }
         }
       }
@@ -21214,38 +21112,38 @@
         }
       }
     },
-    "資料の内容と位置を安全に確認できませんでした。前回の正常結果を保持しています。": {
+    "資料の内容と位置を安全に確認できませんでした。": {
       "comment": "PDF recovery warning when the failed part is unknown.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the file’s contents and their positions. The last successful result is still available."
+            "value": "Unable to verify the file’s contents and their positions."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "資料の内容と位置を安全に確認できませんでした。前回の正常結果を保持しています。"
+            "value": "資料の内容と位置を安全に確認できませんでした。"
           }
         }
       }
     },
-    "資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は%@です。前回の正常結果を保持しています。": {
+    "資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は%@です。": {
       "comment": "PDF recovery warning. The placeholder identifies the part of the PDF that could not be verified.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the file’s contents and their positions. Unable to verify %@. The last successful result is still available."
+            "value": "Unable to verify the file’s contents and their positions. Unable to verify %@."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は%@です。前回の正常結果を保持しています。"
+            "value": "資料の内容と位置を安全に確認できませんでした。確認できなかった箇所は%@です。"
           }
         }
       }
@@ -21268,20 +21166,20 @@
         }
       }
     },
-    "資料の読み取りが処理上限を超えました。元のPDFを確認してください。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "資料の読み取りが処理上限を超えました。元のPDFを確認してください。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading the file exceeded the processing limit. Check the original PDF. The last successful result is still available."
+            "value": "Reading the file exceeded the processing limit. Check the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "資料の読み取りが処理上限を超えました。元のPDFを確認してください。前回の正常結果を保持しています。"
+            "value": "資料の読み取りが処理上限を超えました。元のPDFを確認してください。"
           }
         }
       }
@@ -21322,20 +21220,20 @@
         }
       }
     },
-    "資料の選択や保存状態が変わりました。元のPDFから再試行してください。前回の正常結果を保持しています。": {
-      "comment": "PDF recovery warning; the last successful result remains available.",
+    "資料の選択や保存状態が変わりました。元のPDFから再試行してください。": {
+      "comment": "PDF recovery warning.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file selection or saved data changed. Retry from the original PDF. The last successful result is still available."
+            "value": "The file selection or saved data changed. Retry from the original PDF."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "資料の選択や保存状態が変わりました。元のPDFから再試行してください。前回の正常結果を保持しています。"
+            "value": "資料の選択や保存状態が変わりました。元のPDFから再試行してください。"
           }
         }
       }

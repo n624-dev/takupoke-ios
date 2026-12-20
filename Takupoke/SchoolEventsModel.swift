@@ -227,7 +227,7 @@ final class SchoolEventsModel: ObservableObject {
         guard let request = start(year: year, demand: .manual) else {
             failedBodyYears.insert(year)
             failed = true
-            message = SchoolEventsError.unavailable.message(hasSavedEvents: saved[year] != nil)
+            message = SchoolEventsError.unavailable.message
             sourcePresentationRevision += 1
             return
         }
@@ -250,7 +250,7 @@ final class SchoolEventsModel: ObservableObject {
             if !succeeded && self.message == nil {
                 self.failed = true
                 let problem: SchoolEventsError = request.task.isCancelled ? .cancelled : .unavailable
-                self.message = problem.message(hasSavedEvents: self.saved[year] != nil)
+                self.message = problem.message
             }
         }
     }
@@ -261,7 +261,7 @@ final class SchoolEventsModel: ObservableObject {
             years = [manualYear]
             manualCancelled = true
             failed = false
-            message = SchoolEventsError.cancelled.message(hasSavedEvents: saved[manualYear] != nil)
+            message = SchoolEventsError.cancelled.message
         } else {
             years = Set(requests.keys).union(states.compactMap { $0.value.followUpAt == nil ? nil : $0.key })
         }
@@ -585,7 +585,7 @@ final class SchoolEventsModel: ObservableObject {
                 failed = true
                 let problem = (error as? SchoolEventsError) ?? .unavailable
                 message = (error as? BoundedHTTPResponse.Failure)?.localizedDescription ??
-                    problem.message(hasSavedEvents: saved[year] != nil)
+                    problem.message
             }
             return false
         }

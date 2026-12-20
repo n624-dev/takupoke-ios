@@ -45,7 +45,7 @@ extension ApplicationChecks {
         let update = app.buttons[ui("学校行事を更新", "Update School Events")]
         tapWarningControl(update, on: eventsPage)
         let warning = showEventWarning(
-            ui("学校行事を取得できませんでした。通信状態を確認して再試行してください。保存済みの結果は保持しています。", "Unable to download School Events. Check your connection and retry. The saved results are still available."),
+            ui("学校行事を取得できませんでした。通信状態を確認して再試行してください。", "Unable to download School Events. Check your connection and retry."),
             action: update)
         captureWarningEvidence("events-fetch-failed-cached", anchor: warning)
         captureWarningEvidence("events-failed-refresh-retains-saved-result",
@@ -64,7 +64,7 @@ extension ApplicationChecks {
         tapWarningControl(app.buttons[ui("中止", "Stop")], on: eventsPage)
         XCTAssertTrue(loading.waitForNonExistence(timeout: 10))
         let cancellation = showEventWarning(
-            ui("学校行事の取得を中止しました。保存済みの結果は保持しています。", "The School Events download was canceled. The saved results are still available."),
+            ui("学校行事の取得を中止しました。", "The School Events download was canceled."),
             action: update)
         captureWarningEvidence("events-fetch-cancelled", anchor: cancellation)
         tapWarningControl(update, on: eventsPage, searchEarlierRows: true)
@@ -170,7 +170,7 @@ extension ApplicationChecks {
     func testStatusShowsPublisherUpdateWaiting() {
         openWarningStatus()
         let row = app.buttons["status-events"]
-        let warning = ui("学校の元PDFと採用原本に差異があり、配信元の更新待ちです。", "The school's original PDF differs from the version in use. An update from the data provider is pending.")
+        let warning = ui("学校の元PDFと配信データに差異があるため、配信元の更新待ちです。", "The school's original PDF differs from the distributed data, so an update from the data provider is pending.")
         requireWarningLabel(row, includes: [eventsPage, ui("更新待ち", "Awaiting Update"), warning], on: statusPage)
         captureWarningEvidence("status-publisher-update-waiting", anchor: row)
         tapWarningControl(row, on: statusPage)

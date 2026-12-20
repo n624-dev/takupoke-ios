@@ -601,8 +601,8 @@ extension ApplicationChecks {
         let oldDiagnostic = app.staticTexts["架空の変更ファイル取得エラー"]
         XCTAssertFalse(oldDiagnostic.exists, app.debugDescription)
         let displayFailure = ui(
-            "取得できませんでした。「ファイル」で対象のファイルを開けるか確認し、必要なら選び直してください。前回のファイルは保持しています。",
-            "Unable to download the file. Check that it opens in Files, then select it again if needed. The previous file is still available.")
+            "取得できませんでした。「ファイル」で対象のファイルを開けるか確認し、必要なら選び直してください。",
+            "Unable to download the file. Check that it opens in Files, then select it again if needed.")
         let failure = requireWarning(displayFailure, screen: ui("時間割変更", "Timetable Changes"))
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", ui("取得失敗（前回結果あり）", "Download Failed · Previous Result Available"))).firstMatch

@@ -37,7 +37,7 @@ struct PDFRecoveryView: View {
                     previewSections(preview)
                 } else if let review = coordinator.manualReview, let draft = coordinator.manualDraft {
                     Section("訂正箇所を先に確認") {
-                        Text("この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。")
+                        Text("まだ採用していません。入力した内容と前回からの変更を確認してください。")
                         Button("元のPDFを確認",systemImage:"doc.richtext") { showSource() }
                     }
                     ForEach(draft.fields) { field in
@@ -66,7 +66,7 @@ struct PDFRecoveryView: View {
                                 }
                             }
                         } else {
-                            Text("前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。")
+                            Text("前回の結果と比較できないため、変更箇所は表示していません。")
                         }
                     }
                     Section {
@@ -75,8 +75,8 @@ struct PDFRecoveryView: View {
                             .buttonStyle(.glassProminent).disabled(!useAiFeatures || coordinator.running)
                     }
                 } else if let draft = coordinator.manualDraft {
-                    Section("原本との照合") {
-                        Text("確認が必要な\(draft.fields.count)項目を原本と照合してください。入力後に資料全体の結果を確認し、採用を選べます。")
+                    Section("元のPDFとの照合") {
+                        Text("確認が必要な\(draft.fields.count)項目を元のPDFと照合してください。")
                         Button("元のPDFを確認",systemImage:"doc.richtext") { showSource() }
                     }
                     ForEach(draft.fields) { field in
@@ -84,7 +84,7 @@ struct PDFRecoveryView: View {
                             fieldLocation(field,draft:draft)
                             if let image = coordinator.manualImages[field.id] {
                                 Image(uiImage:image).resizable().interpolation(.none).scaledToFit()
-                                    .accessibilityLabel("原本の該当箇所")
+                                    .accessibilityLabel("元のPDFの該当箇所")
                             }
                             Button("対象セルを拡大して確認",systemImage:"plus.magnifyingglass") { zoomedField = field.id }
                                 .disabled(coordinator.manualContextImages[field.id] == nil)
@@ -123,7 +123,7 @@ struct PDFRecoveryView: View {
                                 manualAcknowledged[field.id] = newAcknowledgement
                             } label: {
                                 HStack {
-                                    Text("原本と一致することを確認")
+                                    Text("元のPDFと一致することを確認")
                                     Spacer()
                                     Image(systemName: acknowledged ? "checkmark.circle.fill" : "circle")
                                         .accessibilityHidden(true)
@@ -232,13 +232,13 @@ struct PDFRecoveryView: View {
                 .font(.caption).foregroundStyle(.secondary)
             Button("元のPDFを確認",systemImage:"doc.richtext") { showSource() }
             if let corrections = preview.result.humanCorrections {
-                Text("原本を確認して入力した\(corrections.count)項目を含みます。")
+                Text("元のPDFを確認して入力した\(corrections.count)項目を含みます。")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         Section("読み取り結果") {
             if preview.document.nativeCapture != nil {
-                Text("訂正する授業の科目名を長押しすると、科目・教員・教室を選べます。確認が必要な項目を含め合計3項目まで、原本を見て訂正できます。")
+                Text("科目名を長押しして訂正できます（最大3項目）。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Picker("クラス",selection:$selectedClass) {
@@ -335,7 +335,7 @@ struct RecoveryModelControls: View {
     @ObservedObject var models: LocalRecoveryModelManager
     var body: some View {
         Section("追加AIモデル") {
-            Text("モデルの取得には通信します。学校の資料・OCR文字・授業情報は外部へ送信されません。")
+            Text("モデルの取得には通信します。")
                 .font(.caption).foregroundStyle(.secondary)
             if models.isInUse { Text("復旧処理の終了後にモデルを変更できます。").foregroundStyle(.secondary) }
             if models.busy { LoadingRow(verbatimTitle:models.message ?? String(localized: "準備中⋯"),cancel:{ models.cancel() }) }
@@ -366,7 +366,7 @@ private struct RecoveryManualImageView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing:12) {
-                Text("オレンジの枠が訂正箇所です。原本の対象セルを拡大し、スクロールして確認できます。")
+                Text("オレンジの枠が訂正箇所です。元のPDFの対象セルを拡大し、スクロールして確認できます。")
                     .font(.subheadline).padding(.horizontal)
                 HStack {
                     Slider(value:$zoom,in:1...4,step:0.5) { Text("原画像の拡大率") }
@@ -387,7 +387,7 @@ private struct RecoveryManualImageView: View {
                                     .allowsHitTesting(false)
                             }
                             .accessibilityElement(children:.contain)
-                            .accessibilityLabel("原本の対象セル・訂正箇所を強調")
+                            .accessibilityLabel("元のPDFの対象セル・訂正箇所を強調")
                             .padding(16)
                     }
                 }

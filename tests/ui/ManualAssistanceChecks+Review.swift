@@ -57,8 +57,8 @@ extension ManualAssistanceChecks {
         let list=app.collectionViews["manual-recovery-list"]
         let reviewHeaderID = "manual-review-header"
         let reviewHeader = ui(
-            "この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。",
-            "Nothing is applied yet. Review your entries and changes from any comparable previous results."
+            "まだ採用していません。入力した内容と前回からの変更を確認してください。",
+            "Nothing is applied yet. Review your entries and the changes from the previous results."
         )
         let header = visible(list.staticTexts[reviewHeaderID].firstMatch, towardTop:true, alternatives: {
             $0.identifier == reviewHeaderID && $0.label == reviewHeader
@@ -86,8 +86,8 @@ extension ManualAssistanceChecks {
             let comparison = visible(list.staticTexts["manual-comparison-unavailable"].firstMatch,
                                      knownID:"manual-comparison-unavailable")
             XCTAssertEqual(comparison.label, ui(
-                "前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。",
-                "The previous results can’t be compared because the school year, target, and text range can’t be matched. Changes aren’t inferred."
+                "前回の結果と比較できないため、変更箇所は表示していません。",
+                "Changes aren’t shown because the previous results can’t be compared."
             ))
         }
     }

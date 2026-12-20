@@ -144,7 +144,6 @@ struct PDFAnalysisView: View {
                     } else if analysis.sourceDigest != model.state.record(for: kind)?.digest || analysis.version != PDFAnalysis.currentVersion(for: kind) {
                         InlineWarning("前回の解析結果です。現在のファイルを解析してください。")
                     }
-                    ForEach(analysis.notices, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
                 } header: { Text("解析結果").accessibilityIdentifier("material-analysis-section") }
                 if kind == .timetable {
                     Section("絞り込み") {

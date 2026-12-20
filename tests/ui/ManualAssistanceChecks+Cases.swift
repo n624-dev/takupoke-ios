@@ -54,7 +54,7 @@ extension ManualAssistanceChecks {
             }
             XCTAssertEqual(uniqueLabel("manual-process-launch", in: observation), processBefore)
             requirePreview(revalidatedAfter: revalidations)
-            XCTAssertTrue(recoveryList.staticTexts[ui("原本を確認して入力した1項目を含みます。", "Includes 1 entry that was checked against the original.")].exists)
+            XCTAssertTrue(recoveryList.staticTexts[ui("元のPDFを確認して入力した1項目を含みます。", "Includes 1 entry that was checked against the original.")].exists)
             return true
         }) else { return }
         measuredStep("save-and-relaunch") {
@@ -65,8 +65,8 @@ extension ManualAssistanceChecks {
         launch()
         guard let key=fieldIDs(expectedCount:1)?.first else { return }
         let message = ui(
-            "原本または入力内容を確認できませんでした。前回の正常結果を保持しています。",
-            "Unable to verify the original or your entries. The last successful result is still available."
+            "元のPDFまたは入力内容を確認できませんでした。",
+            "Unable to verify the original or your entries."
         )
         let unchanged = recoveryList.staticTexts[message]
         edit(input(key),"架空変更前確認",id:key);acknowledge(key)
@@ -99,7 +99,7 @@ extension ManualAssistanceChecks {
         }
         tapSubmit();requireReview((0..<3).map { "架空手確認\($0)" },comparable:true)
         openReviewPreview();requirePreview()
-        XCTAssertTrue(recoveryList.staticTexts[ui("原本を確認して入力した3項目を含みます。", "Includes 3 entries that were checked against the original.")].exists)
+        XCTAssertTrue(recoveryList.staticTexts[ui("元のPDFを確認して入力した3項目を含みます。", "Includes 3 entries that were checked against the original.")].exists)
         let navigation = app.navigationBars[recoveryBarTitle]
         let close = navigation.buttons[ui("閉じる", "Close")]
         XCTAssertTrue(close.waitForExistence(timeout:nativeStateTimeout),app.debugDescription)
@@ -110,8 +110,8 @@ extension ManualAssistanceChecks {
         requireLastGood(in:rootObservation)
         guard terminateCurrentFixture() else { return };launch(["--manual-four"])
         let message = ui(
-            "確認が必要な項目が上限の3件を超えています。元のPDFを確認してください。前回の正常結果を保持しています。",
-            "More than 3 fields need review, exceeding the limit. Check the original PDF. The last successful result is still available."
+            "確認が必要な項目が上限の3件を超えています。元のPDFを確認してください。",
+            "More than 3 fields need review, exceeding the limit. Check the original PDF."
         )
         let warning = recoveryList.staticTexts[message]
         XCTAssertTrue(warning.waitForExistence(timeout:20),app.debugDescription)
@@ -195,11 +195,11 @@ extension ManualAssistanceChecks {
             }
             XCTAssertFalse(recoveryList.buttons[removeID].exists)
             captureWarningEvidence("recovery-manual-withdrawn-slot",
-                                   anchor: .button(label: ui("原本と一致することを確認", "Matches Original"), id: "manual-ack-" + teacherKey))
+                                   anchor: .button(label: ui("元のPDFと一致することを確認", "Matches Original"), id: "manual-ack-" + teacherKey))
             assertSubmitEnabled(true)
             tapSubmit(); requireReview([subject, teacher], comparable:false)
             openReviewPreview(); requirePreview()
-            XCTAssertTrue(recoveryList.staticTexts[ui("原本を確認して入力した2項目を含みます。", "Includes 2 entries that were checked against the original.")].exists)
+            XCTAssertTrue(recoveryList.staticTexts[ui("元のPDFを確認して入力した2項目を含みます。", "Includes 2 entries that were checked against the original.")].exists)
             let detailsID = "recovery-preview-details-" + cell + "-" + lesson
             let restoredDetails = ui("教員: \(teacher) / 教室: \(originalRoom)", "Teacher: \(teacher) / Room: \(originalRoom)")
             let restoredRoom = visible(recoveryList.staticTexts[detailsID], knownID:detailsID)

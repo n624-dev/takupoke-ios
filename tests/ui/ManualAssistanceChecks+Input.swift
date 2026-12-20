@@ -8,7 +8,7 @@ extension ManualAssistanceChecks {
         let identifier = "manual-ack-" + id
         var observation: ManualButtonObservation?
         _ = visible(recoveryList.buttons[identifier], towardTop: towardTop,
-                    knownID: identifier, buttonLabel: ui("原本と一致することを確認", "Matches Original")) {
+                    knownID: identifier, buttonLabel: ui("元のPDFと一致することを確認", "Matches Original")) {
             observation = $0
         }
         return observation

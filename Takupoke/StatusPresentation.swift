@@ -300,7 +300,7 @@ extension FilePipeline.Status {
     var presentation: StatusPresentation {
         if waitingForWorker {
             return .init(title: stage == .cancelled ? NSLocalizedString("中止しました・終了待ち", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("期限切れ・終了待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: stage == .cancelled ? .neutral : .attention,
-                         detail: NSLocalizedString("前回の正常結果を保持しています。同じファイルは旧処理の終了後に再取得できます。", comment: "Status shown for local files, distributed data, and their latest update."))
+                         detail: NSLocalizedString("同じファイルは旧処理の終了後に再取得できます。", comment: "Status shown for local files, distributed data, and their latest update."))
         }
         switch stage {
         case .queued: return .init(title: NSLocalizedString("確認待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .checking)
@@ -315,6 +315,32 @@ extension FilePipeline.Status {
         case .recovering: return .init(title: NSLocalizedString("旧処理の終了待ち", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral)
         case .failed: return .init(title: NSLocalizedString("更新を確認できませんでした", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention, detail: acquisitionProblem?.message)
         case .succeeded, .unchanged: return .init(title: NSLocalizedString("更新確認済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
+        }
+    }
+}
+
+/// The one sentence shown wherever a source that can change the day is missing, so only the
+/// regular timetable is shown. It keeps the reason and avoids reading as a confirmed schedule.
+enum ReferenceTimetableNotice {
+    enum Source { case schoolEvents, specialSchedules }
+
+    /// The saved source could not be read.
+    static func unavailable(_ source: Source) -> String {
+        switch source {
+        case .schoolEvents:
+            NSLocalizedString("学校行事を確認できないため、通常の時間割を表示しています。", comment: "Saved School Events could not be read, so only the Regular Timetable is shown.")
+        case .specialSchedules:
+            NSLocalizedString("試験・返却資料を確認できないため、通常の時間割を表示しています。", comment: "Saved Exam and Exam Return documents could not be read, so only the Regular Timetable is shown.")
+        }
+    }
+
+    /// The saved source is still being read.
+    static func checking(_ source: Source) -> String {
+        switch source {
+        case .schoolEvents:
+            NSLocalizedString("学校行事を確認中のため、通常の時間割を表示しています。", comment: "Saved School Events are still loading, so only the Regular Timetable is shown.")
+        case .specialSchedules:
+            NSLocalizedString("試験・返却資料を確認中のため、通常の時間割を表示しています。", comment: "Saved Exam and Exam Return documents are still loading, so only the Regular Timetable is shown.")
         }
     }
 }

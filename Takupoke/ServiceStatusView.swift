@@ -18,8 +18,6 @@ struct ServiceStatusView: View {
                     InlineWarning("情報を更新できませんでした。現在の状況は未確認です。")
                 }
                 Link("公開ステータスページ", destination: ServiceStatusModel.pageURL)
-            } footer: {
-                Text("Better Stackの公開監視結果です。この端末での認証や、配信データの内容の正確さとは別の情報です。表示中は3分ごとに確認します。")
             }
             Section("機能別の状態") {
                 ForEach(service.featureIDs, id: \.self) { id in

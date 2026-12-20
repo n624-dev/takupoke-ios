@@ -48,7 +48,7 @@ def coordinator(text):
                     manualContextImages = try Self.contextImages(prepared.draft,rasters:[1:prepared.raster])
                     previewRasters = [1:prepared.raster]
                     source = prepared.source; manualDraft = prepared.draft; manualImages = images
-                    running = false; status = NSLocalizedString("原本と入力内容を照合してください。", comment: "Manual recovery is ready for users to verify the original and their entries.")
+                    running = false; status = NSLocalizedString("元のPDFと入力内容を照合してください。", comment: "Manual recovery is ready for users to verify the original and their entries.")
                 } catch {
                     SimulatorManualFixture.failed(error)
                     guard self.operation == fixtureOperation else { return }
@@ -56,7 +56,7 @@ def coordinator(text):
                         running = false
                         failureReason = failure
                     } else {
-                        running = false; fixtureFailure = NSLocalizedString("架空資料の補助入力を拒否しました。前回の正常結果を保持しています。", comment: "Manual UI test fixture preparation failure.")
+                        running = false; fixtureFailure = NSLocalizedString("架空資料の補助入力を拒否しました。", comment: "Manual UI test fixture preparation failure.")
                     }
                 }
             }
@@ -158,7 +158,7 @@ def view(text):
                 '.autocorrectionDisabled().textInputAutocapitalization(.never).disabled(!useAiFeatures || coordinator.running).accessibilityIdentifier("manual-value-" + field.id)')
     marker = '                            .accessibilityAddTraits(acknowledged ? .isSelected : [])'
     text = once(text, marker, marker + '.accessibilityIdentifier("manual-ack-" + field.id)')
-    text = once(text, '.accessibilityLabel("原本の該当箇所")', '.accessibilityLabel("原本の該当箇所").accessibilityIdentifier("manual-crop-" + field.id)')
+    text = once(text, '.accessibilityLabel("元のPDFの該当箇所")', '.accessibilityLabel("元のPDFの該当箇所").accessibilityIdentifier("manual-crop-" + field.id)')
     submit_action = '                            coordinator.submitManual(Dictionary('
     text = once(text, submit_action, '                            FixtureCITrace.mark("manual-submit-action")\n' + submit_action)
     text = once(text, '                        }.buttonStyle(.glassProminent)\n                            .disabled(!useAiFeatures || coordinator.running || draft.fields.contains',
@@ -169,14 +169,14 @@ def view(text):
     if text.count(zoom_marker) != 2:
         raise ValueError("manual source zoom insertion point missing or duplicated")
     text = text.replace(zoom_marker, zoom_marker + '.accessibilityIdentifier("manual-zoom-" + field.id)')
-    text = once(text, 'Text("この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。")',
-                'Text("この段階では採用しません。入力した本文と、比較できる前回の結果からの変更を確認してください。").accessibilityIdentifier("manual-review-header")')
+    text = once(text, 'Text("まだ採用していません。入力した内容と前回からの変更を確認してください。")',
+                'Text("まだ採用していません。入力した内容と前回からの変更を確認してください。").accessibilityIdentifier("manual-review-header")')
     text = once(text, 'Text(review.candidate.result.humanCorrections?.first(where:{ $0.target == field.target })?.value ?? "")',
                 'Text(review.candidate.result.humanCorrections?.first(where:{ $0.target == field.target })?.value ?? "").accessibilityIdentifier("manual-reviewed-" + field.id)')
     text = once(text, 'Text(review.comparison.changes.isEmpty ? "比較できる本文に変更はありません。" : "本文の変更: \\(review.comparison.changes.count)箇所")',
                 'Text(review.comparison.changes.isEmpty ? "比較できる本文に変更はありません。" : "本文の変更: \\(review.comparison.changes.count)箇所").accessibilityIdentifier("manual-comparison-available")')
-    text = once(text, 'Text("前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。")',
-                'Text("前回の結果とは比較できません。年度・対象・本文の範囲を一致させて確認できないため、変更箇所は推測しません。").accessibilityIdentifier("manual-comparison-unavailable")')
+    text = once(text, 'Text("前回の結果と比較できないため、変更箇所は表示していません。")',
+                'Text("前回の結果と比較できないため、変更箇所は表示していません。").accessibilityIdentifier("manual-comparison-unavailable")')
     text = once(text, 'Text("前回: \\(lessons(change.before))")', 'Text("前回: \\(lessons(change.before))").accessibilityIdentifier("manual-change-before")')
     text = once(text, 'Text("今回: \\(lessons(change.after))")', 'Text("今回: \\(lessons(change.after))").accessibilityIdentifier("manual-change-after")')
     text = once(text, 'Slider(value:$zoom,in:1...4,step:0.5) { Text("原画像の拡大率") }',
@@ -188,8 +188,8 @@ def view(text):
     text = once(text, scroll_end, scroll_end.replace('                    }', '                    }.accessibilityIdentifier("manual-source-scroll")', 1))
     text = once(text, '.accessibilityElement().accessibilityLabel("訂正する本文の範囲")',
                 '.accessibilityElement().accessibilityLabel("訂正する本文の範囲").accessibilityIdentifier("manual-source-highlight")')
-    text = once(text, '.accessibilityLabel("原本の対象セル・訂正箇所を強調")',
-                '.accessibilityLabel("原本の対象セル・訂正箇所を強調").accessibilityIdentifier("manual-source-context")')
+    text = once(text, '.accessibilityLabel("元のPDFの対象セル・訂正箇所を強調")',
+                '.accessibilityLabel("元のPDFの対象セル・訂正箇所を強調").accessibilityIdentifier("manual-source-context")')
     text = once(text, 'Text("\\(zoom,format:.number.precision(.fractionLength(1)))倍").monospacedDigit()',
                 'Text("\\(zoom,format:.number.precision(.fractionLength(1)))倍").monospacedDigit().accessibilityIdentifier("manual-source-scale")')
     return text
@@ -232,8 +232,8 @@ def localize_fixture_controls(path):
         "架空原本のハッシュを変更": "Change Test Source Hash",
         "変更完了": "Change Complete",
         "架空資料を準備中": "Preparing Test Document…",
-        "架空資料の補助入力を拒否しました。前回の正常結果を保持しています。":
-            "Test document preparation failed. Your last successful result was kept.",
+        "架空資料の補助入力を拒否しました。":
+            "Test document preparation failed.",
     }
     catalog = json.loads(path.read_text(encoding="utf-8"))
     strings = catalog["strings"]

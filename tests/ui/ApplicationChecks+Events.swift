@@ -17,8 +17,8 @@ extension ApplicationChecks {
 
     func testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover() {
         let warnings = [
-            ui("試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。", "Unable to load the saved Exam and Exam Return documents. The Regular Timetable is shown for reference."),
-            ui("学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。", "Unable to load saved School Events. The Regular Timetable is shown for reference."),
+            ui("試験・返却資料を確認できないため、通常の時間割を表示しています。", "Unable to verify the Exam and Exam Return documents, so the Regular Timetable is shown."),
+            ui("学校行事を確認できないため、通常の時間割を表示しています。", "Unable to verify School Events, so the Regular Timetable is shown."),
         ]
         func lesson() -> XCUIElement {
             visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch)
@@ -333,7 +333,7 @@ extension ApplicationChecks {
     }
 
     func testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent() throws {
-        let warning = ui("学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。", "The school's original PDF differs from the version in use. The data provider needs to review the content and make any updates. Downloading again here will not resolve this. The saved events are displayed.")
+        let warning = ui("学校の元PDFと配信データに差異があるため、配信元の更新待ちです。端末で再取得しても解消しません。", "The school's original PDF differs from the distributed data, so an update from the data provider is pending. Downloading again on this device will not resolve this.")
         func identifying(_ identifier: String, title: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", identifier, title)).firstMatch
         }

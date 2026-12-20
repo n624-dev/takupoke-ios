@@ -216,7 +216,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 manualInitialValues = [:]
                 manualDraft = draft; manualImages = images; running = false
                 pendingDocument = nil; pendingPages = nil
-                status = String.localizedStringWithFormat(NSLocalizedString("原本と照合して、確認が必要な%lld項目を入力してください。", comment: "Number of fields to enter after checking the original PDF."), draft.fields.count)
+                status = String.localizedStringWithFormat(NSLocalizedString("元のPDFと照合して、確認が必要な%lld項目を入力してください。", comment: "Number of fields to enter after checking the original PDF."), draft.fields.count)
                 return
             }
             pendingDocument = doc; pendingPages = nil
@@ -229,7 +229,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
     func submitManual(_ values: [String:String], acknowledged:Set<String>) {
         guard !running, manualReview == nil, let draft = manualDraft, let source, recoveryWorkers[source.kind] == nil,
               acknowledged == Set(draft.fields.map(\.id)) else { return }
-        running = true; failureReason = nil; status = NSLocalizedString("原本と入力内容を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
+        running = true; failureReason = nil; status = NSLocalizedString("元のPDFと入力内容を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         let operation = self.operation, control = AcquisitionControl(); preparationControl = control
         let ticket = aiTicket
         let app = ApplicationData.shared
@@ -272,7 +272,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
         guard selected.count <= RecoveryManualAssistance.maximumFields else {
             failureReason = nil; status = NSLocalizedString("訂正できる本文は、確認が必要な項目を含め合計3項目までです。", comment: "Status or next step shown while recovering a PDF on this device."); return
         }
-        running = true; failureReason = nil; status = NSLocalizedString("原本と訂正する本文を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
+        running = true; failureReason = nil; status = NSLocalizedString("元のPDFと訂正する本文を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         let operation = self.operation, ticket = aiTicket
         let control = AcquisitionControl(); preparationControl = control
         let retained = previewRasters
@@ -306,7 +306,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                 manualContextImages = try Self.contextImages(draft,rasters:rasters)
                 manualImages = images; manualDraft = draft; manualReview = nil; preview = nil
                 pendingDocument = nil; pendingPages = nil; running = false
-                status = String.localizedStringWithFormat(NSLocalizedString("原本と照合して、選択した%lld項目を確認してください。", comment: "Number of selected fields to check against the original PDF."), draft.fields.count)
+                status = String.localizedStringWithFormat(NSLocalizedString("元のPDFと照合して、選択した%lld項目を確認してください。", comment: "Number of selected fields to check against the original PDF."), draft.fields.count)
             } catch {
                 guard self.operation == operation else { return }
                 running = false; failureReason = .correctionTargetUnverified
@@ -319,7 +319,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
         let operation = self.operation, control = AcquisitionControl(), ticket = aiTicket
         preparationControl = control
         running = true; failureReason = nil
-        status = NSLocalizedString("原本から訂正対象を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
+        status = NSLocalizedString("元のPDFから訂正対象を確認しています⋯", comment: "Status or next step shown while recovering a PDF on this device.")
         recoveryWorkers[source.kind] = operation
         task = Task { @MainActor in
             defer { recoveryWorkerFinished(source.kind, operation: operation) }
@@ -339,7 +339,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
                     manualImages = manualImages.filter { retained.contains($0.key) }
                     manualContextImages = manualContextImages.filter { retained.contains($0.key) }
                     manualDraft = newDraft
-                    status = String.localizedStringWithFormat(NSLocalizedString("原本と照合して、選択した%lld項目を確認してください。", comment: "Number of selected fields to check against the original PDF."), newDraft.fields.count)
+                    status = String.localizedStringWithFormat(NSLocalizedString("元のPDFと照合して、選択した%lld項目を確認してください。", comment: "Number of selected fields to check against the original PDF."), newDraft.fields.count)
                 case .preview(let result):
                     manualDraft = nil; manualImages = [:]; manualContextImages = [:]
                     manualInitialValues = [:]; manualInitialAcknowledged = []
@@ -358,7 +358,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
     func editManualReview() {
         guard !running, manualDraft != nil else { return }
         manualReview = nil
-        status = NSLocalizedString("原本と入力内容を照合してください。", comment: "Status or next step shown while recovering a PDF on this device.")
+        status = NSLocalizedString("元のPDFと入力内容を照合してください。", comment: "Status or next step shown while recovering a PDF on this device.")
     }
     func showManualPreview() {
         guard !running, let review = manualReview, let draft = manualDraft,
@@ -403,7 +403,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
         } else if manualReview != nil {
             status = NSLocalizedString("訂正箇所と前回からの変更を先に確認してください。", comment: "Status or next step shown while recovering a PDF on this device.")
         } else {
-            status = NSLocalizedString("原本と照合して、確認が必要な項目を入力してください。", comment: "Status or next step shown while recovering a PDF on this device.")
+            status = NSLocalizedString("元のPDFと照合して、確認が必要な項目を入力してください。", comment: "Status or next step shown while recovering a PDF on this device.")
         }
     }
 

@@ -146,11 +146,11 @@ extension TimetableView {
         if !availability.ready {
             if availability.loadFailed {
                 notices.append(.init(id: "timetable-warning-special-load", summary: String(localized: "試験・返却資料を読み込めません", comment: "Weekly warning summary for stored special timetable documents."),
-                    message: String(localized: "試験・返却資料の保存情報を読み込めませんでした。通常時間割は参考表示です。", comment: "Failure loading saved information about the special timetables."),
+                    message: ReferenceTimetableNotice.unavailable(.specialSchedules),
                     action: .reloadSpecials))
             } else {
                 notices.append(.init(id: "timetable-special-loading", summary: nil,
-                    message: String(localized: "試験・返却資料は未確認です。通常時間割は参考表示です。", comment: "Pending load of saved information about the special timetables."),
+                    message: ReferenceTimetableNotice.checking(.specialSchedules),
                     warning: false, loading: String(localized: "試験・返却資料を読み込み中⋯", comment: "Reading previously saved information about the special timetables.")))
             }
         }
@@ -177,10 +177,10 @@ extension TimetableView {
         guard schoolEvents.ready else {
             if schoolEvents.failed && !schoolEvents.busy {
                 return [.init(id: "timetable-warning-events-load", summary: String(localized: "学校行事を読み込めません", comment: "Weekly warning summary for stored School Events."),
-                    message: String(localized: "学校行事の保存情報を読み込めませんでした。通常時間割は参考表示です。", comment: "Failure loading stored School Events."), action: .reloadEvents)]
+                    message: ReferenceTimetableNotice.unavailable(.schoolEvents), action: .reloadEvents)]
             }
             return [.init(id: "timetable-events-loading", summary: nil,
-                message: String(localized: "学校行事は未確認です。通常時間割は参考表示です。", comment: "Pending load of saved School Events."),
+                message: ReferenceTimetableNotice.checking(.schoolEvents),
                 warning: false, loading: String(localized: "学校行事を読み込み中⋯", comment: "Reading the saved School Events."))]
         }
         let coverage = SchoolEventsCoverage(savedYears: Set(schoolEvents.saved.keys))

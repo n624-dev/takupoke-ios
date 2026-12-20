@@ -86,7 +86,7 @@ final class SchoolEventsSourceStatusTests: XCTestCase {
         let differs = try present(wire(status: "source_differs", success: "source_differs"))
         XCTAssertTrue(differs.warning); XCTAssertTrue(differs.message.contains("更新待ち"))
         XCTAssertTrue(differs.updateWaiting)
-        XCTAssertTrue(differs.message.contains("端末の再取得では解消しません"))
+        XCTAssertTrue(differs.message.contains("再取得しても解消しません"))
         XCTAssertTrue(try present(wire(status: "unknown", success: nil, date: nil)).message.contains("未確認"))
         let failed = try present(wire(status: "unavailable"))
         XCTAssertFalse(failed.warning); XCTAssertEqual(failed.lastSuccessAt, instant)
@@ -111,7 +111,7 @@ final class SchoolEventsSourceStatusTests: XCTestCase {
             response: try SchoolEventsSourceStatus.decode(wire(), year: 2032))
         let completed = SchoolEventsSourcePresentation.make(saved: saved(), cached: matched,
             error: nil, now: instant)
-        XCTAssertFalse(completed.warning); XCTAssertEqual(completed.message, "元PDFの本文は登録元と一致しています。")
+        XCTAssertFalse(completed.warning); XCTAssertEqual(completed.message, "学校の元PDFと配信データの内容は一致しています。")
     }
 
     func testStructuredEvidenceNeverPromotesStaleFailedOrMismatchedResultsToMatched() throws {

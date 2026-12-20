@@ -181,8 +181,8 @@ extension ApplicationChecks {
         openCountdownAddOption(picker, opens: picker)
         tap(ui("この年度の学校行事を取得", "Download School Events for This Year"))
         captureCountdownWarning("countdown-source-fetch-failed",
-                                ui("学校行事を取得できませんでした。通信状態を確認して再試行してください。保存済みの結果は保持しています。",
-                                   "Unable to download School Events. Check your connection and retry. The saved results are still available."),
+                                ui("学校行事を取得できませんでした。通信状態を確認して再試行してください。",
+                                   "Unable to download School Events. Check your connection and retry."),
                                 page: picker)
         let retry = app.buttons[ui("この年度の学校行事を取得", "Download School Events for This Year")]
         XCTAssertTrue(retry.exists && retry.isEnabled, app.debugDescription)

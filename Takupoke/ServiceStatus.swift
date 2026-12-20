@@ -341,7 +341,7 @@ struct EventPublisherStatus {
         let difference = previous?.updateWaiting == true ? previous?.lastSuccessAt : nil
         if isWaiting(year: year, format: format, earlierDifference: difference) {
             if let previous, previous.updateWaiting { return previous }
-            let message = NSLocalizedString("学校の元PDFと採用原本に差異があり、配信元の更新待ちです。", comment: "Application label for public service monitoring and publisher status.")
+            let message = NSLocalizedString("学校の元PDFと配信データに差異があるため、配信元の更新待ちです。", comment: "Application label for public service monitoring and publisher status.")
             return .init(message: message, warningMessage: message, lastSuccessfulMessage: nil,
                          lastSuccessAt: online?.sourceCheckedAt, receivedAt: nil, evidence: .differs,
                          updateWaiting: true, officialSourceURL: SchoolEventsSourceStatus.officialSourceURL(for: year))
@@ -349,7 +349,7 @@ struct EventPublisherStatus {
         let applicable = previous?.updateWaiting == true ? nil : previous
         if let online, online.sourceState == "matched", let checked = online.sourceCheckedAt, checked <= now,
            checked >= (applicable?.lastSuccessAt ?? .distantPast) {
-            return .init(message: NSLocalizedString("元PDFの本文は登録元と一致しています。", comment: "Application label for public service monitoring and publisher status."), warningMessage: nil,
+            return .init(message: NSLocalizedString("学校の元PDFと配信データの内容は一致しています。", comment: "Application label for public service monitoring and publisher status."), warningMessage: nil,
                          lastSuccessfulMessage: nil, lastSuccessAt: checked, receivedAt: nil, evidence: .matched)
         }
         return applicable

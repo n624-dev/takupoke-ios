@@ -189,7 +189,7 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertEqual(changed.count('accessibilityIdentifier("manual-submit")'),1)
         self.assertEqual(changed.count('accessibilityIdentifier("manual-review-submit")'),1)
         self.assertEqual(changed.count('Text(coordinator.status).accessibilityIdentifier("manual-status")'),1)
-        acknowledgement=changed.split('Text("原本と一致することを確認")',1)[1].split('.disabled(',1)[0]
+        acknowledgement=changed.split('Text("元のPDFと一致することを確認")',1)[1].split('.disabled(',1)[0]
         self.assertLess(acknowledgement.index('.frame(minHeight: 44)'),acknowledgement.index('.contentShape(Rectangle())'))
         self.assertIn('.accessibilityAddTraits(acknowledged ? .isSelected : [])',acknowledgement)
         self.assertIn('.accessibilityIdentifier("manual-ack-" + field.id)',acknowledgement)
@@ -605,7 +605,7 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('raster.grayscale[y*width+x] < 200',source)
         generated=generated_manual_coordinator((ROOT/"Takupoke/PDFRecoveryCoordinator.swift").read_text(encoding="utf-8"))
         self.assertIn('SimulatorManualFixture.failed(error)',generated)
-        self.assertIn('架空資料の補助入力を拒否しました。前回の正常結果を保持しています。',generated)
+        self.assertIn('架空資料の補助入力を拒否しました。',generated)
 
     def test_raster_ab_preserves_old_rendering_and_uses_same_physical_predicate(self):
         source=(ROOT/"tests/ui/ManualAssistanceFixture.swift").read_text(encoding="utf-8")
@@ -706,7 +706,7 @@ precondition(editor([live.node], live: [live, Control(node: done)]).editCompleti
         self.assertIn('guard let ids=fieldIDs(expectedCount:3)',checks)
         acknowledge=checks.split('func acknowledge(')[1].split('func tapSubmit')[0]
         self.assertIn('_ = visible(recoveryList.buttons[identifier], towardTop: towardTop,',checks)
-        self.assertIn('knownID: identifier, buttonLabel: ui("原本と一致することを確認", "Matches Original"))',checks)
+        self.assertIn('knownID: identifier, buttonLabel: ui("元のPDFと一致することを確認", "Matches Original"))',checks)
         self.assertIn('guard let observed = visibleAcknowledgement(id, towardTop: towardTop)',acknowledge)
         selected=checks.split('func selectHighConfidenceFieldsAndRequireThreeFieldLimit(',1)[1].split('    func ',1)[0]
         final_acknowledgements=selected.split('edit(input(roomKey),room,id:roomKey)',1)[1].split('tapSubmit()',1)[0]

@@ -9,6 +9,18 @@
   - Apple SDKでのビルドとウィジェットの描画（Actionsで確認する）。
   - AltStoreでのインストール・署名更新・ウィジェットの追加、更新後もApp Groupのデータが残ること（実機で確認する）。手順は [ウィジェット](widget.md)。
 
+## 2026-12-20 画面の文言の整理（#256）
+
+- Linux Swift 6.4.3で `bash tools/test-parsing.sh` を実行し、856件が成功、失敗0。学校行事の照合結果の文言検査（`SchoolEventsSourceStatusTests`）を新しい文に合わせた。
+- 次の検査が成功した。
+  - `python3 -B tools/check_localization.py`（1300件）
+  - `python3 -B tools/check_ui_fixture_sources.py app`・`manual`（生成アプリ215ファイル、XCTest 19・12ファイルの構文）
+  - `python3 -B -m unittest discover -s tests`
+- UIテストの期待文を新しい日本語・英語に合わせた。対象は通常UI 6ファイル、手動訂正4ファイル、手動訂正の生成器とそのテストです。
+- PDF復旧画面の先頭の外部送信なしの注記は、手動訂正のUIテストが一覧の先頭の目印に使っているため残した。
+- `docs/ui-test-failures.md` を変更前の文言（「通常時間割は参考表示」「前回の正常結果を保持しています」「採用原本」）で照合し、該当する失敗記録はなかった。
+- 未確認の項目: Apple SDKでのビルド、実画面の表示、変更前後のスクリーンショットの比較（Actionsで確認する）。方針と対応表は [画面の文言](ui-wording.md)。
+
 ## 2026-12-05 VoiceOver・Files・手動訂正の失敗修正
 
 - 統合CI 47465441580は手動訂正の限定ワークフローを実行するLinuxテストで停止した。GitHubが実ジョブに渡す撮影設定・SDK・一時領域を同じテストに渡し、撮影ありのSDK 27.2・対象外SDK、準備失敗、タイムアウトと一時領域の回収を確認した。`test_manual_ui_runner.py` はLinuxで7件成功。Appleの操作は前段の失敗で未実行。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47465441580/job/145500948349)

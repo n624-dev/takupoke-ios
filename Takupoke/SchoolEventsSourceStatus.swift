@@ -259,8 +259,8 @@ struct SchoolEventsSourcePresentation {
 
     private static func description(_ status: SchoolEventsSourceStatus.Status) -> String {
         switch status {
-        case .matched: return NSLocalizedString("元PDFの本文は登録元と一致しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
-        case .source_differs: return NSLocalizedString("学校の元PDFと採用原本に差異があるため、配信データは更新待ちです。配信元による内容の確認・必要な更新が必要です。端末の再取得では解消しません。保存済みの行事を表示しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
+        case .matched: return NSLocalizedString("学校の元PDFと配信データの内容は一致しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
+        case .source_differs: return NSLocalizedString("学校の元PDFと配信データに差異があるため、配信元の更新待ちです。端末で再取得しても解消しません。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
         case .unavailable: return NSLocalizedString("更新状況を確認できません。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
         case .unknown: return NSLocalizedString("未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
         }

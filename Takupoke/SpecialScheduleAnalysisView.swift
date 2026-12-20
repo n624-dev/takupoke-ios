@@ -126,8 +126,6 @@ struct SpecialScheduleAnalysisView: View {
                                 }
                                 if kind == .examReturn {
                                     Section("見出し混入の調査") {
-                                        Text("この授業の見出し・クラス欄・罫線・採用行の位置だけを取得します。本文・教員名・教室名・画像は含みません。自動送信はしません。")
-                                            .font(.caption).foregroundStyle(.secondary)
                                         Button("位置情報を取得", systemImage:"ruler") {
                                             positionsLesson = lesson; positionsCopied = false
                                             model.diagnoseReturnLesson(lesson)
