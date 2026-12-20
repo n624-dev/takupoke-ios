@@ -48,7 +48,7 @@ extension ApplicationChecks {
                              navigation: timetable)
         XCTAssertTrue(filter.isEnabled && filter.isHittable, app.debugDescription)
         filter.tap()
-        let classFilter = ui("変更一覧のクラス", "Timetable Changes Classes")
+        let classFilter = ui("変更一覧のクラス", "Classes for Changes")
         screen(classFilter)
         let apply = app.navigationBars[classFilter].buttons[ui("適用", "Apply")]
         XCTAssertTrue(apply.waitForExistence(timeout: 10) && apply.isEnabled, app.debugDescription)

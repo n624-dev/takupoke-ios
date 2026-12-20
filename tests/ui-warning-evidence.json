@@ -1693,7 +1693,7 @@
       },
       {
         "id": "localized-timetable-target-classes",
-        "screen": "Timetable / Timetable Changes Classes",
+        "screen": "Timetable / Classes for Changes",
         "state": "target-classes-picker",
         "position": "current"
       }

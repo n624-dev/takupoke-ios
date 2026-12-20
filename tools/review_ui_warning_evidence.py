@@ -1,6 +1,7 @@
 """Verify the reviewed fictional screenshot set for an exact iOS release commit."""
 import argparse
 from collections import Counter
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -64,6 +65,62 @@ def gh(path, *, pages=False):
 
 def evidence_name(group, attempt):
     return f"warning-evidence-{group}-attempt-{attempt}"
+
+
+def carried_artifacts_allowed(jobs, started_at):
+    """Whether screenshots of jobs carried over from an earlier attempt may stand for this attempt.
+
+    Rerunning only the failed jobs keeps the other jobs' results, and their screenshots keep the
+    earlier attempt's name (#237, 2026-12-21). GitHub lists a carried job under the new attempt,
+    with the new attempt number but its original times, so it ended before the attempt started.
+    This holds only when the attempt carried jobs over and every job it ran again succeeded, so
+    each rerun job uploaded its own new screenshots."""
+    def moment(value):
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except (AttributeError, ValueError):
+            return None
+
+    start = moment(started_at)
+    if start is None:
+        return False
+    carried, rerun = [], []
+    for job in jobs:
+        began, ended = moment(job.get("started_at")), moment(job.get("completed_at"))
+        if began is not None and began >= start:
+            rerun.append(job)
+        elif ended is not None and ended < start and job.get("conclusion") == "success":
+            carried.append(job)
+        elif job.get("conclusion") != "skipped":
+            return False  # Without clear times, only this attempt's own screenshots count.
+    return bool(carried) and all(job.get("conclusion") in ("success", "skipped") for job in rerun)
+
+
+def select_artifacts(pages, groups, attempt, *, carried=False):
+    """Picks each group's screenshot artifact: this attempt's, or with `carried` the newest earlier one."""
+    found = {}
+    for page in pages:
+        for item in page["artifacts"]:
+            name = item["name"]
+            for group in groups:
+                prefix = f"warning-evidence-{group}-attempt-"
+                if not name.startswith(prefix) or not name[len(prefix):].isdigit():
+                    continue
+                captured = int(name[len(prefix):])
+                if not 0 < captured <= attempt or (captured < attempt and not carried):
+                    continue
+                artifact_id = item["id"]
+                if ((group, captured) in found or item.get("expired") is not False or type(artifact_id) is not int
+                        or artifact_id <= 0 or not 0 < item.get("size_in_bytes", 0) <= 96 * 1024 * 1024):
+                    raise ValueError("Duplicate, expired or oversized screenshot evidence: " + name)
+                found[group, captured] = (name, artifact_id, captured)
+    selected = {}
+    for (group, captured), value in found.items():
+        if group not in selected or captured > selected[group][2]:
+            selected[group] = value
+    if missing := sorted(evidence_name(group, attempt) for group in groups if group not in selected):
+        raise ValueError("Missing screenshot artifacts: " + ", ".join(missing))
+    return selected
 
 
 def validate_run(run, commit, run_id, attempt, waived=frozenset(), failure_allowed=False):
@@ -242,24 +299,18 @@ def review_digest(commit, run_id, attempt, read=gh, waived=frozenset(), read_log
             validate_run(run, commit, run_id, attempt)
     covered = frozenset(test for tests in by_twin.values() for test in tests)
     pages = read(f"{base}/runs/{run_id}/artifacts?per_page=100", pages=True)
-    by_name = {}
-    expected = {evidence_name(group, attempt): (*context, "ja", group) for group, context in ARTIFACTS.items()}
-    expected.update({evidence_name(group, attempt): (*context, group) for group, context in LOCALIZED_ARTIFACTS.items()})
-    dedicated_tests = {evidence_name(group, attempt): LOCALIZATION_PROBES[probe]
-                       for group, probe in DEDICATED_NATIVE_PROBES.items()}
-    dedicated_tests.update({evidence_name(group, attempt): (TIMETABLE_WARNING_TEST,) for group in SMALL_TIMETABLE_ARTIFACTS.values()})
-    for page in pages:
-        for item in page["artifacts"]:
-            name = item["name"]
-            if name not in expected:
-                continue
-            artifact_id = item["id"]
-            if (name in by_name or item.get("expired") is not False or type(artifact_id) is not int or artifact_id <= 0
-                    or not 0 < item.get("size_in_bytes", 0) <= 96 * 1024 * 1024):
-                raise ValueError("Duplicate, expired or oversized screenshot evidence: " + name)
-            by_name[name] = artifact_id
-    if by_name.keys() != expected.keys():
-        raise ValueError("Missing screenshot artifacts: " + ", ".join(sorted(expected.keys() - by_name.keys())))
+    contexts = {group: (*context, "ja", group) for group, context in ARTIFACTS.items()}
+    contexts.update({group: (*context, group) for group, context in LOCALIZED_ARTIFACTS.items()})
+    dedicated = {group: LOCALIZATION_PROBES[probe] for group, probe in DEDICATED_NATIVE_PROBES.items()}
+    dedicated.update({group: (TIMETABLE_WARNING_TEST,) for group in SMALL_TIMETABLE_ARTIFACTS.values()})
+    carried = attempt > 1 and carried_artifacts_allowed(
+        [job for page in read(f"{base}/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", pages=True) for job in page["jobs"]],
+        run.get("run_started_at"))
+    selected = select_artifacts(pages, contexts, attempt, carried=carried)
+    expected = {name: contexts[group] for group, (name, _, _) in selected.items()}
+    by_name = {name: artifact_id for name, artifact_id, _ in selected.values()}
+    attempts = {name: captured for name, _, captured in selected.values()}
+    dedicated_tests = {name: dedicated[group] for group, (name, _, _) in selected.items() if group in dedicated}
     evidence = {}
     images = []
     with tempfile.TemporaryDirectory(prefix="owned-ui-evidence-") as directory:
@@ -269,7 +320,7 @@ def review_digest(commit, run_id, attempt, read=gh, waived=frozenset(), read_log
                 subprocess.run(["gh", "api", f"{base}/artifacts/{artifact_id}/zip"], check=True,
                                stdout=output, timeout=60)
             major, device, profile, group = expected[name]
-            digest, observed = inspect_archive(path, commit=commit, run_id=run_id, attempt=attempt,
+            digest, observed = inspect_archive(path, commit=commit, run_id=run_id, attempt=attempts[name],
                                                major=major, expected_device=device, profile=profile,
                                                expected_tests=dedicated_tests.get(name), artifact_group=group,
                                                waived=waived, covered=covered)

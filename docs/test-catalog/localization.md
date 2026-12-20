@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`d4938f10111800d085b83686fa48c60cee04cb716586a78f7f31292d8ed449b1`
+`d42010616dc40c70e32b64cc5fd93e1a65c71c0d44a811f82439b244327402a5`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -59,6 +59,7 @@ bash tools/test-manual-ui.sh
 - `test_waived_failed_phase_is_accepted_only_for_the_waived_tests_missing_screens`
 - `test_waiver_admits_a_failed_review_run_and_reports_unreviewed_screens`
 - `test_review_digest_admits_a_failed_run_only_through_the_release_gate`
+- `test_rerunning_failed_jobs_keeps_the_carried_jobs_screenshots`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
 - `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`

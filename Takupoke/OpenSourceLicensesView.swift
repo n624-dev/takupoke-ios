@@ -51,5 +51,7 @@ struct OpenSourceLicensesView: View {
             }
         }
         .navigationTitle("オープンソースライセンス")
+        // The large title cut the name off (#237 release review); the license text needs the room anyway.
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

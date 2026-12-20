@@ -158,6 +158,8 @@ class IPAFixture(unittest.TestCase):
             "CFBundleVersion": "12.1",
             "CFBundlePackageType": "APPL",
             "CFBundleExecutable": "Takupoke",
+            "CFBundleDisplayName": "Takupoke",
+            "CFBundleName": "Takupoke",
             "CFBundleSupportedPlatforms": ["iPhoneOS"],
             "MinimumOSVersion": self.config["minOSVersion"],
             "TakupokeCommit": COMMIT,
@@ -183,6 +185,7 @@ class IPAFixture(unittest.TestCase):
                         "CFBundleShortVersionString": self.info["CFBundleShortVersionString"],
                         "CFBundleVersion": self.info["CFBundleVersion"], "CFBundlePackageType": "XPC!",
                         "CFBundleExecutable": "TakupokeWidget",
+                        "CFBundleDisplayName": "Takupoke", "CFBundleName": "TakupokeWidget",
                         "NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}
                 info.update(widget_info or {})
                 archive.writestr(plugin + "Info.plist", plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
@@ -256,6 +259,23 @@ class DistributionTests(IPAFixture):
                     release.generate(self.output / "takupoke.ipa", self.output, "0.1.12", "12.1", COMMIT)
                 self.assertFalse((self.output / "altstore-source.json").exists())
                 self.info[key] = original
+
+    def test_app_and_widget_names_are_valid_app_id_names(self):
+        # AltStore registers new App IDs under these names; Apple rejected the Japanese widget name
+        # (AltStore.AppleDeveloperError 3009 in 0.1.623, #237). Localized names live in InfoPlist.strings.
+        for key in ("CFBundleDisplayName", "CFBundleName"):
+            with self.subTest(app=key):
+                self.info[key] = "たくポケ"
+                self.write_ipa()
+                with self.assertRaisesRegex(ValueError, f"App {key} must be ASCII"):
+                    release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+                self.info[key] = "Takupoke"
+            with self.subTest(widget=key):
+                self.write_ipa(widget_info={key: " "})
+                with self.assertRaisesRegex(ValueError, f"Widget {key} must be ASCII"):
+                    release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+        self.write_ipa()
+        release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
 
     def test_undeclared_permissions_and_profiles_fail(self):
         self.info["NSCameraUsageDescription"] = "Synthetic"

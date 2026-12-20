@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`5505e843785792bea94f73c6f5c439f495cf0c5ada4f4bf4eed0da613163ddd3`
+`5a6314e1355b2a3288a2a3a7e93a7b2135f94395ef56c97f33c74f4418b79b42`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -41,6 +41,7 @@ bash tools/test-manual-ui.sh
 - `test_waived_failed_phase_is_accepted_only_for_the_waived_tests_missing_screens`
 - `test_waiver_admits_a_failed_review_run_and_reports_unreviewed_screens`
 - `test_review_digest_admits_a_failed_run_only_through_the_release_gate`
+- `test_rerunning_failed_jobs_keeps_the_carried_jobs_screenshots`
 - `test_review_checks_exact_commit_attempt_and_file_bytes`
 - `test_missing_native_label_receipt_or_language_is_rejected`
 - `test_unsupported_french_accepts_negotiated_japanese_with_actual_french_region`
@@ -115,6 +116,7 @@ bash tools/test-manual-ui.sh
 - `test_repository_release_notes_are_valid`
 - `test_missing_or_empty_notes_stop_generation`
 - `test_metadata_mismatches_fail_before_source_generation`
+- `test_app_and_widget_names_are_valid_app_id_names`
 - `test_undeclared_permissions_and_profiles_fail`
 - `test_widget_extension_and_app_group_entitlements_are_exactly_declared`
 - `test_public_release_excludes_diagnostics_and_requires_bundled_policies`

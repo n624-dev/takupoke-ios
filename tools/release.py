@@ -95,6 +95,7 @@ def inspect_ipa(ipa, config, version, build, commit):
                 raise ValueError(f"IPA metadata mismatch: {key}")
         if info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
             raise ValueError("An iPhone device build is required")
+        require_app_id_name(info, "App")
         if any(key.endswith("UsageDescription") for key in info):
             raise ValueError("Declare new privacy permissions in the Source before release")
         executable = info.get("CFBundleExecutable", "")
@@ -143,6 +144,17 @@ def signed_entitlements(executable):
     return None
 
 
+def require_app_id_name(info, label):
+    """AltStore names a new App ID after the app's (and an extension's) Info.plist name, and
+    Apple accepts only ASCII letters, digits and spaces there. A Japanese name made the widget's
+    App ID registration fail in 0.1.623 (AltStore.AppleDeveloperError 3009, #237). The localized
+    names in InfoPlist.strings stay as they are."""
+    for key in ("CFBundleDisplayName", "CFBundleName"):
+        value = info.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ]*", value):
+            raise ValueError(f"{label} {key} must be ASCII letters, digits and spaces for the App ID name")
+
+
 def inspect_widget(archive, paths, widget, config, version, build):
     if widget + "Info.plist" not in paths:
         raise ValueError("The widget extension is missing")
@@ -156,6 +168,7 @@ def inspect_widget(archive, paths, widget, config, version, build):
     for key, expected in required.items():
         if info.get(key) != expected:
             raise ValueError(f"Widget metadata mismatch: {key}")
+    require_app_id_name(info, "Widget")
     if info.get("NSExtension", {}).get("NSExtensionPointIdentifier") != "com.apple.widgetkit-extension":
         raise ValueError("The extension must be a WidgetKit extension")
     if any(key.endswith("UsageDescription") for key in info):

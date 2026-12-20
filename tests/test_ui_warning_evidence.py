@@ -509,6 +509,40 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "successful, completed"):
             review.review_digest(COMMIT, 123, 2, read=read)
 
+    def test_rerunning_failed_jobs_keeps_the_carried_jobs_screenshots(self):
+        def artifact(name, identifier):
+            return {"name": f"warning-evidence-{name}", "id": identifier, "expired": False, "size_in_bytes": 10}
+
+        groups = {"small-dark": (), "small-dark-timetable": (), "permission-ios26": ()}
+        pages = [{"artifacts": [artifact("small-dark-attempt-1", 1), artifact("small-dark-timetable-attempt-1", 2),
+                                artifact("permission-ios26-attempt-1", 3), artifact("permission-ios26-attempt-2", 4)]}]
+        selected = review.select_artifacts(pages, groups, 2, carried=True)
+        self.assertEqual({group: value[1] for group, value in selected.items()},
+                         {"small-dark": 1, "small-dark-timetable": 2, "permission-ios26": 4})
+        self.assertEqual(selected["small-dark"][2], 1, "the carried screenshots are checked against their own attempt")
+        with self.assertRaisesRegex(ValueError, "Missing screenshot artifacts: warning-evidence-small-dark-attempt-2"):
+            review.select_artifacts(pages, groups, 2)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            review.select_artifacts(pages + [{"artifacts": [artifact("small-dark-attempt-1", 5)]}], groups, 2, carried=True)
+        expired = [{"artifacts": [artifact("small-dark-attempt-1", 1) | {"expired": True}]}]
+        with self.assertRaisesRegex(ValueError, "expired"):
+            review.select_artifacts(expired, {"small-dark": ()}, 2, carried=True)
+
+        # GitHub lists carried jobs under the new attempt with its number but their original times.
+        started = "2026-12-20T19:02:31Z"
+        rerun = {"name": "Warning evidence / permission-ios26", "run_attempt": 2, "conclusion": "success",
+                 "started_at": "2026-12-20T19:02:35Z", "completed_at": "2026-12-20T19:12:34Z"}
+        kept = {"name": "Warning evidence / small-dark", "run_attempt": 2, "conclusion": "success",
+                "started_at": "2026-12-20T17:07:21Z", "completed_at": "2026-12-20T17:24:05Z"}
+        skipped = {"name": "Build and publish AltStore release", "conclusion": "skipped",
+                   "started_at": "2026-12-20T19:02:33Z", "completed_at": "2026-12-20T14:34:09Z"}
+        self.assertTrue(review.carried_artifacts_allowed([rerun, kept, skipped], started))
+        self.assertFalse(review.carried_artifacts_allowed([rerun | {"conclusion": "failure"}, kept], started),
+                         "a rerun job that failed may not have replaced its screenshots")
+        self.assertFalse(review.carried_artifacts_allowed([rerun], started), "nothing was carried over")
+        self.assertFalse(review.carried_artifacts_allowed([rerun, kept | {"completed_at": None}], started))
+        self.assertFalse(review.carried_artifacts_allowed([rerun, kept], None))
+
     def test_review_checks_exact_commit_attempt_and_file_bytes(self):
         result = self.make_archive()
         requirements = dict(commit=COMMIT, run_id=123, attempt=2, major=26)
