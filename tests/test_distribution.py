@@ -129,6 +129,16 @@ class WidgetProjectTests(unittest.TestCase):
         self.assertEqual(objects["D00000000000000000000001"]["buildPhases"], ["S"])
         self.assertNotIn("CODE_SIGN_ENTITLEMENTS", objects["C"]["buildSettings"])
 
+    def test_ui_check_fixtures_go_to_the_app_resources_not_the_widget(self):
+        import app_test_project
+        real = {"rootObject": "R", "objects": {
+            "WR": {"isa": "PBXResourcesBuildPhase", "files": []},
+            "D00000000000000000000001": {"isa": "PBXNativeTarget", "buildPhases": ["S", "AR"]},
+            "S": {"isa": "PBXSourcesBuildPhase"}, "AR": {"isa": "PBXResourcesBuildPhase", "files": []},
+        }}
+        self.assertIs(app_test_project.app_resources_phase(real), real["objects"]["AR"])
+        self.assertIn("resources = app_resources_phase(real)", (self.ROOT / "tools/app_test_project.py").read_text())
+
 
 class IPAFixture(unittest.TestCase):
     def setUp(self):

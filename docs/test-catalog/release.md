@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`845769b34e589fb510f8c2ab6ec2630682d8d954a2d389310760f5bec075b7a1`
+`528a80bacd518260169d1f0f10ce4da5d8b517964e05d1145e997e16e9e91aaa`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -132,6 +132,7 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - `test_application_target_compiles_every_production_swift_file`
 - `test_widget_target_is_embedded_with_exactly_the_shared_sources_and_entitlements`
 - `test_ui_check_projects_build_the_app_without_the_widget`
+- `test_ui_check_fixtures_go_to_the_app_resources_not_the_widget`
 - `test_source_matches_ipa_and_immutable_download`
 - `test_notes_are_snapshotted_and_must_match_source`
 - `test_repository_release_notes_are_valid`

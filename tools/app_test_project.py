@@ -883,6 +883,13 @@ def without_widget_extension(real):
             value['buildSettings'].pop('CODE_SIGN_ENTITLEMENTS', None)
 
 
+def app_resources_phase(real):
+    """The app target's own resources phase; the widget target (#250) has one too, listed first."""
+    objects = real['objects']
+    return next(objects[phase] for phase in objects['D00000000000000000000001']['buildPhases']
+                if objects[phase].get('isa') == 'PBXResourcesBuildPhase')
+
+
 def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None, mapping_baseline=False):
     repo = Path(__file__).resolve().parents[1]
     check_root = repo if check_root is None else Path(check_root)
@@ -904,7 +911,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
                       (copied/name for name in FIXTURE_SOURCES[1:]), '9A')
     fixture_dir = destination/'recovery-fixtures'
     fixture_dir.mkdir()
-    resources = next(obj for obj in real['objects'].values() if obj.get('isa') == 'PBXResourcesBuildPhase')
+    resources = app_resources_phase(real)
     for index, name in enumerate(('exam', 'return'), start=1):
         fixture = fixture_dir/f'recovery-{name}.json'
         shutil.copyfile(repo/'tests/fixtures'/fixture.name, fixture)

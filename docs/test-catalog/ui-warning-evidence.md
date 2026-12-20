@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`bde2eb1707b5afbe3df39d95290f4bc0d205366b7d89988cb55181a3ac66b761`
+`5505e843785792bea94f73c6f5c439f495cf0c5ada4f4bf4eed0da613163ddd3`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -109,6 +109,7 @@ bash tools/test-manual-ui.sh
 - `test_application_target_compiles_every_production_swift_file`
 - `test_widget_target_is_embedded_with_exactly_the_shared_sources_and_entitlements`
 - `test_ui_check_projects_build_the_app_without_the_widget`
+- `test_ui_check_fixtures_go_to_the_app_resources_not_the_widget`
 - `test_source_matches_ipa_and_immutable_download`
 - `test_notes_are_snapshotted_and_must_match_source`
 - `test_repository_release_notes_are_valid`

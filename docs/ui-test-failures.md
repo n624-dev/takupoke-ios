@@ -8135,6 +8135,13 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 対応：テストの各ケースの終わり（`tearDown`）で、アプリが動いていれば終了させる。ケースの中の確認（開始時にアプリが終了していること）は変えない。`prepare-ios26-runtime.py` の一覧取得の上限を120秒にする。
 - `Check iPhone build outside development distribution` は今回も40分の期限で止まった（別件、未調査）。
 
+### main の全体実行 50628583589（53c04cf0、#250・#256・#257 を入れたあと、2026-12-20）
+
+- `Application iOS 26 UI W1`・`iOS 27 UI W1`：両方の OS で失敗し、ジョブ内の再試行も失敗した。#257 で状態の行が `LabeledContent` になり、「取得済み」が「更新状況、取得済み」という1つの読み上げにまとまったこと、元のPDFを確認できない説明が学校行事の画面から確認状況の画面へ移ったこと、更新待ちの説明が確認状況の画面に2回出ていたことが原因。テストを新しい画面に合わせ、説明は1回だけ表示するようにした（99fac72d）。
+- `Application iOS 27 UI B`：`testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption` が、1回目・再試行とも架空データの準備中（`seed-enter` のあと）にアプリが落ちた。負荷は1回目が load 約30で、同じジョブのほかの復旧のテストは成功していた。
+  - 原因：UI テスト用のプロジェクトを作る `tools/app_test_project.py` が、架空の試験の資料（`recovery-exam.json`・`recovery-return.json`）を「最初に見つかった」リソースの段階へ入れていた。#250 でウィジェットの target にもリソースの段階ができ、プロジェクトのファイルではそちらが先に並ぶ。ウィジェットは UI テストではビルドしないため、資料がアプリに入らず、準備で読み込みに失敗して `fatalError` で止まったと見ている。この資料を使うのはこのテストだけで、#250 を含まない 50591327457 では成功していた。
+  - 対応：アプリの target 自身のリソースの段階へ入れるようにし、`test_distribution.py` に確認を加えた。
+
 ### 配布用ビルドだけの確認 50612668791（`claude/probe-widget-build`、2026-12-20）
 
 - 目的：main への push では `Check iPhone build outside development distribution` が動かないため、#250 のウィジェット入りのビルドと簡易署名を main に入れる前に確かめる（2026-12-20利用者決定。診断用のブランチで、このジョブだけを動かすワークフローを足した。main には入れない）。
