@@ -109,15 +109,20 @@ def select_artifacts(pages, groups, attempt, *, carried=False):
                 captured = int(name[len(prefix):])
                 if not 0 < captured <= attempt or (captured < attempt and not carried):
                     continue
-                artifact_id = item["id"]
-                if ((group, captured) in found or item.get("expired") is not False or type(artifact_id) is not int
-                        or artifact_id <= 0 or not 0 < item.get("size_in_bytes", 0) <= 96 * 1024 * 1024):
+                if (group, captured) in found:
                     raise ValueError("Duplicate, expired or oversized screenshot evidence: " + name)
-                found[group, captured] = (name, artifact_id, captured)
+                found[group, captured] = item
     selected = {}
-    for (group, captured), value in found.items():
+    for (group, captured), item in found.items():
         if group not in selected or captured > selected[group][2]:
-            selected[group] = value
+            selected[group] = (item["name"], item, captured)
+    # Only the screenshots that are used need to be intact; an older attempt's may have expired.
+    for group, (name, item, captured) in selected.items():
+        artifact_id = item["id"]
+        if (item.get("expired") is not False or type(artifact_id) is not int or artifact_id <= 0
+                or not 0 < item.get("size_in_bytes", 0) <= 96 * 1024 * 1024):
+            raise ValueError("Duplicate, expired or oversized screenshot evidence: " + name)
+        selected[group] = (name, artifact_id, captured)
     if missing := sorted(evidence_name(group, attempt) for group in groups if group not in selected):
         raise ValueError("Missing screenshot artifacts: " + ", ".join(missing))
     return selected

@@ -527,6 +527,9 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         expired = [{"artifacts": [artifact("small-dark-attempt-1", 1) | {"expired": True}]}]
         with self.assertRaisesRegex(ValueError, "expired"):
             review.select_artifacts(expired, {"small-dark": ()}, 2, carried=True)
+        replaced = expired + [{"artifacts": [artifact("small-dark-attempt-2", 6)]}]
+        self.assertEqual(review.select_artifacts(replaced, {"small-dark": ()}, 2, carried=True)["small-dark"][1], 6,
+                         "an expired older screenshot that is not used does not matter")
 
         # GitHub lists carried jobs under the new attempt with its number but their original times.
         started = "2026-12-20T19:02:31Z"
