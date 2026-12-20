@@ -372,19 +372,20 @@ MANUAL_CASES = (
     "testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch",
     "testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption",
 )
-# 2026-12-20 (CI stage 2): each job runs one group of cases on one build and simulator, so a run
-# boots four simulators for these cases instead of ten (the localized English jobs likewise).
-# The groups take about the same time (job times of run 50482264571); at most three cases each,
-# because each case uploads its own evidence artifact.
+# 2026-12-20 (CI stage 2): each job runs one group of cases on one build and simulator.
+# Two groups of about 30 minutes each (run 50563866445) became one group of about 60 minutes
+# (user decision, 2026-12-20), so a run boots one simulator per OS and language for these cases.
+# Each case still uploads its own evidence artifact (case1..case5 in the workflows).
 MANUAL_GROUPS = {
     "group-1": ("testWithdrawnOptionalCorrectionFreesSlotAndStaysOutOfAdoption",
                 "testThreeFieldsRequireEachAcknowledgementAndFourRefuses",
-                "testChangedOriginalCannotSubmitOrReplaceLastGood"),
-    "group-2": ("testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
+                "testChangedOriginalCannotSubmitOrReplaceLastGood",
+                "testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground",
                 "testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch"),
 }
+MANUAL_UPLOAD_SLOTS = 5
 assert sorted(case for cases in MANUAL_GROUPS.values() for case in cases) == sorted(MANUAL_CASES)
-assert all(len(cases) <= 3 for cases in MANUAL_GROUPS.values())
+assert all(len(cases) <= MANUAL_UPLOAD_SLOTS for cases in MANUAL_GROUPS.values())
 
 
 def manual_selection(name):
@@ -397,10 +398,10 @@ def manual_selection(name):
 
 
 def manual_matrix_entry(group):
-    """Workflow matrix fields of a grouped manual job; case1..case3 name its evidence uploads."""
+    """Workflow matrix fields of a grouped manual job; case1..case5 name its evidence uploads."""
     cases = MANUAL_GROUPS[group]
     return {"group": group, **{f"case{index}": (cases[index - 1] if index <= len(cases) else "")
-                               for index in (1, 2, 3)}}
+                               for index in range(1, MANUAL_UPLOAD_SLOTS + 1)}}
 
 
 MANUAL_REQUIRED_JOBS = frozenset(

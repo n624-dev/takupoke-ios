@@ -111,7 +111,7 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
     def test_unanswered_request_with_ios26_pass_is_waivable(self):
         log = self.failing("notification-auth-request", "notification-auth-returned")
         self.assertEqual(waiver.ios26_counterpart(self.JOB),
-                         "native-localization / Native iOS / localization-26-notification-background-ja")
+                         "native-localization / Native iOS / localization-26-screens-ja+notification-background-ja")
         self.assertEqual(waiver.ios26_counterpart("Application iOS 27 UI W1"), "Application iOS 26 UI W1")
         self.assertIsNone(waiver.ios26_counterpart("native-localization / Native iOS / localization-26-errors-A"))
         self.assertEqual(waiver.waivable_job(self.job(), log, {self.TEST},
@@ -126,7 +126,7 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
             "no iOS 26 job": (self.job(), unanswered, None),
             "iOS 26 failed": (self.job(), unanswered, lambda: case(self.TEST, "failed")),
             "iOS 26 absent": (self.job(), unanswered, lambda: case("testOther", "passed")),
-            "iOS 26 job itself": ({**self.job(), "name": "native-localization / Native iOS / localization-26-notification-background-ja"},
+            "iOS 26 job itself": ({**self.job(), "name": "native-localization / Native iOS / localization-26-screens-ja+notification-background-ja"},
                                   unanswered, lambda: case(self.TEST, "passed")),
         }
         for name, (job, log, counterpart) in cases.items():
@@ -137,9 +137,9 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
 
     def test_ios27_only_language_change_uses_the_japanese_ios26_delivery_result(self):
         language = "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce"
-        job = {**self.job(), "name": "native-localization / Native iOS / localization-27-notification-language-change"}
+        job = {**self.job(), "name": "native-localization / Native iOS / localization-27-settings+notification-language-change"}
         self.assertEqual(waiver.ios26_counterpart(job["name"], language),
-                         "native-localization / Native iOS / localization-26-notification-background-ja")
+                         "native-localization / Native iOS / localization-26-screens-ja+notification-background-ja")
         log = self.failing("notification-auth-request").replace(self.TEST, language)
         self.assertEqual(waiver.waivable_job(job, log, {language},
                                              counterpart_log=lambda _test: lambda: case(self.TEST, "passed")), [language])
@@ -151,7 +151,7 @@ class IOS27NotificationWaiverTests(unittest.TestCase):
     def test_gate_reads_the_ios26_counterpart_from_the_same_attempt(self):
         jobs = GateWaiverTests().jobs(**{gate.LOCALIZATION_JOB: {"conclusion": "skipped"}})
         jobs += [{**self.job(), "id": 801, "run_id": 7, "run_attempt": 2, "head_sha": COMMIT},
-                 {"id": 802, "name": "native-localization / Native iOS / localization-26-notification-background-ja",
+                 {"id": 802, "name": "native-localization / Native iOS / localization-26-screens-ja+notification-background-ja",
                   "run_id": 7, "run_attempt": 2, "head_sha": COMMIT, "status": "completed", "conclusion": "success"}]
         logs = {801: self.failing("notification-auth-request"), 802: case(self.TEST, "passed")}
         with self.assertRaisesRegex(ValueError, "without its retry"):

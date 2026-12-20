@@ -252,7 +252,8 @@ else: print('Synthetic Xcode version')
                              missing_frontend=False, probe_case=None, fail_tests=False,
                              duplicate_result=False, fail_notification=False,
                              fail_notification_boot=False, fail_case=None, omit_identity=False,
-                             failure_evidence=False, warm_launch=False, fail_once=None, fail_result=None):
+                             failure_evidence=False, warm_launch=False, fail_once=None, fail_result=None,
+                             parts=None, refused=False):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -396,12 +397,19 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 environment["FAIL_DEVICE_WINDOW"] = "1"
             if probe_case:
                 environment.update(TKPK_UI_RELAUNCH_PROBE="1", TKPK_UI_PROBE_CASE=probe_case)
+            if parts:
+                environment.update(TKPK_UI_RELAUNCH_PROBE="1", TKPK_UI_PARTS=parts)
             if failure_evidence:
                 environment.update(TKPK_UI_EVIDENCE_DIR=str(repo / "evidence"), GITHUB_SHA="a" * 40,
                                    GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2",
                                    FAKE_FAILURE_SCREENSHOT=base64.b64encode(FICTIONAL_SCREENSHOT).decode("ascii"))
             result = subprocess.run(["bash", "tools/test-app-ui.sh"], cwd=repo, env=environment,
                                     capture_output=True, text=True, timeout=15)
+            if refused:
+                # Refused before any simulator command, leaving no owned scratch data.
+                self.assertFalse(calls_file.exists(), result.stdout + result.stderr)
+                self.assertEqual(list((repo / "scratch").iterdir()), [])
+                return result, []
             calls = [json.loads(line) for line in calls_file.read_text().splitlines()]
             screenshots = [call for call in calls if call[:3] == ["xcrun", "simctl", "io"] and call[4] == "screenshot"]
             # A case rescued by its deferred retry still captured the screen when it first failed.
@@ -731,6 +739,40 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertIn("TAKUPOKE_UI_FAILED_PHASES week-motion ", result.stdout)
                 sizes = [call[-1] for call in calls if "content_size" in call]
                 self.assertEqual(sizes, ["large", "large"] + ["extra-small", "extra-extra-extra-large", "accessibility-extra-extra-extra-large"])
+
+    def test_bundled_parts_share_one_build_and_device_with_a_clean_install_between_them(self):
+        # 2026-12-20 (CI stage 2): short localization jobs run in order on one build and simulator.
+        groups = manifest.probe_groups()
+        parts = "localization-27-ipad-en=localization-ipad localization-27-ipad-warning=warning-ipad-compatibility"
+        result, calls = self.run_synthetic_runner(27, "all", parts=parts)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len([call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]), 1)
+        self.assertEqual(len([call for call in calls if "build-for-testing" in call]), 1)
+        runs = [call for call in calls if "test-without-building" in call]
+        command = "-only-testing:PickerTapChecks/ApplicationChecks/"
+        selected = [[arg.removeprefix(command) for arg in run if arg.startswith(command)] for run in runs]
+        self.assertEqual(selected, [list(groups["localization-ipad"]), list(groups["warning-ipad-compatibility"])])
+        uninstall = calls.index(["xcrun", "simctl", "uninstall", "00000000-0000-0000-0000-000000000001",
+                                 "jp.n624.takupoke.app-checks"])
+        self.assertLess(calls.index(runs[0]), uninstall)
+        self.assertLess(uninstall, calls.index(runs[1]))
+        self.assertIn("TAKUPOKE_UI_PART index=2 artifact=localization-27-ipad-warning probe=warning-ipad-compatibility",
+                      result.stdout)
+        for invalid in ("localization-27-ipad-en", "other-27-x=localization-ipad", "localization-27-a=b;c", "  "):
+            with self.subTest(invalid=invalid):
+                refusal, _ = self.run_synthetic_runner(27, "all", parts=invalid, refused=True)
+                self.assertEqual(refusal.returncode, 2, refusal.stdout + refusal.stderr)
+                self.assertRegex(refusal.stderr, "Invalid UI part|needs at least one part")
+
+    def test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran(self):
+        groups = manifest.probe_groups()
+        target = groups["localization-ipad"][0]
+        parts = "localization-27-ipad-en=localization-ipad localization-27-ipad-warning=warning-ipad-compatibility"
+        result, calls = self.run_synthetic_runner(27, "all", parts=parts, fail_result=target)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        later = groups["warning-ipad-compatibility"][0]
+        self.assertTrue(any(arg.endswith("/" + later) for call in calls if "test-without-building" in call for arg in call))
+        self.assertRegex(result.stdout, r"TAKUPOKE_UI_FAILED_PHASES localization-27-ipad-en:remaining localization-27-ipad-en:retry-remaining")
 
     def test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job(self):
         target = manifest.SHARDS["A"][0]

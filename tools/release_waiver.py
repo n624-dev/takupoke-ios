@@ -9,7 +9,8 @@ waivable. The two notification-delivery tests are deliberately not waivable.
 from collections import Counter
 import re
 
-from localization_test_matrix import job_tests as localization_job_tests, matrix as localization_matrix
+from localization_test_matrix import (job_for_artifact as localization_job_for_artifact,
+                                      job_tests as localization_job_tests, matrix as localization_matrix)
 from ui_test_manifest import MANUAL_CASES, MANUAL_GROUPS, NOTIFICATION_DENIAL_TEST, SHARDS, manual_selection, probe_groups, retry_results
 
 WAIVABLE_TESTS = frozenset({
@@ -43,7 +44,7 @@ FAILURE = re.compile(r"(\S+\.swift):\d+: error: -\[PickerTapChecks\.ApplicationC
 # attempt (2026-12-09 user decision): delivery itself is verified there.
 IOS26_SUBSTITUTES = {
     "testNativeSettingsLanguageChangeDeliversExistingCountdownOnce": (
-        "native-localization / Native iOS / localization-26-notification-background-ja",
+        "native-localization / Native iOS / " + localization_job_for_artifact("localization-26-notification-background-ja"),
         "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges"),
 }
 ALL_WAIVABLE = WAIVABLE_TESTS | IOS27_NOTIFICATION_TESTS
@@ -155,11 +156,10 @@ def ios26_counterpart(name, test=None):
     """The iOS 26 job holding the iOS 26 evidence for an iOS 27 job (and test), or None."""
     if test in IOS26_SUBSTITUTES and name.startswith("native-localization / Native iOS / localization-27-"):
         return IOS26_SUBSTITUTES[test][0]
-    for ios27, ios26 in (("Application iOS 27 UI ", "Application iOS 26 UI "),
-                         ("native-localization / Native iOS / localization-27-",
-                          "native-localization / Native iOS / localization-26-")):
-        if name.startswith(ios27):
-            return ios26 + name[len(ios27):]
+    if name.startswith("Application iOS 27 UI "):
+        return "Application iOS 26 UI " + name[len("Application iOS 27 UI "):]
+    if name.startswith(NATIVE_LOCALIZATION + "localization-27-"):
+        return localization_ios26_job(name)
     return None
 
 
@@ -242,8 +242,22 @@ IOS27_TWINS = (
 NATIVE_LOCALIZATION = "native-localization / Native iOS / "
 
 
+def localization_ios26_job(name):
+    """The iOS 26 localization job running the iOS 26 form of an iOS 27 job's (first) artifact.
+
+    Short jobs are bundled differently on each OS (localization_test_matrix.BUNDLES), so the
+    iOS 26 job can run more artifacts than the iOS 27 one; only shared tests are compared.
+    """
+    entry = {job["name"]: job for job in localization_matrix()}.get(name[len(NATIVE_LOCALIZATION):])
+    first = (entry["part1"] or entry["name"]) if entry else name[len(NATIVE_LOCALIZATION):]
+    ios26 = "localization-26-" + first.removeprefix("localization-27-")
+    return NATIVE_LOCALIZATION + (localization_job_for_artifact(ios26) or ios26)
+
+
 def ios26_twin(name):
     """The iOS 26 job that runs the same selection as an iOS 27 job, or None."""
+    if name.startswith(NATIVE_LOCALIZATION + "localization-27-"):
+        return localization_ios26_job(name)
     for ios27, ios26 in IOS27_TWINS:
         if name.startswith(ios27):
             return ios26 + name[len(ios27):]

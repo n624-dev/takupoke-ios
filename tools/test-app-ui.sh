@@ -19,6 +19,34 @@ evidence_dir="${TKPK_UI_EVIDENCE_DIR:-}"
 if [[ "${TKPK_UI_EVIDENCE:-0}" == "1" ]]; then
     evidence_dir="$RUNNER_TEMP/takupoke-warning-evidence-owned"
 fi
+evidence_root="$evidence_dir"
+# 2026-12-20 (CI stage 2): TKPK_UI_PARTS="artifact=probe ..." runs several probes in order on one
+# build and simulator (tools/localization_test_matrix.py BUNDLES). Each part writes its evidence
+# under its own artifact name; without it the job runs the single TKPK_UI_PROBE_CASE as before.
+part_artifacts=()
+part_probes=()
+if [[ -n "${TKPK_UI_PARTS:-}" ]]; then
+    for part in $TKPK_UI_PARTS; do
+        if [[ ! "$part" =~ ^localization-(26|27)-[a-z0-9-]+=[a-z0-9-]+$ ]]; then
+            echo "Invalid UI part: $part" >&2
+            rm -rf "$scratch_dir"
+            exit 2
+        fi
+        part_artifacts+=("${part%%=*}")
+        part_probes+=("${part#*=}")
+    done
+    # Parts run on one destination only, and at least one part is named.
+    if [[ "${#part_probes[@]}" == 0 || -z "${TKPK_TEST_IOS:-}" ]]; then
+        echo "TKPK_UI_PARTS needs at least one part and TKPK_TEST_IOS" >&2
+        rm -rf "$scratch_dir"
+        exit 2
+    fi
+    export TKPK_UI_PROBE_CASE="${part_probes[0]}"
+    evidence_dir="${evidence_root:+$evidence_root/${part_artifacts[0]}}"
+else
+    part_artifacts=("")
+    part_probes=("${TKPK_UI_PROBE_CASE:-all}")
+fi
 stage() { printf 'TAKUPOKE_RUNNER stage=%s\n' "$1" >&2; }
 start_silent_watch() {
     silent_stop_path="$scratch_dir/silent-observer.stop"
@@ -35,7 +63,7 @@ stop_silent_watch() {
 }
 summarize_failure() {
     local status="$1" logs=() log
-    for log in "$scratch_dir"/*.log; do
+    for log in "$scratch_dir"/*.log "$scratch_dir"/part-*/*.log; do
         # suite.log repeats the phase logs.
         if [[ -f "$log" && "$(basename "$log")" != suite.log ]]; then logs+=("$log"); fi
     done
@@ -183,16 +211,24 @@ for domain in ("com.apple.iphonesimulator", "com.apple.DeviceHub"):
 PY_KEYBOARD
 fi
 shard="${TKPK_UI_SHARD:-all}"
-selection_args=(--shard "$shard")
-case "${TKPK_UI_RELAUNCH_PROBE:-0}" in
-    0) ;;
-    1) selection_args+=(--relaunch-probe) ;;
-    *) exit 2 ;;
-esac
-if [[ "${TKPK_UI_PROBE_CASE:-all}" != "all" ]]; then
-    selection_args+=(--probe-case "$TKPK_UI_PROBE_CASE")
-fi
-system_size_check="$(python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode system-size)"
+select_part() {
+    selection_args=(--shard "$shard")
+    case "${TKPK_UI_RELAUNCH_PROBE:-0}" in
+        0) ;;
+        1) selection_args+=(--relaunch-probe) ;;
+        *) exit 2 ;;
+    esac
+    if [[ -n "${part_artifacts[$1]}" ]]; then
+        export TKPK_UI_PROBE_CASE="${part_probes[$1]}"
+        evidence_dir="${evidence_root:+$evidence_root/${part_artifacts[$1]}}"
+        printf 'TAKUPOKE_UI_PART index=%s artifact=%s probe=%s\n' "$(( $1 + 1 ))" "${part_artifacts[$1]}" "${part_probes[$1]}"
+    fi
+    if [[ "${TKPK_UI_PROBE_CASE:-all}" != "all" ]]; then
+        selection_args+=(--probe-case "$TKPK_UI_PROBE_CASE")
+    fi
+    system_size_check="$(python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode system-size)"
+}
+select_part 0
 device_name="${TKPK_UI_TEST_DEVICE:-iPhone 16}"
 appearance="${TKPK_UI_TEST_APPEARANCE:-light}"
 initial_text_size="${TKPK_UI_TEST_TEXT_SIZE:-large}"
@@ -615,6 +651,24 @@ PY_OWNED_UI
     # recovery/OCR, with the same gestures and case data. Keep separate input
     # Runner sessions and notification automation last. A phase is never rerun; only its failed
     # cases are retried once at the end of the job (run_deferred_retries).
+    job_failed_phases=""
+    # One pass per part (TKPK_UI_PARTS); a single-probe job makes one pass. The body keeps its
+    # original indentation so the phase logic stays as it was.
+    for part_index in "${!part_probes[@]}"; do
+    if [[ "$part_index" -gt 0 ]]; then
+        # Keep the previous part's logs and results apart; its phases have the same names.
+        previous_part="$scratch_dir/part-$part_index"
+        mkdir "$previous_part"
+        for item in "$scratch_dir"/*.log "$scratch_dir"/*.xcresult "$scratch_dir"/deferred-* "$scratch_dir/phases" "$scratch_dir/selectors"; do
+            if [[ -e "$item" ]]; then mv "$item" "$previous_part/"; fi
+        done
+        # A clean install: no authorization or data from the previous part reaches this one.
+        xcrun simctl uninstall "$simulator_id" jp.n624.takupoke.app-checks >/dev/null 2>&1 || true
+        select_part "$part_index"
+        ui_failed_phases=""
+        # Each part may keep one failure screenshot of its own, as a standalone job would.
+        simulator_ci_failure_screen_attempted=0
+    fi
     : > "$scratch_dir/suite.log"
     python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode phases > "$scratch_dir/phases"
     while IFS= read -r phase; do
@@ -670,6 +724,13 @@ PY_OWNED_UI
         python3 -B tools/notification_service_trace.py "$simulator_id" || true
     fi
     run_deferred_retries
+    if [[ -n "$ui_failed_phases" ]]; then
+        job_failed_phases="${job_failed_phases:+$job_failed_phases }${part_artifacts[$part_index]:+${part_artifacts[$part_index]}:}${ui_failed_phases// / ${part_artifacts[$part_index]:+${part_artifacts[$part_index]}:}}"
+    fi
+    done
+    ui_failed_phases="$job_failed_phases"
+    # A failed phase of an earlier part already captured its screen; the exit below is no new failure.
+    if [[ -n "$ui_failed_phases" ]]; then simulator_ci_failure_screen_attempted=1; fi
     if [[ -n "$ui_failed_phases" ]]; then
         # Every phase has run once. Fail while the owned device still exists, so the
         # cleanup collects the host, runtime and accessibility diagnostics before deleting it.

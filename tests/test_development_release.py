@@ -33,10 +33,10 @@ class DevelopmentReleaseTests(IPAFixture):
             with self.subTest(job=jobs[index]["name"]), self.assertRaises(ValueError):
                 dev.check_snapshot(run,jobs[:index]+jobs[index+1:],workflow,COMMIT,123)
 
-    def test_all_eleven_checks_preserve_original_jobs_and_require_every_manual_group(self):
+    def test_all_nine_checks_preserve_original_jobs_and_require_every_manual_group(self):
         run,jobs,workflow = self.context()
-        # 2026-12-20 (CI stage 2): the ten single-case manual jobs became four group jobs.
-        self.assertEqual(len(dev.REQUIRED),11)
+        # 2026-12-20 (CI stage 2): the ten single-case manual jobs became one group job per OS.
+        self.assertEqual(len(dev.REQUIRED),9)
         formal_only = (release_gate.WARNING_EVIDENCE_JOBS | manifest.WARNING_ROUTE_JOBS
                        | {release_gate.LOCALIZATION_JOB, release_gate.FULL_SUITE_JOB})
         self.assertEqual(dev.REQUIRED, (release_gate.REQUIRED - formal_only) | {"Check iPhone build without publishing"})
@@ -291,8 +291,8 @@ class DevelopmentReleaseTests(IPAFixture):
     def test_workflow_retains_only_fictional_screenshots_and_only_formal_release_can_write(self):
         source=(Path(__file__).resolve().parents[1]/".github/workflows/ios-release.yml").read_text()
         uploads = source.split("uses: actions/upload-artifact@")[1:]
-        # Each grouped manual job uploads up to three case artifacts (2026-12-20).
-        self.assertEqual(len(uploads), 12)
+        # Each grouped manual job uploads up to five case artifacts (2026-12-20).
+        self.assertEqual(len(uploads), 16)
         for upload in uploads:
             action = upload.split("\n      - name:", 1)[0]
             self.assertIn("name: warning-evidence-", action)

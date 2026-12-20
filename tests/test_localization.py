@@ -17,7 +17,7 @@ import check_localization as check
 import localization_test_matrix as native_jobs
 from localization_source_checks import checked_sources
 import review_ui_warning_evidence as review
-from ui_test_manifest import probe_groups
+from ui_test_manifest import MANUAL_UPLOAD_SLOTS, probe_groups
 from ui_warning_evidence import checkpoints
 
 
@@ -236,14 +236,20 @@ private extension Array {{
         groups = probe_groups()
         self.assertEqual(len({job["name"] for job in matrix}), len(matrix))
         # A grouped manual job uploads one artifact per case of its group (2026-12-20).
-        uploaded = {job["name"] for job in matrix if not job["case"]} | {
+        # A bundled job uploads one artifact per part, in order (2026-12-20).
+        cases = [f"case{index}" for index in range(1, MANUAL_UPLOAD_SLOTS + 1)]
+        parts = [f"part{index}" for index in range(1, native_jobs.PART_SLOTS + 1)]
+        uploaded = [job[key] for job in matrix if not job["case"] for key in parts if job[key]] + [
             f"localization-{job['ios']}-manual-{job[key]}" for job in matrix if job["case"]
-            for key in ("case1", "case2", "case3") if job[key]}
-        self.assertEqual(set(review.LOCALIZED_ARTIFACTS), uploaded)
+            for key in cases if job[key]]
+        self.assertEqual(len(uploaded), len(set(uploaded)))
+        self.assertEqual(set(review.LOCALIZED_ARTIFACTS), set(uploaded))
         for job in matrix:
             if job["case"]:
-                self.assertEqual(tuple(filter(None, (job["case1"], job["case2"], job["case3"]))),
-                                 native_jobs.job_tests(job))
+                self.assertEqual(tuple(filter(None, (job[key] for key in cases))), native_jobs.job_tests(job))
+                self.assertEqual(job["parts"], "")
+            else:
+                self.assertEqual([name for name, _ in native_jobs.job_parts(job)], [job[key] for key in parts if job[key]])
         required = {test for test, _ in checkpoints().values() if not test.startswith(("testNative", "testIPad"))}
         for ios in (26, 27):
             counts = Counter(test for job in matrix
@@ -252,8 +258,36 @@ private extension Array {{
                              if test in required)
             self.assertEqual(counts, Counter(required))
 
+    def test_bundled_parts_share_one_device_setup_and_need_nothing_else_before_boot(self):
+        workflow = (ROOT / ".github/workflows/ios-localization.yml").read_text(encoding="utf-8")
+        self.assertIn("TKPK_UI_PARTS: ${{ matrix.parts }}", workflow)
+        for index in range(1, native_jobs.PART_SLOTS + 1):
+            self.assertIn(f"warning-evidence-${{{{ matrix.part{index} }}}}-attempt-", workflow)
+        artifacts = {job["name"]: job for job in native_jobs.artifact_jobs()}
+        bundled = [job for job in native_jobs.matrix() if len(native_jobs.job_parts(job)) > 1]
+        self.assertEqual(len(bundled), len(native_jobs.BUNDLES))
+        preferred = {"localization-settings", "localization-notification-language-change"}
+        for job in bundled:
+            probes = [probe for _, probe in native_jobs.job_parts(job)]
+            for name, probe in native_jobs.job_parts(job):
+                self.assertEqual(artifacts[name]["probe"], probe)
+                for key in native_jobs.SHARED:
+                    self.assertEqual(artifacts[name][key], job[key])
+                phases = subprocess.run([sys.executable, "-B", str(ROOT / "tools/ui_test_manifest.py"), "--shard", "all",
+                                         "--relaunch-probe", "--probe-case", probe, "--mode", "phases"],
+                                        cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+                self.assertEqual(phases, ["remaining"])
+            # Only parts that all need the same preferred languages before boot share a simulator.
+            self.assertIn(len(preferred & set(probes)), (0, len(probes)))
+        groups = probe_groups()
+        chosen = groups["localization-notification-background"][0]
+        kept = native_jobs.selected(native_jobs.matrix(), chosen)
+        for job in kept:
+            if not job["case"]:
+                self.assertTrue(all(chosen in groups[probe] for _, probe in native_jobs.job_parts(job)))
+
     def test_notification_and_language_switch_own_required_gui_artifacts(self):
-        matrix = {job["name"]: job for job in native_jobs.matrix()}
+        matrix = {job["name"]: job for job in native_jobs.artifact_jobs()}
         probes = review.DEDICATED_NATIVE_PROBES
         self.assertEqual(len(probes), 6)
         self.assertEqual({(matrix[key]["ios"], matrix[key]["language"]) for key in review.BACKGROUND_NOTIFICATION_ARTIFACTS},

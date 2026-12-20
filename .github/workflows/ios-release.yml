@@ -456,6 +456,22 @@ jobs:
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case3 }}/
           if-no-files-found: error
           retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 4 for direct review
+        if: always() && matrix.case4 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-27-manual-${{ matrix.case4 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case4 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 5 for direct review
+        if: always() && matrix.case5 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-27-manual-${{ matrix.case5 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case5 }}/
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove the owned screenshot staging directory
         if: always()
         run: rm -rf "$RUNNER_TEMP/takupoke-warning-evidence-owned"
@@ -520,6 +536,22 @@ jobs:
         with:
           name: warning-evidence-ios-26-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case3 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 4 for direct review
+        if: always() && matrix.case4 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-26-manual-${{ matrix.case4 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case4 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain the fictional screenshots and manifests of case 5 for direct review
+        if: always() && matrix.case5 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-ios-26-manual-${{ matrix.case5 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case5 }}/
           if-no-files-found: error
           retention-days: 3
       - name: Remove the owned screenshot staging directory

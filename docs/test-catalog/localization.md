@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`42d10b9df4096e50c4a70a4940cbcced9b5997cc47be09938901868fc19383af`
+`d4938f10111800d085b83686fa48c60cee04cb716586a78f7f31292d8ed449b1`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -33,6 +33,7 @@ bash tools/test-manual-ui.sh
 - `test_compiled_resources_require_native_fallback_identity_and_both_languages`
 - `test_empty_settings_and_live_loading_have_bilingual_release_checkpoints`
 - `test_native_matrix_selects_each_registered_evidence_owner_in_english`
+- `test_bundled_parts_share_one_device_setup_and_need_nothing_else_before_boot`
 - `test_notification_and_language_switch_own_required_gui_artifacts`
 
 ## [tests/test_ui_warning_evidence.py](../../tests/test_ui_warning_evidence.py)

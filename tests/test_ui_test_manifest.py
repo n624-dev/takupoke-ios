@@ -2193,16 +2193,18 @@ METHOD
         self.assertEqual(set(declared),original|{selected,withdrawal})
         for group, members in manifest.MANUAL_GROUPS.items():
             self.assertEqual(manifest.manual_selection(group), members)
-            self.assertLessEqual(len(members), 3)
+            self.assertLessEqual(len(members), manifest.MANUAL_UPLOAD_SLOTS)
+        # 2026-12-20 (user decision): one group of about 60 minutes.
+        self.assertEqual(list(manifest.MANUAL_GROUPS), ["group-1"])
         for case in manifest.MANUAL_CASES:
             self.assertEqual(manifest.manual_selection(case), (case,))
         with self.assertRaises(ValueError):
             manifest.manual_selection("group-9")
         expanded = {f"Manual correction iOS {ios} / {group}" for ios in (26, 27) for group in manifest.MANUAL_GROUPS}
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
-        self.assertEqual(len(expanded), 4)
-        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 12)
-        self.assertEqual(len(release_gate.REQUIRED), 22)  # W1/W2 on both OSes, six environment checks, localization, full suite.
+        self.assertEqual(len(expanded), 2)
+        self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 10)
+        self.assertEqual(len(release_gate.REQUIRED), 20)  # W1/W2 on both OSes, six environment checks, localization, full suite.
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.group }}", manual)
         self.assertIn("ref: ${{ github.sha }}", manual)
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', manual)
@@ -2227,10 +2229,11 @@ METHOD
             self.assertIn(f"TKPK_EXPECTED_IOS_SDK: '{sdk}'", block)
             self.assertIn(f"TKPK_SIMULATOR_FRONTEND: {'gui' if ios == 26 else 'headless'}", block)
             # Each case of the group keeps its own evidence artifact for the release review.
-            for index in (1, 2, 3):
+            for index in range(1, manifest.MANUAL_UPLOAD_SLOTS + 1):
                 self.assertIn(f"name: warning-evidence-ios-{ios}-manual-${{{{ matrix.case{index} }}}}-attempt-", block)
                 self.assertIn(f"path: ${{{{ runner.temp }}}}/takupoke-warning-evidence-owned/${{{{ matrix.case{index} }}}}/", block)
-            self.assertIn("if: always() && matrix.case3 != ''", block)
+            for index in range(2, manifest.MANUAL_UPLOAD_SLOTS + 1):
+                self.assertIn(f"if: always() && matrix.case{index} != ''", block)
             budget = 'python3 -B tools/timed_command.py --timeout 5700 --cleanup-grace 120 "Manual preparation and UI runner" bash -euo pipefail -c'
             self.assertIn(budget, block)
             prepare = f"python3 -B tools/prepare-ios{ios}-runtime.py"

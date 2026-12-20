@@ -65,6 +65,7 @@ jobs:
       TKPK_UI_LANGUAGE: ${{ matrix.language }}
       TKPK_UI_TEST_DEVICE: ${{ matrix.device }}
       TKPK_UI_PROBE_CASE: ${{ matrix.probe }}
+      TKPK_UI_PARTS: ${{ matrix.parts }}
       TKPK_UI_TEST_APPEARANCE: ${{ matrix.appearance }}
       TKPK_UI_TEST_TEXT_SIZE: ${{ matrix.textSize }}
       TKPK_MANUAL_CASE: ${{ matrix.case }}
@@ -94,12 +95,30 @@ jobs:
       - name: Test localized manual correction and recovery
         if: matrix.case != ''
         run: bash tools/test-manual-ui.sh
-      - name: Retain localized fictional screenshots and manifests for direct review
+      # A bundled job runs up to three localized artifacts in order and uploads each under its own
+      # name (tools/localization_test_matrix.py BUNDLES, 2026-12-20).
+      - name: Retain localized fictional screenshots and manifests of part 1 for direct review
         if: always() && matrix.case == ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: warning-evidence-${{ matrix.name }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/
+          name: warning-evidence-${{ matrix.part1 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.part1 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain localized fictional screenshots and manifests of part 2 for direct review
+        if: always() && matrix.case == '' && matrix.part2 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-${{ matrix.part2 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.part2 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain localized fictional screenshots and manifests of part 3 for direct review
+        if: always() && matrix.case == '' && matrix.part3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-${{ matrix.part3 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.part3 }}/
           if-no-files-found: error
           retention-days: 3
       # A grouped manual job uploads each case as its own artifact (2026-12-20, CI stage 2).
@@ -125,6 +144,22 @@ jobs:
         with:
           name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case3 }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case3 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain localized manual case 4 screenshots and manifests for direct review
+        if: always() && matrix.case != '' && matrix.case4 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case4 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case4 }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain localized manual case 5 screenshots and manifests for direct review
+        if: always() && matrix.case != '' && matrix.case5 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warning-evidence-localization-${{ matrix.ios }}-manual-${{ matrix.case5 }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/takupoke-warning-evidence-owned/${{ matrix.case5 }}/
           if-no-files-found: error
           retention-days: 3
       - name: Remove the owned screenshot staging directory

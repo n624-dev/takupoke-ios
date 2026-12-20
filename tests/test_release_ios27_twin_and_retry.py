@@ -14,7 +14,7 @@ from test_release_waiver import COMMIT, FILES, GateWaiverTests, case, log
 W2_27 = "Application iOS 27 UI W2"
 W2_26 = "Application iOS 26 UI W2"
 SCREENS_27 = "native-localization / Native iOS / localization-27-screens-en"
-SCREENS_26 = "native-localization / Native iOS / localization-26-screens-en"
+SCREENS_26 = "native-localization / Native iOS / localization-26-screens-en+notification-background-en+errors-permission"
 MANUAL_27, MANUAL_26 = "Manual correction iOS 27 / ", "Manual correction iOS 26 / "
 
 
