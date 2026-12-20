@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`9df26c56d5a8b750fcf3977cb3f03ff672c1aa02523b19328270120bd0200ee0`
+`b07d325d6529660ac60354ebe77e431ef0fb50142799d622f500ab10cb287b9e`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -19,6 +19,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - [Takupoke/ServiceStatusView.swift](../../Takupoke/ServiceStatusView.swift)
 - [Takupoke/StatusPresentation.swift](../../Takupoke/StatusPresentation.swift)
 - [Takupoke/StatusRow.swift](../../Takupoke/StatusRow.swift)
+- [Takupoke/FileCheckRun.swift](../../Takupoke/FileCheckRun.swift)
+- [Takupoke/FileCheckCenter.swift](../../Takupoke/FileCheckCenter.swift)
 
 ## [tests/ServiceStatusTests.swift](../../tests/ServiceStatusTests.swift)
 
@@ -129,3 +131,15 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
+
+## [tests/FileCheckRunTests.swift](../../tests/FileCheckRunTests.swift)
+
+- `testProgressCountsFinishedFilesAndNamesTheCurrentStep`
+- `testAllUnchangedStillReportsTheCompletedCheck`
+- `testUpdatedReanalyzedAndUnchangedAreDistinguished`
+- `testPartialFailureNamesTheFileAndIsNotReportedAsAllGood`
+- `testCancellationReportsHowManyFilesFinished`
+- `testOlderOrAutomaticStatusesAreNotThisRunsAnswer`
+- `testRetryInProgressAndDeferredFilesKeepWaiting`
+- `testFilesWithoutAnyAnswerAreReportedAsNotChecked`
+- `testEmptyRunIsFinishedWithoutAMessage`
