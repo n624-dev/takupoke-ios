@@ -16,6 +16,12 @@ CONFIG = ROOT / "distribution/config.json"
 NOTES = ROOT / "distribution/release-notes.txt"
 ICON = ROOT / "Takupoke/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 ASSETS = ("takupoke.ipa", "altstore-source.json", "icon.png", "release.json")
+# #250 prototype: the app and its one widget extension share an App Group, which AltStore registers
+# from the entitlements of the ad-hoc signature (tools/build-ios.sh). Sources must list every
+# entitlement; AltStore refuses an app whose entitlements differ from them.
+APP_GROUP = "group.io.github.n624dev.takupoke"
+ENTITLEMENTS = {"com.apple.security.application-groups": [APP_GROUP]}
+WIDGET = "PlugIns/TakupokeWidget.appex/"
 
 
 def read_config():
@@ -64,8 +70,14 @@ def inspect_ipa(ipa, config, version, build, commit):
         infos = [p for p in paths if re.fullmatch(r"Payload/[^/]+\.app/Info.plist", p)]
         if len(infos) != 1:
             raise ValueError("IPA must contain exactly one application")
-        if any(".appex/" in p or "embedded.mobileprovision" in p or "_CodeSignature/" in p for p in paths):
-            raise ValueError("Extensions and signed bundles require an updated permission policy")
+        root = infos[0].removesuffix("Info.plist")
+        if any("embedded.mobileprovision" in p for p in paths):
+            raise ValueError("Unexpected signing profile in the unsigned build")
+        if any(".appex/" in p and not p.startswith(root + WIDGET) for p in paths):
+            raise ValueError("Only the widget extension may be included")
+        if any("_CodeSignature/" in p and not p.startswith((root + "_CodeSignature/", root + WIDGET + "_CodeSignature/"))
+               for p in paths):
+            raise ValueError("Unexpected nested signature")
         info = plistlib.loads(archive.read(infos[0]))
         required = {
             "CFBundleIdentifier": config["bundleIdentifier"],
@@ -82,7 +94,6 @@ def inspect_ipa(ipa, config, version, build, commit):
             raise ValueError("An iPhone device build is required")
         if any(key.endswith("UsageDescription") for key in info):
             raise ValueError("Declare new privacy permissions in the Source before release")
-        root = infos[0].removesuffix("Info.plist")
         executable = info.get("CFBundleExecutable", "")
         if not executable or "/" in executable:
             raise ValueError("Invalid executable name")
@@ -97,6 +108,9 @@ def inspect_ipa(ipa, config, version, build, commit):
             "読み取り結果をすべてコピー".encode(),
         )):
             raise ValueError("Internal diagnostics must not be included in public builds")
+        if signed_entitlements(executable_bytes) != ENTITLEMENTS:
+            raise ValueError("The app must be signed with exactly the declared entitlements")
+        inspect_widget(archive, paths, root + WIDGET, config, version, build)
         for policy in ("terms", "privacy"):
             policy_path = root + f"LegalDocuments/{policy}.txt"
             if policy_path not in paths or not archive.read(policy_path).strip():
@@ -107,6 +121,47 @@ def inspect_ipa(ipa, config, version, build, commit):
         if root + "Assets.car" not in paths:
             raise ValueError("Compiled asset catalog is missing")
     return info
+
+
+def signed_entitlements(executable):
+    """The entitlements plist embedded in an ad-hoc code signature, or None."""
+    start = executable.find(b"<?xml")
+    while start >= 0:
+        end = executable.find(b"</plist>", start)
+        if end < 0:
+            return None
+        try:
+            value = plistlib.loads(executable[start:end + len(b"</plist>")])
+        except Exception:
+            value = None
+        if isinstance(value, dict) and any(key.startswith("com.apple.") for key in value):
+            return value
+        start = executable.find(b"<?xml", end)
+    return None
+
+
+def inspect_widget(archive, paths, widget, config, version, build):
+    if widget + "Info.plist" not in paths:
+        raise ValueError("The widget extension is missing")
+    info = plistlib.loads(archive.read(widget + "Info.plist"))
+    required = {
+        "CFBundleIdentifier": config["bundleIdentifier"] + ".widget",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": build,
+        "CFBundlePackageType": "XPC!",
+    }
+    for key, expected in required.items():
+        if info.get(key) != expected:
+            raise ValueError(f"Widget metadata mismatch: {key}")
+    if info.get("NSExtension", {}).get("NSExtensionPointIdentifier") != "com.apple.widgetkit-extension":
+        raise ValueError("The extension must be a WidgetKit extension")
+    if any(key.endswith("UsageDescription") for key in info):
+        raise ValueError("Declare new privacy permissions in the Source before release")
+    executable = info.get("CFBundleExecutable", "")
+    if not executable or "/" in executable:
+        raise ValueError("Invalid widget executable name")
+    if signed_entitlements(archive.read(widget + executable)) != ENTITLEMENTS:
+        raise ValueError("The widget must be signed with exactly the declared entitlements")
 
 
 def make_source(config, version, build, size, date, notes):
@@ -139,7 +194,7 @@ def make_source(config, version, build, size, date, notes):
             "tintColor": config["tintColor"],
             "category": "utilities",
             "versions": [item],
-            "appPermissions": {"entitlements": [], "privacy": {}},
+            "appPermissions": {"entitlements": sorted(ENTITLEMENTS), "privacy": {}},
         }],
         "news": [],
     }

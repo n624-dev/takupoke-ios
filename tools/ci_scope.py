@@ -52,7 +52,9 @@ APP_AREAS = {
         r"JapaneseDateDisplay\.swift", r"MainColor\.swift", r"LoadingRow\.swift", r"BoundedHTTPResponse\.swift",
         r"BoundedXML\.swift", r"CancellationLinkedTask\.swift", r"BackgroundRefresh\.swift", r"Info\.plist",
         r"InfoPlist\.xcstrings", r"Localizable\.xcstrings", r"Assets\.xcassets", r"AppIcon\.icon",
-        r"PrivacyInfo\.xcprivacy", r"StatusPresentation\.swift", r"StatusRow\.swift"),
+        r"PrivacyInfo\.xcprivacy", r"StatusPresentation\.swift", r"StatusRow\.swift",
+        # #250: the widget snapshot is written by the app shell and its App Group is a signing change.
+        r"WidgetSnapshot\.swift", r"NextLessonWidgetText\.swift", r"Takupoke\.entitlements"),
         checks=(), tests=()),
     "timetable": dict(files=(
         r"Timetable(?!Times)\w*(\+\w+)?\.swift", r"Home\w*\.swift"),

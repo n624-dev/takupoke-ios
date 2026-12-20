@@ -1,3 +1,14 @@
+## 2026-12-20 「次の授業」ウィジェットの試作（#250）
+
+- Linux Swift 6.4.3で `bash tools/test-parsing.sh` を実行し、861件が成功、失敗0。`WidgetSnapshotTests` の5件を含む。授業中・次の授業・終了後・授業なし・日付切れの表示と、更新時刻（授業の開始・終了と日本時間の翌0時）を架空の授業で確認した。
+- `python3 -B -m unittest discover -s tests` が成功した。次の2点を確かめた。
+  - ウィジェット拡張のプロジェクト構成と、UIテスト用プロジェクトからの除去。
+  - IPA内の拡張とApp Groupの署名entitlements、Sourceの `appPermissions.entitlements`。
+- `docs/ui-test-failures.md` を「widget」「ウィジェット」で照合した。該当はSimulator内のホーム画面のメモリ計測だけで、この変更に関わる失敗はない。UIテストではウィジェット拡張を除いたプロジェクトを使うため、Simulator内の常駐は増えない。
+- 未確認の項目:
+  - Apple SDKでのビルドとウィジェットの描画（Actionsで確認する）。
+  - AltStoreでのインストール・署名更新・ウィジェットの追加、更新後もApp Groupのデータが残ること（実機で確認する）。手順は [ウィジェット](widget.md)。
+
 ## 2026-12-05 VoiceOver・Files・手動訂正の失敗修正
 
 - 統合CI 47465441580は手動訂正の限定ワークフローを実行するLinuxテストで停止した。GitHubが実ジョブに渡す撮影設定・SDK・一時領域を同じテストに渡し、撮影ありのSDK 27.2・対象外SDK、準備失敗、タイムアウトと一時領域の回収を確認した。`test_manual_ui_runner.py` はLinuxで7件成功。Appleの操作は前段の失敗で未実行。 [失敗ログ](https://github.com/n624-dev/takupoke-ios/actions/runs/47465441580/job/145500948349)

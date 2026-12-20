@@ -1,12 +1,13 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`d3c64054d4c226a156aa0ee2e2f4e3c1e5fc3241dcefbff33a1e370df9b79ea2`
+`5d512189eab04ce25cbab3da0acaef6897372d2c3bc711a57fb1de635939ca89`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
 ```bash
 python3 -B -m unittest discover -s tests -v
+bash tools/test-parsing.sh --filter WidgetSnapshotTests
 ```
 
 ## 変更時に確認するソース
@@ -14,6 +15,12 @@ python3 -B -m unittest discover -s tests -v
 - [Package.swift](../../Package.swift)
 - [Takupoke.xcodeproj/project.pbxproj](../../Takupoke.xcodeproj/project.pbxproj)
 - [Takupoke.xcodeproj/project.xcworkspace/contents.xcworkspacedata](../../Takupoke.xcodeproj/project.xcworkspace/contents.xcworkspacedata)
+- [Takupoke/NextLessonWidgetText.swift](../../Takupoke/NextLessonWidgetText.swift)
+- [Takupoke/Takupoke.entitlements](../../Takupoke/Takupoke.entitlements)
+- [Takupoke/WidgetSnapshot.swift](../../Takupoke/WidgetSnapshot.swift)
+- [TakupokeWidget/Info.plist](../../TakupokeWidget/Info.plist)
+- [TakupokeWidget/NextLessonWidget.swift](../../TakupokeWidget/NextLessonWidget.swift)
+- [TakupokeWidget/TakupokeWidget.entitlements](../../TakupokeWidget/TakupokeWidget.entitlements)
 - [tools/build-ios-app.sh](../../tools/build-ios-app.sh)
 - [tools/build-ios.sh](../../tools/build-ios.sh)
 - [tools/ci_scope.py](../../tools/ci_scope.py)
@@ -28,6 +35,35 @@ python3 -B -m unittest discover -s tests -v
 - [tools/release_waiver.py](../../tools/release_waiver.py)
 - [tools/resolve-xcode-packages.sh](../../tools/resolve-xcode-packages.sh)
 - [tools/timed_command.py](../../tools/timed_command.py)
+
+## [tests/ObservedScreenGeometryTests.swift](../../tests/ObservedScreenGeometryTests.swift)
+
+- `testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold`
+- `testIPadCompatibilityUsesTheWindowInTheSameCoordinatesAsItsBarsAndWarning`
+- `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
+- `testPresentedCountdownNoticeFitsItsSheetBelowThePresentingTabBar`
+- `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
+- `testRowHeightComparisonAllowsOnlyOnePhysicalPixel`
+- `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
+- `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
+- `testAdjacentWarningRowsRejectVisibleOverlapButAcceptPointRounding`
+- `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`
+- `testObservedClippedRowsUseBoundedDragTowardBodyCenter`
+- `testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry`
+- `testHorizontalDragRevealsAllFourEnlargedWeekCardsWithinTheObservedGrid`
+- `testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible`
+- `testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea`
+- `testShortenedDragUsesTheVisibleSectionHeadingBeforeTheDayHeaderAppears`
+- `testUnresolvedPresentFooterNeverMakesBodyVisible`
+- `testAbsentResolvedAndCoveringFooterHaveDifferentVisibleBounds`
+
+## [tests/WidgetSnapshotTests.swift](../../tests/WidgetSnapshotTests.swift)
+
+- `testShowsTheNextOrCurrentLessonAndThenTheEndOfTheDay`
+- `testAnotherDayOrFormatIsStale`
+- `testClassIsShownOnlyForSeveralClasses`
+- `testRefreshesAtEveryLessonBoundaryAndAtMidnight`
+- `testRoundTripAndAltStoreGroupIdentifier`
 
 ## [tests/test_ci_scope.py](../../tests/test_ci_scope.py)
 
@@ -94,12 +130,15 @@ python3 -B -m unittest discover -s tests -v
 
 - `test_native_and_iphone_build_run_the_package_material_checks`
 - `test_application_target_compiles_every_production_swift_file`
+- `test_widget_target_is_embedded_with_exactly_the_shared_sources_and_entitlements`
+- `test_ui_check_projects_build_the_app_without_the_widget`
 - `test_source_matches_ipa_and_immutable_download`
 - `test_notes_are_snapshotted_and_must_match_source`
 - `test_repository_release_notes_are_valid`
 - `test_missing_or_empty_notes_stop_generation`
 - `test_metadata_mismatches_fail_before_source_generation`
 - `test_undeclared_permissions_and_profiles_fail`
+- `test_widget_extension_and_app_group_entitlements_are_exactly_declared`
 - `test_public_release_excludes_diagnostics_and_requires_bundled_policies`
 - `test_numeric_return_positions_does_not_enable_internal_exports`
 - `test_fixed_refresh_trace_does_not_enable_full_text_exports`
@@ -207,12 +246,6 @@ python3 -B -m unittest discover -s tests -v
 - `test_any_unwaivable_failure_still_blocks`
 - `test_without_waiver_a_failed_check_is_rejected_immediately`
 
-## [tests/test_workflow_keys.py](../../tests/test_workflow_keys.py)
-
-- `test_detector_finds_a_repeated_input_type`
-- `test_no_workflow_repeats_a_key`
-- `test_unit_tests_never_inherit_the_job_simulator_runtime`
-
 ## [tests/test_timed_command.py](../../tests/test_timed_command.py)
 
 - `test_deadline_fails_and_reclaims_term_ignoring_child_without_touching_other_groups`
@@ -221,29 +254,14 @@ python3 -B -m unittest discover -s tests -v
 - `test_child_output_and_exit_status_are_preserved`
 - `test_cancellation_reaches_child_and_allows_its_cleanup`
 
+## [tests/test_workflow_keys.py](../../tests/test_workflow_keys.py)
+
+- `test_detector_finds_a_repeated_input_type`
+- `test_no_workflow_repeats_a_key`
+- `test_unit_tests_never_inherit_the_job_simulator_runtime`
+
 ## [tests/test_xcode_package_resolution.py](../../tests/test_xcode_package_resolution.py)
 
 - `test_transient_dependency_failure_is_bounded_and_can_recover`
 - `test_exhausted_resolution_preserves_failure_status`
 - `test_cancellation_status_is_never_retried`
-
-## [tests/ObservedScreenGeometryTests.swift](../../tests/ObservedScreenGeometryTests.swift)
-
-- `testMinimumCardHeightAcceptsOnlyOneRepresentableStepBelowTheThreshold`
-- `testIPadCompatibilityUsesTheWindowInTheSameCoordinatesAsItsBarsAndWarning`
-- `testCoherentBodyViewportKeepsAllOccludersAndRejectsUnknownGeometry`
-- `testPresentedCountdownNoticeFitsItsSheetBelowThePresentingTabBar`
-- `testObservedEqualPhysicalEdgesSurviveFloatingPointArithmetic`
-- `testRowHeightComparisonAllowsOnlyOnePhysicalPixel`
-- `testInitialWeekViewportRequiresRenderedCardContentWithItsActualOffset`
-- `testPhysicalAndFractionalPixelClippingIsStillRejectedOnEveryEdge`
-- `testAdjacentWarningRowsRejectVisibleOverlapButAcceptPointRounding`
-- `testEmptyNonFiniteAndInvalidScaleDoNotBecomeVisible`
-- `testObservedClippedRowsUseBoundedDragTowardBodyCenter`
-- `testUnusableOversizeOrAlreadyVisibleRowsNeverInventScrollGeometry`
-- `testHorizontalDragRevealsAllFourEnlargedWeekCardsWithinTheObservedGrid`
-- `testClippedScrollLabelOffersOnlyPointsWithBothDragEndpointsVisible`
-- `testEnlargedWeekHeaderCanBeReachedFromWarningTextAndThenItsOwnVisibleArea`
-- `testShortenedDragUsesTheVisibleSectionHeadingBeforeTheDayHeaderAppears`
-- `testUnresolvedPresentFooterNeverMakesBodyVisible`
-- `testAbsentResolvedAndCoveringFooterHaveDifferentVisibleBounds`

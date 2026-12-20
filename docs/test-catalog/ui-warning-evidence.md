@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`c76e7d37cdceeaeb9396846fe7ddeb44ee471322e42719b1ef1cdbf5b5aef340`
+`bde2eb1707b5afbe3df39d95290f4bc0d205366b7d89988cb55181a3ac66b761`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -107,12 +107,15 @@ bash tools/test-manual-ui.sh
 
 - `test_native_and_iphone_build_run_the_package_material_checks`
 - `test_application_target_compiles_every_production_swift_file`
+- `test_widget_target_is_embedded_with_exactly_the_shared_sources_and_entitlements`
+- `test_ui_check_projects_build_the_app_without_the_widget`
 - `test_source_matches_ipa_and_immutable_download`
 - `test_notes_are_snapshotted_and_must_match_source`
 - `test_repository_release_notes_are_valid`
 - `test_missing_or_empty_notes_stop_generation`
 - `test_metadata_mismatches_fail_before_source_generation`
 - `test_undeclared_permissions_and_profiles_fail`
+- `test_widget_extension_and_app_group_entitlements_are_exactly_declared`
 - `test_public_release_excludes_diagnostics_and_requires_bundled_policies`
 - `test_numeric_return_positions_does_not_enable_internal_exports`
 - `test_fixed_refresh_trace_does_not_enable_full_text_exports`

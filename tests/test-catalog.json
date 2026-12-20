@@ -2,6 +2,7 @@
   "code_roots": [
     "Takupoke",
     "Takupoke.xcodeproj",
+    "TakupokeWidget",
     "Vendor",
     "tools",
     "tests",
@@ -683,12 +684,19 @@
       "title": "IPA・AltStore・公開ゲート・ビルド・一時領域",
       "environment": "Linux Python／Apple iPhone SDK。AltStore導入は実機限定",
       "commands": [
-        "python3 -B -m unittest discover -s tests -v"
+        "python3 -B -m unittest discover -s tests -v",
+        "bash tools/test-parsing.sh --filter WidgetSnapshotTests"
       ],
       "sources": [
         "Package.swift",
         "Takupoke.xcodeproj/project.pbxproj",
         "Takupoke.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
+        "Takupoke/NextLessonWidgetText.swift",
+        "Takupoke/Takupoke.entitlements",
+        "Takupoke/WidgetSnapshot.swift",
+        "TakupokeWidget/Info.plist",
+        "TakupokeWidget/NextLessonWidget.swift",
+        "TakupokeWidget/TakupokeWidget.entitlements",
         "tools/build-ios-app.sh",
         "tools/build-ios.sh",
         "tools/ci_scope.py",
@@ -705,6 +713,8 @@
         "tools/timed_command.py"
       ],
       "checks": [
+        "tests/ObservedScreenGeometryTests.swift",
+        "tests/WidgetSnapshotTests.swift",
         "tests/test_ci_scope.py",
         "tests/test_coreai_runtime_packaging.py",
         "tests/test_development_publish_dispatch.py",
@@ -715,10 +725,9 @@
         "tests/test_release_gate.py",
         "tests/test_release_ios27_twin_and_retry.py",
         "tests/test_release_waiver.py",
-        "tests/test_workflow_keys.py",
         "tests/test_timed_command.py",
-        "tests/test_xcode_package_resolution.py",
-        "tests/ObservedScreenGeometryTests.swift"
+        "tests/test_workflow_keys.py",
+        "tests/test_xcode_package_resolution.py"
       ]
     },
     {

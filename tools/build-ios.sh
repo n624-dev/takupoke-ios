@@ -33,12 +33,23 @@ assert info["CFBundleIcons"]["CFBundlePrimaryIcon"]["CFBundleIconName"] == "AppI
 assert (app / "Assets.car").is_file()
 print("Verified compiled portrait setting and app icon resources.")
 PYICON
-# This initial app has no entitlements. Stop if capabilities are introduced
-# without updating the source generation and permission checks.
+# The build has no signing profile; AltStore signs it on the device.
 if [[ -e "$app_path/embedded.mobileprovision" ]]; then
     echo 'Unexpected signing profile in unsigned app.' >&2
     exit 1
 fi
+# #250 prototype: the app and its widget extension share an App Group. AltStore registers the group
+# from the entitlements it reads from each executable, so sign both ad hoc with exactly the
+# entitlements files (the extension first, inside the app). tools/release.py checks the result.
+widget_path="$app_path/PlugIns/TakupokeWidget.appex"
+test -f "$widget_path/Info.plist"
+test -x "$widget_path/TakupokeWidget"
+/usr/bin/codesign --force --sign - --timestamp=none \
+    --entitlements TakupokeWidget/TakupokeWidget.entitlements "$widget_path"
+/usr/bin/codesign --force --sign - --timestamp=none \
+    --entitlements Takupoke/Takupoke.entitlements "$app_path"
+/usr/bin/codesign --verify --strict "$widget_path"
+/usr/bin/codesign --verify --strict "$app_path"
 /usr/bin/ditto "$app_path" "$scratch_dir/Payload/Takupoke.app"
 /usr/bin/ditto -c -k --keepParent "$scratch_dir/Payload" "$output_dir/takupoke.ipa"
 python3 -B tools/release.py generate \

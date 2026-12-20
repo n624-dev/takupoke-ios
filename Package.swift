@@ -85,6 +85,7 @@ let package = Package(
                     "LinksView.swift",
                     "SafariLinkView.swift",
                     "LinkRow.swift",
+                    "Takupoke.entitlements",
                 ] + mappingExcludes,
                 sources: [
                     "MainColor.swift", "CancellationLinkedTask.swift", "BoundedHTTPResponse.swift", "StatusPresentation.swift", "ServiceStatus.swift",
@@ -158,6 +159,7 @@ let package = Package(
                     "LinksAPI.swift",
                     "LinksStore.swift",
                     "LinkSearch.swift",
+                    "WidgetSnapshot.swift",
                 ] + mappingSources, resources: [.copy("RecoveryPromptResources/field-extraction-v4.txt")]),
         .testTarget(name: "ParsingTests", dependencies: ["TakupokeParsing", "ZIPFoundation", .product(name: "GRDB", package: "GRDB.swift")], path: "tests",
                     exclude: [
@@ -208,7 +210,7 @@ let package = Package(
                     "MaterialPickerLayoutTests.swift",
                     "MaterialLibraryChecks.swift", "WebPDFChecks.swift",
                     "ObservedScreenGeometryTests.swift", "Support/ObservedScreenGeometry.swift",
-                    "SchoolDateTests.swift", "JapaneseDateDisplayTests.swift",
+                    "SchoolDateTests.swift", "JapaneseDateDisplayTests.swift", "WidgetSnapshotTests.swift",
                     "SchoolDataRetentionTests.swift", "SchoolDataRecoveryTests.swift",
                     "ScheduleNotificationTests.swift",
                     "TimetableScheduleTests.swift",

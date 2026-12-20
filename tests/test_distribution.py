@@ -72,6 +72,64 @@ class ProjectSourcesTests(unittest.TestCase):
         self.assertEqual(set(paths), {path.name for path in (root / "Takupoke").glob("*.swift")})
 
 
+class WidgetProjectTests(unittest.TestCase):
+    """#250 prototype: one WidgetKit extension embedded in the app, sharing one App Group."""
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def objects(self):
+        project = (self.ROOT / "Takupoke.xcodeproj/project.pbxproj").read_text()
+        return dict(re.findall(r"(?m)^\s*([A-F0-9]{24}) = \{([^{}]*)\};", project)), project
+
+    def test_widget_target_is_embedded_with_exactly_the_shared_sources_and_entitlements(self):
+        objects, project = self.objects()
+        widgets = [key for key, body in objects.items() if 'productType = "com.apple.product-type.app-extension";' in body]
+        self.assertEqual(len(widgets), 1)
+        widget = objects[widgets[0]]
+        phases = re.findall(r"[A-F0-9]{24}", re.search(r"buildPhases = \(([^)]*)\);", widget)[1])
+        files = {}
+        for phase in phases:
+            kind = re.search(r"isa = (\w+);", objects[phase])[1]
+            builds = re.findall(r"[A-F0-9]{24}", re.search(r"\bfiles = \(([^)]*)\);", objects[phase])[1])
+            files[kind] = sorted(re.search(r'path = "?([^";]+)"?;', objects[re.search(r"fileRef = ([A-F0-9]{24});", objects[b])[1]])[1]
+                                 for b in builds)
+        self.assertEqual(files["PBXSourcesBuildPhase"], ["NextLessonWidget.swift", "NextLessonWidgetText.swift", "WidgetSnapshot.swift"])
+        self.assertEqual(files["PBXResourcesBuildPhase"], ["Localizable.xcstrings"])
+        self.assertEqual(files["PBXFrameworksBuildPhase"], [])
+        # The app builds the extension first and embeds it among its plug-ins.
+        self.assertRegex(project, r"dstSubfolderSpec = 13; files = \([A-F0-9]{24}\); name = \"Embed Foundation Extensions\"")
+        self.assertIn(f"target = {widgets[0]}; targetProxy", project)
+        self.assertEqual(project.count("CODE_SIGN_ENTITLEMENTS = Takupoke/Takupoke.entitlements;"), 2)
+        self.assertEqual(project.count("CODE_SIGN_ENTITLEMENTS = TakupokeWidget/TakupokeWidget.entitlements;"), 2)
+        self.assertEqual(project.count("PRODUCT_BUNDLE_IDENTIFIER = io.github.n624dev.takupoke.widget;"), 2)
+        self.assertEqual(project.count("APPLICATION_EXTENSION_API_ONLY = YES;"), 2)
+        for path in ("Takupoke/Takupoke.entitlements", "TakupokeWidget/TakupokeWidget.entitlements"):
+            self.assertEqual(plistlib.loads((self.ROOT / path).read_bytes()), release.ENTITLEMENTS)
+        info = plistlib.loads((self.ROOT / "TakupokeWidget/Info.plist").read_bytes())
+        self.assertEqual(info["NSExtension"], {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"})
+        self.assertEqual(info["CFBundlePackageType"], "XPC!")
+        build = (self.ROOT / "tools/build-ios.sh").read_text()
+        self.assertLess(build.index("--entitlements TakupokeWidget/TakupokeWidget.entitlements"),
+                        build.index("--entitlements Takupoke/Takupoke.entitlements"))
+        self.assertLess(build.index("--entitlements Takupoke/Takupoke.entitlements"), build.index("/usr/bin/ditto"))
+
+    def test_ui_check_projects_build_the_app_without_the_widget(self):
+        import app_test_project
+        real = {"rootObject": "R", "objects": {
+            "R": {"isa": "PBXProject", "targets": ["D00000000000000000000001", "W"]},
+            "D00000000000000000000001": {"isa": "PBXNativeTarget", "dependencies": ["T"], "buildPhases": ["S", "E"]},
+            "W": {"isa": "PBXNativeTarget", "productType": "com.apple.product-type.app-extension"},
+            "T": {"isa": "PBXTargetDependency", "target": "W"},
+            "S": {"isa": "PBXSourcesBuildPhase"}, "E": {"isa": "PBXCopyFilesBuildPhase"},
+            "C": {"isa": "XCBuildConfiguration", "buildSettings": {"CODE_SIGN_ENTITLEMENTS": "Takupoke/Takupoke.entitlements"}},
+        }}
+        app_test_project.without_widget_extension(real)
+        objects = real["objects"]
+        self.assertEqual(objects["R"]["targets"], ["D00000000000000000000001"])
+        self.assertEqual(objects["D00000000000000000000001"]["dependencies"], [])
+        self.assertEqual(objects["D00000000000000000000001"]["buildPhases"], ["S"])
+        self.assertNotIn("CODE_SIGN_ENTITLEMENTS", objects["C"]["buildSettings"])
+
+
 class IPAFixture(unittest.TestCase):
     def setUp(self):
         self.scratch = tempfile.TemporaryDirectory(prefix="takupoke-test-")
@@ -95,12 +153,31 @@ class IPAFixture(unittest.TestCase):
             "TakupokeCommit": COMMIT,
         }
 
-    def write_ipa(self, extra=None, executable=b"SYNTHETIC", policies=True):
+    @staticmethod
+    def signature(entitlements=None):
+        """A synthetic stand-in for the entitlements an ad-hoc signature embeds (#250)."""
+        value = release.ENTITLEMENTS if entitlements is None else entitlements
+        return b"SYNTHETIC-SIGNATURE" + plistlib.dumps(value)
+
+    def write_ipa(self, extra=None, executable=b"SYNTHETIC", policies=True, entitlements=None,
+                  widget=True, widget_info=None, widget_entitlements=None):
         with zipfile.ZipFile(self.output / "takupoke.ipa", "w") as archive:
             root = "Payload/Takupoke.app/"
             archive.writestr(root + "Info.plist", plistlib.dumps(self.info, fmt=plistlib.FMT_BINARY))
             # Deliberately synthetic; this fixture is never released or installed.
-            archive.writestr(root + "Takupoke", b"\xcf\xfa\xed\xfe" + executable)
+            archive.writestr(root + "Takupoke", b"\xcf\xfa\xed\xfe" + executable + self.signature(entitlements))
+            archive.writestr(root + "_CodeSignature/CodeResources", b"SYNTHETIC")
+            if widget:
+                plugin = root + "PlugIns/TakupokeWidget.appex/"
+                info = {"CFBundleIdentifier": self.config["bundleIdentifier"] + ".widget",
+                        "CFBundleShortVersionString": self.info["CFBundleShortVersionString"],
+                        "CFBundleVersion": self.info["CFBundleVersion"], "CFBundlePackageType": "XPC!",
+                        "CFBundleExecutable": "TakupokeWidget",
+                        "NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}
+                info.update(widget_info or {})
+                archive.writestr(plugin + "Info.plist", plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+                archive.writestr(plugin + "TakupokeWidget", b"\xcf\xfa\xed\xfe" + self.signature(widget_entitlements))
+                archive.writestr(plugin + "_CodeSignature/CodeResources", b"SYNTHETIC")
             archive.writestr(root + "Assets.car", b"SYNTHETIC")
             if policies:
                 for policy in ("terms", "privacy"):
@@ -177,8 +254,38 @@ class DistributionTests(IPAFixture):
             release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
         del self.info["NSCameraUsageDescription"]
         self.write_ipa({"Payload/Takupoke.app/embedded.mobileprovision": b"SYNTHETIC"})
-        with self.assertRaisesRegex(ValueError, "permission policy"):
+        with self.assertRaisesRegex(ValueError, "signing profile"):
             release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+
+    def test_widget_extension_and_app_group_entitlements_are_exactly_declared(self):
+        # #250 prototype: the Source lists the App Group entitlement AltStore checks against the IPA.
+        self.generate()
+        source = json.loads((self.output / "altstore-source.json").read_text())
+        self.assertEqual(source["apps"][0]["appPermissions"],
+                         {"entitlements": ["com.apple.security.application-groups"], "privacy": {}})
+        other = {"com.apple.security.application-groups": ["group.example.other"]}
+        extra = {**release.ENTITLEMENTS, "com.apple.developer.siri": True}
+        cases = {
+            "no widget": (dict(widget=False), "widget extension is missing"),
+            "app without entitlements": (dict(entitlements={}), "app must be signed"),
+            "app with another group": (dict(entitlements=other), "app must be signed"),
+            "app with an extra entitlement": (dict(entitlements=extra), "app must be signed"),
+            "widget with another group": (dict(widget_entitlements=other), "widget must be signed"),
+            "widget identifier": (dict(widget_info={"CFBundleIdentifier": "invalid.widget"}), "CFBundleIdentifier"),
+            "widget version": (dict(widget_info={"CFBundleVersion": "11.1"}), "CFBundleVersion"),
+            "widget kind": (dict(widget_info={"NSExtension": {"NSExtensionPointIdentifier": "com.apple.share-services"}}),
+                            "WidgetKit"),
+            "widget permission": (dict(widget_info={"NSCameraUsageDescription": "Synthetic"}), "privacy permissions"),
+            "second extension": (dict(extra={"Payload/Takupoke.app/PlugIns/Other.appex/Info.plist": b"X"}),
+                                 "Only the widget"),
+            "nested signature": (dict(extra={"Payload/Takupoke.app/Frameworks/X.framework/_CodeSignature/CodeResources": b"X"}),
+                                 "nested signature"),
+        }
+        for name, (arguments, message) in cases.items():
+            with self.subTest(name):
+                self.write_ipa(**arguments)
+                with self.assertRaisesRegex(ValueError, message):
+                    release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
 
     def test_public_release_excludes_diagnostics_and_requires_bundled_policies(self):
         for marker in (b"TAKUPOKE-PDF-FULL-ZIP-1", b"TAKUPOKE-PDF-FULL-JSON-1",

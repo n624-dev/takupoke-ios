@@ -865,6 +865,24 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
     return copied
 
 
+def without_widget_extension(real):
+    """UI checks build the app alone (#250): no widget extension, embedding or App Group entitlement.
+
+    The app then has no App Group container and writes no widget snapshot.
+    """
+    objects = real['objects']
+    extensions = {key for key, value in objects.items() if value.get('productType') == 'com.apple.product-type.app-extension'}
+    root = objects[real['rootObject']]
+    root['targets'] = [target for target in root['targets'] if target not in extensions]
+    app = objects['D00000000000000000000001']
+    app['dependencies'] = [dependency for dependency in app.get('dependencies', [])
+                           if objects[dependency].get('target') not in extensions]
+    app['buildPhases'] = [phase for phase in app['buildPhases'] if objects[phase].get('isa') != 'PBXCopyFilesBuildPhase']
+    for value in objects.values():
+        if value.get('isa') == 'XCBuildConfiguration':
+            value['buildSettings'].pop('CODE_SIGN_ENTITLEMENTS', None)
+
+
 def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None, mapping_baseline=False):
     repo = Path(__file__).resolve().parents[1]
     check_root = repo if check_root is None else Path(check_root)
@@ -874,6 +892,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
     generated = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(destination/'PickerChecks.xcodeproj/project.pbxproj')]))
     real = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(repo/'Takupoke.xcodeproj/project.pbxproj')]))
     copied = generate_app_sources(destination, probe_case=probe_case, mapping_baseline=mapping_baseline)
+    without_widget_extension(real)
     # The real project also uses local bridge packages and build phases.
     # Preserve those relative references in this isolated app; never rely on
     # the working tree being adjacent to the temporary project.
