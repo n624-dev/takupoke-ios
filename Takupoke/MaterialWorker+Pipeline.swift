@@ -13,7 +13,10 @@ extension MaterialWorker {
         let period = control.period
         let snapshot = library.pipelineSnapshot(kind)
         let workspace = PipelineWorkspace.Lease()
-        try FilePipeline.shared.run(source: source, reason: reason, period: period, cancelled: control.check,
+        try FilePipeline.shared.run(source: source, reason: reason, period: period, cancelled: {
+                try control.check()
+                if control.isSkipped(source.rawValue) { throw FilePipeline.Failure.cancelled }
+            },
             registerCancellation: control.registerCancellationTarget, work: { ticket in
             let root = try workspace.create()
             try ticket.check()
