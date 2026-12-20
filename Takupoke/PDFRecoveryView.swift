@@ -223,7 +223,7 @@ struct PDFRecoveryView: View {
     @ViewBuilder private func previewSections(_ preview:RecoveryPreview) -> some View {
         Section("採用する資料全体") {
             LabeledContent("年度") {
-                Text("\(String(preview.document.schoolYear))年度")
+                Text(verbatim: JapaneseDateDisplay.schoolYear(preview.document.schoolYear))
                     .accessibilityIdentifier("recovery-school-year")
             }
             if let term = preview.document.term { LabeledContent("学期",value:term) }

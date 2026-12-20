@@ -42,8 +42,7 @@ struct ServiceStatusView: View {
                         LabeledContent("公開ページの稼働率") { Text(availability, format: .percent.precision(.fractionLength(3))) }
                     }
                     if let first = resource.history.first, let last = resource.history.last {
-                        let range = String(localized: "\(JapaneseDateDisplay.full(first.date)) 〜 \(JapaneseDateDisplay.full(last.date))",
-                                           comment: "Inclusive date range of the service monitoring history.")
+                        let range = JapaneseDateDisplay.period(first.date, last.date)
                         LabeledContent("履歴の対象期間", value: range)
                     }
                 }

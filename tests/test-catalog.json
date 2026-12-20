@@ -122,15 +122,19 @@
       "title": "日本時間・学校年度・日付表示",
       "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）",
       "commands": [
-        "bash tools/test-parsing.sh"
+        "bash tools/test-parsing.sh",
+        "python3 -B tools/check_date_formatting.py",
+        "python3 -B -m unittest discover -s tests -p test_date_formatting.py"
       ],
       "sources": [
         "Takupoke/JapaneseDateDisplay.swift",
-        "Takupoke/SchoolDate.swift"
+        "Takupoke/SchoolDate.swift",
+        "tools/check_date_formatting.py"
       ],
       "checks": [
         "tests/JapaneseDateDisplayTests.swift",
-        "tests/SchoolDateTests.swift"
+        "tests/SchoolDateTests.swift",
+        "tests/test_date_formatting.py"
       ]
     },
     {

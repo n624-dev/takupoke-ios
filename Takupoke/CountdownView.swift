@@ -809,10 +809,7 @@ private enum CountdownDisplayText {
     }
 
     static func range(_ range: CountdownRange) -> String {
-        let start = JapaneseDateDisplay.full(range.start)
-        guard range.start != range.end else { return start }
-        let end = JapaneseDateDisplay.full(range.end)
-        return String(localized: "\(start)〜\(end)", comment: "Inclusive range of dates for a countdown event.")
+        JapaneseDateDisplay.period(range.start, range.end)
     }
 
     static func ranges(_ ranges: [CountdownRange]) -> String {
@@ -820,8 +817,7 @@ private enum CountdownDisplayText {
     }
 
     static func schoolYear(_ year: Int) -> String {
-        let formatted = year.formatted(.number.grouping(.never).locale(JapaneseDateDisplay.locale))
-        return String(localized: "\(formatted)年度", comment: "Academic year that begins in April in Japan.")
+        JapaneseDateDisplay.schoolYear(year)
     }
 
     static func lookahead(_ lookahead: CountdownLookahead) -> String {

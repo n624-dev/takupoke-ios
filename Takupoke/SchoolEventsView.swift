@@ -123,7 +123,7 @@ struct SchoolEventsStatusDetailView: View {
         List {
             Section {
                 StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus,
-                          subtitle: evidence.year.map { String(localized: "\(String($0))年度") })
+                          subtitle: evidence.year.map { JapaneseDateDisplay.schoolYear($0) })
                     .accessibilityIdentifier("status-events-detail")
                 if let source, source.updateWaiting, let url = source.officialSourceURL {
                     Link("学校の元PDFを見る", destination: url)
@@ -173,9 +173,11 @@ private struct SchoolEventsResultView: View {
         let endYear = String(saved.payload.schoolYear + 1)
         List {
             Section("取得結果") {
-                LabeledContent("学校年度", value: String(localized: "\(startYear)年度"))
+                LabeledContent("学校年度", value: JapaneseDateDisplay.schoolYear(saved.payload.schoolYear))
                 LabeledContent("年度の期間") {
-                    Text("\(startYear)年4月1日〜\(endYear)年3月31日")
+                    Text(verbatim: SchoolDate(year: saved.payload.schoolYear, month: 4, day: 1).flatMap { start in
+                        SchoolDate(year: saved.payload.schoolYear + 1, month: 3, day: 31).map { JapaneseDateDisplay.period(start, $0) }
+                    } ?? "\(startYear)〜\(endYear)")
                         .accessibilityIdentifier("events-school-year-range")
                 }
                 LabeledContent("件数", value: String(localized: "\(saved.payload.identifiedEvents?.count ?? saved.payload.events.count)件"))

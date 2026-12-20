@@ -115,7 +115,7 @@ struct ChangeAnalysisView: View {
                     LabeledContent(analysisTimeTitle) {
                         Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp)
                     }
-                    LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { String(localized: "\(String($0))年度") } ?? String(localized: "指定なし"))
+                    LabeledContent("年なし日付の補完", value: analysis.defaultYear.map { JapaneseDateDisplay.schoolYear($0) } ?? String(localized: "指定なし"))
                     if !analysis.isPartial || !analysis.records.isEmpty {
                         let countTitle: LocalizedStringKey = analysis.isPartial ? "確定済みの件数" : "件数"
                         LabeledContent(countTitle,

@@ -168,7 +168,7 @@ extension TimetableDisplayText {
         guard let day else {
             return NSLocalizedString("月日を確認", comment: "Prompt to check the date when a saved timetable change has no recognized day.")
         }
-        return JapaneseDateDisplay.dated(day)
+        return JapaneseDateDisplay.full(day)
     }
 
     static func changePeriod(_ change: ScheduleChange) -> String {

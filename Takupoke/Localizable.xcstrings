@@ -439,23 +439,6 @@
         }
       }
     },
-    "%@〜%@": {
-      "comment": "Inclusive range of dates for a countdown event.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@–%2$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@〜%@"
-          }
-        }
-      }
-    },
     "%@から%@": {
       "comment": "VoiceOver for the week selector date range. Arguments are start and end dates.",
       "localizations": {
@@ -1302,23 +1285,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@前回の結果にも対象クラスの確認が残っています。利用できる変更を確認できません。"
-          }
-        }
-      }
-    },
-    "%@年4月1日〜%@年3月31日": {
-      "comment": "Academic year period in School Events. Each argument is an ungrouped calendar year.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apr 1, %1$@–Mar 31, %2$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@年4月1日〜%@年3月31日"
           }
         }
       }

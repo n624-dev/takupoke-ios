@@ -236,11 +236,5 @@ private func formattedClockRange(_ range: String) -> String {
 }
 
 private func formattedChangeTimestamp(_ value: String) -> String {
-    guard JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) else { return value }
-    // Saved workbook timestamps were already converted to local time in Japan.
-    let token = value.prefix(10).replacingOccurrences(of: "/", with: "-")
-    guard let day = SchoolDate(iso8601: token) else { return value }
-    let time = value.dropFirst(10).trimmingCharacters(in: .whitespacesAndNewlines)
-    let label = JapaneseDateDisplay.dated(day)
-    return time.isEmpty ? label : label + " " + time
+    JapaneseDateDisplay.savedTimestamp(value)
 }

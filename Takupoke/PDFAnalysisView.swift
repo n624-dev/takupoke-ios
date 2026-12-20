@@ -132,7 +132,7 @@ struct PDFAnalysisView: View {
             if let analysis = analysis {
                 Section {
                     Text(analysis.sourceName)
-                    LabeledContent("学校年度", value: String(localized: "\(String(analysis.schoolYear))年度"))
+                    LabeledContent("学校年度", value: JapaneseDateDisplay.schoolYear(analysis.schoolYear))
                     if let term = analysis.term { LabeledContent("学期", value: term) }
                     LabeledContent("最終解析成功") { Text(analysis.parsedAt, format: JapaneseDateDisplay.timestamp) }
                     LabeledContent("件数", value: String(localized: "\(analysis.lessons.count + analysis.events.count)件"))
@@ -200,8 +200,10 @@ struct PDFAnalysisView: View {
                                 }
                             }
                             if let endDate = event.endDate {
-                                let end = JapaneseDateDisplay.full(iso8601: endDate)
-                                LabeledContent("期間", value: String(localized: "\(date) 〜 \(end)"))
+                                let range = SchoolDate(iso8601: event.date).flatMap { start in
+                                    SchoolDate(iso8601: endDate).map { JapaneseDateDisplay.period(start, $0) }
+                                } ?? String(localized: "\(date) 〜 \(JapaneseDateDisplay.full(iso8601: endDate))")
+                                LabeledContent("期間", value: range)
                                 Text("終了日を含みます。確認元：\(event.periodEvidence ?? "PDF")")
                                     .font(.caption).foregroundStyle(.secondary)
                             }

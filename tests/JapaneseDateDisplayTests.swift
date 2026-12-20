@@ -9,12 +9,11 @@ final class JapaneseDateDisplayTests: XCTestCase {
         defer { NSTimeZone.default = previous }
 
         let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-01T15:30:00Z"))
-        let rendered = instant.formatted(JapaneseDateDisplay.timestamp
-            .locale(Locale(identifier: "en_GB"))
-            .month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-        XCTAssertTrue(rendered.contains("02/10/2026"), rendered)
-        XCTAssertTrue(rendered.contains("00:30"), rendered)
-        XCTAssertEqual(JapaneseDateDisplay.timestamp.timeZone.identifier, "Asia/Tokyo")
+        let japanese = Locale(identifier: "ja_JP")
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(instant, in: japanese), "2026年10月2日 00:30")
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(instant.addingTimeInterval(5), seconds: true, in: japanese), "2026年10月2日 00:30:05")
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(instant, in: Locale(identifier: "en_US")), "Oct 2, 2026 at 00:30")
+        XCTAssertEqual(JapaneseDateDisplay.time(instant, in: japanese), "00:30")
     }
 
     func testTimestampUsesNextSchoolYearDateWithForeignDeviceZone() throws {
@@ -23,11 +22,54 @@ final class JapaneseDateDisplayTests: XCTestCase {
         defer { NSTimeZone.default = previous }
 
         let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-03-31T15:05:00Z"))
-        let rendered = instant.formatted(JapaneseDateDisplay.timestamp
-            .locale(Locale(identifier: "en_GB"))
-            .month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-        XCTAssertTrue(rendered.contains("01/04/2027"), rendered)
-        XCTAssertTrue(rendered.contains("00:05"), rendered)
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(instant, in: Locale(identifier: "ja_JP")), "2027年4月1日 00:05")
+        XCTAssertEqual(JapaneseDateDisplay.timestamp.format(instant), JapaneseDateDisplay.dateTime(instant))
+        XCTAssertEqual(JapaneseDateDisplay.timestampWithSeconds.format(instant), JapaneseDateDisplay.dateTime(instant, seconds: true))
+    }
+
+    /// The table of #262, in Japan time with the 24-hour clock.
+    func testCommonFormatsFollowTheAgreedTable() throws {
+        let ja = Locale(identifier: "ja_JP")
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-12-01"))
+        let evening = try XCTUnwrap(day.dateInJapan(hour: 21, minute: 34)).addingTimeInterval(5)
+        let morning = try XCTUnwrap(day.dateInJapan(hour: 8, minute: 50))
+        func date(_ value: String) throws -> SchoolDate { try XCTUnwrap(SchoolDate(iso8601: value)) }
+
+        XCTAssertEqual(JapaneseDateDisplay.full(day, in: ja), "2026年12月1日")
+        XCTAssertEqual(JapaneseDateDisplay.fullWithWeekday(day, in: ja), "2026年12月1日（火）")
+        XCTAssertEqual(JapaneseDateDisplay.monthDay(day, in: ja), "12月1日")
+        XCTAssertEqual(JapaneseDateDisplay.monthDayWithWeekday(day, in: ja), "12月1日（火）")
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(evening, in: ja), "2026年12月1日 21:34")
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(evening, seconds: true, in: ja), "2026年12月1日 21:34:05")
+        XCTAssertEqual(JapaneseDateDisplay.time(morning, in: ja), "08:50")
+        XCTAssertEqual(JapaneseDateDisplay.timeRange("8:50", "09:35", in: ja), "08:50〜09:35")
+        XCTAssertEqual(JapaneseDateDisplay.timeRange("08:50", "未定", in: ja), "08:50〜未定")
+        XCTAssertEqual(JapaneseDateDisplay.period(day, try date("2026-12-04"), in: ja), "2026年12月1日〜4日")
+        XCTAssertEqual(JapaneseDateDisplay.period(try date("2026-11-30"), try date("2026-12-04"), in: ja), "2026年11月30日〜12月4日")
+        XCTAssertEqual(JapaneseDateDisplay.period(try date("2026-12-28"), try date("2027-01-05"), in: ja), "2026年12月28日〜2027年1月5日")
+        XCTAssertEqual(JapaneseDateDisplay.period(day, day, in: ja), "2026年12月1日")
+        XCTAssertEqual(JapaneseDateDisplay.schoolYear(2026, in: ja), "2026年度")
+        XCTAssertEqual(JapaneseDateDisplay.duration(4_307, in: ja), "1時間11分47秒")
+
+        XCTAssertEqual(JapaneseDateDisplay.savedTimestamp("2026/12/01 21:34", in: ja), "2026年12月1日 21:34")
+        XCTAssertEqual(JapaneseDateDisplay.savedTimestamp("2026/12/01 08:05:09", in: ja), "2026年12月1日 08:05:09")
+        XCTAssertEqual(JapaneseDateDisplay.savedTimestamp("2026/12/01", in: ja), "2026年12月1日")
+        XCTAssertEqual(JapaneseDateDisplay.savedTimestamp("架空の更新日時", in: ja), "架空の更新日時")
+        XCTAssertEqual(JapaneseDateDisplay.savedTimestamp("2026/12/01 25:00", in: ja), "2026/12/01 25:00")
+    }
+
+    /// English keeps #247: the region decides the order and separators, the clock stays 24-hour.
+    func testEnglishFollowsTheRegionWithTwentyFourHours() throws {
+        let us = Locale(identifier: "en_US")
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-12-01"))
+        let evening = try XCTUnwrap(day.dateInJapan(hour: 21, minute: 34))
+        XCTAssertEqual(JapaneseDateDisplay.full(day, in: us), "Dec 1, 2026")
+        XCTAssertEqual(JapaneseDateDisplay.fullWithWeekday(day, in: us), "Tue, Dec 1, 2026")
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(evening, in: us), "Dec 1, 2026 at 21:34")
+        XCTAssertEqual(JapaneseDateDisplay.dateTime(evening, in: Locale(identifier: "en_GB")), "1 Dec 2026 at 21:34")
+        XCTAssertEqual(JapaneseDateDisplay.timeRange("08:50", "09:35", in: us), "08:50–09:35")
+        XCTAssertEqual(JapaneseDateDisplay.period(day, try XCTUnwrap(SchoolDate(iso8601: "2026-12-04")), in: us), "Dec 1, 2026 – Dec 4, 2026")
+        XCTAssertEqual(JapaneseDateDisplay.savedTimestamp("2026/12/01 21:34", in: us), "Dec 1, 2026 at 21:34")
     }
 
     func testSchoolDatesUseAppLanguageAndRegionWithJapaneseFallback() throws {
@@ -37,7 +79,7 @@ final class JapaneseDateDisplayTests: XCTestCase {
         let british = JapaneseDateDisplay.locale(preferredLocalization: "en", region: "GB")
 
         XCTAssertEqual(JapaneseDateDisplay.monthDay(day, in: fallback), "4月1日")
-        XCTAssertEqual(JapaneseDateDisplay.full(day, in: fallback), "2027-04-01")
+        XCTAssertEqual(JapaneseDateDisplay.full(day, in: fallback), "2027年4月1日")
         XCTAssertEqual(JapaneseDateDisplay.weekday(day, in: fallback), "木")
         XCTAssertEqual(JapaneseDateDisplay.monthDayWithWeekday(day, in: fallback), "4月1日（木）")
         XCTAssertEqual(JapaneseDateDisplay.fullWeekday(day, in: fallback), "木曜日")
@@ -64,8 +106,8 @@ final class JapaneseDateDisplayTests: XCTestCase {
         let british = JapaneseDateDisplay.locale(preferredLocalization: "en", region: "GB")
         let endOfSchoolYear = "2027-03-31"
         let startOfSchoolYear = "2027-04-01"
-        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: endOfSchoolYear, in: japanese), "2027-03-31")
-        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: startOfSchoolYear, in: japanese), "2027-04-01")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: endOfSchoolYear, in: japanese), "2027年3月31日")
+        XCTAssertEqual(JapaneseDateDisplay.full(iso8601: startOfSchoolYear, in: japanese), "2027年4月1日")
         XCTAssertEqual(JapaneseDateDisplay.full(iso8601: endOfSchoolYear, in: english), "Mar 31, 2027")
         XCTAssertEqual(JapaneseDateDisplay.full(iso8601: startOfSchoolYear, in: english), "Apr 1, 2027")
         XCTAssertEqual(JapaneseDateDisplay.full(iso8601: endOfSchoolYear, in: british), "31 Mar 2027")
@@ -114,7 +156,7 @@ final class JapaneseDateDisplayTests: XCTestCase {
 
     func testFullDateWithWeekday() throws {
         let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-02"))
-        XCTAssertEqual(JapaneseDateDisplay.fullWithWeekday(day, in: Locale(identifier: "ja_JP")), "2032-04-02（金）")
+        XCTAssertEqual(JapaneseDateDisplay.fullWithWeekday(day, in: Locale(identifier: "ja_JP")), "2032年4月2日（金）")
         XCTAssertEqual(JapaneseDateDisplay.fullWithWeekday(day, in: Locale(identifier: "en_US")), "Fri, Apr 2, 2032")
     }
 }

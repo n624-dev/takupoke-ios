@@ -24,8 +24,64 @@ enum JapaneseDateDisplay {
 
     static func isEnglish(_ locale: Locale) -> Bool { locale.languageCode == "en" }
 
-    static var timestamp: Date.FormatStyle {
-        style(in: locale).year().month().day().hour().minute()
+    /// 日時「2026年12月1日 21:34」for `Text(_:format:)`; `withSeconds` adds 「:05」 (#262).
+    static var timestamp: Timestamp { Timestamp() }
+    static var timestampWithSeconds: Timestamp { Timestamp(seconds: true) }
+
+    struct Timestamp: FormatStyle {
+        var seconds = false
+        func format(_ value: Date) -> String { JapaneseDateDisplay.dateTime(value, seconds: seconds) }
+    }
+
+    /// 日時 in Japan, 24-hour, zero-padded time: 「2026年12月1日 21:34」. English follows the region
+    /// for the date and keeps the 24-hour clock.
+    static func dateTime(_ value: Date, seconds: Bool = false, in locale: Locale = locale) -> String {
+        if isEnglish(locale) {
+            let base = style(in: twentyFourHour(locale)).year().month(.abbreviated).day()
+                .hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+            return value.formatted(seconds ? base.second(.twoDigits) : base)
+        }
+        let parts = japanCalendar.dateComponents([.year, .month, .day], from: value)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return "" }
+        return "\(year)年\(month)月\(day)日 " + time(value, seconds: seconds, in: locale)
+    }
+
+    /// A saved 「2032/04/02 08:05」 or 「2032/04/02」 (already in Japan time) in the common 日時 or 日付 format.
+    /// Any other text is shown as written; the saved text itself does not change.
+    static func savedTimestamp(_ value: String, in locale: Locale = locale) -> String {
+        let token = value.prefix(10).replacingOccurrences(of: "/", with: "-")
+        guard token.count == 10, let day = SchoolDate(iso8601: token) else { return value }
+        let rest = value.dropFirst(10).trimmingCharacters(in: .whitespacesAndNewlines)
+        if rest.isEmpty { return full(day, in: locale) }
+        let clock = rest.split(separator: ":", omittingEmptySubsequences: false)
+        guard (2...3).contains(clock.count), clock.allSatisfy({ $0.count == 2 }) else { return value }
+        let numbers = clock.compactMap { Int($0) }
+        guard numbers.count == clock.count, (0...23).contains(numbers[0]), (0...59).contains(numbers[1]),
+              numbers.count == 2 || (0...59).contains(numbers[2]),
+              let instant = day.dateInJapan(hour: numbers[0], minute: numbers[1]) else { return value }
+        return dateTime(instant.addingTimeInterval(TimeInterval(numbers.count == 3 ? numbers[2] : 0)),
+                        seconds: numbers.count == 3, in: locale)
+    }
+
+    /// 時刻「08:50」, 24-hour in every language.
+    static func time(_ value: Date, seconds: Bool = false, in locale: Locale = locale) -> String {
+        let format = seconds
+            ? Date.VerbatimFormatStyle(format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)",
+                                       locale: locale, timeZone: timeZone, calendar: japanCalendar)
+            : Date.VerbatimFormatStyle(format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                                       locale: locale, timeZone: timeZone, calendar: japanCalendar)
+        return value.formatted(format)
+    }
+
+    /// 時刻の範囲「08:50〜09:35」 from the saved 「H:MM」 texts; anything else is shown as written.
+    static func timeRange(_ start: String, _ end: String, in locale: Locale = locale) -> String {
+        func padded(_ value: String) -> String {
+            let parts = value.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2, let hour = Int(parts[0]), let minute = Int(parts[1]),
+                  (0...23).contains(hour), (0...59).contains(minute), parts[1].count == 2 else { return value }
+            return clock(hour: hour, minute: minute, in: locale)
+        }
+        return padded(start) + (isEnglish(locale) ? "–" : "〜") + padded(end)
     }
 
     static func numeric(_ day: SchoolDate, in locale: Locale = locale) -> String {
@@ -37,8 +93,10 @@ enum JapaneseDateDisplay {
         return day.dateInJapan()?.formatted(format) ?? day.iso8601
     }
 
+    /// 月日「12月1日」.
     static func monthDay(_ day: SchoolDate, in locale: Locale = locale) -> String {
-        formatted(day, using: style(in: locale).month(.abbreviated).day())
+        if isEnglish(locale) { return formatted(day, using: style(in: locale).month(.abbreviated).day()) }
+        return "\(day.month)月\(day.day)日"
     }
 
     static func monthDayWithWeekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
@@ -48,32 +106,39 @@ enum JapaneseDateDisplay {
         return "\(monthDay(day, in: locale))（\(weekday(day, in: locale))）"
     }
 
-    static func dated(_ day: SchoolDate, in locale: Locale = locale) -> String {
-        formatted(day, using: style(in: locale).year().month(.abbreviated).day())
-    }
-
+    /// 日付「2026年12月1日」, in English the region's order: "Dec 1, 2026", "1 Dec 2026".
     static func full(_ day: SchoolDate, in locale: Locale = locale) -> String {
-        if isEnglish(locale) {
-            return dated(day, in: locale)
-        }
-        let format = Date.VerbatimFormatStyle(
-            format: "\(year: .padded(4))-\(month: .twoDigits)-\(day: .twoDigits)",
-            locale: locale, timeZone: timeZone, calendar: SchoolDate.japanCalendar)
-        return day.dateInJapan()?.formatted(format) ?? day.iso8601
+        if isEnglish(locale) { return formatted(day, using: style(in: locale).year().month(.abbreviated).day()) }
+        return "\(day.year)年\(day.month)月\(day.day)日"
     }
 
-    /// Render a parsed PDF date for the screen while preserving the saved spelling in Japanese.
+    /// A saved date text (「2026-12-01」) for the screen. A text that is not a date is shown as written.
     static func full(iso8601 value: String, in locale: Locale = locale) -> String {
-        guard isEnglish(locale), let day = SchoolDate(iso8601: value) else { return value }
+        guard let day = SchoolDate(iso8601: value) else { return value }
         return full(day, in: locale)
     }
 
-    /// 「2032-04-02（金）」, in English "Fri, Apr 2, 2032".
+    /// 曜日付き日付「2026年12月1日（火）」, in English "Tue, Dec 1, 2026".
     static func fullWithWeekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
         if isEnglish(locale) {
             return formatted(day, using: style(in: locale).weekday(.abbreviated).year().month(.abbreviated).day())
         }
         return "\(full(day, in: locale))（\(weekday(day, in: locale))）"
+    }
+
+    /// 期間: 「2026年12月1日〜4日」, 「2026年11月30日〜12月4日」, 「2026年12月28日〜2027年1月5日」.
+    /// English shows both dates in the region's order: "Dec 1, 2026 – Dec 4, 2026".
+    static func period(_ start: SchoolDate, _ end: SchoolDate, in locale: Locale = locale) -> String {
+        guard start != end else { return full(start, in: locale) }
+        if isEnglish(locale) { return full(start, in: locale) + " – " + full(end, in: locale) }
+        let last = start.year != end.year ? full(end, in: locale)
+            : start.month != end.month ? "\(end.month)月\(end.day)日" : "\(end.day)日"
+        return full(start, in: locale) + "〜" + last
+    }
+
+    /// 学校年度「2026年度」.
+    static func schoolYear(_ year: Int, in locale: Locale = locale) -> String {
+        String(format: NSLocalizedString("%@年度", comment: "Academic year that begins in April in Japan."), String(year))
     }
 
     static func weekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
@@ -125,6 +190,13 @@ enum JapaneseDateDisplay {
         let shown = parts.filter { $0.0 > 0 }
         guard !shown.isEmpty else { return english ? "0s" : "0秒" }
         return shown.map { "\($0.0)\(english ? $0.2 : $0.1)" }.joined(separator: english ? " " : "")
+    }
+
+    private static var japanCalendar: Calendar { SchoolDate.japanCalendar }
+
+    /// The region's date order with the 24-hour clock.
+    private static func twentyFourHour(_ locale: Locale) -> Locale {
+        Locale(identifier: locale.identifier.split(separator: "@").first.map(String.init).map { $0 + "@hours=h23" } ?? locale.identifier)
     }
 
     private static func style(in locale: Locale) -> Date.FormatStyle {

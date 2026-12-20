@@ -65,9 +65,9 @@ extension ChangeNormalizer {
         guard let iso = try? date(input, defaultYear: defaultYear),
               let day = SchoolDate(iso8601: iso) else { return nil }
         if let displayLocale, JapaneseDateDisplay.isEnglish(displayLocale) {
-            return JapaneseDateDisplay.dated(day, in: displayLocale)
+            return JapaneseDateDisplay.full(day, in: displayLocale)
         }
-        return "\(day.year)年\(day.month)月\(day.day)日"
+        return JapaneseDateDisplay.full(day, in: Locale(identifier: "ja_JP"))
     }
 
     static func reason(dedicated: String, note: String) -> (reason: String?, remaining: String?) {

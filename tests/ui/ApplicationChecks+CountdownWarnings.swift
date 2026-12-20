@@ -100,8 +100,8 @@ extension ApplicationChecks {
         launchReady()
         openCountdownManagement()
         openCountdownPlan("架空の日付編集")
-        XCTAssertTrue(app.staticTexts[ui("2040-05-15", "May 15, 2040")].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertFalse(app.staticTexts[ui("2040-05-16", "May 16, 2040")].exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts[ui("2040年5月15日", "May 15, 2040")].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.staticTexts[ui("2040年5月16日", "May 16, 2040")].exists, app.debugDescription)
         back(to: countdownManagement)
 
         openCountdownPlanEditor("架空の進捗編集")

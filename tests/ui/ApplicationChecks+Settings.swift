@@ -432,7 +432,7 @@ extension ApplicationChecks {
         screen(service)
         _ = heading(ui("取得した監視結果", "Downloaded Monitoring Results"))
         _ = heading(ui("公開ページの稼働率", "Public Page Uptime"))
-        let range = ui("2032-04-01 〜 2032-04-02", "Apr 1, 2032 – Apr 2, 2032")
+        let range = ui("2032年4月1日〜2日", "Apr 1, 2032 – Apr 2, 2032")
         let historyRange = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", range)).firstMatch
         XCTAssertTrue(visible(historyRange, navigation: service).exists, app.debugDescription)
         _ = heading(ui("日別の稼働履歴", "Daily Uptime History"))
@@ -443,7 +443,7 @@ extension ApplicationChecks {
         XCTAssertFalse(app.buttons[ui("日別の内訳", "Daily Breakdown")].exists)
         let recentDay = visible(app.buttons["status-monitor-day-2032-04-02"], navigation: service)
         recentDay.tap()
-        let recentDate = ui("2032-04-02", "Apr 2, 2032")
+        let recentDate = ui("2032年4月2日（金）", "Fri, Apr 2, 2032")
         let daily = app.descendants(matching: .any)["status-monitor-day-detail-2032-04-02"].firstMatch
         XCTAssertTrue(daily.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(daily.label.contains(recentDate), daily.label)

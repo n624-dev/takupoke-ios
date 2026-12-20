@@ -402,7 +402,7 @@ extension ApplicationChecks {
             XCTAssertEqual(pair.value as? String, ui("変更前は通常時間割から補完", "Original value filled in from Regular Timetable"))
             let reason = ui("変更理由、架空の室内点検", "Reason for Change, 架空の室内点検")
             XCTAssertTrue(visible(app.collectionViews.staticTexts[reason], navigation: changes).exists)
-            let updated = ui("この変更の更新日時、2032/04/02 08:05", "Change Updated At, Apr 2, 2032 08:05")
+            let updated = ui("この変更の更新日時、2032年4月2日 08:05", "Change Updated At, Apr 2, 2032 at 08:05")
             XCTAssertTrue(visible(app.collectionViews.staticTexts[updated], navigation: changes).exists)
             dismissLesson(title: changes)
             XCTAssertTrue(app.navigationBars[changes].waitForNonExistence(timeout: 10))
