@@ -157,12 +157,31 @@ final class FileCheckRunTests: XCTestCase {
         XCTAssertEqual(run.outcome(.timetable), .running(.parsing))
         XCTAssertEqual(run.outcome(.examReturn), .pending, "an operation from before the run is not adopted")
         var statuses: [FileRefreshDiagnostics.Source: FilePipeline.Status] = [.timetable: own]
-        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: [check]), [.timetable, .changes],
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: [check], active: [.timetable]), [.timetable, .changes],
                        "the running check's files are stopped; a queued file and one without a check of its own are not")
-        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: []), [.timetable],
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: [], active: [.timetable]), [.timetable],
                        "a file the finished check never reached is left to whatever runs now")
         statuses[.timetable] = status(.access, startedAfter: 3, finished: false)
-        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: [other]), [],
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: [check, other], active: [.timetable]), [.changes],
                        "a later request for the same file is not the run's own")
+    }
+
+    func testALaterCheckDoesNotHideTheAnswerOfAnEarlierOne() {
+        var run = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
+        let first = status(.timedOut, finished: false)
+        let later = UUID()
+        run.adopt(operations: [.timetable: (first.requestID, start.addingTimeInterval(1)), .changes: (first.requestID, start.addingTimeInterval(1))])
+        run.update(statuses: [.timetable: first])
+        // A second check starts while the first one waits to retry.
+        run.adopt(operations: [.timetable: (later, start.addingTimeInterval(2))])
+        var done = status(.unchanged)
+        done = FilePipeline.Status(id: UUID(), requestID: first.requestID, reason: .manual, stage: .unchanged, waitingForWorker: false,
+                                   attempt: 1, startedAt: first.startedAt)
+        done.finishedAt = start.addingTimeInterval(6); done.requestFinishedAt = done.finishedAt; done.requestResult = .succeeded
+        run.update(statuses: [.timetable: done])
+        XCTAssertEqual(run.outcome(.timetable), .unchanged)
+        // A re-download working on the file is not stopped, even while the run's own check runs.
+        let redownload = status(.access, startedAfter: 3, finished: false)
+        XCTAssertEqual(run.sourcesToStop(statuses: [.changes: redownload], running: [first.requestID], active: [.changes]), [])
     }
 }

@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`7b4234cbf17062bb29a75d613595d7e26f030426ebaeb6f7ab59b847cf498f87`
+`68a52b7011efd3231c620074ea8057e32fd9b284f0134e680cd3388fc64735a6`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -148,3 +148,4 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testRetryWaitAndWorkerWaitAreNotShownAsSaving`
 - `testSelectingTheFileAgainEndsItsCheckWithoutReusingTheOldAnswer`
 - `testOnlyTheRunsOwnCheckOperationsAnswerAndAreStopped`
+- `testALaterCheckDoesNotHideTheAnswerOfAnEarlierOne`

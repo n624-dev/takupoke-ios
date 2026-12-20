@@ -590,7 +590,8 @@ final class StatusCheckCenter: ObservableObject {
             current.adopt(operations: models.materials.checkOperations.merging(models.specials.checkOperations) { $1 })
             current.update(statuses: FilePipeline.shared.snapshot)
             let running = Set([models.materials.currentOperationID, models.specials.currentOperationID].compactMap { $0 })
-            let stop = current.sourcesToStop(statuses: FilePipeline.shared.snapshot, running: running)
+            let stop = current.sourcesToStop(statuses: FilePipeline.shared.snapshot, running: running,
+                                             active: FilePipeline.shared.activeSources)
                 .filter { !center.isAwaited($0, byOtherThan: run.id) }
             if !stop.isEmpty { FilePipeline.shared.cancel(stop) }
             center.cancel(files)

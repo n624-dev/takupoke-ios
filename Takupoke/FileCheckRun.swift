@@ -50,7 +50,8 @@ struct FileCheckRun: Equatable, Sendable {
     /// The manual check operation that works on each file for this run. Only its statuses are
     /// this run's answer, and stopping the run stops only these, not a re-download the user
     /// started later (#237).
-    private(set) var requests: [Source: UUID] = [:]
+    /// A file can have several when a later check starts while an earlier one still retries.
+    private(set) var requests: [Source: [UUID]] = [:]
 
     init(id: UUID = UUID(), sources: [Source], deferred: Set<Source> = [], startedAt: Date = Date()) {
         self.id = id
@@ -70,7 +71,7 @@ struct FileCheckRun: Equatable, Sendable {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
             guard let operation = operations[source], operation.startedAt >= startedAt else { continue }
-            requests[source] = operation.id
+            if requests[source]?.contains(operation.id) != true { requests[source, default: []].append(operation.id) }
         }
     }
 
@@ -80,7 +81,7 @@ struct FileCheckRun: Equatable, Sendable {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
             guard let status = statuses[source], status.startedAt >= startedAt,
-                  status.reason == .selection || (status.reason == .manual && status.requestID == requests[source]) else {
+                  status.reason == .selection || (status.reason == .manual && requests[source]?.contains(status.requestID) == true) else {
                 if cancelled { outcomes[source] = .cancelled }
                 continue
             }
@@ -117,11 +118,13 @@ struct FileCheckRun: Equatable, Sendable {
     /// working on is stopped. So is one that operation has not reached yet while it is still
     /// running, so it skips the file. A file that waits in a queue, or that another operation
     /// is working on, is left alone (#237).
-    func sourcesToStop(statuses: [Source: FilePipeline.Status], running: Set<UUID>) -> [Source] {
+    func sourcesToStop(statuses: [Source: FilePipeline.Status], running: Set<UUID>, active: Set<Source>) -> [Source] {
         sources.filter { source in
-            guard outcomes[source]?.isFinished != true, let request = requests[source] else { return false }
-            if let status = statuses[source], status.requestID == request { return status.requestFinishedAt == nil }
-            return running.contains(request)
+            guard outcomes[source]?.isFinished != true, let own = requests[source] else { return false }
+            if let status = statuses[source], own.contains(status.requestID) { return status.requestFinishedAt == nil }
+            // Another request (a re-download, for example) is working on the file.
+            if active.contains(source) { return false }
+            return own.contains(where: running.contains)
         }
     }
 
