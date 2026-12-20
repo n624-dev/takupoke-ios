@@ -8135,7 +8135,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 対応：テストの各ケースの終わり（`tearDown`）で、アプリが動いていれば終了させる。ケースの中の確認（開始時にアプリが終了していること）は変えない。`prepare-ios26-runtime.py` の一覧取得の上限を120秒にする。
 - `Check iPhone build outside development distribution` は今回も40分の期限で止まった（別件、未調査）。
 
-### 確認実行 50591327457（`claude/ci-consolidate` cab18e04、全体、2026-12-20、途中経過）
+### 確認実行 50591327457（`claude/ci-consolidate` cab18e04、全体、2026-12-20）
 
 - 多言語の errors 系ジョブが、開始から数十秒で終了コード2で止まった。対象は `localization-26-errors-W1`・`-B`、`localization-27-errors-A`・`-W1`・`-W2` の5件。ログは `Invalid UI part: localization-26-errors-W1=localization-errors-W1`。
 - 原因：`TKPK_UI_PARTS` の検査（`tools/test-app-ui.sh`）が、名前に小文字しか許していなかった。errors 系のプローブ名は W1・A・B・W2 と大文字を含む。手元のテストは小文字の名前だけで確かめていた。
@@ -8143,7 +8143,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 検査で大文字も許すようにした。
   - `test_application_ui_runner.py` に、マトリクスが出す全部の名前がこの検査を通ることの確認を加えた。古い検査ではこのテストが落ちることを確かめた。
   - 大文字の名前で実際にランナーが動くことの確認も加えた。
-- `Check iPhone build outside development distribution` は今回も約45分で止まった（cancelled）。前回と同じ件で、未調査。
+- `Check iPhone build outside development distribution` は今回もビルドの手順の途中で40分の期限に達した（cancelled、注記は「The job has exceeded the maximum execution time of 40m0s」）。時間切れで打ち切られたため、この手順のログは残っていなかった（ログの取得は BlobNotFound。前回の 50528258326 も同じ）。成功していた 12/07・12/08 の実行でもビルドの手順に36分・30分かかっていた（Picker UI 約15分、Host テストと iPhone 用 Release ビルド約15分）。12/10 の失敗した回は Picker UI だけで23分だった。止まったのではなく期限が短すぎたと見て、ジョブの期限を90分にした（2026-12-20利用者決定、`docs/ci-performance.md`）。
+- 結果：多言語以外のジョブはすべて成功した（Distribution、Native PDF、アプリの UI の iOS 26・27 の A・B・W1・W2、手動訂正の iOS 26・27 のグループ1（53分・51分）、警告の証拠6件）。多言語は束ねたジョブの `localization-26-manual-group-1` などが成功し、errors 系の5件は上の理由で失敗した。そのあと利用者の決定で実行をキャンセルし（自動のやり直しは動かないことを確認）、修正（9269a0e1）の上で多言語だけを実行した（50606826691）。
+- 50606826691 では、前回すぐに止まった errors 系（`localization-26-errors-A`、`localization-27-errors-A`・`-B`・`-W2` など）がどれも普通にテストを始め、名前の検査を通ることを確かめた。`localization-26-screens-ja+notification-background-ja`・`localization-27-notification-background-en` は成功した。公開前の main の全体実行で多言語もすべて実行するため、利用者の決定でこの実行は途中でキャンセルした（2026-12-20）。
 
 ### 確認実行 50563866445（`claude/ci-consolidate` 5eec7f0c、全体、2026-12-20）と、もう一段のまとめ
 - 途中の結果（05:00 UTC）：手動訂正のグループ1は、日本語の iOS 26・27、英語の iOS 26 で成功した（iOS 27 26分、英語 iOS 26 37分）。グループ2は 28〜34分で成功した。終わったジョブはどれも20〜57分だった。
