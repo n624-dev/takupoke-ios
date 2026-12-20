@@ -278,14 +278,20 @@ class DistributionTests(IPAFixture):
             "widget permission": (dict(widget_info={"NSCameraUsageDescription": "Synthetic"}), "privacy permissions"),
             "second extension": (dict(extra={"Payload/Takupoke.app/PlugIns/Other.appex/Info.plist": b"X"}),
                                  "Only the widget"),
-            "nested signature": (dict(extra={"Payload/Takupoke.app/Frameworks/X.framework/_CodeSignature/CodeResources": b"X"}),
+            "nested signature": (dict(extra={"Payload/Takupoke.app/Resources/X.bundle/_CodeSignature/CodeResources": b"X"}),
                                  "nested signature"),
+            "signature inside a framework": (
+                dict(extra={"Payload/Takupoke.app/Frameworks/X.framework/Y/_CodeSignature/CodeResources": b"X"}),
+                "nested signature"),
         }
         for name, (arguments, message) in cases.items():
             with self.subTest(name):
                 self.write_ipa(**arguments)
                 with self.assertRaisesRegex(ValueError, message):
                     release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+        # tools/build-ios.sh signs each bundled framework (llama.framework) before the app.
+        self.write_ipa(extra={"Payload/Takupoke.app/Frameworks/llama.framework/_CodeSignature/CodeResources": b"X"})
+        release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
 
     def test_public_release_excludes_diagnostics_and_requires_bundled_policies(self):
         for marker in (b"TAKUPOKE-PDF-FULL-ZIP-1", b"TAKUPOKE-PDF-FULL-JSON-1",

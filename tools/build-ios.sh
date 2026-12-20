@@ -41,9 +41,17 @@ fi
 # #250 prototype: the app and its widget extension share an App Group. AltStore registers the group
 # from the entitlements it reads from each executable, so sign both ad hoc with exactly the
 # entitlements files (the extension first, inside the app). tools/release.py checks the result.
+# Nested code is signed from the inside out: the bundled frameworks (llama.framework, unsigned
+# because the build disables signing) first, or the strict verification of the app rejects them.
 widget_path="$app_path/PlugIns/TakupokeWidget.appex"
 test -f "$widget_path/Info.plist"
 test -x "$widget_path/TakupokeWidget"
+shopt -s nullglob
+for framework in "$app_path"/Frameworks/*.framework; do
+    /usr/bin/codesign --force --sign - --timestamp=none "$framework"
+    /usr/bin/codesign --verify --strict "$framework"
+done
+shopt -u nullglob
 /usr/bin/codesign --force --sign - --timestamp=none \
     --entitlements TakupokeWidget/TakupokeWidget.entitlements "$widget_path"
 /usr/bin/codesign --force --sign - --timestamp=none \
