@@ -290,7 +290,9 @@ class DistributionTests(IPAFixture):
                 with self.assertRaisesRegex(ValueError, message):
                     release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
         # tools/build-ios.sh signs each bundled framework (llama.framework) before the app.
-        self.write_ipa(extra={"Payload/Takupoke.app/Frameworks/llama.framework/_CodeSignature/CodeResources": b"X"})
+        # ditto stores the signature directory itself as an entry too (run 50624995248).
+        self.write_ipa(extra={"Payload/Takupoke.app/Frameworks/llama.framework/_CodeSignature/": b"",
+                              "Payload/Takupoke.app/Frameworks/llama.framework/_CodeSignature/CodeResources": b"X"})
         release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
 
     def test_public_release_excludes_diagnostics_and_requires_bundled_policies(self):

@@ -77,10 +77,10 @@ def inspect_ipa(ipa, config, version, build, commit):
             raise ValueError("Only the widget extension may be included")
         # Ad-hoc signatures (tools/build-ios.sh): the app, the widget and each bundled framework.
         signed = (root + "_CodeSignature/", root + WIDGET + "_CodeSignature/")
-        if any("_CodeSignature/" in p and not p.startswith(signed)
-               and not re.fullmatch(re.escape(root) + r"Frameworks/[^/]+\.framework/_CodeSignature/.+", p)
-               for p in paths):
-            raise ValueError("Unexpected nested signature")
+        # ditto also stores the _CodeSignature/ directory itself as an entry.
+        if unexpected := sorted(p for p in paths if "_CodeSignature/" in p and not p.startswith(signed)
+                                and not re.fullmatch(re.escape(root) + r"Frameworks/[^/]+\.framework/_CodeSignature/.*", p)):
+            raise ValueError("Unexpected nested signature: " + ", ".join(unexpected[:5]))
         info = plistlib.loads(archive.read(infos[0]))
         required = {
             "CFBundleIdentifier": config["bundleIdentifier"],
