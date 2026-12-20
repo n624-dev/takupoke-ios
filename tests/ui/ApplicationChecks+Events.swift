@@ -180,18 +180,18 @@ extension ApplicationChecks {
         let invalidYear = app.staticTexts[invalidYearText]
         let invalidYearRow = visible(invalidYear, navigation: events)
         XCTAssertTrue(invalidYearRow.exists, app.debugDescription)
-        XCTAssertFalse(app.buttons[ui("学校行事を更新", "Update School Events")].exists, app.debugDescription)
+        XCTAssertFalse(app.buttons[ui("学校行事の更新を確認", "Check School Events for Updates")].exists, app.debugDescription)
         captureWarningEvidence("events-invalid-year", anchor: invalidYearRow)
         selectYear("2032", replacing: true, dismissKeyboardFrom: ui("更新状況、取得済み", "Update Status, Downloaded"))
         _ = visible(warning)
-        XCTAssertTrue(app.buttons[ui("学校行事を更新", "Update School Events")].isEnabled, app.debugDescription)
+        XCTAssertTrue(app.buttons[ui("学校行事の更新を確認", "Check School Events for Updates")].isEnabled, app.debugDescription)
         recoveryScreenshot("ios-events-cache-warning")
         captureWarningEvidence("events-year-cache-corrupt", anchor: warning)
         openSavedEvent(2032, title: "架空正常行事2032")
-        tap(ui("学校行事を更新", "Update School Events"))
+        tap(ui("学校行事の更新を確認", "Check School Events for Updates"))
         let healthyUpdated = expectation(
             for: NSPredicate { _, _ in
-                self.app.buttons[self.ui("学校行事を更新", "Update School Events")].isEnabled && warning.exists
+                self.app.buttons[self.ui("学校行事の更新を確認", "Check School Events for Updates")].isEnabled && warning.exists
             }, evaluatedWith: app)
         wait(for: [healthyUpdated], timeout: 20)
         openSavedEvent(2032, title: "架空行事更新2032")
@@ -347,7 +347,7 @@ extension ApplicationChecks {
             tapSchoolEventsInSettings()
             let events = ui("学校行事", "School Events")
             screen(events)
-            let action = initial ? ui("学校行事を取得", "Download School Events") : ui("学校行事を更新", "Update School Events")
+            let action = initial ? ui("学校行事を取得", "Download School Events") : ui("学校行事の更新を確認", "Check School Events for Updates")
             let control = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", action)).firstMatch
             let match: (any XCUIElementSnapshot) -> Bool = { $0.elementType == .button && $0.label == action }
             _ = visible(control, navigation: events, missingRowScrollFraction: 0.25, matchingSnapshot: match)

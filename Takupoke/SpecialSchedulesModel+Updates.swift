@@ -1,16 +1,21 @@
 import Foundation
 
 extension SpecialSchedulesModel {
-    func checkForUpdates(_ kind: SpecialScheduleKind? = nil) {
-        guard ready, !busy else { return }
+    /// The files this manual check covers: those started now, and those that wait for an
+    /// earlier operation first (#237). Nil when nothing could start.
+    @discardableResult
+    func checkForUpdates(_ kind: SpecialScheduleKind? = nil) -> (requested: Set<FileRefreshDiagnostics.Source>, deferred: Set<FileRefreshDiagnostics.Source>)? {
+        guard ready, !busy else { return nil }
         let selected = (kind.map { [$0] } ?? SpecialScheduleKind.allCases).filter { sources[$0] != nil }
         let blocked = fileMonitor.blockedSources
         pendingManualChecks.formUnion(selected.filter { blocked.contains($0.rawValue) })
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
-        guard !requested.isEmpty else { return }
+        let deferred = Set(selected.filter { blocked.contains($0.rawValue) }.compactMap { FileRefreshDiagnostics.Source(rawValue: $0.rawValue) })
+        guard !requested.isEmpty else { return deferred.isEmpty ? nil : ([], deferred) }
         perform(success: NSLocalizedString("選択済みファイルの更新を確認しました。", comment: "Status or recovery instruction for timetable file analysis.")) { store, control, _ in
             try Self.refreshSelectedFiles(store, requested: requested, control: control, reason: .manual)
         }
+        return (Set(requested.compactMap(FileRefreshDiagnostics.Source.init(rawValue:))), deferred)
     }
 
     func refresh(_ kind: SpecialScheduleKind) {

@@ -81,10 +81,11 @@ struct ChangeAnalysisView: View {
                         Text(source.lastAcquiredAt ?? source.acquiredAt, format: JapaneseDateDisplay.timestamp)
                     }
                     if let date = source.lastCheckedAt {
-                        LabeledContent("最終確認") {
+                        LabeledContent("最終確認成功") {
                             Text(date, format: JapaneseDateDisplay.timestamp)
                         }
                     }
+                    LatestFileAttemptRow(source: .changes, saved: model.state.attempts[MaterialKind.changes.rawValue])
                     if let date = source.sourceModifiedAt {
                         LabeledContent("元ファイルの更新") {
                             Text(date, format: JapaneseDateDisplay.timestamp)
@@ -93,8 +94,8 @@ struct ChangeAnalysisView: View {
                 } header: { Text("ファイル情報").accessibilityIdentifier("material-file-section") }
             }
             Section {
-                Button("更新を確認") { model.checkForUpdates(.changes) }
-                    .disabled(model.busy || !model.ready || !validYear || model.state.record(for: .changes) == nil)
+                SingleFileCheckSection(source: .changes, materials: model,
+                                       disabled: model.busy || !model.ready || !validYear || model.state.record(for: .changes) == nil)
                 if model.state.record(for: .changes) != nil {
                     Button("内容を確認・修正") { model.openChangeEditor() }
                         .disabled(model.busy || !model.ready || !validYear)

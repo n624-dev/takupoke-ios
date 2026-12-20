@@ -57,7 +57,7 @@ struct SchoolEventsSettingsSection: View {
                         .foregroundStyle(.secondary)
                 }
                 let actionTitle: LocalizedStringKey = model.failedCacheYears.contains(year) ? "学校行事を再取得" :
-                    model.saved[year] == nil ? "学校行事を取得" : "学校行事を更新"
+                    model.saved[year] == nil ? "学校行事を取得" : "学校行事の更新を確認"
                 Button(actionTitle) {
                     model.fetch(year: year)
                 }
@@ -74,6 +74,11 @@ struct SchoolEventsSettingsSection: View {
                         .font(.callout)
                 } else if model.failed {
                     InlineWarning(verbatim: message)
+                } else if !model.busy {
+                    // The manual check's answer, also when nothing changed (#237).
+                    StatusLabel(value: .init(title: message, tone: .good))
+                        .font(.callout)
+                        .accessibilityIdentifier("events-check-result")
                 }
             }
             if let warning = model.cacheWarning {

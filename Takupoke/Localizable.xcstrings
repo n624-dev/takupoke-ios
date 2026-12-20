@@ -23122,6 +23122,666 @@
           }
         }
       }
+    },
+    "更新状況を確認": {
+      "comment": "Button on the status screen that checks the data in use and the service status.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新状況を確認"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates"
+          }
+        }
+      }
+    },
+    "更新状況を確認中⋯": {
+      "comment": "Progress of the status screen check.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新状況を確認中⋯"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking for Updates…"
+          }
+        }
+      }
+    },
+    "%@に確認しました": {
+      "comment": "Result of the status screen check. The argument is the time it finished.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に確認しました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked at %@"
+          }
+        }
+      }
+    },
+    "%@に完了": {
+      "comment": "When a manual file check finished. The argument is a time.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に完了"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished at %@"
+          }
+        }
+      }
+    },
+    "ファイル更新の記録をコピー": {
+      "comment": "Diagnostics button that copies the file update log.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル更新の記録をコピー"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy File Update Log"
+          }
+        }
+      }
+    },
+    "ファイル更新の記録をコピーしました。": {
+      "comment": "Shown after copying the file update log.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル更新の記録をコピーしました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file update log was copied."
+          }
+        }
+      }
+    },
+    "ファイル更新の処理記録だけをコピーします。ファイル名・本文・認証情報は含めず、自動送信もしません。": {
+      "comment": "Footer of the diagnostics copy button.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル更新の処理記録だけをコピーします。ファイル名・本文・認証情報は含めず、自動送信もしません。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copies only the file update log. It excludes file names, file contents, and authentication details and is never sent automatically."
+          }
+        }
+      }
+    },
+    "診断": {
+      "comment": "Title of the status diagnostics screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診断"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics"
+          }
+        }
+      }
+    },
+    "このファイルの更新を確認": {
+      "comment": "Button on a timetable file detail screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルの更新を確認"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check This File for Updates"
+          }
+        }
+      }
+    },
+    "選択したファイルの更新を確認": {
+      "comment": "Button on the Timetable Files screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したファイルの更新を確認"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Selected Files for Updates"
+          }
+        }
+      }
+    },
+    "直近の確認": {
+      "comment": "Label for when the latest check of a file ran and how it ended.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直近の確認"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest Check"
+          }
+        }
+      }
+    },
+    "変更なし": {
+      "comment": "Manual check of timetable files (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更なし"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Changes"
+          }
+        }
+      }
+    },
+    "解析結果を更新しました": {
+      "comment": "Manual check of timetable files (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解析結果を更新しました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysis Updated"
+          }
+        }
+      }
+    },
+    "更新しました": {
+      "comment": "Manual check of timetable files (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新しました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated"
+          }
+        }
+      }
+    },
+    "失敗しました": {
+      "comment": "Manual check of timetable files (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失敗しました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        }
+      }
+    },
+    "中止しました": {
+      "comment": "Manual check of timetable files (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中止しました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled"
+          }
+        }
+      }
+    },
+    "確認しました": {
+      "comment": "Manual check of timetable files (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認しました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked"
+          }
+        }
+      }
+    },
+    "学校アカウントで更新": {
+      "comment": "Link on the status screen to update links, name data and lesson times with the school account.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校アカウントで更新"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update with School Account"
+          }
+        }
+      }
+    },
+    "学校行事の更新を確認": {
+      "comment": "Button that checks the saved School Events year for updates.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事の更新を確認"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check School Events for Updates"
+          }
+        }
+      }
+    },
+    "稼働情報の取得": {
+      "comment": "When the service status was last retrieved.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "稼働情報の取得"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service Status Retrieved"
+          }
+        }
+      }
+    },
+    "更新を確認中 — %1$lld/%2$lldファイル完了": {
+      "comment": "Progress of a manual check of the selected timetable files. The arguments are the finished and total file counts.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新を確認中 — %1$lld/%2$lldファイル完了"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking for Updates — %1$lld of %2$lld files done"
+          }
+        }
+      }
+    },
+    "%@は前の処理の終了を待っています。": {
+      "comment": "Files whose manual check waits for an earlier operation.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@は前の処理の終了を待っています。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: waiting for the previous operation to finish."
+          }
+        }
+      }
+    },
+    "%@の確認を待っています": {
+      "comment": "Step of a manual file check.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の確認を待っています"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: waiting to be checked"
+          }
+        }
+      }
+    },
+    "%@を取得中": {
+      "comment": "Step of a manual file check.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を取得中"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: downloading"
+          }
+        }
+      }
+    },
+    "%@の変更を確認中": {
+      "comment": "Step of a manual file check.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の変更を確認中"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: checking for changes"
+          }
+        }
+      }
+    },
+    "%@を読み取り中": {
+      "comment": "Step of a manual file check.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を読み取り中"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: reading"
+          }
+        }
+      }
+    },
+    "%@を保存中": {
+      "comment": "Step of a manual file check.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を保存中"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: saving"
+          }
+        }
+      }
+    },
+    "更新確認を中止しました。%1$lld/%2$lldファイルの確認が完了しています。": {
+      "comment": "Result of a cancelled manual check. The arguments are the finished and total file counts.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新確認を中止しました。%1$lld/%2$lldファイルの確認が完了しています。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The update check was canceled. %1$lld of %2$lld files were checked."
+          }
+        }
+      }
+    },
+    "%lldファイルを更新しました。": {
+      "comment": "Manual check of timetable files (#237). Files updated.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldファイルを更新しました。"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updated %lld file."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updated %lld files."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lldファイルは変更がなく、解析結果を更新しました。": {
+      "comment": "Manual check of timetable files (#237). Unchanged files whose analysis was redone.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldファイルは変更がなく、解析結果を更新しました。"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file had no changes; its analysis was updated."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files had no changes; their analysis was updated."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lldファイルを確認しました。変更はありません。": {
+      "comment": "Manual check of timetable files (#237). No file changed.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldファイルを確認しました。変更はありません。"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Checked %lld file. No changes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Checked %lld files. No changes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ほか%lldファイルに変更はありません。": {
+      "comment": "Manual check of timetable files (#237). Other files without changes.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほか%lldファイルに変更はありません。"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other file has no changes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other files have no changes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@は確認できませんでした。": {
+      "comment": "Manual check of timetable files (#237). The argument lists the file types.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@は確認できませんでした。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ could not be checked."
+          }
+        }
+      }
+    },
+    "%1$@%2$@": {
+      "comment": "Two sentences of a file check result, in reading order.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@%2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

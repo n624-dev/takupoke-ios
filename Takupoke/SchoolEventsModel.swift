@@ -218,9 +218,11 @@ final class SchoolEventsModel: ObservableObject {
         start(year: year, demand: force ? .forcedSource : .source)?.task
     }
 
-    func fetch(year: Int) {
+    /// The returned task ends when this manual check has its answer (#237).
+    @discardableResult
+    func fetch(year: Int) -> Task<Void, Never>? {
         loadIfNeeded()
-        guard ready, manualYear == nil, (1900...9998).contains(year) else { return }
+        guard ready, manualYear == nil, (1900...9998).contains(year) else { return nil }
         failed = false
         manualCancelled = false
         message = nil
@@ -229,11 +231,11 @@ final class SchoolEventsModel: ObservableObject {
             failed = true
             message = SchoolEventsError.unavailable.message
             sourcePresentationRevision += 1
-            return
+            return nil
         }
         manualYear = year
         busy = true
-        Task { [weak self] in
+        return Task { [weak self] in
             var succeeded = await request.task.value
             guard let self else { return }
             defer { self.busy = false; self.manualYear = nil }

@@ -1928,8 +1928,8 @@ METHOD
         self.assertIn('return', insertion[1])
         # Actual manual fetch, response validation, persistence and background
         # refresh remain byte-for-byte identical; no fabricated model readiness.
-        self.assertEqual(source.split('    func fetch(year: Int) {', 1)[1],
-                         generated.split('    func fetch(year: Int) {', 1)[1])
+        self.assertEqual(source.split('    func fetch(year: Int) -> Task<Void, Never>? {', 1)[1],
+                         generated.split('    func fetch(year: Int) -> Task<Void, Never>? {', 1)[1])
 
     def test_native_ocr_probe_preserves_actual_multiline_confidence_guard(self):
         source = (ROOT / "Takupoke/RecoveryVisionCapture.swift").read_text(encoding="utf-8")

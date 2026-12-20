@@ -1,17 +1,22 @@
 import Foundation
 
 extension MaterialsModel {
-    func checkForUpdates(_ kind: MaterialKind? = nil) {
-        guard ready, !busy else { return }
+    /// The files this manual check covers: those started now, and those that wait for an
+    /// earlier operation first (#237). Nil when nothing could start.
+    @discardableResult
+    func checkForUpdates(_ kind: MaterialKind? = nil) -> (requested: Set<FileRefreshDiagnostics.Source>, deferred: Set<FileRefreshDiagnostics.Source>)? {
+        guard ready, !busy else { return nil }
         let selected = (kind.map { [$0] } ?? [.timetable, .changes]).filter { state.record(for: $0) != nil }
         let blocked = fileMonitor.blockedSources
         pendingManualChecks.formUnion(selected.filter { blocked.contains($0.rawValue) })
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
-        guard !requested.isEmpty else { return }
+        let deferred = Set(selected.filter { blocked.contains($0.rawValue) }.compactMap { FileRefreshDiagnostics.Source(rawValue: $0.rawValue) })
+        guard !requested.isEmpty else { return deferred.isEmpty ? nil : ([], deferred) }
         let year = automaticChangeSchoolYear
         perform(success: NSLocalizedString("選択済みファイルの更新を確認しました。", comment: "Status or recovery instruction for timetable file analysis."), preserveChangePreview: true) { worker, control in
             try Self.refreshSelectedFiles(worker, requested: requested, year: year, control: control, reason: .manual)
         }
+        return (Set(requested.compactMap(FileRefreshDiagnostics.Source.init(rawValue:))), deferred)
     }
 
     func setFileMonitoring(_ foreground: Bool) {

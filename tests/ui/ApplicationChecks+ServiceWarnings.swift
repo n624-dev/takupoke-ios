@@ -44,7 +44,7 @@ extension ApplicationChecks {
 
     func testSchoolEventsCachedFetchFailurePreservesResult() {
         openWarningEvents()
-        let update = app.buttons[ui("学校行事を更新", "Update School Events")]
+        let update = app.buttons[ui("学校行事の更新を確認", "Check School Events for Updates")]
         tapWarningControl(update, on: eventsPage)
         let warning = showEventWarning(
             ui("学校行事を取得できませんでした。通信状態を確認して再試行してください。", "Unable to download School Events. Check your connection and retry."),
@@ -56,7 +56,7 @@ extension ApplicationChecks {
 
     func testSchoolEventsCancellationKeepsRetryAvailable() {
         openWarningEvents()
-        let update = app.buttons[ui("学校行事を更新", "Update School Events")]
+        let update = app.buttons[ui("学校行事の更新を確認", "Check School Events for Updates")]
         tapWarningControl(update, on: eventsPage)
         let loading = app.collectionViews.staticTexts[ui("学校行事を取得中⋯", "Downloading School Events…")]
         XCTAssertTrue(loading.waitForExistence(timeout: 10), app.debugDescription)
@@ -155,7 +155,7 @@ extension ApplicationChecks {
         openWarningStatus()
         let service = app.buttons["status-service-9028864"]
         requireWarningLabel(service, includes: [ui("正常稼働", "Operational")], on: statusPage)
-        requireWarningControlEnabled(app.navigationBars[statusPage].buttons[ui("稼働・配信状況を更新", "Refresh Service and Data Status")])
+        requireWarningControlEnabled(app.buttons["status-check"])
         openWarningService(fromStatus: true)
 
         let current = warningStatusRow("status-monitor-current")

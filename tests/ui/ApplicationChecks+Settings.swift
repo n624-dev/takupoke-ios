@@ -262,7 +262,7 @@ extension ApplicationChecks {
         }
         back(to: "設定")
         tapSchoolEventsInSettings()
-        XCTAssertTrue(app.buttons["学校行事を更新"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons[ui("学校行事の更新を確認", "Check School Events for Updates")].waitForExistence(timeout: 5), app.debugDescription)
         let eventDetails = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "年度の学校行事の詳細を見る"))
             .firstMatch
         XCTAssertTrue(eventDetails.waitForExistence(timeout: 5), app.debugDescription)
@@ -273,7 +273,7 @@ extension ApplicationChecks {
         back(to: "設定")
         tap("時間割ファイル")
         screen("時間割ファイル")
-        XCTAssertFalse(app.buttons["学校行事を更新"].exists)
+        XCTAssertFalse(app.buttons[ui("学校行事の更新を確認", "Check School Events for Updates")].exists)
         for title in ["通常時間割", "時間割変更", "試験時間割", "試験返却時間割"] {
             tap("\(title)の詳細を見る")
             screen(title)
@@ -364,7 +364,7 @@ extension ApplicationChecks {
             XCTAssertTrue((row.value as? String)?.contains(filename) == true)
             XCTAssertFalse(app.buttons[ui("\(title)のファイルを選び直す", "Select \(title) File Again")].exists)
         }
-        _ = visible(app.buttons[ui("すべての更新を確認", "Check All Files for Updates")], navigation: ui("時間割ファイル", "Timetable Files"))
+        _ = visible(app.buttons[ui("選択したファイルの更新を確認", "Check Selected Files for Updates")], navigation: ui("時間割ファイル", "Timetable Files"))
         tapToolbar("file-refresh-menu", bar: ui("時間割ファイル", "Timetable Files"))
         let pause = app.buttons[ui("自動確認を一時停止", "Pause Automatic Checks")]
         XCTAssertTrue(pause.waitForExistence(timeout: 5)); XCTAssertTrue(pause.isHittable)
@@ -377,7 +377,7 @@ extension ApplicationChecks {
         XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts[ui("自動確認を一時停止しています。次にアプリを開き直すと再開します。", "Automatic checks are paused. They’ll resume the next time you reopen the app.")].exists)
         captureWarningEvidence("files-automatic-refresh-resumed",
-                               anchor: visible(app.buttons[ui("すべての更新を確認", "Check All Files for Updates")]))
+                               anchor: visible(app.buttons[ui("選択したファイルの更新を確認", "Check Selected Files for Updates")]))
     }
     func testStatusScreenUsesPublicResourcesAndDataRoutes() {
         tab(ui("設定", "Settings"))
@@ -402,7 +402,7 @@ extension ApplicationChecks {
         XCTAssertTrue(app.staticTexts[ui("件数", "Count")].exists)
         captureWarningEvidence("data-links-confirmed", anchor: visible(app.staticTexts[ui("最終取得", "Last Download")]))
         back(to: ui("ステータス", "Status"))
-        _ = heading(ui("時間割ファイル", "Timetable Files"))
+        _ = visible(app.buttons["status-files"], navigation: ui("ステータス", "Status"))
         _ = heading(ui("サービス稼働状況", "Service Status"))
         for id in ["9028864", "9028865"] {
             let row = app.buttons["status-service-\(id)"]
@@ -441,7 +441,10 @@ extension ApplicationChecks {
             XCTAssertTrue(visible(app.staticTexts[label], navigation: backgroundPage).exists, app.debugDescription)
         }
         back(to: ui("ステータス", "Status"))
-        _ = visible(app.buttons[ui("更新確認の記録をコピー", "Copy Update Check Log")], navigation: ui("ステータス", "Status"))
+        visible(app.buttons["status-diagnostics"], navigation: ui("ステータス", "Status")).tap()
+        screen(ui("診断", "Diagnostics"))
+        _ = visible(app.buttons[ui("ファイル更新の記録をコピー", "Copy File Update Log")], navigation: ui("診断", "Diagnostics"))
+        back(to: ui("ステータス", "Status"))
         back(to: ui("設定", "Settings"))
         XCTAssertTrue(entry.exists)
         XCTAssertTrue(confirmed.evaluate(with: entry))
@@ -1465,7 +1468,7 @@ extension ApplicationChecks {
         }
 
         openFiles()
-        let refresh = ui("すべての更新を確認", "Check All Files for Updates")
+        let refresh = ui("選択したファイルの更新を確認", "Check Selected Files for Updates")
         tap(refresh)
         let cancel = visible(app.buttons[ui("処理を中止", "Stop Processing")], navigation: files)
         XCTAssertTrue(cancel.isEnabled && cancel.isHittable, app.debugDescription)
@@ -1474,8 +1477,10 @@ extension ApplicationChecks {
         cancel.tap()
         captureWarningEvidence("files-cancellation-awaiting-termination",
                                anchor: requireWarning(ui("中止しました・終了待ち", "Canceled · Waiting for Completion"), screen: files))
-        captureWarningEvidence("files-cancellation-completed",
-                               anchor: requireWarning(ui("前回の処理を中止しました", "Previous Operation Canceled"), screen: files, earlier: true))
+        // The check's own result replaces the generic cancellation line (#237).
+        let cancelled = visible(app.descendants(matching: .any)["file-check-result"].firstMatch, navigation: files, searchEarlierRows: true)
+        XCTAssertTrue(cancelled.label.contains(ui("更新確認を中止しました。", "The update check was canceled.")), cancelled.label)
+        captureWarningEvidence("files-cancellation-completed", anchor: cancelled)
         let normal = visible(app.buttons[ui("通常時間割の詳細を見る", "View Regular Timetable Details")], navigation: files)
         XCTAssertTrue(normal.isEnabled && normal.isHittable, app.debugDescription)
         normal.tap()
@@ -1488,7 +1493,7 @@ extension ApplicationChecks {
         openFiles()
         tap(ui("通常時間割の詳細を見る", "View Regular Timetable Details"))
         screen(ordinary)
-        tap(ui("更新を確認", "Check for Updates"))
+        tap(ui("このファイルの更新を確認", "Check This File for Updates"))
         let failed = requireWarning(ui("端末内の保存情報を読み取れません。既存データを保護するため更新を停止しました。", "Unable to read data stored on this device. The update stopped to protect existing data."), screen: ordinary,
                                     earlier: true)
         captureWarningEvidence("files-save-failed", anchor: failed)

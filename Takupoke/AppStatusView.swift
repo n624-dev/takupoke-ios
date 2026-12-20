@@ -142,6 +142,12 @@ struct AppStatusEvidence {
         }
     }
 
+    /// The status screen's one Timetable Files row: which file needs attention, if any (#237).
+    @MainActor var fileSummary: StatusPresentation {
+        let missing = missingRequiredDocuments
+        return .dataSummary(materialUpdates(missing: missing) + specialUpdates(missing: missing))
+    }
+
     var serviceWarnings: [MonitoredService] {
         let now = Date()
         return MonitoredService.allCases.filter { service in
@@ -234,7 +240,10 @@ struct AppStatusView: View {
     @AppStorage("timetableSelectedClasses") private var selectedClasses = ""
     @State private var visible = false
     @State private var owner = UUID()
-    @State private var copiedDiagnostic = false
+    @State private var statusCheckRunning = false
+    @State private var statusCheckFinishedAt: Date?
+    @State private var statusCheckFiles: UUID?
+    @ObservedObject private var fileChecks = FileCheckCenter.shared
 
     private var evidence: AppStatusEvidence {
         .init(materials: materials, specials: specialSchedules, events: schoolEvents, mappings: mappings,
@@ -251,12 +260,10 @@ struct AppStatusView: View {
             Section {
                 StatusRow(title: String(localized: "利用中のデータの確認状況"), status: evidence.summary)
                     .accessibilityIdentifier("status-data-summary")
-                if let checked = services.cache.checkedAt {
-                    LabeledContent("稼働情報の取得・確認") { Text(checked, format: JapaneseDateDisplay.timestamp) }
-                        .font(.caption)
+                ForEach(evidence.serviceWarnings) { service in
+                    Text("\(service.title)の稼働状況を確認してください。").font(.caption).foregroundStyle(.secondary)
                 }
-            } footer: {
-                Text("確認日時は項目ごとに異なります。未確認の状態は正常と判定しません。")
+                statusCheck
             }
             distributedData
             fileData
@@ -269,6 +276,10 @@ struct AppStatusView: View {
                     }.accessibilityIdentifier("status-service-\(service.id)")
                 }
                 Link("公開ステータスページ", destination: ServiceStatusModel.pageURL)
+                if let checked = services.cache.checkedAt {
+                    LabeledContent("稼働情報の取得") { Text(checked, format: JapaneseDateDisplay.timestamp) }
+                        .font(.caption)
+                }
                 if services.checking { LoadingRow(title: "稼働状況を確認中⋯") }
                 if services.cache.failed {
                     Text("稼働情報を取得できませんでした。サービスの停止を示すものではありません。")
@@ -276,27 +287,11 @@ struct AppStatusView: View {
                 }
             }
             deviceData
-            Section {
-                Button("更新確認の記録をコピー", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: FileRefreshDiagnostics.shared.report]],
-                        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
-                    copiedDiagnostic = true
-                }
-                if copiedDiagnostic { Text("更新確認の記録をコピーしました。").font(.footnote).foregroundStyle(.secondary) }
-            } footer: {
-                Text("更新確認の処理記録だけをコピーします。ファイル名・本文・認証情報は含めず、自動送信もしません。")
-            }
         }
         .navigationTitle("ステータス")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("稼働・配信状況を更新", systemImage: "arrow.clockwise") {
-                    Task { await refreshPublicData() }
-                }.disabled(services.checking || account.busy)
-            }
-        }
-        .refreshable { await refreshPublicData() }
+        // Pull to refresh is the same check as the button; its progress stays in the first section.
+        .refreshable { startStatusCheck() }
         .onAppear { visible = true }
         .onDisappear { visible = false; services.endObserving(owner) }
         .task(id: visible && scenePhase == .active) {
@@ -329,41 +324,17 @@ struct AppStatusView: View {
             NavigationLink { TimetableTimesDetailView() } label: {
                 StatusRow(title: String(localized: "授業時刻"), status: evidence.timesStatus, showsDetail: false)
             }.accessibilityIdentifier("status-times")
-            NavigationLink("学校アカウントで取得・更新") { AccountDataSettingsView() }
+            NavigationLink("学校アカウントで更新") { AccountDataSettingsView() }
         } header: { Text("配信データ") }
     }
 
+    /// One row; each file's state, the check of selected files and its result are on the
+    /// Timetable Files screen (#237).
     private var fileData: some View {
-        Section("時間割ファイル") {
-            ForEach([MaterialKind.timetable, .changes]) { kind in
-                if let record = materials.state.record(for: kind) {
-                    NavigationLink {
-                        if kind == .changes { ChangeAnalysisView(model: materials, mappings: mappings) }
-                        else { PDFAnalysisView(model: materials, mappings: mappings, kind: kind) }
-                    } label: {
-                        StatusRow(title: kind.title, status: materials.fileStatus(kind), subtitle: record.originalName,
-                                  date: record.lastCheckedAt)
-                    }
-                } else {
-                    NavigationLink { materialSettings } label: {
-                        StatusRow(title: kind.title, status: materials.fileStatus(kind))
-                    }
-                }
-            }
-            ForEach(SpecialScheduleKind.allCases) { kind in
-                if specialSchedules.sources[kind] != nil || specialSchedules.records[kind] != nil {
-                    NavigationLink { SpecialScheduleAnalysisView(model: specialSchedules, kind: kind) } label: {
-                        StatusRow(title: kind.title, status: specialSchedules.fileStatus(kind),
-                                  subtitle: specialSchedules.sources[kind]?.originalName ?? specialSchedules.records[kind]?.originalName,
-                                  date: specialSchedules.sources[kind]?.lastCheckedAt)
-                    }
-                } else {
-                    NavigationLink { materialSettings } label: {
-                        StatusRow(title: kind.title, status: specialSchedules.fileStatus(kind))
-                    }
-                }
-            }
-            NavigationLink("ファイルの更新・自動確認を管理") { materialSettings }
+        Section {
+            NavigationLink { materialSettings } label: {
+                StatusRow(title: String(localized: "時間割ファイル"), status: evidence.fileSummary, showsDetail: false)
+            }.accessibilityIdentifier("status-files")
         }
     }
 
@@ -371,25 +342,21 @@ struct AppStatusView: View {
         MaterialsView(model: materials, specialSchedules: specialSchedules, schoolEvents: schoolEvents, mappings: mappings)
     }
 
+    /// The device's own state. The network and the saved data appear here only when they stop a
+    /// check; in the normal case they are under Diagnostics (#237).
     private var deviceData: some View {
         Section("この端末") {
-            StatusRow(title: String(localized: "ネットワーク"), status: evidence.networkStatus)
-                .accessibilityIdentifier("status-device-network")
-            NavigationLink { AccountDataSettingsView() } label: {
-                StatusRow(title: String(localized: "学内認証"), status: .init(title: account.busy ? String(localized: "取得・認証中") : String(localized: "データ取得時に認証"), tone: account.busy ? .checking : .neutral),
-                          subtitle: String(localized: "保存済みデータの有無と、現在の認証状態は別に扱います。"))
+            if evidence.networkStatus.needsAttention {
+                StatusRow(title: String(localized: "ネットワーク"), status: evidence.networkStatus)
+                    .accessibilityIdentifier("status-device-network")
             }
-            NavigationLink { materialSettings } label: {
-                StatusRow(title: String(localized: "ファイルの自動確認"), status: .init(
-                    title: materials.fileRefreshQueue.suspended || specialSchedules.fileRefreshQueue.suspended ? String(localized: "一時停止中") : String(localized: "有効"),
-                    tone: .neutral))
+            if evidence.storageStatus.needsAttention {
+                StatusRow(title: String(localized: "ローカル保存データ"), status: evidence.storageStatus)
+                    .accessibilityIdentifier("status-device-storage")
             }
             backgroundRefreshStatus
-            StatusRow(title: String(localized: "ローカル保存データ"), status: evidence.storageStatus)
-                .accessibilityIdentifier("status-device-storage")
-            NavigationLink { materialSettings } label: {
-                StatusRow(title: String(localized: "選択ファイルへのアクセス"), status: .init(title: String(localized: "各ファイルの確認結果を参照"), tone: .neutral))
-            }
+            NavigationLink("診断") { StatusDiagnosticsView(evidence: evidence) }
+                .accessibilityIdentifier("status-diagnostics")
         }
     }
 
@@ -407,10 +374,44 @@ struct AppStatusView: View {
         .accessibilityIdentifier("status-background-refresh")
     }
 
-    private func refreshPublicData() async {
-        guard !Task.isCancelled, visible, scenePhase == .active else { return }
+    /// 「更新状況を確認」: the data in use and the service information, in one operation (#237).
+    /// It never starts a school account sign-in, a file picker or a first download.
+    @ViewBuilder private var statusCheck: some View {
+        Button("更新状況を確認", systemImage: "arrow.clockwise") { startStatusCheck() }
+            .disabled(statusCheckRunning || account.busy)
+            .accessibilityIdentifier("status-check")
+        if statusCheckRunning {
+            LoadingRow(title: "更新状況を確認中⋯")
+            if let run = fileChecks.selectedFiles, run.id == statusCheckFiles { FileCheckRunView(run: run) }
+        } else if let finished = statusCheckFinishedAt {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(Text(finished, format: JapaneseDateDisplay.timestamp))に確認しました")
+                    .font(.subheadline)
+                if let run = fileChecks.selectedFiles, run.id == statusCheckFiles, let message = run.resultMessage {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("status-check-result")
+        }
+    }
+
+    private func startStatusCheck() {
+        guard !statusCheckRunning, visible, scenePhase == .active else { return }
+        statusCheckRunning = true
+        Task { await runStatusCheck() }
+    }
+
+    private func runStatusCheck() async {
+        defer { statusCheckRunning = false; statusCheckFinishedAt = Date() }
+        statusCheckFiles = FileCheckCenter.shared.checkSelectedFiles(materials: materials, specials: specialSchedules)
         async let serviceCheck: Void = services.refresh()
         await refreshDistributedData()
+        // Only a year that is already saved; a first download stays an explicit operation.
+        if let year = evidence.year, schoolEvents.saved[year] != nil, let events = schoolEvents.fetch(year: year) {
+            await events.value
+        }
+        if let files = statusCheckFiles { await FileCheckCenter.shared.waitUntilFinished(files) }
         await serviceCheck
     }
 
@@ -457,5 +458,35 @@ struct BackgroundRefreshDetailView: View {
             if let date { Text(date, format: JapaneseDateDisplay.timestamp) }
             else { Text("記録なし") }
         }
+    }
+}
+
+/// Device details for investigating a problem (#237). They are not part of whether the data
+/// is up to date, so the status screen shows them only when they stop a check.
+struct StatusDiagnosticsView: View {
+    let evidence: AppStatusEvidence
+    @State private var copied = false
+
+    var body: some View {
+        List {
+            Section {
+                StatusRow(title: String(localized: "ネットワーク"), status: evidence.networkStatus)
+                    .accessibilityIdentifier("status-diagnostics-network")
+                StatusRow(title: String(localized: "ローカル保存データ"), status: evidence.storageStatus)
+                    .accessibilityIdentifier("status-diagnostics-storage")
+            }
+            Section {
+                Button("ファイル更新の記録をコピー", systemImage: "doc.on.doc") {
+                    UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: FileRefreshDiagnostics.shared.report]],
+                        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+                    copied = true
+                }
+                if copied { Text("ファイル更新の記録をコピーしました。").font(.footnote).foregroundStyle(.secondary) }
+            } footer: {
+                Text("ファイル更新の処理記録だけをコピーします。ファイル名・本文・認証情報は含めず、自動送信もしません。")
+            }
+        }
+        .navigationTitle("診断")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

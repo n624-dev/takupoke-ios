@@ -53,6 +53,8 @@ APP_AREAS = {
         r"BoundedXML\.swift", r"CancellationLinkedTask\.swift", r"BackgroundRefresh\.swift", r"Info\.plist",
         r"InfoPlist\.xcstrings", r"Localizable\.xcstrings", r"Assets\.xcassets", r"AppIcon\.icon",
         r"PrivacyInfo\.xcprivacy", r"StatusPresentation\.swift", r"StatusRow\.swift",
+        # #237: one check run is shown on the status screen and every file detail screen.
+        r"FileCheckRun\.swift", r"FileCheckCenter\.swift",
         # #250: the widget snapshot is written by the app shell and its App Group is a signing change.
         r"WidgetSnapshot\.swift", r"NextLessonWidgetText\.swift", r"Takupoke\.entitlements"),
         checks=(), tests=()),

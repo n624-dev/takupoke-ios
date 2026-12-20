@@ -75,6 +75,7 @@ struct FileSelectionRequest: Identifiable {
 struct FileRefreshControls: View {
     @ObservedObject var materials: MaterialsModel
     @ObservedObject var specials: SpecialSchedulesModel
+    @ObservedObject private var center = FileCheckCenter.shared
     private var paused: Bool { materials.fileRefreshQueue.suspended || specials.fileRefreshQueue.suspended }
     private var busy: Bool {
         materials.busy || specials.busy || !FilePipeline.shared.activeSources.isEmpty
@@ -95,40 +96,30 @@ struct FileRefreshControls: View {
         }
         return .summary(values, checking: busy, paused: paused)
     }
-    private var lastCheckedAt: Date? {
-        let regular = [MaterialKind.timetable, .changes].compactMap { materials.state.record(for: $0)?.lastCheckedAt }
-        let special = SpecialScheduleKind.allCases.compactMap { specials.sources[$0]?.lastCheckedAt }
-        return (regular + special).max()
-    }
-
     var body: some View {
         StatusLabel(value: summary).accessibilityIdentifier("files-summary")
-        if let lastCheckedAt {
-            VStack(alignment: .leading, spacing: 4) {
-                LabeledContent("直近の更新確認") { Text(lastCheckedAt, format: JapaneseDateDisplay.timestamp) }
-                Text("選択済みファイルの中で、最後に更新確認に成功した日時です。")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        if !busy && (materials.lastOperationWasCancelled || specials.lastOperationWasCancelled) {
-            StatusLabel(value: .init(title: String(localized: "前回の処理を中止しました"), tone: .neutral))
-                .font(.footnote)
-        }
         ForEach([FileRefreshDiagnostics.Source.timetable, .changes, .exam, .examReturn], id: \.rawValue) { source in
             if let status = FilePipeline.shared.snapshot[source], FilePipeline.shared.isRecovering(source) {
                 StatusRow(title: source.title, status: status.presentation)
             }
         }
+        Button("選択したファイルの更新を確認", systemImage: "arrow.clockwise") {
+            center.checkSelectedFiles(materials: materials, specials: specials)
+        }
+        .disabled(busy || !hasRefreshableSelection)
+        if let run = center.selectedFiles {
+            FileCheckRunView(run: run)
+        } else if !busy && (materials.lastOperationWasCancelled || specials.lastOperationWasCancelled) {
+            StatusLabel(value: .init(title: String(localized: "前回の処理を中止しました"), tone: .neutral))
+                .font(.footnote)
+        }
         if busy {
             Button("処理を中止", role: .cancel) {
                 materials.cancelCurrentOperation(); specials.cancelCurrentOperation()
+                center.cancelRunning()
             }
             .disabled(!busy)
         }
-        Button("すべての更新を確認", systemImage: "arrow.clockwise") {
-            materials.checkForUpdates(); specials.checkForUpdates()
-        }
-        .disabled(busy || !hasRefreshableSelection)
         if paused {
             Button("自動確認を再開", systemImage: "play") {
                 materials.resumeAutomaticChecks(); specials.resumeAutomaticChecks()

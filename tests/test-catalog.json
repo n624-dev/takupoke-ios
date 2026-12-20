@@ -999,7 +999,9 @@
         "Takupoke/ServiceStatusModel.swift",
         "Takupoke/ServiceStatusView.swift",
         "Takupoke/StatusPresentation.swift",
-        "Takupoke/StatusRow.swift"
+        "Takupoke/StatusRow.swift",
+        "Takupoke/FileCheckRun.swift",
+        "Takupoke/FileCheckCenter.swift"
       ],
       "checks": [
         "tests/ServiceStatusTests.swift",
@@ -1007,7 +1009,8 @@
         "tests/ui/ApplicationChecks+ServiceWarnings.swift",
         "tests/ui/ApplicationChecks+Performance.swift",
         "tests/ui/ApplicationChecks+Settings.swift",
-        "tests/test_application_ui_runner.py"
+        "tests/test_application_ui_runner.py",
+        "tests/FileCheckRunTests.swift"
       ]
     },
     {

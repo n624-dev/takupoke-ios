@@ -102,10 +102,11 @@ struct PDFAnalysisView: View {
                         Text(source.lastAcquiredAt ?? source.acquiredAt, format: JapaneseDateDisplay.timestamp)
                     }
                     if let date = source.lastCheckedAt {
-                        LabeledContent("最終確認") {
+                        LabeledContent("最終確認成功") {
                             Text(date, format: JapaneseDateDisplay.timestamp)
                         }
                     }
+                    LatestFileAttemptRow(source: FileRefreshDiagnostics.Source(rawValue: kind.rawValue) ?? .timetable, saved: model.state.attempts[kind.rawValue])
                     if let date = source.sourceModifiedAt {
                         LabeledContent("元ファイルの更新") {
                             Text(date, format: JapaneseDateDisplay.timestamp)
@@ -114,8 +115,8 @@ struct PDFAnalysisView: View {
                 } header: { Text("ファイル情報").accessibilityIdentifier("material-file-section") }
             }
             Section {
-                Button("更新を確認") { model.checkForUpdates(kind) }
-                    .disabled(model.busy || !model.ready || model.state.record(for: kind) == nil)
+                SingleFileCheckSection(source: FileRefreshDiagnostics.Source(rawValue: kind.rawValue) ?? .timetable, materials: model,
+                                       disabled: model.busy || !model.ready || model.state.record(for: kind) == nil)
                 Button("同じファイルを再取得") { model.refresh(kind) }
                     .disabled(model.busy || !model.ready || model.state.record(for: kind) == nil)
                 Button(separateAnalysisPDF ? "選択中のPDFを見る" : "保存済みのPDFを見る") {
