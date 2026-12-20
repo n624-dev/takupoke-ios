@@ -9,6 +9,18 @@
   - Apple SDKでのビルドとウィジェットの描画（Actionsで確認する）。
   - AltStoreでのインストール・署名更新・ウィジェットの追加、更新後もApp Groupのデータが残ること（実機で確認する）。手順は [ウィジェット](widget.md)。
 
+## 2026-12-20 ステータス・学校行事画面を状態中心に整理（#257）
+
+- ステータス画面の配信データの行を状態だけにした。学校行事の行は新しい「学校行事の確認状況」画面に移す。閉じている間の更新は「最後に実行」だけを一覧に出し、3つの時刻は詳細画面に出す。学校行事画面の通常表示は「更新状況」と「最終確認」の2行にした。
+- 詳細画面のUIテストは既存ケースに加えた。
+  - `testStatusShowsPublisherUpdateWaiting`: 確認状況画面の撮影 `status-events-detail-update-waiting` を撮影台帳に追加した。
+  - `testStatusScreenUsesPublicResourcesAndDataRoutes`: 閉じている間の更新の詳細画面を確認する。
+- Linux Swift 6.4.3で `bash tools/test-parsing.sh` 856件が成功した。ほかに次の検査が成功した。
+  - `check_localization.py`（1304件）
+  - fixtureの構文検査（app・manual）
+  - `python3 -B -m unittest discover -s tests`
+- 未確認の項目: SwiftUIの型検査、実画面の表示、変更前後のスクリーンショットの比較（Actionsで確認する）。
+
 ## 2026-12-20 画面の文言の整理（#256）
 
 - Linux Swift 6.4.3で `bash tools/test-parsing.sh` を実行し、856件が成功、失敗0。学校行事の照合結果の文言検査（`SchoolEventsSourceStatusTests`）を新しい文に合わせた。

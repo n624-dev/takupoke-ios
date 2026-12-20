@@ -30,41 +30,26 @@ struct SchoolEventsSettingsSection: View {
                 .disabled(model.busy)
             if let year {
                 if let saved = model.saved[year] {
-                    Text("取得済み")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    // Only the state and the last check here; the source comparison and review
+                    // results are on the status screen's School Events detail (#257).
+                    let source = services.eventsPresentation(model, year: year)
+                    LabeledContent("更新状況", value: model.isChecking(year: year) ? String(localized: "確認中")
+                                   : source?.updateWaiting == true ? String(localized: "更新待ち") : String(localized: "取得済み"))
+                    if let checked = saved.lastEventsCheckedAt {
+                        LabeledContent("最終確認") { Text(checked, format: JapaneseDateDisplay.timestamp) }
+                    }
                     if !model.isAutomaticRefreshEnabled(year: year) {
                         Text("この年度の自動確認は終了しました。必要なときは手動で更新できます。")
                             .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let source, source.updateWaiting {
+                        Text(source.message).font(.caption).foregroundStyle(.secondary)
+                        if let url = source.officialSourceURL { Link("学校の元PDFを見る", destination: url) }
                     }
                     NavigationLink("詳細を見る") {
                         SchoolEventsResultView(model: model, year: year, original: saved)
                     }
                     .accessibilityLabel("\(String(year))年度の学校行事の詳細を見る")
-                    if let checked = saved.lastEventsCheckedAt {
-                        LabeledContent("行事データの更新確認") {
-                            Text(checked, format: JapaneseDateDisplay.timestamp)
-                        }.font(.caption)
-                    }
-                    LabeledContent("行事データの最終更新") {
-                        Text(saved.fetchedAt, format: JapaneseDateDisplay.timestamp)
-                    }.font(.caption)
-                    if model.isChecking(year: year) {
-                        Text("学校行事を確認中").font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let status = services.eventsPresentation(model, year: year) {
-                        LabeledContent("元PDFの確認", value: status.updateWaiting ? String(localized: "更新待ち") : status.message)
-                            .font(.caption)
-                        if status.updateWaiting { Text(status.message).font(.caption).foregroundStyle(.secondary) }
-                        if status.updateWaiting, let url = status.officialSourceURL {
-                            Link("学校の元PDFを見る", destination: url)
-                        }
-                        if let previous = status.lastSuccessfulMessage, let date = status.lastSuccessAt {
-                            LabeledContent("最終成功の結果", value: previous).font(.caption)
-                            LabeledContent("元資料の最終確認") {
-                                Text(date, format: JapaneseDateDisplay.timestamp)
-                            }.font(.caption)
-                        }
-                    }
                 } else if model.failedCacheYears.contains(year) {
                     InlineWarning("再取得が必要")
                 } else {
@@ -99,6 +84,55 @@ struct SchoolEventsSettingsSection: View {
             model.loadIfNeeded()
             if let year { model.checkSource(year: year) }
         }
+    }
+}
+
+/// The School Events row of the status screen: dates, the source PDF comparison, the
+/// publisher review and the saved version, with the reason for the current state (#257).
+struct SchoolEventsStatusDetailView: View {
+    @ObservedObject var events: SchoolEventsModel
+    @ObservedObject private var services = ApplicationData.shared.serviceStatus
+    let evidence: AppStatusEvidence
+
+    var body: some View {
+        let saved = evidence.year.flatMap { events.saved[$0] }
+        let source = evidence.year.flatMap { services.eventsPresentation(events, year: $0) }
+        List {
+            Section {
+                StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus,
+                          subtitle: evidence.year.map { String(localized: "\(String($0))年度") })
+                    .accessibilityIdentifier("status-events-detail")
+                if let source, source.updateWaiting, let url = source.officialSourceURL {
+                    Link("学校の元PDFを見る", destination: url)
+                }
+            }
+            if let saved {
+                Section("日時") {
+                    if let checked = saved.lastEventsCheckedAt {
+                        LabeledContent("行事データの更新確認") { Text(checked, format: JapaneseDateDisplay.timestamp) }
+                    }
+                    LabeledContent("行事データの最終更新") { Text(saved.fetchedAt, format: JapaneseDateDisplay.timestamp) }
+                }
+            }
+            Section("照合結果") {
+                if let source {
+                    LabeledContent("元PDFの確認", value: source.updateWaiting ? String(localized: "更新待ち") : source.message)
+                    if source.updateWaiting { Text(source.message).font(.footnote).foregroundStyle(.secondary) }
+                    if let previous = source.lastSuccessfulMessage, let date = source.lastSuccessAt {
+                        LabeledContent("最終成功の結果", value: previous)
+                        LabeledContent("元資料の最終確認") { Text(date, format: JapaneseDateDisplay.timestamp) }
+                    }
+                }
+                StatusRow(title: String(localized: "行事の内容レビュー"), status: evidence.eventsReview,
+                          date: evidence.eventsLastReviewedAt, dateLabel: String(localized: "最終レビュー"))
+                StatusRow(title: String(localized: "端末に保存した行事"), status: evidence.eventsRevision)
+            }
+            Section {
+                NavigationLink("学校行事を開く") { SchoolEventsSettingsView(model: events) }
+            }
+        }
+        .navigationTitle("学校行事の確認状況")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

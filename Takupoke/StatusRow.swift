@@ -33,6 +33,8 @@ struct StatusRow: View {
     var subtitle: String? = nil
     var date: Date? = nil
     var dateLabel = String(localized: "最終確認")
+    /// The status screen lists states only; causes and dates are on each item's detail screen.
+    var showsDetail = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -42,7 +44,7 @@ struct StatusRow: View {
                     .lineLimit(JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? nil : 2)
             }
             StatusLabel(value: status).font(.subheadline)
-            if let detail = status.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+            if showsDetail, let detail = status.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             if let date {
                 Text("\(dateLabel)：\(date.formatted(JapaneseDateDisplay.timestamp))")
                     .font(.caption).foregroundStyle(.secondary)

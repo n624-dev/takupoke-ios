@@ -9064,23 +9064,6 @@
         }
       }
     },
-    "元PDFとの照合、配信元のレビュー、端末保存版の確認結果をそれぞれ表示します。": {
-      "comment": "Text in app status.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows the original PDF comparison, publisher review, and check results for the copy on this device."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "元PDFとの照合、配信元のレビュー、端末保存版の確認結果をそれぞれ表示します。"
-          }
-        }
-      }
-    },
     "元PDFの一致を確認": {
       "comment": "Status shown for local files, distributed data, and their latest update.",
       "extractionState": "manual",
@@ -12698,6 +12681,24 @@
         }
       }
     },
+    "学校行事の確認状況": {
+      "comment": "Title of the screen with the dates and check results of School Events.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Events Check Status"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事の確認状況"
+          }
+        }
+      }
+    },
     "学校行事を確認できないため、通常の時間割を表示しています。": {
       "comment": "Saved School Events could not be read, so only the Regular Timetable is shown.",
       "extractionState": "manual",
@@ -13091,6 +13092,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校行事を選ぶか、日付を入力して予定を追加できます。"
+          }
+        }
+      }
+    },
+    "学校行事を開く": {
+      "comment": "Button that opens the School Events screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open School Events"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事を開く"
           }
         }
       }
@@ -14887,6 +14906,24 @@
         }
       }
     },
+    "日時": {
+      "comment": "Section heading for the dates of School Events downloads and checks.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日時"
+          }
+        }
+      }
+    },
     "日本時間の通知時刻": {
       "comment": "Date picker label in countdown.",
       "localizations": {
@@ -16120,6 +16157,24 @@
         }
       }
     },
+    "更新状況": {
+      "comment": "Label for whether the saved School Events are current, checking, or awaiting an update.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Status"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新状況"
+          }
+        }
+      }
+    },
     "更新状況も確認しています。": {
       "comment": "Status shown for local files, distributed data, and their latest update.",
       "extractionState": "manual",
@@ -17250,6 +17305,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "火"
+          }
+        }
+      }
+    },
+    "照合結果": {
+      "comment": "Section heading for comparison and review results of School Events.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Results"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照合結果"
           }
         }
       }

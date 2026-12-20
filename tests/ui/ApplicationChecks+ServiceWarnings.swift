@@ -9,7 +9,9 @@ extension ApplicationChecks {
     func testTimetableTimesRevisionFailureKeepsSavedTimes() {
         openWarningStatus()
         let times = app.buttons["status-times"]
-        requireWarningLabel(times, includes: [ui("要確認", "Needs Attention"), ui("前回取得したデータは保持しています。", "The previously downloaded data is still available.")], on: statusPage)
+        // The status row shows the state only; the cause is on the item's own screen (#257).
+        requireWarningLabel(times, includes: [ui("要確認", "Needs Attention")], on: statusPage)
+        XCTAssertFalse(times.label.contains(ui("前回取得したデータは保持しています。", "The previously downloaded data is still available.")), times.label)
         tapWarningControl(times, on: statusPage)
         screen(ui("授業時刻", "Lesson Times"))
 
@@ -171,9 +173,18 @@ extension ApplicationChecks {
         openWarningStatus()
         let row = app.buttons["status-events"]
         let warning = ui("学校の元PDFと配信データに差異があるため、配信元の更新待ちです。", "The school's original PDF differs from the distributed data, so an update from the data provider is pending.")
-        requireWarningLabel(row, includes: [eventsPage, ui("更新待ち", "Awaiting Update"), warning], on: statusPage)
+        requireWarningLabel(row, includes: [eventsPage, ui("更新待ち", "Awaiting Update")], on: statusPage)
+        XCTAssertFalse(row.label.contains(warning), row.label)
         captureWarningEvidence("status-publisher-update-waiting", anchor: row)
         tapWarningControl(row, on: statusPage)
+        let detailPage = ui("学校行事の確認状況", "School Events Check Status")
+        screen(detailPage)
+        captureWarningEvidence("status-events-detail-update-waiting",
+                               anchor: visible(app.collectionViews.staticTexts[warning], navigation: detailPage))
+        _ = visible(app.staticTexts[ui("行事の内容レビュー", "School Event Review")], navigation: detailPage)
+        _ = visible(app.staticTexts[ui("端末に保存した行事", "School Events on This Device")], navigation: detailPage)
+        let open = app.buttons[ui("学校行事を開く", "Open School Events")]
+        tapWarningControl(open, on: detailPage)
         screen(eventsPage)
         captureWarningEvidence("events-publisher-update-waiting",
                                anchor: visible(app.collectionViews.staticTexts[warning], navigation: eventsPage))

@@ -628,6 +628,12 @@
         "position": "current"
       },
       {
+        "id": "status-events-detail-update-waiting",
+        "screen": "Status",
+        "state": "events-detail-update-waiting",
+        "position": "current"
+      },
+      {
         "id": "events-publisher-update-waiting",
         "screen": "School events",
         "state": "publisher-update-waiting",
@@ -2176,6 +2182,7 @@
     "status-monitoring-failed-previous",
     "status-monitoring-offline",
     "status-monitoring-revalidated",
+    "status-events-detail-update-waiting",
     "status-publisher-update-waiting",
     "status-resolved-incident-details",
     "status-service-recovered",

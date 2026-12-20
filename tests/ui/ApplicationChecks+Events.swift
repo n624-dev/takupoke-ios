@@ -365,7 +365,7 @@ extension ApplicationChecks {
                 XCTFail("School Events contact failed: \(error)")
                 return
             }
-            let confirmed = visible(app.staticTexts[ui("行事データの更新確認", "School Events Update Check")],
+            let confirmed = visible(app.staticTexts[ui("最終確認", "Last Checked")],
                                     navigation: events, searchEarlierRows: true)
             XCTAssertTrue(confirmed.waitForExistence(timeout: 25), app.debugDescription)
         }
@@ -420,7 +420,7 @@ extension ApplicationChecks {
         let current = visible(currentWarning, navigation: ui("学校行事", "School Events"))
         XCTAssertTrue(current.waitForExistence(timeout: 25), app.debugDescription)
         captureWarningEvidence("events-source-publication-waiting", anchor: current)
-        let sourceStatus = app.staticTexts[ui("元PDFの確認、更新待ち", "Source PDF Check, Awaiting Update")]
+        let sourceStatus = app.staticTexts[ui("更新状況、更新待ち", "Update Status, Awaiting Update")]
         XCTAssertTrue(visible(sourceStatus, navigation: ui("学校行事", "School Events"), searchEarlierRows: true).exists, app.debugDescription)
         back(to: ui("設定", "Settings"))
         openCountdown()

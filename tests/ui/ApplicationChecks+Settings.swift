@@ -431,7 +431,16 @@ extension ApplicationChecks {
         XCTAssertTrue(visible(daily, navigation: service).label.contains(recentDate), app.debugDescription)
         back(to: ui("ステータス", "Status"))
         _ = heading(ui("この端末", "This Device"))
-        _ = visible(app.descendants(matching: .any)["status-background-refresh"], navigation: ui("ステータス", "Status"))
+        let background = visible(app.descendants(matching: .any)["status-background-refresh"], navigation: ui("ステータス", "Status"))
+        XCTAssertTrue(background.label.contains(ui("最後に実行", "Last Run")), background.label)
+        XCTAssertFalse(background.label.contains(ui("最後に依頼", "Last Requested")), background.label)
+        background.tap()
+        let backgroundPage = ui("アプリを閉じている間の更新", "Background Updates")
+        screen(backgroundPage)
+        for label in [ui("最後に依頼", "Last Requested"), ui("最後に受付", "Last Accepted"), ui("最後に実行", "Last Run")] {
+            XCTAssertTrue(visible(app.staticTexts[label], navigation: backgroundPage).exists, app.debugDescription)
+        }
+        back(to: ui("ステータス", "Status"))
         _ = visible(app.buttons[ui("更新確認の記録をコピー", "Copy Update Check Log")], navigation: ui("ステータス", "Status"))
         back(to: ui("設定", "Settings"))
         XCTAssertTrue(entry.exists)

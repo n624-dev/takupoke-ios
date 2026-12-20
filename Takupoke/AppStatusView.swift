@@ -317,27 +317,20 @@ struct AppStatusView: View {
 
     private var distributedData: some View {
         Section {
-            NavigationLink { SchoolEventsSettingsView(model: schoolEvents) } label: {
-                StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus,
-                          subtitle: evidence.year.map { String(localized: "\(String($0))年度") },
-                          date: evidence.year.flatMap { schoolEvents.saved[$0]?.lastEventsCheckedAt }, dateLabel: String(localized: "行事データの更新確認"))
+            NavigationLink { SchoolEventsStatusDetailView(events: schoolEvents, evidence: evidence) } label: {
+                StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus, showsDetail: false)
             }.accessibilityIdentifier("status-events")
             NavigationLink { LinksDataDetailView() } label: {
-                StatusRow(title: String(localized: "リンク一覧"), status: evidence.linkStatus, date: links.saved?.checkedAt, dateLabel: String(localized: "最終取得"))
+                StatusRow(title: String(localized: "リンク一覧"), status: evidence.linkStatus, showsDetail: false)
             }.accessibilityIdentifier("status-links")
             NavigationLink { MappingSettingsView(model: mappings) } label: {
-                StatusRow(title: String(localized: "名称データ"), status: evidence.mappingStatus, date: mappings.current?.fetchedAt, dateLabel: String(localized: "最終取得"))
+                StatusRow(title: String(localized: "名称データ"), status: evidence.mappingStatus, showsDetail: false)
             }.accessibilityIdentifier("status-mappings")
             NavigationLink { TimetableTimesDetailView() } label: {
-                StatusRow(title: String(localized: "授業時刻"), status: evidence.timesStatus, date: times.current?.fetchedAt, dateLabel: String(localized: "最終取得"))
+                StatusRow(title: String(localized: "授業時刻"), status: evidence.timesStatus, showsDetail: false)
             }.accessibilityIdentifier("status-times")
             NavigationLink("学校アカウントで取得・更新") { AccountDataSettingsView() }
-            StatusRow(title: String(localized: "行事の内容レビュー"), status: evidence.eventsReview,
-                      date: evidence.eventsLastReviewedAt, dateLabel: String(localized: "最終レビュー"))
-            StatusRow(title: String(localized: "端末に保存した行事"), status: evidence.eventsRevision)
-        } header: { Text("配信データ") } footer: {
-            Text("元PDFとの照合、配信元のレビュー、端末保存版の確認結果をそれぞれ表示します。")
-        }
+        } header: { Text("配信データ") }
     }
 
     private var fileData: some View {
@@ -402,31 +395,16 @@ struct AppStatusView: View {
 
     private var backgroundRefreshStatus: some View {
         let record = BackgroundRefresh.diagnostics()
-        let title: String
-        switch record.reservation {
-        case .scheduled: title = NSLocalizedString("iPhoneが更新依頼を受付済み", comment: "Status dashboard label describing local data or service availability.")
-        case .unavailable: title = NSLocalizedString("iPhoneのバックグラウンド更新を利用できません", comment: "Status dashboard label describing local data or service availability.")
-        case .notPermitted, .pendingLimit, .otherFailure: title = NSLocalizedString("最新の更新依頼は受け付けられませんでした", comment: "Status dashboard label describing local data or service availability.")
-        case nil: title = NSLocalizedString("更新依頼の記録なし", comment: "Status dashboard label describing local data or service availability.")
+        return NavigationLink { BackgroundRefreshDetailView() } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("アプリを閉じている間の更新").font(.headline)
+                Text(BackgroundRefreshDetailView.reservationTitle(record)).font(.subheadline)
+                BackgroundRefreshDetailView.date(String(localized: "最後に実行"), record.lastExecutionAt)
+            }
+            .font(.caption)
+            .accessibilityElement(children: .combine)
         }
-        return VStack(alignment: .leading, spacing: 5) {
-            Text("アプリを閉じている間の更新").font(.headline)
-            Text(title).font(.subheadline)
-            backgroundRefreshDate(String(localized: "最後に依頼"), record.lastAttemptAt)
-            backgroundRefreshDate(String(localized: "最後に受付"), record.lastScheduledAt)
-            backgroundRefreshDate(String(localized: "最後に実行"), record.lastExecutionAt)
-            Text("実行する時刻はiPhoneが決めます。").foregroundStyle(.secondary)
-        }
-        .font(.caption)
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("status-background-refresh")
-    }
-
-    private func backgroundRefreshDate(_ label: String, _ date: Date?) -> some View {
-        LabeledContent(label) {
-            if let date { Text(date, format: JapaneseDateDisplay.timestamp) }
-            else { Text("記録なし") }
-        }
     }
 
     private func refreshPublicData() async {
@@ -443,5 +421,41 @@ struct AppStatusView: View {
         async let mappingCheck: Void = mappings.checkInBackground()
         async let timesCheck: Void = times.check()
         _ = await (linkCheck, mappingCheck, timesCheck)
+    }
+}
+
+/// Request, acceptance and run times of updates while the app is closed (#257).
+struct BackgroundRefreshDetailView: View {
+    var body: some View {
+        let record = BackgroundRefresh.diagnostics()
+        List {
+            Section {
+                Text(Self.reservationTitle(record))
+                Self.date(String(localized: "最後に依頼"), record.lastAttemptAt)
+                Self.date(String(localized: "最後に受付"), record.lastScheduledAt)
+                Self.date(String(localized: "最後に実行"), record.lastExecutionAt)
+            } footer: {
+                Text("実行する時刻はiPhoneが決めます。")
+            }
+        }
+        .navigationTitle("アプリを閉じている間の更新")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("status-background-refresh-detail")
+    }
+
+    static func reservationTitle(_ record: BackgroundRefreshDiagnostics) -> String {
+        switch record.reservation {
+        case .scheduled: NSLocalizedString("iPhoneが更新依頼を受付済み", comment: "Status dashboard label describing local data or service availability.")
+        case .unavailable: NSLocalizedString("iPhoneのバックグラウンド更新を利用できません", comment: "Status dashboard label describing local data or service availability.")
+        case .notPermitted, .pendingLimit, .otherFailure: NSLocalizedString("最新の更新依頼は受け付けられませんでした", comment: "Status dashboard label describing local data or service availability.")
+        case nil: NSLocalizedString("更新依頼の記録なし", comment: "Status dashboard label describing local data or service availability.")
+        }
+    }
+
+    static func date(_ label: String, _ date: Date?) -> some View {
+        LabeledContent(label) {
+            if let date { Text(date, format: JapaneseDateDisplay.timestamp) }
+            else { Text("記録なし") }
+        }
     }
 }

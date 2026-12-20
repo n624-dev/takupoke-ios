@@ -60,6 +60,6 @@
 | 登録元 | 配信データ | 同上（一致時） | 適用済み |
 | 原本 | 元のPDF | PDF復旧（`PDFRecoveryView`・`PDFRecoveryCoordinator`・`RecoveryEngine`） | 適用済み |
 | 原本（行を含む） | 元のファイル（「原本行」は「元のファイルの行」） | 時間割変更XLSXの編集・詳細（`ChangeWorkbookEditorView`・`ChangePreviewView`・`TimetablePresentation+Details`・`ChangeNormalizer`） | 適用済み |
-| 配信元のレビュー／端末保存版 | 画面から外す | ステータス画面のフッター | #257で対応 |
+| 配信元のレビュー／端末保存版 | 画面から外す | ステータス画面のフッター | 適用済み（#257でフッターを削除。各結果は「学校行事の確認状況」に表示） |
 | 採用（復旧結果を採用する） | そのまま | PDF復旧のボタンと状態 | 変更しない。操作名として画面に定着している |
 | 照合 | そのまま | PDF復旧 | 変更しない。一般的な語のため |
