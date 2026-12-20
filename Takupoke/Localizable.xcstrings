@@ -23782,6 +23782,276 @@
           }
         }
       }
+    },
+    "%@に更新があります。学校アカウントで更新できます。": {
+      "comment": "Status check result (#237). The argument lists the distributed data names.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に更新があります。学校アカウントで更新できます。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has an update. You can update it with your school account."
+          }
+        }
+      }
+    },
+    "%@の更新状況を確認できませんでした。": {
+      "comment": "Status check result (#237). The argument lists the distributed data names.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の更新状況を確認できませんでした。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to check %@ for updates."
+          }
+        }
+      }
+    },
+    "更新状況の確認を中止しました。": {
+      "comment": "Status check result after cancelling (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新状況の確認を中止しました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The update check was canceled."
+          }
+        }
+      }
+    },
+    "確認が必要なデータがあります。": {
+      "comment": "Status check result when something needs attention (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認が必要なデータがあります。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some data needs your attention."
+          }
+        }
+      }
+    },
+    "確認が完了しました。": {
+      "comment": "Status check result when nothing needs attention (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認が完了しました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check complete."
+          }
+        }
+      }
+    },
+    "学校行事を確認できませんでした。": {
+      "comment": "Status check result (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事を確認できませんでした。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to check School Events."
+          }
+        }
+      }
+    },
+    "学校行事は配信元の更新待ちです。": {
+      "comment": "School Events wait for the publisher's update (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事は配信元の更新待ちです。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School Events are waiting for an update from the publisher."
+          }
+        }
+      }
+    },
+    "学校行事を確認しました。元PDFは配信元で確認中です。": {
+      "comment": "Status check result (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事を確認しました。元PDFは配信元で確認中です。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked School Events. The publisher is still checking the original PDF."
+          }
+        }
+      }
+    },
+    "学校行事を確認しました。": {
+      "comment": "Status check result (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校行事を確認しました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked School Events."
+          }
+        }
+      }
+    },
+    "選び直しました": {
+      "comment": "Result of the latest check of one file (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選び直しました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected again"
+          }
+        }
+      }
+    },
+    "%@の変更を自動で確認できません。「このファイルの更新を確認」で確認してください。": {
+      "comment": "Change monitoring of the files could not start (#237). The argument lists the file types.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の変更を自動で確認できません。「このファイルの更新を確認」で確認してください。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes to %@ can’t be checked automatically. Use Check This File for Updates."
+          }
+        }
+      }
+    },
+    "%@の再試行を待っています": {
+      "comment": "Step of a manual file check (#237). The argument is the file type.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の再試行を待っています"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting to retry %@"
+          }
+        }
+      }
+    },
+    "%@の中止を待っています": {
+      "comment": "Step of a manual file check (#237). The argument is the file type.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の中止を待っています"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %@ to stop"
+          }
+        }
+      }
+    },
+    "%@は選び直したため、確認を取りやめました。": {
+      "comment": "Manual check of timetable files (#237). The argument lists the file types.",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@は選び直したため、確認を取りやめました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ was selected again, so its check was stopped."
+          }
+        }
+      }
+    },
+    "元PDFは配信元で確認中です。": {
+      "comment": "School Events check result (#237).",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元PDFは配信元で確認中です。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The publisher is still checking the original PDF."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

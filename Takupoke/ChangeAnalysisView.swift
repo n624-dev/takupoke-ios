@@ -86,6 +86,8 @@ struct ChangeAnalysisView: View {
                         }
                     }
                     LatestFileAttemptRow(source: .changes, saved: model.state.attempts[MaterialKind.changes.rawValue])
+                    FileMonitorWarning(sources: FileMonitorProblems.failed(materials: model, specials: nil)
+                        .filter { $0.rawValue == "changes" })
                     if let date = source.sourceModifiedAt {
                         LabeledContent("元ファイルの更新") {
                             Text(date, format: JapaneseDateDisplay.timestamp)

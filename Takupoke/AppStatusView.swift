@@ -18,7 +18,16 @@ struct AppStatusEvidence {
 
     private func currentEventsVersion(year: Int, at now: Date) -> FunctionalStatusSnapshot.EventVersion? {
         let format = events.saved[year]?.payload.format?.rawValue ?? "v2"
-        return services.onlineEventVersion(year: year, format: format, at: now)
+        // A version check that succeeded stays until a newer observation or a different saved
+        // version replaces it; the service information expiring alone does not remove it.
+        return services.recordedEventVersion(year: year, format: format, at: now)
+    }
+
+    /// Only a valid current observation can show that the publisher has a newer version. An
+    /// older record that differs from the saved data just leaves the check unconfirmed.
+    private func observesCurrentEventsVersion(year: Int, at now: Date) -> Bool {
+        let format = events.saved[year]?.payload.format?.rawValue ?? "v2"
+        return services.onlineEventVersion(year: year, format: format, at: now) != nil
     }
 
     private var publisherWaiting: Bool {
@@ -58,6 +67,7 @@ struct AppStatusEvidence {
         guard let year, let saved = events.saved[year] else { return .init(title: NSLocalizedString("未取得", comment: "Status dashboard label describing local data or service availability."), tone: .neutral) }
         guard let version = currentEventsVersion(year: year, at: Date()), let savedVersion = saved.dataVersion else { return FunctionalStatusSnapshot.unknown }
         if savedVersion == version.dataVersion { return .init(title: NSLocalizedString("配信版と一致", comment: "Status dashboard label describing local data or service availability."), tone: .good) }
+        if !observesCurrentEventsVersion(year: year, at: Date()) { return FunctionalStatusSnapshot.unknown }
         if publisherWaiting { return .init(title: NSLocalizedString("保存済み", comment: "Status dashboard label describing local data or service availability."), tone: .neutral) }
         return .init(title: NSLocalizedString("更新あり", comment: "Status dashboard label describing local data or service availability."), tone: .attention)
     }
@@ -102,7 +112,9 @@ struct AppStatusEvidence {
         let now = Date()
         guard let version = currentEventsVersion(year: year, at: now),
               let savedVersion = saved.dataVersion else { return .unconfirmed }
-        guard version.dataVersion == savedVersion else { return .updateAvailable }
+        guard version.dataVersion == savedVersion else {
+            return observesCurrentEventsVersion(year: year, at: now) ? .updateAvailable : .unconfirmed
+        }
         let storedSource = events.sourcePresentation(year: year)
         guard storedSource?.evidence == .matched, storedSource?.warningMessage == nil, version.reviewState == "reviewed",
               let reviewed = version.reviewCheckedAt, reviewed <= now else { return .unconfirmed }
@@ -240,9 +252,7 @@ struct AppStatusView: View {
     @AppStorage("timetableSelectedClasses") private var selectedClasses = ""
     @State private var visible = false
     @State private var owner = UUID()
-    @State private var statusCheckRunning = false
-    @State private var statusCheckFinishedAt: Date?
-    @State private var statusCheckFiles: UUID?
+    @ObservedObject private var statusCheck = StatusCheckCenter.shared
     @ObservedObject private var fileChecks = FileCheckCenter.shared
 
     private var evidence: AppStatusEvidence {
@@ -263,7 +273,7 @@ struct AppStatusView: View {
                 ForEach(evidence.serviceWarnings) { service in
                     Text("\(service.title)の稼働状況を確認してください。").font(.caption).foregroundStyle(.secondary)
                 }
-                statusCheck
+                statusCheckSection
             }
             distributedData
             fileData
@@ -375,21 +385,24 @@ struct AppStatusView: View {
     }
 
     /// 「更新状況を確認」: the data in use and the service information, in one operation (#237).
-    /// It never starts a school account sign-in, a file picker or a first download.
-    @ViewBuilder private var statusCheck: some View {
+    /// It never starts a school account sign-in, a file picker or a first download. Its progress
+    /// and result are shared, so they stay after leaving and reopening the screen.
+    @ViewBuilder private var statusCheckSection: some View {
         Button("更新状況を確認", systemImage: "arrow.clockwise") { startStatusCheck() }
-            .disabled(statusCheckRunning || account.busy)
+            .disabled(statusCheck.running || account.busy)
             .accessibilityIdentifier("status-check")
-        if statusCheckRunning {
+        if statusCheck.running {
             LoadingRow(title: "更新状況を確認中⋯")
-            if let run = fileChecks.selectedFiles, run.id == statusCheckFiles { FileCheckRunView(run: run) }
-        } else if let finished = statusCheckFinishedAt {
+            if let run = fileChecks.statusFiles, run.id == statusCheck.files { FileCheckRunView(run: run) }
+            Button("中止", systemImage: "xmark.circle", role: .cancel) { statusCheck.cancel() }
+                .accessibilityIdentifier("status-check-cancel")
+        } else if let finished = statusCheck.finishedAt {
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(Text(finished, format: JapaneseDateDisplay.timestamp))に確認しました")
-                    .font(.subheadline)
-                if let run = fileChecks.selectedFiles, run.id == statusCheckFiles, let message = run.resultMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary)
+                StatusLabel(value: .init(title: statusCheck.headline, tone: statusCheck.tone)).font(.subheadline)
+                ForEach(statusCheck.details, id: \.self) { line in
+                    Text(line).font(.caption).foregroundStyle(.secondary)
                 }
+                Text("\(Text(finished, format: JapaneseDateDisplay.timestamp))に完了").font(.caption).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("status-check-result")
@@ -397,22 +410,10 @@ struct AppStatusView: View {
     }
 
     private func startStatusCheck() {
-        guard !statusCheckRunning, visible, scenePhase == .active else { return }
-        statusCheckRunning = true
-        Task { await runStatusCheck() }
-    }
-
-    private func runStatusCheck() async {
-        defer { statusCheckRunning = false; statusCheckFinishedAt = Date() }
-        statusCheckFiles = FileCheckCenter.shared.checkSelectedFiles(materials: materials, specials: specialSchedules)
-        async let serviceCheck: Void = services.refresh()
-        await refreshDistributedData()
-        // Only a year that is already saved; a first download stays an explicit operation.
-        if let year = evidence.year, schoolEvents.saved[year] != nil, let events = schoolEvents.fetch(year: year) {
-            await events.value
-        }
-        if let files = statusCheckFiles { await FileCheckCenter.shared.waitUntilFinished(files) }
-        await serviceCheck
+        guard visible, scenePhase == .active else { return }
+        statusCheck.start(.init(materials: materials, specials: specialSchedules, events: schoolEvents, mappings: mappings,
+                                links: links, times: times, account: account, services: services, application: application,
+                                year: evidence.year))
     }
 
     private func refreshDistributedData() async {
@@ -488,5 +489,141 @@ struct StatusDiagnosticsView: View {
         }
         .navigationTitle("診断")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The status screen's 「更新状況を確認」 (#237). One shared run, so its progress and result
+/// survive leaving the screen. Its files are their own scope and never replace the result of
+/// the Timetable Files screen's check.
+@MainActor
+final class StatusCheckCenter: ObservableObject {
+    static let shared = StatusCheckCenter()
+
+    struct Models {
+        let materials: MaterialsModel
+        let specials: SpecialSchedulesModel
+        let events: SchoolEventsModel
+        let mappings: MappingModel
+        let links: LinksModel
+        let times: TimetableTimesModel
+        let account: AccountDataModel
+        let services: ServiceStatusModel
+        let application: ApplicationData
+        let year: Int?
+    }
+
+    @Published private(set) var running = false
+    @Published private(set) var files: UUID?
+    @Published private(set) var finishedAt: Date?
+    /// The first sentence of the result, for example 「確認が完了しました。」.
+    @Published private(set) var headline = ""
+    /// One line per kind of data that has something to tell.
+    @Published private(set) var details: [String] = []
+    @Published private(set) var tone: StatusPresentation.Tone = .good
+    private var task: Task<Void, Never>?
+    private var models: Models?
+    private var eventsYear: Int?
+    private var cancelled = false
+
+    func start(_ models: Models) {
+        guard !running else { return }
+        running = true
+        cancelled = false
+        self.models = models
+        eventsYear = nil
+        files = FileCheckCenter.shared.checkSelectedFiles(materials: models.materials, specials: models.specials, scope: .statusCheck)
+        task = Task { [weak self] in
+            guard let self else { return }
+            async let serviceCheck: Void = models.services.refresh()
+            if models.application.readyForCurrentPeriod, !models.account.busy, !Task.isCancelled {
+                models.events.reevaluate()
+                async let linkCheck: Void = models.links.refresh(force: true)
+                async let mappingCheck: Void = models.mappings.checkInBackground()
+                async let timesCheck: Void = models.times.check()
+                _ = await (linkCheck, mappingCheck, timesCheck)
+            }
+            // Only a year that is already saved; a first download stays an explicit operation.
+            if !Task.isCancelled, let year = models.year, models.events.saved[year] != nil, let events = models.events.fetch(year: year) {
+                self.eventsYear = year
+                await events.value
+            }
+            if let files = self.files { await FileCheckCenter.shared.waitUntilFinished(files) }
+            await serviceCheck
+            self.finish()
+        }
+    }
+
+    /// Stops this check only: its own files, its own School Events request and its requests
+    /// for the distributed data. Other operations are left alone.
+    func cancel() {
+        guard running, let models else { return }
+        cancelled = true
+        task?.cancel()
+        if let run = FileCheckCenter.shared.run(files), !run.isFinished {
+            let sources = Set(run.sources.filter { !run.outcome($0).isFinished })
+            if sources.contains(where: { $0 == .timetable || $0 == .changes }) { models.materials.cancelCurrentOperation() }
+            if sources.contains(where: { $0 == .exam || $0 == .examReturn }) { models.specials.cancelCurrentOperation() }
+            FileCheckCenter.shared.cancel(files)
+        }
+        if eventsYear != nil, models.events.busy { models.events.cancel() }
+    }
+
+    private func finish() {
+        guard let models else { return }
+        var lines: [String] = []
+        var attention = false
+        if let message = FileCheckCenter.shared.run(files)?.resultMessage {
+            lines.append(message)
+            if FileCheckCenter.shared.run(files)?.resultTone == .attention { attention = true }
+        }
+        if !cancelled {
+            let distributed: [(String, Bool, Bool)] = [
+                (String(localized: "リンク一覧"), models.links.updateAvailable, models.links.failed),
+                (String(localized: "名称データ"), models.mappings.updateAvailable, models.mappings.failed),
+                (String(localized: "授業時刻"), models.times.updateAvailable, models.times.failed),
+            ]
+            let separator = NSLocalizedString("、", comment: "Separator between file type names.")
+            let updates = distributed.filter { $0.1 }.map(\.0), failures = distributed.filter { $0.2 }.map(\.0)
+            if !updates.isEmpty {
+                lines.append(String.localizedStringWithFormat(NSLocalizedString("%@に更新があります。学校アカウントで更新できます。", comment: "Result of the status check: distributed data with a newer version. The argument lists the data names."), updates.joined(separator: separator)))
+                attention = true
+            }
+            if !failures.isEmpty {
+                lines.append(String.localizedStringWithFormat(NSLocalizedString("%@の更新状況を確認できませんでした。", comment: "Result of the status check: distributed data whose version could not be checked. The argument lists the data names."), failures.joined(separator: separator)))
+                attention = true
+            }
+            if let year = eventsYear, let line = Self.eventsResult(models: models, year: year) {
+                lines.append(line.text)
+                attention = attention || line.attention
+            }
+        }
+        if cancelled {
+            headline = NSLocalizedString("更新状況の確認を中止しました。", comment: "Result of the status check after the user cancelled it.")
+            tone = .neutral
+        } else if attention {
+            headline = NSLocalizedString("確認が必要なデータがあります。", comment: "Result of the status check when something needs the user's attention.")
+            tone = .attention
+        } else {
+            headline = NSLocalizedString("確認が完了しました。", comment: "Result of the status check when nothing needs the user's attention. The lines below say what was checked.")
+            tone = .good
+        }
+        details = lines
+        finishedAt = Date()
+        running = false
+        task = nil
+    }
+
+    private static func eventsResult(models: Models, year: Int) -> (text: String, attention: Bool)? {
+        if models.events.failed {
+            return (NSLocalizedString("学校行事を確認できませんでした。", comment: "Result of the status check: the School Events check failed."), true)
+        }
+        let source = models.services.eventsPresentation(models.events, year: year)
+        if source?.updateWaiting == true {
+            return (NSLocalizedString("学校行事は配信元の更新待ちです。", comment: "Result of the status check: the publisher has not yet updated School Events."), true)
+        }
+        if source?.evidence == .checking || models.events.isChecking(year: year) {
+            return (NSLocalizedString("学校行事を確認しました。元PDFは配信元で確認中です。", comment: "Result of the status check: School Events checked while the publisher still checks the original PDF."), false)
+        }
+        return (NSLocalizedString("学校行事を確認しました。", comment: "Result of the status check: School Events were checked."), false)
     }
 }

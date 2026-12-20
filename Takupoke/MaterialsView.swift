@@ -19,6 +19,7 @@ struct MaterialsView: View {
             }
             Section("更新確認") {
                 FileRefreshControls(materials: model, specials: specialSchedules)
+                FileMonitorWarning(sources: FileMonitorProblems.failed(materials: model, specials: specialSchedules))
             }
             if model.wasPartiallyRecovered || specialSchedules.wasPartiallyRecovered {
                 Section("保存データ") {

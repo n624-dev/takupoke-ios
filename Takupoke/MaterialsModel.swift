@@ -347,7 +347,12 @@ final class MaterialsModel: ObservableObject {
     }
 
     func cancelCurrentOperation() {
-        guard busy || ["timetable", "changes"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
+        // Manual checks that wait for registration or for this model are stopped too, and
+        // their runs report the cancellation instead of a failure (#237).
+        let hadPendingChecks = !pendingManualChecks.isEmpty
+        pendingManualChecks.removeAll()
+        defer { NotificationCenter.default.post(name: .fileChecksCancelled, object: Set(["timetable", "changes"])) }
+        guard busy || hadPendingChecks || ["timetable", "changes"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
         FileRefreshDiagnostics.shared.record(.cancelled)
         // A delayed retry has no model operation completion to clear this flag.
         cancellationRequested = busy

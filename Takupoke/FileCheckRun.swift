@@ -20,11 +20,21 @@ struct FileCheckRun: Equatable, Sendable {
         case updated
         case failed
         case cancelled
+        /// The file was selected again during the run; the old file's check no longer applies.
+        case replaced
 
         var isFinished: Bool {
             switch self {
             case .pending, .waitingForPrevious, .running: return false
-            case .unchanged, .reanalyzed, .updated, .failed, .cancelled: return true
+            case .unchanged, .reanalyzed, .updated, .failed, .cancelled, .replaced: return true
+            }
+        }
+
+        /// The file was actually checked (with or without changes).
+        var isChecked: Bool {
+            switch self {
+            case .unchanged, .reanalyzed, .updated: return true
+            default: return false
             }
         }
     }
@@ -56,15 +66,30 @@ struct FileCheckRun: Equatable, Sendable {
     mutating func update(statuses: [Source: FilePipeline.Status], cancelled: Bool = false, at date: Date = Date()) {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
-            guard let status = statuses[source], status.reason == .manual, status.startedAt >= startedAt else {
+            guard let status = statuses[source], status.startedAt >= startedAt,
+                  status.reason == .manual || status.reason == .selection else {
                 if cancelled { outcomes[source] = .cancelled }
                 continue
             }
-            outcomes[source] = Self.outcome(of: status)
+            // A new selection replaces the file this run was asked to check (#237 ch.8).
+            outcomes[source] = status.reason == .selection ? .replaced : Self.outcome(of: status)
         }
         if sources.allSatisfy({ outcomes[$0]?.isFinished == true }) {
             finishedAt = sources.compactMap { statuses[$0]?.requestFinishedAt }.max().map { max($0, startedAt) } ?? date
         }
+    }
+
+    /// The user stopped the operations of these files. Files that never started have no
+    /// pipeline answer to wait for; running ones report their own end.
+    mutating func cancel(_ cancelledSources: Set<Source>, at date: Date = Date()) {
+        guard !isFinished else { return }
+        for source in sources where cancelledSources.contains(source) {
+            switch outcomes[source] {
+            case .pending?, .waitingForPrevious?: outcomes[source] = .cancelled
+            default: break
+            }
+        }
+        if sources.allSatisfy({ outcomes[$0]?.isFinished == true }) { finishedAt = max(date, startedAt) }
     }
 
     /// The models finished without a pipeline answer for these files (for example, the saved
@@ -78,7 +103,7 @@ struct FileCheckRun: Equatable, Sendable {
     static func outcome(of status: FilePipeline.Status) -> Outcome {
         // Retries keep the request open; only the request's final state is the answer.
         guard status.requestFinishedAt != nil else {
-            return status.stage == .recovering ? .waitingForPrevious : .running(status.stage)
+            return status.stage == .recovering || status.waitingForWorker ? .waitingForPrevious : .running(status.stage)
         }
         switch status.stage {
         case .unchanged: return .unchanged
@@ -116,6 +141,9 @@ struct FileCheckRun: Equatable, Sendable {
         case .access, .acquiring: return NSLocalizedString("%@を取得中", comment: "Step of a manual file check. The argument is the file type.")
         case .checkingDigest: return NSLocalizedString("%@の変更を確認中", comment: "Step of a manual file check. The argument is the file type.")
         case .parsing, .validating: return NSLocalizedString("%@を読み取り中", comment: "Step of a manual file check. The argument is the file type.")
+        // A temporary failure keeps the request open until its retry ends.
+        case .failed, .timedOut: return NSLocalizedString("%@の再試行を待っています", comment: "Step of a manual file check. The argument is the file type.")
+        case .cancelled: return NSLocalizedString("%@の中止を待っています", comment: "Step of a manual file check. The argument is the file type.")
         default: return NSLocalizedString("%@を保存中", comment: "Step of a manual file check. The argument is the file type.")
         }
     }
@@ -125,9 +153,9 @@ struct FileCheckRun: Equatable, Sendable {
         guard isFinished, !sources.isEmpty else { return nil }
         let of = { (outcome: Outcome) in self.sources.filter { self.outcome($0) == outcome } }
         let updated = of(.updated), reanalyzed = of(.reanalyzed), unchanged = of(.unchanged)
-        let failed = of(.failed), cancelled = of(.cancelled)
+        let failed = of(.failed), cancelled = of(.cancelled), replaced = of(.replaced)
         if !cancelled.isEmpty {
-            return String.localizedStringWithFormat(NSLocalizedString("更新確認を中止しました。%1$lld/%2$lldファイルの確認が完了しています。", comment: "Result of a cancelled manual check. The arguments are the finished and total file counts."), sources.count - cancelled.count, sources.count)
+            return String.localizedStringWithFormat(NSLocalizedString("更新確認を中止しました。%1$lld/%2$lldファイルの確認が完了しています。", comment: "Result of a cancelled manual check. The arguments are the checked and total file counts."), sources.filter { outcome($0).isChecked }.count, sources.count)
         }
         var sentences: [String] = []
         if !updated.isEmpty {
@@ -146,6 +174,9 @@ struct FileCheckRun: Equatable, Sendable {
         if !failed.isEmpty {
             sentences.append(String.localizedStringWithFormat(NSLocalizedString("%@は確認できませんでした。", comment: "Result of a manual file check: the file types that could not be checked."), Self.list(failed)))
         }
+        if !replaced.isEmpty {
+            sentences.append(String.localizedStringWithFormat(NSLocalizedString("%@は選び直したため、確認を取りやめました。", comment: "Result of a manual file check: file types selected again during the check."), Self.list(replaced)))
+        }
         return sentences.dropFirst().reduce(sentences.first ?? "") {
             String.localizedStringWithFormat(NSLocalizedString("%1$@%2$@", comment: "Two sentences of a file check result, in reading order."), $0, $1)
         }
@@ -154,7 +185,7 @@ struct FileCheckRun: Equatable, Sendable {
     var resultTone: StatusPresentation.Tone {
         let values = sources.map(outcome)
         if values.contains(.failed) { return .attention }
-        if values.contains(.cancelled) { return .neutral }
+        if values.contains(.cancelled) || values.contains(.replaced) { return .neutral }
         return .good
     }
 
@@ -173,4 +204,10 @@ extension FileRefreshDiagnostics.Source {
         case .examReturn: return SpecialScheduleKind.examReturn.title
         }
     }
+}
+
+extension Notification.Name {
+    /// Posted by the file models when the user stops their operations. The object is the set
+    /// of `FileRefreshDiagnostics.Source` raw values whose pending checks were discarded.
+    static let fileChecksCancelled = Notification.Name("fileChecksCancelled")
 }

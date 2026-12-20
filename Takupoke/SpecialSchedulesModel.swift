@@ -234,7 +234,12 @@ final class SpecialSchedulesModel: ObservableObject {
     }
 
     func cancelCurrentOperation() {
-        guard busy || ["exam", "examReturn"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
+        // Manual checks that wait for registration or for this model are stopped too, and
+        // their runs report the cancellation instead of a failure (#237).
+        let hadPendingChecks = !pendingManualChecks.isEmpty
+        pendingManualChecks.removeAll()
+        defer { NotificationCenter.default.post(name: .fileChecksCancelled, object: Set(["exam", "examReturn"])) }
+        guard busy || hadPendingChecks || ["exam", "examReturn"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
         FileRefreshDiagnostics.shared.record(.cancelled)
         // A delayed retry has no model operation completion to clear this flag.
         cancellationRequested = busy

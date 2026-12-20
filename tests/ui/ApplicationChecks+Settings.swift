@@ -291,7 +291,7 @@ extension ApplicationChecks {
                 .allElementsBoundByAccessibilityElement.map(\.identifier)
             XCTAssertEqual(sectionIDs, ["material-file-section", "material-actions-section"])
             XCTAssertTrue(contained(actions, in: bodyViewport()))
-            for action in ["更新を確認", "同じファイルを再取得", "\(title)のファイルを選び直す"] {
+            for action in ["このファイルの更新を確認", "同じファイルを再取得", "\(title)のファイルを選び直す"] {
                 _ = visible(app.buttons[action], navigation: title)
             }
             _ = materialSection("解析結果", on: title)
@@ -378,6 +378,13 @@ extension ApplicationChecks {
         XCTAssertFalse(app.staticTexts[ui("自動確認を一時停止しています。次にアプリを開き直すと再開します。", "Automatic checks are paused. They’ll resume the next time you reopen the app.")].exists)
         captureWarningEvidence("files-automatic-refresh-resumed",
                                anchor: visible(app.buttons[ui("選択したファイルの更新を確認", "Check Selected Files for Updates")]))
+        // #237: the batch check always leaves its own answer and finish time on the screen,
+        // also when nothing changed. The wording of each outcome is covered by FileCheckRunTests.
+        tap(ui("選択したファイルの更新を確認", "Check Selected Files for Updates"))
+        let result = app.descendants(matching: .any)["file-check-result"].firstMatch
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", ui("に完了", "Finished at")), object: result)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 60), .completed, app.debugDescription)
+        captureWarningEvidence("files-check-completed", anchor: visible(result, navigation: ui("時間割ファイル", "Timetable Files")))
     }
     func testStatusScreenUsesPublicResourcesAndDataRoutes() {
         tab(ui("設定", "Settings"))
@@ -390,6 +397,14 @@ extension ApplicationChecks {
         let aggregateConfirmed = XCTNSPredicateExpectation(predicate: confirmed, object: summary)
         XCTAssertEqual(XCTWaiter.wait(for: [aggregateConfirmed], timeout: 10), .completed)
         captureWarningEvidence("status-data-confirmed", anchor: visible(summary, navigation: ui("ステータス", "Status")))
+        // #237: 「更新状況を確認」 covers files, distributed data, School Events and services, and
+        // its result stays with the time it finished.
+        let check = visible(app.buttons["status-check"], navigation: ui("ステータス", "Status"))
+        check.tap()
+        let checkResult = app.descendants(matching: .any)["status-check-result"].firstMatch
+        let checkFinished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", ui("に完了", "Finished at")), object: checkResult)
+        XCTAssertEqual(XCTWaiter.wait(for: [checkFinished], timeout: 90), .completed, app.debugDescription)
+        captureWarningEvidence("status-check-completed", anchor: visible(checkResult, navigation: ui("ステータス", "Status")))
         _ = heading(ui("配信データ", "Published Data"))
         let links = app.buttons["status-links"]
         _ = visible(links, navigation: ui("ステータス", "Status"))

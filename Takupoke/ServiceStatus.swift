@@ -233,7 +233,7 @@ struct FunctionalStatusSnapshot: Decodable, Equatable {
         }
     }
 
-    struct EventVersion: Decodable, Equatable {
+    struct EventVersion: Codable, Equatable {
         let schoolYear: Int
         let format: String
         let dataVersion: String
@@ -296,14 +296,36 @@ struct FunctionalStatusSnapshot: Decodable, Equatable {
 }
 
 struct EventPublisherStatus {
-    private struct Edition: Hashable { let year: Int; let format: String }
+    private struct Edition: Hashable, Codable { let year: Int; let format: String }
     private struct Resolution { let comparedAt: Date; let waiting: Bool }
-    struct Observation: Equatable {
+    struct Observation: Equatable, Codable {
         let version: FunctionalStatusSnapshot.EventVersion
         let observedAt: Date
     }
+    private struct Archived: Codable { let edition: Edition; let observation: Observation }
     private var resolutions: [Edition: Resolution] = [:]
     private var observations: [Edition: Observation] = [:]
+    /// Kept editions; the oldest observations beyond this are dropped.
+    static let archiveLimit = 8
+
+    init() {}
+
+    /// The version observations are evidence about one edition at the time they were seen. They
+    /// are kept across launches so that the short validity of the service information alone
+    /// does not erase them (#237 ch.7). A missing or damaged archive restores nothing.
+    init(archive: Data?) {
+        guard let archive, let records = try? JSONDecoder().decode([Archived].self, from: archive) else { return }
+        for record in records.prefix(Self.archiveLimit) where (1900...9998).contains(record.edition.year) {
+            observations[record.edition] = record.observation
+        }
+    }
+
+    var archive: Data? {
+        let records = observations.map { Archived(edition: $0.key, observation: $0.value) }
+            .sorted { $0.observation.observedAt > $1.observation.observedAt }
+            .prefix(Self.archiveLimit)
+        return try? JSONEncoder().encode(Array(records))
+    }
 
     mutating func accept(_ snapshot: FunctionalStatusSnapshot, at now: Date) {
         guard let events = snapshot.data?.events else { return }

@@ -98,4 +98,42 @@ final class FileCheckRunTests: XCTestCase {
         XCTAssertTrue(run.isFinished)
         XCTAssertNil(run.resultMessage)
     }
+
+    func testFailedFilesDoNotCountAsCheckedWhenCancelled() {
+        var run = FileCheckRun(sources: [.timetable, .changes, .exam], startedAt: start)
+        run.update(statuses: [.timetable: status(.unchanged), .changes: status(.failed)], cancelled: true)
+        XCTAssertEqual(run.resultMessage, "更新確認を中止しました。1/3ファイルの確認が完了しています。")
+    }
+
+    func testCancellingAModelEndsFilesThatNeverStartedAsCancelled() {
+        var run = FileCheckRun(sources: [.timetable, .changes, .exam], deferred: [.changes], startedAt: start)
+        run.update(statuses: [.timetable: status(.parsing, finished: false)])
+        run.cancel([.timetable, .changes], at: start.addingTimeInterval(4))
+        // The running file reports its own end; the waiting one has nothing left to wait for.
+        XCTAssertEqual(run.outcome(.timetable), .running(.parsing))
+        XCTAssertEqual(run.outcome(.changes), .cancelled)
+        XCTAssertEqual(run.outcome(.exam), .pending, "another model's file is not cancelled")
+        run.update(statuses: [.timetable: status(.cancelled), .exam: status(.unchanged)])
+        XCTAssertTrue(run.isFinished)
+        XCTAssertEqual(run.resultTone, .neutral)
+    }
+
+    func testRetryWaitAndWorkerWaitAreNotShownAsSaving() {
+        var run = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
+        var waiting = status(.cancelled, finished: false)
+        waiting.waitingForWorker = true
+        run.update(statuses: [.timetable: status(.timedOut, finished: false), .changes: waiting])
+        XCTAssertEqual(run.outcome(.timetable), .running(.timedOut))
+        XCTAssertEqual(run.outcome(.changes), .waitingForPrevious)
+        XCTAssertEqual(run.progressDetail, "通常時間割の再試行を待っています\n時間割変更は前の処理の終了を待っています。")
+    }
+
+    func testSelectingTheFileAgainEndsItsCheckWithoutReusingTheOldAnswer() {
+        var run = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
+        run.update(statuses: [.timetable: status(.parsing, finished: false)])
+        run.update(statuses: [.timetable: status(.succeeded, reason: .selection, startedAfter: 3), .changes: status(.unchanged)])
+        XCTAssertEqual(run.outcome(.timetable), .replaced)
+        XCTAssertEqual(run.resultMessage, "1ファイルを確認しました。変更はありません。通常時間割は選び直したため、確認を取りやめました。")
+        XCTAssertEqual(run.resultTone, .neutral)
+    }
 }

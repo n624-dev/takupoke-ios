@@ -48,6 +48,11 @@ final class ServiceStatusTests: XCTestCase {
         XCTAssertNil(updated.eventVersion(year: 2032, format: "v2", at: snapshot.validUntil))
         XCTAssertEqual(publisher.observation(year: 2032, format: "v2"), observation)
         XCTAssertNil(publisher.observation(year: 2032, format: "v1"))
+        // #237 ch.7: the observation survives a relaunch; a damaged archive restores nothing.
+        let restored = EventPublisherStatus(archive: publisher.archive)
+        XCTAssertEqual(restored.observation(year: 2032, format: "v2"), observation)
+        XCTAssertNil(EventPublisherStatus(archive: Data("壊れた記録".utf8)).observation(year: 2032, format: "v2"))
+        XCTAssertNil(EventPublisherStatus(archive: nil).observation(year: 2032, format: "v2"))
         var omission = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(reviewed.utf8)) as? [String: Any])
         omission["data"] = ["events": ["checkedAt": "2032-04-01T00:00:01Z",
                                            "validUntil": "2032-04-01T00:03:00Z", "versions": []]]

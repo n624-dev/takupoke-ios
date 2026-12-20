@@ -107,6 +107,8 @@ struct PDFAnalysisView: View {
                         }
                     }
                     LatestFileAttemptRow(source: FileRefreshDiagnostics.Source(rawValue: kind.rawValue) ?? .timetable, saved: model.state.attempts[kind.rawValue])
+                    FileMonitorWarning(sources: FileMonitorProblems.failed(materials: model, specials: nil)
+                        .filter { $0.rawValue == kind.rawValue })
                     if let date = source.sourceModifiedAt {
                         LabeledContent("元ファイルの更新") {
                             Text(date, format: JapaneseDateDisplay.timestamp)

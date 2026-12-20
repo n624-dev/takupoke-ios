@@ -2,23 +2,39 @@ import SwiftUI
 
 /// Holds the manual file checks the user started, so their progress and results stay
 /// visible after leaving and reopening a screen (#237). Only the latest run of each scope is
-/// kept: the check of all selected files, and each file's own check. Nothing is saved; after
-/// a relaunch the current state comes from each file's saved check record.
+/// kept: the status screen's whole check, the check of all selected files, and each file's
+/// own check. One scope's run never replaces another's result. Nothing is saved; after a
+/// relaunch the current state comes from each file's saved check record.
 @MainActor
 final class FileCheckCenter: ObservableObject {
     typealias Source = FileRefreshDiagnostics.Source
     static let shared = FileCheckCenter()
 
+    /// The operation a batch of files belongs to.
+    enum Scope { case selectedFiles, statusCheck }
+
     @Published private(set) var selectedFiles: FileCheckRun?
+    /// The files of the status screen's 「更新状況を確認」.
+    @Published private(set) var statusFiles: FileCheckRun?
     @Published private(set) var singleFiles: [Source: FileCheckRun] = [:]
     private var cancelled = Set<UUID>()
     private weak var materials: MaterialsModel?
     private weak var specials: SpecialSchedulesModel?
     private var watcher: Task<Void, Never>?
+    private var cancellationObserver: NSObjectProtocol?
+    /// A run whose remaining files only wait in a queue that never drains is ended after this.
+    private static let pendingLimit: TimeInterval = 300
+
+    init() {
+        cancellationObserver = NotificationCenter.default.addObserver(forName: .fileChecksCancelled, object: nil, queue: .main) { note in
+            let sources = Set((note.object as? Set<String> ?? []).compactMap(Source.init(rawValue:)))
+            MainActor.assumeIsolated { FileCheckCenter.shared.noteCancelled(sources) }
+        }
+    }
 
     /// 「選択したファイルの更新を確認」: every selected file that can be checked.
     @discardableResult
-    func checkSelectedFiles(materials: MaterialsModel, specials: SpecialSchedulesModel) -> UUID? {
+    func checkSelectedFiles(materials: MaterialsModel, specials: SpecialSchedulesModel, scope: Scope = .selectedFiles) -> UUID? {
         attach(materials, specials)
         let started = Date()
         let regular = materials.checkForUpdates()
@@ -27,9 +43,21 @@ final class FileCheckCenter: ObservableObject {
         let run = FileCheckRun(sources: Array((regular?.requested ?? []).union(special?.requested ?? [])
                                     .union(regular?.deferred ?? []).union(special?.deferred ?? [])),
                                deferred: (regular?.deferred ?? []).union(special?.deferred ?? []), startedAt: started)
-        selectedFiles = run
+        switch scope {
+        case .selectedFiles: selectedFiles = run
+        case .statusCheck: statusFiles = run
+        }
         refresh()
         return run.id
+    }
+
+    func run(_ id: UUID?) -> FileCheckRun? {
+        guard let id else { return nil }
+        return allRuns.first { $0.id == id }
+    }
+
+    private var allRuns: [FileCheckRun] {
+        [selectedFiles, statusFiles].compactMap { $0 } + Array(singleFiles.values)
     }
 
     /// 「このファイルの更新を確認」.
@@ -50,13 +78,28 @@ final class FileCheckCenter: ObservableObject {
 
     /// The user stopped the file operations; unfinished runs report the cancellation.
     func cancelRunning() {
-        for run in [selectedFiles].compactMap({ $0 }) + Array(singleFiles.values) where !run.isFinished { cancelled.insert(run.id) }
+        for run in allRuns where !run.isFinished { cancelled.insert(run.id) }
         refresh()
+    }
+
+    /// Stops only this run (the status screen's own cancel button).
+    func cancel(_ id: UUID?) {
+        guard let id, run(id)?.isFinished == false else { return }
+        cancelled.insert(id)
+        refresh()
+    }
+
+    /// The model stopped these files' operations; checks that never started end as cancelled.
+    private func noteCancelled(_ sources: Set<Source>) {
+        guard !sources.isEmpty else { return }
+        if var run = selectedFiles, !run.isFinished { run.cancel(sources); selectedFiles = run }
+        if var run = statusFiles, !run.isFinished { run.cancel(sources); statusFiles = run }
+        for (source, var run) in singleFiles where !run.isFinished { run.cancel(sources); singleFiles[source] = run }
     }
 
     func isRunning(_ id: UUID?) -> Bool {
         guard let id else { return false }
-        return ([selectedFiles].compactMap { $0 } + Array(singleFiles.values)).contains { $0.id == id && !$0.isFinished }
+        return allRuns.contains { $0.id == id && !$0.isFinished }
     }
 
     /// Returns when the run has an answer for every file (or was replaced).
@@ -83,7 +126,7 @@ final class FileCheckCenter: ObservableObject {
     }
 
     private var hasUnfinishedRun: Bool {
-        selectedFiles?.isFinished == false || singleFiles.values.contains { !$0.isFinished }
+        allRuns.contains { !$0.isFinished }
     }
 
     private func refresh() {
@@ -95,8 +138,10 @@ final class FileCheckCenter: ObservableObject {
         func advanced(_ run: FileCheckRun) -> FileCheckRun {
             var run = run
             run.update(statuses: statuses, cancelled: cancelled.contains(run.id))
-            // A file that never reached the pipeline while everything is idle has no answer to wait for.
-            if !run.isFinished, idle, active.isDisjoint(with: run.sources), pending.isDisjoint(with: run.sources) {
+            // A file that never reached the pipeline while everything is idle has no answer to
+            // wait for. A queue that never drains does not keep the run open forever either.
+            if !run.isFinished, idle, active.isDisjoint(with: run.sources),
+               pending.isDisjoint(with: run.sources) || Date().timeIntervalSince(run.startedAt) > Self.pendingLimit {
                 run.finishRemaining()
             }
             return run
@@ -104,6 +149,10 @@ final class FileCheckCenter: ObservableObject {
         if let run = selectedFiles, !run.isFinished {
             let next = advanced(run)
             if next != run { selectedFiles = next }
+        }
+        if let run = statusFiles, !run.isFinished {
+            let next = advanced(run)
+            if next != run { statusFiles = next }
         }
         for (source, run) in singleFiles where !run.isFinished {
             let next = advanced(run)
@@ -196,7 +245,36 @@ struct LatestFileAttemptRow: View {
         case .updated: return String(localized: "更新しました")
         case .failed: return String(localized: "失敗しました")
         case .cancelled: return String(localized: "中止しました")
+        case .replaced: return String(localized: "選び直しました")
         case .pending, .waitingForPrevious, .running: return String(localized: "確認中")
+        }
+    }
+}
+
+/// Files whose change monitoring could not start. The setting can be on while the
+/// registration failed, so the file itself says so (#237 ch.5 and ch.12).
+enum FileMonitorProblems {
+    typealias Source = FileRefreshDiagnostics.Source
+
+    @MainActor
+    static func failed(materials: MaterialsModel?, specials: SpecialSchedulesModel?) -> [Source] {
+        let registrations = (materials?.fileMonitor.registrations ?? [:])
+            .merging(specials?.fileMonitor.registrations ?? [:]) { first, _ in first }
+        return Source.allCases.filter {
+            registrations[$0.rawValue] == .failed || registrations[$0.rawValue] == .timedOut
+        }
+    }
+}
+
+struct FileMonitorWarning: View {
+    let sources: [FileRefreshDiagnostics.Source]
+
+    var body: some View {
+        if !sources.isEmpty {
+            InlineWarning(verbatim: String.localizedStringWithFormat(
+                NSLocalizedString("%@の変更を自動で確認できません。「このファイルの更新を確認」で確認してください。", comment: "Warning when change monitoring of selected files could not start. The argument lists the file types."),
+                sources.map(\.title).joined(separator: NSLocalizedString("、", comment: "Separator between file type names."))))
+                .accessibilityIdentifier("file-monitor-failed")
         }
     }
 }

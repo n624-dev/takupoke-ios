@@ -55,5 +55,5 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [全17クラス・5日・全時限の原PDF2x固定比較](test-catalog/ocr-full-scope-source2x.md) | 9 | Apple SDK26。既使用の独立架空6資料、現行2048 V6の失敗とは別条件 |
 | [従来型Vision・原画素4倍反復の認識器探索](test-catalog/ocr-legacy-line-screen.md) | 5 | Linux比較器／Mac SDK26 Native Vision（研究専用） |
 | [原教室コード・英語専用VisionとEnglishV1の独立比較](test-catalog/ocr-code-english-screen.md) | 14 | Linux契約検査／Mac SDK26 Native Vision（研究専用） |
-| [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 101 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
+| [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 105 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
 | [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 109 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |

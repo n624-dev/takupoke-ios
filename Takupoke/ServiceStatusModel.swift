@@ -10,11 +10,18 @@ final class ServiceStatusModel: ObservableObject {
     @Published private(set) var checking = false
     @Published private(set) var functional: [MonitoredService: FunctionalStatusSnapshot] = [:]
     @Published private(set) var failedFunctional = Set<MonitoredService>()
-    @Published private(set) var eventPublisher = EventPublisherStatus()
+    @Published private(set) var eventPublisher: EventPublisherStatus
+    private let defaults: UserDefaults
+    private static let eventObservationsKey = "serviceStatus.eventObservations.v1"
     private var request: Task<Void, Never>?
     private var requestID: UUID?
     private var observers = Set<UUID>()
     private var expiry: Task<Void, Never>?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        eventPublisher = EventPublisherStatus(archive: defaults.data(forKey: Self.eventObservationsKey))
+    }
 
     func beginObserving(_ owner: UUID) { observers.insert(owner) }
     func endObserving(_ owner: UUID) {
@@ -30,6 +37,13 @@ final class ServiceStatusModel: ObservableObject {
     func onlineEventVersion(year: Int, format: String, at now: Date) -> FunctionalStatusSnapshot.EventVersion? {
         guard !failedFunctional.contains(.api) else { return nil }
         return functional[.api]?.eventVersion(year: year, format: format, at: now)
+    }
+
+    /// The current version while the service information is valid; otherwise the last version
+    /// seen for this edition. The record is evidence from its observation time, so it can keep
+    /// a check that already succeeded, but it is never taken as a new observation (#237 ch.7).
+    func recordedEventVersion(year: Int, format: String, at now: Date) -> FunctionalStatusSnapshot.EventVersion? {
+        onlineEventVersion(year: year, format: format, at: now) ?? eventPublisher.observation(year: year, format: format)?.version
     }
 
     func eventsPresentation(_ events: SchoolEventsModel, year: Int) -> SchoolEventsSourcePresentation? {
@@ -78,7 +92,10 @@ final class ServiceStatusModel: ObservableObject {
                 if let result {
                     self.functional[service] = result
                     self.failedFunctional.remove(service)
-                    if service == .api { self.eventPublisher.accept(result, at: Date()) }
+                    if service == .api {
+                        self.eventPublisher.accept(result, at: Date())
+                        self.defaults.set(self.eventPublisher.archive, forKey: Self.eventObservationsKey)
+                    }
                 } else { self.failedFunctional.insert(service) }
             }
             self.scheduleExpiry()

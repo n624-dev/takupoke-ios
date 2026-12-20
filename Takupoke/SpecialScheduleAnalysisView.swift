@@ -73,7 +73,10 @@ struct SpecialScheduleAnalysisView: View {
                             Text(date, format: JapaneseDateDisplay.timestamp)
                         }
                     }
-                    LatestFileAttemptRow(source: FileRefreshDiagnostics.Source(rawValue: kind.rawValue) ?? .exam)
+                    LatestFileAttemptRow(source: FileRefreshDiagnostics.Source(rawValue: kind.rawValue) ?? .exam,
+                                         saved: model.acquisitionAttempts[kind])
+                    FileMonitorWarning(sources: FileMonitorProblems.failed(materials: nil, specials: model)
+                        .filter { $0.rawValue == kind.rawValue })
                 } header: { Text("ファイル情報").accessibilityIdentifier("material-file-section") }
             }
             Section {

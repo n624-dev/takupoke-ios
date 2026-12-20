@@ -23,6 +23,22 @@ struct SchoolEventsSettingsSection: View {
         return parsed
     }
 
+    private func checkResult(_ message: String, year: Int?) -> StatusPresentation {
+        guard let year, let source = ApplicationData.shared.serviceStatus.eventsPresentation(model, year: year) else {
+            return .init(title: message, tone: .good)
+        }
+        let join = { (second: String) in
+            String.localizedStringWithFormat(NSLocalizedString("%1$@%2$@", comment: "Two sentences of a file check result, in reading order."), message, second)
+        }
+        if source.updateWaiting {
+            return .init(title: join(NSLocalizedString("学校行事は配信元の更新待ちです。", comment: "Result of the status check: the publisher has not yet updated School Events.")), tone: .attention)
+        }
+        if source.evidence == .checking {
+            return .init(title: join(NSLocalizedString("元PDFは配信元で確認中です。", comment: "Result of a School Events check while the publisher still checks the original PDF.")), tone: .good)
+        }
+        return .init(title: message, tone: .good)
+    }
+
     var body: some View {
         Section("学校行事") {
             TextField("学校年度（空欄なら現在の学校年度）", text: $yearValue)
@@ -75,8 +91,10 @@ struct SchoolEventsSettingsSection: View {
                 } else if model.failed {
                     InlineWarning(verbatim: message)
                 } else if !model.busy {
-                    // The manual check's answer, also when nothing changed (#237).
-                    StatusLabel(value: .init(title: message, tone: .good))
+                    // The manual check's answer, also when nothing changed (#237). A check by
+                    // the publisher that is still going on, or a wait for the publisher, is
+                    // said with it instead of being reported as done.
+                    StatusLabel(value: checkResult(message, year: year))
                         .font(.callout)
                         .accessibilityIdentifier("events-check-result")
                 }

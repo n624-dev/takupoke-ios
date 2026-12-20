@@ -666,6 +666,12 @@
         "screen": "Timetable files",
         "state": "automatic-refresh-resumed",
         "position": "current"
+      },
+      {
+        "id": "files-check-completed",
+        "screen": "Timetable files",
+        "state": "check-completed",
+        "position": "current"
       }
     ],
     "testStatusScreenUsesPublicResourcesAndDataRoutes": [
@@ -673,6 +679,12 @@
         "id": "status-data-confirmed",
         "screen": "Status",
         "state": "data-confirmed",
+        "position": "current"
+      },
+      {
+        "id": "status-check-completed",
+        "screen": "Status",
+        "state": "check-completed",
         "position": "current"
       },
       {
@@ -2091,6 +2103,7 @@
     "files-automatic-refresh-resumed",
     "files-cancellation-awaiting-termination",
     "files-cancellation-completed",
+    "files-check-completed",
     "files-exam-database-unreadable",
     "files-materials-database-recovered",
     "files-materials-database-unreadable",
@@ -2174,6 +2187,7 @@
     "setup-files-normal",
     "setup-initial-links-authentication-failed",
     "status-data-confirmed",
+    "status-check-completed",
     "status-device-network-unavailable",
     "status-device-storage-unavailable",
     "status-functional-stale",

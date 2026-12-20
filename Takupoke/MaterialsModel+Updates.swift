@@ -5,9 +5,11 @@ extension MaterialsModel {
     /// earlier operation first (#237). Nil when nothing could start.
     @discardableResult
     func checkForUpdates(_ kind: MaterialKind? = nil) -> (requested: Set<FileRefreshDiagnostics.Source>, deferred: Set<FileRefreshDiagnostics.Source>)? {
-        guard ready, !busy else { return nil }
+        guard ready else { return nil }
         let selected = (kind.map { [$0] } ?? [.timetable, .changes]).filter { state.record(for: $0) != nil }
-        let blocked = fileMonitor.blockedSources
+        // While another operation of this model runs, the check waits in the existing queue
+        // instead of being dropped (#237 ch.8).
+        let blocked = busy ? Set(selected.map(\.rawValue)) : fileMonitor.blockedSources
         pendingManualChecks.formUnion(selected.filter { blocked.contains($0.rawValue) })
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
         let deferred = Set(selected.filter { blocked.contains($0.rawValue) }.compactMap { FileRefreshDiagnostics.Source(rawValue: $0.rawValue) })
