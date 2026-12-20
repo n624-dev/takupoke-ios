@@ -262,4 +262,22 @@ final class ServiceStatusTests: XCTestCase {
         XCTAssertEqual(cache.checkedAt, now)
         XCTAssertEqual(cache.snapshot?.resources[.api]?.state, .operational)
     }
+
+    func testPastDaysUsePastTenseAndAutomaticReportsArePlain() {
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.downtime).title, "停止あり")
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.downtime).tone, .unavailable)
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.degraded).title, "一部機能に影響あり")
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.maintenance).title, "メンテナンスあり")
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.operational).title, "正常稼働")
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.recovered).title, "障害から復旧")
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.recovered_degraded).title, "一部機能の障害から復旧")
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.not_monitored).title, "監視対象外")
+        XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.unknown).title, "未確認")
+        XCTAssertEqual(ServiceStatusSnapshot.incidentText("Takupoke API is down"), "サービス障害")
+        XCTAssertEqual(ServiceStatusSnapshot.incidentText("Takupoke API went down."), "障害発生")
+        XCTAssertEqual(ServiceStatusSnapshot.incidentText(" Takupoke API recovered.\n"), "復旧")
+        XCTAssertEqual(ServiceStatusSnapshot.incidentText("架空の管理者による説明\nこれは is down"), "架空の管理者による説明\nこれは is down")
+        XCTAssertEqual(ServiceStatusSnapshot.incidentText(" is down"), " is down")
+        XCTAssertEqual(ServiceStatusSnapshot.incidentText("架空の点検を行いました。"), "架空の点検を行いました。")
+    }
 }

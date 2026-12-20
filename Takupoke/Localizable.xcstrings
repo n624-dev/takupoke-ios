@@ -6338,23 +6338,6 @@
         }
       }
     },
-    "メンテナンス：%@秒": {
-      "comment": "Text in service status.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintenance: %@ sec"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "メンテナンス：%@秒"
-          }
-        }
-      }
-    },
     "モデルの取得には通信します。": {
       "comment": "Text in PDF recovery.",
       "localizations": {
@@ -8996,23 +8979,6 @@
         }
       }
     },
-    "停止時間：%@秒": {
-      "comment": "Text in service status.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Downtime: %@ sec"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止時間：%@秒"
-          }
-        }
-      }
-    },
     "備考": {
       "comment": "Field label in timetable change preview. Field label in timetable lesson and change details.",
       "localizations": {
@@ -11456,23 +11422,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "受信データのサイズが上限を超えました。"
-          }
-        }
-      }
-    },
-    "古い日付から順に表示しています。灰色は監視対象外または未確認です。": {
-      "comment": "Text in service status.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Days are shown from oldest to newest. Gray means a day was outside monitoring coverage or hasn’t been checked."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "古い日付から順に表示しています。灰色は監視対象外または未確認です。"
           }
         }
       }
@@ -14851,23 +14800,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "日付を確定できません。年なし日付の場合は補完する年を指定してください。"
-          }
-        }
-      }
-    },
-    "日別の内訳": {
-      "comment": "Expandable group heading in service status.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daily Breakdown"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日別の内訳"
           }
         }
       }
@@ -24049,6 +23981,168 @@
           "stringUnit": {
             "state": "translated",
             "value": "The publisher is still checking the original PDF."
+          }
+        }
+      }
+    },
+    "その日の状態と停止時間を表示します。": {
+      "comment": "Accessibility hint for a day in the service history grid.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the status and downtime for that day."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その日の状態と停止時間を表示します。"
+          }
+        }
+      }
+    },
+    "サービス障害": {
+      "comment": "Automatic service incident title from the status page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service Outage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サービス障害"
+          }
+        }
+      }
+    },
+    "メンテナンスあり": {
+      "comment": "Service history: maintenance took place on this past day.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メンテナンスあり"
+          }
+        }
+      }
+    },
+    "メンテナンス時間": {
+      "comment": "Label for the total maintenance time of a day in the service history.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenance Time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メンテナンス時間"
+          }
+        }
+      }
+    },
+    "一部機能に影響あり": {
+      "comment": "Service history: some functions were affected on this past day.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partially Affected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部機能に影響あり"
+          }
+        }
+      }
+    },
+    "停止あり": {
+      "comment": "Service history: the service had downtime on this past day.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downtime"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止あり"
+          }
+        }
+      }
+    },
+    "停止時間": {
+      "comment": "Label for the total downtime of a day in the service history.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downtime"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止時間"
+          }
+        }
+      }
+    },
+    "古い日付から順に表示しています。日付を押すと、その日の状態を確認できます。灰色は監視対象外または未確認です。": {
+      "comment": "Caption under the daily service history grid.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown from the oldest date. Tap a date to see its status. Gray means the day was not monitored or has not been checked."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古い日付から順に表示しています。日付を押すと、その日の状態を確認できます。灰色は監視対象外または未確認です。"
+          }
+        }
+      }
+    },
+    "障害発生": {
+      "comment": "Automatic service incident update: the service went down.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outage Began"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "障害発生"
           }
         }
       }

@@ -439,11 +439,19 @@ extension ApplicationChecks {
         XCTAssertFalse(app.staticTexts[ui("停止中", "Outage")].exists)
         captureWarningEvidence("status-monitored-service-normal",
                                anchor: visible(app.staticTexts[ui("日別の稼働履歴", "Daily Uptime History")], navigation: service))
-        let breakdown = visible(app.buttons[ui("日別の内訳", "Daily Breakdown")].firstMatch, navigation: service)
-        breakdown.tap()
+        // #260: a day of the history grid opens its details; the separate daily list is gone.
+        XCTAssertFalse(app.buttons[ui("日別の内訳", "Daily Breakdown")].exists)
+        let recentDay = visible(app.buttons["status-monitor-day-2032-04-02"], navigation: service)
+        recentDay.tap()
         let recentDate = ui("2032-04-02", "Apr 2, 2032")
         let daily = app.descendants(matching: .any)["status-monitor-day-detail-2032-04-02"].firstMatch
-        XCTAssertTrue(visible(daily, navigation: service).label.contains(recentDate), app.debugDescription)
+        XCTAssertTrue(daily.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(daily.label.contains(recentDate), daily.label)
+        XCTAssertTrue(daily.label.contains(ui("停止時間", "Downtime")), daily.label)
+        let outside = app.otherElements["PopoverDismissRegion"].firstMatch
+        if outside.exists { outside.tap() } else { recentDay.tap() }
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: daily)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed, app.debugDescription)
         back(to: ui("ステータス", "Status"))
         _ = heading(ui("この端末", "This Device"))
         let background = visible(app.buttons["status-background-refresh"], navigation: ui("ステータス", "Status"))

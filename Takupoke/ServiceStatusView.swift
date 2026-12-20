@@ -6,6 +6,8 @@ struct ServiceStatusView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var visible = false
     @State private var owner = UUID()
+    @State private var selectedDay: ServiceStatusSnapshot.Day?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         List {
@@ -49,33 +51,12 @@ struct ServiceStatusView: View {
                     Section("日別の稼働履歴") {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 14), spacing: 3)], spacing: 4) {
                             ForEach(resource.history) { day in
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(day.state.presentation.color)
-                                    .frame(height: 20)
-                                    .accessibilityLabel(Text("\(JapaneseDateDisplay.full(day.date))：\(day.state.presentation.title)"))
+                                historyCell(day)
                             }
                         }
                         .accessibilityElement(children: .contain)
-                        Text("古い日付から順に表示しています。灰色は監視対象外または未確認です。")
+                        Text("古い日付から順に表示しています。日付を押すと、その日の状態を確認できます。灰色は監視対象外または未確認です。")
                             .font(.caption).foregroundStyle(.secondary)
-                        DisclosureGroup("日別の内訳") {
-                            ForEach(resource.history.reversed()) { day in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(JapaneseDateDisplay.full(day.date)).font(.subheadline)
-                                    StatusLabel(value: day.state.presentation).font(.caption)
-                                    if let seconds = day.downtime, seconds > 0 {
-                                        Text("停止時間：\(seconds.formatted(.number.precision(.fractionLength(0))))秒")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    if let seconds = day.maintenance, seconds > 0 {
-                                        Text("メンテナンス：\(seconds.formatted(.number.precision(.fractionLength(0))))秒")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .accessibilityElement(children: .combine)
-                                .accessibilityIdentifier("status-monitor-day-detail-\(day.id)")
-                            }
-                        }
                     }
                 }
                 Section("障害情報") {
@@ -92,12 +73,12 @@ struct ServiceStatusView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(update.publishedAt, format: JapaneseDateDisplay.timestamp)
                                         .font(.caption).foregroundStyle(.secondary)
-                                    Text(update.message).font(.callout)
+                                    Text(ServiceStatusSnapshot.incidentText(update.message)).font(.callout)
                                 }
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: incident.title)
+                                Text(verbatim: ServiceStatusSnapshot.incidentText(incident.title))
                                 StatusLabel(value: incident.resolved ? .init(title: NSLocalizedString("解決済み", comment: "Short status displayed for a service incident."), tone: .good) :
                                     incident.state == "downtime" ? .init(title: NSLocalizedString("停止中", comment: "Short status displayed for a service incident."), tone: .unavailable) :
                                     .init(title: NSLocalizedString("詳細を確認", comment: "Short status displayed for a service incident."), tone: .unknown)).font(.caption)
@@ -134,4 +115,47 @@ struct ServiceStatusView: View {
             }
         }
     }
+
+    /// A day of the history grid. Tapping it (or pointing at it) shows that day's details (#260).
+    private func historyCell(_ day: ServiceStatusSnapshot.Day) -> some View {
+        let presentation = ServiceStatusSnapshot.historyPresentation(day.state)
+        let selected = selectedDay?.id == day.id
+        return Button {
+            selectedDay = selected ? nil : day
+        } label: {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(presentation.color)
+                .frame(height: 20)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.primary, lineWidth: selected ? 2 : 0))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in if inside { selectedDay = day } }
+        .accessibilityLabel(Text("\(JapaneseDateDisplay.full(day.date))：\(presentation.title)"))
+        .accessibilityHint(Text("その日の状態と停止時間を表示します。"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("status-monitor-day-\(day.id)")
+        .popover(isPresented: Binding(get: { selectedDay?.id == day.id },
+                                      set: { if !$0, selectedDay?.id == day.id { selectedDay = nil } }),
+                 attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
+            dayDetail(day)
+                // Large text that does not fit next to the grid uses a sheet instead.
+                .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
+                .presentationDetents([.medium])
+        }
+    }
+
+    private func dayDetail(_ day: ServiceStatusSnapshot.Day) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: JapaneseDateDisplay.fullWithWeekday(day.date))
+                .font(.headline)
+            StatusLabel(value: ServiceStatusSnapshot.historyPresentation(day.state))
+            LabeledContent("停止時間", value: JapaneseDateDisplay.duration(day.downtime ?? 0))
+            LabeledContent("メンテナンス時間", value: JapaneseDateDisplay.duration(day.maintenance ?? 0))
+        }
+        .padding()
+        .frame(minWidth: 240, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("status-monitor-day-detail-\(day.id)")
+    }
+
 }

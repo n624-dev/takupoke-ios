@@ -1,7 +1,7 @@
 # 日本時間・学校年度・日付表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`2a31c8c44e7612ecaed8f30a496209e8b5b36d023ceaa6d53188786b35975932`
+`a41508b22d608c01b6033a8da7759df1fb568b4e40a5e66954489747b86959ec`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -22,6 +22,8 @@ bash tools/test-parsing.sh
 - `testParsedPDFDatesUseLocaleAndPreserveJapaneseAndUnrecognizedDates`
 - `testWeekRangeUsesBothMonthsAcrossSchoolYearBoundary`
 - `testClocksUseTwentyFourHoursInJapaneseAndEnglish`
+- `testDurationsLeaveOutZeroUnits`
+- `testFullDateWithWeekday`
 
 ## [tests/SchoolDateTests.swift](../../tests/SchoolDateTests.swift)
 

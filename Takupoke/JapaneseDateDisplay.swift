@@ -68,6 +68,14 @@ enum JapaneseDateDisplay {
         return full(day, in: locale)
     }
 
+    /// 「2032-04-02（金）」, in English "Fri, Apr 2, 2032".
+    static func fullWithWeekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
+        if isEnglish(locale) {
+            return formatted(day, using: style(in: locale).weekday(.abbreviated).year().month(.abbreviated).day())
+        }
+        return "\(full(day, in: locale))（\(weekday(day, in: locale))）"
+    }
+
     static func weekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
         formatted(day, using: style(in: locale).weekday(isEnglish(locale) ? .abbreviated : .short))
     }
@@ -105,6 +113,18 @@ enum JapaneseDateDisplay {
             format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
             locale: locale, timeZone: timeZone, calendar: SchoolDate.japanCalendar)
         return date?.formatted(format) ?? ""
+    }
+
+    /// Elapsed time in days, hours, minutes and seconds, leaving out zero units (#260, #262):
+    /// 「1時間11分47秒」, in English "1h 11m 47s". The stored value stays in seconds.
+    static func duration(_ seconds: TimeInterval, in locale: Locale = locale) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        let parts = [(total / 86_400, "日", "d"), (total % 86_400 / 3_600, "時間", "h"),
+                     (total % 3_600 / 60, "分", "m"), (total % 60, "秒", "s")]
+        let english = isEnglish(locale)
+        let shown = parts.filter { $0.0 > 0 }
+        guard !shown.isEmpty else { return english ? "0s" : "0秒" }
+        return shown.map { "\($0.0)\(english ? $0.2 : $0.1)" }.joined(separator: english ? " " : "")
     }
 
     private static func style(in locale: Locale) -> Date.FormatStyle {

@@ -97,4 +97,24 @@ final class JapaneseDateDisplayTests: XCTestCase {
             XCTAssertEqual(JapaneseDateDisplay.clock(hour: 20, minute: 5, in: locale), "20:05")
         }
     }
+
+    func testDurationsLeaveOutZeroUnits() {
+        let japanese = Locale(identifier: "ja_JP")
+        let english = Locale(identifier: "en_US")
+        let examples: [(TimeInterval, String, String)] = [
+            (0, "0秒", "0s"), (30, "30秒", "30s"), (60, "1分", "1m"), (65, "1分5秒", "1m 5s"),
+            (2_009, "33分29秒", "33m 29s"), (3_600, "1時間", "1h"), (4_307, "1時間11分47秒", "1h 11m 47s"),
+            (86_400, "1日", "1d"), (90_000, "1日1時間", "1d 1h"), (-5, "0秒", "0s"), (29.6, "30秒", "30s"),
+        ]
+        for (seconds, ja, en) in examples {
+            XCTAssertEqual(JapaneseDateDisplay.duration(seconds, in: japanese), ja)
+            XCTAssertEqual(JapaneseDateDisplay.duration(seconds, in: english), en)
+        }
+    }
+
+    func testFullDateWithWeekday() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-02"))
+        XCTAssertEqual(JapaneseDateDisplay.fullWithWeekday(day, in: Locale(identifier: "ja_JP")), "2032-04-02（金）")
+        XCTAssertEqual(JapaneseDateDisplay.fullWithWeekday(day, in: Locale(identifier: "en_US")), "Fri, Apr 2, 2032")
+    }
 }

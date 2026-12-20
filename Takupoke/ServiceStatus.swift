@@ -25,6 +25,29 @@ struct ServiceStatusSnapshot: Equatable, Sendable {
             }
         }
     }
+    /// Past days are described in the past tense (#260); "停止中" belongs to the current state only.
+    static func historyPresentation(_ state: State) -> StatusPresentation {
+        let current = state.presentation
+        switch state {
+        case .downtime: return .init(title: NSLocalizedString("停止あり", comment: "Service history: the service had downtime on this past day."), tone: current.tone)
+        case .degraded: return .init(title: NSLocalizedString("一部機能に影響あり", comment: "Service history: some functions were affected on this past day."), tone: current.tone)
+        case .maintenance: return .init(title: NSLocalizedString("メンテナンスあり", comment: "Service history: maintenance took place on this past day."), tone: current.tone)
+        default: return current
+        }
+    }
+
+    /// Better Stack's automatic report texts in plain Japanese (#260). An administrator's own text is shown as written.
+    static func incidentText(_ text: String) -> String {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        func automatic(_ suffix: String) -> Bool {
+            value.count > suffix.count && value.hasSuffix(suffix) && !value.dropLast(suffix.count).contains("\n")
+        }
+        if automatic(" is down") { return NSLocalizedString("サービス障害", comment: "Automatic service incident title from the status page.") }
+        if automatic(" went down.") { return NSLocalizedString("障害発生", comment: "Automatic service incident update: the service went down.") }
+        if automatic(" recovered.") { return NSLocalizedString("復旧", comment: "Automatic service incident update: the service recovered.") }
+        return text
+    }
+
     struct Day: Identifiable, Equatable, Sendable {
         let date: SchoolDate
         let state: State
