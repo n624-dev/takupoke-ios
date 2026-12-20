@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`80a007a605bc5188ed7c2e5aaea80d26bfe2a6bee934c0d83eec961425bfc8d2`
+`f88bbf49e3a77712eb4fb0ca963a637177f18e56e932fb2e756dfe79e1ec3c90`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -360,6 +360,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 
 ## [tests/test_ci_failure_summary.py](../../tests/test_ci_failure_summary.py)
 
+- `test_python_tests_in_ci_cannot_write_the_real_job_summary`
 - `test_failed_case_reports_first_assertion_without_accessibility_tree`
 - `test_runner_error_before_results_is_classified_and_annotated`
 - `test_cancelled_run_names_the_unfinished_case`

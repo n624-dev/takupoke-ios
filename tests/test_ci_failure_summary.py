@@ -32,6 +32,16 @@ Testing failed:
 
 
 class FailureSummaryTests(unittest.TestCase):
+    def test_python_tests_in_ci_cannot_write_the_real_job_summary(self):
+        # The tests run the UI scripts with fake results (1.234 seconds); with the job's real
+        # summary file set they published those fake failures on the job page (#237).
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        commands = [line for path in sorted(workflows.glob("*.yml"))
+                    for line in path.read_text(encoding="utf-8").splitlines() if "-m unittest" in line]
+        self.assertTrue(commands)
+        for line in commands:
+            self.assertIn("env -u GITHUB_STEP_SUMMARY ", line)
+
     def run_summary(self, text, status, *, summary_file=None):
         with tempfile.TemporaryDirectory(prefix="takupoke-summary-") as directory:
             log = Path(directory) / "phase.log"

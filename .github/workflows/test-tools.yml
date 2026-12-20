@@ -159,7 +159,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -B tools/test_catalog.py check
-      - run: python3 -B -m unittest discover -s tests -v
+      - run: env -u GITHUB_STEP_SUMMARY python3 -B -m unittest discover -s tests -v
       - name: Check generated app and manual UI Swift syntax
         run: |
           python3 -B tools/timed_command.py 'Generated app UI Swift syntax' python3 -B tools/check_ui_fixture_sources.py app

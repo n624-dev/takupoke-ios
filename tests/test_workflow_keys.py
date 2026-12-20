@@ -62,8 +62,11 @@ class HermeticUnitTestTests(unittest.TestCase):
             for line in text.splitlines():
                 if "python3 -B -m unittest discover" in line:
                     with self.subTest(workflow=path.name, line=line.strip()):
-                        self.assertIn("env -u TKPK_IOS27_RUNTIME -u TKPK_UI_WARM_LAUNCH python3 -B -m unittest discover",
-                                      line)
+                        command = line.split("run:", 1)[-1].split()
+                        self.assertEqual(command[0], "env")
+                        flags = command[:command.index("python3")]
+                        for variable in ("TKPK_IOS27_RUNTIME", "TKPK_UI_WARM_LAUNCH"):
+                            self.assertIn(["-u", variable], [flags[i:i + 2] for i in range(len(flags) - 1)])
 
 
 if __name__ == "__main__":
