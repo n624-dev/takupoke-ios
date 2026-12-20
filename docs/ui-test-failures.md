@@ -8171,3 +8171,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 時間の見方：同時に動く実行マシンは5台で、全体の時間はほぼ「ジョブの合計時間 ÷ 5」で決まる。短いジョブの準備（ビルド約1.5分、シミュレータの起動と起動直後の待ち約3分など）は約5分で、例えば `localization-26-notification-background-ja` は全8分のうちテストが約2分だった。
 - 判断（2026-12-20利用者決定）：手動訂正を1グループ（約60分）にし、言語別の短いジョブのうち端末と表示設定が同じものを束ねる。ジョブは約34件から約25件になり、全体の短縮は約10〜15分の見込み。英語の画面一式（errors A/B/W1/W2）を片方の OS だけにする案（約35分の短縮見込み）は採らなかった。
 - 確かめ方：このブランチで全体の検査をもう1回実行し、束ねたジョブで部分ごとの成果物がすべてそろうこと、手動訂正の1グループが100分以内に終わること、全体の時間を確かめる。
+
+### 公開候補 50637194318（main 689e8c2d、全体、2026-12-20〜21）の permission-ios26
+- 対象：[permission-ios26](https://github.com/n624-dev/takupoke-ios/actions/runs/50637194318/job/156251874605)、iPhone／iOS 26.5／SDK 27.2、`testNotificationPermissionPromptAndDenial`。
+- 1回目（16:59〜17:01 UTC）：実スイッチへの接触の後、`notification-on-binding`・`notification-auth-request`・`notification-auth-returned` を記録した。SpringBoardの許可ダイアログが45秒以内に見つからず、`ApplicationChecks+CountdownWarnings.swift:234` で「Timed out while evaluating UI query」となった（102.0秒）。
+- ジョブ内の再試行（17:08〜17:10 UTC）：設定タブを押しても選択が切り替わらず、`ApplicationChecks+Navigation.swift:23` で失敗した（69.8秒）。
+- 照合：検索語 `testNotificationPermissionPromptAndDenial|CountdownWarnings.swift:234|notification-auth-returned` で7110・7204・7277行の記録と比べた。7204・7277はiOS 27で同じ段階（許可要求の復帰後にダイアログが出ない）。今回はそれがiOS 26.5で起きた。7110はiOS 26.5で拒否の後に止まった別の段階。原因は未確定。
+- 対処：アプリとテストのコードは変えない。実行の完了後、失敗したジョブだけを再実行する（release gate の手順）。
