@@ -43,6 +43,8 @@ final class FilePipeline: @unchecked Sendable {
         var requestResult: RequestResult?
         var checkedAt: Date?
         var acquiredThisAttempt = false
+        /// The file's content matched the saved one; analysis may still have been redone.
+        var sameContent = false
         var acquiredAt: Date?
         var parsedAt: Date?
         var acquisitionProblem: AcquisitionProblem?
@@ -99,6 +101,7 @@ final class FilePipeline: @unchecked Sendable {
         private var sameContent = false
         func unchanged() { lock.lock(); sameContent = true; lock.unlock() }
         var completionStage: Stage { lock.lock(); defer { lock.unlock() }; return sameContent && analysisDate == nil ? .unchanged : .succeeded }
+        var reportedSameContent: Bool { lock.lock(); defer { lock.unlock() }; return sameContent }
         func acquired() { lock.lock(); acquisitionDate = Date(); lock.unlock() }
         func parsed() { lock.lock(); analysisDate = Date(); lock.unlock() }
         var successDates: (checked: Date?, acquired: Date?, parsed: Date?) {
@@ -442,6 +445,7 @@ final class FilePipeline: @unchecked Sendable {
         if states[source]?.id == ticket.id && states[source]?.requestFinishedAt == nil {
             if let date = dates.checked { states[source]?.checkedAt = date }
             states[source]?.acquiredThisAttempt = dates.acquired != nil
+            states[source]?.sameContent = ticket.reportedSameContent
             if let date = dates.acquired { states[source]?.acquiredAt = date }
             if let date = dates.parsed { states[source]?.parsedAt = date }
             if let acquisitionProblem { states[source]?.acquisitionProblem = acquisitionProblem }

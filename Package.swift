@@ -107,7 +107,7 @@ let package = Package(
                     "MaterialLibrary.swift", "MaterialLibrary+Analysis.swift", "SavedPDFLease.swift",
                     "MaterialModels.swift", "WebPDFDownloader.swift",
                     "SelectedFileSource.swift",
-                    "FileRefreshDiagnostics.swift", "MaterialFileReader.swift", "FilePipeline.swift", "PipelineWorkspace.swift", "MaterialLibrary+Pipeline.swift", "SpecialScheduleStore+Pipeline.swift",
+                    "FileRefreshDiagnostics.swift", "MaterialFileReader.swift", "FilePipeline.swift", "FileCheckRun.swift", "PipelineWorkspace.swift", "MaterialLibrary+Pipeline.swift", "SpecialScheduleStore+Pipeline.swift",
                     "SelectedFilePresenter.swift",
                     "SelectedFileObservation.swift",
                     "SelectedFileMonitor.swift",
@@ -174,6 +174,7 @@ let package = Package(
                     "test-catalog.json",
                 ] + mappingTestExcludes,
                     sources: [
+                    "FileCheckRunTests.swift",
                     "MainColorTests.swift", "CancellationLinkedTaskTests.swift", "BoundedHTTPResponseTests.swift", "StatusPresentationTests.swift", "ServiceStatusTests.swift",
                     "FileRefreshTests.swift",
                     "ParsingTests.swift",

@@ -159,14 +159,3 @@ struct FileRefreshMenu: View {
     }
 }
 
-
-extension FileRefreshDiagnostics.Source {
-    var title: String {
-        switch self {
-        case .timetable: return MaterialKind.timetable.title
-        case .changes: return MaterialKind.changes.title
-        case .exam: return SpecialScheduleKind.exam.title
-        case .examReturn: return SpecialScheduleKind.examReturn.title
-        }
-    }
-}
