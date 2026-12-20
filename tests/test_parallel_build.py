@@ -53,6 +53,14 @@ class ParallelBuildTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "exact approval"):
             parallel.picker_waived("", f"User waived {commit} Picker UI")
 
+    def test_picker_skip_needs_the_exact_text_for_this_commit(self):
+        commit = "a" * 40
+        self.assertFalse(parallel.picker_skipped(commit, ""))
+        self.assertTrue(parallel.picker_skipped(commit, f"User skipped {commit} Picker UI"))
+        for approval in (f"User skipped {'b' * 40} Picker UI", f"User waived {commit} Picker UI", "skip"):
+            with self.subTest(approval), self.assertRaisesRegex(SystemExit, "exact approval"):
+                parallel.picker_skipped(commit, approval)
+
     def test_child_logs_keep_their_labels(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

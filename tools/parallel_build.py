@@ -116,13 +116,35 @@ def picker_waived(commit, approval):
     return True
 
 
+def picker_skip_text(commit):
+    return f"User skipped {commit} Picker UI"
+
+
+def picker_skipped(commit, approval):
+    """Whether the user's exact approval skips the picker checks for this build.
+
+    2026-12-20 user decision: on overloaded runners the whole runner stalled during these checks
+    (even the 25-minute limit did not fire), so the user can skip them for one commit."""
+    if not approval:
+        return False
+    if not commit or approval != picker_skip_text(commit):
+        raise SystemExit("Skipping the picker checks needs the user's exact approval: "
+                         + picker_skip_text(commit or "<commit>"))
+    return True
+
+
 if __name__ == "__main__":
     scratch = str(Path(sys.argv[1]).resolve())
     commit = os.environ.get("TKPK_COMMIT", "")
     waived = picker_waived(commit, os.environ.get("TKPK_PICKER_WAIVER", ""))
-    # The Files view service and accessibility snapshots need the runner while
-    # the picker is live. Do not compete with host Swift compilation here.
-    status = run_commands([("Picker UI", ["bash", "tools/test-picker-ui.sh"])], timeout=PICKER_TIMEOUT)
+    skipped = picker_skipped(commit, os.environ.get("TKPK_PICKER_SKIP", ""))
+    status = 0
+    if skipped:
+        print("Picker UI skipped under the user's approval: " + picker_skip_text(commit), flush=True)
+    else:
+        # The Files view service and accessibility snapshots need the runner while
+        # the picker is live. Do not compete with host Swift compilation here.
+        status = run_commands([("Picker UI", ["bash", "tools/test-picker-ui.sh"])], timeout=PICKER_TIMEOUT)
     if status and not waived:
         sys.exit(status)
     if status:

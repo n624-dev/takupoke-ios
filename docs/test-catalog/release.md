@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`1622aa21d86b73b3f5ba4017b8464f0b5a7d1805cbca810998cbe0ffb735a454`
+`845769b34e589fb510f8c2ab6ec2630682d8d954a2d389310760f5bec075b7a1`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -176,6 +176,7 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - `test_exited_leader_cannot_leave_a_term_ignoring_descendant`
 - `test_timeout_stops_the_command_and_reports_124`
 - `test_picker_waiver_needs_the_exact_text_for_this_commit`
+- `test_picker_skip_needs_the_exact_text_for_this_commit`
 - `test_child_logs_keep_their_labels`
 - `test_both_commands_start_before_either_finishes`
 - `test_failure_stops_peer_and_propagates_status`
