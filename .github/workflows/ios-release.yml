@@ -35,6 +35,9 @@ on:
       base:
         description: "With suite auto: the commit to compare against (default: this branch's merge base with main)"
         type: string
+      picker_waiver:
+        description: "Continue the IPA build after the native picker checks failed or timed out: User waived <commit> Picker UI"
+        type: string
       owner_override:
         description: "Owner exception, replaces both reviews and the check gate: Owner override <tested commit> <run>.<attempt>"
         type: string
@@ -709,6 +712,7 @@ jobs:
           TKPK_VERSION: ${{ steps.version.outputs.version }}
           TKPK_BUILD: ${{ steps.version.outputs.build }}
           TKPK_COMMIT: ${{ github.sha }}
+          TKPK_PICKER_WAIVER: ${{ inputs.picker_waiver }}
         run: bash tools/build-ios.sh "$RUNNER_TEMP/takupoke-output"
       - name: Remove build outputs
         if: always()
@@ -725,7 +729,7 @@ jobs:
       github.event_name == 'workflow_dispatch' && inputs.review_run != '' && inputs.review_attempt != '' &&
       (inputs.owner_override != '' || (inputs.codex_review != '' && inputs.user_review != ''))
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
@@ -766,6 +770,7 @@ jobs:
           TKPK_VERSION: ${{ steps.version.outputs.version }}
           TKPK_BUILD: ${{ steps.version.outputs.build }}
           TKPK_COMMIT: ${{ github.sha }}
+          TKPK_PICKER_WAIVER: ${{ inputs.picker_waiver }}
         run: bash tools/build-ios.sh "$RUNNER_TEMP/takupoke-output"
       - name: Require both direct visual reviews and publish verified uploads together
         env:

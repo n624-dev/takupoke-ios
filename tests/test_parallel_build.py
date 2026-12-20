@@ -34,6 +34,25 @@ class ParallelBuildTests(unittest.TestCase):
                     try: os.kill(pid, signal.SIGKILL)
                     except ProcessLookupError: pass
 
+    def test_timeout_stops_the_command_and_reports_124(self):
+        # 2026-12-20: the native picker checks stopped on an overloaded runner instead of failing.
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            result = parallel.run_commands([("stuck", [sys.executable, "-c", "import time; time.sleep(30)"])],
+                                           cleanup_grace=.2, timeout=.5)
+        self.assertEqual(result, 124)
+        self.assertIn("Timed out: stuck", output.getvalue())
+
+    def test_picker_waiver_needs_the_exact_text_for_this_commit(self):
+        commit = "a" * 40
+        self.assertFalse(parallel.picker_waived(commit, ""))
+        self.assertTrue(parallel.picker_waived(commit, f"User waived {commit} Picker UI"))
+        for approval in (f"User waived {'b' * 40} Picker UI", f"User waived {commit} Picker", "yes"):
+            with self.subTest(approval), self.assertRaisesRegex(SystemExit, "exact approval"):
+                parallel.picker_waived(commit, approval)
+        with self.assertRaisesRegex(SystemExit, "exact approval"):
+            parallel.picker_waived("", f"User waived {commit} Picker UI")
+
     def test_child_logs_keep_their_labels(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
