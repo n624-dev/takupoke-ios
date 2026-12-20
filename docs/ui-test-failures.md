@@ -8135,6 +8135,12 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 対応：テストの各ケースの終わり（`tearDown`）で、アプリが動いていれば終了させる。ケースの中の確認（開始時にアプリが終了していること）は変えない。`prepare-ios26-runtime.py` の一覧取得の上限を120秒にする。
 - `Check iPhone build outside development distribution` は今回も40分の期限で止まった（別件、未調査）。
 
+### 配布用ビルドだけの確認 50612668791（`claude/probe-widget-build`、2026-12-20）
+
+- 目的：main への push では `Check iPhone build outside development distribution` が動かないため、#250 のウィジェット入りのビルドと簡易署名を main に入れる前に確かめる（2026-12-20利用者決定。診断用のブランチで、このジョブだけを動かすワークフローを足した。main には入れない）。
+- 結果：ビルドの前に動く Picker UI（ファイル選択の実画面のテスト）で `MaterialPickerTapChecks.testReselectionWithMissingAppearanceReturn` が失敗した（`MaterialPickerTapChecks.swift:206`、「The native Cancel must be unique and operable within 30 seconds」）。3件中1件の失敗で、ジョブは14分で終わり、IPA のビルドと署名までは進まなかった。
+- 失敗の直前の実行マシンの負荷は load 333、空きメモリ 72MB だった。同じテストは 12/10 の 48433650251 でも失敗している。Picker のテストは専用の小さなプロジェクト（PickerChecks）で動き、今回の変更（ウィジェット・文言・ステータス画面）のコードは含まない。
+
 ### 確認実行 50591327457（`claude/ci-consolidate` cab18e04、全体、2026-12-20）
 
 - 多言語の errors 系ジョブが、開始から数十秒で終了コード2で止まった。対象は `localization-26-errors-W1`・`-B`、`localization-27-errors-A`・`-W1`・`-W2` の5件。ログは `Invalid UI part: localization-26-errors-W1=localization-errors-W1`。
