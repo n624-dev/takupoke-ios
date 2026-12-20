@@ -431,7 +431,7 @@ extension ApplicationChecks {
         XCTAssertTrue(visible(daily, navigation: service).label.contains(recentDate), app.debugDescription)
         back(to: ui("ステータス", "Status"))
         _ = heading(ui("この端末", "This Device"))
-        let background = visible(app.descendants(matching: .any)["status-background-refresh"], navigation: ui("ステータス", "Status"))
+        let background = visible(app.buttons["status-background-refresh"], navigation: ui("ステータス", "Status"))
         XCTAssertTrue(background.label.contains(ui("最後に実行", "Last Run")), background.label)
         XCTAssertFalse(background.label.contains(ui("最後に依頼", "Last Requested")), background.label)
         background.tap()

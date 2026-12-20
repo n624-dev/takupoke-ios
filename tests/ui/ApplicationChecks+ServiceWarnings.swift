@@ -181,8 +181,11 @@ extension ApplicationChecks {
         screen(detailPage)
         captureWarningEvidence("status-events-detail-update-waiting",
                                anchor: visible(app.collectionViews.staticTexts[warning], navigation: detailPage))
-        _ = visible(app.staticTexts[ui("行事の内容レビュー", "School Event Review")], navigation: detailPage)
-        _ = visible(app.staticTexts[ui("端末に保存した行事", "School Events on This Device")], navigation: detailPage)
+        // StatusRow combines its texts into one element, so find each row by identifier and check its label.
+        requireWarningLabel(warningStatusRow("status-events-review"),
+                            includes: [ui("行事の内容レビュー", "School Event Review")], on: detailPage)
+        requireWarningLabel(warningStatusRow("status-events-revision"),
+                            includes: [ui("端末に保存した行事", "School Events on This Device")], on: detailPage)
         let open = app.buttons[ui("学校行事を開く", "Open School Events")]
         tapWarningControl(open, on: detailPage)
         screen(eventsPage)

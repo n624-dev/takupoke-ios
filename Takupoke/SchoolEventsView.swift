@@ -125,7 +125,9 @@ struct SchoolEventsStatusDetailView: View {
                 }
                 StatusRow(title: String(localized: "行事の内容レビュー"), status: evidence.eventsReview,
                           date: evidence.eventsLastReviewedAt, dateLabel: String(localized: "最終レビュー"))
+                    .accessibilityIdentifier("status-events-review")
                 StatusRow(title: String(localized: "端末に保存した行事"), status: evidence.eventsRevision)
+                    .accessibilityIdentifier("status-events-revision")
             }
             Section {
                 NavigationLink("学校行事を開く") { SchoolEventsSettingsView(model: events) }
