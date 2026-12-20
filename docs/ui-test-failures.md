@@ -8125,3 +8125,12 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 試行2：やり直した iOS 26 のジョブのうち成功は `Manual correction iOS 26 / testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`、`Warning evidence / permission-ios26`、`localization-26-errors-W2` だけで、ほかは同じ理由で失敗した（例：UI A はシミュレータ起動後の負荷 615〜681 で、テスト用のプロセスが接続前に落ちた）。
 - iOS 26 のジョブは毎回 iOS 26.5（23F77、8.52GB）をダウンロードし、取り込んでから使っていた（`prepare-ios26-runtime.py`）。`xcode-27` の実行マシンには iOS 27 系のシミュレータしか入っていない。
 - 判断（2026-12-20利用者決定）：iOS 26 のジョブを `macos-26`・Xcode 26.6 に移し、最初から入っている iOS 26.5 を使う。配布物とSDKが揃わなくなることは受け入れる。成果物で `xcode-27` のビルドを `macos-26` に渡す方式（Xcode 26.6 で 27.2 のテスト部品を動かす）は採らない。手動訂正のまとめ（`claude/ci-consolidate`）と一緒に確かめる。
+
+### 確認実行 50528258326（`claude/ci-consolidate` 4ef36b2e、全体、2026-12-19〜20）
+- 結果：iOS 26 のジョブは、手動訂正のグループ1を除いてすべて成功した（`macos-26`・Xcode 26.6・最初から入っている iOS 26.5。UI A 56分、UI B 64分、W1 49分、W2 39分、言語別の iOS 26 もすべて成功）。前日までのシミュレータの基盤の失敗は1件も起きなかった。iOS 27 もグループ1以外は成功した。
+- 手動訂正のグループ2：日本語 iOS 26 29分・iOS 27 28分、英語 iOS 26・27 とも32分で成功した。
+- 手動訂正のグループ1（日本語・英語の iOS 26・27、4件）が失敗した。原因は2つ。
+  - まとめ方の不具合：1回のテスト実行で続けて動かすと、前のケースが終わったときのアプリが動いたまま残り、次のケースの開始時の確認（`Previous manual fixture process did not terminate`、`ManualAssistanceChecks.swift:43`）で失敗する。iOS 27 では `testChangedOriginalCannotSubmitOrReplaceLastGood` が成功した後、`testThreeFields…` と `testWithdrawn…` が失敗し、ジョブ内の再試行でも2件目の `testWithdrawn…` が同じ理由で失敗した。グループ2はこの順序で起きなかった。
+  - 日本語 iOS 26 のグループ1は、準備の `xcrun simctl list runtimes -j` が起動直後の `macos-26` で30秒を超えて止まった（テスト前、34秒で終了）。
+- 対応：テストの各ケースの終わり（`tearDown`）で、アプリが動いていれば終了させる。ケースの中の確認（開始時にアプリが終了していること）は変えない。`prepare-ios26-runtime.py` の一覧取得の上限を120秒にする。
+- `Check iPhone build outside development distribution` は今回も40分の期限で止まった（別件、未調査）。

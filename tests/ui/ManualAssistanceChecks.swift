@@ -8,6 +8,15 @@ final class ManualAssistanceChecks:SimulatorIdentityTestCase {
     // Keep every native state assertion, allowing bounded time to observe it.
     let nativeStateTimeout:TimeInterval=45
     override func setUp() { continueAfterFailure=false;app=XCUIApplication() }
+    override func tearDown() {
+        // A grouped job (2026-12-20) runs several cases in one test run. A case may end with the
+        // fixture still running; end it here so the next case starts from a terminated process.
+        if let app, app.state != .notRunning {
+            print("TAKUPOKE-MANUAL-TERMINATE after-case")
+            app.terminate()
+        }
+        super.tearDown()
+    }
     func terminateCurrentFixture()->Bool {
         // Refresh the current process state after a sheet transition rather
         // than sending termination through a retained process observation.

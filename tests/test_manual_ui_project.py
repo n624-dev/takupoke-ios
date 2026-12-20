@@ -200,7 +200,13 @@ class ManualUIProjectTests(unittest.TestCase):
         self.assertIn('app.wait(for:.runningForeground,timeout:nativeStateTimeout)',terminate)
         self.assertIn('return false',terminate)
         self.assertLess(terminate.index('app.wait('),terminate.index('app.terminate()'))
-        self.assertEqual(checks.count('app.terminate()'),1)
+        # Besides the in-case termination, only the after-case teardown of a grouped job ends the
+        # fixture (2026-12-20), and only once its case has finished.
+        self.assertEqual(checks.count('app.terminate()'),2)
+        teardown=checks.split('    override func tearDown() {',1)[1].split('\n    }\n',1)[0]
+        self.assertEqual(teardown.count('app.terminate()'),1)
+        self.assertIn('app.state != .notRunning',teardown)
+        self.assertIn('super.tearDown()',teardown)
         self.assertIn('"--fixture-year-input-trace"',checks)
         self.assertEqual(checks.count('contactRecoveryButton(ui("訂正と変更を確認して資料全体へ", "Review Corrections and Changes, Then View Full Document"),id:"manual-review-submit")'),1)
         cases = (ROOT / "tests/ui/ManualAssistanceChecks+Cases.swift").read_text()

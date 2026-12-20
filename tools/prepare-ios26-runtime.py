@@ -47,13 +47,14 @@ expected_sdk = os.environ.get("TKPK_EXPECTED_IOS_SDK", "27.0")
 if expected_sdk not in ("26.5", "27.0", "27.1", "27.2"):
     raise SystemExit("Unsupported explicit comparison SDK")
 actual_sdk = subprocess.run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"],
-                            check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+                            check=True, capture_output=True, text=True, timeout=120).stdout.strip()
 if actual_sdk != expected_sdk:
     raise SystemExit("iOS 26.5 comparison requires the exact requested SDK " + expected_sdk)
 
 def available26():
+    # The first listing on a fresh macos-26 runner took over 30 seconds (run 50528258326).
     result = subprocess.run(["xcrun", "simctl", "list", "runtimes", "-j"],
-                            check=True, capture_output=True, text=True, timeout=30)
+                            check=True, capture_output=True, text=True, timeout=120)
     registered = [r for r in json.loads(result.stdout)["runtimes"]
             if r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
             and r["version"].split(".")[0] == "26"]
@@ -234,7 +235,7 @@ if expected_sdk == "26.5":
     if args.hold_export:
         raise SystemExit("The preinstalled iOS 26.5 runtime needs no owned export")
     listed = json.loads(subprocess.run(["xcrun", "simctl", "list", "runtimes", "-j"], check=True,
-                                       capture_output=True, text=True, timeout=30).stdout)["runtimes"]
+                                       capture_output=True, text=True, timeout=120).stdout)["runtimes"]
     exact = [r for r in listed if r.get("isAvailable") and r.get("version") == "26.5"
              and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
     if not versions or max(versions) != (26, 5) or len(exact) != 1 or not exact[0].get("buildversion"):
