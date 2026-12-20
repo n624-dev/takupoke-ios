@@ -52,6 +52,11 @@ final class SpecialSchedulesModel: ObservableObject {
     /// The operation each manual update check last started per file, so a check knows which
     /// pipeline requests are its own (#237). A re-download or selection is not recorded here.
     private(set) var checkOperations: [FileRefreshDiagnostics.Source: (id: UUID, startedAt: Date)] = [:]
+    /// Makes the running operation skip these files if it has not reached them yet.
+    func skipInCurrentOperation(_ sources: Set<FileRefreshDiagnostics.Source>) {
+        guard busy, !sources.isEmpty else { return }
+        control?.skip(Set(sources.map(\.rawValue)))
+    }
     /// The operation that is running now, if any.
     var currentOperationID: UUID? { busy ? control?.operationID : nil }
 

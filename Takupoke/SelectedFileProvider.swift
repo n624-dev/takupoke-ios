@@ -31,6 +31,18 @@ final class AcquisitionControl: @unchecked Sendable {
     }
     private let lock = NSLock()
     private var cancelled = false
+    private var skipped = Set<String>()
+
+    /// The user stopped this operation's check of these files; files not reached yet are skipped
+    /// without touching other operations' requests for them (#237).
+    func skip(_ sources: Set<String>) {
+        lock.lock(); skipped.formUnion(sources); lock.unlock()
+    }
+
+    func isSkipped(_ source: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return skipped.contains(source)
+    }
     private var coordinator: NSFileCoordinator?
     private var acquiredProviders = Set<String>()
 

@@ -586,13 +586,23 @@ final class StatusCheckCenter: ObservableObject {
                 if let kind = SpecialScheduleKind(rawValue: source.rawValue) { models.specials.pendingManualChecks.remove(kind) }
             }
             // The run is read again here so a check that began since the last refresh counts as ours.
+            // One observation, so the statuses and the busy files agree with each other.
+            let observation = FilePipeline.shared.observation
             var current = run
             current.adopt(operations: models.materials.checkOperations.merging(models.specials.checkOperations) { $1 })
-            current.update(statuses: FilePipeline.shared.snapshot)
+            current.update(statuses: observation.statuses)
             let running = Set([models.materials.currentOperationID, models.specials.currentOperationID].compactMap { $0 })
-            let stop = current.sourcesToStop(statuses: FilePipeline.shared.snapshot, running: running,
-                                             active: FilePipeline.shared.activeSources)
+            let stop = current.sourcesToStop(statuses: observation.statuses, running: running, active: observation.activeSources)
                 .filter { !center.isAwaited($0, byOtherThan: run.id) }
+            // A file left to another request is still skipped by this run's own operation when it gets there.
+            func ownUnfinished(of operation: UUID?) -> Set<FileRefreshDiagnostics.Source> {
+                guard let operation else { return [] }
+                return Set(current.sources.filter {
+                    !current.outcome($0).isFinished && current.requests[$0]?.contains(operation) == true && !center.isAwaited($0, byOtherThan: run.id)
+                })
+            }
+            models.materials.skipInCurrentOperation(ownUnfinished(of: models.materials.currentOperationID))
+            models.specials.skipInCurrentOperation(ownUnfinished(of: models.specials.currentOperationID))
             if !stop.isEmpty { FilePipeline.shared.cancel(stop) }
             center.cancel(files)
         }

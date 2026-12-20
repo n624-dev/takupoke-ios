@@ -5,6 +5,7 @@ extension SpecialSchedulesModel {
                                      reason: FilePipeline.Reason, control: AcquisitionControl,
                                      operation: @escaping (SpecialScheduleStore, AcquisitionControl) throws -> Void) throws {
         guard let source = FileRefreshDiagnostics.Source(rawValue: kind.rawValue) else { throw MaterialError.invalidState }
+        if control.isSkipped(source.rawValue) { throw FilePipeline.Failure.cancelled }
         let started = ProcessInfo.processInfo.systemUptime
         let period = control.period
         let expected = try store.pipelineIdentity(kind)

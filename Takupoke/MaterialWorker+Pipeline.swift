@@ -7,6 +7,7 @@ extension MaterialWorker {
             try operation(self, control); return // Legacy events PDF is not a selected timetable file.
         }
         guard let library else { throw MaterialError.invalidState }
+        if control.isSkipped(source.rawValue) { throw FilePipeline.Failure.cancelled }
         let started = ProcessInfo.processInfo.systemUptime
         let expected = try library.pipelineIdentity(kind)
         let period = control.period
