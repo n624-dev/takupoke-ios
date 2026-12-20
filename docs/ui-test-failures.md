@@ -8135,6 +8135,16 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 対応：テストの各ケースの終わり（`tearDown`）で、アプリが動いていれば終了させる。ケースの中の確認（開始時にアプリが終了していること）は変えない。`prepare-ios26-runtime.py` の一覧取得の上限を120秒にする。
 - `Check iPhone build outside development distribution` は今回も40分の期限で止まった（別件、未調査）。
 
+### 確認実行 50591327457（`claude/ci-consolidate` cab18e04、全体、2026-12-20、途中経過）
+
+- 多言語の errors 系ジョブが、開始から数十秒で終了コード2で止まった。対象は `localization-26-errors-W1`・`-B`、`localization-27-errors-A`・`-W1`・`-W2` の5件。ログは `Invalid UI part: localization-26-errors-W1=localization-errors-W1`。
+- 原因：`TKPK_UI_PARTS` の検査（`tools/test-app-ui.sh`）が、名前に小文字しか許していなかった。errors 系のプローブ名は W1・A・B・W2 と大文字を含む。手元のテストは小文字の名前だけで確かめていた。
+- 対応：
+  - 検査で大文字も許すようにした。
+  - `test_application_ui_runner.py` に、マトリクスが出す全部の名前がこの検査を通ることの確認を加えた。古い検査ではこのテストが落ちることを確かめた。
+  - 大文字の名前で実際にランナーが動くことの確認も加えた。
+- `Check iPhone build outside development distribution` は今回も約45分で止まった（cancelled）。前回と同じ件で、未調査。
+
 ### 確認実行 50563866445（`claude/ci-consolidate` 5eec7f0c、全体、2026-12-20）と、もう一段のまとめ
 - 途中の結果（05:00 UTC）：手動訂正のグループ1は、日本語の iOS 26・27、英語の iOS 26 で成功した（iOS 27 26分、英語 iOS 26 37分）。グループ2は 28〜34分で成功した。終わったジョブはどれも20〜57分だった。
 - 失敗：`Application iOS 26 UI A` は 02:30 ごろ、5秒おきに8件続けてアプリが落ち（`crashed in <external symbol>`）、ジョブ内の再試行もシミュレータの起動待ちが時間切れになり、タブを押しても切り替わらなかった。`Check iPhone build outside development distribution` は今回は17分で終わり、部品選択の2件が画面操作の時間切れ（起動中のアプリの一覧が取れない、「設定」ボタンを押せない）で失敗した。どちらも OS の UI 操作の不安定さと見ている。

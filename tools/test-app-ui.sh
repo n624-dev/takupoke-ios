@@ -27,7 +27,7 @@ part_artifacts=()
 part_probes=()
 if [[ -n "${TKPK_UI_PARTS:-}" ]]; then
     for part in $TKPK_UI_PARTS; do
-        if [[ ! "$part" =~ ^localization-(26|27)-[a-z0-9-]+=[a-z0-9-]+$ ]]; then
+        if [[ ! "$part" =~ ^localization-(26|27)-[A-Za-z0-9-]+=[A-Za-z0-9-]+$ ]]; then
             echo "Invalid UI part: $part" >&2
             rm -rf "$scratch_dir"
             exit 2

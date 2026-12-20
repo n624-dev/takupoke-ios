@@ -758,6 +758,18 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         self.assertLess(uninstall, calls.index(runs[1]))
         self.assertIn("TAKUPOKE_UI_PART index=2 artifact=localization-27-ipad-warning probe=warning-ipad-compatibility",
                       result.stdout)
+        # Run 50591327457: probe names such as localization-errors-W1 contain capitals, and the first
+        # pattern refused every errors-* job. Every part the matrix emits must pass the runner's check.
+        sys.path.insert(0, str(ROOT / "tools"))
+        import localization_test_matrix
+        pattern = re.search(r'\[\[ ! "\$part" =~ (\S+) \]\]', (ROOT / "tools/test-app-ui.sh").read_text()).group(1)
+        emitted = [part for job in localization_test_matrix.matrix() for part in job["parts"].split()]
+        self.assertTrue(any(part != part.lower() for part in emitted))
+        for part in emitted:
+            self.assertRegex(part, pattern)
+            self.assertIn(part.split("=", 1)[1], groups)
+        capital, _ = self.run_synthetic_runner(26, "all", parts="localization-26-errors-W1=localization-errors-W1")
+        self.assertEqual(capital.returncode, 0, capital.stdout + capital.stderr)
         for invalid in ("localization-27-ipad-en", "other-27-x=localization-ipad", "localization-27-a=b;c", "  "):
             with self.subTest(invalid=invalid):
                 refusal, _ = self.run_synthetic_runner(27, "all", parts=invalid, refused=True)
