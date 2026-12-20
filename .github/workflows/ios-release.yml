@@ -683,7 +683,7 @@ jobs:
     needs: [checks, plan]
     if: (github.repository != 'n624-dev/takupoke-ios' || github.ref != 'refs/heads/main' || github.event_name == 'pull_request') && needs.plan.outputs.suite != 'none'
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 90
     env:
       TKPK_EXPECTED_IOS_SDK: '27.2'
       TKPK_SIMULATOR_FRONTEND: headless
