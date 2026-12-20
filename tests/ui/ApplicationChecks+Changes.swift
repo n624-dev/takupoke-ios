@@ -280,7 +280,7 @@ extension ApplicationChecks {
         visible(app.buttons["change-editor-row-2"], navigation: ui("すべての行", "All Rows")).tap()
         screen(ui("2行目", "Row 2"))
         let editor = app.collectionViews["change-editor-form-2"]
-        let subjects = editor.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", ui("原本", "Original:")))
+        let subjects = editor.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", ui("元のファイル", "Original:")))
         let subject = visible(editor.textFields["change-editor-field-6"], navigation: ui("2行目", "Row 2"), scrollLabels: subjects)
         XCTAssertEqual(subject.value as? String, "架空保存前科目A")
         XCTAssertTrue(subject.isHittable && subject.isEnabled)
@@ -507,7 +507,7 @@ extension ApplicationChecks {
             screen(page)
             if selection == "change-select-row-3" {
                 let detail = visible(app.buttons["change-editor-row-3"], navigation: page)
-                XCTAssertTrue(detail.label.contains(ui("原本の曜日 月 → 補完後 火", "Original weekday: 月 → Calculated weekday: Tue")), detail.label)
+                XCTAssertTrue(detail.label.contains(ui("元のファイルの曜日 月 → 補完後 火", "Original weekday: 月 → Calculated weekday: Tue")), detail.label)
                 XCTAssertTrue(detail.label.contains(ui("要確認1項目", "1 item needs attention")), detail.label)
                 captureWarningEvidence("change-review-weekday-unresolved", anchor: detail)
             }
@@ -612,10 +612,10 @@ extension ApplicationChecks {
         func rowControl(_ element: XCUIElement, row: Int,
                         matchingSnapshot: ((any XCUIElementSnapshot) -> Bool)? = nil) -> XCUIElement {
             let form = app.collectionViews["change-editor-form-\(row)"]
-            let labels = form.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", ui("原本は空欄", "The original is blank."), ui("原本　", "Original: ")))
+            let labels = form.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", ui("元のファイルは空欄", "The original is blank."), ui("元のファイル　", "Original: ")))
             return visible(element, navigation: ui("\(row)行目", "Row \(row)"), scrollLabels: labels, matchingSnapshot: matchingSnapshot)
         }
-        let originalDate = app.collectionViews.staticTexts[ui("原本　2026年11月17日", "Original: 2026年11月17日")]
+        let originalDate = app.collectionViews.staticTexts[ui("元のファイル　2026年11月17日", "Original: 2026年11月17日")]
         XCTAssertTrue(rowControl(originalDate, row: 3).exists)
         let dateField = rowControl(app.textFields["change-editor-field-2"], row: 3)
         XCTAssertEqual(dateField.value as? String, ui("2026年11月17日", "2026-11-17"))

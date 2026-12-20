@@ -345,7 +345,7 @@ struct ChangeWorkbookEditorView: View {
                         Text(view.table.headers[column]).font(.headline)
                         let originalDisplay = view.table.displayCell(row: row, column: column, year: preview.defaultYear ?? 0,
                                                                      dateFallback: String(localized: "月日を確認"))
-                        Text(original.isEmpty ? String(localized: "原本は空欄") : String(localized: "原本　\(originalDisplay)"))
+                        Text(original.isEmpty ? String(localized: "元のファイルは空欄") : String(localized: "元のファイル　\(originalDisplay)"))
                             .font(.footnote).foregroundStyle(.secondary)
                         let isDate = ChangeNormalizer.text(view.table.headers[column]) == "月日"
                         let field = Binding<String>(get: {
@@ -386,7 +386,7 @@ struct ChangeWorkbookEditorView: View {
                 }
                 Toggle("この行を除外", isOn: Binding(get: { edits[row]?.excluded == true },
                     set: { edits[row, default: ChangeRowEdit()].excluded = $0 }))
-                Button("この行を原本の値に戻す") { edits.removeValue(forKey: row) }
+                Button("この行を元のファイルの値に戻す") { edits.removeValue(forKey: row) }
             }
         }
         .accessibilityIdentifier("change-editor-form-\(row)")

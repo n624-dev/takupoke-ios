@@ -61,7 +61,7 @@ extension TimetablePresentation {
                 if let targets = change.allTargets {
                     ChangeAllTargetFields(targets: targets)
                 } else if let targets = change.explicitTargets {
-                    LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
+                    LabeledContent("元のファイルの行の対象クラス", value: TimetableDisplayText.classNames(targets))
                 }
                 LabeledContent("時限", value: TimetableDisplayText.changePeriod(change))
                 if change.detailPeriods == nil {

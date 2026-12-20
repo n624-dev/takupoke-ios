@@ -17,6 +17,7 @@
   - `python3 -B tools/check_ui_fixture_sources.py app`・`manual`（生成アプリ215ファイル、XCTest 19・12ファイルの構文）
   - `python3 -B -m unittest discover -s tests`
 - UIテストの期待文を新しい日本語・英語に合わせた。対象は通常UI 6ファイル、手動訂正4ファイル、手動訂正の生成器とそのテストです。
+- 時間割変更（Excel）の編集・詳細の「原本」は、利用者の決定で「元のファイル」に言い換えた。UIテスト `ApplicationChecks+Changes` の期待文も合わせた。
 - PDF復旧画面の先頭の外部送信なしの注記は、手動訂正のUIテストが一覧の先頭の目印に使っているため残した。
 - `docs/ui-test-failures.md` を変更前の文言（「通常時間割は参考表示」「前回の正常結果を保持しています」「採用原本」）で照合し、該当する失敗記録はなかった。
 - 未確認の項目: Apple SDKでのビルド、実画面の表示、変更前後のスクリーンショットの比較（Actionsで確認する）。方針と対応表は [画面の文言](ui-wording.md)。

@@ -671,7 +671,7 @@ extension ChangeEditTable {
         let printed = original.indices.contains(column) ? original[column] : ""
         let blank = NSLocalizedString("空欄", comment: "An empty field in an XLSX workbook.")
         let calculatedDay = NSLocalizedString(day, comment: "Calculated weekday from the workbook date, never a value from the source.")
-        return String.localizedStringWithFormat(NSLocalizedString("原本の曜日 %@ → 補完後 %@", comment: "Comparison of the weekday text from the workbook with the app’s calculated weekday."), printed.isEmpty ? blank : printed, calculatedDay)
+        return String.localizedStringWithFormat(NSLocalizedString("元のファイルの曜日 %@ → 補完後 %@", comment: "Comparison of the weekday text from the workbook with the app’s calculated weekday."), printed.isEmpty ? blank : printed, calculatedDay)
     }
 
     func summary(row: Int, edit: ChangeRowEdit, year: Int, displayLocale: Locale = JapaneseDateDisplay.locale) -> String {

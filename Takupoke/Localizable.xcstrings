@@ -4087,7 +4087,7 @@
         }
       }
     },
-    "この行を原本の値に戻す": {
+    "この行を元のファイルの値に戻す": {
       "comment": "Button in timetable change editor.",
       "localizations": {
         "en": {
@@ -4099,7 +4099,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この行を原本の値に戻す"
+            "value": "この行を元のファイルの値に戻す"
           }
         }
       }
@@ -10704,7 +10704,7 @@
         }
       }
     },
-    "原本　": {
+    "元のファイル　": {
       "comment": "Text in timetable change editor.",
       "localizations": {
         "en": {
@@ -10716,12 +10716,12 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本　"
+            "value": "元のファイル　"
           }
         }
       }
     },
-    "原本　%@": {
+    "元のファイル　%@": {
       "comment": "Read-only workbook value in the manual editor. Argument is original data.",
       "extractionState": "manual",
       "localizations": {
@@ -10734,7 +10734,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本　%@"
+            "value": "元のファイル　%@"
           }
         }
       }
@@ -10940,7 +10940,7 @@
         }
       }
     },
-    "原本の曜日 %@ → 補完後 %@": {
+    "元のファイルの曜日 %@ → 補完後 %@": {
       "comment": "Comparison of the weekday text from the workbook with the app’s calculated weekday.",
       "extractionState": "manual",
       "localizations": {
@@ -10953,7 +10953,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本の曜日 %@ → 補完後 %@"
+            "value": "元のファイルの曜日 %@ → 補完後 %@"
           }
         }
       }
@@ -10975,7 +10975,7 @@
         }
       }
     },
-    "原本は空欄": {
+    "元のファイルは空欄": {
       "comment": "Text in timetable change editor.",
       "localizations": {
         "en": {
@@ -10987,7 +10987,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本は空欄"
+            "value": "元のファイルは空欄"
           }
         }
       }
@@ -11039,7 +11039,7 @@
         }
       }
     },
-    "原本行の対象クラス": {
+    "元のファイルの行の対象クラス": {
       "comment": "Field label in timetable change preview. Field label in timetable lesson and change details.",
       "localizations": {
         "en": {
@@ -11051,7 +11051,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "原本行の対象クラス"
+            "value": "元のファイルの行の対象クラス"
           }
         }
       }

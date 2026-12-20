@@ -59,7 +59,7 @@
 | 採用原本 | 配信データ | 学校行事の元PDFとの照合結果 | 適用済み |
 | 登録元 | 配信データ | 同上（一致時） | 適用済み |
 | 原本 | 元のPDF | PDF復旧（`PDFRecoveryView`・`PDFRecoveryCoordinator`・`RecoveryEngine`） | 適用済み |
-| 原本 | 未定（候補: 元のファイル、元の値） | 時間割変更XLSXの編集・詳細（`ChangeWorkbookEditorView`・`ChangePreviewView`・`ChangeNormalizer` ほか） | 未適用。XLSXの文脈ではPDFと呼べないため、別に決める |
+| 原本（行を含む） | 元のファイル（「原本行」は「元のファイルの行」） | 時間割変更XLSXの編集・詳細（`ChangeWorkbookEditorView`・`ChangePreviewView`・`TimetablePresentation+Details`・`ChangeNormalizer`） | 適用済み |
 | 配信元のレビュー／端末保存版 | 画面から外す | ステータス画面のフッター | #257で対応 |
 | 採用（復旧結果を採用する） | そのまま | PDF復旧のボタンと状態 | 変更しない。操作名として画面に定着している |
 | 照合 | そのまま | PDF復旧 | 変更しない。一般的な語のため |

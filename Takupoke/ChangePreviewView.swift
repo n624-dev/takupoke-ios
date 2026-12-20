@@ -41,7 +41,7 @@ struct ChangeRecordFields: View {
         if let targets = record.allTargets {
             ChangeAllTargetFields(targets: targets)
         } else if let targets = record.explicitTargets {
-            LabeledContent("原本行の対象クラス", value: TimetableDisplayText.classNames(targets))
+            LabeledContent("元のファイルの行の対象クラス", value: TimetableDisplayText.classNames(targets))
         }
         field(String(localized: "時限"), record.period.isEmpty ? "" : TimetableDisplayText.changePeriod(record))
         field(String(localized: "変更前"), names.before.detailSubject)
