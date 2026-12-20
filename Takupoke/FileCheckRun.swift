@@ -47,8 +47,9 @@ struct FileCheckRun: Equatable, Sendable {
     let startedAt: Date
     private(set) var finishedAt: Date?
     private(set) var outcomes: [Source: Outcome]
-    /// The pipeline request that first answered for each file. Stopping the run stops only
-    /// these, not a re-download or selection the user started later.
+    /// The manual check operation that works on each file for this run. Only its statuses are
+    /// this run's answer, and stopping the run stops only these, not a re-download the user
+    /// started later (#237).
     private(set) var requests: [Source: UUID] = [:]
 
     init(id: UUID = UUID(), sources: [Source], deferred: Set<Source> = [], startedAt: Date = Date()) {
@@ -64,17 +65,25 @@ struct FileCheckRun: Equatable, Sendable {
     var completedCount: Int { sources.filter { outcomes[$0]?.isFinished == true }.count }
     func outcome(_ source: Source) -> Outcome { outcomes[source] ?? .pending }
 
+    /// Records the check operations the models started for these files after the run began.
+    mutating func adopt(operations: [Source: (id: UUID, startedAt: Date)]) {
+        guard !isFinished else { return }
+        for source in sources where outcomes[source]?.isFinished != true {
+            guard let operation = operations[source], operation.startedAt >= startedAt else { continue }
+            requests[source] = operation.id
+        }
+    }
+
     /// Reads the manual statuses that belong to this run. A status that started before the run
     /// (an older operation) is not this run's answer, however it ended.
     mutating func update(statuses: [Source: FilePipeline.Status], cancelled: Bool = false, at date: Date = Date()) {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
             guard let status = statuses[source], status.startedAt >= startedAt,
-                  status.reason == .manual || status.reason == .selection else {
+                  status.reason == .selection || (status.reason == .manual && status.requestID == requests[source]) else {
                 if cancelled { outcomes[source] = .cancelled }
                 continue
             }
-            if requests[source] == nil { requests[source] = status.requestID }
             // A new selection replaces the file this run was asked to check (#237 ch.8).
             outcomes[source] = status.reason == .selection ? .replaced : Self.outcome(of: status)
         }
@@ -104,18 +113,15 @@ struct FileCheckRun: Equatable, Sendable {
         finishedAt = max(date, startedAt)
     }
 
-    /// The files to stop when the user stops this run, given the pipeline's current state.
-    /// A file this run's request is working on is stopped. A file that was requested at the
-    /// start but has not begun is stopped too, so the running operation skips it. A file that
-    /// waits in a queue, or that another operation is working on, is left alone (#237).
-    func sourcesToStop(statuses: [Source: FilePipeline.Status], active: Set<Source>) -> [Source] {
+    /// The files to stop when the user stops this run. A file its own check operation is
+    /// working on is stopped. So is one that operation has not reached yet while it is still
+    /// running, so it skips the file. A file that waits in a queue, or that another operation
+    /// is working on, is left alone (#237).
+    func sourcesToStop(statuses: [Source: FilePipeline.Status], running: Set<UUID>) -> [Source] {
         sources.filter { source in
-            guard outcomes[source]?.isFinished != true else { return false }
-            if let request = requests[source] {
-                guard let status = statuses[source] else { return false }
-                return status.requestID == request && status.requestFinishedAt == nil
-            }
-            return !deferred.contains(source) && !active.contains(source)
+            guard outcomes[source]?.isFinished != true, let request = requests[source] else { return false }
+            if let status = statuses[source], status.requestID == request { return status.requestFinishedAt == nil }
+            return running.contains(request)
         }
     }
 

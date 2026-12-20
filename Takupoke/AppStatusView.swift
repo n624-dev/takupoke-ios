@@ -585,10 +585,12 @@ final class StatusCheckCenter: ObservableObject {
                 if let kind = MaterialKind(rawValue: source.rawValue) { models.materials.pendingManualChecks.remove(kind) }
                 if let kind = SpecialScheduleKind(rawValue: source.rawValue) { models.specials.pendingManualChecks.remove(kind) }
             }
-            // The run is read again here so a request that began since the last refresh counts as ours.
+            // The run is read again here so a check that began since the last refresh counts as ours.
             var current = run
+            current.adopt(operations: models.materials.checkOperations.merging(models.specials.checkOperations) { $1 })
             current.update(statuses: FilePipeline.shared.snapshot)
-            let stop = current.sourcesToStop(statuses: FilePipeline.shared.snapshot, active: FilePipeline.shared.activeSources)
+            let running = Set([models.materials.currentOperationID, models.specials.currentOperationID].compactMap { $0 })
+            let stop = current.sourcesToStop(statuses: FilePipeline.shared.snapshot, running: running)
                 .filter { !center.isAwaited($0, byOtherThan: run.id) }
             if !stop.isEmpty { FilePipeline.shared.cancel(stop) }
             center.cancel(files)

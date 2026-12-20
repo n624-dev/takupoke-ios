@@ -14,10 +14,13 @@ extension SpecialSchedulesModel {
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
         let deferred = Set(selected.filter { blocked.contains($0.rawValue) }.compactMap { FileRefreshDiagnostics.Source(rawValue: $0.rawValue) })
         guard !requested.isEmpty else { return deferred.isEmpty ? nil : ([], deferred) }
+        let previous = currentOperationID
         perform(success: NSLocalizedString("選択済みファイルの更新を確認しました。", comment: "Status or recovery instruction for timetable file analysis.")) { store, control, _ in
             try Self.refreshSelectedFiles(store, requested: requested, control: control, reason: .manual)
         }
-        return (Set(requested.compactMap(FileRefreshDiagnostics.Source.init(rawValue:))), deferred)
+        let started = Set(requested.compactMap(FileRefreshDiagnostics.Source.init(rawValue:)))
+        recordCheckOperation(started, previous: previous)
+        return (started, deferred)
     }
 
     func refresh(_ kind: SpecialScheduleKind) {

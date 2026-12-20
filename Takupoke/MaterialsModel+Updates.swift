@@ -14,11 +14,14 @@ extension MaterialsModel {
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
         let deferred = Set(selected.filter { blocked.contains($0.rawValue) }.compactMap { FileRefreshDiagnostics.Source(rawValue: $0.rawValue) })
         guard !requested.isEmpty else { return deferred.isEmpty ? nil : ([], deferred) }
+        let previous = currentOperationID
         let year = automaticChangeSchoolYear
         perform(success: NSLocalizedString("選択済みファイルの更新を確認しました。", comment: "Status or recovery instruction for timetable file analysis."), preserveChangePreview: true) { worker, control in
             try Self.refreshSelectedFiles(worker, requested: requested, year: year, control: control, reason: .manual)
         }
-        return (Set(requested.compactMap(FileRefreshDiagnostics.Source.init(rawValue:))), deferred)
+        let started = Set(requested.compactMap(FileRefreshDiagnostics.Source.init(rawValue:)))
+        recordCheckOperation(started, previous: previous)
+        return (started, deferred)
     }
 
     func setFileMonitoring(_ foreground: Bool) {

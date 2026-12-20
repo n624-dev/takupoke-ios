@@ -170,9 +170,11 @@ final class FileCheckCenter: ObservableObject {
         let idle = materials?.busy != true && specials?.busy != true
         let pending = Set((materials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []) +
                           (specials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []))
+        let operations = (materials?.checkOperations ?? [:]).merging(specials?.checkOperations ?? [:]) { $1 }
         let now = Date()
         func advanced(_ run: FileCheckRun) -> FileCheckRun {
             var run = run
+            run.adopt(operations: operations)
             run.update(statuses: statuses, cancelled: cancelled.contains(run.id))
             // A file that never reached the pipeline while everything is idle has no answer to
             // wait for. A queue that stays idle without moving does not keep the run open forever.

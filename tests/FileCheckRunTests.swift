@@ -2,6 +2,14 @@ import Foundation
 import XCTest
 @testable import TakupokeParsing
 
+private extension FileCheckRun {
+    /// Treats every given status as the request of this run's own check operation.
+    mutating func updateOwn(statuses: [FileRefreshDiagnostics.Source: FilePipeline.Status], cancelled: Bool = false) {
+        adopt(operations: statuses.mapValues { (id: $0.requestID, startedAt: $0.startedAt) })
+        update(statuses: statuses, cancelled: cancelled)
+    }
+}
+
 /// The manual check of selected timetable files reports its own progress and result (#237).
 final class FileCheckRunTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 2_000_000_000)
@@ -22,7 +30,7 @@ final class FileCheckRunTests: XCTestCase {
     func testProgressCountsFinishedFilesAndNamesTheCurrentStep() {
         var run = FileCheckRun(sources: [.changes, .timetable, .exam], startedAt: start)
         XCTAssertEqual(run.sources, [.timetable, .changes, .exam])
-        run.update(statuses: [.timetable: status(.unchanged), .changes: status(.parsing, finished: false)])
+        run.updateOwn(statuses: [.timetable: status(.unchanged), .changes: status(.parsing, finished: false)])
         XCTAssertFalse(run.isFinished)
         XCTAssertEqual(run.completedCount, 1)
         XCTAssertEqual(run.progressTitle, "更新を確認中 — 1/3ファイル完了")
@@ -32,7 +40,7 @@ final class FileCheckRunTests: XCTestCase {
 
     func testAllUnchangedStillReportsTheCompletedCheck() {
         var run = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
-        run.update(statuses: [.timetable: status(.unchanged), .changes: status(.unchanged, startedAfter: 3)])
+        run.updateOwn(statuses: [.timetable: status(.unchanged), .changes: status(.unchanged, startedAfter: 3)])
         XCTAssertTrue(run.isFinished)
         XCTAssertEqual(run.finishedAt, start.addingTimeInterval(8))
         XCTAssertEqual(run.resultMessage, "2ファイルを確認しました。変更はありません。")
@@ -41,7 +49,7 @@ final class FileCheckRunTests: XCTestCase {
 
     func testUpdatedReanalyzedAndUnchangedAreDistinguished() {
         var run = FileCheckRun(sources: [.timetable, .changes, .exam, .examReturn], startedAt: start)
-        run.update(statuses: [.timetable: status(.succeeded), .changes: status(.succeeded, sameContent: true),
+        run.updateOwn(statuses: [.timetable: status(.succeeded), .changes: status(.succeeded, sameContent: true),
                               .exam: status(.unchanged), .examReturn: status(.unchanged)])
         XCTAssertEqual(run.outcome(.timetable), .updated)
         XCTAssertEqual(run.outcome(.changes), .reanalyzed)
@@ -50,14 +58,14 @@ final class FileCheckRunTests: XCTestCase {
 
     func testPartialFailureNamesTheFileAndIsNotReportedAsAllGood() {
         var run = FileCheckRun(sources: [.timetable, .changes, .exam], startedAt: start)
-        run.update(statuses: [.timetable: status(.unchanged), .changes: status(.timedOut), .exam: status(.unchanged)])
+        run.updateOwn(statuses: [.timetable: status(.unchanged), .changes: status(.timedOut), .exam: status(.unchanged)])
         XCTAssertEqual(run.resultMessage, "ほか2ファイルに変更はありません。時間割変更は確認できませんでした。")
         XCTAssertEqual(run.resultTone, .attention)
     }
 
     func testCancellationReportsHowManyFilesFinished() {
         var run = FileCheckRun(sources: [.timetable, .changes, .exam, .examReturn], startedAt: start)
-        run.update(statuses: [.timetable: status(.unchanged), .changes: status(.unchanged), .exam: status(.cancelled)], cancelled: true)
+        run.updateOwn(statuses: [.timetable: status(.unchanged), .changes: status(.unchanged), .exam: status(.cancelled)], cancelled: true)
         XCTAssertTrue(run.isFinished)
         XCTAssertEqual(run.outcome(.examReturn), .cancelled)
         XCTAssertEqual(run.resultMessage, "更新確認を中止しました。2/4ファイルの確認が完了しています。")
@@ -66,9 +74,9 @@ final class FileCheckRunTests: XCTestCase {
 
     func testOlderOrAutomaticStatusesAreNotThisRunsAnswer() {
         var run = FileCheckRun(sources: [.timetable], startedAt: start)
-        run.update(statuses: [.timetable: status(.failed, startedAfter: -10)])
+        run.updateOwn(statuses: [.timetable: status(.failed, startedAfter: -10)])
         XCTAssertEqual(run.outcome(.timetable), .pending)
-        run.update(statuses: [.timetable: status(.unchanged, reason: .automatic)])
+        run.updateOwn(statuses: [.timetable: status(.unchanged, reason: .automatic)])
         XCTAssertEqual(run.outcome(.timetable), .pending)
         XCTAssertFalse(run.isFinished)
     }
@@ -77,16 +85,16 @@ final class FileCheckRunTests: XCTestCase {
         var run = FileCheckRun(sources: [.timetable, .changes], deferred: [.changes], startedAt: start)
         XCTAssertEqual(run.outcome(.changes), .waitingForPrevious)
         // A transient failure goes back to the queue under the same request; it is not the answer yet.
-        run.update(statuses: [.timetable: status(.queued, finished: false)])
+        run.updateOwn(statuses: [.timetable: status(.queued, finished: false)])
         XCTAssertEqual(run.outcome(.timetable), .running(.queued))
         XCTAssertEqual(run.progressDetail, "通常時間割の確認を待っています\n時間割変更は前の処理の終了を待っています。")
-        run.update(statuses: [.timetable: status(.unchanged), .changes: status(.unchanged, startedAfter: 20)])
+        run.updateOwn(statuses: [.timetable: status(.unchanged), .changes: status(.unchanged, startedAfter: 20)])
         XCTAssertTrue(run.isFinished)
     }
 
     func testFilesWithoutAnyAnswerAreReportedAsNotChecked() {
         var run = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
-        run.update(statuses: [.timetable: status(.unchanged)])
+        run.updateOwn(statuses: [.timetable: status(.unchanged)])
         run.finishRemaining(at: start.addingTimeInterval(30))
         XCTAssertEqual(run.outcome(.changes), .failed)
         XCTAssertEqual(run.finishedAt, start.addingTimeInterval(30))
@@ -101,19 +109,19 @@ final class FileCheckRunTests: XCTestCase {
 
     func testFailedFilesDoNotCountAsCheckedWhenCancelled() {
         var run = FileCheckRun(sources: [.timetable, .changes, .exam], startedAt: start)
-        run.update(statuses: [.timetable: status(.unchanged), .changes: status(.failed)], cancelled: true)
+        run.updateOwn(statuses: [.timetable: status(.unchanged), .changes: status(.failed)], cancelled: true)
         XCTAssertEqual(run.resultMessage, "更新確認を中止しました。1/3ファイルの確認が完了しています。")
     }
 
     func testCancellingAModelEndsFilesThatNeverStartedAsCancelled() {
         var run = FileCheckRun(sources: [.timetable, .changes, .exam], deferred: [.changes], startedAt: start)
-        run.update(statuses: [.timetable: status(.parsing, finished: false)])
+        run.updateOwn(statuses: [.timetable: status(.parsing, finished: false)])
         run.cancel([.timetable, .changes], at: start.addingTimeInterval(4))
         // The running file reports its own end; the waiting one has nothing left to wait for.
         XCTAssertEqual(run.outcome(.timetable), .running(.parsing))
         XCTAssertEqual(run.outcome(.changes), .cancelled)
         XCTAssertEqual(run.outcome(.exam), .pending, "another model's file is not cancelled")
-        run.update(statuses: [.timetable: status(.cancelled), .exam: status(.unchanged)])
+        run.updateOwn(statuses: [.timetable: status(.cancelled), .exam: status(.unchanged)])
         XCTAssertTrue(run.isFinished)
         XCTAssertEqual(run.resultTone, .neutral)
     }
@@ -122,7 +130,7 @@ final class FileCheckRunTests: XCTestCase {
         var run = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
         var waiting = status(.cancelled, finished: false)
         waiting.waitingForWorker = true
-        run.update(statuses: [.timetable: status(.timedOut, finished: false), .changes: waiting])
+        run.updateOwn(statuses: [.timetable: status(.timedOut, finished: false), .changes: waiting])
         XCTAssertEqual(run.outcome(.timetable), .running(.timedOut))
         XCTAssertEqual(run.outcome(.changes), .waitingForPrevious)
         XCTAssertEqual(run.progressDetail, "通常時間割の再試行を待っています\n時間割変更は前の処理の終了を待っています。")
@@ -130,24 +138,31 @@ final class FileCheckRunTests: XCTestCase {
 
     func testSelectingTheFileAgainEndsItsCheckWithoutReusingTheOldAnswer() {
         var run = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
-        run.update(statuses: [.timetable: status(.parsing, finished: false)])
-        run.update(statuses: [.timetable: status(.succeeded, reason: .selection, startedAfter: 3), .changes: status(.unchanged)])
+        run.updateOwn(statuses: [.timetable: status(.parsing, finished: false)])
+        run.updateOwn(statuses: [.timetable: status(.succeeded, reason: .selection, startedAfter: 3), .changes: status(.unchanged)])
         XCTAssertEqual(run.outcome(.timetable), .replaced)
         XCTAssertEqual(run.resultMessage, "1ファイルを確認しました。変更はありません。通常時間割は選び直したため、確認を取りやめました。")
         XCTAssertEqual(run.resultTone, .neutral)
     }
 
-    func testStoppingTheRunStopsOnlyItsOwnRequests() {
+    func testOnlyTheRunsOwnCheckOperationsAnswerAndAreStopped() {
         var run = FileCheckRun(sources: [.timetable, .changes, .exam, .examReturn], deferred: [.exam], startedAt: start)
         let own = status(.parsing, finished: false)
-        run.update(statuses: [.timetable: own])
-        // The user's own re-download later replaces the check's request for the file.
-        let redownload = status(.access, startedAfter: 3, finished: false)
+        let check = own.requestID
+        let other = UUID()
+        run.adopt(operations: [.timetable: (check, start.addingTimeInterval(1)), .changes: (check, start.addingTimeInterval(1)),
+                               .examReturn: (other, start.addingTimeInterval(-5))])
+        // The user's re-download of a file this run has no check for is not its answer.
+        run.update(statuses: [.timetable: own, .examReturn: status(.unchanged)])
+        XCTAssertEqual(run.outcome(.timetable), .running(.parsing))
+        XCTAssertEqual(run.outcome(.examReturn), .pending, "an operation from before the run is not adopted")
         var statuses: [FileRefreshDiagnostics.Source: FilePipeline.Status] = [.timetable: own]
-        XCTAssertEqual(run.sourcesToStop(statuses: statuses, active: [.timetable, .examReturn]), [.timetable, .changes],
-                       "an unstarted requested file is stopped; a queued one and one busy with other work are not")
-        statuses[.timetable] = redownload
-        XCTAssertEqual(run.sourcesToStop(statuses: statuses, active: [.timetable, .changes, .examReturn]), [],
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: [check]), [.timetable, .changes],
+                       "the running check's files are stopped; a queued file and one without a check of its own are not")
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: []), [.timetable],
+                       "a file the finished check never reached is left to whatever runs now")
+        statuses[.timetable] = status(.access, startedAfter: 3, finished: false)
+        XCTAssertEqual(run.sourcesToStop(statuses: statuses, running: [other]), [],
                        "a later request for the same file is not the run's own")
     }
 }

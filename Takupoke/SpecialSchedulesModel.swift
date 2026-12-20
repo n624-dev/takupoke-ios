@@ -49,6 +49,17 @@ final class SpecialSchedulesModel: ObservableObject {
     private var backgroundRefreshID: UUID?
     var pendingManualRefresh = Set<SpecialScheduleKind>()
     var pendingManualChecks = Set<SpecialScheduleKind>()
+    /// The operation each manual update check last started per file, so a check knows which
+    /// pipeline requests are its own (#237). A re-download or selection is not recorded here.
+    private(set) var checkOperations: [FileRefreshDiagnostics.Source: (id: UUID, startedAt: Date)] = [:]
+    /// The operation that is running now, if any.
+    var currentOperationID: UUID? { busy ? control?.operationID : nil }
+
+    func recordCheckOperation(_ sources: Set<FileRefreshDiagnostics.Source>, previous: UUID?) {
+        guard busy, let id = control?.operationID, id != previous else { return }
+        let now = Date()
+        for source in sources { checkOperations[source] = (id, now) }
+    }
     private var pendingSelections = PendingFileSelections<SpecialScheduleKind, ScopedMaterialSelection>()
     @Published var fileRefreshQueue = FileRefreshQueue()
     private var pipelineEvents: AnyCancellable?
