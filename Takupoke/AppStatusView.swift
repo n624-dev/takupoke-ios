@@ -395,6 +395,7 @@ struct AppStatusView: View {
             LoadingRow(title: "更新状況を確認中⋯")
             if let run = fileChecks.statusFiles, run.id == statusCheck.files { FileCheckRunView(run: run) }
             Button("中止", systemImage: "xmark.circle", role: .cancel) { statusCheck.cancel() }
+                .disabled(statusCheck.cancelled)
                 .accessibilityIdentifier("status-check-cancel")
         } else if let finished = statusCheck.finishedAt {
             VStack(alignment: .leading, spacing: 4) {
@@ -523,7 +524,13 @@ final class StatusCheckCenter: ObservableObject {
     private var task: Task<Void, Never>?
     private var models: Models?
     private var eventsYear: Int?
-    private var cancelled = false
+    /// This check's own School Events request is still running.
+    private var eventsRunning = false
+    /// The distributed data was actually checked by this run (not skipped).
+    private var distributedChecked = false
+    @Published private(set) var cancelled = false
+    /// After a cancel, how long to wait for running files to report their end.
+    private static let cancelWait: TimeInterval = 60
 
     func start(_ models: Models) {
         guard !running else { return }
@@ -531,6 +538,8 @@ final class StatusCheckCenter: ObservableObject {
         cancelled = false
         self.models = models
         eventsYear = nil
+        eventsRunning = false
+        distributedChecked = false
         files = FileCheckCenter.shared.checkSelectedFiles(materials: models.materials, specials: models.specials, scope: .statusCheck)
         task = Task { [weak self] in
             guard let self else { return }
@@ -541,13 +550,21 @@ final class StatusCheckCenter: ObservableObject {
                 async let mappingCheck: Void = models.mappings.checkInBackground()
                 async let timesCheck: Void = models.times.check()
                 _ = await (linkCheck, mappingCheck, timesCheck)
+                self.distributedChecked = !Task.isCancelled
             }
             // Only a year that is already saved; a first download stays an explicit operation.
             if !Task.isCancelled, let year = models.year, models.events.saved[year] != nil, let events = models.events.fetch(year: year) {
                 self.eventsYear = year
+                self.eventsRunning = true
                 await events.value
+                self.eventsRunning = false
             }
             if let files = self.files { await FileCheckCenter.shared.waitUntilFinished(files) }
+            // A cancel ends the waits above early; files that were running still report how
+            // they ended, so the result can count them.
+            if self.cancelled, let files = self.files {
+                await FileCheckCenter.shared.waitUntilFinished(files, honoringCancellation: false, limit: Self.cancelWait)
+            }
             await serviceCheck
             self.finish()
         }
@@ -556,27 +573,43 @@ final class StatusCheckCenter: ObservableObject {
     /// Stops this check only: its own files, its own School Events request and its requests
     /// for the distributed data. Other operations are left alone.
     func cancel() {
-        guard running, let models else { return }
+        guard running, !cancelled, let models else { return }
         cancelled = true
         task?.cancel()
         if let run = FileCheckCenter.shared.run(files), !run.isFinished {
-            let sources = Set(run.sources.filter { !run.outcome($0).isFinished })
-            if sources.contains(where: { $0 == .timetable || $0 == .changes }) { models.materials.cancelCurrentOperation() }
-            if sources.contains(where: { $0 == .exam || $0 == .examReturn }) { models.specials.cancelCurrentOperation() }
+            // Queued checks of this run are just taken out of the queue. Only a file whose
+            // running check belongs to this run is stopped; a selection, a re-download or an
+            // automatic check that happens to run is left alone.
+            var running: [FileRefreshDiagnostics.Source] = []
+            for source in run.sources {
+                switch run.outcome(source) {
+                case .pending, .waitingForPrevious:
+                    if let kind = MaterialKind(rawValue: source.rawValue) { models.materials.pendingManualChecks.remove(kind) }
+                    if let kind = SpecialScheduleKind(rawValue: source.rawValue) { models.specials.pendingManualChecks.remove(kind) }
+                case .running:
+                    if let status = FilePipeline.shared.snapshot[source], status.reason == .manual,
+                       status.startedAt >= run.startedAt, status.requestFinishedAt == nil { running.append(source) }
+                default: break
+                }
+            }
+            if !running.isEmpty { FilePipeline.shared.cancel(running) }
             FileCheckCenter.shared.cancel(files)
         }
-        if eventsYear != nil, models.events.busy { models.events.cancel() }
+        if eventsRunning { models.events.cancel() }
     }
 
     private func finish() {
         guard let models else { return }
         var lines: [String] = []
         var attention = false
-        if let message = FileCheckCenter.shared.run(files)?.resultMessage {
+        let fileRun = FileCheckCenter.shared.run(files)
+        if let message = fileRun?.resultMessage {
             lines.append(message)
-            if FileCheckCenter.shared.run(files)?.resultTone == .attention { attention = true }
+            if fileRun?.resultTone == .attention { attention = true }
         }
-        if !cancelled {
+        // The files can also be stopped from the Timetable Files screen or a file's details.
+        let filesCancelled = fileRun.map { run in run.sources.contains { run.outcome($0) == .cancelled } } ?? false
+        if !cancelled && distributedChecked {
             let distributed: [(String, Bool, Bool)] = [
                 (String(localized: "リンク一覧"), models.links.updateAvailable, models.links.failed),
                 (String(localized: "名称データ"), models.mappings.updateAvailable, models.mappings.failed),
@@ -592,12 +625,12 @@ final class StatusCheckCenter: ObservableObject {
                 lines.append(String.localizedStringWithFormat(NSLocalizedString("%@の更新状況を確認できませんでした。", comment: "Result of the status check: distributed data whose version could not be checked. The argument lists the data names."), failures.joined(separator: separator)))
                 attention = true
             }
-            if let year = eventsYear, let line = Self.eventsResult(models: models, year: year) {
-                lines.append(line.text)
-                attention = attention || line.attention
-            }
         }
-        if cancelled {
+        if !cancelled, let year = eventsYear, let line = Self.eventsResult(models: models, year: year) {
+            lines.append(line.text)
+            attention = attention || line.attention
+        }
+        if cancelled || filesCancelled {
             headline = NSLocalizedString("更新状況の確認を中止しました。", comment: "Result of the status check after the user cancelled it.")
             tone = .neutral
         } else if attention {

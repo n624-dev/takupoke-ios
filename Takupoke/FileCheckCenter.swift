@@ -22,8 +22,10 @@ final class FileCheckCenter: ObservableObject {
     private weak var specials: SpecialSchedulesModel?
     private var watcher: Task<Void, Never>?
     private var cancellationObserver: NSObjectProtocol?
-    /// A run whose remaining files only wait in a queue that never drains is ended after this.
+    /// A run whose remaining files only wait in a queue that does not move is ended after this,
+    /// counted from when the queue stopped moving.
     private static let pendingLimit: TimeInterval = 300
+    private var stalledSince: [UUID: Date] = [:]
 
     init() {
         cancellationObserver = NotificationCenter.default.addObserver(forName: .fileChecksCancelled, object: nil, queue: .main) { note in
@@ -102,10 +104,21 @@ final class FileCheckCenter: ObservableObject {
         return allRuns.contains { $0.id == id && !$0.isFinished }
     }
 
-    /// Returns when the run has an answer for every file (or was replaced).
-    func waitUntilFinished(_ id: UUID) async {
-        while isRunning(id) && !Task.isCancelled {
-            try? await Task.sleep(nanoseconds: 300_000_000)
+    /// Returns when the run has an answer for every file (or was replaced). Without
+    /// `honoringCancellation`, it keeps waiting after the caller's task was cancelled, up to `limit`.
+    func waitUntilFinished(_ id: UUID, honoringCancellation: Bool = true, limit: TimeInterval? = nil) async {
+        let deadline = limit.map { Date().addingTimeInterval($0) }
+        while isRunning(id) {
+            if honoringCancellation && Task.isCancelled { return }
+            if let deadline, Date() >= deadline { return }
+            // Task.sleep throws at once in a cancelled task, so the wait uses the run loop's pace.
+            if Task.isCancelled {
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { continuation.resume() }
+                }
+            } else {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
         }
     }
 
@@ -135,15 +148,23 @@ final class FileCheckCenter: ObservableObject {
         let idle = materials?.busy != true && specials?.busy != true
         let pending = Set((materials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []) +
                           (specials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []))
+        let now = Date()
         func advanced(_ run: FileCheckRun) -> FileCheckRun {
             var run = run
             run.update(statuses: statuses, cancelled: cancelled.contains(run.id))
             // A file that never reached the pipeline while everything is idle has no answer to
-            // wait for. A queue that never drains does not keep the run open forever either.
-            if !run.isFinished, idle, active.isDisjoint(with: run.sources),
-               pending.isDisjoint(with: run.sources) || Date().timeIntervalSince(run.startedAt) > Self.pendingLimit {
+            // wait for. A queue that stays idle without moving does not keep the run open forever.
+            let stalled = !run.isFinished && idle && active.isDisjoint(with: run.sources)
+            if stalled && pending.isDisjoint(with: run.sources) {
                 run.finishRemaining()
+            } else if stalled {
+                let since = stalledSince[run.id] ?? now
+                stalledSince[run.id] = since
+                if now.timeIntervalSince(since) > Self.pendingLimit { run.finishRemaining() }
+            } else {
+                stalledSince[run.id] = nil
             }
+            if run.isFinished { stalledSince[run.id] = nil }
             return run
         }
         if let run = selectedFiles, !run.isFinished {
