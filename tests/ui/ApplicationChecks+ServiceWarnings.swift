@@ -37,7 +37,7 @@ extension ApplicationChecks {
             action: fetch)
         captureWarningEvidence("events-fetch-first-failed", anchor: warning)
         tapWarningControl(fetch, on: eventsPage, searchEarlierRows: true)
-        _ = visible(app.collectionViews.staticTexts[ui("取得済み", "Downloaded")], navigation: eventsPage, searchEarlierRows: true)
+        _ = visible(app.collectionViews.staticTexts[ui("更新状況、取得済み", "Update Status, Downloaded")], navigation: eventsPage, searchEarlierRows: true)
         XCTAssertFalse(warning.exists)
         captureWarningEvidence("events-first-fetch-recovered", anchor: verifySavedWarningEvent("架空再取得行事B"))
     }
@@ -84,7 +84,7 @@ extension ApplicationChecks {
             action: fetch)
         captureWarningEvidence("events-cache-save-failed", anchor: warning)
         tapWarningControl(fetch, on: eventsPage, searchEarlierRows: true)
-        _ = visible(app.collectionViews.staticTexts[ui("取得済み", "Downloaded")], navigation: eventsPage, searchEarlierRows: true)
+        _ = visible(app.collectionViews.staticTexts[ui("更新状況、取得済み", "Update Status, Downloaded")], navigation: eventsPage, searchEarlierRows: true)
         XCTAssertFalse(warning.exists)
         captureWarningEvidence("events-cache-save-recovered", anchor: verifySavedWarningEvent("架空再取得行事B"))
     }
@@ -95,10 +95,17 @@ extension ApplicationChecks {
         _ = visible(warning, navigation: ui("たくポケ", "Takupoke"))
         captureWarningEvidence("events-source-unverified", anchor: warning)
 
-        openWarningEvents()
+        // #257: the School Events screen shows only the update status and the last check; the source
+        // comparison result is on the status screen's School Events detail.
+        openWarningStatus()
+        tapWarningControl(app.buttons["status-events"], on: statusPage)
+        let detailPage = ui("学校行事の確認状況", "School Events Check Status")
+        screen(detailPage)
         let failedSource = app.collectionViews.staticTexts.matching(
             NSPredicate(format: "label CONTAINS %@", ui("元PDFの状態を確認できません。", "Unable to check the status of the original PDF."))).firstMatch
-        captureWarningEvidence("events-settings-source-unverified", anchor: visible(failedSource, navigation: eventsPage))
+        captureWarningEvidence("events-settings-source-unverified", anchor: visible(failedSource, navigation: detailPage))
+        tapWarningControl(app.buttons[ui("学校行事を開く", "Open School Events")], on: detailPage)
+        screen(eventsPage)
         verifySavedWarningEvent("架空保存済み行事A")
     }
 
@@ -179,8 +186,10 @@ extension ApplicationChecks {
         tapWarningControl(row, on: statusPage)
         let detailPage = ui("学校行事の確認状況", "School Events Check Status")
         screen(detailPage)
-        captureWarningEvidence("status-events-detail-update-waiting",
-                               anchor: visible(app.collectionViews.staticTexts[warning], navigation: detailPage))
+        // The detail screen shows the waiting message once, in its status row (combined with the title).
+        let detailRow = warningStatusRow("status-events-detail")
+        requireWarningLabel(detailRow, includes: [warning], on: detailPage)
+        captureWarningEvidence("status-events-detail-update-waiting", anchor: detailRow)
         // StatusRow combines its texts into one element, so find each row by identifier and check its label.
         requireWarningLabel(warningStatusRow("status-events-review"),
                             includes: [ui("行事の内容レビュー", "School Event Review")], on: detailPage)

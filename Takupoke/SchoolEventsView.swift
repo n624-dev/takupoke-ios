@@ -116,8 +116,8 @@ struct SchoolEventsStatusDetailView: View {
             }
             Section("照合結果") {
                 if let source {
+                    // While waiting, the message is already in the status row above; show it once.
                     LabeledContent("元PDFの確認", value: source.updateWaiting ? String(localized: "更新待ち") : source.message)
-                    if source.updateWaiting { Text(source.message).font(.footnote).foregroundStyle(.secondary) }
                     if let previous = source.lastSuccessfulMessage, let date = source.lastSuccessAt {
                         LabeledContent("最終成功の結果", value: previous)
                         LabeledContent("元資料の最終確認") { Text(date, format: JapaneseDateDisplay.timestamp) }

@@ -182,7 +182,7 @@ extension ApplicationChecks {
         XCTAssertTrue(invalidYearRow.exists, app.debugDescription)
         XCTAssertFalse(app.buttons[ui("学校行事を更新", "Update School Events")].exists, app.debugDescription)
         captureWarningEvidence("events-invalid-year", anchor: invalidYearRow)
-        selectYear("2032", replacing: true, dismissKeyboardFrom: ui("取得済み", "Downloaded"))
+        selectYear("2032", replacing: true, dismissKeyboardFrom: ui("更新状況、取得済み", "Update Status, Downloaded"))
         _ = visible(warning)
         XCTAssertTrue(app.buttons[ui("学校行事を更新", "Update School Events")].isEnabled, app.debugDescription)
         recoveryScreenshot("ios-events-cache-warning")
