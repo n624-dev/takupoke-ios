@@ -23,7 +23,7 @@ final class ApplicationData: ObservableObject {
     let textMeasurements = TimetableTextMeasurements()
     let homeClock = HomeScheduleClock()
     let serviceStatus = ServiceStatusModel()
-    @Published private(set) var networkPathAvailable: Bool?
+    @Published private(set) var networkPath: NetworkPathState?
 
     func scheduleSourceIndex(materials:MaterialsModel,specials:SpecialSchedulesModel,events:SchoolEventsModel) -> TimetableSchedule.SourceIndex {
         projections.sourceIndex(for:.init(materials:materials.scheduleGeneration,specials:specials.scheduleGeneration,events:events.scheduleGeneration)) {
@@ -56,8 +56,11 @@ final class ApplicationData: ObservableObject {
         specialSchedules.$sources.sink { [weak self] _ in self?.checkNotificationsWhenActive() }.store(in: &observations)
         eventsNetwork.pathUpdateHandler = { [weak self] path in
             let reachable = path.status == .satisfied
+            // Derived from `reachable` so the simulator fixture's offline path also reaches the status screen.
+            let state: NetworkPathState = reachable ? .satisfied
+                : path.status == .requiresConnection ? .requiresConnection : .unsatisfied
             Task { @MainActor [weak self] in
-                self?.networkPathAvailable = reachable
+                self?.networkPath = state
                 self?.schoolEvents.setNetworkReachable(reachable)
             }
         }
@@ -255,10 +258,13 @@ final class ApplicationData: ObservableObject {
     }
 
     func refreshInBackground() async {
-        guard backgroundRefresh == nil,
-              UIApplication.shared.applicationState == .background,
-              UIApplication.shared.isProtectedDataAvailable else { return }
+        // A second call joins nothing and records nothing; the running one records its own end.
+        guard backgroundRefresh == nil, UIApplication.shared.applicationState == .background else { return }
         BackgroundRefresh.recordExecution()
+        guard UIApplication.shared.isProtectedDataAvailable else {
+            BackgroundRefresh.recordExecutionEnd(.skipped)
+            return
+        }
         let task = Task { @MainActor in
             guard await self.prepare(), !Task.isCancelled else { return }
             self.setFileMonitoring(false)
@@ -284,6 +290,7 @@ final class ApplicationData: ObservableObject {
             await task.value
         } onCancel: { task.cancel() }
         backgroundRefresh = nil
+        BackgroundRefresh.recordExecutionEnd(task.isCancelled || Task.isCancelled ? .cancelled : .completed)
     }
 
     private func checkRevisionsInBackground() async {

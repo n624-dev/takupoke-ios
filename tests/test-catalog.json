@@ -476,6 +476,7 @@
       ],
       "sources": [
         "Takupoke/BackgroundRefresh.swift",
+        "Takupoke/BackgroundRefreshStatus.swift",
         "Takupoke/NotificationSettingsView.swift",
         "Takupoke/ScheduleNotificationSnapshot.swift",
         "Takupoke/ScheduleNotifications.swift"

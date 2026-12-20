@@ -1,28 +1,32 @@
 import BackgroundTasks
 import Foundation
 
-struct BackgroundRefreshDiagnostics: Codable, Equatable {
-    enum Reservation: String, Codable {
-        case scheduled, unavailable, notPermitted, pendingLimit, otherFailure
-    }
-
-    var reservation: Reservation?
-    var lastAttemptAt: Date?
-    var lastScheduledAt: Date?
-    var lastExecutionAt: Date?
-}
-
 @MainActor enum BackgroundRefresh {
     static let identifier = "io.github.n624dev.takupoke.refresh"
     private static let diagnosticsKey = "backgroundRefreshDiagnostics"
+    /// Whether a request was already sent since the app was last in the foreground (#261).
+    private static var requestedInThisBackground = false
 
+    /// Moving to the background asks for the next run once; repeated scene changes in the same
+    /// background period do not send it again.
+    static func scheduleOnEnteringBackground() {
+        guard !requestedInThisBackground else { return }
+        schedule()
+    }
+
+    /// The foreground ends the background period, so the next move to the background asks again.
+    static func noteForeground() { requestedInThisBackground = false }
+
+    /// A run used up its request, so it always asks for the next one.
     static func schedule() {
+        requestedInThisBackground = true
         schedule(at: Date(), defaults: .standard) { try BGTaskScheduler.shared.submit($0) }
     }
 
     static func schedule(at date: Date, defaults: UserDefaults,
                          submit: (BGAppRefreshTaskRequest) throws -> Void) {
         let request = BGAppRefreshTaskRequest(identifier: identifier)
+        // At least an hour later; iOS decides when, and hourly runs are not guaranteed.
         request.earliestBeginDate = date.addingTimeInterval(60 * 60)
         var state = diagnostics(defaults: defaults)
         state.lastAttemptAt = date
@@ -31,6 +35,7 @@ struct BackgroundRefreshDiagnostics: Codable, Equatable {
             try submit(request)
             state.reservation = .scheduled
             state.lastScheduledAt = date
+            state.lastErrorCode = nil
         } catch {
             switch (error as? BGTaskScheduler.Error)?.code {
             case .unavailable: state.reservation = .unavailable
@@ -38,13 +43,33 @@ struct BackgroundRefreshDiagnostics: Codable, Equatable {
             case .tooManyPendingTaskRequests: state.reservation = .pendingLimit
             default: state.reservation = .otherFailure
             }
+            state.lastErrorCode = (error as NSError).code
         }
         save(state, defaults: defaults)
+    }
+
+    /// Whether iOS holds a request for this app now; nil when it could not be read.
+    static func pendingRequestExists() async -> Bool? {
+        await withCheckedContinuation { continuation in
+            BGTaskScheduler.shared.getPendingTaskRequests { requests in
+                continuation.resume(returning: requests.contains { $0.identifier == identifier })
+            }
+        }
     }
 
     static func recordExecution(at date: Date = Date(), defaults: UserDefaults = .standard) {
         var state = diagnostics(defaults: defaults)
         state.lastExecutionAt = date
+        state.lastExecutionFinishedAt = nil
+        state.lastExecutionResult = nil
+        save(state, defaults: defaults)
+    }
+
+    static func recordExecutionEnd(_ result: BackgroundRefreshDiagnostics.Execution, at date: Date = Date(),
+                                   defaults: UserDefaults = .standard) {
+        var state = diagnostics(defaults: defaults)
+        state.lastExecutionFinishedAt = date
+        state.lastExecutionResult = result
         save(state, defaults: defaults)
     }
 

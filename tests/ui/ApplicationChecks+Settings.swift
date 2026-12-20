@@ -455,12 +455,15 @@ extension ApplicationChecks {
         back(to: ui("ステータス", "Status"))
         _ = heading(ui("この端末", "This Device"))
         let background = visible(app.buttons["status-background-refresh"], navigation: ui("ステータス", "Status"))
-        XCTAssertTrue(background.label.contains(ui("最後に実行", "Last Run")), background.label)
+        // #261: the row shows the short state only; times and results are on the details screen.
+        XCTAssertTrue(background.label.contains(ui("バックグラウンド更新", "Background Updates")), background.label)
+        XCTAssertFalse(background.label.contains(ui("最後に実行", "Last Run")), background.label)
         XCTAssertFalse(background.label.contains(ui("最後に依頼", "Last Requested")), background.label)
         background.tap()
-        let backgroundPage = ui("アプリを閉じている間の更新", "Background Updates")
+        let backgroundPage = ui("バックグラウンド更新", "Background Updates")
         screen(backgroundPage)
-        for label in [ui("最後に依頼", "Last Requested"), ui("最後に受付", "Last Accepted"), ui("最後に実行", "Last Run")] {
+        for label in [ui("最後に依頼", "Last Requested"), ui("最後に受付", "Last Accepted"), ui("現在の予約", "Current Reservation"),
+                      ui("最後に実行", "Last Run"), ui("最後に完了", "Last Finished"), ui("実行結果", "Result")] {
             XCTAssertTrue(visible(app.staticTexts[label], navigation: backgroundPage).exists, app.debugDescription)
         }
         back(to: ui("ステータス", "Status"))

@@ -50,7 +50,7 @@ APP_AREAS = {
         r"ApplicationData\.swift", r"ContentView\.swift", r"TakupokeApp\.swift", r"LocalMaterialDatabase(\+\w+)?\.swift",
         r"LegacyDatabaseMigration\.swift", r"SchoolDataRetention\.swift", r"SchoolDate\.swift",
         r"JapaneseDateDisplay\.swift", r"MainColor\.swift", r"LoadingRow\.swift", r"BoundedHTTPResponse\.swift",
-        r"BoundedXML\.swift", r"CancellationLinkedTask\.swift", r"BackgroundRefresh\.swift", r"Info\.plist",
+        r"BoundedXML\.swift", r"CancellationLinkedTask\.swift", r"BackgroundRefresh(?:Status)?\.swift", r"Info\.plist",
         r"InfoPlist\.xcstrings", r"Localizable\.xcstrings", r"Assets\.xcassets", r"AppIcon\.icon",
         r"PrivacyInfo\.xcprivacy", r"StatusPresentation\.swift", r"StatusRow\.swift",
         # #237: one check run is shown on the status screen and every file detail screen.

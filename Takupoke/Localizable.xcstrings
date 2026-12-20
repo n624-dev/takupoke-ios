@@ -3037,24 +3037,6 @@
         }
       }
     },
-    "iPhoneが更新依頼を受付済み": {
-      "comment": "Status dashboard label describing local data or service availability.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone Accepted the Update Request"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhoneが更新依頼を受付済み"
-          }
-        }
-      }
-    },
     "iPhoneの「設定」→「一般」→「Appのバックグラウンド更新」でOneDriveを有効にします。低電力モードではバックグラウンド更新が停止します。": {
       "comment": "Text in Help.",
       "localizations": {
@@ -3068,24 +3050,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhoneの「設定」→「一般」→「Appのバックグラウンド更新」でOneDriveを有効にします。低電力モードではバックグラウンド更新が停止します。"
-          }
-        }
-      }
-    },
-    "iPhoneのバックグラウンド更新を利用できません": {
-      "comment": "Status dashboard label describing local data or service availability.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Background Updates Unavailable on iPhone"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhoneのバックグラウンド更新を利用できません"
           }
         }
       }
@@ -4697,23 +4661,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "アプリを閉じている間の更新": {
-      "comment": "Text in app status.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Background Updates"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アプリを閉じている間の更新"
           }
         }
       }
@@ -15985,24 +15932,6 @@
         }
       }
     },
-    "更新依頼の記録なし": {
-      "comment": "Status dashboard label describing local data or service availability.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Update Request Recorded"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新依頼の記録なし"
-          }
-        }
-      }
-    },
     "更新前の個人修正": {
       "comment": "Section heading in timetable change editor.",
       "localizations": {
@@ -16366,24 +16295,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最後に実行"
-          }
-        }
-      }
-    },
-    "最新の更新依頼は受け付けられませんでした": {
-      "comment": "Status dashboard label describing local data or service availability.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Latest Update Request Was Rejected"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最新の更新依頼は受け付けられませんでした"
           }
         }
       }
@@ -24143,6 +24054,492 @@
           "stringUnit": {
             "state": "translated",
             "value": "障害発生"
+          }
+        }
+      }
+    },
+    "バックグラウンド更新": {
+      "comment": "Title of the background update status and its details screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background Updates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックグラウンド更新"
+          }
+        }
+      }
+    },
+    "最短で1時間後に予約します。実行する時刻はiPhoneが決め、毎時の実行は保証されません。": {
+      "comment": "Footer of the background update details screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates are requested for at least an hour later. Your iPhone decides when they run, and hourly runs are not guaranteed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最短で1時間後に予約します。実行する時刻はiPhoneが決め、毎時の実行は保証されません。"
+          }
+        }
+      }
+    },
+    "予約": {
+      "comment": "Section of the background update details screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "予約"
+          }
+        }
+      }
+    },
+    "現在の予約": {
+      "comment": "Whether iOS holds a background update request now.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Reservation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の予約"
+          }
+        }
+      }
+    },
+    "あり": {
+      "comment": "A background update request is held now.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あり"
+          }
+        }
+      }
+    },
+    "なし": {
+      "comment": "No background update request is held now.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        }
+      }
+    },
+    "エラー": {
+      "comment": "Background update error kind and code.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エラー"
+          }
+        }
+      }
+    },
+    "実行": {
+      "comment": "Section of the background update details screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行"
+          }
+        }
+      }
+    },
+    "最後に完了": {
+      "comment": "When the last background update run finished.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Finished"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後に完了"
+          }
+        }
+      }
+    },
+    "実行結果": {
+      "comment": "How the last background update run ended.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行結果"
+          }
+        }
+      }
+    },
+    "許可されていません": {
+      "comment": "Background update error kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Permitted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可されていません"
+          }
+        }
+      }
+    },
+    "予約数の上限": {
+      "comment": "Background update error kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too Many Requests"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "予約数の上限"
+          }
+        }
+      }
+    },
+    "その他": {
+      "comment": "Background update error kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
+        }
+      }
+    },
+    "%1$@（コード %2$lld）": {
+      "comment": "Background update error kind and the scheduler's error code.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (code %2$lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（コード %2$lld）"
+          }
+        }
+      }
+    },
+    "時間切れで中断": {
+      "comment": "Background update run result: iOS ended the run's time first.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped When Time Ran Out"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間切れで中断"
+          }
+        }
+      }
+    },
+    "実行できる状態でないため省略": {
+      "comment": "Background update run result: the data was locked or another run was in progress.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped Because It Could Not Run"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行できる状態でないため省略"
+          }
+        }
+      }
+    },
+    "実行中または終了を記録できませんでした": {
+      "comment": "Background update run result: no end was recorded.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running, or Its End Was Not Recorded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中または終了を記録できませんでした"
+          }
+        }
+      }
+    },
+    "接続の確立が必要": {
+      "comment": "Network status: the path needs a connection to be established first.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection Required"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続の確立が必要"
+          }
+        }
+      }
+    },
+    "一部一時停止中": {
+      "comment": "Automatic file checks are paused for some files.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partly Paused"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部一時停止中"
+          }
+        }
+      }
+    },
+    "次にアプリを閉じたときに、もう一度予約します。": {
+      "comment": "Background update status: what happens next after a failed reservation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app will request it again the next time you close it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次にアプリを閉じたときに、もう一度予約します。"
+          }
+        }
+      }
+    },
+    "更新予約済み": {
+      "comment": "Background update status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Scheduled"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新予約済み"
+          }
+        }
+      }
+    },
+    "バックグラウンド更新が無効": {
+      "comment": "Background update status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background Updates Off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックグラウンド更新が無効"
+          }
+        }
+      }
+    },
+    "アプリを開いている間は更新を確認します。": {
+      "comment": "Background update status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates are checked while the app is open."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを開いている間は更新を確認します。"
+          }
+        }
+      }
+    },
+    "バックグラウンド更新を利用できません": {
+      "comment": "Background update status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background Updates Unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックグラウンド更新を利用できません"
+          }
+        }
+      }
+    },
+    "バックグラウンド更新が許可されていません": {
+      "comment": "Background update status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background Updates Not Permitted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックグラウンド更新が許可されていません"
+          }
+        }
+      }
+    },
+    "更新予約数の上限に達しました": {
+      "comment": "Background update status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too Many Update Requests"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新予約数の上限に達しました"
+          }
+        }
+      }
+    },
+    "更新を予約できませんでした": {
+      "comment": "Background update status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Schedule an Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新を予約できませんでした"
           }
         }
       }

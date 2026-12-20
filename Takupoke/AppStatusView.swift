@@ -170,11 +170,7 @@ struct AppStatusEvidence {
         }
     }
 
-    var networkStatus: StatusPresentation {
-        guard let available = application.networkPathAvailable else { return .init(title: NSLocalizedString("未確認", comment: "Status dashboard label describing local data or service availability."), tone: .unknown) }
-        return .init(title: available ? NSLocalizedString("ネットワーク接続あり", comment: "Status dashboard label describing local data or service availability.") : NSLocalizedString("ネットワーク接続なし", comment: "Status dashboard label describing local data or service availability."), tone: available ? .neutral : .attention,
-                     detail: NSLocalizedString("端末の接続状況です。APIの応答を保証するものではありません。", comment: "Status dashboard label describing local data or service availability."))
-    }
+    var networkStatus: StatusPresentation { .network(application.networkPath) }
     var storageStatus: StatusPresentation {
         if application.retentionFailure { return .init(title: NSLocalizedString("保存データを利用できません", comment: "Status dashboard label describing local data or service availability."), tone: .unavailable, detail: application.retentionFailureMessage) }
         if (!materials.ready && materials.failed) || (!specials.ready && specials.failed) || (!events.ready && events.failed) ||
@@ -182,7 +178,7 @@ struct AppStatusEvidence {
             return .init(title: NSLocalizedString("保存データを読み込めません", comment: "Status dashboard label describing local data or service availability."), tone: .unavailable)
         }
         if !application.readyForCurrentPeriod || !materials.ready || !specials.ready || !events.ready || !links.ready || !mappings.ready || !times.ready {
-            return .init(title: NSLocalizedString("保存データを確認中", comment: "Status dashboard label describing local data or service availability."), tone: .unknown)
+            return .init(title: NSLocalizedString("保存データを確認中", comment: "Status dashboard label describing local data or service availability."), tone: .checking)
         }
         return .init(title: NSLocalizedString("保存先を利用可能", comment: "Status dashboard label describing local data or service availability."), tone: .good)
     }
@@ -252,6 +248,7 @@ struct AppStatusView: View {
     @AppStorage("timetableSelectedClasses") private var selectedClasses = ""
     @State private var visible = false
     @State private var owner = UUID()
+    @State private var backgroundRefreshPending: Bool?
     @ObservedObject private var statusCheck = StatusCheckCenter.shared
     @ObservedObject private var fileChecks = FileCheckCenter.shared
 
@@ -370,18 +367,21 @@ struct AppStatusView: View {
         }
     }
 
+    /// Only the short state here; requests, the current reservation and runs are on the details screen (#261).
     private var backgroundRefreshStatus: some View {
-        let record = BackgroundRefresh.diagnostics()
-        return NavigationLink { BackgroundRefreshDetailView() } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("アプリを閉じている間の更新").font(.headline)
-                Text(BackgroundRefreshDetailView.reservationTitle(record)).font(.subheadline)
-                BackgroundRefreshDetailView.date(String(localized: "最後に実行"), record.lastExecutionAt)
-            }
-            .font(.caption)
-            .accessibilityElement(children: .combine)
+        NavigationLink { BackgroundRefreshDetailView() } label: {
+            StatusRow(title: String(localized: "バックグラウンド更新"), status: .backgroundRefresh(backgroundRefreshState), showsDetail: false)
         }
         .accessibilityIdentifier("status-background-refresh")
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            backgroundRefreshPending = await BackgroundRefresh.pendingRequestExists()
+        }
+    }
+
+    private var backgroundRefreshState: BackgroundRefreshState {
+        .derive(BackgroundRefresh.diagnostics(), deniedInSettings: UIApplication.shared.backgroundRefreshStatus == .denied,
+                pending: backgroundRefreshPending)
     }
 
     /// 「更新状況を確認」: the data in use and the service information, in one operation (#237).
@@ -427,31 +427,71 @@ struct AppStatusView: View {
     }
 }
 
-/// Request, acceptance and run times of updates while the app is closed (#257).
+/// Background updates in detail (#257, #261): the last request, whether iOS holds a reservation
+/// now, and the last run. It shows fixed kinds, times and an error code only.
 struct BackgroundRefreshDetailView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var pending: Bool?
+
     var body: some View {
         let record = BackgroundRefresh.diagnostics()
+        let state = BackgroundRefreshState.derive(record, deniedInSettings: UIApplication.shared.backgroundRefreshStatus == .denied,
+                                                  pending: pending)
         List {
             Section {
-                Text(Self.reservationTitle(record))
+                StatusRow(title: String(localized: "バックグラウンド更新"), status: .backgroundRefresh(state))
+            } footer: {
+                Text("最短で1時間後に予約します。実行する時刻はiPhoneが決め、毎時の実行は保証されません。")
+            }
+            Section("予約") {
                 Self.date(String(localized: "最後に依頼"), record.lastAttemptAt)
                 Self.date(String(localized: "最後に受付"), record.lastScheduledAt)
+                LabeledContent("現在の予約") {
+                    switch pending {
+                    case true?: Text("あり")
+                    case false?: Text("なし")
+                    case nil: Text("未確認")
+                    }
+                }
+                if let reservation = record.reservation, reservation != .scheduled {
+                    LabeledContent("エラー") {
+                        Text(verbatim: Self.errorText(reservation, code: record.lastErrorCode))
+                    }
+                }
+            }
+            Section("実行") {
                 Self.date(String(localized: "最後に実行"), record.lastExecutionAt)
-            } footer: {
-                Text("実行する時刻はiPhoneが決めます。")
+                Self.date(String(localized: "最後に完了"), record.lastExecutionFinishedAt)
+                LabeledContent("実行結果") { Text(Self.executionTitle(record)) }
             }
         }
-        .navigationTitle("アプリを閉じている間の更新")
+        .navigationTitle("バックグラウンド更新")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("status-background-refresh-detail")
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            pending = await BackgroundRefresh.pendingRequestExists()
+        }
     }
 
-    static func reservationTitle(_ record: BackgroundRefreshDiagnostics) -> String {
-        switch record.reservation {
-        case .scheduled: NSLocalizedString("iPhoneが更新依頼を受付済み", comment: "Status dashboard label describing local data or service availability.")
-        case .unavailable: NSLocalizedString("iPhoneのバックグラウンド更新を利用できません", comment: "Status dashboard label describing local data or service availability.")
-        case .notPermitted, .pendingLimit, .otherFailure: NSLocalizedString("最新の更新依頼は受け付けられませんでした", comment: "Status dashboard label describing local data or service availability.")
-        case nil: NSLocalizedString("更新依頼の記録なし", comment: "Status dashboard label describing local data or service availability.")
+    static func errorText(_ reservation: BackgroundRefreshDiagnostics.Reservation, code: Int?) -> String {
+        let kind = switch reservation {
+        case .unavailable: NSLocalizedString("利用できません", comment: "Background update error kind.")
+        case .notPermitted: NSLocalizedString("許可されていません", comment: "Background update error kind.")
+        case .pendingLimit: NSLocalizedString("予約数の上限", comment: "Background update error kind.")
+        case .otherFailure, .scheduled: NSLocalizedString("その他", comment: "Background update error kind.")
+        }
+        guard let code else { return kind }
+        return String.localizedStringWithFormat(NSLocalizedString("%1$@（コード %2$lld）", comment: "Background update error kind and the scheduler's error code."), kind, code)
+    }
+
+    static func executionTitle(_ record: BackgroundRefreshDiagnostics) -> String {
+        guard record.lastExecutionAt != nil else { return NSLocalizedString("記録なし", comment: "Background update run result.") }
+        return switch record.lastExecutionResult {
+        case .completed: NSLocalizedString("完了", comment: "Background update run result.")
+        case .cancelled: NSLocalizedString("時間切れで中断", comment: "Background update run result: iOS ended the run's time first.")
+        case .skipped: NSLocalizedString("実行できる状態でないため省略", comment: "Background update run result: the data was locked or another run was in progress.")
+        case nil: NSLocalizedString("実行中または終了を記録できませんでした", comment: "Background update run result: no end was recorded.")
         }
     }
 

@@ -344,3 +344,47 @@ enum ReferenceTimetableNotice {
         }
     }
 }
+
+/// The device's network path as NWPathMonitor reports it (#261). It says nothing about whether a
+/// service answers, and no request is sent only to find out.
+enum NetworkPathState: Equatable {
+    case satisfied, unsatisfied, requiresConnection
+}
+
+extension StatusPresentation {
+    static func network(_ path: NetworkPathState?) -> Self {
+        let detail = NSLocalizedString("端末の接続状況です。APIの応答を保証するものではありません。", comment: "Status dashboard label describing local data or service availability.")
+        switch path {
+        case .satisfied: return .init(title: NSLocalizedString("ネットワーク接続あり", comment: "Status dashboard label describing local data or service availability."), tone: .good, detail: detail)
+        case .unsatisfied: return .init(title: NSLocalizedString("ネットワーク接続なし", comment: "Status dashboard label describing local data or service availability."), tone: .unavailable, detail: detail)
+        case .requiresConnection: return .init(title: NSLocalizedString("接続の確立が必要", comment: "Network status: the path needs a connection to be established first."), tone: .attention, detail: detail)
+        case nil: return .init(title: NSLocalizedString("未確認", comment: "Status dashboard label describing local data or service availability."), tone: .unknown)
+        }
+    }
+
+    /// The Timetable Files screen's automatic checks (#261). A pause the user chose is not a fault.
+    static func automaticFileChecks(materialsPaused: Bool, specialsPaused: Bool) -> Self {
+        switch (materialsPaused, specialsPaused) {
+        case (false, false): return .init(title: NSLocalizedString("有効", comment: "Automatic file checks are on for every file."), tone: .good)
+        case (true, true): return .init(title: NSLocalizedString("一時停止中", comment: "Automatic file checks are paused for every file."), tone: .neutral)
+        default: return .init(title: NSLocalizedString("一部一時停止中", comment: "Automatic file checks are paused for some files."), tone: .neutral)
+        }
+    }
+
+    static func backgroundRefresh(_ state: BackgroundRefreshState) -> Self {
+        let retry = NSLocalizedString("次にアプリを閉じたときに、もう一度予約します。", comment: "Background update status: what happens next after a failed reservation.")
+        switch state {
+        case .scheduled: return .init(title: NSLocalizedString("更新予約済み", comment: "Background update status."), tone: .good,
+                                      detail: NSLocalizedString("実行する時刻はiPhoneが決めます。", comment: "Background update status."))
+        case .disabled: return .init(title: NSLocalizedString("バックグラウンド更新が無効", comment: "Background update status."), tone: .neutral,
+                                     detail: NSLocalizedString("アプリを開いている間は更新を確認します。", comment: "Background update status."))
+        case .unavailable: return .init(title: NSLocalizedString("バックグラウンド更新を利用できません", comment: "Background update status."), tone: .attention,
+                                        detail: NSLocalizedString("アプリを開いている間は更新を確認します。", comment: "Background update status."))
+        case .notPermitted: return .init(title: NSLocalizedString("バックグラウンド更新が許可されていません", comment: "Background update status."), tone: .attention,
+                                         detail: NSLocalizedString("アプリを開いている間は更新を確認します。", comment: "Background update status."))
+        case .pendingLimit: return .init(title: NSLocalizedString("更新予約数の上限に達しました", comment: "Background update status."), tone: .attention, detail: retry)
+        case .otherFailure: return .init(title: NSLocalizedString("更新を予約できませんでした", comment: "Background update status."), tone: .attention, detail: retry)
+        case .unknown: return .init(title: NSLocalizedString("未確認", comment: "Status dashboard label describing local data or service availability."), tone: .unknown)
+        }
+    }
+}

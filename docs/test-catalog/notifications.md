@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`1c89b4053b22345c11487cf349a5c1c189c33efc7433d853c33c755c9206a099`
+`02ad49262a8e03e0d6e050bd489e7b386d0547292521f5913fc8910d8c477d82`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -13,6 +13,7 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 ## 変更時に確認するソース
 
 - [Takupoke/BackgroundRefresh.swift](../../Takupoke/BackgroundRefresh.swift)
+- [Takupoke/BackgroundRefreshStatus.swift](../../Takupoke/BackgroundRefreshStatus.swift)
 - [Takupoke/NotificationSettingsView.swift](../../Takupoke/NotificationSettingsView.swift)
 - [Takupoke/ScheduleNotificationSnapshot.swift](../../Takupoke/ScheduleNotificationSnapshot.swift)
 - [Takupoke/ScheduleNotifications.swift](../../Takupoke/ScheduleNotifications.swift)

@@ -259,4 +259,36 @@ final class StatusPresentationTests: XCTestCase {
         XCTAssertFalse(queue.suspended, "Stopping queued work must not disable automatic checks")
         XCTAssertTrue(queue.take(ready: true, busy: false).isEmpty)
     }
+
+    func testDeviceStatesUseTheAgreedColors() {
+        // #261: green = working, blue = checking, orange = attention, red = unavailable, gray = paused or unknown.
+        XCTAssertEqual(StatusPresentation.network(.satisfied).tone, .good)
+        XCTAssertEqual(StatusPresentation.network(.satisfied).title, "ネットワーク接続あり")
+        XCTAssertEqual(StatusPresentation.network(.unsatisfied).tone, .unavailable)
+        XCTAssertEqual(StatusPresentation.network(.requiresConnection).tone, .attention)
+        XCTAssertEqual(StatusPresentation.network(.requiresConnection).title, "接続の確立が必要")
+        XCTAssertEqual(StatusPresentation.network(nil).tone, .unknown)
+        XCTAssertEqual(StatusPresentation.network(nil).title, "未確認")
+
+        let checks = [(false, false, "有効", StatusPresentation.Tone.good), (true, false, "一部一時停止中", .neutral),
+                      (false, true, "一部一時停止中", .neutral), (true, true, "一時停止中", .neutral)]
+        for (materials, specials, title, tone) in checks {
+            let value = StatusPresentation.automaticFileChecks(materialsPaused: materials, specialsPaused: specials)
+            XCTAssertEqual(value.title, title)
+            XCTAssertEqual(value.tone, tone)
+            XCTAssertFalse(value.needsAttention, "A pause the user chose is not a fault")
+        }
+
+        let background: [(BackgroundRefreshState, String, StatusPresentation.Tone)] = [
+            (.scheduled, "更新予約済み", .good), (.disabled, "バックグラウンド更新が無効", .neutral),
+            (.unavailable, "バックグラウンド更新を利用できません", .attention),
+            (.notPermitted, "バックグラウンド更新が許可されていません", .attention),
+            (.pendingLimit, "更新予約数の上限に達しました", .attention), (.otherFailure, "更新を予約できませんでした", .attention),
+            (.unknown, "未確認", .unknown),
+        ]
+        for (state, title, tone) in background {
+            XCTAssertEqual(StatusPresentation.backgroundRefresh(state).title, title)
+            XCTAssertEqual(StatusPresentation.backgroundRefresh(state).tone, tone)
+        }
+    }
 }

@@ -98,6 +98,10 @@ struct FileRefreshControls: View {
     }
     var body: some View {
         StatusLabel(value: summary).accessibilityIdentifier("files-summary")
+        StatusRow(title: String(localized: "ファイルの自動確認"),
+                  status: .automaticFileChecks(materialsPaused: materials.fileRefreshQueue.suspended,
+                                               specialsPaused: specials.fileRefreshQueue.suspended))
+            .accessibilityIdentifier("files-automatic-checks")
         ForEach([FileRefreshDiagnostics.Source.timetable, .changes, .exam, .examReturn], id: \.rawValue) { source in
             if let status = FilePipeline.shared.snapshot[source], FilePipeline.shared.isRecovering(source) {
                 StatusRow(title: source.title, status: status.presentation)

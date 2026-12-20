@@ -96,6 +96,7 @@ def inspect_ipa(ipa, config, version, build, commit):
         if info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
             raise ValueError("An iPhone device build is required")
         require_app_id_name(info, "App")
+        require_background_refresh(info)
         if any(key.endswith("UsageDescription") for key in info):
             raise ValueError("Declare new privacy permissions in the Source before release")
         executable = info.get("CFBundleExecutable", "")
@@ -153,6 +154,20 @@ def require_app_id_name(info, label):
         value = info.get(key)
         if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ]*", value):
             raise ValueError(f"{label} {key} must be ASCII letters, digits and spaces for the App ID name")
+
+
+BACKGROUND_REFRESH_IDENTIFIER = "io.github.n624dev.takupoke.refresh"
+
+
+def require_background_refresh(info):
+    """iOS runs the app's background update only with both keys; without them the request fails
+    at run time and nothing shows it before release (#261)."""
+    modes = info.get("UIBackgroundModes")
+    if not isinstance(modes, list) or "fetch" not in modes:
+        raise ValueError("UIBackgroundModes must include fetch for background updates")
+    identifiers = info.get("BGTaskSchedulerPermittedIdentifiers")
+    if not isinstance(identifiers, list) or BACKGROUND_REFRESH_IDENTIFIER not in identifiers:
+        raise ValueError("BGTaskSchedulerPermittedIdentifiers must include the background update identifier")
 
 
 def inspect_widget(archive, paths, widget, config, version, build):

@@ -18,6 +18,7 @@ import release
 
 
 COMMIT = "a" * 40
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class ProjectSourcesTests(unittest.TestCase):
@@ -163,6 +164,8 @@ class IPAFixture(unittest.TestCase):
             "CFBundleSupportedPlatforms": ["iPhoneOS"],
             "MinimumOSVersion": self.config["minOSVersion"],
             "TakupokeCommit": COMMIT,
+            "UIBackgroundModes": ["fetch"],
+            "BGTaskSchedulerPermittedIdentifiers": [release.BACKGROUND_REFRESH_IDENTIFIER],
         }
 
     @staticmethod
@@ -274,6 +277,26 @@ class DistributionTests(IPAFixture):
                 self.write_ipa(widget_info={key: " "})
                 with self.assertRaisesRegex(ValueError, f"Widget {key} must be ASCII"):
                     release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+        self.write_ipa()
+        release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+
+    def test_background_update_keys_are_required(self):
+        # #261: both keys must reach the distributed app, with the identifier the app schedules.
+        source = (ROOT / "Takupoke/BackgroundRefresh.swift").read_text(encoding="utf-8")
+        self.assertIn(f'static let identifier = "{release.BACKGROUND_REFRESH_IDENTIFIER}"', source)
+        with (ROOT / "Takupoke/Info.plist").open("rb") as stream:
+            release.require_background_refresh(plistlib.load(stream))
+        for key, value, message in (("UIBackgroundModes", ["remote-notification"], "UIBackgroundModes"),
+                                    ("BGTaskSchedulerPermittedIdentifiers", ["io.example.other"], "BGTaskSchedulerPermittedIdentifiers"),
+                                    ("UIBackgroundModes", None, "UIBackgroundModes")):
+            with self.subTest(key=key, value=value):
+                original = self.info[key]
+                if value is None: del self.info[key]
+                else: self.info[key] = value
+                self.write_ipa()
+                with self.assertRaisesRegex(ValueError, message):
+                    release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+                self.info[key] = original
         self.write_ipa()
         release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
 

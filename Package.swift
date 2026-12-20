@@ -88,7 +88,7 @@ let package = Package(
                     "Takupoke.entitlements",
                 ] + mappingExcludes,
                 sources: [
-                    "MainColor.swift", "CancellationLinkedTask.swift", "BoundedHTTPResponse.swift", "StatusPresentation.swift", "ServiceStatus.swift",
+                    "MainColor.swift", "CancellationLinkedTask.swift", "BoundedHTTPResponse.swift", "StatusPresentation.swift", "BackgroundRefreshStatus.swift", "ServiceStatus.swift",
                     "LocalMaterialDatabase.swift",
                     "LocalMaterialDatabase+Current.swift", "LocalMaterialDatabase+Snapshot.swift",
                     "PDFAnalysis.swift", "RecoveryModels.swift", "RecoveryValidator.swift", "RecoveryPromptCatalog.swift", "RecoveryModelStore.swift", "RecoveryEngine.swift", "RecoveryStructure.swift", "RecoveryDocumentBuilder.swift", "RecoveryConversion.swift", "RecoveryRasterGrid.swift", "RecoveryOCRAcquisition.swift", "RecoveryOCRStructure.swift", "RecoveryVisionCapture.swift", "RecoveryManualAssistance.swift", "RecoveryManualReview.swift",

@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`5a6314e1355b2a3288a2a3a7e93a7b2135f94395ef56c97f33c74f4418b79b42`
+`29ecb084707e490f0b7d52f2fb90aee8db365f3fcbd24bf56c900ea992918702`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -117,6 +117,7 @@ bash tools/test-manual-ui.sh
 - `test_missing_or_empty_notes_stop_generation`
 - `test_metadata_mismatches_fail_before_source_generation`
 - `test_app_and_widget_names_are_valid_app_id_names`
+- `test_background_update_keys_are_required`
 - `test_undeclared_permissions_and_profiles_fail`
 - `test_widget_extension_and_app_group_entitlements_are_exactly_declared`
 - `test_public_release_excludes_diagnostics_and_requires_bundled_policies`

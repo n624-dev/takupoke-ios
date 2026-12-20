@@ -56,7 +56,7 @@ struct ContentView: View {
         .environmentObject(application.countdown)
         .environmentObject(application.times)
         .onChange(of: scenePhase) { phase in
-            if phase == .active { Task { await activate() } }
+            if phase == .active { BackgroundRefresh.noteForeground(); Task { await activate() } }
             else if phase == .background { setFileMonitoring(false) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
@@ -163,6 +163,7 @@ struct ContentView: View {
 
     @MainActor private func setFileMonitoring(_ foreground: Bool) {
         application.setFileMonitoring(foreground)
-        if !foreground { BackgroundRefresh.schedule() }
+        // Both the scene phase and the app notification arrive for one move to the background (#261).
+        if !foreground { BackgroundRefresh.scheduleOnEnteringBackground() }
     }
 }

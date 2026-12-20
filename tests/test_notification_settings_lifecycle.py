@@ -133,9 +133,11 @@ class NotificationSettingsLifecycleTests(unittest.TestCase):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:
             self.skipTest("Swift required to exercise the actual reservation diagnostic")
-        source = (ROOT / "Takupoke/BackgroundRefresh.swift").read_text(encoding="utf-8")
+        source = (ROOT / "Takupoke/BackgroundRefreshStatus.swift").read_text(encoding="utf-8").replace("import Foundation\n", "") + \
+            (ROOT / "Takupoke/BackgroundRefresh.swift").read_text(encoding="utf-8")
         boundary = r'''
 import Foundation
+class BGTaskRequest { let identifier: String; init(identifier: String) { self.identifier = identifier } }
 final class BGAppRefreshTaskRequest {
     let identifier: String
     var earliestBeginDate: Date?
@@ -147,7 +149,9 @@ final class BGAppRefreshTaskRequest {
         let code: Code
     }
     static let shared = BGTaskScheduler()
-    func submit(_ request: BGAppRefreshTaskRequest) throws { }
+    var submitted = 0
+    func submit(_ request: BGAppRefreshTaskRequest) throws { submitted += 1 }
+    func getPendingTaskRequests(completionHandler: @escaping ([BGTaskRequest]) -> Void) { completionHandler([]) }
 }
 '''
         probe = r'''
@@ -182,19 +186,68 @@ enum FictionalServerError: Error { case unexpected }
             let date = t.addingTimeInterval(Double(10 + offset))
             BackgroundRefresh.schedule(at: date, defaults: defaults) { _ in throw failure.0 }
             let reopened = UserDefaults(suiteName: suite)!
-            precondition(BackgroundRefresh.diagnostics(defaults: reopened) == .init(
+            var failed = BackgroundRefresh.diagnostics(defaults: reopened)
+            precondition(failed.lastErrorCode != nil)
+            failed.lastErrorCode = nil
+            precondition(failed == .init(
                 reservation: failure.1, lastAttemptAt: date, lastScheduledAt: replacement, lastExecutionAt: nil))
             precondition(pending.count == 1)
         }
         let run = t.addingTimeInterval(600)
         BackgroundRefresh.recordExecution(at: run, defaults: defaults)
         let reopened = UserDefaults(suiteName: suite)!
-        precondition(BackgroundRefresh.diagnostics(defaults: reopened) == .init(
+        var started = BackgroundRefresh.diagnostics(defaults: reopened)
+        precondition(started.lastExecutionAt == run && started.lastExecutionFinishedAt == nil && started.lastExecutionResult == nil)
+        started.lastErrorCode = nil
+        precondition(started == .init(
             reservation: .otherFailure, lastAttemptAt: t.addingTimeInterval(13),
             lastScheduledAt: replacement, lastExecutionAt: run))
+        BackgroundRefresh.recordExecutionEnd(.cancelled, at: run.addingTimeInterval(20), defaults: defaults)
+        precondition(BackgroundRefresh.diagnostics(defaults: reopened).lastExecutionResult == .cancelled)
+        precondition(BackgroundRefresh.diagnostics(defaults: reopened).lastExecutionFinishedAt == run.addingTimeInterval(20))
         BackgroundRefresh.schedule(at: run, defaults: defaults, submit: submit)
         precondition(BackgroundRefresh.diagnostics(defaults: reopened) == .init(
-            reservation: .scheduled, lastAttemptAt: run, lastScheduledAt: run, lastExecutionAt: run))
+            reservation: .scheduled, lastAttemptAt: run, lastScheduledAt: run, lastExecutionAt: run,
+            lastExecutionFinishedAt: run.addingTimeInterval(20), lastExecutionResult: .cancelled))
+        // A new run clears the previous end, so an unfinished run is not shown as the old result.
+        BackgroundRefresh.recordExecution(at: run.addingTimeInterval(60), defaults: defaults)
+        precondition(BackgroundRefresh.diagnostics(defaults: reopened).lastExecutionResult == nil)
+        precondition(BackgroundRefresh.diagnostics(defaults: reopened).lastExecutionFinishedAt == nil)
+
+        // #261: the scene phase and the app notification for one move to the background send one request;
+        // the foreground starts a new period, and a background run always asks for its next one.
+        let scheduler = BGTaskScheduler.shared
+        BackgroundRefresh.noteForeground()
+        BackgroundRefresh.scheduleOnEnteringBackground()
+        BackgroundRefresh.scheduleOnEnteringBackground()
+        precondition(scheduler.submitted == 1)
+        BackgroundRefresh.schedule()
+        precondition(scheduler.submitted == 2)
+        BackgroundRefresh.scheduleOnEnteringBackground()
+        precondition(scheduler.submitted == 2)
+        BackgroundRefresh.noteForeground()
+        BackgroundRefresh.scheduleOnEnteringBackground()
+        precondition(scheduler.submitted == 3)
+        UserDefaults.standard.removeObject(forKey: "backgroundRefreshDiagnostics")
+
+        // The short state: the setting first, then a failed request, then whether iOS holds one now.
+        let none = BackgroundRefreshDiagnostics()
+        var ok = none; ok.reservation = .scheduled
+        precondition(BackgroundRefreshState.derive(none, deniedInSettings: false, pending: nil) == .unknown)
+        precondition(BackgroundRefreshState.derive(none, deniedInSettings: false, pending: true) == .scheduled)
+        precondition(BackgroundRefreshState.derive(ok, deniedInSettings: false, pending: true) == .scheduled)
+        precondition(BackgroundRefreshState.derive(ok, deniedInSettings: false, pending: false) == .unknown)
+        precondition(BackgroundRefreshState.derive(ok, deniedInSettings: false, pending: nil) == .unknown)
+        precondition(BackgroundRefreshState.derive(ok, deniedInSettings: true, pending: true) == .disabled)
+        for (reservation, state) in [(BackgroundRefreshDiagnostics.Reservation.unavailable, BackgroundRefreshState.unavailable),
+                                     (.notPermitted, .notPermitted), (.pendingLimit, .pendingLimit), (.otherFailure, .otherFailure)] {
+            var failed = none; failed.reservation = reservation
+            precondition(BackgroundRefreshState.derive(failed, deniedInSettings: false, pending: true) == state)
+            precondition(BackgroundRefreshState.derive(failed, deniedInSettings: true, pending: nil) == .disabled)
+        }
+        // Records saved before #261 still decode.
+        let legacy = try! PropertyListEncoder().encode(["reservation": "scheduled"])
+        precondition(try! PropertyListDecoder().decode(BackgroundRefreshDiagnostics.self, from: legacy) == ok)
     }
 }
 '''
@@ -2455,7 +2508,10 @@ RETENTION_INVALIDATE
 @MainActor enum BackgroundRefresh {
     static var executions = 0
     static func recordExecution() { executions += 1 }
+    static var ends: [String] = []
+    static func recordExecutionEnd(_ result: String) { ends.append(result) }
 }
+extension String { static let completed = "completed", cancelled = "cancelled", skipped = "skipped" }
 @MainActor final class Material {
     let state = 0, records = 0, sources = 0, current = 0, ready = true
     let busy = false
@@ -2549,7 +2605,8 @@ ACTIVATION
         UIApplication.shared.isProtectedDataAvailable = false
         await rejected.refreshInBackground()
         UIApplication.shared.isProtectedDataAvailable = true
-        precondition(BackgroundRefresh.executions == 0 && rejected.prepareCalls == 0)
+        // A locked device records the run and its skip, without preparing anything (#261).
+        precondition(BackgroundRefresh.executions == 1 && BackgroundRefresh.ends == [.skipped] && rejected.prepareCalls == 0)
         for cancel in [false, true] {
             let app = App()
             let previousExecutions = BackgroundRefresh.executions
@@ -2567,6 +2624,7 @@ ACTIVATION
             await task.value
             precondition(app.finished && app.backgroundRefresh == nil)
             precondition(app.countdown.applied == (cancel ? [] : [token]))
+            precondition(BackgroundRefresh.ends.last == (cancel ? .cancelled : .completed))
         }
         let app = App()
         let task = app.start()
