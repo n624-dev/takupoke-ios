@@ -9,6 +9,8 @@ struct ContentView: View {
     @State private var selectedTab: Tab = .home
     @State private var timetableTodayRequest: UUID?
     @State private var timetableUpdateRequest: ScheduleUpdateNotice?
+    /// The opened countdown notification, shown in this window only (#252: one window takes it).
+    @State private var openedCountdown: ScheduleNotifications.CountdownDestination?
     @StateObject private var application = ApplicationData.shared
     private var dataReady: Bool { application.readyForCurrentPeriod }
     private var loadedPeriod: SchoolDataPeriod? { application.loadedPeriod }
@@ -81,20 +83,21 @@ struct ContentView: View {
             }
         }
         .task { await activate() }
-        .sheet(item: Binding(get: { dataReady ? notifications.openedCountdown : nil },
-                             set: { notifications.openedCountdown = $0 })) { destination in
+        .sheet(item: Binding(get: { dataReady ? openedCountdown : nil },
+                             set: { openedCountdown = $0 })) { destination in
             NavigationStack {
                 CountdownNotificationDestination(destination: destination, events: schoolEvents)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { notifications.openedCountdown = nil } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { openedCountdown = nil } } }
             }
             .environmentObject(application.countdown)
         }
         .onChange(of: dataReady) { ready in
             if !ready { showingSetup = false }
-            else { openPendingScheduleUpdate() }
+            else { openPendingScheduleUpdate(); openPendingCountdown() }
         }
         .onChange(of: notifications.openedUpdate, initial: true) { _, _ in openPendingScheduleUpdate() }
-        .onChange(of: scenePhase) { _, _ in openPendingScheduleUpdate() }
+        .onChange(of: notifications.openedCountdown?.id, initial: true) { _, _ in openPendingCountdown() }
+        .onChange(of: scenePhase) { _, _ in openPendingScheduleUpdate(); openPendingCountdown() }
         .onChange(of: showingSetup) { _, _ in openPendingScheduleUpdate() }
         .onChange(of: retentionNotice) { _, _ in openPendingScheduleUpdate() }
         .onReceive(setupReadiness) { ready in
@@ -126,6 +129,15 @@ struct ContentView: View {
         timetableUpdateRequest = update
         selectedTab = .timetable
         notifications.openedUpdate = nil
+    }
+
+    /// Moves an opened countdown notification into the first active window that can show it, so with
+    /// several iPad windows only that one shows the sheet and closing it does not close another window's
+    /// sheet. Until the data is ready it stays shared, so closing a window does not lose it.
+    private func openPendingCountdown() {
+        guard dataReady, scenePhase == .active, let destination = notifications.openedCountdown else { return }
+        openedCountdown = destination
+        notifications.openedCountdown = nil
     }
 
     private var setupReadiness: AnyPublisher<Bool,Never> {
