@@ -1694,64 +1694,6 @@ extension ApplicationChecks {
         XCTAssertTrue(reselect.isEnabled && reselect.isHittable, app.debugDescription)
         XCTAssertTrue((reselect.value as? String)?.contains(ui("取得できませんでした", "Download Failed")) == true, app.debugDescription)
     }
-
-    func testIPadRunsTheProductWarningInPhoneCompatibilityMode() throws {
-        let home = ui("たくポケ", "Takupoke")
-        let warning = ui("通常時間割を取得できませんでした。ファイルを選び直してください。", "Unable to download Regular Timetable. Select the file again.")
-        let anchor = requireWarning(warning, screen: home)
-        let raster = XCUIScreen.main.screenshot().image.cgImage
-        let displayWidth = CGFloat(raster?.width ?? 0) / UIScreen.main.scale
-        XCTAssertGreaterThan(displayWidth, 700, "Require an actual iPad display")
-        let content = app.collectionViews.firstMatch
-        XCTAssertTrue(content.exists, app.debugDescription)
-        XCTAssertGreaterThan(content.frame.width, 0, "Require a measurable iPhone compatibility viewport")
-        XCTAssertLessThan(content.frame.width, displayWidth, "Require the iPhone compatibility viewport")
-        captureWarningEvidence("ipad-phone-compatibility-home-warning", anchor: anchor,
-                               viewport: bodyViewport(navigation: home), systemScreen: true)
-
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "--warning-first-timetable-acquisition" }
-        app.launchArguments += ["--grid-probe", "--first-failed-special", "--week-warning-layout"]
-        launchReady()
-        let week = ui("時間割", "Timetable")
-        let tabs = app.tabBars.buttons.matching(identifier: week)
-        let button = tabs.element(boundBy: 0)
-        XCTAssertTrue(button.waitForExistence(timeout: 45))
-        XCTAssertEqual(tabs.count, 1)
-        XCTAssertTrue(button.isEnabled && button.isHittable)
-        let icon = button.images.element(boundBy: 0)
-        XCTAssertEqual(button.images.count, 1)
-        XCTAssertTrue(icon.exists && icon.isHittable)
-        // The compatibility window can expose local frames immediately after launch.
-        icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
-        requireSelectedTab(week)
-        let layout = try gridMetrics()
-        let days = try XCTUnwrap(layout["days"] as? [String])
-        XCTAssertEqual(days.count, 5)
-        let first = try XCTUnwrap(days.first)
-        let frames = try XCTUnwrap(layout["headerFrames"] as? [String: [String: Double]])
-        let firstHeader = try XCTUnwrap(frames[first])
-        let headerWidth = try XCTUnwrap(firstHeader["width"])
-        let headerHeight = try XCTUnwrap(firstHeader["height"])
-        XCTAssertGreaterThan(headerWidth, 0)
-        XCTAssertGreaterThan(headerHeight, 0)
-        XCTAssertLessThan(headerHeight, 160)
-        setWeekNoticeExpanded(true)
-        let weekWarning = requireWarning(ui("試験時間割の資料を解析できませんでした。正常な解析結果がありません。", "Unable to analyze the document for Exam Timetable. No successful analysis result is available."),
-                                         screen: week, earlier: true)
-        XCTAssertGreaterThan(weekWarning.frame.width, headerWidth * 2)
-        XCTAssertLessThanOrEqual(weekWarning.frame.width, content.frame.width)
-        captureWarningEvidence("ipad-phone-compatibility-week-warning", anchor: weekWarning,
-                               viewport: bodyViewport(navigation: week), systemScreen: true)
-        let header = app.descendants(matching: .any)["timetable-day-" + first].firstMatch
-        let warningLabel = ui("要確認。詳細は週の時間割の上部にあります",
-                              "Needs attention. Details are above the weekly timetable.")
-        let headerLabel = visible(header, navigation: week).label
-        XCTAssertTrue(headerLabel.contains(warningLabel), headerLabel)
-        XCTAssertLessThan(app.scrollViews["timetable-week-grid"].frame.width, displayWidth)
-        captureWarningEvidence("ipad-phone-compatibility-week-grid", anchor: header,
-                               viewport: bodyViewport(navigation: week), systemScreen: true)
-    }
 }
 
 extension ApplicationChecks {

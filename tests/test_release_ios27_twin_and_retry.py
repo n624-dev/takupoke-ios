@@ -99,7 +99,7 @@ class IOS27TwinTests(unittest.TestCase):
                          "Manual correction iOS 26 / " + manifest.MANUAL_CASES[0])
         self.assertEqual(waiver.ios26_twin("Warning evidence / permission-ios27"), "Warning evidence / permission-ios26")
         self.assertIsNone(waiver.ios26_twin(W2_26))
-        self.assertIsNone(waiver.ios26_twin("Warning evidence / ipad-compatibility"))
+        self.assertIsNone(waiver.ios26_twin("Warning evidence / ipad-native"))
         self.assertEqual(waiver.job_tests(W2_27), frozenset(manifest.SHARDS["W2"]))
         # The English iOS 27 screens add VoiceOver, which its iOS 26 twin does not select.
         self.assertEqual(waiver.job_tests(SCREENS_27) - waiver.job_tests(SCREENS_26), {manifest.VOICEOVER_TEST})

@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`e677f96460fbc76debab9476d1c72e0efa69151f7ae8a06f969b9c4e4eda7a28`
+`8c4ec212db8921a510ac449f8afee12bcb1550c3258980bbc22794c6a1ae1327`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -101,7 +101,6 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`
 - `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable`
 - `testFirstTimetableAcquisitionFailureExplainsReselection`
-- `testIPadRunsTheProductWarningInPhoneCompatibilityMode`
 - `testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument`
 - `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails`
 

@@ -91,7 +91,7 @@ def artifact_jobs():
         elif route == "small-timetable":
             probe, appearance = "warning-timetable-boundary", "dark"
         elif route == "ipad-warning":
-            probe = "warning-ipad-compatibility"
+            probe = "warning-ipad-native"
         elif artifact in DEDICATED_NATIVE_PROBES:
             probe = DEDICATED_NATIVE_PROBES[artifact]
         else:

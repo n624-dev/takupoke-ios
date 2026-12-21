@@ -18,7 +18,7 @@ from ui_test_manifest import ALL_UI_REQUIRED_JOBS
 REPOSITORY = "n624-dev/takupoke-ios"
 WARNING_EVIDENCE_JOBS = {"Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
                          "Warning evidence / large-light",
-                         "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
+                         "Warning evidence / ipad-native", "Warning evidence / permission-ios26",
                          "Warning evidence / permission-ios27"}
 LOCALIZATION_JOB = "Localization checks"
 NATIVE_LOCALIZATION_PREFIX = "native-localization / "

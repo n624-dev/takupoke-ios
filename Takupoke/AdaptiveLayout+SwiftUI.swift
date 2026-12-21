@@ -72,7 +72,6 @@ struct TimetableAdaptiveContainer<Main: View, Pane: View>: View {
                         .overlay(alignment: .leading) {
                             if case .sideBySide = arrangement { Divider().ignoresSafeArea() }
                         }
-                        .accessibilityIdentifier("timetable-side-pane")
                 }
             }
         }

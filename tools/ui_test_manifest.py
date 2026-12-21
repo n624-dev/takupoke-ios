@@ -133,7 +133,7 @@ WARNING_NETWORK_TESTS = (
     "testLinksCacheAndPreferencesWarningsRemainDistinct",
     "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup",
 )
-IPAD_WARNING_TEST = "testIPadRunsTheProductWarningInPhoneCompatibilityMode"
+IPAD_WARNING_TEST = "testIPadShowsTheTimetableSidePaneAndLinkColumns"
 NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
 ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, NOTIFICATION_DENIAL_TEST)
 COUNTDOWN_INPUT_WARNING_TEST = "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite"
@@ -180,7 +180,7 @@ LOCALIZATION_PROBES = {
     "localization-settings": ("testNativeSettingsLanguageChangeKeepsSavedClass",),
     "localization-notification-background": ("testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges",),
     "localization-notification-language-change": ("testNativeSettingsLanguageChangeDeliversExistingCountdownOnce",),
-    "localization-ipad": ("testNativeIPadCompatibilityInBothOrientations",),
+    "localization-ipad": ("testNativeIPadInBothOrientations",),
 }
 PROBE_GROUPS = {
     **PERFORMANCE_PROBE_GROUPS,
@@ -196,7 +196,7 @@ PROBE_GROUPS = {
                           "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument",
                           "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable"),
     "warning-support": ("testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",),
-    "warning-ipad-compatibility": (IPAD_WARNING_TEST,),
+    "warning-ipad-native": (IPAD_WARNING_TEST,),
     "warning-notification-denial": (NOTIFICATION_DENIAL_TEST,),
     "warning-countdown": COUNTDOWN_WARNING_TESTS,
     "warning-countdown-input": (COUNTDOWN_INPUT_WARNING_TEST,),

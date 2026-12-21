@@ -42,7 +42,7 @@ on:
           - parallel-recovery
           - change-review
           - ios27-notifications
-          - ipad-compatibility
+          - ipad-native
           - warning-picker
           - warning-countdown-input
           - localization-english-headings
@@ -125,7 +125,7 @@ jobs:
           python3 -B tools/check_ui_fixture_sources.py app --probe-case "$TKPK_DIAGNOSTIC_CASE"
   focus:
     needs: source-check
-    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'release-b-failures' || inputs.case == 'ios27-notifications' || inputs.case == 'ipad-compatibility') && format(' ({0})', matrix.probe_case) || '' }}
+    name: Relaunch diagnosis iOS ${{ matrix.ios }}${{ (inputs.case == 'status-settings' || inputs.case == 'material-detail-navigation' || inputs.case == 'release-b-failures' || inputs.case == 'ios27-notifications' || inputs.case == 'ipad-native') && format(' ({0})', matrix.probe_case) || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -136,7 +136,7 @@ jobs:
             || inputs.case == 'material-detail-navigation' && '["failed-special-details","rows","countdown-calendar"]'
             || inputs.case == 'release-b-failures' && '["countdown-calendar","parallel-recovery"]'
             || inputs.case == 'ios27-notifications' && '["warning-notification-denial","localization-notification-background"]'
-            || inputs.case == 'ipad-compatibility' && '["localization-ipad","warning-ipad-compatibility"]'
+            || inputs.case == 'ipad-native' && '["localization-ipad","warning-ipad-native"]'
             || format('[{0}]', toJSON(inputs.case))) }}
         exclude:
           - ios: 26

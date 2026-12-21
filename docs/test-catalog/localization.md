@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`d42010616dc40c70e32b64cc5fd93e1a65c71c0d44a811f82439b244327402a5`
+`6ec3efca203209807c02a7f6eb7865fcee63141acd3fb2c5d0c1f9b369ead660`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -78,7 +78,7 @@ bash tools/test-manual-ui.sh
 - `testNativeUnsupportedLanguageFallsBackToJapanese`
 - `testNativePseudolanguageExpandsRealTabLabels`
 - `testNativeSettingsLanguageChangeKeepsSavedClass`
-- `testNativeIPadCompatibilityInBothOrientations`
+- `testNativeIPadInBothOrientations`
 
 ## [tests/ui/ApplicationChecks+NotificationAcceptance.swift](../../tests/ui/ApplicationChecks+NotificationAcceptance.swift)
 
@@ -151,6 +151,5 @@ bash tools/test-manual-ui.sh
 - `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`
 - `testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable`
 - `testFirstTimetableAcquisitionFailureExplainsReselection`
-- `testIPadRunsTheProductWarningInPhoneCompatibilityMode`
 - `testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument`
 - `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails`

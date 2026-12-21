@@ -273,7 +273,7 @@ extension ApplicationChecks {
         XCTAssertFalse(app.tabBars.buttons["Settings"].exists)
     }
 
-    func testNativeIPadCompatibilityInBothOrientations() {
+    func testNativeIPadInBothOrientations() {
         let device = XCUIDevice.shared
         defer { device.orientation = .portrait }
         for (name, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
@@ -289,9 +289,15 @@ extension ApplicationChecks {
             let content = app.collectionViews.firstMatch
             XCTAssertGreaterThan(displayWidth, 700, "Require an actual iPad display")
             XCTAssertTrue(content.exists, app.debugDescription)
-            XCTAssertGreaterThan(content.frame.width, 0, "Require a measurable iPhone compatibility viewport")
-            XCTAssertLessThan(content.frame.width, displayWidth, "Require the iPhone compatibility viewport")
-            XCTAssertGreaterThan(content.frame.height, content.frame.width, "Require a portrait app viewport")
+            // #252: the native iPad app fills the display and turns with it.
+            let rasterLongSide = CGFloat(max(raster?.width ?? 0, raster?.height ?? 0)) / UIScreen.main.scale
+            XCTAssertEqual(max(app.frame.width, app.frame.height), rasterLongSide, accuracy: 1, "Require the native iPad window")
+            XCTAssertGreaterThan(content.frame.width, 0, app.debugDescription)
+            if orientation.isLandscape {
+                XCTAssertGreaterThan(app.frame.width, app.frame.height, "Require a landscape app window")
+            } else {
+                XCTAssertGreaterThan(app.frame.height, app.frame.width, "Require a portrait app window")
+            }
             let window = ObservedScreenGeometry.windowFrame(containing: tab.frame, app: app.frame,
                 windows: app.windows.allElementsBoundByAccessibilityElement.map(\.frame), scale: UIScreen.main.scale)
             captureWarningEvidence("localized-ipad-" + name, anchor: home, viewport: window, systemScreen: true)

@@ -1,6 +1,6 @@
 # アプリアイコンと画面方向
 
-画面はiPhoneの縦向き専用です。`Info.plist` の `UISupportedInterfaceOrientations` は `UIInterfaceOrientationPortrait` だけを指定します。
+iPhone（iPhone Duo を含む）と iPad のすべての向きに対応します（#252）。`Info.plist` の `UISupportedInterfaceOrientations` と `UISupportedInterfaceOrientations~ipad` に4方向を指定し、iPad では複数のウインドウを開けます（`UIApplicationSupportsMultipleScenes`）。
 
 ## 元素材と加工
 

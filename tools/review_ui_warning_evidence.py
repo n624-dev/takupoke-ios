@@ -22,7 +22,7 @@ ARTIFACTS = {
     "small-dark": (26, "iPhone SE (3rd generation)"),
     "small-dark-timetable": (26, "iPhone SE (3rd generation)"),
     "large-light": (27, "iPhone 16 Pro Max"),
-    "ipad-compatibility": (27, "iPad (A16)"),
+    "ipad-native": (27, "iPad (A16)"),
     "permission-ios26": (26, "iPhone 16"),
     "permission-ios27": (27, "iPhone 16"),
 }
@@ -240,7 +240,7 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
     required = set(read_json(CATALOG)["requiredCheckpoints"])
     registered = checkpoints()
     absent = required - registered.keys()
-    compatibility = {identifier for identifier, (test, _) in registered.items() if test == IPAD_WARNING_TEST}
+    ipad = {identifier for identifier, (test, _) in registered.items() if test == IPAD_WARNING_TEST}
     exceptions = {
         test: (version, environment, size, device, language)
         for group, version, environment, size, device, language in (
@@ -251,14 +251,14 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
         )
         for test in LOCALIZATION_PROBES[group]
     }
-    compatibility.update(identifier for identifier, (test, _) in registered.items()
+    ipad.update(identifier for identifier, (test, _) in registered.items()
                          if test in LOCALIZATION_PROBES["localization-ipad"])
-    standard = required - absent - compatibility - {identifier for identifier, (test, entry) in registered.items()
+    standard = required - absent - ipad - {identifier for identifier, (test, entry) in registered.items()
                                                         if test in exceptions or "captureProfile" in entry}
     missing = sorted(f"{identifier}/{language}/iOS {major}" for identifier in standard
                      for language in ("ja", "en") for major in (26, 27)
                      if (identifier, major, "light", "large", "iPhone 16", language) not in images)
-    missing += sorted(f"{identifier}/{language}/iPad iPhone mode" for identifier in compatibility
+    missing += sorted(f"{identifier}/{language}/iPad" for identifier in ipad
                       for language in ("ja", "en")
                       if (identifier, 27, "light", "large", "iPad (A16)", language) not in images)
     missing += sorted(f"{identifier}/{exceptions[test][-1]}" for identifier, (test, _) in registered.items()

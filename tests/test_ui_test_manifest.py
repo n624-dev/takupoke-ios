@@ -2025,7 +2025,7 @@ METHOD
         self.assertEqual(release_gate.REQUIRED, manifest.ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests",
                          "Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
                          "Warning evidence / large-light",
-                         "Warning evidence / ipad-compatibility", "Warning evidence / permission-ios26",
+                         "Warning evidence / ipad-native", "Warning evidence / permission-ios26",
                          "Warning evidence / permission-ios27", "Localization checks", "Full suite"})
         self.assertIn(manifest.SYSTEM_SIZE_TEST, manifest.SHARDS["B"])
 

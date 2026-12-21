@@ -85,9 +85,12 @@ extension ApplicationChecks {
             guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
             let bars = nodes.filter { $0.elementType == .navigationBar }
             let grids = nodes.filter { $0.elementType == .scrollView && $0.identifier == "timetable-week-grid" }
-            guard bars.count == 1, bars[0].identifier == timetable || bars[0].label == timetable,
+            // #252: a regular-width window adds the side pane's bar entirely after the timetable's.
+            // Any other bar (an open sheet) still makes the week unavailable.
+            guard let main = bars.first(where: { $0.identifier == timetable || $0.label == timetable }),
+                  bars.allSatisfy({ $0.frame == main.frame || $0.frame.minX >= main.frame.maxX - 1 }),
                   grids.count == 1, let cells = self.snapshotNodes(in: grids[0]) else { return false }
-            let viewport = ObservedScreenGeometry.bodyViewport(app: root.frame, navigation: bars[0].frame,
+            let viewport = ObservedScreenGeometry.bodyViewport(app: root.frame, navigation: main.frame,
                 tab: nodes.first(where: { $0.elementType == .tabBar })?.frame,
                 keyboards: nodes.filter { $0.elementType == .keyboard }.map(\.frame),
                 footers: nodes.filter { $0.elementType == .button && $0.label == next }.map(\.frame))
@@ -1344,5 +1347,50 @@ extension ApplicationChecks {
         let returned = visible(summary, navigation: ui("時間割", "Timetable"), searchEarlierRows: true)
         XCTAssertEqual(returned.label, ui("曜日振替は未反映", "Weekday Substitution Not Applied"))
         XCTAssertEqual(returned.value as? String, ui("折りたたみ", "Collapsed"))
+    }
+
+    /// #252: a native iPad window keeps the changes beside the timetable, opens a lesson in the same
+    /// side pane instead of a sheet, and lays the link rows out in columns.
+    func testIPadShowsTheTimetableSidePaneAndLinkColumns() throws {
+        let raster = XCUIScreen.main.screenshot().image.cgImage
+        let displayWidth = CGFloat(raster?.width ?? 0) / UIScreen.main.scale
+        XCTAssertGreaterThan(displayWidth, 700, "Require an actual iPad display")
+        let timetable = ui("時間割", "Timetable")
+        let changes = ui("時間割変更一覧", "Timetable Changes")
+        let lessonDetails = ui("授業詳細", "Lesson Details")
+        tab(timetable)
+        let main = app.navigationBars[timetable]
+        let pane = app.navigationBars[changes]
+        XCTAssertTrue(main.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(pane.waitForExistence(timeout: 10), "The changes stay beside the timetable: " + app.debugDescription)
+        let rasterLongSide = CGFloat(max(raster?.width ?? 0, raster?.height ?? 0)) / UIScreen.main.scale
+        XCTAssertEqual(max(app.frame.width, app.frame.height), rasterLongSide, accuracy: 1,
+                       "Require the native iPad window, not the iPhone viewport")
+        XCTAssertGreaterThanOrEqual(pane.frame.minX, main.frame.maxX - 1, app.debugDescription)
+        captureWarningEvidence("ipad-timetable-side-pane-changes", anchor: pane, viewport: app.frame, systemScreen: true)
+
+        let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains("架空科目") }), app.debugDescription)
+        try tapWeekCard(card)
+        let detail = app.navigationBars[lessonDetails]
+        XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(main.exists, "The lesson opens beside the timetable, not in a sheet: " + app.debugDescription)
+        XCTAssertGreaterThanOrEqual(detail.frame.minX, main.frame.maxX - 1, app.debugDescription)
+        XCTAssertFalse(pane.exists, "The lesson replaces the change list in the pane: " + app.debugDescription)
+        captureWarningEvidence("ipad-timetable-side-pane-lesson", anchor: detail, viewport: app.frame, systemScreen: true)
+        let close = app.buttons["timetable-side-pane-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5) && close.isHittable, app.debugDescription)
+        close.tap()
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(pane.waitForExistence(timeout: 10), app.debugDescription)
+
+        tab(ui("一覧", "Links"))
+        let rows = ["A", "B", "C", "D"].map { letter in
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "架空リンク" + letter)).firstMatch
+        }
+        for row in rows { XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription) }
+        // The first two rows share a line and stand side by side.
+        XCTAssertEqual(rows[0].frame.midY, rows[1].frame.midY, accuracy: 2, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(rows[1].frame.minX, rows[0].frame.maxX - 1, app.debugDescription)
+        captureWarningEvidence("ipad-links-columns", anchor: rows[0], viewport: app.frame, systemScreen: true)
     }
 }

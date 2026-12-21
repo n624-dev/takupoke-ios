@@ -1244,23 +1244,23 @@
         "position": "current"
       }
     ],
-    "testIPadRunsTheProductWarningInPhoneCompatibilityMode": [
+    "testIPadShowsTheTimetableSidePaneAndLinkColumns": [
       {
-        "id": "ipad-phone-compatibility-home-warning",
-        "screen": "iPad compatibility mode",
-        "state": "phone-compatibility-home-warning",
+        "id": "ipad-timetable-side-pane-changes",
+        "screen": "Week timetable",
+        "state": "side-pane-changes",
         "position": "current"
       },
       {
-        "id": "ipad-phone-compatibility-week-warning",
+        "id": "ipad-timetable-side-pane-lesson",
         "screen": "Week timetable",
-        "state": "compatibility-warning",
+        "state": "side-pane-lesson",
         "position": "current"
       },
       {
-        "id": "ipad-phone-compatibility-week-grid",
-        "screen": "Week timetable",
-        "state": "compatibility-compact-header",
+        "id": "ipad-links-columns",
+        "screen": "Links",
+        "state": "link-columns",
         "position": "current"
       }
     ],
@@ -1928,7 +1928,7 @@
         "position": "current"
       }
     ],
-    "testNativeIPadCompatibilityInBothOrientations": [
+    "testNativeIPadInBothOrientations": [
       {
         "id": "localized-ipad-portrait",
         "screen": "Ipad portrait",
@@ -2127,9 +2127,9 @@
     "home-primary-store-unreadable",
     "home-selected-class-unavailable",
     "home-timetable-acquisition-first-failed",
-    "ipad-phone-compatibility-home-warning",
-    "ipad-phone-compatibility-week-grid",
-    "ipad-phone-compatibility-week-warning",
+    "ipad-links-columns",
+    "ipad-timetable-side-pane-changes",
+    "ipad-timetable-side-pane-lesson",
     "links-cache-unreadable",
     "links-network-failed-cached",
     "links-network-first-failed",

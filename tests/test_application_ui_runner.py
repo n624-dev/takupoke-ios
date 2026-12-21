@@ -743,7 +743,7 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
     def test_bundled_parts_share_one_build_and_device_with_a_clean_install_between_them(self):
         # 2026-12-20 (CI stage 2): short localization jobs run in order on one build and simulator.
         groups = manifest.probe_groups()
-        parts = "localization-27-ipad-en=localization-ipad localization-27-ipad-warning=warning-ipad-compatibility"
+        parts = "localization-27-ipad-en=localization-ipad localization-27-ipad-warning=warning-ipad-native"
         result, calls = self.run_synthetic_runner(27, "all", parts=parts)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len([call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]), 1)
@@ -751,12 +751,12 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         runs = [call for call in calls if "test-without-building" in call]
         command = "-only-testing:PickerTapChecks/ApplicationChecks/"
         selected = [[arg.removeprefix(command) for arg in run if arg.startswith(command)] for run in runs]
-        self.assertEqual(selected, [list(groups["localization-ipad"]), list(groups["warning-ipad-compatibility"])])
+        self.assertEqual(selected, [list(groups["localization-ipad"]), list(groups["warning-ipad-native"])])
         uninstall = calls.index(["xcrun", "simctl", "uninstall", "00000000-0000-0000-0000-000000000001",
                                  "jp.n624.takupoke.app-checks"])
         self.assertLess(calls.index(runs[0]), uninstall)
         self.assertLess(uninstall, calls.index(runs[1]))
-        self.assertIn("TAKUPOKE_UI_PART index=2 artifact=localization-27-ipad-warning probe=warning-ipad-compatibility",
+        self.assertIn("TAKUPOKE_UI_PART index=2 artifact=localization-27-ipad-warning probe=warning-ipad-native",
                       result.stdout)
         # Run 50591327457: probe names such as localization-errors-W1 contain capitals, and the first
         # pattern refused every errors-* job. Every part the matrix emits must pass the runner's check.
@@ -779,10 +779,10 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
     def test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran(self):
         groups = manifest.probe_groups()
         target = groups["localization-ipad"][0]
-        parts = "localization-27-ipad-en=localization-ipad localization-27-ipad-warning=warning-ipad-compatibility"
+        parts = "localization-27-ipad-en=localization-ipad localization-27-ipad-warning=warning-ipad-native"
         result, calls = self.run_synthetic_runner(27, "all", parts=parts, fail_result=target)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        later = groups["warning-ipad-compatibility"][0]
+        later = groups["warning-ipad-native"][0]
         self.assertTrue(any(arg.endswith("/" + later) for call in calls if "test-without-building" in call for arg in call))
         self.assertRegex(result.stdout, r"TAKUPOKE_UI_FAILED_PHASES localization-27-ipad-en:remaining localization-27-ipad-en:retry-remaining")
 

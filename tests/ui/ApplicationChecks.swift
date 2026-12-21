@@ -37,7 +37,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testFirstTimetableAcquisitionFailureExplainsReselection": ["--warning-first-timetable-acquisition"],
             "testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails": ["--warning-unresolved-change-time"],
-            "testIPadRunsTheProductWarningInPhoneCompatibilityMode": ["--warning-first-timetable-acquisition"],
+            "testIPadShowsTheTimetableSidePaneAndLinkColumns": ["--link-columns"],
             "testMaterialsStoreReadFailureDoesNotBecomeUnselected": ["--warning-material-store-unreadable"],
             "testFileOperationShowsCancellationAndSaveFailure": ["--warning-file-waiting"],
             "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument": ["--warning-partial-special-store"],

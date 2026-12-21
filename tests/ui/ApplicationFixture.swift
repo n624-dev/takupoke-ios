@@ -611,10 +611,17 @@ struct SimulatorApplication: App {
             let linkURL = ProcessInfo.processInfo.arguments.contains("--warning-unhandled-link")
                 ? "jrshikoku:fictional-destination"
                 : "https://fixture.example.test"
+            // #252: the iPad check needs several rows to observe the link columns.
+            let extraLinks: [LinkItem] = ProcessInfo.processInfo.arguments.contains("--link-columns")
+                ? ["B", "C", "D"].enumerated().map { index, letter in
+                    .init(id: "fictional-link-" + letter.lowercased(), categoryId: "fictional", label: "架空リンク" + letter,
+                          href: linkURL, color: "green", visible: true, sortOrder: index + 1, recommended: false,
+                          recommendationOrder: 0, searchAliases: [], searchTerms: "架空リンク" + letter) }
+                : []
             let payload = LinksPayload(version: "v1", linksVersion: "sha256-" + String(repeating: "a",count: 64), categories: [
                 .init(id: "fictional", label: "架空カテゴリ", sortOrder: 0, buttons: [
                     .init(id: "fictional-link", categoryId: "fictional", label: "架空リンクA", href: linkURL,
-                          color: "blue", visible: true, sortOrder: 0, recommended: true, recommendationOrder: 0, searchAliases: [], searchTerms: "架空リンクA")])])
+                          color: "blue", visible: true, sortOrder: 0, recommended: true, recommendationOrder: 0, searchAliases: [], searchTerms: "架空リンクA")] + extraLinks)])
             try LinksStore(root: base.appendingPathComponent("LinksAPI")).save(.init(payload: payload, apiETag: "\"fictional\"", checkedAt: Date(), revision: String(repeating: "L", count: 43)))
             try LinkPreferencesStore().save(.init(favoriteIDs: ["fictional-link"]))
             let directory = base.appendingPathComponent("NameMappings")
