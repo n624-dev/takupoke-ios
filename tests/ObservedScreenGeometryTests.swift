@@ -95,6 +95,7 @@ final class ObservedScreenGeometryTests: XCTestCase {
         let observations: [(headerY: CGFloat, viewportY: CGFloat)] = [
             (113, CGFloat(113).nextUp),
             (165, CGFloat(165).nextUp.nextUp),
+            (113, CGFloat(113).nextUp.nextUp.nextUp),
         ]
         for (headerY, viewportY) in observations {
             let frame = CGRect(x: 16, y: headerY, width: 361, height: 121.0 / 3)

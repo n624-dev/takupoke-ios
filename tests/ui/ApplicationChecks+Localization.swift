@@ -280,10 +280,10 @@ extension ApplicationChecks {
             device.orientation = orientation
             let observed = expectation(for: NSPredicate { _, _ in device.orientation == orientation }, evaluatedWith: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: 15), .completed)
-            let tab = app.tabBars.firstMatch
-            let home = tab.buttons[ui("ホーム", "Home")]
-            XCTAssertTrue(home.waitForExistence(timeout: 15))
-            XCTAssertTrue(home.isHittable)
+            // #252: the native iPad tabs are at the top, not in a tab bar (NativeTabActivation.swift).
+            XCTAssertTrue(waitForNativeTab(ui("ホーム", "Home"), in: app, timeout: 15), app.debugDescription)
+            let home = app.buttons[ui("ホーム", "Home")].firstMatch
+            XCTAssertTrue(home.isHittable, app.debugDescription)
             let raster = XCUIScreen.main.screenshot().image.cgImage
             let displayWidth = CGFloat(raster?.width ?? 0) / UIScreen.main.scale
             let content = app.collectionViews.firstMatch
@@ -298,7 +298,7 @@ extension ApplicationChecks {
             } else {
                 XCTAssertGreaterThan(app.frame.height, app.frame.width, "Require a portrait app window")
             }
-            let window = ObservedScreenGeometry.windowFrame(containing: tab.frame, app: app.frame,
+            let window = ObservedScreenGeometry.windowFrame(containing: home.frame, app: app.frame,
                 windows: app.windows.allElementsBoundByAccessibilityElement.map(\.frame), scale: UIScreen.main.scale)
             captureWarningEvidence("localized-ipad-" + name, anchor: home, viewport: window, systemScreen: true)
         }
@@ -327,17 +327,26 @@ extension ApplicationChecks {
 
     func selectSystemAppLanguage(_ name: String) {
         let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        preferences.launch()
-        let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
-        for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
-        XCTAssertTrue(apps.isHittable, preferences.debugDescription)
-        apps.tap()
+        // Some Settings launches never build the Apps list (cells=0 for minutes, 49557103784 and
+        // 50831879341); a relaunch showed it within 0.1 s. Open it again once in a new launch.
+        for launch in 1...2 {
+            preferences.launch()
+            let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch
+            for _ in 0..<6 where !apps.isHittable { preferences.swipeUp() }
+            XCTAssertTrue(apps.isHittable, preferences.debugDescription)
+            apps.tap()
+            // Wait for the Apps page itself; the previous list stays on screen during the push animation.
+            XCTAssertTrue(preferences.navigationBars["Apps"].waitForExistence(timeout: 10), preferences.debugDescription)
+            let listed = preferences.navigationBars["Apps"].exists
+                && preferences.collectionViews.firstMatch.cells.firstMatch.waitForExistence(timeout: 20)
+            if listed || launch == 2 { break }
+            print("TAKUPOKE_SETTINGS_APPS_EMPTY relaunch=1")
+            preferences.terminate()
+        }
         // Scroll the alphabetical Apps list instead of searching. The Settings search field's
         // keyboard did not appear on loaded iOS 27 runners (release 49168143989, both language cases),
         // and Settings runs outside the fixture, so the fixture cannot report that OS path.
         let entry = preferences.cells.containing(.staticText, identifier: "Takupoke").firstMatch
-        // Wait for the Apps page itself; the previous list stays on screen during the push animation.
-        XCTAssertTrue(preferences.navigationBars["Apps"].waitForExistence(timeout: 10), preferences.debugDescription)
         for _ in 0..<20 where !(entry.exists && entry.isHittable) { preferences.swipeUp() }
         XCTAssertTrue(entry.isHittable, preferences.debugDescription)
         entry.tap()

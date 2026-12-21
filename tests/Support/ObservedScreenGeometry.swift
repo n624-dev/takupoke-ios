@@ -100,8 +100,10 @@ enum ObservedScreenGeometry {
         let pixel = (value * scale).rounded()
         let pixelEdge = pixel / scale
         // Measure rounding noise in the observed points. Scaling the difference
-        // can turn two representable point steps into three pixel-coordinate steps.
-        guard pixelEdge.isFinite, value >= pixelEdge.nextDown.nextDown, value <= pixelEdge.nextUp.nextUp else {
+        // can turn two representable point steps into three pixel-coordinate steps. A sum of bar
+        // frames reached three steps (a viewport edge at 113.00000000000004 on iOS 27, 2026-12-22).
+        guard pixelEdge.isFinite, value >= pixelEdge.nextDown.nextDown.nextDown,
+              value <= pixelEdge.nextUp.nextUp.nextUp else {
             return nil
         }
         return pixel

@@ -74,7 +74,14 @@ struct WidgetSnapshot: Codable, Equatable {
     var language: String? = nil
 
     static var displayLanguage: String? {
-        Bundle.main.preferredLocalizations.first.map { "\($0)-\(Locale.current.region?.identifier ?? "")" }
+        // Locale.region needs macOS 13; the Swift package still builds the shared code for macOS 12.
+        let region: String?
+        if #available(macOS 13, *) {
+            region = Locale.current.region?.identifier
+        } else {
+            region = Locale.current.regionCode
+        }
+        return Bundle.main.preferredLocalizations.first.map { "\($0)-\(region ?? "")" }
     }
 
     static var japanCalendar: Calendar {

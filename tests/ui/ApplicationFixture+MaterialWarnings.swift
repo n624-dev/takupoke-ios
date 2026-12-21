@@ -37,7 +37,9 @@ enum SimulatorMaterialWarningFixture {
         } catch {
             // Simulate a provider whose worker takes time to return after the
             // app has cancelled it. No source or result is written while held.
-            Thread.sleep(forTimeInterval: 12)
+            // 30 s, not 12 s: on a loaded runner each screen query took about 6 s, and the
+            // check missed the waiting state before its screenshot (2026-12-22, iOS 26).
+            Thread.sleep(forTimeInterval: 30)
             throw error
         }
         throw MaterialError.providerReadFailed
