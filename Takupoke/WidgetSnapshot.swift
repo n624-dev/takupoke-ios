@@ -3,8 +3,10 @@ import Foundation
 import WidgetKit
 #endif
 
-/// Today's lessons shared with the Home Screen widget (#250 prototype). The app writes this small
-/// JSON into the App Group; the SQLite database is never shared with the extension.
+/// What the Home Screen and Lock Screen widgets show (#251). The app writes this small JSON into the
+/// App Group; the SQLite database is never shared with the extension. Days are school days in Japan
+/// time (yyyy-MM-dd). The app writes the days from Monday of the shown week through 13 days after the
+/// day it wrote them, so the widgets keep working for a week without opening the app.
 struct WidgetSnapshot: Codable, Equatable {
     struct Lesson: Codable, Equatable {
         /// The class name as the app displays it.
@@ -13,27 +15,59 @@ struct WidgetSnapshot: Codable, Equatable {
         var end: Date
         /// The same time text as the Home lesson row, or nil when the time is unconfirmed.
         var time: String?
+        var startPeriod: Int
+        var endPeriod: Int
         var subject: String
         var room: String
         var changed: Bool
     }
 
-    enum Display: Equatable {
-        case lesson(Lesson, inProgress: Bool, showsClass: Bool)
-        /// Every lesson of the day has ended.
-        case finished
-        /// The day has no lessons.
-        case noLessons
-        /// The snapshot is for another day; the app has to be opened to refresh it.
-        case stale
+    struct Day: Codable, Equatable {
+        var day: String
+        /// The day's heading in the week widget, formatted by the app (JapaneseDateDisplay.monthDayWithWeekday).
+        var dateText = ""
+        /// Canceled lessons are left out.
+        var lessons: [Lesson]
+        /// A full-day event title (for example a day without classes), shown when there are no lessons.
+        var note: String?
+        /// Indexes into `countdowns` of the ones Home shows on this day, in Home's order (CountdownCard.home).
+        var countdowns: [Int] = []
+        /// A weekday after the last day of the school-data period, kept only so the week widget can show
+        /// the week that contains that last day; it has no lessons and no other widget uses it.
+        var outsidePeriod = false
     }
 
-    static let currentVersion = 1
+    /// A row of the timetable changes list.
+    struct Change: Codable, Equatable {
+        var day: String
+        var dateText: String
+        var classes: String
+        var period: String
+        var summary: String
+    }
+
+    struct Event: Codable, Equatable {
+        var start: String
+        var end: String
+        var dateText: String
+        var title: String
+    }
+
+    /// A countdown shown on Home, at most three.
+    struct Countdown: Codable, Equatable {
+        var title: String
+        var start: String
+        var end: String
+    }
+
+    static let currentVersion = 2
     var version = WidgetSnapshot.currentVersion
-    /// The school day (yyyy-MM-dd, Japan time) the lessons belong to.
-    var day: String
-    /// Canceled lessons are left out.
-    var lessons: [Lesson]
+    var days: [Day]
+    /// Changes on or after the day the snapshot was written, in the order of the changes list.
+    var changes: [Change] = []
+    /// School events that had not ended on the day the snapshot was written, by start date.
+    var events: [Event] = []
+    var countdowns: [Countdown] = []
 
     static var japanCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -46,22 +80,129 @@ struct WidgetSnapshot: Codable, Equatable {
         return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 
-    func display(at date: Date) -> Display {
-        guard version == Self.currentVersion, day == Self.dayString(date) else { return .stale }
-        if lessons.isEmpty { return .noLessons }
-        let ordered = lessons.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
-        guard let next = ordered.first(where: { $0.end > date }) else { return .finished }
-        return .lesson(next, inProgress: next.start <= date, showsClass: Set(lessons.map(\.className)).count > 1)
+    static func date(of day: String) -> Date? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return japanCalendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
-    /// The times after `date` at which the widget's content changes: each lesson's start and end,
-    /// and the next midnight in Japan, when the snapshot becomes stale.
+    static func day(_ day: String, adding count: Int) -> String? {
+        guard let date = date(of: day), let moved = japanCalendar.date(byAdding: .day, value: count, to: date) else { return nil }
+        return dayString(moved)
+    }
+
+    /// Monday of the week the timetable shows on `day`: Saturday and Sunday show the next week, like the
+    /// timetable tab (SchoolDate.displayWeekStart).
+    static func displayWeekStart(of day: String) -> String? {
+        guard let date = date(of: day) else { return nil }
+        // Calendar weekday: 1 is Sunday. Monday-based: Monday 1 … Sunday 7.
+        let weekday = (japanCalendar.component(.weekday, from: date) + 5) % 7 + 1
+        return Self.day(day, adding: weekday >= 6 ? 8 - weekday : 1 - weekday)
+    }
+
+    private func entry(for day: String) -> Day? {
+        guard version == Self.currentVersion else { return nil }
+        return days.first { $0.day == day && !$0.outsidePeriod }
+    }
+
+    enum Today: Equatable {
+        /// The lessons that have not ended, the current or next one first.
+        case lessons([Lesson], inProgress: Bool, showsClass: Bool)
+        /// Every lesson of the day has ended.
+        case finished
+        /// The day has no lessons; `note` is its full-day event title, if any.
+        case noLessons(note: String?)
+        /// The snapshot does not cover the day; the app has to be opened to refresh it.
+        case stale
+    }
+
+    /// The next-lesson widget: the current or next lesson of the day and the ones after it.
+    func upcoming(at date: Date) -> Today {
+        guard let today = entry(for: Self.dayString(date)) else { return .stale }
+        if today.lessons.isEmpty { return .noLessons(note: today.note) }
+        let ordered = today.lessons.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+        let remaining = ordered.filter { $0.end > date }
+        guard let next = remaining.first else { return .finished }
+        return .lessons(remaining, inProgress: next.start <= date, showsClass: Set(today.lessons.map(\.className)).count > 1)
+    }
+
+    /// The today's-timetable widget: every lesson of the day in order, or nil when the day is not covered.
+    func today(at date: Date) -> Day? {
+        guard var today = entry(for: Self.dayString(date)) else { return nil }
+        today.lessons.sort { ($0.start, $0.end, $0.className) < ($1.start, $1.end, $1.className) }
+        return today
+    }
+
+    func showsClass(on day: Day) -> Bool { Set(day.lessons.map(\.className)).count > 1 }
+
+    /// The week's-timetable widget: Monday to Friday of the shown week, or nil when a day is missing.
+    func week(at date: Date) -> [Day]? {
+        guard let monday = Self.displayWeekStart(of: Self.dayString(date)) else { return nil }
+        guard version == Self.currentVersion else { return nil }
+        let days = (0..<5).compactMap { offset in Self.day(monday, adding: offset).flatMap { day in self.days.first { $0.day == day } } }
+        return days.count == 5 ? days : nil
+    }
+
+    /// The changes widget: changes on or after the day of `date`.
+    func upcomingChanges(at date: Date) -> [Change]? {
+        guard version == Self.currentVersion, covers(date) else { return nil }
+        let today = Self.dayString(date)
+        return changes.filter { $0.day >= today }
+    }
+
+    /// The school events widget: events that have not ended by the day of `date`.
+    func upcomingEvents(at date: Date) -> [Event]? {
+        guard version == Self.currentVersion, covers(date) else { return nil }
+        let today = Self.dayString(date)
+        return events.filter { $0.end >= today }
+    }
+
+    /// The phase of a countdown on a day, as on Home (Countdown.swift `CountdownPhase`, without `finished`).
+    enum CountdownPhase: Equatable {
+        /// Whole days until the start (1 or more).
+        case before(days: Int)
+        /// A one-day countdown on its day.
+        case today
+        case firstDay
+        case inProgress
+        case lastDay
+    }
+
+    /// The countdown widget: the Home countdowns that have not finished, with their phase on the day of `date`.
+    func countdowns(at date: Date) -> [(countdown: Countdown, phase: CountdownPhase)]? {
+        guard version == Self.currentVersion, covers(date) else { return nil }
+        let today = Self.dayString(date)
+        guard let shown = entry(for: today)?.countdowns else { return nil }
+        return shown.compactMap { index in
+            guard countdowns.indices.contains(index) else { return nil }
+            let countdown = countdowns[index]
+            if countdown.end < today { return nil }
+            if countdown.start > today {
+                guard let from = Self.date(of: today), let to = Self.date(of: countdown.start),
+                      let days = Self.japanCalendar.dateComponents([.day], from: from, to: to).day else { return nil }
+                return (countdown, .before(days: days))
+            }
+            if countdown.start == countdown.end { return (countdown, .today) }
+            if countdown.start == today { return (countdown, .firstDay) }
+            if countdown.end == today { return (countdown, .lastDay) }
+            return (countdown, .inProgress)
+        }
+    }
+
+    /// Whether the snapshot was written for a range that includes the day of `date`.
+    func covers(_ date: Date) -> Bool { entry(for: Self.dayString(date)) != nil }
+
+    /// The times after `date` at which a widget's content changes: each lesson's start and end, and
+    /// every midnight in Japan through the day after the last covered day (when the snapshot becomes stale).
     func refreshDates(after date: Date) -> [Date] {
-        var dates = Set(lessons.flatMap { [$0.start, $0.end] }.filter { $0 > date })
-        let calendar = Self.japanCalendar
-        if let midnight = calendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0, second: 0),
-                                            matchingPolicy: .nextTime) {
-            dates.insert(midnight)
+        var dates = Set(days.flatMap { $0.lessons.flatMap { [$0.start, $0.end] } }.filter { $0 > date })
+        if let last = days.map(\.day).max(), let end = Self.day(last, adding: 1).flatMap(Self.date(of:)) {
+            var midnight = Self.japanCalendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0, second: 0),
+                                                       matchingPolicy: .nextTime)
+            while let current = midnight, current <= end {
+                dates.insert(current)
+                midnight = Self.japanCalendar.date(byAdding: .day, value: 1, to: current)
+            }
         }
         return dates.sorted()
     }
@@ -86,10 +227,13 @@ enum WidgetAppGroup {
         return try encoder.encode(snapshot)
     }
 
+    /// A snapshot of another version (such as the #250 prototype's) reads as nil, which shows as stale.
     static func decode(_ data: Data) -> WidgetSnapshot? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        return try? decoder.decode(WidgetSnapshot.self, from: data)
+        guard let snapshot = try? decoder.decode(WidgetSnapshot.self, from: data),
+              snapshot.version == WidgetSnapshot.currentVersion else { return nil }
+        return snapshot
     }
 }
 
@@ -115,6 +259,26 @@ enum WidgetSnapshotStore {
         } catch {
             return
         }
+        reload()
+    }
+
+    /// Deletes the snapshot at the half-year switch (docs/private-data-lifecycle.md); the widgets then
+    /// show that the app has to be opened. Returns false when a snapshot remains.
+    @discardableResult
+    static func remove() -> Bool {
+        guard let url else { return true }
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch CocoaError.fileNoSuchFile {
+            return true
+        } catch {
+            return !FileManager.default.fileExists(atPath: url.path)
+        }
+        reload()
+        return true
+    }
+
+    private static func reload() {
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif

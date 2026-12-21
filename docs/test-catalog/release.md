@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`022ae42b9f20930653869633787b565073c927e4b4806fc238cb8425f92b0b3d`
+`e9a50e801a64726344067faf3434f2635b5df84527eaf25d530c43088c61057a`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -18,6 +18,7 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - [Takupoke/NextLessonWidgetText.swift](../../Takupoke/NextLessonWidgetText.swift)
 - [Takupoke/Takupoke.entitlements](../../Takupoke/Takupoke.entitlements)
 - [Takupoke/WidgetSnapshot.swift](../../Takupoke/WidgetSnapshot.swift)
+- [Takupoke/WidgetSnapshotBuilder.swift](../../Takupoke/WidgetSnapshotBuilder.swift)
 - [TakupokeWidget/Info.plist](../../TakupokeWidget/Info.plist)
 - [TakupokeWidget/NextLessonWidget.swift](../../TakupokeWidget/NextLessonWidget.swift)
 - [TakupokeWidget/TakupokeWidget.entitlements](../../TakupokeWidget/TakupokeWidget.entitlements)
@@ -59,10 +60,13 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 
 ## [tests/WidgetSnapshotTests.swift](../../tests/WidgetSnapshotTests.swift)
 
-- `testShowsTheNextOrCurrentLessonAndThenTheEndOfTheDay`
-- `testAnotherDayOrFormatIsStale`
+- `testShowsTheCurrentOrNextLessonFollowedByTheRestAndThenTheEndOfTheDay`
+- `testDaysOutsideTheSnapshotOrAnotherFormatAreStale`
 - `testClassIsShownOnlyForSeveralClasses`
-- `testRefreshesAtEveryLessonBoundaryAndAtMidnight`
+- `testWeekShowsMondayToFridayAndTheNextWeekOnWeekends`
+- `testWeekOfThePeriodsLastDayKeepsItsLaterWeekdaysOnlyForTheWeekWidget`
+- `testChangesEventsAndCountdownsFromTheDayOfTheEntry`
+- `testRefreshesAtEveryLessonBoundaryAndAtEachMidnightUntilTheSnapshotEnds`
 - `testRoundTripAndAltStoreGroupIdentifier`
 
 ## [tests/test_ci_scope.py](../../tests/test_ci_scope.py)

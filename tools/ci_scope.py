@@ -56,7 +56,7 @@ APP_AREAS = {
         # #237: one check run is shown on the status screen and every file detail screen.
         r"FileCheckRun\.swift", r"FileCheckCenter\.swift",
         # #250: the widget snapshot is written by the app shell and its App Group is a signing change.
-        r"WidgetSnapshot\.swift", r"NextLessonWidgetText\.swift", r"Takupoke\.entitlements",
+        r"WidgetSnapshot(Builder)?\.swift", r"NextLessonWidgetText\.swift", r"Takupoke\.entitlements",
         # #252: size-class and fold decisions shared by the timetable and the links.
         r"AdaptiveLayout(\+\w+)?\.swift"),
         checks=(), tests=()),

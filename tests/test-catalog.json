@@ -708,6 +708,7 @@
         "Takupoke/NextLessonWidgetText.swift",
         "Takupoke/Takupoke.entitlements",
         "Takupoke/WidgetSnapshot.swift",
+        "Takupoke/WidgetSnapshotBuilder.swift",
         "TakupokeWidget/Info.plist",
         "TakupokeWidget/NextLessonWidget.swift",
         "TakupokeWidget/TakupokeWidget.entitlements",

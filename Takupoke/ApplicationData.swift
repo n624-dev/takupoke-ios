@@ -79,6 +79,17 @@ final class ApplicationData: ObservableObject {
         specialSchedules.$failed.removeDuplicates().sink { [weak self] _ in self?.checkCountdownWhenActive() }.store(in: &observations)
         specialSchedules.$records.sink { [weak self] _ in self?.checkCountdownWhenActive() }.store(in: &observations)
         specialSchedules.$sources.sink { [weak self] _ in self?.checkCountdownWhenActive() }.store(in: &observations)
+        // #251: rewrite the widgets' snapshot after analysis or saving, applied changes, edited
+        // countdowns, newly fetched events or names, and a new day.
+        for publisher in [materials.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                          specialSchedules.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                          schoolEvents.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                          mappings.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                          times.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                          countdown.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                          homeClock.$epoch.map { _ in () }.eraseToAnyPublisher()] {
+            publisher.sink { [weak self] in self?.scheduleWidgetSnapshot() }.store(in: &observations)
+        }
         mappings.$current.sink { [weak self] _ in
             self?.checkCountdownWhenActive()
             self?.checkNotificationsWhenActive()
@@ -89,13 +100,42 @@ final class ApplicationData: ObservableObject {
             .map { _ in
                 let defaults = UserDefaults.standard
                 return [defaults.string(forKey: "timetableSelectedClasses") ?? "", String(defaults.bool(forKey: "timetableInternationalStudent")),
+                        // #251: the changes widget follows the changes list's classes.
+                        defaults.string(forKey: "timetableChangeClasses") ?? "",
                         defaults.string(forKey: ChangeNormalizer.schoolYearSettingKey) ?? "",
                         String(defaults.object(forKey: "timetableIncludesChanges") as? Bool ?? true)]
             }.removeDuplicates()
             .sink { [weak self] _ in
                 self?.checkCountdownWhenActive()
                 self?.checkNotificationsWhenActive()
+                self?.scheduleWidgetSnapshot()
             }.store(in: &observations)
+    }
+
+    private var widgetSnapshotScheduled = false
+
+    /// Coalesces the changes of half a second into one snapshot (#251). objectWillChange fires before
+    /// the new value is stored; the snapshot is built after it. Nothing is built while a source is
+    /// loading or analyzing; the change that ends it schedules the snapshot again.
+    func scheduleWidgetSnapshot() {
+        guard !widgetSnapshotScheduled else { return }
+        widgetSnapshotScheduled = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard let self else { return }
+            self.widgetSnapshotScheduled = false
+            self.publishWidgetSnapshot()
+        }
+    }
+
+    private func publishWidgetSnapshot() {
+        guard readyForCurrentPeriod, !preparing, UIApplication.shared.isProtectedDataAvailable,
+              !materials.busy, !specialSchedules.busy, !schoolEvents.busy else { return }
+        switch WidgetSnapshotBuilder.make(from: self, at: homeClock.currentDate) {
+        case .snapshot(let snapshot): WidgetSnapshotStore.publish(snapshot)
+        case .noClass: WidgetSnapshotStore.remove()
+        case .notReady: break
+        }
     }
 
     private var countdownUpdateScheduled = false
@@ -160,6 +200,9 @@ final class ApplicationData: ObservableObject {
                     FileManager.default.fileExists(atPath: base.appendingPathComponent($0).path)
                 }
                 ready = false
+                // #251: the widgets' snapshot holds school data; it is removed on every path of the switch
+                // (it also ends on the last day of its period, WidgetSnapshotBuilder.lastDay).
+                WidgetSnapshotStore.remove()
                 guard await stopPrivateWork(resetNotifications: true) else {
                     retentionFailure = !Task.isCancelled
                     retentionFailureReason = retentionFailure ? .notificationCleanup(recoveringInvalidMarker: invalid || recoverInvalidMarker) : nil

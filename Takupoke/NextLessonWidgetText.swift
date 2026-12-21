@@ -1,6 +1,6 @@
 import Foundation
 
-/// Text of the "next class" widget (#250 prototype). The extension compiles this file and bundles
+/// Text of the Home Screen and Lock Screen widgets (#251). The extension compiles this file and bundles
 /// the app's string catalog, so these keys are checked with the app's other strings.
 enum NextLessonWidgetText {
     static var name: String {
@@ -17,5 +17,57 @@ enum NextLessonWidgetText {
     static var noLessons: String { String(localized: "授業はありません。") }
     static var stale: String {
         String(localized: "アプリを開くと今日の予定を表示します。", comment: "Widget message when it has no data for today yet.")
+    }
+    static var later: String {
+        String(localized: "このあと", comment: "Widget heading above the lessons after the next or current one.")
+    }
+
+    static var todayName: String { String(localized: "今日の予定") }
+    static var todayDescription: String {
+        String(localized: "今日の授業を順に表示します。", comment: "Description of the today's-timetable widget in the widget gallery.")
+    }
+    static var weekName: String {
+        String(localized: "今週の時間割", comment: "Name of the week's-timetable widget. On Saturday and Sunday it shows the next week.")
+    }
+    static var weekDescription: String {
+        String(localized: "月曜から金曜までの時間割を表示します。土曜と日曜は次の週を表示します。",
+               comment: "Description of the week's-timetable widget in the widget gallery.")
+    }
+    static var changesName: String { String(localized: "時間割変更一覧") }
+    static var changesDescription: String {
+        String(localized: "今日以降の時間割変更を表示します。", comment: "Description of the timetable-changes widget in the widget gallery.")
+    }
+    static var noChanges: String {
+        String(localized: "今日以降の時間割変更はありません。", comment: "Timetable-changes widget message when there is no change from today on.")
+    }
+    static var eventsName: String { String(localized: "学校行事") }
+    static var eventsDescription: String {
+        String(localized: "これからの学校行事を表示します。", comment: "Description of the school-events widget in the widget gallery.")
+    }
+    static var noEvents: String {
+        String(localized: "これからの学校行事はありません。", comment: "School-events widget message when no saved event is upcoming.")
+    }
+    static var countdownName: String { String(localized: "カウントダウン") }
+    static var countdownDescription: String {
+        String(localized: "ホームと同じカウントダウンを最大3件表示します。", comment: "Description of the countdown widget in the widget gallery.")
+    }
+    static var noCountdowns: String {
+        String(localized: "ホームに表示するカウントダウンはありません。", comment: "Countdown widget message when no countdown is shown on Home.")
+    }
+    /// The countdown phase labels are Home's (CountdownView.swift `CountdownDisplayText`).
+    static func phase(_ phase: WidgetSnapshot.CountdownPhase) -> String {
+        switch phase {
+        case .before(let days): String(localized: "まで あと\(days)日", comment: "Number of days before a countdown event begins.")
+        case .today: String(localized: "今日", comment: "A countdown event occurs today.")
+        case .firstDay: String(localized: "今日から", comment: "The first day of a multi-day countdown event.")
+        case .inProgress: String(localized: "期間中", comment: "A multi-day countdown event is in progress.")
+        case .lastDay: String(localized: "最終日", comment: "The final day of a multi-day countdown event.")
+        }
+    }
+    static func period(_ start: Int, _ end: Int) -> String {
+        start == end ? String(localized: "\(start)限") : String(localized: "\(start)〜\(end)限")
+    }
+    static func moreLessons(_ count: Int) -> String {
+        String(localized: "ほか\(count)件", comment: "Widget note that more lessons or rows did not fit. Argument is how many.")
     }
 }

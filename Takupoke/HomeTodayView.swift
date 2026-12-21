@@ -178,7 +178,6 @@ struct HomeTodayView: View {
         guard let midnight = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day)) else { return }
         let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
         var intervals = [TimetableBoundaryClock.Interval]()
-        var widgetLessons = [WidgetSnapshot.Lesson]()
         for className in classes {
             let blocks = plan.blocks(for: className, isInternationalStudent: international, matchedByRule: isMappedInternational)
             for (index,block) in blocks.enumerated() {
@@ -187,38 +186,12 @@ struct HomeTodayView: View {
                     intervals.append(.init(id:className+":\(index)",start:midnight.addingTimeInterval(Double(range.lowerBound)*60),
                         end:midnight.addingTimeInterval(Double(range.upperBound)*60)))
                 }
-                if let first = ranges.map(\.lowerBound).min(), let last = ranges.map(\.upperBound).max(),
-                   let lesson = widgetLesson(block, className: className, start: midnight.addingTimeInterval(Double(first)*60),
-                                             end: midnight.addingTimeInterval(Double(last)*60)) {
-                    widgetLessons.append(lesson)
-                }
             }
         }
         homeClock.configure(intervals)
-        // #250 prototype: share today's lessons with the widget once every source has loaded, so a
-        // loading or failed state never replaces the last complete snapshot.
-        if ready && !loadFailed && !classes.isEmpty {
-            WidgetSnapshotStore.publish(WidgetSnapshot(day: day.iso8601, lessons: widgetLessons))
-        }
-    }
-
-    /// A lesson as the widget shows it, with the same names as the Home row; canceled lessons are left out.
-    private func widgetLesson(_ block: TimetableSchedule.GridBlock, className: String, start: Date, end: Date) -> WidgetSnapshot.Lesson? {
-        var changed = false, raw = false
-        switch block.content {
-        case .change(let change):
-            if change.isCancellation { return nil }
-            changed = true
-        case .special: raw = true
-        case .normal: break
-        }
-        let names = names(for: block)
-        let source = names.detailSubject.isEmpty ? NSLocalizedString("変更を確認", comment: "Fallback description for a change with no subject name.") : names.detailSubject
-        let subject = raw ? TimetableDisplayText.cardLine(TimetableDisplayText.kana(source)) : TimetableDisplayText.continuous(source)
-        return WidgetSnapshot.Lesson(className: TimetableDisplayText.className(className), start: start, end: end,
-            time: schedule.cardTime(block, on: day, className: className).map(TimetableDisplayText.clockRange),
-            subject: TimetableDisplayText.cellSubject(subject),
-            room: TimetableDisplayText.continuous(raw ? names.room : names.cellRoom), changed: changed)
+        // #251: ApplicationData writes the widgets' snapshot (WidgetSnapshotBuilder); Home only asks for
+        // it when it shows the day, for example after returning to the app.
+        ApplicationData.shared.scheduleWidgetSnapshot()
     }
 
     private var visibleClassBlocks: [(name: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange])] {
