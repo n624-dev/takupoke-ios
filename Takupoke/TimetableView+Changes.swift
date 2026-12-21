@@ -104,12 +104,8 @@ extension TimetableView {
             let period = change.period.isEmpty ? String(localized: "時限未記載", comment: "Missing period in the timetable changes list.") : TimetableDisplayText.changePeriod(change)
             Text(String(localized: "\(TimetableDisplayText.classNames(classes)) · \(period)", comment: "Timetable change row metadata under its date heading. Arguments are the class names and period label."))
                 .font(.caption).foregroundStyle(.secondary)
-            parts.enumerated().reduce(Text(verbatim: "")) { text, item in
-                let part = Text(verbatim: TimetableDisplayText.kana(item.element.text))
-                    .fontWeight(item.element.emphasized ? .bold : .regular)
-                return item.offset == 0 ? part : text + Text(verbatim: ChangeComparison.separator) + part
-            }
-            .font(.subheadline)
+            Text(Self.summary(parts))
+                .font(.subheadline)
             if change.retainedFrom != nil { Text("前回結果・対象クラス確認待ち").font(.caption).foregroundStyle(.secondary) }
             if change.detailPeriods == nil {
                 Text("時間割・ホームに未反映").font(.caption).foregroundStyle(.secondary)
@@ -117,6 +113,16 @@ extension TimetableView {
             if !change.displayedNote.isEmpty { Text(TimetableDisplayText.kana(change.displayedNote)).font(.caption).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The row's parts in one text, the emphasized ones bold.
+    private static func summary(_ parts: [ChangeComparison.Part]) -> AttributedString {
+        parts.enumerated().reduce(into: AttributedString()) { text, item in
+            if item.offset > 0 { text += AttributedString(ChangeComparison.separator) }
+            var part = AttributedString(TimetableDisplayText.kana(item.element.text))
+            if item.element.emphasized { part.inlinePresentationIntent = .stronglyEmphasized }
+            text += part
+        }
     }
 
     func changeSelection(for change: ScheduleChange) -> ChangeSelection {

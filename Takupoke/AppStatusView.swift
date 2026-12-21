@@ -490,7 +490,7 @@ struct BackgroundRefreshDetailView: View {
         return switch record.lastExecutionResult {
         case .completed: NSLocalizedString("完了", comment: "Background update run result.")
         case .cancelled: NSLocalizedString("時間切れで中断", comment: "Background update run result: iOS ended the run's time first.")
-        case .skipped: NSLocalizedString("実行できる状態でないため省略", comment: "Background update run result: the data was locked or another run was in progress.")
+        case .skipped: NSLocalizedString("実行できる状態でないため省略", comment: "Background update run result: the saved data was locked or could not be prepared.")
         case nil: NSLocalizedString("実行中または終了を記録できませんでした", comment: "Background update run result: no end was recorded.")
         }
     }

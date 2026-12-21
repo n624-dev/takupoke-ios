@@ -52,13 +52,36 @@ SUBJECT
             self.skipTest("Swift required to execute production list presentation")
         model = (ROOT / "Takupoke/MappingModels.swift").read_text()
         view = (ROOT / "Takupoke/TimetableView+Changes.swift").read_text()
-        self.assertIn("selection.comparison.summary", view)
+        self.assertIn("selection.comparison.summaryParts", view)
         program = '''import Foundation
 enum PDFDisplayText { static func continuous(_ value: String) -> String { value } }
 struct ScheduleChange {
+    enum Kind: Equatable { case cancellation, makeup, change, roomChange, unclassified }
     var detailPeriods: [Int]? = [1]
     var before_subject = "", after_subject = "", teacher = "", room = ""
-    var isCancellation = false, isMakeup = false, cardKindLabel = "変更"
+    var kind = Kind.change
+    var isCancellation: Bool { kind == .cancellation }
+    var isMakeup: Bool { kind == .makeup }
+    var isRoomChange: Bool { kind == .roomChange }
+}
+extension TimetableDisplayText {
+    static func changeKind(_ change: ScheduleChange) -> String {
+        switch change.kind {
+        case .cancellation: return "休講"
+        case .makeup: return "補講"
+        case .change: return "変更"
+        case .roomChange: return "教室変更"
+        case .unclassified: return ""
+        }
+    }
+}
+/// Only the colon form is needed here; the real splitter is covered by MappingRulesTests.
+struct MappingRules {
+    static let empty = MappingRules()
+    func separatingRoomChange(_ source: String) -> TimetableLessonNames {
+        let parts = source.split(separator: "：", maxSplits: 1).map(String.init)
+        return TimetableLessonNames(subject: parts[0], room: parts.count > 1 ? parts[1] : "")
+    }
 }
 MODELS
 @main struct Probe {
@@ -68,10 +91,18 @@ MODELS
         let names = ChangePresentation(before: .init(subject: ""), after: .init(subject: "架空未登録B"))
         let change = ScheduleChange()
         let inferred = ChangeComparison(change: change, names: names, candidates: [1: [base]])
-        precondition(inferred.summary == "科目変更　架空正式科目A → 架空未登録B")
-        precondition(ChangeComparison(change: change, names: names, candidates: [1: [base, base]]).summary == "時間割変更　変更後の科目 架空未登録B")
+        // #258: the row reads 「kind　before →　after」 with formal names.
+        precondition(inferred.summary == "変更　架空正式科目A →　架空未登録B", inferred.summary)
+        let ambiguous = ChangeComparison(change: change, names: names, candidates: [1: [base, base]]).summary
+        precondition(ambiguous == "変更　架空未登録B", ambiguous)
         let explicit = ChangePresentation(before: mapped, after: .init(subject: "架空正式科目A"))
-        precondition(ChangeComparison(change: change, names: explicit, candidates: [:]).summary == "時間割変更　科目 架空正式科目A")
+        let same = ChangeComparison(change: change, names: explicit, candidates: [:]).summary
+        precondition(same == "変更　架空正式科目A", same)
+        var moved = ScheduleChange(after_subject: "架空科目C：架空教室D", kind: .roomChange)
+        let room = ChangeComparison(change: moved, names: .source(moved), candidates: [1: [base]]).summary
+        precondition(room == "教室変更　架空科目C　教室：架空教室D", room)
+        moved.kind = .unclassified
+        precondition(ChangeComparison(change: moved, names: .source(moved), candidates: [:]).heading == "授業・行事")
         precondition(base.names.cellSubject == "架空略A")
     }
 }

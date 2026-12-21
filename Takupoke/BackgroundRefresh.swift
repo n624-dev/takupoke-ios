@@ -50,11 +50,8 @@ import Foundation
 
     /// Whether iOS holds a request for this app now; nil when it could not be read.
     static func pendingRequestExists() async -> Bool? {
-        await withCheckedContinuation { continuation in
-            BGTaskScheduler.shared.getPendingTaskRequests { requests in
-                continuation.resume(returning: requests.contains { $0.identifier == identifier })
-            }
-        }
+        let id = identifier
+        return await BGTaskScheduler.shared.pendingTaskRequests().contains { $0.identifier == id }
     }
 
     static func recordExecution(at date: Date = Date(), defaults: UserDefaults = .standard) {

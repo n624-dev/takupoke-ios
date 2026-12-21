@@ -138,7 +138,7 @@ extension TimetableView {
         case .change(let change):
             names = mappings.names(for: change).after
             let changeKind = TimetableDisplayText.changeKind(change)
-            let named = changeKind.isEmpty ? String(localized: "時間割変更") : changeKind
+            let named = changeKind.isEmpty ? String(localized: "授業・行事") : changeKind  // as in the list (#258)
             kind = change.retainedFrom == nil ? named : String(localized: "前回結果の\(named)", comment: "VoiceOver for a retained timetable change. Argument is the change kind.")
         }
         let periods = block.startPeriod == block.endPeriod ? TimetableDisplayText.periodLabel(block.startPeriod) :

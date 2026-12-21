@@ -128,7 +128,10 @@ struct ServiceStatusView: View {
                 .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.primary, lineWidth: selected ? 2 : 0))
         }
         .buttonStyle(.plain)
-        .onHover { inside in if inside { selectedDay = day } }
+        // Pointing away closes the day it opened.
+        .onHover { inside in
+            if inside { selectedDay = day } else if selectedDay?.id == day.id { selectedDay = nil }
+        }
         .accessibilityLabel(Text("\(JapaneseDateDisplay.full(day.date))：\(presentation.title)"))
         .accessibilityHint(Text("その日の状態と停止時間を表示します。"))
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -140,6 +143,8 @@ struct ServiceStatusView: View {
                 // Large text that does not fit next to the grid uses a sheet instead.
                 .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
                 .presentationDetents([.medium])
+                // Another day stays tappable while one is open, so choosing it switches the details (#260).
+                .presentationBackgroundInteraction(.enabled)
         }
     }
 

@@ -7,9 +7,13 @@ extension MappingRules {
         try! JSONDecoder().decode(MappingRules.self, from: Data(#"{"subjects":[],"teachers":[],"rooms":[]}"#.utf8))
     }()
 
+    /// The caller passes only the field text. The 教室変更 colon form 「架空科目A：架空教室B」 (#258) is read
+    /// as such; a parenthesis is left to `separatingChangeField`, which confirms it with the name data.
     func isInternationalStudentChangeField(_ source: String, className: String, schoolYear: Int?) -> Bool {
-        isInternationalStudentSubject(separatingChangeField(source, className: className,
-            schoolYear: schoolYear).subject, className: className)
+        let lesson = source.contains(where: { $0 == "：" || $0 == ":" })
+            ? separatingRoomChange(source, className: className, schoolYear: schoolYear)
+            : separatingChangeField(source, className: className, schoolYear: schoolYear)
+        return isInternationalStudentSubject(lesson.subject, className: className)
     }
 
     private func presenting(_ names: TimetableLessonNames, className: String,

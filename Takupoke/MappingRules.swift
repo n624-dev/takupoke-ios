@@ -125,8 +125,10 @@ struct MappingRules: Codable, Equatable {
     }
 
     func shortSubject(for change: ScheduleChange, in lessons: [PDFLesson]) -> String? {
-        let source = separatingChangeField(change.after_subject, className: change.displayClassName,
-            schoolYear: SchoolDate(iso8601: change.change_date)?.schoolYear).subject
+        let year = SchoolDate(iso8601: change.change_date)?.schoolYear
+        let source = change.isRoomChange
+            ? separatingRoomChange(change.after_subject, className: change.displayClassName, schoolYear: year).subject
+            : separatingChangeField(change.after_subject, className: change.displayClassName, schoolYear: year).subject
         guard let canonical = canonicalSubject(source, className: change.displayClassName) else { return nil }
         let candidates = Set(lessons.compactMap { lesson -> String? in
             guard lesson.className == change.displayClassName,

@@ -13,7 +13,7 @@ struct BackgroundRefreshDiagnostics: Codable, Equatable {
         case completed
         /// iOS ended the run's time before the checks finished.
         case cancelled
-        /// The run started while the saved data was locked or another run was still going.
+        /// The run checked nothing: the saved data was locked or could not be prepared.
         case skipped
     }
 

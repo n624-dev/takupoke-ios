@@ -17,7 +17,8 @@ extension TimetableView {
         let times = Set(ranges.map(TimetableDisplayText.periodTime)).sorted()
         return VStack(spacing: 0) {
             Text("時限").font(periodHeadingFont)
-            ForEach(1...8, id: \.self) { period in
+            // Two-digit periods (#259) can be wider than the times.
+            ForEach(1...TimetablePeriods.limit, id: \.self) { period in
                 Text(period, format: .number.locale(JapaneseDateDisplay.locale)).font(.system(size: 15 * (standard ? 1 : gridScale), weight: .semibold))
             }
             ForEach(times, id: \.self) { time in

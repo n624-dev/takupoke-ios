@@ -276,7 +276,7 @@ struct ChangeComparison {
         return groups.compactMap { $0.pairs.first { $0.field == field } }
             .map { after ? $0.after : $0.before }
             .filter { !$0.isEmpty && seen.insert($0).inserted }
-            .joined(separator: Bundle.main.preferredLocalizations.first == "en" ? " · " : "　")
+            .joined(separator: JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? " · " : "　")
     }
 
     /// The list row by kind (#258): 休講 = the cancelled lesson, 補講 = the lesson held, 変更 = the lesson
@@ -318,6 +318,6 @@ struct ChangeComparison {
         summaryParts.map(\.text).joined(separator: Self.separator)
     }
 
-    static var separator: String { Bundle.main.preferredLocalizations.first == "en" ? " " : "　"
+    static var separator: String { JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? " " : "　"
     }
 }

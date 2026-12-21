@@ -611,6 +611,8 @@ METHOD
 APPLY_PIPELINE_RESULT
 CANCEL_OPERATION
 }
+extension Notification.Name { static let fileChecksCancelled = Notification.Name("fileChecksCancelled") }
+enum FileCheckCancellation { static let userInitiatedKey = "userInitiated" }
 @main struct Probe {
     @MainActor static func main() async {
         let model = MaterialsModel()
@@ -658,7 +660,7 @@ CANCEL_OPERATION
 }
 '''.replace("METHOD", method) \
            .replace("APPLY_PIPELINE_RESULT", block(source, "private func applyPipelineResult(")) \
-           .replace("CANCEL_OPERATION", block(source, "func cancelCurrentOperation()")) \
+           .replace("CANCEL_OPERATION", block(source, "func cancelCurrentOperation(")) \
            .replace("PENDING_SELECTIONS", block((ROOT / "Takupoke/SelectedFileSource.swift").read_text(), "struct PendingFileSelections")) \
            .replace("CANCELLATION", block((ROOT / "Takupoke/StatusPresentation.swift").read_text(), "enum FileOperationOutcome")) \
            .replace("REFRESH_QUEUE", block((ROOT / "Takupoke/SelectedFileSource.swift").read_text(), "struct FileRefreshQueue"))

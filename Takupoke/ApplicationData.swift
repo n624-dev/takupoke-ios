@@ -44,7 +44,7 @@ final class ApplicationData: ObservableObject {
     }
     var retentionFailureMessage: String { retentionFailureReason?.message ?? SchoolDataRetention.Failure.cleanup.message }
     private var preparing = false
-    private var backgroundRefresh: Task<Void, Never>?
+    private var backgroundRefresh: Task<Bool, Never>?  // true when the run checked something (#261)
     private var observations = Set<AnyCancellable>()
     private let eventsNetwork = NWPathMonitor()
 
@@ -231,7 +231,7 @@ final class ApplicationData: ObservableObject {
         // Hide the previous half even while an older refresh is unwinding.
         if ready && !readyForCurrentPeriod { ready = false }
         backgroundRefresh?.cancel()
-        if let task = backgroundRefresh { await task.value }
+        if let task = backgroundRefresh { _ = await task.value }
         guard await prepare(), UIApplication.shared.applicationState != .background else { return }
         schoolEvents.setSourceChecksActive(true)
         materials.loadIfNeeded()
@@ -265,8 +265,9 @@ final class ApplicationData: ObservableObject {
             BackgroundRefresh.recordExecutionEnd(.skipped)
             return
         }
-        let task = Task { @MainActor in
-            guard await self.prepare(), !Task.isCancelled else { return }
+        let task = Task { @MainActor () -> Bool in
+            guard await self.prepare() else { return false }
+            guard !Task.isCancelled else { return true }
             self.setFileMonitoring(false)
             // The protected endpoints are never downloaded or authenticated
             // here; only their public revisions are checked.
@@ -284,13 +285,15 @@ final class ApplicationData: ObservableObject {
                 await self.countdown.waitForNotificationReconciliation()
                 await scheduleNotices
             }
+            return true
         }
         backgroundRefresh = task
-        await withTaskCancellationHandler {
+        let ran = await withTaskCancellationHandler {
             await task.value
         } onCancel: { task.cancel() }
         backgroundRefresh = nil
-        BackgroundRefresh.recordExecutionEnd(task.isCancelled || Task.isCancelled ? .cancelled : .completed)
+        // A run whose data could not be prepared checked nothing (#261).
+        BackgroundRefresh.recordExecutionEnd(!ran ? .skipped : task.isCancelled || Task.isCancelled ? .cancelled : .completed)
     }
 
     private func checkRevisionsInBackground() async {

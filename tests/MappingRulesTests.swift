@@ -123,6 +123,8 @@ final class MappingRulesTests: XCTestCase {
         standardPayload["teacherContexts"] = []
         let standard = try JSONDecoder().decode(MappingRules.self, from: JSONSerialization.data(withJSONObject: standardPayload))
         XCTAssertTrue(standard.isInternationalStudentChangeField("架空正式科目A（架空教員A）", className: "2_IT", schoolYear: 2033))
+        // #258: a room change written 「科目：教室」 still hides an international-student lesson.
+        XCTAssertTrue(rules.isInternationalStudentChangeField("架空正式科目A：架空教室B", className: "2_IT", schoolYear: 2032))
     }
 
     private func rules(teachers: [[String: Any]]? = nil, rooms: [[String: Any]]? = nil,

@@ -24062,7 +24062,7 @@
       }
     },
     "実行できる状態でないため省略": {
-      "comment": "Background update run result: the data was locked or another run was in progress.",
+      "comment": "Background update run result: the saved data was locked or could not be prepared.",
       "extractionState": "manual",
       "localizations": {
         "en": {

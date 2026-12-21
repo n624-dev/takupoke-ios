@@ -151,7 +151,7 @@ final class BGAppRefreshTaskRequest {
     static let shared = BGTaskScheduler()
     var submitted = 0
     func submit(_ request: BGAppRefreshTaskRequest) throws { submitted += 1 }
-    func getPendingTaskRequests(completionHandler: @escaping ([BGTaskRequest]) -> Void) { completionHandler([]) }
+    func pendingTaskRequests() async -> [BGTaskRequest] { [] }
 }
 '''
         probe = r'''
@@ -2579,7 +2579,7 @@ WORKERS
     let mappings = Material(), times = Material(), links = Material(), account = Material()
     let notifications = ScheduleNotices(), countdown = Countdown()
     var loadedPeriod: Int? = 1
-    var backgroundRefresh: Task<Void, Never>?
+    var backgroundRefresh: Task<Bool, Never>?
     var finished = false
     var ready = true, readyForCurrentPeriod = true
     var prepareCalls = 0
