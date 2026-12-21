@@ -190,7 +190,6 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(ci_scope.plan(self.repository.root, "workflow_dispatch", self.repository.base, "auto")["suite"],
                          "none")
 
-
     def test_dispatch_tests_run_only_the_named_tests_and_areas(self):
         self.repository.write("docs/guide.md", "changed\n")
         self.repository.commit()
@@ -213,9 +212,10 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(ci_scope.plan(self.repository.root, "push", self.repository.base, "", "syllabus")["suite"], "none")
 
     def test_dispatch_tests_refuse_unknown_names_and_the_shared_area(self):
-        for names in ("testNoSuchCheck", "shared", " , ", "testIPadShowsTheTimetableSidePaneAndLinkColumns,typo"):
+        for names in ("testNoSuchCheck", "shared", " ", " , ", "testIPadShowsTheTimetableSidePaneAndLinkColumns,typo"):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 ci_scope.plan(ROOT, "workflow_dispatch", "", "auto", names)
+
 
 class AppAreaTests(unittest.TestCase):
     def test_every_app_entry_belongs_to_exactly_one_area(self):

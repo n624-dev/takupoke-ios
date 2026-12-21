@@ -6,8 +6,9 @@
 * none: documentation and Linux-only tooling; the Linux checks still run.
 
 A manual dispatch is full unless it asks for "auto" or names checks in "tests" (2026-12-21 user
-request: run chosen checks on their own). "tests" takes comma-separated release UI test names and
-APP_AREAS names; it replaces the diff, never publishes, and refuses names no release job runs. Pushes and pull requests choose from the
+request: run chosen checks on their own). "tests" takes comma-separated release UI test names
+and APP_AREAS names; it replaces the diff, never schedules "Full suite", and refuses names no
+release job runs. Pushes and pull requests choose from the
 diff. Anything that cannot be traced to specific tests (shared fixtures, runners, the project,
 helpers outside a test function) runs the full suite.
 
@@ -361,7 +362,7 @@ def chosen_tests(root, names):
 
 def plan(root, event, base, suite, tests=""):
     reason, native, localized = "", False, None
-    if event == "workflow_dispatch" and tests.strip():
+    if event == "workflow_dispatch" and tests:  # Only an unset input means "not chosen".
         chosen = "selected"
         try:
             selected, native, localized = chosen_tests(root, tests)
