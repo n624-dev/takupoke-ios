@@ -1244,6 +1244,20 @@
         "position": "current"
       }
     ],
+    "testDuoInnerDisplayShowsTheTimetableSidePane": [
+      {
+        "id": "duo-inner-timetable-side-pane-changes",
+        "screen": "Week timetable",
+        "state": "side-pane-changes",
+        "position": "current"
+      },
+      {
+        "id": "duo-inner-timetable-side-pane-lesson",
+        "screen": "Week timetable",
+        "state": "side-pane-lesson",
+        "position": "current"
+      }
+    ],
     "testIPadShowsTheTimetableSidePaneAndLinkColumns": [
       {
         "id": "ipad-timetable-side-pane-changes",
@@ -2127,6 +2141,8 @@
     "home-primary-store-unreadable",
     "home-selected-class-unavailable",
     "home-timetable-acquisition-first-failed",
+    "duo-inner-timetable-side-pane-changes",
+    "duo-inner-timetable-side-pane-lesson",
     "ipad-links-columns",
     "ipad-timetable-side-pane-changes",
     "ipad-timetable-side-pane-lesson",

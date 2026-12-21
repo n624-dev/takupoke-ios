@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import zipfile
 
-from ui_test_manifest import IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS, TIMETABLE_WARNING_TEST
+from ui_test_manifest import DUO_WARNING_TEST, IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS, TIMETABLE_WARNING_TEST
 from ui_warning_evidence import (CATALOG, FILE_NAME, MANIFEST_SCHEMA, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
                                  SMALL_TIMETABLE_LANGUAGES, SMALL_TIMETABLE_PROFILE, bounded_label, checkpoint_applies,
                                  language_settings, png_dimensions, read_json, valid_native_locale)
@@ -23,6 +23,7 @@ ARTIFACTS = {
     "small-dark-timetable": (26, "iPhone SE (3rd generation)"),
     "large-light": (27, "iPhone 16 Pro Max"),
     "ipad-native": (27, "iPad (A16)"),
+    "duo-inner": (27, "iPhone Duo"),
     "permission-ios26": (26, "iPhone 16"),
     "permission-ios27": (27, "iPhone 16"),
 }
@@ -241,6 +242,7 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
     registered = checkpoints()
     absent = required - registered.keys()
     ipad = {identifier for identifier, (test, _) in registered.items() if test == IPAD_WARNING_TEST}
+    duo = {identifier for identifier, (test, _) in registered.items() if test == DUO_WARNING_TEST}
     exceptions = {
         test: (version, environment, size, device, language)
         for group, version, environment, size, device, language in (
@@ -253,7 +255,7 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
     }
     ipad.update(identifier for identifier, (test, _) in registered.items()
                          if test in LOCALIZATION_PROBES["localization-ipad"])
-    standard = required - absent - ipad - {identifier for identifier, (test, entry) in registered.items()
+    standard = required - absent - ipad - duo - {identifier for identifier, (test, entry) in registered.items()
                                                         if test in exceptions or "captureProfile" in entry}
     missing = sorted(f"{identifier}/{language}/iOS {major}" for identifier in standard
                      for language in ("ja", "en") for major in (26, 27)
@@ -261,6 +263,9 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
     missing += sorted(f"{identifier}/{language}/iPad" for identifier in ipad
                       for language in ("ja", "en")
                       if (identifier, 27, "light", "large", "iPad (A16)", language) not in images)
+    # The Duo job runs in Japanese only; the same pane is checked in both languages on iPad.
+    missing += sorted(f"{identifier}/ja/iPhone Duo inner display" for identifier in duo
+                      if (identifier, 27, "light", "large", "iPhone Duo", "ja") not in images)
     missing += sorted(f"{identifier}/{exceptions[test][-1]}" for identifier, (test, _) in registered.items()
                       if test in exceptions and (identifier, *exceptions[test]) not in images)
     authentication = "testAuthenticationFailureIsVisibleInSettingsAndSetup"

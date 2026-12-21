@@ -252,7 +252,7 @@ private extension Array {{
                 self.assertEqual(job["parts"], "")
             else:
                 self.assertEqual([name for name, _ in native_jobs.job_parts(job)], [job[key] for key in parts if job[key]])
-        required = {test for test, _ in checkpoints().values() if not test.startswith(("testNative", "testIPad"))}
+        required = {test for test, _ in checkpoints().values() if not test.startswith(("testNative", "testIPad", "testDuo"))}
         for ios in (26, 27):
             counts = Counter(test for job in matrix
                              if job["language"] == "en" and job["ios"] == ios and job["device"] == "iPhone 16"

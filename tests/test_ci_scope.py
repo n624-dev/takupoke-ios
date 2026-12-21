@@ -274,7 +274,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_matrix_lists_cover_every_evidence_profile_and_probe(self):
         groups = manifest.probe_groups()
-        self.assertEqual(len({entry["profile"] for entry in ci_scope.EVIDENCE_MATRIX}), 6)
+        self.assertEqual(len({entry["profile"] for entry in ci_scope.EVIDENCE_MATRIX}), 7)
         self.assertTrue(all(entry["probe"] in groups for entry in ci_scope.EVIDENCE_MATRIX))
         self.assertEqual({f"Warning evidence / {entry['profile']}" for entry in ci_scope.EVIDENCE_MATRIX},
                          __import__("release_gate").WARNING_EVIDENCE_JOBS)

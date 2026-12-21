@@ -124,6 +124,8 @@ EVIDENCE_MATRIX = [
      "appearance": "light", "text_size": "extra-extra-extra-large", "probe": "warning-boundaries"},
     {"profile": "ipad-native", "ios": 27, "device": "iPad (A16)", "frontend": "headless",
      "appearance": "light", "text_size": "large", "probe": "warning-ipad-native"},
+    {"profile": "duo-inner", "ios": 27, "device": "iPhone Duo", "frontend": "headless",
+     "appearance": "light", "text_size": "large", "probe": "warning-duo-inner"},
     {"profile": "permission-ios26", "ios": 26, "device": "iPhone 16", "frontend": "gui",
      "appearance": "light", "text_size": "large", "probe": "warning-notification-denial"},
     {"profile": "permission-ios27", "ios": 27, "device": "iPhone 16", "frontend": "headless",

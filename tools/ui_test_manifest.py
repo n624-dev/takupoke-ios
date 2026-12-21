@@ -134,8 +134,10 @@ WARNING_NETWORK_TESTS = (
     "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup",
 )
 IPAD_WARNING_TEST = "testIPadShowsTheTimetableSidePaneAndLinkColumns"
+# #252: the unfolded inner display of iPhone Duo (its own runtime, iOS-27-2-iPhone19-4).
+DUO_WARNING_TEST = "testDuoInnerDisplayShowsTheTimetableSidePane"
 NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
-ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, NOTIFICATION_DENIAL_TEST)
+ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, DUO_WARNING_TEST, NOTIFICATION_DENIAL_TEST)
 COUNTDOWN_INPUT_WARNING_TEST = "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite"
 COUNTDOWN_WARNING_TESTS = (
     COUNTDOWN_INPUT_WARNING_TEST,
@@ -197,6 +199,7 @@ PROBE_GROUPS = {
                           "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable"),
     "warning-support": ("testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",),
     "warning-ipad-native": (IPAD_WARNING_TEST,),
+    "warning-duo-inner": (DUO_WARNING_TEST,),
     "warning-notification-denial": (NOTIFICATION_DENIAL_TEST,),
     "warning-countdown": COUNTDOWN_WARNING_TESTS,
     "warning-countdown-input": (COUNTDOWN_INPUT_WARNING_TEST,),

@@ -1355,33 +1355,10 @@ extension ApplicationChecks {
         let raster = XCUIScreen.main.screenshot().image.cgImage
         let displayWidth = CGFloat(raster?.width ?? 0) / UIScreen.main.scale
         XCTAssertGreaterThan(displayWidth, 700, "Require an actual iPad display")
-        let timetable = ui("時間割", "Timetable")
-        let changes = ui("時間割変更一覧", "Timetable Changes")
-        let lessonDetails = ui("授業詳細", "Lesson Details")
-        tab(timetable)
-        let main = app.navigationBars[timetable]
-        let pane = app.navigationBars[changes]
-        XCTAssertTrue(main.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(pane.waitForExistence(timeout: 10), "The changes stay beside the timetable: " + app.debugDescription)
         let rasterLongSide = CGFloat(max(raster?.width ?? 0, raster?.height ?? 0)) / UIScreen.main.scale
         XCTAssertEqual(max(app.frame.width, app.frame.height), rasterLongSide, accuracy: 1,
                        "Require the native iPad window, not the iPhone viewport")
-        XCTAssertGreaterThanOrEqual(pane.frame.minX, main.frame.maxX - 1, app.debugDescription)
-        captureWarningEvidence("ipad-timetable-side-pane-changes", anchor: pane, viewport: app.frame, systemScreen: true)
-
-        let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains("架空科目") }), app.debugDescription)
-        try tapWeekCard(card)
-        let detail = app.navigationBars[lessonDetails]
-        XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(main.exists, "The lesson opens beside the timetable, not in a sheet: " + app.debugDescription)
-        XCTAssertGreaterThanOrEqual(detail.frame.minX, main.frame.maxX - 1, app.debugDescription)
-        XCTAssertFalse(pane.exists, "The lesson replaces the change list in the pane: " + app.debugDescription)
-        captureWarningEvidence("ipad-timetable-side-pane-lesson", anchor: detail, viewport: app.frame, systemScreen: true)
-        let close = app.buttons["timetable-side-pane-close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 5) && close.isHittable, app.debugDescription)
-        close.tap()
-        XCTAssertTrue(detail.waitForNonExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(pane.waitForExistence(timeout: 10), app.debugDescription)
+        try requireTimetableSidePane(evidencePrefix: "ipad")
 
         tab(ui("一覧", "Links"))
         let rows = ["A", "B", "C", "D"].map { letter in
@@ -1392,5 +1369,42 @@ extension ApplicationChecks {
         XCTAssertEqual(rows[0].frame.midY, rows[1].frame.midY, accuracy: 2, app.debugDescription)
         XCTAssertGreaterThanOrEqual(rows[1].frame.minX, rows[0].frame.maxX - 1, app.debugDescription)
         captureWarningEvidence("ipad-links-columns", anchor: rows[0], viewport: app.frame, systemScreen: true)
+    }
+
+    /// #252: the unfolded inner display of iPhone Duo is regular in both directions, so the timetable
+    /// keeps the same side pane as iPad. The fold itself is checked in Device Hub, not here.
+    func testDuoInnerDisplayShowsTheTimetableSidePane() throws {
+        // The outer display is compact (about 400 pt wide); the inner one is about 700 pt.
+        XCTAssertGreaterThanOrEqual(min(app.frame.width, app.frame.height), 600,
+            "The iPhone Duo Simulator must run on its inner display: \(app.frame)")
+        try requireTimetableSidePane(evidencePrefix: "duo-inner")
+    }
+
+    /// Opens the timetable, requires the change list beside it, then a tapped lesson in the same pane.
+    private func requireTimetableSidePane(evidencePrefix: String) throws {
+        let timetable = ui("時間割", "Timetable")
+        let changes = ui("時間割変更一覧", "Timetable Changes")
+        let lessonDetails = ui("授業詳細", "Lesson Details")
+        tab(timetable)
+        let main = app.navigationBars[timetable]
+        let pane = app.navigationBars[changes]
+        XCTAssertTrue(main.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(pane.waitForExistence(timeout: 10), "The changes stay beside the timetable: " + app.debugDescription)
+        XCTAssertGreaterThanOrEqual(pane.frame.minX, main.frame.maxX - 1, app.debugDescription)
+        captureWarningEvidence(evidencePrefix + "-timetable-side-pane-changes", anchor: pane, viewport: app.frame, systemScreen: true)
+
+        let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains("架空科目") }), app.debugDescription)
+        try tapWeekCard(card)
+        let detail = app.navigationBars[lessonDetails]
+        XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(main.exists, "The lesson opens beside the timetable, not in a sheet: " + app.debugDescription)
+        XCTAssertGreaterThanOrEqual(detail.frame.minX, main.frame.maxX - 1, app.debugDescription)
+        XCTAssertFalse(pane.exists, "The lesson replaces the change list in the pane: " + app.debugDescription)
+        captureWarningEvidence(evidencePrefix + "-timetable-side-pane-lesson", anchor: detail, viewport: app.frame, systemScreen: true)
+        let close = app.buttons["timetable-side-pane-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5) && close.isHittable, app.debugDescription)
+        close.tap()
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(pane.waitForExistence(timeout: 10), app.debugDescription)
     }
 }

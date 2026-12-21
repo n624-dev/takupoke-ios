@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`1349428cf54029c69dbd810ec455f2667a5ec284d1c0b77d5af05a0349bd0f1e`
+`0b8cb27804c83b1e2bd368810d1e51592d9e5119e84753dbaa69ebd87281b1e4`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -254,6 +254,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testSharedTimetableRectanglesFollowVisibleOverlap`
 - `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`
 - `testIPadShowsTheTimetableSidePaneAndLinkColumns`
+- `testDuoInnerDisplayShowsTheTimetableSidePane`
 
 ## [tests/ui/ApplicationChecks+Notifications.swift](../../tests/ui/ApplicationChecks+Notifications.swift)
 

@@ -2025,7 +2025,8 @@ METHOD
         self.assertEqual(release_gate.REQUIRED, manifest.ALL_UI_REQUIRED_JOBS | {"Distribution tests", "Native PDF and recovery tests",
                          "Warning evidence / small-dark", "Warning evidence / small-dark-timetable",
                          "Warning evidence / large-light",
-                         "Warning evidence / ipad-native", "Warning evidence / permission-ios26",
+                         "Warning evidence / ipad-native", "Warning evidence / duo-inner",
+                         "Warning evidence / permission-ios26",
                          "Warning evidence / permission-ios27", "Localization checks", "Full suite"})
         self.assertIn(manifest.SYSTEM_SIZE_TEST, manifest.SHARDS["B"])
 
@@ -2207,7 +2208,7 @@ METHOD
         self.assertEqual(expanded, manifest.MANUAL_REQUIRED_JOBS)
         self.assertEqual(len(expanded), 2)
         self.assertEqual(len(manifest.ALL_UI_REQUIRED_JOBS), 10)
-        self.assertEqual(len(release_gate.REQUIRED), 20)  # W1/W2 on both OSes, six environment checks, localization, full suite.
+        self.assertEqual(len(release_gate.REQUIRED), 21)  # W1/W2 on both OSes, seven environment checks (#252 adds iPhone Duo), localization, full suite.
         self.assertIn("TKPK_MANUAL_CASE: ${{ matrix.group }}", manual)
         self.assertIn("ref: ${{ github.sha }}", manual)
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', manual)
