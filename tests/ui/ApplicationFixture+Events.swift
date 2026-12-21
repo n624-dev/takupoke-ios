@@ -121,15 +121,27 @@ enum SimulatorAuxiliaryStoreFixture {
     static var fixedDayEnabled: Bool { ProcessInfo.processInfo.arguments.contains("--auxiliary-store-day") }
     static var day: SchoolDate { SchoolDate.today().displayWeekStart }
     static let roots = ["SpecialSchedulesSQLite", "SchoolEventsAPI"]
+    private static func backupURL(_ base: URL, _ name: String) -> URL {
+        base.appendingPathComponent("fixture-aux-backup-" + name)
+    }
+    // A test that stops before its recovery launch leaves its obstructions
+    // behind. Every reset launch puts the owned originals back before any
+    // seeding opens these stores, so the next test starts from real stores.
+    static func restoreOwnedObstructions(_ base: URL) throws {
+        let manager = FileManager.default
+        for name in roots {
+            let root = base.appendingPathComponent(name)
+            let backup = backupURL(base, name)
+            guard manager.fileExists(atPath: backup.path) else { continue }
+            if manager.fileExists(atPath: root.path) { try manager.removeItem(at: root) }
+            try manager.moveItem(at: backup, to: root)
+        }
+    }
     static func prepare(_ base: URL) throws {
         let manager = FileManager.default
         for name in roots {
             let root = base.appendingPathComponent(name)
-            let backup = base.appendingPathComponent("fixture-aux-backup-" + name)
-            if ProcessInfo.processInfo.arguments.contains("--reset-fixture"),
-               manager.fileExists(atPath: backup.path) {
-                try manager.removeItem(at: backup)
-            }
+            let backup = backupURL(base, name)
             if enabled {
                 guard !manager.fileExists(atPath: backup.path) else { continue }
                 try manager.moveItem(at: root, to: backup)

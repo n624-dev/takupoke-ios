@@ -8178,3 +8178,24 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - ジョブ内の再試行（17:08〜17:10 UTC）：設定タブを押しても選択が切り替わらず、`ApplicationChecks+Navigation.swift:23` で失敗した（69.8秒）。
 - 照合：検索語 `testNotificationPermissionPromptAndDenial|CountdownWarnings.swift:234|notification-auth-returned` で7110・7204・7277行の記録と比べた。7204・7277はiOS 27で同じ段階（許可要求の復帰後にダイアログが出ない）。今回はそれがiOS 26.5で起きた。7110はiOS 26.5で拒否の後に止まった別の段階。原因は未確定。
 - 対処：アプリとテストのコードは変えない。実行の完了後、失敗したジョブだけを再実行する（release gate の手順）。
+
+### main の全体実行 50702371167（a67cf2b8、#258〜#261 と #237 を入れたあと、2026-12-21）
+- 前回成功した main（689e8c2d、50684773610）からの差分：#237 のステータス確認の整理、#258〜#262、差分レビューの修正。
+- [Application iOS 27 UI A](https://github.com/n624-dev/takupoke-ios/actions/runs/50702371167/job/156456882943)（日本語）：
+  - 1件目 `testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`：ホームの「架空科目A」を押す操作が282秒目に始まり、「App event loop idle notification not received」で2回待たされ、実際の接触が届いたのは395秒目だった。その10秒後も「授業詳細」が出ず、`ApplicationChecks.swift:256` で失敗した。失敗時の画面はホームのままだった。このとき実行マシンの負荷は約610、空きメモリは64MBで、アプリ自身は CPU 3.3%・休止状態だった。前回の成功時もこのテストは314秒かかっていた。
+  - `continueAfterFailure = false` のため、このテストは最後の「`--auxiliary-store-failures` を外して再起動し、壊した保存場所を元に戻す」手順まで進まなかった。成果物の画面にも復元後の画面（`home-auxiliary-load-recovered`）がない（英語ジョブでは最後まで進み、ある）。
+  - そのため `SchoolEventsAPI` はテスト用の邪魔なファイル（`SimulatorAuxiliaryStoreFixture` が作る通常のファイル）のまま残った。次のテストの起動時の `--reset-fixture` は `SchoolDataRetention.replace` で消すが、`SchoolEventsAPI` はその対象（`privatePaths`）に入っていない。
+  - 続く7件（`testChangedAccountDataNoticeOpensSharedAcquisition` から `testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList` まで）は、どれも起動直後の `seed-enter` を最後に `seed-complete` まで進まず「app-checks crashed」になった。試験データの投入（`ApplicationFixture.seed`）が `SchoolEventsStore(root: …/SchoolEventsAPI)` を開き、その `createDirectory` が同名のファイルがあるため失敗し（Code=516、Linux の Foundation で同じ例外になることを確認）、`fatalError("Synthetic fixture initialization failed")` でアプリを止めたと見ている。
+  - 8件目の `testEmptyDataCanBeConfigured`（`--empty-fixture`）は `SimulatorEventsCacheFixture.resetForIsolatedLaunch` で `SchoolEventsAPI` を削除する。その直後からは試験データの投入が毎回成功し、以降のテストは通った。
+  - 失敗が8件で再試行の上限6件を超えたため、ジョブ内の再試行は行われなかった（`TAKUPOKE_UI_RETRY_SKIPPED`）。
+  - クラッシュログ（.ips）は xcresult にはあるが成果物に含まれていないため、`fatalError` の文は直接は確認できていない。上の結論は、起動の記録・試験データの処理の順序・回復したきっかけの3点からの判断。
+- [localization-27-errors-A](https://github.com/n624-dev/takupoke-ios/actions/runs/50702371167/job/156457066163)（英語）：
+  - `testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch` が1回目（負荷約450）、ジョブ内の再試行（負荷約90）の2回とも `ApplicationChecks+Changes.swift:577` で失敗した。
+  - 「反映する」のあと時間割変更の画面に戻り、件数は4件だったが、`change-skipped-count` が30秒以内に見つからなかった。失敗時の画面（`failure-diagnostic`）は一覧が下までスクロールされたままで、先頭は「ファイル情報」の行だった。除外行の欄はそれより上にあり、遅延読み込みの一覧から外れていた。
+  - 「内容を確認・修正」ボタンの最初の位置は、前回の成功時は画面のすぐ下（y=844）だったのに対し、今回は一覧の要素に現れないほど下だった。テストはこのボタンまで一覧を上へ送ってから押すため、戻ったあとのスクロール位置が前回より深い。#237 で「ファイル情報」に「最新の確認」とファイル監視の警告の行が加わり、画面が長くなったため。
+  - 画面上で確かめられたアプリの状態（反映後の件数4件、最終解析成功の時刻）に誤りはない。テストが、除外行の欄が戻ったときに画面内にあると仮定していたことが原因。
+- 対処（2026-12-21利用者決定）：
+  - 英語ジョブ：反映後、「内容を確認・修正」の画面が閉じるのを待ち、状態の行まで一覧を戻してから、除外行の件数を確かめる。
+  - 日本語ジョブ：`--reset-fixture` の起動で、ほかの試験データより先に `SimulatorAuxiliaryStoreFixture.restoreOwnedObstructions` が、テストが置いた邪魔なファイルを元の保存場所に戻す。これまでは初期化でバックアップを消していたため、途中で止まったテストの元のデータが失われていた。戻す処理は、元の保存場所を退避して邪魔なファイルを置いた状態を作り、それが元に戻ることを Linux の Swift で確かめた。2回続けて呼んでも問題ないことも確かめた。
+  - 最初の1件（過負荷での遅延）は環境の問題のため、コードは変えない。
+  - iOS のテスト自体は手元では動かせない。次の CI で確かめる。

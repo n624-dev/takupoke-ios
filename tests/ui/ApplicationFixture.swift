@@ -455,6 +455,7 @@ struct SimulatorApplication: App {
         let files = FileManager.default
         if ProcessInfo.processInfo.arguments.contains("--reset-fixture") {
             if files.fileExists(atPath: ownedMaterialsBackup.path) { try files.removeItem(at: ownedMaterialsBackup) }
+            try SimulatorAuxiliaryStoreFixture.restoreOwnedObstructions(base)
             try SimulatorMaterialWarningFixture.removeOwnedRetentionObstruction(base)
             try SchoolDataRetention(root: base).replace(with: period)
             let countdown = base.appendingPathComponent("Countdown.json")

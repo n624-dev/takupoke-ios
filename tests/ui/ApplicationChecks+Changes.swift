@@ -574,7 +574,16 @@ extension ApplicationChecks {
             XCTAssertEqual(XCTWaiter.wait(for: [completed], timeout: 15), .completed)
             XCTAssertFalse(ambiguous, "The change analysis status must be unique")
         }
+        // Reaching the review action scrolled this lazy list, and returning keeps
+        // that position. Bring the state rows back before reading the summary.
+        let changesTitle = ui("時間割変更", "Timetable Changes")
+        XCTAssertTrue(app.navigationBars[review].waitForNonExistence(timeout: 30), app.debugDescription)
+        screen(changesTitle)
+        let analysisStatus = app.collectionViews.descendants(matching: .any).matching(identifier: "change-analysis-status").element
+        _ = visible(analysisStatus, navigation: changesTitle, searchEarlierRows: true,
+                    matchingSnapshot: { $0.identifier == "change-analysis-status" })
         XCTAssertTrue(count.waitForExistence(timeout: 30), app.debugDescription)
+        _ = visible(count, navigation: changesTitle)
         XCTAssertTrue(count.label.contains(ui("103行", "103 rows")), count.label)
         requireCompletedAnalysis()
         let ranges = app.staticTexts["change-skipped-rows"]
