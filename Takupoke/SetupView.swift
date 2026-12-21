@@ -30,20 +30,40 @@ struct SetupView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        backButton.fixedSize()
-                        Spacer()
-                        stepIndicator.fixedSize()
-                        Spacer()
-                        nextButton.fixedSize()
-                    }
-                    VStack(spacing: 8) {
-                        stepIndicator
-                        HStack {
-                            backButton
-                            Spacer(minLength: 8)
-                            nextButton
+                // #252: on a book-folded iPhone Duo, keep each control on one side of the fold.
+                VerticalFoldReader { fold in
+                    if let fold {
+                        HStack(spacing: 0) {
+                            HStack {
+                                backButton.fixedSize()
+                                Spacer(minLength: 8)
+                                stepIndicator.fixedSize()
+                            }
+                            .frame(width: fold.minX)
+                            Color.clear.frame(width: fold.width)
+                            HStack {
+                                Spacer(minLength: 8)
+                                nextButton.fixedSize()
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                backButton.fixedSize()
+                                Spacer()
+                                stepIndicator.fixedSize()
+                                Spacer()
+                                nextButton.fixedSize()
+                            }
+                            VStack(spacing: 8) {
+                                stepIndicator
+                                HStack {
+                                    backButton
+                                    Spacer(minLength: 8)
+                                    nextButton
+                                }
+                            }
                         }
                     }
                 }

@@ -737,7 +737,10 @@ final class Counter: @unchecked Sendable { var value = 0 }
         timetable = (ROOT / "Takupoke/TimetableView.swift").read_text()
         main_body = block(timetable, "var body: some View")
         self.assertEqual(main_body.count("weekBounds"), 1)
-        self.assertIn("weekSection(within: bounds)", main_body)
+        # #252: the body computes the bounds once and hands them to the list and the side pane.
+        self.assertIn("mainList(within: bounds", main_body)
+        self.assertIn("TimetableSidePane(timetable: self, bounds: bounds", main_body)
+        self.assertIn("weekSection(within: bounds", block(timetable, "func mainList("))
         controls_source = (ROOT / "Takupoke/TimetableView+WeekSection.swift").read_text()
         self.assertNotIn("weekBounds", controls_source)
         controls = block(controls_source, "fileprivate func weekControls(")

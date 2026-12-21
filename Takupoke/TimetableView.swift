@@ -14,6 +14,7 @@ struct TimetableView: View {
     @State var updateMessage: String?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) var gridDynamicTypeSize
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @EnvironmentObject var mainColor: MainColorModel
     @AppStorage("timetableSelectedClasses") var selectedClassesValue = ""
     @AppStorage("timetableChangeClasses") var changeClassesValue = ""
@@ -116,96 +117,108 @@ struct TimetableView: View {
 
     var body: some View {
         let bounds = weekBounds
-        NavigationStack {
-            List {
-                if !model.ready {
-                    Section {
-                        if model.failed && !model.busy {
-                            InlineWarning(verbatim: model.message ?? String(localized: "データを読み込めませんでした。"))
-                            Button("再試行") { model.loadIfNeeded() }
-                                .buttonStyle(.glass)
-                        } else {
-                            LoadingRow(title: "読み込み中⋯")
+        TimetableAdaptiveContainer(usesPane: usesSidePane) { arrangement in
+            NavigationStack {
+                mainList(within: bounds, arrangement: arrangement)
+                    .navigationTitle("時間割")
+            }
+        } pane: { arrangement in
+            TimetableSidePane(timetable: self, bounds: bounds, showsControls: arrangement.controlsInPane)
+        }
+        .onAppear { refreshToday(); consumeTodayRequest(); consumeUpdateRequest() }
+        .onChange(of: todayRequest) { _ in consumeTodayRequest() }
+        .onChange(of: updateRequest) { _, _ in consumeUpdateRequest() }
+        .onChange(of: model.ready) { _, _ in consumeUpdateRequest() }
+        .onChange(of: model.failed) { _, _ in consumeUpdateRequest() }
+        .onChange(of: specialSchedules.ready) { _, _ in consumeUpdateRequest() }
+        .onChange(of: specialSchedules.failed) { _, _ in consumeUpdateRequest() }
+        .onReceive(clock) { _ in refreshToday() }
+        .task { model.loadIfNeeded() }
+        .task { specialSchedules.loadIfNeeded() }
+        .task { schoolEvents.loadIfNeeded() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { refreshToday() }
+            else { weekPull.completeWeekMove() }
+        }
+        .onChange(of: bounds) { bounds in
+            weekStart = min(max(weekStart, bounds.lowerBound), bounds.upperBound)
+            if showingWeekPicker {
+                weekPickerDate = min(max(weekPickerDate, weekPickerRange.lowerBound),
+                                     weekPickerRange.upperBound)
+            }
+        }
+        .onChange(of: detailRevision) { _ in
+            closeDetailSelections()
+        }
+        .sheet(item: sheetSelection($selectedLesson)) { selection in
+            NavigationStack { lessonDetail(selection) }
+        }
+        .sheet(item: sheetSelection($selectedChange)) { selection in
+            NavigationStack { changeDetail(selection) }
+        }
+        .sheet(item: sheetSelection($selectedSpecial)) { selection in
+            NavigationStack { specialDetail(selection) }
+        }
+        .sheet(isPresented: $showingWeekPicker) {
+            NavigationStack {
+                DatePicker("移動する日付", selection: $weekPickerDate, in: weekPickerRange,
+                           displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .padding()
+                    .navigationTitle("週を選ぶ")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("キャンセル") { showingWeekPicker = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("この週へ移動") { selectPickedWeek() }
+                                .accessibilityLabel(Text("timetable.weekPicker.confirm.accessibility"))
+                                .disabled(!pickerWeekIsReachable)
                         }
                     }
-                } else if classes.isEmpty {
-                    Section {
-                        ContentUnavailableViewPlaceholder()
-                        if !savedClasses.isEmpty {
-                            LabeledContent("保存したクラス", value: TimetableDisplayText.classNames(savedClasses))
-                        }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    func mainList(within bounds: ClosedRange<SchoolDate>, arrangement: TimetablePaneArrangement) -> some View {
+        List {
+            if !model.ready {
+                Section {
+                    if model.failed && !model.busy {
+                        InlineWarning(verbatim: model.message ?? String(localized: "データを読み込めませんでした。"))
+                        Button("再試行") { model.loadIfNeeded() }
+                            .buttonStyle(.glass)
+                    } else {
+                        LoadingRow(title: "読み込み中⋯")
                     }
-                } else {
-                    Section("表示クラス") {
-                        NavigationLink {
-                            TimetablePrimaryClassSelection(classes: classes, value: $selectedClassesValue)
-                        } label: {
-                            LabeledContent("クラス", value: savedClasses.isEmpty ? String(localized: "未選択") : TimetableDisplayText.classNames(savedClasses))
-                        }
-                        .accessibilityIdentifier("timetable-class-selection")
-                        if savedClasses.contains(where: { !availableClasses.contains($0) }) {
-                            InlineWarning("保存したクラスの一部は現在の資料にありません。選択は保持しています。")
-                        }
+                }
+            } else if classes.isEmpty {
+                Section {
+                    ContentUnavailableViewPlaceholder()
+                    if !savedClasses.isEmpty {
+                        LabeledContent("保存したクラス", value: TimetableDisplayText.classNames(savedClasses))
                     }
-                    weekSection(within: bounds)
-                    changesSection
                 }
+            } else {
+                if !arrangement.controlsInPane { classSection }
+                weekSection(within: bounds, includesControls: !arrangement.controlsInPane)
+                if !arrangement.showsPane { changesSection }
             }
-            .navigationTitle("時間割")
-            .onAppear { refreshToday(); consumeTodayRequest(); consumeUpdateRequest() }
-            .onChange(of: todayRequest) { _ in consumeTodayRequest() }
-            .onChange(of: updateRequest) { _, _ in consumeUpdateRequest() }
-            .onChange(of: model.ready) { _, _ in consumeUpdateRequest() }
-            .onChange(of: model.failed) { _, _ in consumeUpdateRequest() }
-            .onChange(of: specialSchedules.ready) { _, _ in consumeUpdateRequest() }
-            .onChange(of: specialSchedules.failed) { _, _ in consumeUpdateRequest() }
-            .onReceive(clock) { _ in refreshToday() }
-            .task { model.loadIfNeeded() }
-            .task { specialSchedules.loadIfNeeded() }
-            .task { schoolEvents.loadIfNeeded() }
-            .onChange(of: scenePhase) { phase in
-                if phase == .active { refreshToday() }
-                else { weekPull.completeWeekMove() }
+        }
+    }
+
+    var classSection: some View {
+        Section("表示クラス") {
+            NavigationLink {
+                TimetablePrimaryClassSelection(classes: classes, value: $selectedClassesValue)
+            } label: {
+                LabeledContent("クラス", value: savedClasses.isEmpty ? String(localized: "未選択") : TimetableDisplayText.classNames(savedClasses))
             }
-            .onChange(of: bounds) { bounds in
-                weekStart = min(max(weekStart, bounds.lowerBound), bounds.upperBound)
-                if showingWeekPicker {
-                    weekPickerDate = min(max(weekPickerDate, weekPickerRange.lowerBound),
-                                         weekPickerRange.upperBound)
-                }
-            }
-            .onChange(of: detailRevision) { _ in
-                closeDetailSelections()
-            }
-            .sheet(item: $selectedLesson) { selection in
-                NavigationStack { lessonDetail(selection) }
-            }
-            .sheet(item: $selectedChange) { selection in
-                NavigationStack { changeDetail(selection) }
-            }
-            .sheet(item: $selectedSpecial) { selection in
-                NavigationStack { specialDetail(selection) }
-            }
-            .sheet(isPresented: $showingWeekPicker) {
-                NavigationStack {
-                    DatePicker("移動する日付", selection: $weekPickerDate, in: weekPickerRange,
-                               displayedComponents: .date)
-                        .datePickerStyle(.graphical)
-                        .padding()
-                        .navigationTitle("週を選ぶ")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("キャンセル") { showingWeekPicker = false }
-                            }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("この週へ移動") { selectPickedWeek() }
-                                    .accessibilityLabel(Text("timetable.weekPicker.confirm.accessibility"))
-                                    .disabled(!pickerWeekIsReachable)
-                            }
-                        }
-                }
-                .presentationDetents([.medium, .large])
+            .accessibilityIdentifier("timetable-class-selection")
+            if savedClasses.contains(where: { !availableClasses.contains($0) }) {
+                InlineWarning("保存したクラスの一部は現在の資料にありません。選択は保持しています。")
             }
         }
     }

@@ -28,10 +28,15 @@ app = Path(sys.argv[1])
 with (app / "Info.plist").open("rb") as file:
     info = plistlib.load(file)
 assert info["MinimumOSVersion"] == "26.0"
-assert info["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait"]
+# #252: iPhone (including iPhone Duo) and iPad support every orientation; iPad opens multiple windows.
+orientations = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+assert info["UISupportedInterfaceOrientations"] == orientations
+assert info["UISupportedInterfaceOrientations~ipad"] == orientations
+assert info["UIDeviceFamily"] == [1, 2]
+assert info["UIApplicationSceneManifest"]["UIApplicationSupportsMultipleScenes"] is True
 assert info["CFBundleIcons"]["CFBundlePrimaryIcon"]["CFBundleIconName"] == "AppIcon"
 assert (app / "Assets.car").is_file()
-print("Verified compiled portrait setting and app icon resources.")
+print("Verified compiled device families, orientations, multiple windows and app icon resources.")
 PYICON
 # The build has no signing profile; AltStore signs it on the device.
 if [[ -e "$app_path/embedded.mobileprovision" ]]; then

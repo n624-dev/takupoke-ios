@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`58da79fa00693b05f9c29f7f882617c6d7603df39aed2885b4023cc66e7ce2a2`
+`a334f0fc198876d17db6f544f0f6af415cee63461d353fbb7d503f5381aeff12`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -16,6 +16,9 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - [Takupoke/TimetableDaySchedule.swift](../../Takupoke/TimetableDaySchedule.swift)
 - [Takupoke/TimetableLessonNames.swift](../../Takupoke/TimetableLessonNames.swift)
 - [Takupoke/TimetablePresentation+Details.swift](../../Takupoke/TimetablePresentation+Details.swift)
+- [Takupoke/TimetableView+Pane.swift](../../Takupoke/TimetableView+Pane.swift)
+- [Takupoke/AdaptiveLayout.swift](../../Takupoke/AdaptiveLayout.swift)
+- [Takupoke/AdaptiveLayout+SwiftUI.swift](../../Takupoke/AdaptiveLayout+SwiftUI.swift)
 - [Takupoke/TimetablePresentation.swift](../../Takupoke/TimetablePresentation.swift)
 - [Takupoke/TimetableSchedule+Blocks.swift](../../Takupoke/TimetableSchedule+Blocks.swift)
 - [Takupoke/TimetableSchedule+Events.swift](../../Takupoke/TimetableSchedule+Events.swift)
@@ -153,6 +156,17 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testGradesOfClasses`
 - `testValidationRejectsMalformedData`
 - `testOnlySyllabusPagesAreAllowed`
+
+## [tests/AdaptiveLayoutTests.swift](../../tests/AdaptiveLayoutTests.swift)
+
+- `testTimetablePaneFollowsTheHorizontalSizeClassOnly`
+- `testFlatRegularWindowsPlaceThePaneOnTheTrailingSide`
+- `testCompactOrTooNarrowWindowsKeepTheTimetableAlone`
+- `testABookFoldSplitsTheTimetableAndPaneAtTheFold`
+- `testATabletopFoldPutsTheTimetableAboveAndTheControlsBelow`
+- `testAFoldOutsideTheContainerFallsBackToTheFlatArrangement`
+- `testOnlyAFoldRunningDownTheViewCountsAsVertical`
+- `testLinkRowsUseColumnsOnlyInRegularWidthAndSplitEvenlyAtAFold`
 
 ## [tests/test_timetable_change_names.py](../../tests/test_timetable_change_names.py)
 

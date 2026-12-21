@@ -1,14 +1,13 @@
 import SwiftUI
 
 extension TimetableView {
-    func weekSection(within bounds: ClosedRange<SchoolDate>) -> some View {
+    /// - Parameter includesControls: false when the tabletop posture moves the week controls below the fold (#252).
+    func weekSection(within bounds: ClosedRange<SchoolDate>, includesControls: Bool = true) -> some View {
         Section {
-            TimetableWeekControls(timetable: self, bounds: bounds)
-            Picker(String(localized: "表示モード", comment: "Segmented control for the weekly timetable mode."), selection: $includesChanges) {
-                Text(String(localized: "通常", comment: "Regular timetable mode without changes.")).tag(false)
-                Text(String(localized: "変更込み", comment: "Timetable mode that applies changes.")).tag(true)
+            if includesControls {
+                TimetableWeekControls(timetable: self, bounds: bounds)
+                displayModePicker
             }
-            .pickerStyle(.segmented)
             if let updateFocus {
                 LabeledContent(String(localized: "通知から表示した日", comment: "Identification of the timetable date opened by a notification."), value: JapaneseDateDisplay.monthDay(updateFocus))
                     .accessibilityIdentifier("timetable-update-day")
@@ -27,6 +26,14 @@ extension TimetableView {
             }
             if selectedClasses.isEmpty { weekEvents(on: weekStart) }
         } header: { Text(String(localized: "週の時間割", comment: "Heading for the timetable of the current week.")) }
+    }
+
+    var displayModePicker: some View {
+        Picker(String(localized: "表示モード", comment: "Segmented control for the weekly timetable mode."), selection: $includesChanges) {
+            Text(String(localized: "通常", comment: "Regular timetable mode without changes.")).tag(false)
+            Text(String(localized: "変更込み", comment: "Timetable mode that applies changes.")).tag(true)
+        }
+        .pickerStyle(.segmented)
     }
 
     @ViewBuilder fileprivate func weekControls(within bounds: ClosedRange<SchoolDate>) -> some View {
@@ -329,7 +336,7 @@ private struct WeekControlButtonStyle: ButtonStyle {
 
 // Each row observes the selected week independently. A landing does not
 // require recomputing the section containing the data and status rows.
-private struct TimetableWeekControls: View {
+struct TimetableWeekControls: View {
     let timetable: TimetableView
     let bounds: ClosedRange<SchoolDate>
     var body: some View { timetable.weekControls(within: bounds) }

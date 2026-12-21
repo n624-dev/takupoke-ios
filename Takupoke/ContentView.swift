@@ -58,7 +58,9 @@ struct ContentView: View {
         .environmentObject(application.syllabus)
         .onChange(of: scenePhase) { phase in
             if phase == .active { BackgroundRefresh.noteForeground(); Task { await activate() } }
-            else if phase == .background { setFileMonitoring(false) }
+            // #252: with several iPad windows, one window moving to the background must not stop the
+            // app-wide file monitoring; the app notification below covers the last window.
+            else if phase == .background, UIApplication.shared.applicationState == .background { setFileMonitoring(false) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             setFileMonitoring(false)

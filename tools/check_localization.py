@@ -189,13 +189,17 @@ def read_plist(path):
         return json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(path)], timeout=30))
 
 
+# #252: iPhone (including iPhone Duo) and iPad, every orientation.
+APPROVED_ORIENTATIONS = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+
+
 def check_app(app, catalogs):
     issues = []
     info = read_plist(app / "Info.plist")
     if info.get("CFBundleDevelopmentRegion") != "ja":
         issues.append("Built app development language is not Japanese")
-    if info.get("UIDeviceFamily") != [1] or info.get("UISupportedInterfaceOrientations") != ["UIInterfaceOrientationPortrait"]:
-        issues.append("Built app no longer has the approved iPhone-only portrait configuration")
+    if info.get("UIDeviceFamily") != [1, 2] or info.get("UISupportedInterfaceOrientations") != APPROVED_ORIENTATIONS:
+        issues.append("Built app no longer has the approved iPhone and iPad configuration in every orientation")
     available = {path.stem for path in app.glob("*.lproj") if path.is_dir()} - {"Base"}
     if available != LANGUAGES:
         issues.append(f"Built app has unexpected language resources: {sorted(available)}")

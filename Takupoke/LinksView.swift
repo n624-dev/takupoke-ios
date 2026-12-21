@@ -21,6 +21,14 @@ struct LinksView: View {
     @State private var linkActionOwner = UUID()
     @State private var query = ""
     @State private var completedSearch: (request: SearchRequest, hits: [LinkSearch.Hit])?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var listGeometry = LinkListGeometry(width: 0, verticalFold: false)
+
+    /// #252: rows go into columns in a horizontally regular window; one column otherwise.
+    private var columns: Int {
+        AdaptiveLayout.linkColumns(horizontal: AdaptiveLayout.sizeClass(horizontalSizeClass),
+                                   width: listGeometry.width, verticalFold: listGeometry.verticalFold)
+    }
 
     private var visibleCategories: [VisibleLinkCategory] {
         (model.saved?.payload.categories ?? []).compactMap { category in
@@ -56,7 +64,7 @@ struct LinksView: View {
                 } else if request.query.isEmpty {
                     ForEach(visibleCategories) { entry in
                         Section(entry.category.label) {
-                            ForEach(entry.items) { item in
+                            LinkColumns(items: entry.items, columns: columns) { item in
                                 LinkRow(item: item, model: model, actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }.equatable()
                             }
                         }
@@ -70,7 +78,7 @@ struct LinksView: View {
                             if completedSearch.hits.isEmpty {
                                 Text("該当するリンクがありません。").foregroundStyle(.secondary)
                             } else {
-                                ForEach(completedSearch.hits) { hit in
+                                LinkColumns(items: completedSearch.hits, columns: columns) { hit in
                                     LinkRow(item: hit.item, subtitle: hit.category, model: model, actionOwner: linkActionOwner) {
                                         safariPage = SafariPage(url: $0)
                                     }.equatable()
@@ -82,6 +90,10 @@ struct LinksView: View {
                     }
                 }
             }
+            .onGeometryChange(for: LinkListGeometry.self) { proxy in
+                LinkListGeometry(width: proxy.size.width, verticalFold:
+                    AdaptiveLayout.verticalFold(AdaptiveLayout.activeFold(in: proxy), width: proxy.size.width) != nil)
+            } action: { listGeometry = $0 }
             .navigationTitle("一覧")
             .searchable(text: $query, prompt: "リンクを検索")
             .task(id:request) {
@@ -104,6 +116,36 @@ struct LinksView: View {
             .fullScreenCover(item: $safariPage) { page in
                 SafariLinkView(url: page.url) { safariPage = nil }
                     .ignoresSafeArea()
+            }
+        }
+    }
+}
+
+private struct LinkListGeometry: Equatable {
+    let width: CGFloat
+    let verticalFold: Bool
+}
+
+/// Link rows laid out in `columns` equal columns (#252). One column keeps the plain list rows.
+private struct LinkColumns<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    let columns: Int
+    @ViewBuilder let row: (Item) -> Row
+
+    var body: some View {
+        if columns <= 1 {
+            ForEach(items) { item in row(item) }
+        } else {
+            ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
+                let slice = items[start..<min(start + columns, items.count)]
+                HStack(alignment: .top, spacing: 20) {
+                    ForEach(slice) { item in
+                        row(item).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    ForEach(slice.count..<columns, id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                    }
+                }
             }
         }
     }

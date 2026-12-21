@@ -174,8 +174,17 @@ struct CountdownNotificationDestination: View {
             CountdownManagementView(events: events)
                 .safeAreaInset(edge: .bottom) {
                     if model.storageState == .ready {
-                        Text("通知の対象は変更または削除されています。現在の予定を表示しています。")
-                            .font(.footnote).padding().background(.regularMaterial)
+                        // #252: a book-folded iPhone Duo keeps the notice before the fold.
+                        VerticalFoldReader { fold in
+                            let notice = Text("通知の対象は変更または削除されています。現在の予定を表示しています。").font(.footnote)
+                            if let fold {
+                                notice.frame(width: fold.minX, alignment: .leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                notice
+                            }
+                        }
+                        .padding().background(.regularMaterial)
                     }
                 }
         }

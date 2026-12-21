@@ -198,15 +198,15 @@ private extension Array {{
     def test_compiled_resources_require_native_fallback_identity_and_both_languages(self):
         catalogs = {"Localizable": {"ホーム": {"localizations": {"ja": unit("ホーム"), "en": unit("Home")}}},
                     "InfoPlist": {"CFBundleDisplayName": {"localizations": {"ja": unit("たくポケ"), "en": unit("Takupoke")}}}}
-        info = dict(CFBundleDevelopmentRegion="ja", UIDeviceFamily=[1],
-                    UISupportedInterfaceOrientations=["UIInterfaceOrientationPortrait"])
+        info = dict(CFBundleDevelopmentRegion="ja", UIDeviceFamily=[1, 2],
+                    UISupportedInterfaceOrientations=check.APPROVED_ORIENTATIONS)
         write_plist(self.root / "Info.plist", info)
         write_plist(self.root / "ja.lproj/Localizable.strings", {"ホーム": "ホーム"})
         write_plist(self.root / "en.lproj/Localizable.strings", {"ホーム": "Home"})
         write_plist(self.root / "ja.lproj/InfoPlist.strings", {"CFBundleDisplayName": "たくポケ"})
         write_plist(self.root / "en.lproj/InfoPlist.strings", {"CFBundleDisplayName": "Takupoke"})
         self.assertEqual(check.check_app(self.root, catalogs), [])
-        write_plist(self.root / "Info.plist", info | {"CFBundleDevelopmentRegion": "en", "UIDeviceFamily": [1, 2]})
+        write_plist(self.root / "Info.plist", info | {"CFBundleDevelopmentRegion": "en", "UIDeviceFamily": [1]})
         write_plist(self.root / "en.lproj/Localizable.strings", {"ホーム": "ホーム"})
         self.assertEqual(len(check.check_app(self.root, catalogs)), 3)
 

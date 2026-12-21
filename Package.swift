@@ -42,6 +42,8 @@ let package = Package(
                     "HomeView.swift",
                     "HomeTodayView.swift", "HomeLessonRow.swift",
                     "TimetablePresentation+Details.swift",
+                    "TimetableView+Pane.swift",
+                    "AdaptiveLayout+SwiftUI.swift",
                     "LoadingRow.swift",
                     "AboutView.swift",
                     "UsageHelpView.swift",
@@ -161,6 +163,7 @@ let package = Package(
                     "LinksStore.swift",
                     "LinkSearch.swift",
                     "WidgetSnapshot.swift",
+                    "AdaptiveLayout.swift",
                 ] + mappingSources, resources: [.copy("RecoveryPromptResources/field-extraction-v4.txt")]),
         .testTarget(name: "ParsingTests", dependencies: ["TakupokeParsing", "ZIPFoundation", .product(name: "GRDB", package: "GRDB.swift")], path: "tests",
                     exclude: [
@@ -176,7 +179,7 @@ let package = Package(
                 ] + mappingTestExcludes,
                     sources: [
                     "FileCheckRunTests.swift",
-                    "MainColorTests.swift", "CancellationLinkedTaskTests.swift", "BoundedHTTPResponseTests.swift", "StatusPresentationTests.swift", "ServiceStatusTests.swift",
+                    "MainColorTests.swift", "CancellationLinkedTaskTests.swift", "BoundedHTTPResponseTests.swift", "StatusPresentationTests.swift", "ServiceStatusTests.swift", "AdaptiveLayoutTests.swift",
                     "FileRefreshTests.swift",
                     "ParsingTests.swift",
                     "ParsingTests+Normalization.swift",
