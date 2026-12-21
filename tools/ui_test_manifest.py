@@ -493,7 +493,7 @@ def runner_phases(tests):
 
 def validate_execution_identities(log, expected, simulator, runtime, suite):
     """Bind every selected UI case to its actual guest Runner, never a preflight."""
-    version = re.fullmatch(r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-(26|27)-(\d{1,2})", runtime)
+    version = re.fullmatch(r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-(26|27)-(\d{1,2})(?:-iPhone\d{1,3}-\d{1,3})?", runtime)
     if not expected or version is None or suite not in ("ApplicationChecks", "ManualAssistanceChecks", "MaterialPickerTapChecks"):
         raise ValueError("Invalid UI execution identity scope")
     target = uuid.UUID(simulator)

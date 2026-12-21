@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`0b8cb27804c83b1e2bd368810d1e51592d9e5119e84753dbaa69ebd87281b1e4`
+`95785fd18bc03a4915b81fa961f44b3c896355d8e8aabfcde6d7b56794b1c013`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -434,6 +434,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 
 ## [tests/test_simulator_frontend.py](../../tests/test_simulator_frontend.py)
 
+- `test_device_specific_runtimes_boot_and_other_identifiers_are_refused`
 - `test_selected_xcode_frontends_and_owned_window_preserve_boot_order`
 - `test_boot_frontend_window_errors_fail_without_retry`
 - `test_headless_bootstatus_is_not_reported_as_completed_ui_execution`
@@ -441,6 +442,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 ## [tests/test_ui_execution_identity.py](../../tests/test_ui_execution_identity.py)
 
 - `test_every_selected_case_requires_one_actual_owned_runner_identity`
+- `test_a_device_specific_runtime_binds_its_own_version`
 - `test_missing_duplicated_foreign_host_and_malformed_proofs_fail_closed`
 - `test_real_swift_identity_cannot_certify_a_host_process_as_a_simulator`
 

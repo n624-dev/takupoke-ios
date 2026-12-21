@@ -14,7 +14,7 @@ RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-0"
 
 
 class SimulatorFrontendTests(unittest.TestCase):
-    def bootstrap(self, frontend, *, failure="", override=True):
+    def bootstrap(self, frontend, *, failure="", override=True, runtime=RUNTIME):
         with tempfile.TemporaryDirectory(prefix="takupoke-frontend-") as directory:
             root = Path(directory)
             (root / "tools").mkdir()
@@ -54,7 +54,7 @@ elif args[:2] in (['simctl','list'],['simctl','spawn']):raise AssertionError('No
                 environment["DEVELOPER_DIR"] = str(developer)
             else:
                 environment.pop("DEVELOPER_DIR", None)
-            result = subprocess.run(["bash", "tools/boot-simulator-ui.sh", OWNED, RUNTIME, "Fictional bootstrap"],
+            result = subprocess.run(["bash", "tools/boot-simulator-ui.sh", OWNED, runtime, "Fictional bootstrap"],
                                     cwd=root, env=environment, text=True, capture_output=True, timeout=12)
             recorded = [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
             self.assertEqual(sum(call[:3] == ["xcrun", "simctl", "boot"] for call in recorded),
@@ -63,6 +63,18 @@ elif args[:2] in (['simctl','list'],['simctl','spawn']):raise AssertionError('No
                                               ["xcrun", "simctl", "launch"], ["xcrun", "simctl", "spawn"]) for call in recorded))
             self.assertNotIn("TAKUPOKE_OWNED_BOOT confirmed", result.stdout)
             return result, recorded, str(app)
+
+    def test_device_specific_runtimes_boot_and_other_identifiers_are_refused(self):
+        # The iPhone Duo has its own runtime identifier (#252, warning-duo-inner).
+        result, calls, _ = self.bootstrap("headless", runtime="com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(["xcrun", "simctl", "boot", OWNED], calls)
+        for runtime in ("com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPad19-4", "com.apple.CoreSimulator.SimRuntime.iOS-27-2-",
+                        "com.apple.CoreSimulator.SimRuntime.iOS-25-2", "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19"):
+            with self.subTest(runtime=runtime):
+                result = subprocess.run(["bash", str(ROOT / "tools/boot-simulator-ui.sh"), OWNED, runtime, "Fictional bootstrap"],
+                                        text=True, capture_output=True, timeout=12)
+                self.assertEqual(result.returncode, 2)
 
     def test_selected_xcode_frontends_and_owned_window_preserve_boot_order(self):
         for frontend, override in (("legacy", True), ("hub", True), ("legacy", False)):

@@ -36,6 +36,17 @@ class UIExecutionIdentityTests(unittest.TestCase):
             own_log = log.replace("ApplicationChecks", suite)
             validate_execution_identities(own_log, names, OWNED, RUNTIME, suite)
 
+    def test_a_device_specific_runtime_binds_its_own_version(self):
+        # The iPhone Duo runs on its own runtime identifier (#252).
+        duo = "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4"
+        log = PREFIX + json.dumps(self.record(runtime="27.2.0"))
+        validate_execution_identities(log, ["testFictionalFirst"], OWNED, duo, "ApplicationChecks")
+        with self.assertRaises(ValueError):
+            validate_execution_identities(PREFIX + json.dumps(self.record()), ["testFictionalFirst"], OWNED, duo,
+                                          "ApplicationChecks")
+        with self.assertRaises(ValueError):
+            validate_execution_identities(log, ["testFictionalFirst"], OWNED, duo + "-x", "ApplicationChecks")
+
     def test_missing_duplicated_foreign_host_and_malformed_proofs_fail_closed(self):
         good = self.record()
         invalid = [self.record(udid="00000000-0000-0000-0000-000000000002"), self.record(udid="invalid"),

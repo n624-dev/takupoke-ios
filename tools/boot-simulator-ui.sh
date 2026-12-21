@@ -4,7 +4,7 @@ set -euo pipefail
 simulator_id="$1"
 runtime="$2"
 label="$3"
-[[ "$simulator_id" =~ ^[0-9A-Fa-f-]{36}$ && "$runtime" =~ ^com\.apple\.CoreSimulator\.SimRuntime\.iOS-(26|27)-[0-9]{1,2}$ ]] || exit 2
+[[ "$simulator_id" =~ ^[0-9A-Fa-f-]{36}$ && "$runtime" =~ ^com\.apple\.CoreSimulator\.SimRuntime\.iOS-(26|27)-[0-9]{1,2}(-iPhone[0-9]{1,3}-[0-9]{1,3})?$ ]] || exit 2
 frontend_mode="${TKPK_SIMULATOR_FRONTEND:-gui}"
 case "$frontend_mode" in gui|headless) ;; *) exit 2 ;; esac
 stage() { printf 'TAKUPOKE_SIMULATOR_UI stage=%s\n' "$1"; }

@@ -1,7 +1,7 @@
 # ファイル選択・再選択・背景・キャンセル
 
 対応関係・宣言名・実行方法のSHA-256：
-`82096089821cb0b29327f85ceca1c95c0522c58dbeb14084c47216350c0ad5ea`
+`29f00179052d2819bc9d1be9ca8f197318fce612640c3b12607ad98560b376e0`
 
 環境：Apple iOS26/27 UI＋Nativeレイアウト
 
@@ -38,6 +38,7 @@ bash tools/test-picker-ui.sh
 
 ## [tests/test_simulator_frontend.py](../../tests/test_simulator_frontend.py)
 
+- `test_device_specific_runtimes_boot_and_other_identifiers_are_refused`
 - `test_selected_xcode_frontends_and_owned_window_preserve_boot_order`
 - `test_boot_frontend_window_errors_fail_without_retry`
 - `test_headless_bootstatus_is_not_reported_as_completed_ui_execution`
@@ -45,6 +46,7 @@ bash tools/test-picker-ui.sh
 ## [tests/test_ui_execution_identity.py](../../tests/test_ui_execution_identity.py)
 
 - `test_every_selected_case_requires_one_actual_owned_runner_identity`
+- `test_a_device_specific_runtime_binds_its_own_version`
 - `test_missing_duplicated_foreign_host_and_malformed_proofs_fail_closed`
 - `test_real_swift_identity_cannot_certify_a_host_process_as_a_simulator`
 

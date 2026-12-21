@@ -179,7 +179,7 @@ def observe_command(command, timeout, *, max_bytes=None):
 def confirmed_shutdown(simulator, runtime):
     """Accept only an observed, unique owned device already in the target state."""
     if not re.fullmatch(r"[0-9A-Fa-f-]{36}", simulator) or not re.fullmatch(
-            r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-(?:26|27)-\d{1,2}", runtime):
+            r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-(?:26|27)-\d{1,2}(?:-iPhone\d{1,3}-\d{1,3})?", runtime):
         return False
     result = observe_command(["xcrun", "simctl", "list", "devices", "-j"], 10, max_bytes=1048576)
     if result.returncode or len(result.stdout.encode()) > 1048576:
@@ -195,7 +195,7 @@ def confirmed_shutdown(simulator, runtime):
 def runtime_observation(simulator, runtime, timeout=10):
     """Read only the owned device and exact runtime; never paths or OS reasons."""
     if not re.fullmatch(r"[0-9A-Fa-f-]{36}", simulator) or not re.fullmatch(
-            r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-(?:26|27)-\d{1,2}", runtime):
+            r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-(?:26|27)-\d{1,2}(?:-iPhone\d{1,3}-\d{1,3})?", runtime):
         raise ValueError("Invalid observation target")
     result = observe_command(["xcrun", "simctl", "list", "-j"], timeout, max_bytes=2097152)
     report = {"exit": result.returncode, "limited": len(result.stdout.encode()) > 2097152,
