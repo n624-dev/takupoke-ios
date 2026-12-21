@@ -5,6 +5,7 @@ AltStore Classic で配布するアプリにウィジェット拡張を足して
 ## 内容
 
 - WidgetKit 拡張 `TakupokeWidget`（`io.github.n624dev.takupoke.widget`）を1つ追加し、アプリに埋め込みます。ウィジェットは「次の授業」の小サイズ（`systemSmall`）だけです。
+- 拡張の対象端末はアプリと同じ iPhone と iPad です（`TARGETED_DEVICE_FAMILY = "1,2"`、#252）。iPad のホーム画面にも同じ小サイズで置けます。
 - アプリと拡張は App Group `group.io.github.n624dev.takupoke` を共有します（`Takupoke/Takupoke.entitlements`、`TakupokeWidget/TakupokeWidget.entitlements`）。
 - 共有するのは App Group に置く JSON（`widget-snapshot.json`、`Takupoke/WidgetSnapshot.swift`）だけです。SQLite のデータベースは共有しません。
 - アプリはホームの「今日の予定」を組み立てるときに、その日の授業（休講を除く）を書き出し、内容が変わったときだけウィジェットの再読み込みを頼みます。資料の読み込み中や失敗時は書き出さず、前回の内容を残します。表示する名称と時刻はホームの授業の行と同じです。
