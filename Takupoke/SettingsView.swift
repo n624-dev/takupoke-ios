@@ -13,6 +13,7 @@ struct SettingsView: View {
     @ObservedObject var mappings: MappingModel
     @EnvironmentObject private var links: LinksModel
     @EnvironmentObject private var times: TimetableTimesModel
+    @EnvironmentObject private var syllabus: SyllabusModel
     @State private var showingSetup = false
 
     private var colorSelection: Binding<MainColor> {
@@ -63,7 +64,7 @@ struct SettingsView: View {
                         HStack {
                             dataLabel("リンク・名称・授業時刻", systemImage: "arrow.down.circle")
                             Spacer()
-                            if (mappings.current != nil && mappings.updateAvailable) || (links.saved != nil && links.updateAvailable) || (times.current != nil && times.updateAvailable) { Text("更新あり").font(.caption).foregroundStyle(.orange) }
+                            if (mappings.current != nil && mappings.updateAvailable) || (links.saved != nil && links.updateAvailable) || (times.current != nil && times.updateAvailable) || (syllabus.current != nil && syllabus.updateAvailable) { Text("更新あり").font(.caption).foregroundStyle(.orange) }
                             else if mappings.failed || links.failed || times.failed { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
                         }
                     }

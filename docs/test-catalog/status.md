@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`e6c17f8fe321a8ab38f3b9f572bfe2ada72f299ae09da683c1aa8f7cbd9c76f7`
+`e677f96460fbc76debab9476d1c72e0efa69151f7ae8a06f969b9c4e4eda7a28`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -43,6 +43,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testWorkbookStatusDistinguishesUnknownPreviousTargetsFromConfirmedZero`
 - `testUnknownAndUnselectedDoNotBecomeFailuresOrAllNormal`
 - `testUsingOnlyConfirmedDataReachesGreenAndNamesAffectedData`
+- `testHomeUpdateNoticeJoinsEveryUpdatedDataName`
 - `testSavedFileNeedsAnActualCheckAndKeepsItAcrossCancellation`
 - `testAccountAcquisitionDoesNotAssertLatestOrAuthentication`
 - `testRevisionObservationDistinguishesUnchangedNewerAndFailedWithSavedData`

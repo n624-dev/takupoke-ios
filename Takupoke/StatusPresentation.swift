@@ -82,6 +82,27 @@ struct StatusPresentation: Equatable {
         }
     }
 
+    /// Home notice for distributed data with a newer version (#253). Names are joined per
+    /// language ("一覧・名称データ" / "Links and Name Data"), so new data sets need no new phrases.
+    static func updateNotice(_ names: [String]) -> String? {
+        guard !names.isEmpty else { return nil }
+        return String.localizedStringWithFormat(NSLocalizedString("%@に更新があります",
+            comment: "Name of the data category with an available update."), joinedNames(names))
+    }
+
+    static func joinedNames(_ names: [String]) -> String {
+        guard let last = names.last else { return "" }
+        switch names.count {
+        case 1: return last
+        case 2: return names[0] + NSLocalizedString("home.updateNotice.pairSeparator", value: "・",
+            comment: "Joins two data names in the Home update notice.") + last
+        default: return names.dropLast().joined(separator: NSLocalizedString("home.updateNotice.separator", value: "・",
+            comment: "Separates data names, except the last two, in the Home update notice.")) +
+            NSLocalizedString("home.updateNotice.lastSeparator", value: "・",
+                comment: "Separates the last two of three or more data names in the Home update notice.") + last
+        }
+    }
+
     static func dataSummary(_ values: [(title: String, state: DataUpdateState)]) -> Self {
         let issues = values.filter { [.unavailable, .failed, .updateAvailable, .updateWaiting].contains($0.state) }
         let checking = values.contains { $0.state == .checking }

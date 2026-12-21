@@ -136,6 +136,14 @@ final class StatusPresentationTests: XCTestCase {
         XCTAssertEqual(StatusPresentation.dataSummary(confirmed + [("通常時間割", .unavailable), ("名称データ", .failed)]).tone, .unavailable)
     }
 
+    func testHomeUpdateNoticeJoinsEveryUpdatedDataName() {
+        XCTAssertNil(StatusPresentation.updateNotice([]))
+        XCTAssertEqual(StatusPresentation.updateNotice(["シラバス"]), "シラバスに更新があります")
+        XCTAssertEqual(StatusPresentation.updateNotice(["一覧", "シラバス"]), "一覧・シラバスに更新があります")
+        XCTAssertEqual(StatusPresentation.updateNotice(["一覧", "名称データ", "授業時刻", "シラバス"]),
+                       "一覧・名称データ・授業時刻・シラバスに更新があります")
+    }
+
     func testSavedFileNeedsAnActualCheckAndKeepsItAcrossCancellation() {
         let date = Date(timeIntervalSince1970: 200)
         let name = "fictional.xlsx"

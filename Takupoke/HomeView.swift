@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     private enum Destination: Hashable { case accountData }
     @EnvironmentObject private var times: TimetableTimesModel
+    @EnvironmentObject private var syllabus: SyllabusModel
     @ObservedObject var materials: MaterialsModel
     @ObservedObject var specialSchedules: SpecialSchedulesModel
     @ObservedObject var schoolEvents: SchoolEventsModel
@@ -78,15 +79,11 @@ struct HomeView: View {
     private var updateNotice: String? {
         let linksUpdated = links.saved != nil && links.updateAvailable
         let mappingsUpdated = mappings.current != nil && mappings.updateAvailable
-        switch (linksUpdated, mappingsUpdated, times.updateAvailable) {
-        case (true, true, true): return String(localized: "一覧・名称データ・授業時刻に更新があります")
-        case (true, false, true): return String(localized: "一覧・授業時刻に更新があります")
-        case (false, true, true): return String(localized: "名称データ・授業時刻に更新があります")
-        case (false, false, true): return String(localized: "授業時刻に更新があります")
-        case (true, true, false): return String(localized: "一覧・名称データに更新があります")
-        case (true, false, false): return String(localized: "一覧に更新があります")
-        case (false, true, false): return String(localized: "名称データに更新があります")
-        case (false, false, false): return nil
-        }
+        let syllabusUpdated = syllabus.current != nil && syllabus.updateAvailable
+        let updated: [(Bool, String)] = [
+            (linksUpdated, String(localized: "一覧")), (mappingsUpdated, String(localized: "名称データ")),
+            (times.updateAvailable, String(localized: "授業時刻")), (syllabusUpdated, String(localized: "シラバス")),
+        ]
+        return StatusPresentation.updateNotice(updated.filter(\.0).map(\.1))
     }
 }
