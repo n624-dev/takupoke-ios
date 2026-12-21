@@ -121,12 +121,31 @@ enum SimulatorServiceWarningsFixture {
         send(to: transport, url: url, status: 200, body: body, etag: eventTag)
     }
 
+    private static let eventWriteBlocker = "fixture-write-blocker"
+
+    // A test that stops before its retry leaves the blocking directory in place
+    // of a year's events file. Reset launches remove only directories that hold
+    // nothing but this fixture's marker, before any seed writes that year.
+    static func removeOwnedEventObstructions(_ base: URL) throws {
+        let files = FileManager.default
+        let root = base.appendingPathComponent("SchoolEventsAPI", isDirectory: true)
+        var isDirectory: ObjCBool = false
+        guard files.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue else { return }
+        for item in try files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+        where item.lastPathComponent.hasPrefix("events-") && item.pathExtension == "json" {
+            var itemIsDirectory: ObjCBool = false
+            guard files.fileExists(atPath: item.path, isDirectory: &itemIsDirectory), itemIsDirectory.boolValue,
+                  try files.contentsOfDirectory(atPath: item.path) == [eventWriteBlocker] else { continue }
+            try files.removeItem(at: item)
+        }
+    }
+
     private static func obstructEventWrite(_ shouldObstruct: Bool) throws {
         let files = FileManager.default
         let base = try files.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                  appropriateFor: nil, create: false)
         let target = base.appendingPathComponent("SchoolEventsAPI/events-\(day.schoolYear).json", isDirectory: true)
-        let markerName = "fixture-write-blocker"
+        let markerName = eventWriteBlocker
         if shouldObstruct {
             // Create the obstruction only after the app has loaded the empty cache.
             try files.createDirectory(at: target, withIntermediateDirectories: false)

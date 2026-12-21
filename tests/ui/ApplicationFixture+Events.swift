@@ -169,6 +169,14 @@ enum SimulatorAuxiliaryStoreFixture {
 
 @MainActor enum SimulatorCountdownDeletionFixture {
     private static var observation: AnyCancellable?
+    nonisolated private static let originalName = "fixture-countdown-before-deletion.json"
+
+    // A test that stops before the write failure is observed leaves the moved
+    // original behind; a reset rebuilds Countdown.json, so the copy is stale.
+    nonisolated static func removeStaleOriginal(_ base: URL) throws {
+        let original = base.appendingPathComponent(originalName)
+        if FileManager.default.fileExists(atPath: original.path) { try FileManager.default.removeItem(at: original) }
+    }
 
     static func seed(_ base: URL) throws {
         let registrations = ["架空の削除対象", "架空の別の予定"].enumerated().map { index, title in
@@ -183,7 +191,7 @@ enum SimulatorAuxiliaryStoreFixture {
 
         let files = FileManager.default
         let library = base.appendingPathComponent("Countdown.json")
-        let original = base.appendingPathComponent("fixture-countdown-before-deletion.json")
+        let original = base.appendingPathComponent(originalName)
         try files.moveItem(at: library, to: original)
         try files.createDirectory(at: library, withIntermediateDirectories: false)
         let marker = library.appendingPathComponent("fixture-write-blocker")

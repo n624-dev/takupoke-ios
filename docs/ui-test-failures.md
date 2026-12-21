@@ -8210,3 +8210,13 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 「前回結果の解析日時」：テストの正規表現を共通書式（日本語「2026年12月21日 10:53」、英語「Dec 21, 2026 at 10:53」）に合わせた。
   - 時間割変更一覧の行：ラベルに `.contentShape(Rectangle())` を付け、行の空いた所を押しても開くようにした（1件の行とクラス選択のメニューの両方）。`test_timetable_change_names.py` に、この指定が外れたら失敗する確認を加え、直す前のコードでは検出されることを確かめた。
   - iOS のテスト自体は手元では動かせない。次の CI で確かめる。
+- 同種の誤りの点検（2026-12-21）：
+  - 日付・時刻の期待値：UI テストの `ui("日本語", "英語")` と日本語の文字列リテラルのうち、アプリのソース・文字列カタログにない文字列を、689e8c2d と HEAD で比べた。新しく出たものは、実行時に作る日付（共通書式の `full`・`period`・`fullWithWeekday`・`savedTimestamp`）だけで、どれも実装と単体テストの書式に一致した。
+  - #258 の一覧：行の文言（「変更　架空科目A」「Changed 架空科目A」）、日付見出し、旧書式「日付 · クラス · 限」を使うテストは、ほかになかった。
+  - #237・#260・#261 で消えた文言（「更新を確認」「最終確認」など）：テストが使う画面ではまだ表示されている（学校アカウントのデータ画面、学校行事、ステータス）。追加した文言で英語がないものはなかった。
+  - 押せる範囲：`.plain` のボタンと `Menu` の行は、ほかはどれも中身で埋まっているか `contentShape` がある（`HomeLessonRow`・`LinkRow`・週の開閉・時間割のカード・稼働履歴の日）。
+  - 途中で止まったテストの残骸（2026-12-21利用者決定で修正）：
+    - `SimulatorServiceWarningsFixture.obstructEventWrite`（`--warning-events-save`）は、`SchoolEventsAPI/events-<今年度>.json` を中に `fixture-write-blocker` だけを持つフォルダにする。テストが元に戻す前に止まると、`SchoolEventsAPI` は初期化で消えない（`--only-distributed-data` などがあるときだけ消える）。そのため、次の普通の起動の試験データ投入が同じ年度のファイルを書けず、今回と同じ連続クラッシュになる。
+    - `SimulatorCountdownDeletionFixture`（`--countdown-delete-write-failure`）は、元の `Countdown.json` を `fixture-countdown-before-deletion.json` へ退避する。保存の失敗を観測する前にテストが止まると、この退避ファイルが残る。初期化はこれを消さないため、次にこのテストを動かすとき（ジョブ内の再試行を含む）、退避先がすでにあって移動が失敗し、試験データ投入が `fatalError` で止まる。
+    - 対処：`--reset-fixture` の起動の最初（補助データの復元の直後、ほかの試験データより前）で、`SimulatorServiceWarningsFixture.removeOwnedEventObstructions` が、中身が `fixture-write-blocker` だけの `events-*.json` フォルダを消す。続いて `SimulatorCountdownDeletionFixture.removeStaleOriginal` が退避ファイルを消す。それ以外のフォルダや本物の行事ファイルは残す。Linux の Swift（Swift 6 モード）で、この3通りの扱いと、保存場所がないとき・2回続けて呼んだときを確かめた。
+
