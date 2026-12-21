@@ -6,16 +6,16 @@
 
 公開`GET /mapping-revision`は本文を返さず、ランダムな43文字のrevisionを引用符で囲んだETagを返します。保存値を`If-None-Match`で送り、304なら変更なしです。200の場合も取得した値を保存値と比較します。確認失敗時は前回正常版を保持します。
 
-名称データは起動時に一度確認し、手動操作とバックグラウンド確認でもrevisionを確認します。リンク一覧と授業時刻はアプリ復帰時にも確認します。更新案内はホームと設定の「データ」→「リンク・名称・授業時刻」に表示します。
+名称データは起動時に一度確認し、手動操作とバックグラウンド確認でもrevisionを確認します。リンク一覧・授業時刻・シラバスはアプリ復帰時にも確認します。更新案内はホームと設定の「データ」→「リンク・名称・授業時刻」に表示します。
 
-取得操作の開始時に対象を選び、選択した種類のrevisionだけを再確認します。名称・授業時刻を含む操作はMicrosoft/strict一回でまとめ、一覧だけは学内standardまたは学外Microsoftを一回使用します。初期選択は三種類すべてです。
+取得操作の開始時に対象を選び、選択した種類のrevisionだけを再確認します。名称・授業時刻を含む操作はMicrosoft/strict一回でまとめ、リンク一覧・シラバスだけの場合は学内standardまたは学外Microsoftを一回使用します。初期選択は四種類すべてです。
 
 - `ASWebAuthenticationSession`によるAuthorization Code + PKCE S256。
 - `client_id=takupoke-ios`、callbackは`jp.n624.takupoke:/oauth/callback`。
 - scopeは対象に応じて`openid`と`mapping.read`/`links.read`を組み合わせます。名称・時刻には常にMicrosoft/strictを使い、standardを流用しません。Microsoftの既存SSOを許可します。
 - ID Tokenの署名・issuer・audience・nonce・期限を検証し、APIにはAccess Tokenを送ります。Tokenは永続保存せず、権限と期限を満たすものだけメモリで再利用し、取消・半期切替では破棄します。
 
-認証後の`GET /mappings/current`はZIPを直接返します。`X-Mapping-Revision`が直前に確認した公開revisionと一致する場合だけ取り込みます。取得中に版が切り替わった場合や認証キャンセル・通信失敗時は旧版を保持します。3種類の保存は独立しています。
+認証後の`GET /mappings/current`はZIPを直接返します。`X-Mapping-Revision`が直前に確認した公開revisionと一致する場合だけ取り込みます。取得中に版が切り替わった場合や認証キャンセル・通信失敗時は旧版を保持します。4種類の保存は独立しています。
 
 ## ZIPの検証と保存
 
@@ -48,3 +48,9 @@ SQLiteファイル自体の破損を確認した場合は、「設定 → リン
 配信元は前期・後期の令和8年度時間割と2026年度シラバスを照合して再構築しました。教室・場所は既存対応を引き継ぎ、出典を「令和8年度時間割」と記録しています。教員名・科目の正式名・科目と教員の対応にはシラバスのURLと年度を記録します。シラバスで確認できない「特別活動」「専門演習」はPDFの表記を維持します。
 
 元CSV・確認用CSV・生成ZIPはリポジトリ外で管理します。生成器では配信対象の未レビュー行を拒否し、出典やレビュー状態を生成済みZIPから推測して補いません。公開コード・テストには架空データを使用します。
+
+## シラバスの科目データ（#253）
+
+授業詳細の「シラバスを開く」に使う科目データを、リンク一覧と同じ`links.read`権限で取得します。公開`GET /syllabus-revision`で版を確認し、認証後の`GET /syllabus`はJSONを返します。`X-Syllabus-Revision`が直前に確認した版と一致し、schemaVersion・学校ID・学科ID・開講年度・科目コードの形式と重複、URLの組み立てに使う値を検証できた場合だけ保存します。教員名は含みません。
+
+照合は授業詳細の正式科目名・クラスの学年・設定の学科・学校年度で行います。完全一致がなければ選択科目の候補を並べ、当てはまらない場合は学科の科目一覧を開きます。開くURLは`syllabus.kosen-k.go.jp`の`PublicSyllabus`・`PublicSubjects`だけです。形式は[APIの配布仕様](https://github.com/n624-dev/takupoke-api/blob/main/docs/syllabus.md)に記載しています。

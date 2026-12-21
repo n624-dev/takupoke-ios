@@ -1,7 +1,7 @@
-# 時間割・今日の予定・授業時刻・授業名
+# 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`2f5239cf3fa7457772637900fe144788199ada7981d032c9077568d3c70cd0b1`
+`58da79fa00693b05f9c29f7f882617c6d7603df39aed2885b4023cc66e7ce2a2`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -24,6 +24,10 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - [Takupoke/TimetableTimes.swift](../../Takupoke/TimetableTimes.swift)
 - [Takupoke/TimetableTimesModel.swift](../../Takupoke/TimetableTimesModel.swift)
 - [Takupoke/TimetableTimesService.swift](../../Takupoke/TimetableTimesService.swift)
+- [Takupoke/SyllabusData.swift](../../Takupoke/SyllabusData.swift)
+- [Takupoke/SyllabusModel.swift](../../Takupoke/SyllabusModel.swift)
+- [Takupoke/SyllabusService.swift](../../Takupoke/SyllabusService.swift)
+- [Takupoke/SyllabusOpenSection.swift](../../Takupoke/SyllabusOpenSection.swift)
 - [Takupoke/TimetableRenderCache.swift](../../Takupoke/TimetableRenderCache.swift)
 - [Takupoke/TimetableBoundaryClock.swift](../../Takupoke/TimetableBoundaryClock.swift)
 
@@ -138,6 +142,17 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testWeekColumnHidesConflictingClockAndIgnoresEmptyDays`
 - `testPDFClockHasPriorityOverAPIClock`
 - `testMalformedTimesAreRejected`
+
+## [tests/SyllabusTests.swift](../../tests/SyllabusTests.swift)
+
+- `testExactSubjectUsesCodeParameterAndLinkYear`
+- `testGradeSelectsAmongSameNamedSubjects`
+- `testElectivesListEveryOptionOrTheNamedOnes`
+- `testUnknownSubjectsAndMissingDataOpenTheSubjectList`
+- `testNoDepartmentGuidesToSettings`
+- `testGradesOfClasses`
+- `testValidationRejectsMalformedData`
+- `testOnlySyllabusPagesAreAllowed`
 
 ## [tests/test_timetable_change_names.py](../../tests/test_timetable_change_names.py)
 

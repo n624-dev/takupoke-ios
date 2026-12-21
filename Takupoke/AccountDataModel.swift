@@ -8,10 +8,10 @@ final class AccountDataModel: ObservableObject {
     private let oidc = MappingOIDC()
     private var task: Task<Void, Never>?
 
-    func refresh(mappings: MappingModel, links: LinksModel, times: TimetableTimesModel,
+    func refresh(mappings: MappingModel, links: LinksModel, times: TimetableTimesModel, syllabus: SyllabusModel,
                  selection: AccountDataSelection = .all) async {
         guard !selection.isEmpty, selection.subtracting(.all).isEmpty else { return }
-        guard !busy, !mappings.busy, !times.busy else { return }
+        guard !busy, !mappings.busy, !times.busy, !syllabus.busy else { return }
         busy = true
         let operation = Task {
             let network = LinksModel.networkSession()
@@ -20,6 +20,7 @@ final class AccountDataModel: ObservableObject {
                 var mappingRevision: String?
                 var linkRevision: String?
                 var timesRevision: String?
+                var syllabusRevision: String?
                 do {
                     if selection.contains(.mappings), case .available(let revision) = try await mappings.revision() { mappingRevision = revision }
                 } catch { if !Task.isCancelled { mappings.report(error) } }
@@ -29,7 +30,11 @@ final class AccountDataModel: ObservableObject {
                 do {
                     if selection.contains(.times), case .available(let revision) = try await times.revision() { timesRevision = revision }
                 } catch { if !Task.isCancelled { times.report(error) } }
-                guard !Task.isCancelled, mappingRevision != nil || linkRevision != nil || timesRevision != nil else { return }
+                do {
+                    if selection.contains(.syllabus), case .available(let revision) = try await syllabus.revision() { syllabusRevision = revision }
+                } catch { if !Task.isCancelled { syllabus.report(error) } }
+                guard !Task.isCancelled,
+                      mappingRevision != nil || linkRevision != nil || timesRevision != nil || syllabusRevision != nil else { return }
                 do {
                     let token = try await oidc.accessToken(using: network, selection: selection)
                     try Task.checkCancellation()
@@ -47,9 +52,15 @@ final class AccountDataModel: ObservableObject {
                         do { try await times.download(token: token, revision: revision, network: network) }
                         catch { if !Task.isCancelled { times.report(error) } }
                     }
+                    try Task.checkCancellation()
+                    if let revision = syllabusRevision {
+                        do { try await syllabus.download(token: token, revision: revision, network: network) }
+                        catch { if !Task.isCancelled { syllabus.report(error) } }
+                    }
                 } catch {
                     if !Task.isCancelled, !(error is CancellationError) {
                         if timesRevision != nil { times.report(error) }
+                        if syllabusRevision != nil { syllabus.report(error) }
                         if mappingRevision != nil { mappings.report(error) }
                         if linkRevision != nil { links.report(error) }
                     }

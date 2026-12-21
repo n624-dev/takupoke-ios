@@ -3789,6 +3789,23 @@
         }
       }
     },
+    "この授業に当てはまる科目が見つからないため、学科の科目一覧を開きます。": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No subject matches this lesson, so the department's subject list opens instead."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この授業に当てはまる科目が見つからないため、学科の科目一覧を開きます。"
+          }
+        }
+      }
+    },
     "この日に適用できる通常時間割がありません。": {
       "comment": "This day falls outside the saved Regular Timetable term.",
       "localizations": {
@@ -5194,6 +5211,24 @@
         }
       }
     },
+    "シラバス": {
+      "comment": "Toggle label in school account data settings. Download status row title. Screen title of syllabus data details. Section header in timetable lesson details.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syllabus"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバス"
+          }
+        }
+      }
+    },
     "シラバスの学科": {
       "comment": "Picker label in Settings.",
       "localizations": {
@@ -5207,6 +5242,148 @@
           "stringUnit": {
             "state": "translated",
             "value": "シラバスの学科"
+          }
+        }
+      }
+    },
+    "シラバスの科目データの形式を確認できませんでした。": {
+      "comment": "User-facing Syllabus or authentication error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to verify the format of the syllabus data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データの形式を確認できませんでした。"
+          }
+        }
+      }
+    },
+    "シラバスの科目データの更新を確認できませんでした。": {
+      "comment": "Status of the saved Syllabus data and its update.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to check for updates to the syllabus data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データの更新を確認できませんでした。"
+          }
+        }
+      }
+    },
+    "シラバスの科目データは最新です。": {
+      "comment": "Status of the saved Syllabus data and its update.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The syllabus data is up to date."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データは最新です。"
+          }
+        }
+      }
+    },
+    "シラバスの科目データを保存できませんでした。": {
+      "comment": "User-facing Syllabus or authentication error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to save the syllabus data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データを保存できませんでした。"
+          }
+        }
+      }
+    },
+    "シラバスの科目データを取得できませんでした。": {
+      "comment": "User-facing Syllabus or authentication error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to download the syllabus data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データを取得できませんでした。"
+          }
+        }
+      }
+    },
+    "シラバスの科目データを更新しました。": {
+      "comment": "Status of the saved Syllabus data and its update.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The syllabus data was updated."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データを更新しました。"
+          }
+        }
+      }
+    },
+    "シラバスを開く": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Syllabus"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスを開く"
+          }
+        }
+      }
+    },
+    "シラバスを開けませんでした": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Open the Syllabus"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスを開けませんでした"
           }
         }
       }
@@ -6416,19 +6593,36 @@
         }
       }
     },
-    "リンク一覧・名称データ・授業時刻をまとめて取得します。": {
+    "リンク一覧・シラバスだけ取得します。学内ネットワークではMicrosoft認証を省略できます。": {
       "comment": "Text in school account data settings.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download links, name data, and lesson times together."
+            "value": "Download only links and syllabus data. On the school network, you can skip Microsoft authentication."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リンク一覧・名称データ・授業時刻をまとめて取得します。"
+            "value": "リンク一覧・シラバスだけ取得します。学内ネットワークではMicrosoft認証を省略できます。"
+          }
+        }
+      }
+    },
+    "リンク一覧・名称データ・授業時刻・シラバスをまとめて取得します。": {
+      "comment": "Text in school account data settings.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download links, name data, lesson times, and syllabus data together."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンク一覧・名称データ・授業時刻・シラバスをまとめて取得します。"
           }
         }
       }
@@ -6551,23 +6745,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "一覧"
-          }
-        }
-      }
-    },
-    "一覧だけ取得します。学内ネットワークではMicrosoft認証を省略できます。": {
-      "comment": "Text in school account data settings.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download links only. You can skip Microsoft authentication on the school network."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一覧だけ取得します。学内ネットワークではMicrosoft認証を省略できます。"
           }
         }
       }
@@ -8371,6 +8548,24 @@
         }
       }
     },
+    "保存済みのシラバスの科目データを読み込めませんでした。学校アカウントで取得し直してください。": {
+      "comment": "Status of the saved Syllabus data and its update.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to load the saved syllabus data. Sign in with your school account to download it again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みのシラバスの科目データを読み込めませんでした。学校アカウントで取得し直してください。"
+          }
+        }
+      }
+    },
     "保存済みの一覧を読み込めませんでした。更新を試してください。": {
       "comment": "Storage read error in Links. Status of Links downloads, settings, and updates.",
       "extractionState": "manual",
@@ -8903,6 +9098,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "元PDFの更新状況を確認中です。"
+          }
+        }
+      }
+    },
+    "取得する項目を選びます。最初は四種類すべてが選択され、名称・授業時刻を含む場合はMicrosoft認証を一回だけ行います。リンク一覧・シラバスだけなら学内ネットワークで認証でき、学外ではMicrosoft認証を使います。": {
+      "comment": "Text in Help.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the data to download. All four options are selected initially. If you include name data or lesson times, authenticate with Microsoft once. For links and syllabus data only, you can authenticate on the school network or use Microsoft authentication off campus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得する項目を選びます。最初は四種類すべてが選択され、名称・授業時刻を含む場合はMicrosoft認証を一回だけ行います。リンク一覧・シラバスだけなら学内ネットワークで認証でき、学外ではMicrosoft認証を使います。"
+          }
+        }
+      }
+    },
+    "取得中にシラバスの科目データが更新されました。もう一度お試しください。": {
+      "comment": "User-facing Syllabus or authentication error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The syllabus data changed during the download. Please retry."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得中にシラバスの科目データが更新されました。もう一度お試しください。"
           }
         }
       }
@@ -10913,23 +11143,6 @@
         }
       }
     },
-    "取得する項目を選びます。最初は三種類すべてが選択され、名称・授業時刻を含む場合はMicrosoft認証を一回だけ行います。一覧だけなら学内ネットワークで認証でき、学外ではMicrosoft認証を使います。": {
-      "comment": "Text in Help.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select the data to download. All three options are selected initially. If you include name data or lesson times, authenticate with Microsoft once. For links only, you can authenticate on the school network or use Microsoft authentication off campus."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取得する項目を選びます。最初は三種類すべてが選択され、名称・授業時刻を含む場合はMicrosoft認証を一回だけ行います。一覧だけなら学内ネットワークで認証でき、学外ではMicrosoft認証を使います。"
-          }
-        }
-      }
-    },
     "取得できませんでした": {
       "comment": "Status shown for local files, distributed data, and their latest update.",
       "extractionState": "manual",
@@ -12882,6 +13095,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校行事を開く"
+          }
+        }
+      }
+    },
+    "学科": {
+      "comment": "Section header listing departments in syllabus data details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学科"
           }
         }
       }
@@ -17791,6 +18021,23 @@
         }
       }
     },
+    "科目一覧を開く": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Subject List"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目一覧を開く"
+          }
+        }
+      }
+    },
     "移動する日付": {
       "comment": "Date picker label in Timetable.",
       "localizations": {
@@ -19955,6 +20202,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定する"
+          }
+        }
+      }
+    },
+    "設定の「時間割・学習」で「シラバスの学科」を選ぶと、この授業のシラバスを開けます。": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Syllabus Department under Timetable & Study in Settings to open the syllabus for this lesson."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定の「時間割・学習」で「シラバスの学科」を選ぶと、この授業のシラバスを開けます。"
           }
         }
       }
@@ -22331,6 +22595,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "閉じる"
+          }
+        }
+      }
+    },
+    "開く科目を選択": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Subject to Open"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開く科目を選択"
           }
         }
       }

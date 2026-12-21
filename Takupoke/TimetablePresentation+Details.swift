@@ -20,6 +20,7 @@ extension TimetablePresentation {
                     }
                 }
             }
+            SyllabusOpenSection(subject: names.detailSubject, className: lesson.className, date: selection.date)
         }
         .navigationTitle("授業詳細")
         .navigationBarTitleDisplayMode(.inline)

@@ -2,7 +2,7 @@
 import PackageDescription
 
 #if os(macOS)
-let mappingSources = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "MappingPackage.swift", "MappingStore.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
+let mappingSources = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingPackage.swift", "MappingStore.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
 let mappingTests = ["TimetableTimesServiceTests.swift", "MappingPackageTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
 let mappingExcludes: [String] = []
 let mappingTestExcludes: [String] = []
@@ -10,7 +10,7 @@ let mappingTestExcludes: [String] = []
 // CryptoKit and URLSession host tests run on the macOS release runner.
 let mappingSources: [String] = []
 let mappingTests: [String] = []
-let mappingExcludes = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "MappingPackage.swift", "MappingStore.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
+let mappingExcludes = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingPackage.swift", "MappingStore.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
 let mappingTestExcludes = ["TimetableTimesServiceTests.swift", "MappingPackageTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
 #endif
 
@@ -84,6 +84,7 @@ let package = Package(
                     "MappingSettingsView.swift",
                     "LinksView.swift",
                     "SafariLinkView.swift",
+                    "SyllabusOpenSection.swift",
                     "LinkRow.swift",
                     "Takupoke.entitlements",
                 ] + mappingExcludes,
@@ -144,7 +145,7 @@ let package = Package(
                     "SchoolDataRetention.swift",
                     "ScheduleNotificationSnapshot.swift",
                     "TimetableSchedule.swift",
-                    "TimetableDaySchedule.swift", "TimetableRenderCache.swift", "TimetableBoundaryClock.swift", "TimetableTimes.swift",
+                    "TimetableDaySchedule.swift", "TimetableRenderCache.swift", "TimetableBoundaryClock.swift", "TimetableTimes.swift", "SyllabusData.swift",
                     "TimetableSchedule+Blocks.swift",
                     "TimetableSchedule+Events.swift",
                     "TimetableSchedule+Weeks.swift",
@@ -215,7 +216,7 @@ let package = Package(
                     "SchoolDataRetentionTests.swift", "SchoolDataRecoveryTests.swift",
                     "ScheduleNotificationTests.swift",
                     "TimetableScheduleTests.swift",
-                    "HomeScheduleTests.swift", "TimetableTimesTests.swift", "TimetableClockEvidenceTests.swift", "SpecialAvailabilityTests.swift",
+                    "HomeScheduleTests.swift", "TimetableTimesTests.swift", "SyllabusTests.swift", "TimetableClockEvidenceTests.swift", "SpecialAvailabilityTests.swift",
                     "TimetableScheduleTests+Changes.swift",
                     "TimetableScheduleTests+Blocks.swift",
                     "TimetableScheduleTests+Events.swift",

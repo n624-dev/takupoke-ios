@@ -55,6 +55,7 @@ struct ContentView: View {
         .environmentObject(application.notifications)
         .environmentObject(application.countdown)
         .environmentObject(application.times)
+        .environmentObject(application.syllabus)
         .onChange(of: scenePhase) { phase in
             if phase == .active { BackgroundRefresh.noteForeground(); Task { await activate() } }
             else if phase == .background { setFileMonitoring(false) }
@@ -106,6 +107,7 @@ struct ContentView: View {
                 .environmentObject(account).environmentObject(links).environmentObject(mappings)
                 .environmentObject(application.notifications)
                 .environmentObject(application.times)
+                .environmentObject(application.syllabus)
         }
         .alert("保存データを削除しました", isPresented: $application.retentionNotice) {
             Button("設定する") { showingSetup = true }

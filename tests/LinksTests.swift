@@ -174,13 +174,15 @@ final class LinksTests: XCTestCase {
     }
 
     func testAllPrivateResourceCombinationsUseOneAppropriateAuthentication() {
-        for mask in 0..<8 {
+        // links = 1, mappings = 2, times = 4, syllabus = 8 (#253, served with the links permission).
+        for mask in 0..<16 {
             let selection = AccountDataSelection(rawValue: mask)
-            XCTAssertEqual(selection.permitsSchoolNetwork, mask == 1)
-            XCTAssertEqual(selection.scope.contains("links.read"), mask & 1 != 0)
+            let linksOnly = [1, 8, 9].contains(mask)
+            XCTAssertEqual(selection.permitsSchoolNetwork, linksOnly)
+            XCTAssertEqual(selection.scope.contains("links.read"), mask & 9 != 0)
             XCTAssertEqual(selection.scope.contains("mapping.read"), mask & 6 != 0)
             XCTAssertTrue(selection.acceptsAssurance(acr: "urn:takunin:assurance:strict", amr: ["microsoft"]))
-            XCTAssertEqual(selection.acceptsAssurance(acr: "urn:takunin:assurance:standard", amr: ["school_network"]), mask == 1)
+            XCTAssertEqual(selection.acceptsAssurance(acr: "urn:takunin:assurance:standard", amr: ["school_network"]), linksOnly)
             XCTAssertFalse(selection.acceptsAssurance(acr: "urn:takunin:assurance:standard", amr: ["microsoft"]))
         }
     }

@@ -72,12 +72,14 @@ struct AccountDataSelection: OptionSet {
     static let links = Self(rawValue: 1)
     static let mappings = Self(rawValue: 2)
     static let times = Self(rawValue: 4)
-    static let all: Self = [.links, .mappings, .times]
+    /// Syllabus subjects (#253), served with the links permission.
+    static let syllabus = Self(rawValue: 8)
+    static let all: Self = [.links, .mappings, .times, .syllabus]
     var scope: String {
         (["openid"] + (!intersection([.mappings, .times]).isEmpty ? ["mapping.read"] : []) +
-         (contains(.links) ? ["links.read"] : [])).joined(separator: " ")
+         (!intersection([.links, .syllabus]).isEmpty ? ["links.read"] : [])).joined(separator: " ")
     }
-    var permitsSchoolNetwork: Bool { self == .links }
+    var permitsSchoolNetwork: Bool { !isEmpty && Self([.links, .syllabus]).isSuperset(of: self) }
     func acceptsAssurance(acr: String, amr: [String]) -> Bool {
         (acr == "urn:takunin:assurance:strict" && amr == ["microsoft"]) ||
         (permitsSchoolNetwork && acr == "urn:takunin:assurance:standard" && amr == ["school_network"])

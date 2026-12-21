@@ -235,7 +235,7 @@
     },
     {
       "id": "timetable",
-      "title": "時間割・今日の予定・授業時刻・授業名",
+      "title": "時間割・今日の予定・授業時刻・授業名・シラバス",
       "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）",
       "commands": [
         "bash tools/test-parsing.sh",
@@ -254,6 +254,10 @@
         "Takupoke/TimetableTimes.swift",
         "Takupoke/TimetableTimesModel.swift",
         "Takupoke/TimetableTimesService.swift",
+        "Takupoke/SyllabusData.swift",
+        "Takupoke/SyllabusModel.swift",
+        "Takupoke/SyllabusService.swift",
+        "Takupoke/SyllabusOpenSection.swift",
         "Takupoke/TimetableRenderCache.swift",
         "Takupoke/TimetableBoundaryClock.swift"
       ],
@@ -266,6 +270,7 @@
         "tests/TimetableScheduleTests.swift",
         "tests/TimetableTimesServiceTests.swift",
         "tests/TimetableTimesTests.swift",
+        "tests/SyllabusTests.swift",
         "tests/test_timetable_change_names.py",
         "tests/TimetableModelTests.swift",
         "tests/MappingRulesTests.swift",

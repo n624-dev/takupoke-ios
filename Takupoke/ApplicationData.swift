@@ -16,6 +16,7 @@ final class ApplicationData: ObservableObject {
     let mappings = MappingModel()
     let links = LinksModel()
     let times = TimetableTimesModel()
+    let syllabus = SyllabusModel()
     let account = AccountDataModel()
     let notifications = ScheduleNotifications()
     let countdown = CountdownModel()
@@ -218,6 +219,7 @@ final class ApplicationData: ObservableObject {
         mappings.resetForRetention()
         links.resetForRetention()
         times.resetForRetention()
+        syllabus.resetForRetention()
         return countdownCleared && updatesCleared
     }
 
@@ -240,11 +242,13 @@ final class ApplicationData: ObservableObject {
         updateCountdown()
         mappings.checkAtStartup()
         times.loadIfNeeded()
+        syllabus.loadIfNeeded()
         if UIApplication.shared.applicationState != .background { setFileMonitoring(true) }
         if !account.busy {
             async let linkCheck: Void = links.refresh()
             async let timeCheck: Void = times.check()
-            _ = await (linkCheck, timeCheck)
+            async let syllabusCheck: Void = syllabus.check()
+            _ = await (linkCheck, timeCheck, syllabusCheck)
         }
         checkNotificationsWhenActive()
     }
@@ -302,6 +306,7 @@ final class ApplicationData: ObservableObject {
         async let links: Void = self.links.refresh()
         async let mappings: Void = self.mappings.checkInBackground()
         async let times: Void = self.times.check()
-        _ = await (links, mappings, times)
+        async let syllabus: Void = self.syllabus.check()
+        _ = await (links, mappings, times, syllabus)
     }
 }

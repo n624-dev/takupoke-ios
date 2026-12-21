@@ -62,7 +62,7 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
  var loadedPeriod: SchoolDataPeriod? = .current()
  var preparing = false
  var heldWork: CheckedContinuation<Void, Never>?
- let materials=Unit(),specialSchedules=Unit(),schoolEvents=Unit(),mappings=Unit(),times=Unit(),links=Unit(),account=Unit()
+ let materials=Unit(),specialSchedules=Unit(),schoolEvents=Unit(),mappings=Unit(),times=Unit(),syllabus=Unit(),links=Unit(),account=Unit()
  let countdown=Countdown()
  let homeClock=Clock()
  func prepare() async -> Bool {
@@ -456,7 +456,7 @@ struct SchoolDataPeriod: Equatable {
     init(root: URL) { testRoot = root }
     let projections = Unit(), textMeasurements = Unit(), homeClock = Unit(), recovery = Unit()
     let notifications = UpdateNotifications(), account = Unit(), materials = Unit(), specialSchedules = Unit()
-    let mappings = Unit(), links = Unit(), times = Unit(), countdown = Countdown()
+    let mappings = Unit(), links = Unit(), times = Unit(), syllabus = Unit(), countdown = Countdown()
     var ready = true, preparing = false, retentionNotice = false, retentionFailure = false
     var retentionFailureReason: SchoolDataRetention.Failure?
     var recoveredRetention: String?

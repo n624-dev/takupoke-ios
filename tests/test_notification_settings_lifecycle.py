@@ -859,7 +859,7 @@ struct SchoolDataPeriod: Equatable {
     let notifications = RetentionUpdateNotifications()
     let projections = RetentionDependency(), textMeasurements = RetentionDependency(), homeClock = RetentionDependency()
     let recovery = RetentionDependency(), account = RetentionDependency(), materials = RetentionDependency()
-    let specialSchedules = RetentionDependency(), mappings = RetentionDependency(), links = RetentionDependency(), times = RetentionDependency()
+    let specialSchedules = RetentionDependency(), mappings = RetentionDependency(), links = RetentionDependency(), times = RetentionDependency(), syllabus = RetentionDependency()
     var ready = true, preparing = false, retentionFailure = false, retentionNotice = false
     var retentionFailureReason: SchoolDataRetention.Failure?
     var loadedPeriod: SchoolDataPeriod?
@@ -2576,7 +2576,7 @@ WORKERS
 }
 @MainActor final class App {
     let materials = Material(), specialSchedules = Material(), schoolEvents = Material()
-    let mappings = Material(), times = Material(), links = Material(), account = Material()
+    let mappings = Material(), times = Material(), syllabus = Material(), links = Material(), account = Material()
     let notifications = ScheduleNotices(), countdown = Countdown()
     var loadedPeriod: Int? = 1
     var backgroundRefresh: Task<Bool, Never>?

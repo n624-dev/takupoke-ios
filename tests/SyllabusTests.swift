@@ -1,0 +1,119 @@
+import Foundation
+import XCTest
+@testable import TakupokeParsing
+
+/// #253: fictional subjects only; no real subject names, codes or teachers.
+final class SyllabusTests: XCTestCase {
+    private func subject(_ code: String, _ name: String, grades: [Int] = [3], parameter: String = "subject_code",
+                         year: Int = 2030) -> SyllabusData.Subject {
+        .init(subjectCode: code, linkParameter: parameter, name: name, category: "専門", requirement: "必修",
+              grades: grades, quarters: ["1Q", "3Q"], linkYear: year)
+    }
+    private func data(_ subjects: [SyllabusData.Subject], department: String = "37", openingYear: Int = 2032) -> SyllabusData {
+        .init(schemaVersion: 1, schoolId: 39, departments: [.init(departmentId: department, openingYear: openingYear, subjects: subjects)])
+    }
+    private func destination(_ name: String, className: String = "3_IT", department: String = "37", year: Int = 2032,
+                             _ data: SyllabusData?) -> SyllabusDestination {
+        SyllabusLookup.destination(subject: name, className: className, departmentID: department, schoolYear: year, data: data)
+    }
+    private func url(_ code: String, parameter: String = "subject_code", year: Int = 2030, department: String = "37") -> URL {
+        URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=39&department_id=\(department)&\(parameter)=\(code)&year=\(year)&lang=ja")!
+    }
+    private let list = URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSubjects?school_id=39&department_id=37&year=2032&lang=ja")!
+
+    func testExactSubjectUsesCodeParameterAndLinkYear() {
+        let syllabus = data([subject("9001", "架空科目Ⅰ"), subject("9002", "架空演習", parameter: "subject_id", year: 2029)])
+        XCTAssertEqual(destination("架空科目Ⅰ", syllabus), .subject(url("9001")))
+        // Width and compatibility forms are compared as the mapping rules compare them.
+        XCTAssertEqual(destination(" 架空科目Ⅰ ", syllabus), .subject(url("9001")))
+        XCTAssertEqual(destination("架空演習", syllabus), .subject(url("9002", parameter: "subject_id", year: 2029)))
+        XCTAssertTrue(SyllabusLookup.allowed(url("9001")))
+        XCTAssertTrue(SyllabusLookup.allowed(list))
+    }
+
+    func testGradeSelectsAmongSameNamedSubjects() {
+        let syllabus = data([subject("9101", "架空体育", grades: [2], year: 2031), subject("9102", "架空体育", grades: [3], year: 2030)])
+        XCTAssertEqual(destination("架空体育", className: "3_IT", syllabus), .subject(url("9102")))
+        XCTAssertEqual(destination("架空体育", className: "2_IT", syllabus), .subject(url("9101", year: 2031)))
+        // A class without a known grade sees both.
+        if case .candidates(let both) = destination("架空体育", className: "unknown", syllabus) { XCTAssertEqual(both.count, 2) }
+        else { XCTFail("Expected candidates") }
+        // A subject listed only for another grade is still found.
+        XCTAssertEqual(destination("架空体育", className: "5_IT", syllabus), destination("架空体育", className: "unknown", syllabus))
+    }
+
+    func testElectivesListEveryOptionOrTheNamedOnes() {
+        let options = [subject("9201", "架空芸術（音楽）", grades: [1]), subject("9202", "架空芸術（美術）", grades: [1]),
+                       subject("9203", "架空芸術（書道）", grades: [1]), subject("9204", "架空芸術論", grades: [1])]
+        let syllabus = data(options, department: "51")
+        func names(_ destination: SyllabusDestination) -> [String] {
+            if case .candidates(let candidates) = destination { return candidates.map(\.name) }
+            return []
+        }
+        XCTAssertEqual(names(destination("架空芸術", className: "1_2", department: "51", syllabus)),
+                       ["架空芸術（音楽）", "架空芸術（美術）", "架空芸術（書道）"])
+        XCTAssertEqual(names(destination("架空芸術（美術・書道）", className: "1_2", department: "51", syllabus)),
+                       ["架空芸術（美術）", "架空芸術（書道）"])
+        XCTAssertEqual(destination("架空芸術（音楽）", className: "1_2", department: "51", syllabus),
+                       .subject(url("9201", department: "51")))
+        // One remaining option opens directly.
+        XCTAssertEqual(destination("架空芸術（書道・工芸）", className: "1_2", department: "51", syllabus),
+                       .subject(url("9203", department: "51")))
+    }
+
+    func testUnknownSubjectsAndMissingDataOpenTheSubjectList() {
+        let syllabus = data([subject("9001", "架空科目Ⅰ")])
+        XCTAssertEqual(destination("架空活動", syllabus), .subjectList(list))
+        XCTAssertEqual(destination("", syllabus), .subjectList(list))
+        XCTAssertEqual(destination("架空科目Ⅰ", nil), .subjectList(list))
+        XCTAssertEqual(destination("架空科目Ⅰ", year: 2033, syllabus),
+                       .subjectList(URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSubjects?school_id=39&department_id=37&year=2033&lang=ja")!))
+        // Another department in the settings has no data here.
+        XCTAssertEqual(destination("架空科目Ⅰ", department: "36", syllabus),
+                       .subjectList(URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSubjects?school_id=39&department_id=36&year=2032&lang=ja")!))
+    }
+
+    func testNoDepartmentGuidesToSettings() {
+        XCTAssertEqual(destination("架空科目Ⅰ", department: "", data([])), .needsDepartment)
+        XCTAssertEqual(destination("架空科目Ⅰ", department: "999", data([])), .needsDepartment)
+    }
+
+    func testGradesOfClasses() {
+        XCTAssertEqual(SyllabusLookup.grade(of: "3_IT"), 3)
+        XCTAssertEqual(SyllabusLookup.grade(of: "1_2"), 1)
+        XCTAssertEqual(SyllabusLookup.grade(of: "AI_2"), 2)
+        XCTAssertNil(SyllabusLookup.grade(of: "AI_3"))
+        XCTAssertNil(SyllabusLookup.grade(of: "6_IT"))
+        XCTAssertNil(SyllabusLookup.grade(of: "IT"))
+    }
+
+    func testValidationRejectsMalformedData() throws {
+        let valid = data([subject("9001", "架空科目Ⅰ")])
+        XCTAssertNoThrow(try valid.validated())
+        let invalid: [SyllabusData] = [
+            data([subject("9001", "架空科目Ⅰ", grades: [])]),
+            data([subject("9001", "架空科目Ⅰ", grades: [6])]),
+            data([subject("9001", "架空科目Ⅰ", grades: [3, 2])]),
+            data([subject("9001", "架空科目Ⅰ", parameter: "subject")]),
+            data([subject("../x", "架空科目Ⅰ")]),
+            data([subject("9001", " 架空科目Ⅰ")]),
+            data([subject("9001", "架空科目Ⅰ", year: 1800)]),
+            data([subject("9001", "架空科目Ⅰ")], department: "ab"),
+            .init(schemaVersion: 2, schoolId: 39, departments: []),
+            .init(schemaVersion: 1, schoolId: 39, departments: valid.departments + valid.departments),
+        ]
+        for value in invalid { XCTAssertThrowsError(try value.validated()) }
+        // Unknown fields, such as a teacher, are not part of the decoded data.
+        let json = #"{"schemaVersion":1,"schoolId":39,"departments":[{"departmentId":"37","openingYear":2032,"subjects":[{"subjectCode":"9001","linkParameter":"subject_code","name":"架空科目Ⅰ","category":"専門","requirement":"必修","grades":[3],"quarters":["1Q"],"linkYear":2030,"teacher":"架空教員"}]}]}"#
+        let decoded = try JSONDecoder().decode(SyllabusData.self, from: Data(json.utf8)).validated()
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(decoded), as: UTF8.self).contains("架空教員"))
+    }
+
+    func testOnlySyllabusPagesAreAllowed() {
+        for text in ["http://syllabus.kosen-k.go.jp/Pages/PublicSyllabus", "https://example.invalid/Pages/PublicSyllabus",
+                     "https://syllabus.kosen-k.go.jp/Pages/Other", "https://user@syllabus.kosen-k.go.jp/Pages/PublicSyllabus",
+                     "https://syllabus.kosen-k.go.jp:444/Pages/PublicSubjects"] {
+            XCTAssertFalse(SyllabusLookup.allowed(URL(string: text)!), text)
+        }
+    }
+}
