@@ -407,7 +407,7 @@ struct SchoolDataPeriod: Equatable {
 }
 @MainActor struct SchoolDataRetention {
     let root: URL
-    enum Failure: Error, Equatable { case invalidMarker; case notificationCleanup(recoveringInvalidMarker:Bool) }
+    enum Failure: Error, Equatable { case invalidMarker, cleanup; case notificationCleanup(recoveringInvalidMarker:Bool) }
     static let privatePaths = ["fictional-private"]
     static var installed: SchoolDataPeriod? = .init(half:1)
     static var corrupt = false, replaced = 0, quarantined = 0
@@ -426,6 +426,10 @@ struct SchoolDataPeriod: Equatable {
 @MainActor final class FileRefreshDiagnostics {
     static let shared = FileRefreshDiagnostics()
     func clear() {}
+}
+enum WidgetSnapshotStore {
+    static var removed = 0
+    @discardableResult static func remove() -> Bool { removed += 1; return true }
 }
 @MainActor final class Unit {
     var closed = 0, resumed = 0, resets = 0
@@ -483,6 +487,7 @@ STOP
             SchoolDataRetention.installed = .init(half:1)
             SchoolDataRetention.corrupt = corrupt
             SchoolDataRetention.replaced = 0
+            WidgetSnapshotStore.removed = 0
             SchoolDataRetention.quarantined = 0
             let app = Application(root:root)
             app.countdown.response = countdownResponds
@@ -509,6 +514,8 @@ STOP
             precondition(app.loadedPeriod?.half == 2 && app.retentionNotice == !corrupt && !app.preparing)
             precondition((app.recoveredRetention != nil) == corrupt)
             precondition(SchoolDataRetention.replaced == 1 && SchoolDataRetention.quarantined == (corrupt ? 1 : 0))
+            // #251: the widgets' snapshot is removed on the switch (again on each retried attempt).
+            precondition(WidgetSnapshotStore.removed >= 1)
             precondition(app.countdown.includesDelivered == [true,true])
         }
     }

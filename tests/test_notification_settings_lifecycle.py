@@ -818,7 +818,7 @@ struct SchoolDataPeriod: Equatable {
 }
 @MainActor struct SchoolDataRetention {
     let root: URL
-    enum Failure: Error, Equatable { case invalidMarker, notificationCleanup(recoveringInvalidMarker: Bool) }
+    enum Failure: Error, Equatable { case invalidMarker, cleanup, notificationCleanup(recoveringInvalidMarker: Bool) }
     static let privatePaths = [String]()
     static var temporaryFailure = false
     static var replaced = false
@@ -836,6 +836,10 @@ struct SchoolDataPeriod: Equatable {
 @MainActor final class FileRefreshDiagnostics {
     static let shared = FileRefreshDiagnostics()
     func clear() {}
+}
+enum WidgetSnapshotStore {
+    static var removed = 0
+    @discardableResult static func remove() -> Bool { removed += 1; return true }
 }
 @MainActor final class RetentionDependency {
     func suspend() {}
