@@ -1,13 +1,13 @@
-・ステータス画面の「更新状況を確認」で、時間割ファイル・学校行事・リンク一覧・名称データ・授業時刻・サービスの稼働状況をまとめて確認します。変更がなくても結果と完了時刻を表示し、途中で中止できます。画面を離れても進み具合と結果は残ります。
-・時間割ファイル画面の「選択したファイルの更新を確認」と、各ファイルの「このファイルの更新を確認」で、確認中のファイル数と、変更なし・更新・失敗などの結果を表示します。
-・各ファイルの詳細に、最後に成功した確認とは別に「直近の確認」の日時と結果を表示します。
-・ファイルの変更を自動で確認できない状態になると、そのファイルに表示します。
-・学校行事の確認記録は、サービス情報の期限が切れても、確認した版については残ります。
-・ステータス画面を整理しました。時間割ファイルは1行にまとめ、ネットワークと保存データは問題があるときだけ表示します。記録のコピーは「診断」に移り、「ファイル更新の記録をコピー」になりました。
+・ホーム画面とロック画面のウィジェットを追加しました。次の授業、今日の時間割、1週間の時間割（土日は翌週）、時間割変更、学校行事、カウントダウン（3件まで）を表示します。
+・iPad に対応しました。すべての向きと複数のウィンドウで使えます。横幅の広い画面では、時間割の右側に変更の一覧と、タップした授業の詳細を表示します。リンク一覧は複数列で表示します。
+・iPhone Duo では、開いた内側の画面で時間割の右側の欄を表示し、折り目をまたがないように表示します。
+・授業の詳細から、その授業のシラバスを開けます。シラバスの科目データは、ほかのアカウントのデータと同じように設定から取得・更新します。
+・ホーム画面の更新のお知らせに、更新されたデータの名前をまとめて表示します。
+・カウントダウンの通知を開くと、iPad では通知を開いたウィンドウだけにその予定を表示します。
 
-• Check for Updates on the Status screen now checks timetable files, School Events, links, names, lesson times and service status together. It shows the result and finish time even when nothing changed, can be stopped, and keeps its progress and result when you leave the screen.
-• Checking selected files, or a single file, shows how many files are done and whether each one was unchanged, updated or could not be checked.
-• Each file's details show the latest check and its result separately from the last successful check.
-• A file shows a notice when its changes can't be checked automatically.
-• School Events keep the version check that succeeded, even after the service information expires.
-• The Status screen is simpler: timetable files are one row, the network and saved data appear only when there is a problem, and copying the record moved to Diagnostics as Copy File Update Log.
+• Added Home Screen and Lock Screen widgets: the next lesson, today's timetable, the week's timetable (next week on weekends), timetable changes, School Events and countdowns (up to 3).
+• Added iPad support in every orientation and with multiple windows. In wide windows the timetable shows the list of changes and the tapped lesson's details beside it, and the links list uses columns.
+• On iPhone Duo, the open inner display shows the side pane of the timetable and keeps content clear of the fold.
+• Lesson details can open that lesson's syllabus. The syllabus subject data is downloaded and updated in Settings like the other account data.
+• The Home update notice names every data set that was updated.
+• Opening a countdown notification on iPad shows the countdown only in the window where the notification was opened.
