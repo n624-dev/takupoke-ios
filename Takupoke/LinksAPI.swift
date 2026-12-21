@@ -104,14 +104,32 @@ enum SyllabusLinkPolicy {
         .init(id: "19", name: "情報工学科（2018年度以前入学者）")
     ]
 
-    static func resolve(label: String, original: URL, departmentID: String, year: Int) -> URL {
-        guard label == "高専Webシラバス", original.scheme == "https", original.host == "l.n624.jp",
-              original.user == nil, original.password == nil, original.port == nil,
-              ["/gSBBt", "/KCWgd"].contains(original.path),
-              departments.contains(where: { $0.id == departmentID }), (1900...9999).contains(year) else { return original }
-        var url = URLComponents(string: "https://l.n624.jp/KCWgd")!
-        url.queryItems = [.init(name: "department_id", value: departmentID), .init(name: "year", value: String(year))]
-        return url.url ?? original
+    /// The distributed syllabus link (#232). Its short link opens the department list, or the
+    /// subject list when `department_id` and `year` are forwarded. No short path is written in
+    /// the app: the URL always comes from the authenticated links data.
+    static let linkID = "legacy-280"
+
+    /// The URL to open for `item`. Only the syllabus link with a known department gets the
+    /// department and the calendar year added. Anything else, including an invalid URL, opens
+    /// the item's own URL.
+    static func resolve(item: LinkItem, original: URL, departmentID: String, year: Int) -> URL {
+        guard item.id == linkID, departments.contains(where: { $0.id == departmentID }), (1900...9999).contains(year),
+              let url = withDepartment(original, departmentID: departmentID, year: year) else { return original }
+        return url
+    }
+
+    /// Adds `department_id` and `year` to a distributed short link, replacing parameters of the
+    /// same names and keeping the rest of the query. Only an https `l.n624.jp` URL without
+    /// credentials, port or fragment is accepted.
+    static func withDepartment(_ url: URL, departmentID: String, year: Int) -> URL? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.scheme == "https", components.host == "l.n624.jp",
+              components.user == nil, components.password == nil, components.port == nil, components.fragment == nil,
+              components.path.count > 1 else { return nil }
+        let names: Set<String> = ["department_id", "year"]
+        components.queryItems = (components.queryItems ?? []).filter { !names.contains($0.name) } +
+            [.init(name: "department_id", value: departmentID), .init(name: "year", value: String(year))]
+        return components.url
     }
 }
 

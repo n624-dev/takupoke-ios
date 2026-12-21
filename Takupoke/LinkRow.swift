@@ -58,7 +58,7 @@ struct LinkRow: View, Equatable {
 
     private func open(opposite: Bool = false) {
         guard let original = item.url else { openFailed = true; return }
-        let url = SyllabusLinkPolicy.resolve(label: item.label, original: original,
+        let url = SyllabusLinkPolicy.resolve(item: item, original: original,
             departmentID: syllabusDepartmentID, year: SchoolDate.today().year)
         switch preferredMode.destination(for: url, opposite: opposite) {
         case .inApp:

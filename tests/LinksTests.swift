@@ -244,18 +244,51 @@ final class LinksTests: XCTestCase {
         XCTAssertNil(cache.usableToken(requiring: ["links.read"], now: now.addingTimeInterval(32)))
     }
 
-    func testSyllabusDepartmentOnlyResolvesKnownLinkAndUsesCalendarYear() throws {
-        let original = try XCTUnwrap(URL(string: "https://l.n624.jp/gSBBt"))
+    func testSyllabusDepartmentAddsDepartmentToDistributedLinkByID() throws {
+        // Fictional short paths only (#232): the real ones are never written in source or tests.
+        func link(_ id: String, _ href: String, label: String = "架空シラバス") -> LinkItem {
+            LinkItem(id: id, categoryId: "fictional-category", label: label, href: href, color: "sky", visible: true,
+                sortOrder: 0, recommended: false, recommendationOrder: 0, searchAliases: [], searchTerms: "")
+        }
+        func resolve(_ item: LinkItem, department: String = "49", year: Int = 2033) -> String {
+            SyllabusLinkPolicy.resolve(item: item, original: try! XCTUnwrap(item.url),
+                                       departmentID: department, year: year).absoluteString
+        }
+        let syllabus = link(SyllabusLinkPolicy.linkID, "https://l.n624.jp/fictional-syllabus?keep=1&year=1999&department_id=1")
         for department in SyllabusLinkPolicy.departments {
-            XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "高専Webシラバス", original: original, departmentID: department.id, year: 2033).absoluteString,
-                           "https://l.n624.jp/KCWgd?department_id=\(department.id)&year=2033")
+            XCTAssertEqual(resolve(syllabus, department: department.id),
+                           "https://l.n624.jp/fictional-syllabus?keep=1&department_id=\(department.id)&year=2033")
         }
-        for department in ["", "unknown"] {
-            XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "高専Webシラバス", original: original, departmentID: department, year: 2033), original)
+        // The title is not used to find the link: a renamed link still resolves, and a new short path is followed.
+        XCTAssertEqual(resolve(link(SyllabusLinkPolicy.linkID, "https://l.n624.jp/fictional-renewed", label: "改名した架空リンク")),
+                       "https://l.n624.jp/fictional-renewed?department_id=49&year=2033")
+        // Unknown department, out-of-range year, or another link with the same title: open as delivered.
+        for department in ["", "unknown"] { XCTAssertEqual(resolve(syllabus, department: department), syllabus.href) }
+        XCTAssertEqual(resolve(syllabus, year: 1899), syllabus.href)
+        let sameTitle = link("fictional-other", "https://l.n624.jp/fictional-other", label: "高専Webシラバス")
+        XCTAssertEqual(resolve(sameTitle), sameTitle.href)
+        // Only an https short link without credentials, port or fragment gets the department.
+        for href in ["http://l.n624.jp/fictional-syllabus", "https://example.invalid/fictional-syllabus",
+                     "https://user:secret@l.n624.jp/fictional-syllabus", "https://l.n624.jp:8443/fictional-syllabus",
+                     "https://l.n624.jp/fictional-syllabus#part", "https://l.n624.jp/", "https://L.N624.JP.example.invalid/x"] {
+            XCTAssertEqual(resolve(link(SyllabusLinkPolicy.linkID, href)), href, href)
         }
-        let unrelated = try XCTUnwrap(URL(string: "https://example.invalid/gSBBt"))
-        XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "高専Webシラバス", original: unrelated, departmentID: "49", year: 2033), unrelated)
-        XCTAssertEqual(SyllabusLinkPolicy.resolve(label: "架空リンク", original: original, departmentID: "49", year: 2033), original)
+    }
+
+    func testSourceHasNoRealShortLinkPaths() throws {
+        // #232: short paths come only from the authenticated links data. Paths in the repository
+        // must be fictional, so a real path cannot be learned from the public source.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let pattern = try NSRegularExpression(pattern: #"l\.n624\.jp/(?!fictional-)[A-Za-z0-9_-]"#, options: [.caseInsensitive])
+        var found: [String] = []
+        for folder in ["Takupoke", "tests", "docs", "tools", "TakupokeWidget"] {
+            guard let files = FileManager.default.enumerator(at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil) else { continue }
+            for case let file as URL in files where ["swift", "md", "py", "json", "plist", "xcstrings"].contains(file.pathExtension) {
+                guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+                if pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil { found.append(file.lastPathComponent) }
+            }
+        }
+        XCTAssertEqual(found, [])
     }
     private let tag = "W/\"fictional-links-etag\""
 

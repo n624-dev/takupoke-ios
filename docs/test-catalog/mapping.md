@@ -1,7 +1,7 @@
 # 名称対応・パッケージ・認証取得
 
 対応関係・宣言名・実行方法のSHA-256：
-`64c5cad33153775bb0c33961715c20ef2455740993e3ecf236c70db8d25ff516`
+`7078ee768096b641a85d5d705519310be3f29373903dc623bd4a245392852966`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -96,7 +96,8 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testAllPrivateResourceCombinationsUseOneAppropriateAuthentication`
 - `testMappingIDTokenChecksClaimsClockAndRealSignatureSeparately`
 - `testMappingAccessTokenCacheKeepsScopeAndExpirySeparate`
-- `testSyllabusDepartmentOnlyResolvesKnownLinkAndUsesCalendarYear`
+- `testSyllabusDepartmentAddsDepartmentToDistributedLinkByID`
+- `testSourceHasNoRealShortLinkPaths`
 - `testLinkOpeningModeUsesHTTPSOnlyAndKeepsOverrideTemporary`
 - `testRecommendationsRespectVisibilityAndAstroOrdering`
 - `testValidatesResponseBeforeAdoptingIt`
