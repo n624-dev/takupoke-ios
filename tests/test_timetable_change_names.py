@@ -46,6 +46,14 @@ SUBJECT
                             str(ROOT / "Takupoke/JapaneseDateDisplay.swift"), str(ROOT / "Takupoke/SchoolDate.swift"), str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
 
+    def test_list_rows_open_from_their_blank_space(self):
+        view = (ROOT / "Takupoke/TimetableView+Changes.swift").read_text()
+        label = block(view, "private func changeRowLabel(")
+        # Plain buttons and menus only take touches on drawn content (#258 left the row centre blank).
+        self.assertIn(".contentShape(Rectangle())", label)
+        rows = block(view, "ForEach(days[date] ?? [], id: \\.self) { index in")
+        self.assertEqual(rows.count("changeRowLabel("), 2)
+
     def test_list_uses_formal_names_for_explicit_and_inferred_subjects_with_source_fallback(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:

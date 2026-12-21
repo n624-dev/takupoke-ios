@@ -17,7 +17,7 @@ extension ApplicationChecks {
         screen(ui("時間割変更", "Timetable Changes"))
         // Both iOS versions expose a title-only node alongside the combined label and date.
         let analysedAt = NSPredicate(format: "label MATCHES %@",
-                                     ui(#"前回結果の解析日時、[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}"#, #"Previous Results Analyzed At, [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4} [0-9]{2}:[0-9]{2}"#))
+                                     ui(#"前回結果の解析日時、[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日 [0-9]{2}:[0-9]{2}"#, #"Previous Results Analyzed At, [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4} at [0-9]{2}:[0-9]{2}"#))
         let retainedDate = app.collectionViews.staticTexts.matching(analysedAt).element
         XCTAssertTrue(visible(retainedDate, navigation: ui("時間割変更", "Timetable Changes")).exists)
         captureWarningEvidence("change-targets-retained-detail", anchor: retainedDate)

@@ -113,6 +113,9 @@ extension TimetableView {
             if !change.displayedNote.isEmpty { Text(TimetableDisplayText.kana(change.displayedNote)).font(.caption).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The plain button and the menu only take touches on drawn content;
+        // the whole row, including its blank space, opens the change.
+        .contentShape(Rectangle())
     }
 
     /// The row's parts in one text, the emphasized ones bold.
