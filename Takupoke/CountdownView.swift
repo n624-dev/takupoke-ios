@@ -827,8 +827,8 @@ private enum CountdownDisplayText {
 
     static func reminder(_ reminder: CountdownReminder) -> String {
         let timing = reminder.daysBefore == 0 ? String(localized: "当日", comment: "A countdown reminder scheduled for the date of the event.") : daysBefore(reminder.daysBefore)
-        let time = JapaneseDateDisplay.clock(hour: reminder.hour, minute: reminder.minute)
-        return String(localized: "\(timing) \(time)（日本時間）", comment: "Countdown reminder summary. Arguments are days before the event and 24-hour local clock time.")
+        let clock24 = JapaneseDateDisplay.clock(hour: reminder.hour, minute: reminder.minute)
+        return String(localized: "\(timing) \(clock24)（日本時間）", comment: "Countdown reminder summary. Arguments are days before the event and 24-hour local clock time.")
     }
 
     private static func daysBefore(_ count: Int) -> String {

@@ -21,8 +21,8 @@ extension TimetableView {
             ForEach(1...TimetablePeriods.limit, id: \.self) { period in
                 Text(period, format: .number.locale(JapaneseDateDisplay.locale)).font(.system(size: 15 * (standard ? 1 : gridScale), weight: .semibold))
             }
-            ForEach(times, id: \.self) { time in
-                Text(time).font(.system(size: 9 * (standard ? 1 : gridScale)))
+            ForEach(times, id: \.self) { label in
+                Text(label).font(.system(size: 9 * (standard ? 1 : gridScale)))
             }
         }
         .fixedSize()

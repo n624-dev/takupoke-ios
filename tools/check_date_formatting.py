@@ -32,6 +32,12 @@ PATTERNS = {
         r"|\?\s*[A-Za-z_]+\.(?:startDate|endDate|change_date|date)\s*:"
         r"|\b(?:Section|Text|Label|LabeledContent)\(\s*[A-Za-z_]+\.(?:startDate|endDate|change_date|date)\s*(?:\)|,(?!\s*format:))"
         r"|\bvalue:\s*[A-Za-z_]+\.(?:startDate|endDate|change_date|date)\s*\)"),
+    # A saved clock range (「08:00〜09:00」) shown as written instead of through
+    # TimetableDisplayText.clockRange / periodTime, which use 「〜」 in Japanese and 「–」 in English.
+    "raw clock range": re.compile(
+        r"\b(?:Section|Text|Label|LabeledContent)\(\s*(?:verbatim:\s*)?(?:[A-Za-z_]+\.)?(?:time|timeRange|clock)\s*[),]"
+        r"|\bvalue:\s*(?:[A-Za-z_]+\.)?(?:time|timeRange|clock)\s*\)"
+        r"|\\\((?:[A-Za-z_]+\.)?(?:time|timeRange|clock)\)"),
 }
 
 # (file, pattern) -> why the use is not a screen format.

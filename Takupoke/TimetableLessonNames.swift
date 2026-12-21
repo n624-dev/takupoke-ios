@@ -112,7 +112,7 @@ enum TimetableDisplayText {
         guard let separator = value.range(of: "[〜～~]", options: .regularExpression) else { return value }
         let start = String(value[..<separator.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
         let end = String(value[separator.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
-        let rangeMark = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? "–" : "～"
+        let rangeMark = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? "–" : "〜"
         return "\(start)\n\(rangeMark)\n\(end)"
     }
 

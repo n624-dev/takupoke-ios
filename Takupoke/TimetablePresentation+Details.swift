@@ -258,7 +258,7 @@ private struct ChangeFieldRow: View {
 }
 
 private func formattedClockRange(_ range: String) -> String {
-    JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? TimetableDisplayText.clockRange(range) : range
+    TimetableDisplayText.clockRange(range)
 }
 
 private func formattedChangeTimestamp(_ value: String) -> String {

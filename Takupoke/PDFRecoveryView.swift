@@ -269,7 +269,7 @@ struct PDFRecoveryView: View {
                                 .accessibilityIdentifier("recovery-preview-details-"+cell.id+"-\(lessonIndex)")
                         }
                         let key = periods.count > 1 ? "\(slot.day):\(periods.first!)-\(periods.last!)" : "\(slot.day):\(slot.period)"
-                        if let time = periods.count > 1 ? preview.document.spanTimes[key] : preview.document.times[key] { Text(time).font(.caption).foregroundStyle(.secondary) }
+                        if let time = periods.count > 1 ? preview.document.spanTimes[key] : preview.document.times[key] { Text(TimetableDisplayText.clockRange(time)).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -309,7 +309,7 @@ struct PDFRecoveryView: View {
                 ? TimetableDisplayText.periodLabel(lesson.spanStart, lesson.spanEnd)
                 : "\(lesson.spanStart)-\(lesson.spanEnd)限"
             if let time = lesson.time {
-                return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(periods) / \(time)")
+                return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(periods) / \(TimetableDisplayText.clockRange(time))")
             }
             return String(localized: "\(lesson.subject) / 教員: \(teacher) / 教室: \(room) / \(periods)")
         }.joined(separator: "\n")

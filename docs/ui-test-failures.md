@@ -8234,4 +8234,13 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
     - 授業時刻の区画見出しを `JapaneseDateDisplay.full(iso8601:)`（「2026年12月21日」「Dec 21, 2026」）にした。日付として読めない文字列は、そのまま表示する。
     - `tools/check_date_formatting.py` の「raw saved date」を広げた。`date`・`change_date` も対象にし、`Section`・`Text`・`Label`・`LabeledContent` へ直接渡す形と、`value:` に渡す形も見つける。`format:` 付きの `Date` は対象外。直す前の `AccountDataSettingsView.swift:164` が検出されることを確かめた。新たに見つかったのは `RecoveryConversion.swift` の照合用のキー（画面には出ない）だけで、理由を付けて許可した。
     - iOS 26 UI W2 の止まったテストは、コードを変えない。
+  - 同じ種類のミスの点検（2026-12-21）：
+    - 遅延読み込みの一覧へ移したボタンをテストが探さない：#237 で位置が変わったのは `status-check` だけ。ほかの新しいボタンのテストは `visible(_:navigation:)` でスクロールして探している。
+    - 言語で変わる表記を1つの文字列で検査：復旧画面の時刻（`PDFRecoveryView.swift:272` と `:312`）が、解析結果の `08:00〜09:00` をそのまま表示していた（#262 の対応漏れ）。英語でも `〜` のままで、`ApplicationChecks+Recovery.swift` の期待値も言語共通の `〜` だったため、英語のジョブでも通っていた。特別時間割の解析画面の「時刻」（`SpecialScheduleAnalysisView.swift:124`）も同じだった。
+    - 日本語の時刻範囲の記号が画面で違った：カード・時限欄・ホーム・ウィジェット（`TimetableDisplayText.periodTime`）は「～」（U+FF5E）、詳細シートの「時刻」・設定の時限時刻・日付の期間は「〜」（U+301C）。
+    - 保存した値をそのまま表示：時刻は上の2画面。日付は `Section(day.date)` 以外に見つからなかった。ウィジェットの時刻は `clockRange` を通している。
+  - 対処（2026-12-21利用者決定）：
+    - 日本語の時刻範囲の記号を「〜」（U+301C）にそろえた（`periodTime`）。授業詳細の「時刻」は日本語でも `clockRange` を通す。
+    - 復旧画面の時刻と特別時間割の解析画面の「時刻」に `TimetableDisplayText.clockRange` を通した。復旧画面のテストの期待値を日本語 `〜`、英語 `–` に分けた。
+    - `tools/check_date_formatting.py` に「raw clock range」を追加した。`time`・`timeRange`・`clock` を `Section`・`Text`・`Label`・`LabeledContent`・`value:` へ直接渡す形と、文字列への埋め込みを見つける。直す前のコードで上の3か所が検出されることを確かめた。共通の書式を通したあとの値を同じ名前で表示していた2か所（時限欄、カウントダウンの通知時刻）は、変数名を変えた。
 

@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名
 
 対応関係・宣言名・実行方法のSHA-256：
-`e1aa2fc46811c274c12137bd8f4838f99ff354f815029a6e07bf3e72d273788a`
+`2f5239cf3fa7457772637900fe144788199ada7981d032c9077568d3c70cd0b1`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -142,6 +142,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 ## [tests/test_timetable_change_names.py](../../tests/test_timetable_change_names.py)
 
 - `test_home_subject_rendering_uses_formal_name_for_all_content_kinds_without_changing_cell_names`
+- `test_list_rows_open_from_their_blank_space`
 - `test_list_uses_formal_names_for_explicit_and_inferred_subjects_with_source_fallback`
 
 ## [tests/TimetableModelTests.swift](../../tests/TimetableModelTests.swift)

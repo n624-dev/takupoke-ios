@@ -354,10 +354,10 @@ extension ApplicationChecks {
     func testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption() throws {
         let documents = [
             (material: ui("試験時間割", "Exam Timetable"), title: ui("試験時間割の復旧", "Exam Timetable Recovery"),
-             fixture: "--recovery-exam", kind: "exam", nextDayClock: "08:05〜08:30"),
+             fixture: "--recovery-exam", kind: "exam", nextDayClock: ui("08:05〜08:30", "08:05–08:30")),
             (material: ui("試験返却時間割", "Exam Return Timetable"),
              title: ui("試験返却時間割の復旧", "Exam Return Timetable Recovery"),
-             fixture: "--recovery-return", kind: "return", nextDayClock: "08:50〜09:35"),
+             fixture: "--recovery-return", kind: "return", nextDayClock: ui("08:50〜09:35", "08:50–09:35")),
         ]
         for (index, document) in documents.enumerated() {
             if index > 0 {
@@ -386,7 +386,7 @@ extension ApplicationChecks {
                 "recovery-\(document.kind)-preview-merged", title: document.title,
                 heading: ui("\(schoolMonth)1日 · 1・2限", "\(englishMonth) 1, \(schoolYear) · Periods 1–2"),
                 details: ["架空科目A", ui("教員: 架空教員A / 教室: 架空教室A", "Teacher: 架空教員A / Room: 架空教室A")],
-                clock: "08:00〜09:00")
+                clock: ui("08:00〜09:00", "08:00–09:00"))
             try captureSpecialRecoveryRow(
                 "recovery-\(document.kind)-preview-next-day", title: document.title,
                 heading: ui("\(schoolMonth)2日 · 1限", "\(englishMonth) 2, \(schoolYear) · Period 1"),
