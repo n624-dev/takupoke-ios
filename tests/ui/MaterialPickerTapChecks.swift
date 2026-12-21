@@ -3,6 +3,12 @@ import UIKit
 
 final class MaterialPickerTapChecks: SimulatorIdentityTestCase {
     private var lastRevealedRow: Int?
+    // The first Files picker after a launch took 14–35 s to show an operable Cancel on CI, while later
+    // ones took 4–8 s (runs 49810233968, 50454070102, 50612668791, 50767086115). Only that first
+    // presentation gets the longer limit; later ones keep 30 s.
+    private static let firstPickerTimeout: TimeInterval = 90
+    private static let laterPickerTimeout: TimeInterval = 30
+    private var pickerShownSinceLaunch = false
 
     func testInstructionSurroundMatchesFilesBackground() {
         continueAfterFailure = false
@@ -18,7 +24,8 @@ final class MaterialPickerTapChecks: SimulatorIdentityTestCase {
             let instruction = app.staticTexts["架空ファイル0を選んでください"]
             XCTAssertTrue(instruction.waitForExistence(timeout: 8))
             let cancel = app.buttons["Cancel"].firstMatch
-            XCTAssertTrue(cancel.waitForExistence(timeout: 30))
+            // Every iteration launches the app, so this is always the first picker after a launch.
+            XCTAssertTrue(cancel.waitForExistence(timeout: Self.firstPickerTimeout))
             let image = XCUIScreen.main.screenshot().image
             let surround = pixel(image, at: CGPoint(x: app.frame.minX + 4, y: instruction.frame.midY), bounds: app.frame)
             let files = pixel(image, at: CGPoint(x: app.frame.minX + 4, y: app.frame.minY + app.frame.height * 0.6), bounds: app.frame)
@@ -201,9 +208,11 @@ final class MaterialPickerTapChecks: SimulatorIdentityTestCase {
             capturedCancel = cancel
             return true
         }, object: app)
-        let outcome = XCTWaiter.wait(for: [ready], timeout: 30)
+        let limit = pickerShownSinceLaunch ? Self.laterPickerTimeout : Self.firstPickerTimeout
+        pickerShownSinceLaunch = true
+        let outcome = XCTWaiter.wait(for: [ready], timeout: limit)
         guard !ambiguous, outcome == .completed, let cancel = capturedCancel else {
-            XCTFail("The native Cancel must be unique and operable within 30 seconds: " + app.debugDescription)
+            XCTFail("The native Cancel must be unique and operable within \(Int(limit)) seconds: " + app.debugDescription)
             return
         }
         cancel.tap()
