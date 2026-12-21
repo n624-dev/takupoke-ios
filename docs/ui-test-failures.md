@@ -8245,3 +8245,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
     - 復旧画面の時刻と特別時間割の解析画面の「時刻」に `TimetableDisplayText.clockRange` を通した。復旧画面のテストの期待値を日本語 `〜`、英語 `–` に分けた。
     - `tools/check_date_formatting.py` に「raw clock range」を追加した。`time`・`timeRange`・`clock` を `Section`・`Text`・`Label`・`LabeledContent`・`value:` へ直接渡す形と、文字列への埋め込みを見つける。直す前のコードで上の3か所が検出されることを確かめた。共通の書式を通したあとの値を同じ名前で表示していた2か所（時限欄、カウントダウンの通知時刻）は、変数名を変えた。
 
+### main の全体実行 50722199033（b3eb5156、2026-12-21）
+- [localization-27-errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/50722199033/job/156520045296)・[localization-26-errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/50722199033/job/156520045260)（英語。両 OS とも同じ2件が、ジョブ内の再試行でも同じ場所で失敗）：
+  - `testChangeReviewShowsInvalidItemAndPreviewFailure` が `ApplicationChecks+Changes.swift:216` で失敗した。期待は `曜日: The weekday does not match…` で、失敗時の画面は `曜日　The weekday does not match…`（区切りが全角スペース）だった。
+  - `testPartialChangeReviewKeepsConfirmedDraftAndNamesUnresolvedScope` が `ApplicationChecks+Navigation.swift:374`（「Element remains outside the visible content」）で失敗した。待っていた `学科・クラス: Check some or all…` は1件目と同じ所（`ChangeWorkbookEditorView.swift:265`）で作る文言。要素が見える範囲になく、実際の表示は記録に残っていない。
+  - 原因：#258 の 4bf86c72 が、行の編集画面でまだ使っている文言の項目 `%@　%@`（英語 `%@: %@`）を `Localizable.xcstrings` から消した。英語でも日本語の区切りがそのまま出る。同じコミットで消えたほかの12項目はコードで使われていない。
+  - 言語のチェックが見逃した理由：`tools/localization_source_checks.py` の `STRUCTURAL_LABEL` は引数と空白・記号だけの文言を「訳のいらない文字」として対象外にしており、その `\s` が全角スペースにも当てはまった。
+  - 対処：`%@　%@` を元の内容で戻した。`STRUCTURAL_LABEL` から全角スペースを外し、項目がないとチェックが落ちることを確かめた（戻す前の main では 265 行と 279 行を報告）。

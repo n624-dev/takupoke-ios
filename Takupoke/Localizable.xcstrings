@@ -228,6 +228,24 @@
         }
       }
     },
+    "%@　%@": {
+      "comment": "Manual editor context preceding a message or original value.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@　%@"
+          }
+        }
+      }
+    },
     "%@、%@": {
       "comment": "VoiceOver format for an unchanged field and its value. VoiceOver for a field and its value, or a date with its full weekday.",
       "localizations": {

@@ -172,6 +172,7 @@ private extension Array {{
             Text(verbatim: "学校由来")
             Text(String("Wrong literal overload"))
             Text("\(count) / 4")
+            Text("\(heading)　\(detail)")
             Button("\(name)に保存") { }
             label.text = "Hardcoded UIKit copy"
             Text("\(String(localized: "Missing nested translation"))")
@@ -186,7 +187,8 @@ private extension Array {{
         issues = "\n".join(checked_sources(self.root, allowed, {"設定", "<arg>に保存", "更新待ち", "%@　%@"}))
         for value in ("Unregistered English", "Wrong literal overload", "Hardcoded UIKit copy",
                       "state-comparison", "localized-state-comparison", "Missing nested translation",
-                      "First missing branch", "Second missing branch", "Missing declared resource", "要確認"):
+                      "First missing branch", "Second missing branch", "Missing declared resource", "要確認",
+                      r"'<arg>\u3000<arg>'"):
             self.assertIn(value, issues)
         for value in ("学校由来", "設定", "<arg>に保存", "Ignored", " / 4", "%@　%@"):
             self.assertNotIn(value, issues)

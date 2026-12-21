@@ -30,7 +30,8 @@ REVERSE_STATE_COMPARISON = re.compile(
     r"^\s*(?:[!=]=)\s*[\w.?]*?(?:state|status|label|summary|message|title|display(?:Text|Name)?|localizedDescription)\b",
     flags=re.IGNORECASE,
 )
-STRUCTURAL_LABEL = re.compile(r"(?:<arg>|[\d\s./:–—−…%·+-])+")
+# A full-width space is a Japanese separator whose English form differs (": "), so it still needs a catalog entry.
+STRUCTURAL_LABEL = re.compile(r"(?:<arg>|(?!\u3000)[\d\s./:–—−…%·+-])+")
 JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 STRING_OPEN = re.compile(r'(?P<hash>#{0,8})(?P<quote>"""|")')
 CLOSE_CALL = re.compile(r"^\s*\)\s*[!=]=")
