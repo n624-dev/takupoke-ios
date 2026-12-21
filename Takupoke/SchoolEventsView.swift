@@ -202,8 +202,7 @@ private struct SchoolEventsResultView: View {
             ForEach(Array(saved.payload.events.enumerated()), id: \.offset) { _, event in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: event.title).font(.headline)
-                    Text(verbatim: event.startDate == event.endDate ? event.startDate :
-                         "\(event.startDate)〜\(event.endDate)")
+                    Text(verbatim: JapaneseDateDisplay.period(iso8601: event.startDate, event.endDate))
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     Text(verbatim: event.tag).font(.caption).foregroundStyle(.secondary)
                 }

@@ -35,8 +35,9 @@
 - 英語は #247 の方針を維持し、iOSの地域設定に従います（2026-12-21 利用者の決定）。用途の種類は共通で、並びと区切りは地域に合わせ、時刻は24時間制にします。
 - 時間割表の中と週移動の短い日付表示（`numeric`・`weekRange`・`dayNumber`）は変えません。
 - 保存済みの時間割変更の日時（「2032/04/02 08:05」）は `savedTimestamp` で表示し、保存した文字列は変えません。日付として読めない値はそのまま表示します。
+- 学校行事APIの開始日・終了日（「2026-12-01」）は `period(iso8601:_:)` で期間として表示します（同じ日なら日付だけ）。学校行事の詳細画面で生の形のまま出ていた漏れを、照合で見つけて直しました（2026-12-21）。
 - APIの日時形式・保存形式・日付計算・解析は変えません。
-- `tools/check_date_formatting.py` が、共通書式以外での日時の整形（`DateFormatter`・`Date.FormatStyle`・`.dateTime`・`Text(_:style:)`・手組みの年月日など）を見つけます。解析・API・保存のための使用は、理由とともにファイル単位で許可しています。CIでは[ローカライズCI](../.github/workflows/ios-localization.yml)の準備ジョブと、Pythonテスト（`tests/test_date_formatting.py`）で実行します。
+- `tools/check_date_formatting.py` が、共通書式以外での日時の整形（`DateFormatter`・`Date.FormatStyle`・`.dateTime`・`Text(_:style:)`・手組みの年月日、保存した日付（`startDate`・`endDate`）を文字列へそのまま埋め込む書き方など）を見つけます。解析・API・保存のための使用は、理由とともにファイル単位で許可しています。CIでは[ローカライズCI](../.github/workflows/ios-localization.yml)の準備ジョブと、Pythonテスト（`tests/test_date_formatting.py`）で実行します。
 
 ## 配布前の確認
 

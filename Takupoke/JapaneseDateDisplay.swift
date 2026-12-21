@@ -136,6 +136,16 @@ enum JapaneseDateDisplay {
         return full(start, in: locale) + "〜" + last
     }
 
+    /// A period from saved date texts (「2026-12-01」, #262); one day when both ends are the same.
+    /// A text that is not a date is shown as written.
+    static func period(iso8601 start: String, _ end: String, in locale: Locale = locale) -> String {
+        if let first = SchoolDate(iso8601: start), let last = SchoolDate(iso8601: end) {
+            return period(first, last, in: locale)
+        }
+        let first = full(iso8601: start, in: locale)
+        return start == end ? first : first + (isEnglish(locale) ? " – " : "〜") + full(iso8601: end, in: locale)
+    }
+
     /// 学校年度「2026年度」.
     static func schoolYear(_ year: Int, in locale: Locale = locale) -> String {
         String(format: NSLocalizedString("%@年度", comment: "Academic year that begins in April in Japan."), String(year))

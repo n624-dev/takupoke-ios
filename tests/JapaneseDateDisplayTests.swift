@@ -48,6 +48,10 @@ final class JapaneseDateDisplayTests: XCTestCase {
         XCTAssertEqual(JapaneseDateDisplay.period(try date("2026-11-30"), try date("2026-12-04"), in: ja), "2026年11月30日〜12月4日")
         XCTAssertEqual(JapaneseDateDisplay.period(try date("2026-12-28"), try date("2027-01-05"), in: ja), "2026年12月28日〜2027年1月5日")
         XCTAssertEqual(JapaneseDateDisplay.period(day, day, in: ja), "2026年12月1日")
+        // School events from the API (#262): saved ISO dates, never shown as written.
+        XCTAssertEqual(JapaneseDateDisplay.period(iso8601: "2026-12-01", "2026-12-04", in: ja), "2026年12月1日〜4日")
+        XCTAssertEqual(JapaneseDateDisplay.period(iso8601: "2026-12-01", "2026-12-01", in: ja), "2026年12月1日")
+        XCTAssertEqual(JapaneseDateDisplay.period(iso8601: "2026-12-01", "未定", in: ja), "2026年12月1日〜未定")
         XCTAssertEqual(JapaneseDateDisplay.schoolYear(2026, in: ja), "2026年度")
         XCTAssertEqual(JapaneseDateDisplay.duration(4_307, in: ja), "1時間11分47秒")
 
@@ -69,6 +73,7 @@ final class JapaneseDateDisplayTests: XCTestCase {
         XCTAssertEqual(JapaneseDateDisplay.dateTime(evening, in: Locale(identifier: "en_GB")), "1 Dec 2026 at 21:34")
         XCTAssertEqual(JapaneseDateDisplay.timeRange("08:50", "09:35", in: us), "08:50–09:35")
         XCTAssertEqual(JapaneseDateDisplay.period(day, try XCTUnwrap(SchoolDate(iso8601: "2026-12-04")), in: us), "Dec 1, 2026 – Dec 4, 2026")
+        XCTAssertEqual(JapaneseDateDisplay.period(iso8601: "2026-12-01", "2026-12-04", in: us), "Dec 1, 2026 – Dec 4, 2026")
         XCTAssertEqual(JapaneseDateDisplay.savedTimestamp("2026/12/01 21:34", in: us), "Dec 1, 2026 at 21:34")
     }
 

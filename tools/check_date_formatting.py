@@ -24,6 +24,8 @@ PATTERNS = {
     "formatted(date:time:)": re.compile(r"\.formatted\(\s*date:"),
     "formatted(.iso8601/.relative)": re.compile(r"\.formatted\(\s*\.(?:iso8601|relative)"),
     "hand-built 年月日": re.compile(r"\.(?:year|month|day)\)(?:年|月|日)"),
+    # A saved ISO date (「2026-12-01」) put into screen text as written.
+    "raw saved date": re.compile(r"(?:\\\(|verbatim:\s*)[A-Za-z_]+\.(?:startDate|endDate)\b|\?\s*[A-Za-z_]+\.(?:startDate|endDate)\s*:"),
 }
 
 # (file, pattern) -> why the use is not a screen format.
