@@ -34,7 +34,7 @@ struct SchoolDataRetention {
     static let countdownProgressDirectory = "SchoolCountdownProgress"
     static let privatePaths = ["SchoolFileJobs", "SchoolMaterialsSQLite", "SchoolMaterialsSQLite.initializing",
         "SchoolMaterialsSQLite.lock", "SchoolMaterials", "SpecialSchedulesSQLite", "SpecialSchedules",
-        "NameMappings", "LinksAPI", "ScheduleNotifications", "TimetableTimes", countdownProgressDirectory]
+        "NameMappings", "LinksAPI", "Syllabus", "ScheduleNotifications", "TimetableTimes", countdownProgressDirectory]
 
     enum Failure: Error, Equatable {
         case invalidMarker, unreadableMarker, cleanup, markerWrite, recovery

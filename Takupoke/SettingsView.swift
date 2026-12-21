@@ -65,7 +65,7 @@ struct SettingsView: View {
                             dataLabel("リンク・名称・授業時刻", systemImage: "arrow.down.circle")
                             Spacer()
                             if (mappings.current != nil && mappings.updateAvailable) || (links.saved != nil && links.updateAvailable) || (times.current != nil && times.updateAvailable) || (syllabus.current != nil && syllabus.updateAvailable) { Text("更新あり").font(.caption).foregroundStyle(.orange) }
-                            else if mappings.failed || links.failed || times.failed { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+                            else if mappings.failed || links.failed || times.failed || syllabus.failed { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
                         }
                     }
                 }

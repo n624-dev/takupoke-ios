@@ -17,7 +17,7 @@ extension TimetableView {
         let showTime = isCancellation || block.startPeriod != block.endPeriod ||
             commonPeriodTime(block.startPeriod, days: days) == nil
         return Button {
-            switch block.content {
+            showDetail { switch block.content {
             case .normal(let lesson):
                 selectedLesson = LessonSelection(lesson: lesson, date: day,
                                                  startPeriod: block.startPeriod, endPeriod: block.endPeriod,
@@ -33,7 +33,7 @@ extension TimetableView {
                     return changeSelection(for: change)
                 }
                 selectedChange = selection
-            }
+            } }
         } label: {
             VStack(alignment: .center, spacing: 1) {
                 switch block.content {

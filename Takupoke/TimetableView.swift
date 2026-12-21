@@ -41,6 +41,8 @@ struct TimetableView: View {
     @State var selectedLesson: LessonSelection?
     @State var selectedSpecial: SpecialSelection?
     @State var selectedChange: ChangeSelection?
+    /// Whether the resolved arrangement currently shows the side pane (reported by TimetableAdaptiveContainer).
+    @State var sidePaneShown = false
     @State var showingWeekPicker = false
     @State var weekPickerDate = Date()
     @State var gridViewportWidth: CGFloat = 0
@@ -117,7 +119,7 @@ struct TimetableView: View {
 
     var body: some View {
         let bounds = weekBounds
-        TimetableAdaptiveContainer(usesPane: usesSidePane) { arrangement in
+        TimetableAdaptiveContainer(usesPane: usesSidePane, paneShown: $sidePaneShown) { arrangement in
             NavigationStack {
                 mainList(within: bounds, arrangement: arrangement)
                     .navigationTitle("時間割")

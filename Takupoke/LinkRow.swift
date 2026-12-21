@@ -30,6 +30,19 @@ private enum LinkPalette {
     }
 }
 
+/// #252: several link rows share one list row in the multi-column layout, where a swipe would act on the
+/// whole list row rather than the link under the finger. Those rows keep only the long-press menu.
+private struct LinkRowSwipeEnabledKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var linkRowSwipeEnabled: Bool {
+        get { self[LinkRowSwipeEnabledKey.self] }
+        set { self[LinkRowSwipeEnabledKey.self] = newValue }
+    }
+}
+
 struct LinkRow: View, Equatable {
     let item: LinkItem
     var subtitle: String? = nil
@@ -39,6 +52,7 @@ struct LinkRow: View, Equatable {
     @AppStorage("linkOpeningMode") private var linkOpeningMode = LinkOpeningMode.inApp.rawValue
     @AppStorage(SyllabusLinkPolicy.storageKey) private var syllabusDepartmentID = ""
     @Environment(\.openURL) private var openURL
+    @Environment(\.linkRowSwipeEnabled) private var swipeEnabled
     @State private var openFailed = false
 
     @MainActor init(item:LinkItem,subtitle:String? = nil,model:LinksModel,actionOwner:UUID,
@@ -131,7 +145,7 @@ struct LinkRow: View, Equatable {
         .menuIndicator(.hidden)
         .contentShape(.interaction, Rectangle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if presentation.preferencesReady {
+            if presentation.preferencesReady && swipeEnabled {
                 let title: LocalizedStringKey = presentation.favorite ? "解除" : "お気に入り"
                 Button(role: .destructive) { model.hide(item.id) } label: {
                     Label("非表示", systemImage: "eye.slash")

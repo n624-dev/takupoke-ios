@@ -7,10 +7,18 @@ extension TimetableView {
         AdaptiveLayout.usesTimetablePane(horizontal: AdaptiveLayout.sizeClass(horizontalSizeClass))
     }
 
-    /// The sheet shows a selection only in compact width; in regular width the side pane shows it.
+    /// The sheet shows a selection unless the side pane is actually on screen. A regular-width window
+    /// too narrow for the pane resolves to `.single` (TimetablePaneArrangement.resolve) and keeps sheets.
     func sheetSelection<Value>(_ selection: Binding<Value?>) -> Binding<Value?> {
-        Binding(get: { usesSidePane ? nil : selection.wrappedValue },
-                set: { if !usesSidePane { selection.wrappedValue = $0 } })
+        Binding(get: { sidePaneShown ? nil : selection.wrappedValue },
+                set: { if !sidePaneShown { selection.wrappedValue = $0 } })
+    }
+
+    /// Shows one detail at a time: the side pane prefers a lesson over an exam over a change, so an
+    /// earlier selection would otherwise hide the new one, and compact width would stack sheets.
+    func showDetail(_ select: () -> Void) {
+        closeDetailSelections()
+        select()
     }
 
     var hasDetailSelection: Bool { selectedLesson != nil || selectedSpecial != nil || selectedChange != nil }

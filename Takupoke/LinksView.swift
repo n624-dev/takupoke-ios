@@ -146,6 +146,7 @@ private struct LinkColumns<Item: Identifiable, Row: View>: View {
                         Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                     }
                 }
+                .environment(\.linkRowSwipeEnabled, false)
             }
         }
     }

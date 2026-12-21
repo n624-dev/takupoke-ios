@@ -77,7 +77,7 @@ extension TimetableView {
                         if let change = group.first {
                             let selection = presentation.changeSelection(for: change, classes: listClasses)
                             if group.count == 1 {
-                                Button { selectedChange = selection } label: {
+                                Button { showDetail { selectedChange = selection } } label: {
                                     changeRowLabel(change, classes: [change.displayClassName], parts: selection.comparison.summaryParts)
                                 }
                                     .buttonStyle(.plain)
@@ -85,7 +85,7 @@ extension TimetableView {
                                 Menu {
                                     ForEach(group, id: \.displayClassName) { member in
                                         Button(TimetableDisplayText.className(member.displayClassName)) {
-                                            selectedChange = presentation.changeSelection(for: member, classes: listClasses)
+                                            showDetail { selectedChange = presentation.changeSelection(for: member, classes: listClasses) }
                                         }
                                     }
                                 } label: {

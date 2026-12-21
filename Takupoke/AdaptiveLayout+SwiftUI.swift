@@ -58,6 +58,7 @@ struct TimetableSplitLayout: Layout {
 /// Reads the window size and the fold, then lays out the timetable and its pane (#252).
 struct TimetableAdaptiveContainer<Main: View, Pane: View>: View {
     let usesPane: Bool
+    @Binding var paneShown: Bool
     @ViewBuilder let main: (TimetablePaneArrangement) -> Main
     @ViewBuilder let pane: (TimetablePaneArrangement) -> Pane
 
@@ -74,6 +75,8 @@ struct TimetableAdaptiveContainer<Main: View, Pane: View>: View {
                         }
                 }
             }
+            .onAppear { paneShown = arrangement.showsPane }
+            .onChange(of: arrangement.showsPane) { _, shown in paneShown = shown }
         }
     }
 }
