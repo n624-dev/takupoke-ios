@@ -129,7 +129,8 @@ final class ApplicationData: ObservableObject {
     }
 
     private func publishWidgetSnapshot() {
-        guard readyForCurrentPeriod, !preparing, UIApplication.shared.isProtectedDataAvailable,
+        // Without an App Group container (UI-test builds) nothing is built.
+        guard WidgetSnapshotStore.isAvailable, readyForCurrentPeriod, !preparing, UIApplication.shared.isProtectedDataAvailable,
               !materials.busy, !specialSchedules.busy, !schoolEvents.busy else { return }
         switch WidgetSnapshotBuilder.make(from: self, at: homeClock.currentDate) {
         case .snapshot(let snapshot): WidgetSnapshotStore.publish(snapshot)

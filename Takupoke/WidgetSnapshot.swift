@@ -256,6 +256,9 @@ enum WidgetSnapshotStore {
             .appendingPathComponent(WidgetAppGroup.fileName)
     }
 
+    /// Whether the App Group container exists (an unsigned or UI-test build has none).
+    static var isAvailable: Bool { url != nil }
+
     static func load() -> WidgetSnapshot? {
         guard let url, let data = try? Data(contentsOf: url) else { return nil }
         return WidgetAppGroup.decode(data)
