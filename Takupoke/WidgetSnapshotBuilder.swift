@@ -27,8 +27,8 @@ struct WidgetSnapshotBuilder {
         case notReady
     }
 
-    /// The snapshot, or nil while the timetable, special schedules, school events or countdowns are
-    /// loading or failed or no class is selected, so such a state never replaces the last complete snapshot.
+    /// The snapshot, or nil while the timetable, special schedules, school events, name data, lesson times
+    /// or countdowns are loading or failed or no class is selected, so such a state never replaces the last complete snapshot.
     static func make(from data: ApplicationData, at now: Date) -> Outcome {
         let materials = data.materials, specials = data.specialSchedules, schoolEvents = data.schoolEvents
         let availability = HomeScheduleAvailability(
@@ -38,7 +38,10 @@ struct WidgetSnapshotBuilder {
         let defaults = UserDefaults.standard
         let classes = TimetableView.decode(defaults.string(forKey: "timetableSelectedClasses") ?? "")
         guard [availability.materials, availability.specials, availability.events].allSatisfy({ $0 == .ready }),
-              data.countdown.storageState != .unloaded else { return .notReady }
+              data.countdown.storageState != .unloaded,
+              // Saved names and lesson times are read first (or have failed, as Home then shows the source
+              // names), so a snapshot written during launch does not show names Home replaces a moment later.
+              data.mappings.ready || data.mappings.failed, data.times.ready || data.times.failed else { return .notReady }
         guard !classes.isEmpty else { return .noClass }
         // The changes list's classes (TimetableView.listClasses).
         let changeClassesValue = defaults.string(forKey: "timetableChangeClasses") ?? ""
@@ -91,7 +94,8 @@ struct WidgetSnapshotBuilder {
             .prefix(Self.maximumEvents)
             .map { WidgetSnapshot.Event(start: $0.startDate, end: $0.endDate,
                                         dateText: JapaneseDateDisplay.period(iso8601: $0.startDate, $0.endDate), title: $0.title) }
-        return WidgetSnapshot(days: days, changes: changes(today: today), events: Array(events), countdowns: countdowns)
+        return WidgetSnapshot(days: days, changes: changes(today: today), events: Array(events), countdowns: countdowns,
+                              language: WidgetSnapshot.displayLanguage)
     }
 
     private func isMappedInternational(_ subject: String, _ className: String, _ year: Int?) -> Bool {

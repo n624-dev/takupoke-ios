@@ -201,8 +201,12 @@ final class ApplicationData: ObservableObject {
                 }
                 ready = false
                 // #251: the widgets' snapshot holds school data; it is removed on every path of the switch
-                // (it also ends on the last day of its period, WidgetSnapshotBuilder.lastDay).
-                WidgetSnapshotStore.remove()
+                // (it also ends on the last day of its period, WidgetSnapshotBuilder.lastDay). Like the other
+                // school data, the switch is not recorded until it is gone; the next activation retries.
+                // A damaged record keeps its own reason, so its recovery stays available.
+                guard WidgetSnapshotStore.remove() else {
+                    throw invalid ? SchoolDataRetention.Failure.invalidMarker : SchoolDataRetention.Failure.cleanup
+                }
                 guard await stopPrivateWork(resetNotifications: true) else {
                     retentionFailure = !Task.isCancelled
                     retentionFailureReason = retentionFailure ? .notificationCleanup(recoveringInvalidMarker: invalid || recoverInvalidMarker) : nil

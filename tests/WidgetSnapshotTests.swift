@@ -124,6 +124,16 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.refreshDates(after: time(0, 0, day: 23)), [])
     }
 
+    func testSnapshotInAnotherLanguageIsStale() {
+        var snapshot = snapshot([lesson("架空科目A", (8, 50), (10, 20))])
+        snapshot.language = WidgetSnapshot.displayLanguage
+        XCTAssertNotEqual(snapshot.upcoming(at: time(8, 0)), .stale)
+        snapshot.language = "xx"
+        XCTAssertEqual(snapshot.upcoming(at: time(8, 0)), .stale)
+        XCTAssertNil(snapshot.week(at: time(8, 0)))
+        XCTAssertNil(snapshot.upcomingEvents(at: time(8, 0)))
+    }
+
     func testRoundTripAndAltStoreGroupIdentifier() throws {
         var snapshot = snapshot([lesson("架空科目A", (8, 50), (10, 20))])
         setCountdowns([.init(title: "架空試験", start: "2026-12-24", end: "2026-12-25")], in: &snapshot)

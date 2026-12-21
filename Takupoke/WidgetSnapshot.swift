@@ -68,6 +68,14 @@ struct WidgetSnapshot: Codable, Equatable {
     /// School events that had not ended on the day the snapshot was written, by start date.
     var events: [Event] = []
     var countdowns: [Countdown] = []
+    /// The app's language and region when the snapshot was written. Dates, periods and summaries are
+    /// formatted with them (JapaneseDateDisplay.locale), so after either changes the widgets ask for the
+    /// app to be opened instead of mixing languages or date formats.
+    var language: String? = nil
+
+    static var displayLanguage: String? {
+        Bundle.main.preferredLocalizations.first.map { "\($0)-\(Locale.current.region?.identifier ?? "")" }
+    }
 
     static var japanCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -100,8 +108,12 @@ struct WidgetSnapshot: Codable, Equatable {
         return Self.day(day, adding: weekday >= 6 ? 8 - weekday : 1 - weekday)
     }
 
+    private var readable: Bool {
+        version == Self.currentVersion && (language == nil || language == Self.displayLanguage)
+    }
+
     private func entry(for day: String) -> Day? {
-        guard version == Self.currentVersion else { return nil }
+        guard readable else { return nil }
         return days.first { $0.day == day && !$0.outsidePeriod }
     }
 
@@ -138,7 +150,7 @@ struct WidgetSnapshot: Codable, Equatable {
     /// The week's-timetable widget: Monday to Friday of the shown week, or nil when a day is missing.
     func week(at date: Date) -> [Day]? {
         guard let monday = Self.displayWeekStart(of: Self.dayString(date)) else { return nil }
-        guard version == Self.currentVersion else { return nil }
+        guard readable else { return nil }
         let days = (0..<5).compactMap { offset in Self.day(monday, adding: offset).flatMap { day in self.days.first { $0.day == day } } }
         return days.count == 5 ? days : nil
     }

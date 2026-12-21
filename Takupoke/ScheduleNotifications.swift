@@ -36,6 +36,9 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
 
     struct CountdownDestination: Identifiable {
         let target: CountdownNoticeTarget
+        /// The scene iOS opened for the notification (UNNotificationResponse.targetScene); with several
+        /// iPad windows that window shows it. Nil, or a scene that is gone, lets the first active window take it.
+        var sceneID: String? = nil
         var id: CountdownNoticeTarget { target }
     }
     @Published var openedCountdown: CountdownDestination?
@@ -106,7 +109,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
               let idValue = request.content.userInfo["countdownID"] as? String, let id = UUID(uuidString: idValue),
               let target = request.content.userInfo["targetKey"] as? String else { return }
         await MainActor.run {
-            self.openedCountdown = CountdownDestination(target: .init(id: id, key: target))
+            self.openedCountdown = CountdownDestination(target: .init(id: id, key: target),
+                                                        sceneID: response.targetScene?.session.persistentIdentifier)
         }
     }
 

@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var timetableUpdateRequest: ScheduleUpdateNotice?
     /// The opened countdown notification, shown in this window only (#252: one window takes it).
     @State private var openedCountdown: ScheduleNotifications.CountdownDestination?
+    /// This window's scene, to match a notification's target scene.
+    @State private var sceneID: String?
     @StateObject private var application = ApplicationData.shared
     private var dataReady: Bool { application.readyForCurrentPeriod }
     private var loadedPeriod: SchoolDataPeriod? { application.loadedPeriod }
@@ -83,6 +85,13 @@ struct ContentView: View {
             }
         }
         .task { await activate() }
+        // Another window's scene going away or to the background hands a deferred notification back.
+        .onReceive(NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification)) { _ in openPendingCountdown() }
+        .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) { _ in openPendingCountdown() }
+        .background(SceneIdentifierReader { id in
+            sceneID = id
+            openPendingCountdown()
+        })
         .sheet(item: Binding(get: { dataReady ? openedCountdown : nil },
                              set: { openedCountdown = $0 })) { destination in
             NavigationStack {
@@ -136,6 +145,12 @@ struct ContentView: View {
     /// sheet. Until the data is ready it stays shared, so closing a window does not lose it.
     private func openPendingCountdown() {
         guard dataReady, scenePhase == .active, let destination = notifications.openedCountdown else { return }
+        if let target = destination.sceneID, target != sceneID,
+           UIApplication.shared.connectedScenes.contains(where: { $0.session.persistentIdentifier == target &&
+               ($0.activationState == .foregroundActive || $0.activationState == .foregroundInactive) }) {
+            // The target window takes it when its own check runs (it may still be becoming active).
+            return
+        }
         openedCountdown = destination
         notifications.openedCountdown = nil
     }
@@ -181,5 +196,34 @@ struct ContentView: View {
         application.setFileMonitoring(foreground)
         // Both the scene phase and the app notification arrive for one move to the background (#261).
         if !foreground { BackgroundRefresh.scheduleOnEnteringBackground() }
+    }
+}
+
+/// Reports the persistent identifier of the scene that shows this view (#252: per-window routing).
+private struct SceneIdentifierReader: UIViewRepresentable {
+    let changed: (String?) -> Void
+
+    func makeUIView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.changed = changed
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: ReaderView, context: Context) { view.changed = changed }
+
+    final class ReaderView: UIView {
+        var changed: ((String?) -> Void)?
+        private var reported: String?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            let id = window?.windowScene?.session.persistentIdentifier
+            guard id != reported else { return }
+            reported = id
+            // Not during the view update that attached it.
+            DispatchQueue.main.async { [weak self] in self?.changed?(id) }
+        }
     }
 }
