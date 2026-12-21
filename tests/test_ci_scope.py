@@ -191,6 +191,32 @@ class ScopeTests(unittest.TestCase):
                          "none")
 
 
+    def test_dispatch_tests_run_only_the_named_tests_and_areas(self):
+        self.repository.write("docs/guide.md", "changed\n")
+        self.repository.commit()
+        outputs = ci_scope.plan(ROOT, "workflow_dispatch", self.repository.base, "full",
+                                " testIPadShowsTheTimetableSidePaneAndLinkColumns, ,testAuthenticationFailureIsVisibleInSettingsAndSetup")
+        self.assertEqual((outputs["suite"], outputs["reason"], outputs["full"]), ("selected", "manual selection", False))
+        self.assertEqual(outputs["only_tests"],
+                         "testAuthenticationFailureIsVisibleInSettingsAndSetup,testIPadShowsTheTimetableSidePaneAndLinkColumns")
+        self.assertEqual(outputs["localization_tests"], outputs["only_tests"])
+        self.assertFalse(outputs["native_parsing"])
+        self.assertIn("ipad-native", [entry["profile"] for entry in outputs["evidence"]["include"]])
+        self.assertNotIn("duo-inner", [entry["profile"] for entry in outputs["evidence"]["include"]])
+        area = ci_scope.plan(ROOT, "workflow_dispatch", "", "", "syllabus")
+        self.assertEqual(area["suite"], "selected")
+        self.assertTrue(area["native_parsing"])
+        self.assertFalse(area["localization"])
+        self.assertEqual(set(area["only_tests"].split(",")),
+                         ci_scope.area_tests(ROOT, "syllabus", ci_scope.runnable_tests(localization=False)))
+        # Only a dispatch reads the input; pushes keep choosing from the diff.
+        self.assertEqual(ci_scope.plan(self.repository.root, "push", self.repository.base, "", "syllabus")["suite"], "none")
+
+    def test_dispatch_tests_refuse_unknown_names_and_the_shared_area(self):
+        for names in ("testNoSuchCheck", "shared", " , ", "testIPadShowsTheTimetableSidePaneAndLinkColumns,typo"):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                ci_scope.plan(ROOT, "workflow_dispatch", "", "auto", names)
+
 class AppAreaTests(unittest.TestCase):
     def test_every_app_entry_belongs_to_exactly_one_area(self):
         for entry in sorted((ROOT / "Takupoke").iterdir()):

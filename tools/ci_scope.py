@@ -5,7 +5,9 @@
 * selected: the UI tests that a change can affect, on both iOS 26 and 27.
 * none: documentation and Linux-only tooling; the Linux checks still run.
 
-A manual dispatch is full unless it asks for "auto". Pushes and pull requests choose from the
+A manual dispatch is full unless it asks for "auto" or names checks in "tests" (2026-12-21 user
+request: run chosen checks on their own). "tests" takes comma-separated release UI test names and
+APP_AREAS names; it replaces the diff, never publishes, and refuses names no release job runs. Pushes and pull requests choose from the
 diff. Anything that cannot be traced to specific tests (shared fixtures, runners, the project,
 helpers outside a test function) runs the full suite.
 
@@ -333,9 +335,40 @@ def entries(selected):
     return outputs, warning, evidence, manual
 
 
-def plan(root, event, base, suite):
+def chosen_tests(root, names):
+    """Return (selected tests, native parsing, localization tests) for a dispatch's "tests" input."""
+    selected, native_parsing, localized = set(), False, set()
+    runnable = runnable_tests()
+    outside_localization = runnable_tests(localization=False)
+    unknown = []
+    for name in dict.fromkeys(filter(None, (part.strip() for part in names.split(",")))):
+        if name in APP_AREAS and name != "shared":
+            selected |= area_tests(root, name, outside_localization)
+            native_parsing = True
+        elif name in runnable:
+            selected.add(name)
+            localized.add(name)
+        else:
+            unknown.append(name)
+    if unknown:
+        raise ValueError("No release job runs " + ", ".join(unknown)
+                         + " (use release UI test names or app areas: "
+                         + ", ".join(area for area in APP_AREAS if area != "shared") + ")")
+    if not selected:
+        raise ValueError("The tests input names no test")
+    return selected, native_parsing, localized
+
+
+def plan(root, event, base, suite, tests=""):
     reason, native, localized = "", False, None
-    if event == "workflow_dispatch" and suite != "auto":
+    if event == "workflow_dispatch" and tests.strip():
+        chosen = "selected"
+        try:
+            selected, native, localized = chosen_tests(root, tests)
+        except Full as error:
+            raise ValueError(str(error)) from None
+        reason = "manual selection"
+    elif event == "workflow_dispatch" and suite != "auto":
         chosen, selected = "full", None
         reason = "manual dispatch"
     else:
@@ -391,9 +424,13 @@ def main():
     parser.add_argument("--event", required=True)
     parser.add_argument("--base", default="")
     parser.add_argument("--suite", choices=("full", "auto", ""), default="")
+    parser.add_argument("--tests", default="", help="A dispatch's chosen tests and app areas (comma-separated)")
     parser.add_argument("--github-output", type=argparse.FileType("a"))
     args = parser.parse_args()
-    outputs = plan(ROOT, args.event, args.base, args.suite)
+    try:
+        outputs = plan(ROOT, args.event, args.base, args.suite, args.tests)
+    except ValueError as error:
+        parser.exit(1, f"CI scope: {error}\n")
     print(f"CI scope: {outputs['suite']} ({outputs['reason']})")
     if outputs["only_tests"]:
         print("Selected UI tests: " + outputs["only_tests"].replace(",", ", "))

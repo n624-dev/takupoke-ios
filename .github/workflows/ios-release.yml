@@ -35,6 +35,9 @@ on:
       base:
         description: "With suite auto: the commit to compare against (default: this branch's merge base with main)"
         type: string
+      tests:
+        description: "Run only these checks, ignoring suite and base: comma-separated release UI test names or app areas (tools/ci_scope.py). Never publishes"
+        type: string
       picker_waiver:
         description: "Continue the IPA build after the native picker checks failed or timed out: User waived <commit> Picker UI"
         type: string
@@ -137,7 +140,8 @@ jobs:
           TKPK_SCOPE_EVENT: ${{ github.event_name }}
           TKPK_SCOPE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base }}
           TKPK_SCOPE_SUITE: ${{ inputs.suite }}
-        run: python3 -B tools/ci_scope.py --event "$TKPK_SCOPE_EVENT" --base "$TKPK_SCOPE_BASE" --suite "$TKPK_SCOPE_SUITE" --github-output "$GITHUB_OUTPUT"
+          TKPK_SCOPE_TESTS: ${{ inputs.tests }}
+        run: python3 -B tools/ci_scope.py --event "$TKPK_SCOPE_EVENT" --base "$TKPK_SCOPE_BASE" --suite "$TKPK_SCOPE_SUITE" --tests "$TKPK_SCOPE_TESTS" --github-output "$GITHUB_OUTPUT"
 
   full-suite:
     name: Full suite

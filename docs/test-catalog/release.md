@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`8ff6c5fddfc17b66053f9edf9ec04769444361c7ac97e0c6c2b02bd9d04a1f8e`
+`f57813c4ad98353cdbc6d6c55fbbbb5886b78c60455d0bbead4f270b4f842d49`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -83,6 +83,8 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - `test_shared_and_unknown_files_need_the_full_suite`
 - `test_missing_base_and_manual_dispatch_run_everything`
 - `test_auto_dispatch_chooses_from_the_diff`
+- `test_dispatch_tests_run_only_the_named_tests_and_areas`
+- `test_dispatch_tests_refuse_unknown_names_and_the_shared_area`
 - `test_every_app_entry_belongs_to_exactly_one_area`
 - `test_every_area_runs_release_tests_from_existing_check_files`
 - `test_a_screen_change_runs_its_area_on_both_os`
