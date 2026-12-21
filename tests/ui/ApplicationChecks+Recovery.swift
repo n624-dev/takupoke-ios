@@ -375,7 +375,8 @@ extension ApplicationChecks {
             let month = try XCTUnwrap(parts.month)
             let schoolYear = month < 4 ? year - 1 : year
             let firstHalf = (4...9).contains(month)
-            let schoolMonth = "\(schoolYear)-\(firstHalf ? "04" : "10")"
+            // #262: the common 日付 format, 「2032年4月1日」.
+            let schoolMonth = "\(schoolYear)年\(firstHalf ? 4 : 10)月"
             let englishMonth = firstHalf ? "Apr" : "Oct"
             openRecoveryPreview(material: document.material, recovery: document.title)
             let yearLabel = recoveryList.staticTexts["recovery-school-year"]
@@ -383,12 +384,12 @@ extension ApplicationChecks {
                            ui("年度、\(schoolYear)年度", "Year, School Year \(schoolYear)"), app.debugDescription)
             try captureSpecialRecoveryRow(
                 "recovery-\(document.kind)-preview-merged", title: document.title,
-                heading: ui("\(schoolMonth)-01 · 1・2限", "\(englishMonth) 1, \(schoolYear) · Periods 1–2"),
+                heading: ui("\(schoolMonth)1日 · 1・2限", "\(englishMonth) 1, \(schoolYear) · Periods 1–2"),
                 details: ["架空科目A", ui("教員: 架空教員A / 教室: 架空教室A", "Teacher: 架空教員A / Room: 架空教室A")],
                 clock: "08:00〜09:00")
             try captureSpecialRecoveryRow(
                 "recovery-\(document.kind)-preview-next-day", title: document.title,
-                heading: ui("\(schoolMonth)-02 · 1限", "\(englishMonth) 2, \(schoolYear) · Period 1"),
+                heading: ui("\(schoolMonth)2日 · 1限", "\(englishMonth) 2, \(schoolYear) · Period 1"),
                 details: [ui("空欄", "Blank")], clock: document.nextDayClock)
             XCTAssertEqual(app.staticTexts["fixture-recovery-formal"].firstMatch.label, "前回の正式結果を保持")
             let adoption = recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")]

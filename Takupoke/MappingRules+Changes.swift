@@ -1,6 +1,12 @@
 import Foundation
 
 extension MappingRules {
+    /// No name data: used to read a 教室変更 row before the mapping is installed.
+    static let empty: MappingRules = {
+        // swiftlint:disable:next force_try
+        try! JSONDecoder().decode(MappingRules.self, from: Data(#"{"subjects":[],"teachers":[],"rooms":[]}"#.utf8))
+    }()
+
     func isInternationalStudentChangeField(_ source: String, className: String, schoolYear: Int?) -> Bool {
         isInternationalStudentSubject(separatingChangeField(source, className: className,
             schoolYear: schoolYear).subject, className: className)
@@ -19,24 +25,52 @@ extension MappingRules {
 
     /// Split only trailing metadata confirmed by the installed mapping. A
     /// subject component such as 「架空科目X（分野A）」 remains part of the subject.
-    func separatingChangeField(_ source: String, className: String? = nil,
-                               schoolYear: Int? = nil) -> TimetableLessonNames {
-        func suffix(_ value: String) -> (subject: String, token: String)? {
-            guard let closing = value.last, closing == ")" || closing == "）" else { return nil }
-            let opening: Character = closing == ")" ? "(" : "（"
-            var depth = 0
-            for index in value.indices.reversed() {
-                if value[index] == closing { depth += 1 }
-                else if value[index] == opening {
-                    depth -= 1
-                    if depth == 0 {
-                        return (String(value[..<index]).trimmingCharacters(in: .whitespacesAndNewlines),
-                            String(value[value.index(after: index)..<value.index(before: value.endIndex)]).trimmingCharacters(in: .whitespacesAndNewlines))
-                    }
+    /// The last parenthesis of a field, full- or half-width: 「架空科目A（架空教員A）」 → (架空科目A, 架空教員A).
+    private static func suffix(_ value: String) -> (subject: String, token: String)? {
+        guard let closing = value.last, closing == ")" || closing == "）" else { return nil }
+        let opening: Character = closing == ")" ? "(" : "（"
+        var depth = 0
+        for index in value.indices.reversed() {
+            if value[index] == closing { depth += 1 }
+            else if value[index] == opening {
+                depth -= 1
+                if depth == 0 {
+                    return (String(value[..<index]).trimmingCharacters(in: .whitespacesAndNewlines),
+                        String(value[value.index(after: index)..<value.index(before: value.endIndex)]).trimmingCharacters(in: .whitespacesAndNewlines))
                 }
             }
-            return nil
         }
+        return nil
+    }
+
+    /// A 教室変更 row writes the new room in 「科目（担当教員）」 (#258), in one of two forms:
+    /// 「架空科目A：架空教室B」 (no teacher), or 「架空科目A（架空教員A）（架空教室B）」, where the last
+    /// parenthesis is the room and the one before it the teacher (it may be half-width). With a
+    /// single parenthesis the name data decides; a token that is not a known teacher is the room.
+    func separatingRoomChange(_ source: String, className: String? = nil,
+                              schoolYear: Int? = nil) -> TimetableLessonNames {
+        let value = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let colon = value.firstIndex(where: { $0 == "：" || $0 == ":" }) {
+            let lesson = separatingChangeField(String(value[..<colon]), className: className, schoolYear: schoolYear)
+            let room = String(value[value.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            return TimetableLessonNames(subject: lesson.subject, teacher: lesson.teacher, room: room)
+        }
+        guard let last = Self.suffix(value) else { return TimetableLessonNames(subject: value) }
+        if let previous = Self.suffix(last.subject) {
+            return TimetableLessonNames(subject: previous.subject, teacher: previous.token, room: last.token)
+        }
+        let isTeacher = confirmsMetadata(last.token, in: .teacher, contextual: { alias in
+            className.flatMap { contextualTeacher(alias, subject: last.subject, className: $0, schoolYear: schoolYear) }
+        })
+        if isTeacher && !confirmsMetadata(last.token, in: .room) {
+            return TimetableLessonNames(subject: last.subject, teacher: last.token)
+        }
+        return TimetableLessonNames(subject: last.subject, room: last.token)
+    }
+
+    func separatingChangeField(_ source: String, className: String? = nil,
+                               schoolYear: Int? = nil) -> TimetableLessonNames {
+        func suffix(_ value: String) -> (subject: String, token: String)? { Self.suffix(value) }
         func contextualSubject(_ subject: String) -> String {
             guard let className, canonicalSubject(subject, className: className) == nil,
                   let tail = suffix(subject), confirmsMetadata(tail.token, in: .room),
@@ -73,7 +107,9 @@ extension MappingRules {
         let className = change.displayClassName
         let schoolYear = SchoolDate(iso8601: change.change_date)?.schoolYear
         let before = separatingChangeField(change.before_subject, className: className, schoolYear: schoolYear)
-        let inlineAfter = separatingChangeField(change.after_subject, className: className, schoolYear: schoolYear)
+        let inlineAfter = change.isRoomChange
+            ? separatingRoomChange(change.after_subject, className: className, schoolYear: schoolYear)
+            : separatingChangeField(change.after_subject, className: className, schoolYear: schoolYear)
         let teacherConflict = !change.teacher.isEmpty && !inlineAfter.teacher.isEmpty &&
             change.teacher != inlineAfter.teacher
         let roomConflict = !change.room.isEmpty && !inlineAfter.room.isEmpty &&

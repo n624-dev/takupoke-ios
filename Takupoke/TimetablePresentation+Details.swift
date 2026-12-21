@@ -87,7 +87,31 @@ extension TimetablePresentation {
             }
             ForEach(Array(comparison.groups.enumerated()), id: \.offset) { _, group in
                 let numbers = group.periods.map(String.init).joined(separator: String(localized: "・"))
-                if change.isCancellation || change.isMakeup {
+                if change.isRoomChange {
+                    // #258: the lesson stays as it is; only its room changes.
+                    Section(changeGroupTitle(String(localized: "対象の授業"), numbers: numbers, needsPeriods: comparison.groups.count > 1)) {
+                        ForEach(group.pairs.filter { $0.field != .room }, id: \.field) { pair in
+                            let value = pair.after.isEmpty ? pair.before : pair.after
+                            if !value.isEmpty {
+                                LabeledContent(pair.field.title, value: TimetableDisplayText.kana(value))
+                                if pair.after == pair.before, let source = pair.source { Text("\(source.title)から補完").font(.caption) }
+                            }
+                        }
+                        if let room = group.pairs.first(where: { $0.field == .room }), !room.after.isEmpty {
+                            LabeledContent {
+                                Text(TimetableDisplayText.kana(room.after)).fontWeight(.bold)
+                            } label: { Text("変更後の教室") }
+                            .accessibilityIdentifier("change-detail-room")
+                        }
+                    }
+                } else if change.kind == .unclassified {
+                    Section(changeGroupTitle(comparison.heading, numbers: numbers, needsPeriods: comparison.groups.count > 1)) {
+                        ForEach(group.pairs, id: \.field) { pair in
+                            let value = pair.after.isEmpty ? pair.before : pair.after
+                            if !value.isEmpty { LabeledContent(pair.field.title, value: TimetableDisplayText.kana(value)) }
+                        }
+                    }
+                } else if change.isCancellation || change.isMakeup {
                     Section(changeGroupTitle(comparison.heading, numbers: numbers, needsPeriods: comparison.groups.count > 1)) {
                         ForEach(group.pairs, id: \.field) { pair in
                             let value = change.isMakeup ? pair.after :
@@ -105,7 +129,8 @@ extension TimetablePresentation {
                             ForEach(changed, id: \.field) { pair in ChangeFieldRow(pair: pair) }
                         }
                     }
-                    let remaining = group.pairs.filter { !$0.changed }
+                    // Items written nowhere are not listed as blanks (#258).
+                    let remaining = group.pairs.filter { !$0.changed && !($0.before.isEmpty && $0.after.isEmpty) }
                     if !remaining.isEmpty {
                         Section(changeGroupTitle(String(localized: "その他の授業情報"), numbers: numbers, needsPeriods: comparison.groups.count > 1)) {
                             ForEach(remaining, id: \.field) { pair in ChangeFieldRow(pair: pair) }
@@ -124,15 +149,16 @@ extension TimetablePresentation {
                     }
                 }
             }
-            Section("変更理由・備考") {
-                LabeledContent("変更理由", value: change.reason ?? String(localized: "記載なし"))
-                if change.reason != nil {
-                    Text(change.personalReason == true ? String(localized: "個人修正") :
-                        (change.reasonSource.map { String(localized: "元の資料の「\($0)」") } ?? String(localized: "元の資料"))).font(.caption)
-                }
-                let note = change.remainingNote ?? change.note
-                if !note.isEmpty {
-                    LabeledContent("備考", value: TimetableDisplayText.kana(note))
+            if change.reason != nil || !change.displayedNote.isEmpty {
+                Section("変更理由・備考") {
+                    if let reason = change.reason {
+                        LabeledContent("変更理由", value: reason)
+                        Text(change.personalReason == true ? String(localized: "個人修正") :
+                            (change.reasonSource.map { String(localized: "元の資料の「\($0)」") } ?? String(localized: "元の資料"))).font(.caption)
+                    }
+                    if !change.displayedNote.isEmpty {
+                        LabeledContent("備考", value: TimetableDisplayText.kana(change.displayedNote))
+                    }
                 }
             }
             Section("更新情報") {
@@ -150,7 +176,7 @@ extension TimetablePresentation {
                     }
                 } else if let file = displayedSourceDate {
                     LabeledContent("元ファイルの更新日時", value: formattedChangeTimestamp(ChangeTimestamp.japan(file)))
-                } else if change.updated == nil { LabeledContent("更新日時", value: String(localized: "記載なし")) }
+                }
                 if change.retainedFrom == nil, let parsed = schedule.changes?.parsedAt {
                     LabeledContent("端末での解析日時", value: formattedChangeTimestamp(ChangeTimestamp.japan(parsed)))
                 }
@@ -167,7 +193,7 @@ extension TimetablePresentation {
                     ForEach(Array(selection.relatedChanges.enumerated()), id: \.offset) { _, related in
                         let relatedNames = mappings.names(for: related)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(related.note.isEmpty ? String(localized: "時間割変更") : TimetableDisplayText.kana(related.note))
+                            Text(TimetableDisplayText.changeKind(related).isEmpty ? String(localized: "授業・行事") : TimetableDisplayText.changeKind(related))
                                 .font(.headline)
                             if let previous = related.retainedFrom {
                                 Text("前回結果・参考").font(.caption).foregroundStyle(.secondary)

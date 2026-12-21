@@ -96,15 +96,40 @@ struct ScheduleChange: Codable, Equatable {
     // class picker, filtering and labels use the same identity as new results.
     var displayClassName: String { ChangeNormalizer.canonicalClassName(class_name) }
 
-    var isCancellation: Bool {
-        (change_kind ?? note).precomposedStringWithCompatibilityMapping
-            .trimmingCharacters(in: .whitespacesAndNewlines) == "休講"
+    /// The workbook's 「変更内容」 (#258): 休講・補講・変更・教室変更, or 「-」 for a row without a
+    /// classification. Kinds are never made from comparing subjects, teachers or rooms.
+    enum Kind: Equatable {
+        case cancellation, makeup, change, roomChange, unclassified
     }
 
-    var isMakeup: Bool {
-        (change_kind ?? note).precomposedStringWithCompatibilityMapping
-            .trimmingCharacters(in: .whitespacesAndNewlines) == "補講"
+    var kind: Kind {
+        let value = (change_kind ?? note).precomposedStringWithCompatibilityMapping
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        switch value {
+        case "休講": return .cancellation
+        case "補講": return .makeup
+        case "教室変更": return .roomChange
+        case "-", "ー", "−", "―", "‐", "－": return .unclassified
+        // Older saved results and other wording keep the previous meaning: a change.
+        default: return .change
+        }
     }
+
+    var isCancellation: Bool { kind == .cancellation }
+    var isMakeup: Bool { kind == .makeup }
+    var isRoomChange: Bool { kind == .roomChange }
+
+    /// A note that only repeats the kind (the note falls back to 「変更内容」) is not shown again.
+    var displayedNote: String {
+        let note = remainingNote ?? self.note
+        let token = note.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kindText = (change_kind ?? "").precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
+        if token == kindText || ["休講", "補講", "変更", "教室変更", "-", "ー", "−", "―", "‐", "－"].contains(token) { return "" }
+        return note
+    }
+
+    /// The first period number, for ordering a day's changes numerically.
+    var firstPeriodNumber: Int { detailPeriods?.min() ?? Int.max }
 
     var cardKindLabel: String {
         isCancellation ? "休講" : (isMakeup ? "補講" : "変更")
@@ -156,10 +181,15 @@ struct ScheduleChange: Codable, Equatable {
 }
 
 extension TimetableDisplayText {
+    /// The workbook's kind name; empty for a 「-」 row, which has no classification (#258).
     static func changeKind(_ change: ScheduleChange) -> String {
-        if change.isCancellation { return NSLocalizedString("休講", comment: "Badge and detail heading for a canceled lesson.") }
-        if change.isMakeup { return NSLocalizedString("補講", comment: "Badge and detail heading for a make-up lesson.") }
-        return NSLocalizedString("変更", comment: "Badge and detail heading for a changed lesson.")
+        switch change.kind {
+        case .cancellation: return NSLocalizedString("休講", comment: "Badge and detail heading for a canceled lesson.")
+        case .makeup: return NSLocalizedString("補講", comment: "Badge and detail heading for a make-up lesson.")
+        case .change: return NSLocalizedString("変更", comment: "Badge and detail heading for a changed lesson.")
+        case .roomChange: return NSLocalizedString("教室変更", comment: "Badge and detail heading for a lesson moved to another room.")
+        case .unclassified: return ""
+        }
     }
 
     static func changeDate(_ change: ScheduleChange) -> String {

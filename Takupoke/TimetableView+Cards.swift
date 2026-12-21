@@ -68,7 +68,10 @@ extension TimetableView {
                 case .change(let change):
                     let names = mappings.names(for: change).after
                     let wrapsLabels = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale)
-                    gridChangeBadge(TimetableDisplayText.changeKind(change), width: width, wrapsLabels: wrapsLabels)
+                    // A 「-」 row has no kind name (#258); the card's color still marks it.
+                    if !TimetableDisplayText.changeKind(change).isEmpty {
+                        gridChangeBadge(TimetableDisplayText.changeKind(change), width: width, wrapsLabels: wrapsLabels)
+                    }
                     if change.retainedFrom != nil {
                         Text("前回結果").font(gridFont(9)).lineLimit(wrapsLabels ? nil : 1)
                             .fixedSize(horizontal: false, vertical: wrapsLabels)
@@ -135,7 +138,8 @@ extension TimetableView {
         case .change(let change):
             names = mappings.names(for: change).after
             let changeKind = TimetableDisplayText.changeKind(change)
-            kind = change.retainedFrom == nil ? changeKind : String(localized: "前回結果の\(changeKind)", comment: "VoiceOver for a retained timetable change. Argument is the change kind.")
+            let named = changeKind.isEmpty ? String(localized: "時間割変更") : changeKind
+            kind = change.retainedFrom == nil ? named : String(localized: "前回結果の\(named)", comment: "VoiceOver for a retained timetable change. Argument is the change kind.")
         }
         let periods = block.startPeriod == block.endPeriod ? TimetableDisplayText.periodLabel(block.startPeriod) :
             String(localized: "\(block.startPeriod)限から\(block.endPeriod)限", comment: "VoiceOver for an inclusive period range.")

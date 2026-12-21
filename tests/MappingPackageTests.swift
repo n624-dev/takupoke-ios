@@ -78,11 +78,12 @@ final class MappingPackageTests: XCTestCase {
                 after_subject: after, teacher: "", room: "", note: "", raw_text: "", canonical_text: "")
         }
         let inferred = presentation.changeSelection(for: change(before: "", after: "架空未登録B"), classes: [lesson.className])
-        XCTAssertEqual(inferred.comparison.summary, "科目変更　架空専用科目A → 架空未登録B")
+        XCTAssertEqual(inferred.comparison.summary, "変更　架空専用科目A →　架空未登録B")
+        XCTAssertEqual(inferred.comparison.summaryParts.last, .init(text: "架空未登録B", emphasized: true))
         XCTAssertEqual(inferred.comparison.groups.first?.pairs.first?.source, .regular)
         XCTAssertEqual(inferred.baseLessons.first?.names.cellSubject, "架空略科A")
         let explicit = presentation.changeSelection(for: change(before: "架空略科A", after: "架空専用科目A"), classes: [lesson.className])
-        XCTAssertEqual(explicit.comparison.summary, "時間割変更　科目 架空専用科目A")
+        XCTAssertEqual(explicit.comparison.summary, "変更　架空専用科目A")
         XCTAssertNil(explicit.comparison.groups.first?.pairs.first?.source)
         XCTAssertEqual(explicit.change.before_subject, "架空略科A")
     }

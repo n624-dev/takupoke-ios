@@ -88,9 +88,9 @@
 | 通常 | Regular |
 | 変更込み | With Changes |
 | 変更 | Changed |
-| 休講 | Canceled |
-| 補講 | Make-up Lesson |
-| 教室変更 | Room Change |
+| 休講 | Cancelled |
+| 補講 | Make-up |
+| 教室変更 | Room change |
 | 授業 | Lesson |
 | 科目 | Subject |
 | 教員 | Teacher |
@@ -179,6 +179,8 @@
 ### 用語の統一規則
 
 同一の概念に対して複数の英単語を使用しない。
+
+時間割変更の種別名（休講＝Cancelled、補講＝Make-up、変更＝Changed、教室変更＝Room change）は、2026-12-21 の利用者の決定どおりの綴りと大文字小文字で使う（#258）。
 
 | 概念 | 統一する用語 | 同じ意味では使用しない用語 |
 |---|---|---|

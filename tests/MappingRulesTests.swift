@@ -317,21 +317,101 @@ extension MappingRulesTests {
         let base = ChangeBaseCandidate(names: .init(subject: "架空略称", teacher: "架空教員A", room: "架空教室A",
                                                    subjectFullName: "架空科目A"), source: .examReturn)
         let evidence = ChangeComparison(change: change, names: .source(change), candidates: [1: [base], 3: [base]])
-        XCTAssertEqual(evidence.summary, "教室変更　架空教室A → 架空教室B")
+        // #258: the kind comes from 「変更内容」, never from the compared fields.
+        XCTAssertEqual(evidence.heading, "変更")
+        XCTAssertEqual(evidence.summary, "変更　架空科目A")
         XCTAssertEqual(evidence.groups.map(\.periods), [[1, 3]])
         XCTAssertEqual(evidence.groups[0].pairs.filter(\.changed).map(\.source), [.examReturn])
         var other = change
         other.after_subject = "架空科目C"
         other.teacher = "架空教員B"
-        XCTAssertEqual(ChangeComparison(change: other, names: .source(other), candidates: [1: [base], 3: [base]]).heading, "科目・教員・教室変更")
+        XCTAssertEqual(ChangeComparison(change: other, names: .source(other), candidates: [1: [base], 3: [base]]).heading, "変更")
         other.after_subject = ""; other.teacher = ""; other.room = ""
         let unknown = ChangeComparison(change: other, names: .source(other), candidates: [1: [base, base]])
-        XCTAssertEqual(unknown.heading, "時間割変更")
+        XCTAssertEqual(unknown.heading, "変更")
         XCTAssertEqual(unknown.groups[0].unresolved.count, 2)
         XCTAssertTrue(unknown.groups[0].pairs.allSatisfy { $0.after.isEmpty && !$0.changed })
         other.change_kind = "休講"
         XCTAssertEqual(ChangeComparison(change: other, names: .source(other), candidates: [1: [base]]).summary, "休講　架空科目A")
         other.change_kind = "補講"; other.after_subject = "架空補講A"
         XCTAssertEqual(ChangeComparison(change: other, names: .source(other), candidates: [:]).summary, "補講　架空補講A")
+    }
+
+    /// #258: kinds come only from 「変更内容」; 「-」 has no kind name.
+    func testKindsComeFromTheWorkbookColumnOnly() {
+        func row(_ kind: String?, note: String = "") -> ScheduleChange {
+            ScheduleChange(change_date: "2032-04-05", class_name: "2_IT", period: "1", before_subject: "",
+                after_subject: "架空科目A", teacher: "", room: "", note: note, raw_text: "", canonical_text: "", change_kind: kind)
+        }
+        let expected: [(String?, ScheduleChange.Kind, String)] = [
+            ("休講", .cancellation, "休講"), ("補講", .makeup, "補講"), ("変更", .change, "変更"),
+            ("教室変更", .roomChange, "教室変更"), ("-", .unclassified, ""), ("－", .unclassified, ""), (nil, .change, "変更"),
+        ]
+        for (kind, value, label) in expected {
+            XCTAssertEqual(row(kind).kind, value, kind ?? "nil")
+            XCTAssertEqual(TimetableDisplayText.changeKind(row(kind)), label)
+        }
+        XCTAssertEqual(row(nil, note: "教室変更").kind, .roomChange, "Saved results without the column use the note")
+        let unclassified = row("-")
+        let comparison = ChangeComparison(change: unclassified, names: .source(unclassified), candidates: [:])
+        XCTAssertEqual(comparison.summary, "架空科目A")
+        XCTAssertEqual(comparison.heading, "授業・行事")
+        // A note that only repeats the kind is not shown again; other notes stay.
+        XCTAssertEqual(row("教室変更", note: "教室変更").displayedNote, "")
+        XCTAssertEqual(row("-", note: "-").displayedNote, "")
+        XCTAssertEqual(row("変更", note: "架空の備考").displayedNote, "架空の備考")
+    }
+
+    /// #258: the two forms of a room change found in the workbook, with fictional names.
+    func testRoomChangesReadBothWrittenFormsAndKeepTheLesson() throws {
+        let mapping = try rules()
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A：架空教室B"),
+                       TimetableLessonNames(subject: "架空科目A", room: "架空教室B"))
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A:架空教室B"),
+                       TimetableLessonNames(subject: "架空科目A", room: "架空教室B"))
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A（架空教員C）（架空教室B）"),
+                       TimetableLessonNames(subject: "架空科目A", teacher: "架空教員C", room: "架空教室B"))
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A(架空教員C)（架空教室B）"),
+                       TimetableLessonNames(subject: "架空科目A", teacher: "架空教員C", room: "架空教室B"))
+        // One parenthesis: the name data decides, and an unknown name is the room.
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A（架空教員A）"),
+                       TimetableLessonNames(subject: "架空科目A", teacher: "架空教員A"))
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A（架空室A）"),
+                       TimetableLessonNames(subject: "架空科目A", room: "架空室A"))
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A（架空未登録X）"),
+                       TimetableLessonNames(subject: "架空科目A", room: "架空未登録X"))
+        XCTAssertEqual(MappingRules.empty.separatingRoomChange("架空科目A（架空教員A）"),
+                       TimetableLessonNames(subject: "架空科目A", room: "架空教員A"))
+        XCTAssertEqual(mapping.separatingRoomChange("架空科目A"), TimetableLessonNames(subject: "架空科目A"))
+
+        var change = change("架空科目A：架空室B")
+        change.change_kind = "教室変更"
+        let shown = mapping.presenting(change).after
+        XCTAssertEqual(shown.subject, "架空科目A")
+        XCTAssertEqual(shown.detailRoom, "架空正式教室B", "The room uses the name data")
+        XCTAssertEqual(shown.teacher, "")
+        // The subject and teacher stay those of the lesson; only the room changes.
+        let base = ChangeBaseCandidate(names: .init(subject: "架空科目A", teacher: "架空教員A", room: "架空室A"), source: .regular)
+        let comparison = ChangeComparison(change: change, names: mapping.presenting(change), candidates: [1: [base]])
+        let pairs = try XCTUnwrap(comparison.groups.first?.pairs)
+        XCTAssertEqual(pairs.first { $0.field == .teacher }?.after, "架空教員A")
+        XCTAssertEqual(pairs.first { $0.field == .subject }?.after, "架空科目A")
+        XCTAssertEqual(pairs.first { $0.field == .room }?.after, "架空正式教室B")
+        XCTAssertEqual(comparison.heading, "教室変更")
+        XCTAssertEqual(comparison.summaryParts, [.init(text: "教室変更"), .init(text: "架空科目A"),
+                                                 .init(text: "教室：架空正式教室B", emphasized: true)])
+        // Other kinds still read trailing parentheses only when the name data confirms them.
+        change.change_kind = "変更"
+        XCTAssertEqual(mapping.presenting(change).after.subject, "架空科目A：架空室B")
+    }
+
+    func testChangesOnADayAreOrderedByPeriodNumber() {
+        func row(_ period: String) -> ScheduleChange {
+            ScheduleChange(change_date: "2032-04-05", class_name: "2_IT", period: period, before_subject: "",
+                after_subject: "架空科目A", teacher: "", room: "", note: "", raw_text: "", canonical_text: "")
+        }
+        let sorted = [row("10"), row("2"), row("9,10"), row("1〜2")].sorted { $0.firstPeriodNumber < $1.firstPeriodNumber }
+        XCTAssertEqual(sorted.map(\.period), ["1〜2", "2", "9,10", "10"])
+        XCTAssertEqual(row("").firstPeriodNumber, Int.max)
     }
 }

@@ -145,9 +145,16 @@ struct ChangePresentation: Equatable {
     let after: TimetableLessonNames
 
     static func source(_ change: ScheduleChange) -> Self {
-        Self(before: TimetableLessonNames(subject: change.before_subject),
-             after: TimetableLessonNames(subject: change.after_subject,
-                                         teacher: change.teacher, room: change.room))
+        let before = TimetableLessonNames(subject: change.before_subject)
+        guard change.isRoomChange else {
+            return Self(before: before, after: TimetableLessonNames(subject: change.after_subject,
+                                                                   teacher: change.teacher, room: change.room))
+        }
+        // Without name data a single parenthesis is the room (#258).
+        let parsed = MappingRules.empty.separatingRoomChange(change.after_subject)
+        return Self(before: before, after: TimetableLessonNames(subject: parsed.subject,
+            teacher: change.teacher.isEmpty ? parsed.teacher : change.teacher,
+            room: change.room.isEmpty ? parsed.room : change.room))
     }
 }
 
@@ -234,7 +241,10 @@ struct ChangeComparison {
                 let printed = field.value(names.before)
                 let infer = printed.isEmpty ? original : nil
                 let before = infer.map { field.value($0.names) } ?? printed
-                return Pair(field: field, before: before, after: field.value(names.after),
+                // A room change keeps the lesson's subject and teacher (#258).
+                let written = field.value(names.after)
+                let after = change.isRoomChange && field != .room && written.isEmpty ? before : written
+                return Pair(field: field, before: before, after: after,
                             source: before.isEmpty ? nil : infer?.source)
             }
             let unresolved = original == nil ? available : []
@@ -247,62 +257,67 @@ struct ChangeComparison {
         groups = result
     }
 
+    /// The workbook's kind (#258); a 「-」 row has no kind name.
     var heading: String {
-        if change.isCancellation { return NSLocalizedString("休講", comment: "Heading of a canceled lesson.") }
-        if change.isMakeup { return NSLocalizedString("補講", comment: "Heading of a make-up lesson.") }
-        let fields = Field.allCases.filter { field in groups.contains { group in group.pairs.contains { $0.field == field && $0.changed } } }
-        switch fields {
-        case [.subject]: return NSLocalizedString("科目変更", comment: "Timetable change affects the subject.")
-        case [.teacher]: return NSLocalizedString("教員変更", comment: "Timetable change affects the teacher.")
-        case [.room]: return NSLocalizedString("教室変更", comment: "Timetable change affects the room.")
-        case [.subject, .teacher]: return NSLocalizedString("科目・教員変更", comment: "Timetable change affects the subject and teacher.")
-        case [.subject, .room]: return NSLocalizedString("科目・教室変更", comment: "Timetable change affects the subject and room.")
-        case [.teacher, .room]: return NSLocalizedString("教員・教室変更", comment: "Timetable change affects the teacher and room.")
-        case [.subject, .teacher, .room]:
-            return NSLocalizedString("科目・教員・教室変更", comment: "Timetable change affects the subject, teacher, and room.")
-        default: return NSLocalizedString("時間割変更", comment: "Generic timetable change heading.")
+        switch change.kind {
+        case .unclassified: return NSLocalizedString("授業・行事", comment: "Heading of a timetable change row without a classification.")
+        default: return TimetableDisplayText.changeKind(change)
+        }
+    }
+
+    /// One piece of a list row; `emphasized` marks what the row is about (the lesson after a change, the new room).
+    struct Part: Equatable {
+        let text: String
+        var emphasized = false
+    }
+
+    private func value(_ field: Field, after: Bool) -> String {
+        var seen = Set<String>()
+        return groups.compactMap { $0.pairs.first { $0.field == field } }
+            .map { after ? $0.after : $0.before }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+            .joined(separator: Bundle.main.preferredLocalizations.first == "en" ? " · " : "　")
+    }
+
+    /// The list row by kind (#258): 休講 = the cancelled lesson, 補講 = the lesson held, 変更 = the lesson
+    /// after the change (and before it when known), 教室変更 = the lesson and its new room, 「-」 = the name only.
+    var summaryParts: [Part] {
+        let kind = TimetableDisplayText.changeKind(change)
+        let label = kind.isEmpty ? [] : [Part(text: kind)]
+        switch change.kind {
+        case .cancellation:
+            let subject = value(.subject, after: false)
+            return label + (subject.isEmpty ? [] : [Part(text: subject)])
+        case .makeup:
+            let subject = value(.subject, after: true)
+            return label + (subject.isEmpty ? [] : [Part(text: subject)])
+        case .roomChange:
+            let subject = value(.subject, after: true)
+            let room = value(.room, after: true)
+            return label + (subject.isEmpty ? [] : [Part(text: subject)])
+                + (room.isEmpty ? [] : [Part(text: String(format: NSLocalizedString("教室：%@", comment: "The room a lesson moves to, in the timetable changes list."), room), emphasized: true)])
+        case .unclassified:
+            let name = value(.subject, after: true)
+            let fallback = value(.subject, after: false)
+            let text = !name.isEmpty ? name : !fallback.isEmpty ? fallback : change.after_subject.isEmpty ? change.before_subject : change.after_subject
+            return text.isEmpty ? [Part(text: heading)] : [Part(text: text)]
+        case .change:
+            let before = value(.subject, after: false)
+            let after = value(.subject, after: true)
+            if !after.isEmpty && !before.isEmpty && before != after {
+                return label + [Part(text: String(format: NSLocalizedString("%@ →", comment: "The lesson before a change, followed by the lesson after it."), before)),
+                                Part(text: after, emphasized: true)]
+            }
+            if !after.isEmpty { return label + [Part(text: after, emphasized: true)] }
+            if !before.isEmpty { return label + [Part(text: before)] }
+            return label
         }
     }
 
     var summary: String {
-        if change.isCancellation || change.isMakeup {
-            let subjects = groups.compactMap { $0.pairs.first }.map { change.isCancellation ? $0.before : $0.after }
-            var seen = Set<String>()
-            let separator = Bundle.main.preferredLocalizations.first == "en" ? " · " : "　"
-            let names = subjects.filter { !$0.isEmpty && seen.insert($0).inserted }
-                .joined(separator: separator)
-            guard !names.isEmpty else { return heading }
-            let format = NSLocalizedString("%@　%@", comment: "Timetable change heading followed by affected subjects.")
-            return String(format: format, heading, names)
-        }
-        for field in Field.allCases {
-            for group in groups {
-                if let pair = group.pairs.first(where: { $0.field == field && $0.changed }) {
-                    if groups.count > 1 {
-                        let numbers = group.periods.map(String.init)
-                            .joined(separator: NSLocalizedString("・", comment: "Separator between nonconsecutive period numbers."))
-                        let format = NSLocalizedString("%@　%@限　%@ → %@", comment: "Summary with heading, periods, and the before and after field values.")
-                        return String(format: format, heading, numbers, pair.before, pair.after)
-                    }
-                    let format = NSLocalizedString("%@　%@ → %@", comment: "Summary with heading and the before and after field values.")
-                    return String(format: format, heading, pair.before, pair.after)
-                }
-            }
-        }
-        if let first = groups.first {
-            for pair in first.pairs where !pair.after.isEmpty || !pair.before.isEmpty {
-                if pair.before == pair.after {
-                    let format = NSLocalizedString("%@　%@ %@", comment: "Timetable change summary with an unchanged field.")
-                    return String(format: format, heading, pair.field.title, pair.after)
-                }
-                if !pair.after.isEmpty {
-                    let format = NSLocalizedString("%@　変更後の%@ %@", comment: "Timetable change summary with a field’s value after the change.")
-                    return String(format: format, heading, pair.field.title, pair.after)
-                }
-                let format = NSLocalizedString("%@　変更前の%@ %@", comment: "Timetable change summary with a field’s value before the change.")
-                return String(format: format, heading, pair.field.title, pair.before)
-            }
-        }
-        return heading
+        summaryParts.map(\.text).joined(separator: Self.separator)
+    }
+
+    static var separator: String { Bundle.main.preferredLocalizations.first == "en" ? " " : "　"
     }
 }

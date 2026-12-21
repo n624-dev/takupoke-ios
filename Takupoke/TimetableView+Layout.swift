@@ -113,7 +113,7 @@ extension TimetableView {
             if !item.lesson.room.isEmpty { parts.append((cardRoom(item.lesson.room, width: width), gridUIFont(9), 1)) }
         case .change(let change):
             let kind = TimetableDisplayText.changeKind(change)
-            parts.append((kind, gridUIFont(11, weight: .semibold), nil))
+            if !kind.isEmpty { parts.append((kind, gridUIFont(11, weight: .semibold), nil)) }
             if JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) && changeBadgeNeedsStack(kind, width: width) {
                 badgeExtraHeight = gridUIFont(8).lineHeight + 1
             }

@@ -44,7 +44,7 @@ struct HomeLessonRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if change != nil || inProgress {
                         HStack(spacing: 8) {
-                            if let change {
+                            if let change, !TimetableDisplayText.changeKind(change).isEmpty {
                                 Label(TimetableDisplayText.changeKind(change), systemImage: "arrow.triangle.2.circlepath")
                                     .foregroundStyle(.orange)
                                 if change.retainedFrom != nil { Text("前回結果").foregroundStyle(.secondary) }

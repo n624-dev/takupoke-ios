@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名
 
 対応関係・宣言名・実行方法のSHA-256：
-`66bd7620b0934b119fc8e4a3db0c84b742eac8ad299cfa6f7a92ed090d491a64`
+`e1aa2fc46811c274c12137bd8f4838f99ff354f815029a6e07bf3e72d273788a`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -173,6 +173,9 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testParentheticalCommaIsNotSplitAndBothChangeSidesAreMapped`
 - `testContextualTeacherAndConfirmedRoomSeparateInEitherSuffixOrder`
 - `testChangeComparisonReportsOnlyConfirmedDifferencesAndKeepsCandidatesByPeriod`
+- `testKindsComeFromTheWorkbookColumnOnly`
+- `testRoomChangesReadBothWrittenFormsAndKeepTheLesson`
+- `testChangesOnADayAreOrderedByPeriodNumber`
 
 ## [tests/TimetableClockEvidenceTests.swift](../../tests/TimetableClockEvidenceTests.swift)
 

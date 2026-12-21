@@ -11,8 +11,12 @@ extension TimetableView {
                                       today: today, weekStart: start)
         }.filter { TimetableSchedule.shouldDisplay($0, isInternationalStudent: isInternationalStudent,
                                                    matchedByRule: isMappedInternational) }
-            .sorted { ($0.change_date, $0.period, $0.displayClassName) < ($1.change_date, $1.period, $1.displayClassName) }
+            // #258: by date, then by period number (「10限」 after 「9限」), then class.
+            .sorted { ($0.change_date, $0.firstPeriodNumber, $0.period, $0.displayClassName) <
+                      ($1.change_date, $1.firstPeriodNumber, $1.period, $1.displayClassName) }
         let visible = ScheduleChange.sourceRowGroups(filtered)
+        let days = Dictionary(grouping: visible.indices) { visible[$0].first?.change_date ?? "" }
+        let dates = days.keys.sorted()
         let pending = listClasses.isEmpty ? [] : (changes?.pendingTargets(for: listClasses) ?? []).filter { target in
             guard let date = SchoolDate(iso8601: target.date) else { return false }
             switch range {
@@ -60,24 +64,33 @@ extension TimetableView {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                ForEach(Array(visible.enumerated()), id: \.offset) { _, group in
-                    if let change = group.first {
-                        if group.count == 1 {
+                // #258: one heading per date; the rows below it do not repeat the date.
+                ForEach(dates, id: \.self) { date in
+                    if let first = days[date]?.first.flatMap({ visible[$0].first }) {
+                        Text(TimetableDisplayText.changeDate(first))
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("change-list-date-\(date)")
+                    }
+                    ForEach(days[date] ?? [], id: \.self) { index in
+                        let group = visible[index]
+                        if let change = group.first {
                             let selection = presentation.changeSelection(for: change, classes: listClasses)
-                            Button { selectedChange = selection } label: {
-                                changeRowLabel(change, classes: [change.displayClassName], summary: selection.comparison.summary)
-                            }
-                                .buttonStyle(.plain)
-                        } else {
-                            Menu {
-                                ForEach(group, id: \.displayClassName) { member in
-                                    Button(TimetableDisplayText.className(member.displayClassName)) {
-                                        selectedChange = presentation.changeSelection(for: member, classes: listClasses)
-                                    }
+                            if group.count == 1 {
+                                Button { selectedChange = selection } label: {
+                                    changeRowLabel(change, classes: [change.displayClassName], parts: selection.comparison.summaryParts)
                                 }
-                            } label: {
-                                changeRowLabel(change, classes: group.map(\.displayClassName),
-                                    summary: [TimetableDisplayText.changeKind(change), change.after_subject].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .buttonStyle(.plain)
+                            } else {
+                                Menu {
+                                    ForEach(group, id: \.displayClassName) { member in
+                                        Button(TimetableDisplayText.className(member.displayClassName)) {
+                                            selectedChange = presentation.changeSelection(for: member, classes: listClasses)
+                                        }
+                                    }
+                                } label: {
+                                    changeRowLabel(change, classes: group.map(\.displayClassName), parts: selection.comparison.summaryParts)
+                                }
                             }
                         }
                     }
@@ -86,17 +99,22 @@ extension TimetableView {
         } header: { Text("時間割変更一覧") }
     }
 
-    private func changeRowLabel(_ change: ScheduleChange, classes: [String], summary: String) -> some View {
+    private func changeRowLabel(_ change: ScheduleChange, classes: [String], parts: [ChangeComparison.Part]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             let period = change.period.isEmpty ? String(localized: "時限未記載", comment: "Missing period in the timetable changes list.") : TimetableDisplayText.changePeriod(change)
-            Text(String(localized: "\(TimetableDisplayText.changeDate(change)) · \(TimetableDisplayText.classNames(classes)) · \(period)", comment: "Timetable change row metadata. Arguments are the date, class names, and period label."))
+            Text(String(localized: "\(TimetableDisplayText.classNames(classes)) · \(period)", comment: "Timetable change row metadata under its date heading. Arguments are the class names and period label."))
                 .font(.caption).foregroundStyle(.secondary)
-            Text(TimetableDisplayText.kana(summary)).font(.subheadline)
+            parts.enumerated().reduce(Text(verbatim: "")) { text, item in
+                let part = Text(verbatim: TimetableDisplayText.kana(item.element.text))
+                    .fontWeight(item.element.emphasized ? .bold : .regular)
+                return item.offset == 0 ? part : text + Text(verbatim: ChangeComparison.separator) + part
+            }
+            .font(.subheadline)
             if change.retainedFrom != nil { Text("前回結果・対象クラス確認待ち").font(.caption).foregroundStyle(.secondary) }
             if change.detailPeriods == nil {
                 Text("時間割・ホームに未反映").font(.caption).foregroundStyle(.secondary)
             }
-            if !(change.remainingNote ?? change.note).isEmpty { Text(TimetableDisplayText.kana(change.remainingNote ?? change.note)).font(.caption).foregroundStyle(.secondary) }
+            if !change.displayedNote.isEmpty { Text(TimetableDisplayText.kana(change.displayedNote)).font(.caption).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

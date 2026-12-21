@@ -134,7 +134,7 @@ extension ApplicationChecks {
         XCTAssertEqual(restored["scale"] as? Double, standardScale)
 
         for (subject, section) in [("架空科目A", ui("通常の授業", "Regular Lesson")), ("架空試験A", ui("試験時間割", "Exam Timetable")),
-                                   ("架空返却A", ui("試験返却時間割", "Exam Return Timetable")), ("架空変更A", ui("補講", "Make-up Lesson"))] {
+                                   ("架空返却A", ui("試験返却時間割", "Exam Return Timetable")), ("架空変更A", ui("補講", "Make-up"))] {
             let matches = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", subject))
             let candidate = matches.element(boundBy: 0)
             XCTAssertTrue(candidate.waitForExistence(timeout: 10), app.debugDescription)
@@ -200,7 +200,7 @@ extension ApplicationChecks {
         }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [weekendReady], timeout: 10), .completed, app.debugDescription)
         let observedWeekend = try XCTUnwrap(weekend)
-        XCTAssertTrue(observedWeekend.saturday.contains(ui("補講", "Make-up Lesson")))
+        XCTAssertTrue(observedWeekend.saturday.contains(ui("補講", "Make-up")))
         XCTAssertEqual(observedWeekend.event, "架空日曜行事")
         XCTAssertEqual(app.state, .runningForeground)
         saveWarningEvidence("week-weekend-makeup-and-event", screenshot: app.screenshot(), label: observedWeekend.saturday)
@@ -412,7 +412,7 @@ extension ApplicationChecks {
         tab(ui("時間割", "Timetable"))
         readDetail(from: app.scrollViews["timetable-week-grid"].buttons.matching(destination).element)
         let summary = NSPredicate(format: "label CONTAINS %@",
-            ui("教室変更　架空教室A → 架空移動先B", "Room Change: 架空教室A → 架空移動先B"))
+            ui("変更　架空科目A", "Changed 架空科目A"))
         readDetail(from: app.collectionViews.buttons.matching(summary).element)
     }
 
