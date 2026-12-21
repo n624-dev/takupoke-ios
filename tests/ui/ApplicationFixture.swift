@@ -50,7 +50,7 @@ final class FixtureNetwork: URLProtocol {
         // Synthetic revision responses exercise saved/empty/update UI states.
         // Every other request is rejected; nothing reaches a production service.
         let arguments = ProcessInfo.processInfo.arguments
-        let revisionPaths = ["/mapping-revision", "/links-revision", "/timetable-times-revision"]
+        let revisionPaths = ["/mapping-revision", "/links-revision", "/timetable-times-revision", "/syllabus-revision"]
         if arguments.contains("--warning-network-failure"),
            let url = request.url, url.host == "fixture.example.test",
            revisionPaths.contains(url.path) || url.path == "/service-status" {
@@ -646,6 +646,14 @@ struct SimulatorApplication: App {
             try FileManager.default.createDirectory(at: timesDirectory, withIntermediateDirectories: true)
             try JSONEncoder().encode(SavedTimetableTimes(revision: String(repeating: "T",count: 43), fetchedAt: Date(), data: times))
                 .write(to: timesDirectory.appendingPathComponent("current.json"))
+            // #253: the syllabus is the fourth account data set; with all four saved the action reads 「更新を確認」.
+            let syllabus = SyllabusData(schemaVersion: 1, schoolId: 1, departments: [.init(departmentId: "1", openingYear: 2032, subjects: [
+                .init(subjectCode: "F001", linkParameter: "subject_code", name: "架空科目A", category: "架空区分",
+                      requirement: "架空必修", grades: [1], quarters: ["1Q"], linkYear: 2032)])])
+            let syllabusDirectory = base.appendingPathComponent("Syllabus")
+            try FileManager.default.createDirectory(at: syllabusDirectory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(SavedSyllabus(revision: String(repeating: "S", count: 43), fetchedAt: Date(), data: syllabus.validated()))
+                .write(to: syllabusDirectory.appendingPathComponent("current.json"))
             try Data().write(to: base.appendingPathComponent("fixture-seeded"))
         }
         let arguments = ProcessInfo.processInfo.arguments

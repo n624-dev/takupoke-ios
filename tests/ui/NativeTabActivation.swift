@@ -2,15 +2,49 @@ import XCTest
 import UIKit
 
 extension SimulatorIdentityTestCase {
+    /// The native tab bars in one AX snapshot. A regular-width window (iPad, the iPhone Duo inner display,
+    /// #252) shows the tabs at the top, which XCUITest reports as a plain container whose children are
+    /// only buttons, one per tab, each holding one button with the same label; `top` is then true and the
+    /// tab controls are the container's direct children.
+    func nativeTabBars(in nodes: [any XCUIElementSnapshot]) -> (bars: [any XCUIElementSnapshot], top: Bool) {
+        let bars = nodes.filter { $0.elementType == .tabBar && ObservedScreenGeometry.usable($0.frame) }
+        if !bars.isEmpty { return (bars, false) }
+        let topBars = nodes.filter { node in
+            guard node.elementType == .other, ObservedScreenGeometry.usable(node.frame) else { return false }
+            let children = node.children
+            return children.count >= 3 && children.allSatisfy { tab in
+                tab.elementType == .button && tab.children.count == 1 &&
+                    tab.children[0].elementType == .button && tab.children[0].label == tab.label
+            }
+        }
+        return (topBars, true)
+    }
+
+    /// The tab controls of `bar`: the tab bar's buttons, or the top tab bar's direct children.
+    func nativeTabControls(in bar: any XCUIElementSnapshot, top: Bool) -> [any XCUIElementSnapshot]? {
+        top ? bar.children : snapshotNodes(in: bar)
+    }
+
+    /// Whether the current tabs include `title`, in the bottom or the top tab bar.
+    func waitForNativeTab(_ title: String, in app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let root = try? app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
+            let (bars, top) = self.nativeTabBars(in: nodes)
+            guard bars.count == 1, let controls = self.nativeTabControls(in: bars[0], top: top) else { return false }
+            return controls.contains { $0.elementType == .button && $0.label == title && ObservedScreenGeometry.usable($0.frame) }
+        }, object: nil)
+        return XCTWaiter.wait(for: [shown], timeout: timeout) == .completed
+    }
+
     func waitForSelectedNativeTab(_ title: String, in app: XCUIApplication, timeout: TimeInterval) -> Bool {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard ProcessInfo.processInfo.systemUptime < deadline,
                   let root = try? app.snapshot(),
                   let nodes = self.snapshotNodes(in: root) else { return false }
-            let tabBars = nodes.filter { $0.elementType == .tabBar && ObservedScreenGeometry.usable($0.frame) }
+            let (tabBars, top) = self.nativeTabBars(in: nodes)
             guard tabBars.count == 1, let tabBar = tabBars.first,
-                  let controls = self.snapshotNodes(in: tabBar) else { return false }
+                  let controls = self.nativeTabControls(in: tabBar, top: top) else { return false }
             let matches = controls.filter {
                 $0.elementType == .button && $0.label == title && ObservedScreenGeometry.usable($0.frame)
             }
@@ -29,10 +63,10 @@ extension SimulatorIdentityTestCase {
             guard ProcessInfo.processInfo.systemUptime < deadline else { return true }
             guard let root = try? app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
             guard ProcessInfo.processInfo.systemUptime < deadline else { return true }
-            let bars = nodes.filter { $0.elementType == .tabBar }
-            observation = "native tab bars=\(bars.count)"
+            let (bars, top) = self.nativeTabBars(in: nodes)
+            observation = "native tab bars=\(bars.count);top=\(top)"
             if bars.count > 1 { return true }
-            guard let bar = bars.first, let barNodes = self.snapshotNodes(in: bar) else { return false }
+            guard let bar = bars.first, let barNodes = self.nativeTabControls(in: bar, top: top) else { return false }
             if !foundBar {
                 foundBar = true
                 deadline = ProcessInfo.processInfo.systemUptime + timeout
@@ -40,6 +74,19 @@ extension SimulatorIdentityTestCase {
             let buttons = barNodes.filter { $0.elementType == .button && ($0.identifier == title || $0.label == title) }
             observation += "; matching buttons=\(buttons.count)"
             if buttons.count > 1 { return true }
+            if top, let button = buttons.first {
+                // The top tab bar draws no icon image; its button is the target.
+                let appFrame = ObservedScreenGeometry.windowFrame(containing: bar.frame, app: root.frame,
+                    windows: nodes.filter { $0.elementType == .window }.map(\.frame), scale: scale)
+                guard ObservedScreenGeometry.usable(appFrame), ObservedScreenGeometry.usable(button.frame),
+                      ObservedScreenGeometry.contains(bar.frame, in: appFrame, scale: scale),
+                      ObservedScreenGeometry.contains(button.frame, in: bar.frame, scale: scale),
+                      button.isEnabled, ProcessInfo.processInfo.systemUptime < deadline else { return false }
+                let center = CGPoint(x: button.frame.midX, y: button.frame.midY)
+                print("NATIVE_TAB title=\(title);top-bar=\(bar.frame);button=\(button.frame);contact=\(center)")
+                contact = center
+                return true
+            }
             guard let button = buttons.first, let descendants = self.snapshotNodes(in: button) else { return false }
             let icons = descendants.filter { $0.elementType == .image }
             observation += "; native images=\(icons.count)"

@@ -342,7 +342,7 @@ extension ApplicationChecks {
         XCTAssertTrue(app.buttons[ui("初期設定", "Setup")].exists)
         tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"), searchEarlierRows: true)
         screen(ui("リンク・名称・授業時刻", "Data & Updates"))
-        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times")] {
+        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times"), ui("シラバス", "Syllabus")] {
             XCTAssertTrue(
                 app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists,
                 app.debugDescription)
@@ -517,7 +517,7 @@ extension ApplicationChecks {
         tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
         screen(ui("リンク・名称・授業時刻", "Data & Updates"))
         XCTAssertTrue(app.buttons[ui("学校アカウントで取得", "Download with School Account")].waitForExistence(timeout: 5), app.debugDescription)
-        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times")] {
+        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times"), ui("シラバス", "Syllabus")] {
             let row = app.buttons.matching(
                 NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title, ui("未取得", "Not Downloaded"))
             ).firstMatch
@@ -565,7 +565,7 @@ extension ApplicationChecks {
         captureWarningEvidence("home-data-update-available", anchor: visible(notice))
         notice.tap()
         XCTAssertTrue(app.navigationBars[ui("リンク・名称・授業時刻", "Data & Updates")].waitForExistence(timeout: 5))
-        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times")] {
+        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times"), ui("シラバス", "Syllabus")] {
             XCTAssertTrue(
                 app.buttons.matching(
                     NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title, ui("更新あり", "Update Available"))

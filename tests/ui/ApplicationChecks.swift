@@ -196,7 +196,8 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         }
         launchReady()
         if name.contains("testNativePseudolanguageExpandsRealTabLabels") { return }
-        XCTAssertTrue(app.tabBars.buttons[ui("ホーム", "Home")].waitForExistence(timeout: 30), app.debugDescription)
+        // #252: iPad and the iPhone Duo inner display show the tabs at the top, not in a tab bar.
+        XCTAssertTrue(waitForNativeTab(ui("ホーム", "Home"), in: app, timeout: 30), app.debugDescription)
     }
     override func tearDown() {
         browserFixture?.stop()
