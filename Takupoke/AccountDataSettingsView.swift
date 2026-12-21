@@ -161,7 +161,7 @@ struct TimetableTimesDetailView: View {
                     LabeledContent("件数", value: String(localized: "\(current.data.days.reduce(0) { $0 + $1.periods.count })件"))
                 }
                 ForEach(current.data.days, id: \.date) { day in
-                    Section(day.date) {
+                    Section(JapaneseDateDisplay.full(iso8601: day.date)) {
                         ForEach(day.periods, id: \.period) { period in
                             LabeledContent("\(period.period)限", value: JapaneseDateDisplay.timeRange(period.start, period.end))
                         }

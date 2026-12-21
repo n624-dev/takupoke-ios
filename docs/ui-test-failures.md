@@ -8219,4 +8219,19 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
     - `SimulatorServiceWarningsFixture.obstructEventWrite`（`--warning-events-save`）は、`SchoolEventsAPI/events-<今年度>.json` を中に `fixture-write-blocker` だけを持つフォルダにする。テストが元に戻す前に止まると、`SchoolEventsAPI` は初期化で消えない（`--only-distributed-data` などがあるときだけ消える）。そのため、次の普通の起動の試験データ投入が同じ年度のファイルを書けず、今回と同じ連続クラッシュになる。
     - `SimulatorCountdownDeletionFixture`（`--countdown-delete-write-failure`）は、元の `Countdown.json` を `fixture-countdown-before-deletion.json` へ退避する。保存の失敗を観測する前にテストが止まると、この退避ファイルが残る。初期化はこれを消さないため、次にこのテストを動かすとき（ジョブ内の再試行を含む）、退避先がすでにあって移動が失敗し、試験データ投入が `fatalError` で止まる。
     - 対処：`--reset-fixture` の起動の最初（補助データの復元の直後、ほかの試験データより前）で、`SimulatorServiceWarningsFixture.removeOwnedEventObstructions` が、中身が `fixture-write-blocker` だけの `events-*.json` フォルダを消す。続いて `SimulatorCountdownDeletionFixture.removeStaleOriginal` が退避ファイルを消す。それ以外のフォルダや本物の行事ファイルは残す。Linux の Swift（Swift 6 モード）で、この3通りの扱いと、保存場所がないとき・2回続けて呼んだときを確かめた。
+- 同じ実行で後から失敗したジョブ（2026-12-21 確認時点。実行はまだ終わっていない）：
+  - [localization-27-errors-W1](https://github.com/n624-dev/takupoke-ios/actions/runs/50702371167/job/156457066236)（英語。2件とも、ジョブ内の再試行でも同じ場所で失敗）：
+    - `testStatusMonitoringFailureRetainsPreviousResult`：`ApplicationChecks+ServiceWarnings.swift:245` で、`status-check`（「更新状況を確認」）が10秒以内に見つからなかった。#237（13f01fec）でこのボタンを画面上部のツールバーから一覧の最初の区画へ移し、テストも `app.buttons["status-check"]` を待つ形に変えた。テストは直前にサービスの行までスクロールしており、失敗時の画面の先頭は「名称データ」で、最初の区画は画面より上、遅延読み込みの一覧から外れていた。ツールバーの時は常に見えていたため問題にならなかった。
+    - `testTimetableTimesRevisionFailureKeepsSavedTimes`：授業時刻の画面で `"08:00〜08:40"` を含む行を探して見つからず、`ApplicationChecks+Navigation.swift:374` で失敗した。#262 で授業時刻の行を `JapaneseDateDisplay.timeRange` にしたため、英語では `08:00–08:40`（en dash）になる。画面画像でも `08:00–08:40` だった。テストは両言語とも `〜` のままだった。
+    - 同じ画面画像で、時限の区画見出しが `2026-12-21` と保存形式のまま表示されていた。`AccountDataSettingsView` の `Section(day.date)` が保存文字列をそのまま出している。#262 の静的検査は `startDate`・`endDate` の名前しか見ておらず、見落とした。アプリのほかの画面で、保存した日付文字列をそのまま表示している所は見つからなかった（`Section`・`Text`・`LabeledContent`・`Label` に `.date`・`.day`・`.change_date`・`.updated` などを直接渡す形と、文字列への埋め込みを検索）。
+  - [Application iOS 26 UI W2](https://github.com/n624-dev/takupoke-ios/actions/runs/50702371167/job/156456883040)：`testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry` が結果を出さずに終わった（`TAKUPOKE_FAILURE_SUMMARY UNFINISHED`）。
+    - 02:30:14 に開始し、復旧画面で「この資料全体の結果を使用」を押したあと、上方向のドラッグの途中（85秒目）で「Unable to monitor event loop」、テストランナーが「[XPCErrors] Connection interrupted」を記録した。同時刻に `simulator_ci_trace.py` の子プロセスのグループが既になく、`killpg` が `PermissionError` になった。実行マシンのプロセス数は 02:30:59 の801から 02:31:59 の500へ減った。02:34:03 に xcodebuild が「Restarting after unexpected exit, crash, or test timeout」として次のテストから再開した。
+    - このテストの添付はUIスナップショットだけで、クラッシュログ（.ips）はなかった。アプリが落ちたのではなく、シミュレーターとの接続、またはシミュレーター自体が止まったと見ている。止まった理由はログからは分からない。前回成功時からこのテストと復旧画面の変更は、学校年度の表示の書式だけ。
+    - 結果のないテストはジョブ内の再試行の対象外（`tools/test-app-ui.sh`：完了した段階のテストの失敗だけを再試行する）なので、再試行されなかった。
+  - 対処（2026-12-21利用者決定）：
+    - `testStatusMonitoringFailureRetainsPreviousResult`：「更新状況を確認」を、一覧を戻して画面内に入れてから確かめる。
+    - `testTimetableTimesRevisionFailureKeepsSavedTimes`：期待値を日本語 `08:00〜08:40`、英語 `08:00–08:40` にした。
+    - 授業時刻の区画見出しを `JapaneseDateDisplay.full(iso8601:)`（「2026年12月21日」「Dec 21, 2026」）にした。日付として読めない文字列は、そのまま表示する。
+    - `tools/check_date_formatting.py` の「raw saved date」を広げた。`date`・`change_date` も対象にし、`Section`・`Text`・`Label`・`LabeledContent` へ直接渡す形と、`value:` に渡す形も見つける。`format:` 付きの `Date` は対象外。直す前の `AccountDataSettingsView.swift:164` が検出されることを確かめた。新たに見つかったのは `RecoveryConversion.swift` の照合用のキー（画面には出ない）だけで、理由を付けて許可した。
+    - iOS 26 UI W2 の止まったテストは、コードを変えない。
 

@@ -29,13 +29,18 @@ class DateFormattingCheckTests(unittest.TestCase):
                 "Text(date, format: JapaneseDateDisplay.timestamp)\n"
                 "Text(verbatim: same ? event.startDate : \"\\(event.startDate)〜\\(event.endDate)\")\n"
                 "Text(verbatim: JapaneseDateDisplay.period(iso8601: event.startDate, event.endDate))\n"
-                "let end = ok ? event.endDate.flatMap(SchoolDate.init(iso8601:)) : nil\n", encoding="utf-8")
+                "let end = ok ? event.endDate.flatMap(SchoolDate.init(iso8601:)) : nil\n"
+                "Section(day.date) {\n"
+                "LabeledContent(\"日付\", value: change.change_date)\n"
+                "Text(saved.date, format: JapaneseDateDisplay.timestamp)\n"
+                "Section(JapaneseDateDisplay.full(iso8601: day.date)) {\n", encoding="utf-8")
             (root / "TakupokeWidget/FictionalWidget.swift").write_text(
                 "let r = RelativeDateTimeFormatter()\nlet i = ISO8601DateFormatter()\n", encoding="utf-8")
             found = check.findings(root)
         self.assertEqual([item.split(":")[0] + ":" + item.split(":")[1] for item in found], [
             "Takupoke/FictionalView.swift:1", "Takupoke/FictionalView.swift:2", "Takupoke/FictionalView.swift:3",
-            "Takupoke/FictionalView.swift:4", "Takupoke/FictionalView.swift:7", "TakupokeWidget/FictionalWidget.swift:1", "TakupokeWidget/FictionalWidget.swift:2"])
+            "Takupoke/FictionalView.swift:4", "Takupoke/FictionalView.swift:7", "Takupoke/FictionalView.swift:10",
+            "Takupoke/FictionalView.swift:11", "TakupokeWidget/FictionalWidget.swift:1", "TakupokeWidget/FictionalWidget.swift:2"])
 
 
 if __name__ == "__main__":

@@ -24,8 +24,14 @@ PATTERNS = {
     "formatted(date:time:)": re.compile(r"\.formatted\(\s*date:"),
     "formatted(.iso8601/.relative)": re.compile(r"\.formatted\(\s*\.(?:iso8601|relative)"),
     "hand-built 年月日": re.compile(r"\.(?:year|month|day)\)(?:年|月|日)"),
-    # A saved ISO date (「2026-12-01」) put into screen text as written.
-    "raw saved date": re.compile(r"(?:\\\(|verbatim:\s*)[A-Za-z_]+\.(?:startDate|endDate)\b|\?\s*[A-Za-z_]+\.(?:startDate|endDate)\s*:"),
+    # A saved ISO date (「2026-12-01」) put into screen text as written: interpolated, verbatim, a
+    # ternary branch, or passed straight to a view as its title or value (`Section(day.date)`).
+    # A `Date` with a `format:` is the common format, not a raw text.
+    "raw saved date": re.compile(
+        r"(?:\\\(|verbatim:\s*)[A-Za-z_]+\.(?:startDate|endDate|change_date|date)\b(?!\s*,\s*format:)"
+        r"|\?\s*[A-Za-z_]+\.(?:startDate|endDate|change_date|date)\s*:"
+        r"|\b(?:Section|Text|Label|LabeledContent)\(\s*[A-Za-z_]+\.(?:startDate|endDate|change_date|date)\s*(?:\)|,(?!\s*format:))"
+        r"|\bvalue:\s*[A-Za-z_]+\.(?:startDate|endDate|change_date|date)\s*\)"),
 }
 
 # (file, pattern) -> why the use is not a screen format.
@@ -40,6 +46,7 @@ ALLOWED = {
     ("Takupoke/PDF239SchoolParser+Events.swift", "DateFormatter"): "parses dates printed in the events PDF",
     ("Takupoke/SpecialScheduleParser+Pages.swift", "hand-built 年月日"): "matches the note printed in the exam PDF",
     ("Takupoke/PDF239SpecialScheduleParser+Pages.swift", "hand-built 年月日"): "matches the note printed in the exam PDF",
+    ("Takupoke/RecoveryConversion.swift", "raw saved date"): "builds a lookup key from the lesson date, never shown",
 }
 
 

@@ -21,7 +21,7 @@ extension ApplicationChecks {
         _ = heading(ui("最終取得", "Last Download"))
         _ = heading(ui("件数", "Count"))
         let savedTime = app.collectionViews.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", "08:00〜08:40")).firstMatch
+            NSPredicate(format: "label CONTAINS %@", ui("08:00〜08:40", "08:00–08:40"))).firstMatch
         captureWarningEvidence("data-times-revision-failure-retains-saved-time",
                                anchor: visible(savedTime, navigation: ui("授業時刻", "Lesson Times")))
     }
@@ -155,7 +155,8 @@ extension ApplicationChecks {
         openWarningStatus()
         let service = app.buttons["status-service-9028864"]
         requireWarningLabel(service, includes: [ui("正常稼働", "Operational")], on: statusPage)
-        requireWarningControlEnabled(app.buttons["status-check"])
+        // The check sits in the list's first section (#237); reading the service row scrolled past it.
+        requireWarningControlEnabled(visible(app.buttons["status-check"], navigation: statusPage, searchEarlierRows: true))
         openWarningService(fromStatus: true)
 
         let current = warningStatusRow("status-monitor-current")
