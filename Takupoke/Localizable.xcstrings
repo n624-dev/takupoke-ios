@@ -18934,23 +18934,6 @@
         }
       }
     },
-    "自分で設定する予定として登録": {
-      "comment": "Navigation action in countdown.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add as a Personal Event"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自分で設定する予定として登録"
-          }
-        }
-      }
-    },
     "自分用の名称": {
       "comment": "Field label in countdown.",
       "localizations": {

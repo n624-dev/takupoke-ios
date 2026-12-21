@@ -408,6 +408,14 @@ extension ApplicationChecks {
         fixed.tap()
         screen(ui("予定の詳細", "Event Details"))
         verifyExam(named: "架空の分割試験A")
+        // #263: a school event keeps its own actions and no longer offers a copy as a personal event.
+        let details = ui("予定の詳細", "Event Details")
+        for action in [app.buttons[ui("編集", "Edit")], app.buttons[ui("学校行事を選び直す", "Select School Event Again")],
+                       app.buttons["countdown-delete"]] {
+            let control = visible(action.firstMatch, navigation: details)
+            XCTAssertTrue(control.isEnabled && control.isHittable, app.debugDescription)
+        }
+        XCTAssertFalse(app.buttons[ui("自分で設定する予定として登録", "Add as a Personal Event")].exists, app.debugDescription)
         tab(ui("ホーム", "Home"))
         XCTAssertFalse(matchingWarning().exists, app.debugDescription)
 

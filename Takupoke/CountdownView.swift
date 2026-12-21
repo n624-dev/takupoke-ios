@@ -265,11 +265,8 @@ private struct CountdownDetail: View {
                 if let registration = model.library.registrations.first(where: { $0.id == id }) {
                     Section {
                         NavigationLink("編集") { CountdownEditor(registration: registration) }
-                        if let reference = card.reference, let dates = card.dates {
+                        if let reference = card.reference, card.dates != nil {
                             NavigationLink("学校行事を選び直す") { CountdownEventPicker(events: events, replacing: registration) }
-                            NavigationLink("自分で設定する予定として登録") {
-                                CountdownEditor(copy: dates)
-                            }
                             if events.saved[reference.year]?.payload.identifiedEvents == nil {
                                 Button("学校行事を取得") { events.fetch(year: reference.year) }.disabled(events.busy)
                             }
@@ -397,7 +394,7 @@ private struct CountdownEditor: View {
     @State private var preferences: CountdownPreferences
     @State private var reminderDays = CountdownReminderDayEdits()
 
-    init(registration: CountdownRegistration? = nil, copy: CountdownDates? = nil) {
+    init(registration: CountdownRegistration? = nil) {
         id = registration?.id ?? UUID()
         oldNotifications = registration?.preferences.notifications ?? false
         _preferences = State(initialValue: registration?.preferences ?? CountdownPreferences())
@@ -409,7 +406,7 @@ private struct CountdownEditor: View {
         case .personal(let saved):
             reference = nil; sourceDates = nil; dates = saved; name = saved.title
         case nil:
-            reference = nil; sourceDates = nil; dates = copy; name = copy?.title ?? ""
+            reference = nil; sourceDates = nil; dates = nil; name = ""
         }
         let initial = dates?.start.dateInJapan() ?? Date()
         _title = State(initialValue: name)
