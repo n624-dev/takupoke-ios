@@ -8252,3 +8252,6 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 原因：#258 の 4bf86c72 が、行の編集画面でまだ使っている文言の項目 `%@　%@`（英語 `%@: %@`）を `Localizable.xcstrings` から消した。英語でも日本語の区切りがそのまま出る。同じコミットで消えたほかの12項目はコードで使われていない。
   - 言語のチェックが見逃した理由：`tools/localization_source_checks.py` の `STRUCTURAL_LABEL` は引数と空白・記号だけの文言を「訳のいらない文字」として対象外にしており、その `\s` が全角スペースにも当てはまった。
   - 対処：`%@　%@` を元の内容で戻した。`STRUCTURAL_LABEL` から全角スペースを外し、項目がないとチェックが落ちることを確かめた（戻す前の main では 265 行と 279 行を報告）。
+- 公開（2026-12-21利用者決定）：この実行の attempt 2（W2 の2ジョブだけが上の2件で失敗、permission-ios26 は成功）を、所有者の例外（`owner_override`）で公開した。
+  - 1回目の公開の実行 [50767086115](https://github.com/n624-dev/takupoke-ios/actions/runs/50767086115)：例外の判定は通ったが、IPA を作る前の Picker UI で `MaterialPickerTapChecks.testReselectionThroughActualButtons` が `MaterialPickerTapChecks.swift:206`（「The native Cancel must be unique and operable within 30 seconds」）で失敗した（3件中1件）。失敗時の画面には「Cancel」のボタンがなく、`Cancel` というラベルの幅1ポイントの `Other` 要素だけがあった。実行マシンの負荷は 493〜665、空きメモリ約65MB。「Cancel」がボタンとして出なかった原因は未確定（12/19・12/20 と同じ症状）。
+  - 2回目の公開の実行 [50770398914](https://github.com/n624-dev/takupoke-ios/actions/runs/50770398914)：利用者の文 `User skipped b3eb5156… Picker UI`（`picker_skip`）で Picker UI を飛ばし、0.1.628（628.1、b3eb5156）を公開した。英語画面の区切りの不具合はこの版に残る。
