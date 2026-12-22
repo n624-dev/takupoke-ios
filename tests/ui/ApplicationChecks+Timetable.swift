@@ -231,19 +231,27 @@ extension ApplicationChecks {
         XCTAssertTrue(app.buttons[ui("シラバスの科目データを取得", "Download Syllabus Data")].exists, app.debugDescription)
         let open = app.buttons["syllabus-open"]
         XCTAssertTrue(open.waitForExistence(timeout: 10) && open.isHittable, app.debugDescription)
-        open.tap()
-        let page = app.staticTexts[LoopbackBrowserFixture.pageText]
-        XCTAssertTrue(page.waitForExistence(timeout: 30), app.debugDescription)
-        XCTAssertFalse(page.waitForNonExistence(timeout: 5), "The browser closed by itself: " + app.debugDescription)
-        let close = app.buttons["Close"]
-        guard close.waitForExistence(timeout: 10), close.isHittable else {
-            XCTFail("The browser has no usable close control: " + app.debugDescription)
-            return
+        // In 0.1.638 the first opening closed by itself, and closing a later one also closed the lesson.
+        for attempt in 1...2 {
+            open.tap()
+            let page = app.staticTexts[LoopbackBrowserFixture.pageText]
+            XCTAssertTrue(page.waitForExistence(timeout: 30), "Opening \(attempt): " + app.debugDescription)
+            XCTAssertFalse(page.waitForNonExistence(timeout: 5), "The browser closed by itself on opening \(attempt): " + app.debugDescription)
+            let close = app.buttons["Close"]
+            guard close.waitForExistence(timeout: 10), close.isHittable else {
+                XCTFail("The browser has no usable close control: " + app.debugDescription)
+                return
+            }
+            close.tap()
+            XCTAssertTrue(page.waitForNonExistence(timeout: 10))
+            screen(lessonDetails)
+            // A second dismissal would take the lesson away only after the browser's own animation.
+            XCTAssertFalse(open.waitForNonExistence(timeout: 3), "Closing the browser also closed the lesson on opening \(attempt): " + app.debugDescription)
+            guard open.isHittable else {
+                XCTFail("The lesson is not usable after closing the browser: " + app.debugDescription)
+                return
+            }
         }
-        close.tap()
-        XCTAssertTrue(page.waitForNonExistence(timeout: 10))
-        screen(lessonDetails)
-        XCTAssertTrue(open.isHittable, app.debugDescription)
     }
     func testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork() {
         let home = ui("ホーム", "Home")
