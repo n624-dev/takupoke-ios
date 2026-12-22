@@ -20,7 +20,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 NSLocalizedString("現在の資料が準備できたら、通知の比較データを復旧します。",
                     comment: "Notification settings: comparison recovery waits for loaded documents")
             case .unsupportedFormat:
-                NSLocalizedString("この版では通知の比較データを読み込めません。保存したデータは保持しています。",
+                NSLocalizedString("この版では通知の比較データを読み込めません。",
                     comment: "Notification settings: comparison data format is unsupported, the saved data is kept")
             case .loadFailed:
                 NSLocalizedString("通知の比較データを読み込めませんでした。次の更新確認で再試行します。", comment: "Notification settings: comparison data could not be loaded")

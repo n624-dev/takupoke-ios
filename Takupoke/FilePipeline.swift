@@ -15,8 +15,8 @@ final class FilePipeline: @unchecked Sendable {
         case cancelled, timedOut, recovering, stale
         var errorDescription: String? {
             switch self {
-            case .cancelled: return NSLocalizedString("確認を中止しました。前回の正常結果は保持しています。", comment: "Operation warning that describes what happened and whether the previous result remains available.")
-            case .timedOut: return NSLocalizedString("更新確認が期限切れになりました。前回の正常結果は保持しています。", comment: "Operation warning that describes what happened and whether the previous result remains available.")
+            case .cancelled: return NSLocalizedString("確認を中止しました。", comment: "Operation warning that describes what happened and whether the previous result remains available.")
+            case .timedOut: return NSLocalizedString("更新確認が期限切れになりました。", comment: "Operation warning that describes what happened and whether the previous result remains available.")
             case .recovering: return NSLocalizedString("旧処理の終了を待っています。終了後に再取得できます。", comment: "Operation warning that describes what happened and whether the previous result remains available.")
             case .stale: return NSLocalizedString("資料または保存期間が変わったため、この結果は反映しませんでした。", comment: "Operation warning that describes what happened and whether the previous result remains available.")
             }

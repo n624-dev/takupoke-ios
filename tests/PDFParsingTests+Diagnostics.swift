@@ -199,7 +199,9 @@ extension PDFParsingTests {
         for stage in PDFParseError.Stage.allCases {
             let failure = PDFParseError(code: .unsupported, page: 2, stage: stage)
             XCTAssertEqual(try JSONDecoder().decode(PDFParseError.self, from: JSONEncoder().encode(failure)), failure)
-            XCTAssertTrue(failure.localizedDescription.contains("前回の正常な解析結果は保持しています"))
+            // #256: the kept result is a common rule; only the view repeats it, when a result exists.
+            XCTAssertTrue(failure.localizedDescription.hasPrefix(failure.userMessage))
+            XCTAssertFalse(failure.localizedDescription.contains(failure.retentionMessage))
         }
     }
     func testFixedBranchCodesRoundTripWithoutChangingLegacyFailures() throws {

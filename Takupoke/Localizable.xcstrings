@@ -37,20 +37,20 @@
         }
       }
     },
-    "%@ %@ エラーコード：%@": {
-      "comment": "PDF error explanation, confirmation that the last result is retained, and the error code.",
+    "%@ エラーコード：%@": {
+      "comment": "PDF error explanation and the error code.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ %@ Error Code: %@"
+            "value": "%@ Error Code: %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ %@ エラーコード：%@"
+            "value": "%@ エラーコード：%@"
           }
         }
       }
@@ -885,20 +885,20 @@
         }
       }
     },
-    "%@を保存できませんでした。前回の解析結果は保持しています。": {
+    "%@を保存できませんでした。": {
       "comment": "The type of timetable that could not be saved.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to save %@. The previous analysis is still available."
+            "value": "Unable to save %@."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@を保存できませんでした。前回の解析結果は保持しています。"
+            "value": "%@を保存できませんでした。"
           }
         }
       }
@@ -2417,20 +2417,20 @@
         }
       }
     },
-    "AIモデルを準備できませんでした。前のモデルを保持しています。": {
+    "AIモデルを準備できませんでした。": {
       "comment": "Download, storage, or deletion status for an on-device AI model.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to prepare the AI model. The previous model is still available."
+            "value": "Unable to prepare the AI model."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIモデルを準備できませんでした。前のモデルを保持しています。"
+            "value": "AIモデルを準備できませんでした。"
           }
         }
       }
@@ -2470,20 +2470,20 @@
         }
       }
     },
-    "APIから以前の確認結果が返りました。新しい成功結果を保持しています。現在の更新状況は未確認です。": {
+    "APIから以前の確認結果が返りました。現在の更新状況は未確認です。": {
       "comment": "User-facing explanation of whether the original School Events PDF is up to date.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The API returned an older check result. The last successful result is still available. The current update status is unknown."
+            "value": "The API returned an older check result. The current update status is unknown."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "APIから以前の確認結果が返りました。新しい成功結果を保持しています。現在の更新状況は未確認です。"
+            "value": "APIから以前の確認結果が返りました。現在の更新状況は未確認です。"
           }
         }
       }
@@ -3894,20 +3894,20 @@
         }
       }
     },
-    "この版では通知の比較データを読み込めません。保存したデータは保持しています。": {
+    "この版では通知の比較データを読み込めません。": {
       "comment": "Notification settings: comparison data format is unsupported, the saved data is kept",
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この版では通知の比較データを読み込めません。保存したデータは保持しています。"
+            "value": "この版では通知の比較データを読み込めません。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This version can’t read the notification comparison data. Your saved data was kept."
+            "value": "This version can’t read the notification comparison data."
           }
         }
       }
@@ -7019,20 +7019,20 @@
         }
       }
     },
-    "一覧のデータを確認できませんでした。保存済みの一覧は保持しています。": {
+    "一覧のデータを確認できませんでした。": {
       "comment": "Invalid data response in Links. User-facing download and storage errors for Links.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify the links data. Saved links are still available."
+            "value": "Unable to verify the links data."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "一覧のデータを確認できませんでした。保存済みの一覧は保持しています。"
+            "value": "一覧のデータを確認できませんでした。"
           }
         }
       }
@@ -7160,20 +7160,20 @@
         }
       }
     },
-    "一覧を保存できませんでした。保存済みの一覧は保持しています。": {
+    "一覧を保存できませんでした。": {
       "comment": "Storage error in Links. User-facing download and storage errors for Links.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to save the links. Previously saved links are still available."
+            "value": "Unable to save the links."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "一覧を保存できませんでした。保存済みの一覧は保持しています。"
+            "value": "一覧を保存できませんでした。"
           }
         }
       }
@@ -10520,20 +10520,20 @@
         }
       }
     },
-    "前回の正常結果は保持しています。再取得できます。": {
+    "再取得できます。": {
       "comment": "Status shown for local files, distributed data, and their latest update.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The last successful result is still available. You can download the file again."
+            "value": "You can download the file again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "前回の正常結果は保持しています。再取得できます。"
+            "value": "再取得できます。"
           }
         }
       }
@@ -16286,20 +16286,20 @@
         }
       }
     },
-    "更新確認が期限切れになりました。前回の正常結果は保持しています。": {
+    "更新確認が期限切れになりました。": {
       "comment": "Operation warning that describes what happened and whether the previous result remains available.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The update check timed out. The last successful result is still available."
+            "value": "The update check timed out."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新確認が期限切れになりました。前回の正常結果は保持しています。"
+            "value": "更新確認が期限切れになりました。"
           }
         }
       }
@@ -17872,20 +17872,20 @@
         }
       }
     },
-    "確認を中止しました。前回の正常結果は保持しています。": {
+    "確認を中止しました。": {
       "comment": "Operation warning that describes what happened and whether the previous result remains available.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The check was canceled. The last successful result is still available."
+            "value": "The check was canceled."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認を中止しました。前回の正常結果は保持しています。"
+            "value": "確認を中止しました。"
           }
         }
       }

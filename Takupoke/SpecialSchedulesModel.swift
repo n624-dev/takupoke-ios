@@ -406,7 +406,7 @@ final class SpecialSchedulesModel: ObservableObject {
                         (error as? PDFParseError)?.localizedDescription
                         ?? (error as? FilePipeline.Failure)?.localizedDescription
                         ?? (error as? MaterialError)?.localizedDescription
-                        ?? String.localizedStringWithFormat(NSLocalizedString("%@を保存できませんでした。前回の解析結果は保持しています。", comment: "The type of timetable that could not be saved."), kind?.title ?? NSLocalizedString("試験時間割・試験返却時間割", comment: "Combined label for both optional timetable file types."))
+                        ?? String.localizedStringWithFormat(NSLocalizedString("%@を保存できませんでした。", comment: "The type of timetable that could not be saved."), kind?.title ?? NSLocalizedString("試験時間割・試験返却時間割", comment: "Combined label for both optional timetable file types."))
                 }
                 if case .success = result { completion?(true) } else { completion?(false) }
             }

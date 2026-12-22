@@ -122,7 +122,7 @@ final class LocalRecoveryModelManager: ObservableObject {
                     } else { throw RecoveryModelStore.Failure.unavailable }
                 },check:{ try control.check(); try Task.checkCancellation(); try LocalAIFeaturePolicy.check(ticket, requireEnabled: true) })
                 message = NSLocalizedString("AIモデルを準備しました。", comment: "Download, storage, or deletion status for an on-device AI model."); installed[manifest.runtime] = manifest
-            } catch { message = nil; failure = NSLocalizedString("AIモデルを準備できませんでした。前のモデルを保持しています。", comment: "Download, storage, or deletion status for an on-device AI model.") }
+            } catch { message = nil; failure = NSLocalizedString("AIモデルを準備できませんでした。", comment: "Download, storage, or deletion status for an on-device AI model.") }
         }
     }
     private nonisolated static func availableMemory() -> Int64 {

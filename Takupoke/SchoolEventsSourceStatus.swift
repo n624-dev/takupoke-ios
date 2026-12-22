@@ -240,7 +240,7 @@ struct SchoolEventsSourcePresentation {
         }
         else if value.status == .unavailable { message = NSLocalizedString("APIで元PDFの更新状況を確認できませんでした。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
         else if value.status == .unknown { message = NSLocalizedString("元PDFの更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
-        else if cached.previousSuccess != nil { message = NSLocalizedString("APIから以前の確認結果が返りました。新しい成功結果を保持しています。現在の更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
+        else if cached.previousSuccess != nil { message = NSLocalizedString("APIから以前の確認結果が返りました。現在の更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
         else if old { message = NSLocalizedString("元PDFの確認結果は古くなっています。現在の更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") }
         else { message = description(value.status) }
         let evidence: Evidence

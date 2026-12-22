@@ -151,9 +151,9 @@ enum LinksError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse: return NSLocalizedString("一覧のデータを確認できませんでした。保存済みの一覧は保持しています。", comment: "User-facing Links error.")
+        case .invalidResponse: return NSLocalizedString("一覧のデータを確認できませんでした。", comment: "User-facing Links error.")
         case .unavailable: return NSLocalizedString("一覧を取得できませんでした。通信状態を確認して再試行してください。", comment: "User-facing Links error.")
-        case .storage: return NSLocalizedString("一覧を保存できませんでした。保存済みの一覧は保持しています。", comment: "User-facing Links error.")
+        case .storage: return NSLocalizedString("一覧を保存できませんでした。", comment: "User-facing Links error.")
         }
     }
 }

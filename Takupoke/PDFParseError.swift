@@ -396,8 +396,8 @@ struct PDFParseError: Error, LocalizedError, Codable, Equatable {
     }
     var errorDescription: String? {
         if let userCode {
-            return String.localizedStringWithFormat(NSLocalizedString("%@ %@ エラーコード：%@", comment: "PDF error explanation, confirmation that the last result is retained, and the error code."), userMessage, retentionMessage, userCode)
+            return String.localizedStringWithFormat(NSLocalizedString("%@ エラーコード：%@", comment: "PDF error explanation and the error code."), userMessage, userCode)
         }
-        return String.localizedStringWithFormat(NSLocalizedString("%@ %@", comment: "PDF error explanation followed by saved-result status."), userMessage, retentionMessage)
+        return userMessage
     }
 }
