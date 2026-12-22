@@ -119,8 +119,8 @@ final class ApplicationData: ObservableObject {
     }
 
     private var widgetSnapshotScheduled = false
-    /// The latest scheduled snapshot, up to its file. A background run waits for it before it ends.
-    private(set) var widgetSnapshotUpdate: Task<Void, Never>?
+    /// The latest scheduled snapshot, up to its file.
+    private var widgetSnapshotUpdate: Task<Void, Never>?
 
     /// Coalesces the changes of half a second into one snapshot (#251). objectWillChange fires before
     /// the new value is stored; the snapshot is built after it. Nothing is built while a source is
@@ -134,6 +134,19 @@ final class ApplicationData: ObservableObject {
             guard let self else { return }
             self.widgetSnapshotScheduled = false
             await self.publishWidgetSnapshot()?.value
+        }
+    }
+
+    /// Returns once no newer snapshot replaced the one waited for. Cancellation (the end of a
+    /// background run's time) ends only this wait; the snapshot itself continues.
+    private func waitForWidgetSnapshot() async {
+        var waited: Task<Void, Never>?
+        while !Task.isCancelled, let update = widgetSnapshotUpdate, update != waited {
+            waited = update
+            let finished = AsyncStream<Void> { continuation in
+                Task { await update.value; continuation.finish() }
+            }
+            for await _ in finished {}
         }
     }
 
@@ -409,7 +422,7 @@ final class ApplicationData: ObservableObject {
                 // The process can be suspended as soon as this run ends.
                 if !Task.isCancelled {
                     self.scheduleWidgetSnapshot()
-                    await self.widgetSnapshotUpdate?.value
+                    await self.waitForWidgetSnapshot()
                 }
             }
             return true

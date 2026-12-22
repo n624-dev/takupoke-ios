@@ -2659,11 +2659,17 @@ WORKERS
     func setFileMonitoring(_ enabled: Bool) { precondition(enabled == (UIApplication.shared.applicationState == .active)) }
     func checkRevisionsInBackground() async {}
     func checkNotificationsWhenActive() {}
-    private(set) var widgetSnapshotUpdate: Task<Void, Never>?
+    var widgetSnapshotUpdate: Task<Void, Never>?
     var widgetSnapshots = 0
+    var pausesWidget = false
+    var widgetWaiting: [CheckedContinuation<Void, Never>] = []
     func scheduleWidgetSnapshot() {
-        widgetSnapshotUpdate = Task { await Task.yield(); widgetSnapshots += 1 }
+        widgetSnapshotUpdate = Task {
+            if pausesWidget { await withCheckedContinuation { widgetWaiting.append($0) } }
+            widgetSnapshots += 1
+        }
     }
+WIDGET_WAIT
     func updateCountdown() { if UIApplication.shared.applicationState == .background { countdown.enqueue() } }
 BACKGROUND
 ACTIVATION
@@ -2703,6 +2709,33 @@ ACTIVATION
             precondition(BackgroundRefresh.ends.last == (cancel ? .cancelled : .completed))
             // A completed run ends only after its widget snapshot.
             precondition(app.widgetSnapshots == (cancel ? 0 : 1))
+        }
+        // A run follows the snapshot that replaced the one it waited for; the end of its time
+        // stops only the wait, never the snapshot.
+        for expires in [false, true] {
+            let app = App()
+            app.pausesWidget = true
+            let task = app.start()
+            await observe { app.countdown.waiting != nil && app.notifications.finished }
+            app.countdown.release()
+            await observe { app.widgetWaiting.count == 1 }
+            if expires {
+                task.cancel()
+                await task.value
+                precondition(app.finished && app.widgetSnapshots == 0)
+                precondition(app.widgetSnapshotUpdate?.isCancelled == false)
+                app.widgetWaiting[0].resume()
+                await observe { app.widgetSnapshots == 1 }
+            } else {
+                app.scheduleWidgetSnapshot()
+                await observe { app.widgetWaiting.count == 2 }
+                app.widgetWaiting[0].resume()
+                for _ in 0..<200 { await Task.yield() }
+                precondition(app.widgetSnapshots == 1 && !app.finished)
+                app.widgetWaiting[1].resume()
+                await task.value
+                precondition(app.widgetSnapshots == 2 && BackgroundRefresh.ends.last == .completed)
+            }
         }
         let app = App()
         let task = app.start()
@@ -2773,6 +2806,7 @@ ACTIVATION
 }
 '''.replace("WORKERS", workers).replace("BACKGROUND", background)
         program = program.replace("ACTIVATION", block(app, "func activate() async"))
+        program = program.replace("WIDGET_WAIT", block(app, "private func waitForWidgetSnapshot() async"))
         program = program.replace("UPDATE_DRAIN", block(schedule, "private func drainPending()"))
         program += "\n@MainActor\n" + block(schedule, "final class NotificationWork {")
         self.run_probe(compiler, program)
