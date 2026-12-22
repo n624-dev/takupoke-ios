@@ -93,7 +93,63 @@ private final class EventsProjectionTransport: URLProtocol {
 #endif
 
 final class SchoolEventsAPITests: XCTestCase {
+    @MainActor
+    func testSavedDataLoaderJoinsOnceAndDiscardsBeforeReuse() async {
+        let loader = SavedDataLoader<Int>()
+        var received: [Int] = []
+        loader.start(read: { 1 }) { received.append((try? $0.get()) ?? -1) }
+        loader.start(read: { XCTFail("Duplicate read"); return 2 }) { _ in XCTFail("Duplicate delivery") }
+        await loader.wait()
+        XCTAssertEqual(received, [1])
+        loader.start(read: { 3 }) { _ in XCTFail("Published a retired result") }
+        loader.discard()
+        loader.start(read: { 4 }) { received.append((try? $0.get()) ?? -1) }
+        loader.finish()
+        await Task.yield()
+        XCTAssertEqual(received, [1, 4])
+    }
+
+    @MainActor
+    func testBackgroundSnapshotKeepsValidYearsAndReadFailures() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("SchoolEventsAPI")
+        let store = try SchoolEventsStore(root: folder)
+        try store.save(fictionalPayload(year: 2032))
+        let damaged = folder.appendingPathComponent("events-2033.json")
+        try Data("invalid".utf8).write(to: damaged)
+        let loader = SavedDataLoader<SchoolEventsStore.Snapshot>()
+        var result: Result<SchoolEventsStore.Snapshot, Error>?
+        loader.start(read: {
+            XCTAssertFalse(Thread.isMainThread)
+            return try SchoolEventsStore.read(storeRoot: root, preferredFormat: .v2)
+        }) { result = $0 }
+        await loader.wait()
+        let snapshot = try XCTUnwrap(result).get()
+        XCTAssertEqual(Set(snapshot.available.saved.keys), [2032])
+        XCTAssertEqual(snapshot.available.failedYears, [2033])
+        XCTAssertEqual(snapshot.states[2032]?.requestedBodyFormat, .v2)
+        XCTAssertEqual(try Data(contentsOf: damaged), Data("invalid".utf8))
+    }
+
 #if canImport(SwiftUI)
+    @MainActor
+    func testProtectedDataLostBeforePublicationAllowsRetry() async {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var unlocked = true
+        let model = SchoolEventsModel(storeRoot: root, canAccessData: { unlocked }, startsActive: false)
+        model.beginLoading()
+        unlocked = false
+        await model.waitForLoad()
+        XCTAssertFalse(model.ready)
+        XCTAssertFalse(model.failed)
+        unlocked = true
+        model.beginLoading()
+        await model.waitForLoad()
+        XCTAssertTrue(model.ready)
+    }
+
     @MainActor func testActualEventsModelCachesProjectionAcrossReads304FailureAndStoreReload() async throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("events-projection-"+UUID().uuidString)
         EventsProjectionTransport.reset()

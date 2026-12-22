@@ -145,35 +145,38 @@ final class SchoolEventsModel: ObservableObject {
         return .missing
     }
 
-    func loadIfNeeded() {
+    private let loader = SavedDataLoader<SchoolEventsStore.Snapshot>()
+
+    func beginLoading() {
         guard !ready, canAccessData() else { return }
-        do {
-            let base = try storeRoot ?? FileManager.default.url(for: .applicationSupportDirectory,
-                                                   in: .userDomainMask, appropriateFor: nil, create: true)
-            let opened = try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI", isDirectory: true))
-            let available = try opened.loadAvailable()
-            saved = available.saved
-            failedCacheYears = available.failedYears
-            store = opened
-            for (year, current) in saved {
-                do { sourceStatuses[year] = try opened.loadSourceStatus(year: year) }
-                catch { sourceErrors[year] = NSLocalizedString("保存済みの元PDF確認結果を読み取れません。学校行事は表示しています。", comment: "Status of downloading or checking updates to School Events.") }
-                if let state = try? opened.loadRefreshState(year: year),
-                   state.target == SchoolEventsSourceTarget(current), state.requestedBodyFormat == preferredFormat {
-                    states[year] = state
-                } else {
-                    states[year] = SchoolEventsRefreshState(target: SchoolEventsSourceTarget(current),
-                                                            requestedBodyFormat: preferredFormat)
-                }
+        loader.start(read: { [storeRoot, preferredFormat] in
+            try SchoolEventsStore.read(storeRoot: storeRoot, preferredFormat: preferredFormat)
+        }) { [weak self] result in
+            guard let self, self.canAccessData(), !self.ready else { return }
+            switch result {
+            case .success(let snapshot):
+                self.store = snapshot.store
+                self.states = snapshot.states
+                self.sourceStatuses = snapshot.statuses
+                self.sourceErrors = snapshot.errors
+                self.failedCacheYears = snapshot.available.failedYears
+                self.saved = snapshot.available.saved
+                self.ready = true
+                self.failed = false
+                self.message = nil
+                self.scheduleWakeup()
+            case .failure:
+                self.failed = true
+                self.message = NSLocalizedString("保存済みの学校行事を読み取れません。端末内の結果は削除していません。", comment: "Status of downloading or checking updates to School Events.")
             }
-            ready = true
-            failed = false
-            message = nil
-            scheduleWakeup()
-        } catch {
-            failed = true
-            message = NSLocalizedString("保存済みの学校行事を読み取れません。端末内の結果は削除していません。", comment: "Status of downloading or checking updates to School Events.")
         }
+    }
+
+    func waitForLoad() async { await loader.wait() }
+
+    func loadIfNeeded() {
+        beginLoading()
+        loader.finish()
     }
 
     func refreshAtStartup() {
@@ -282,8 +285,11 @@ final class SchoolEventsModel: ObservableObject {
     /// No timer or repeated source request is owned by a background execution.
     func refreshInBackground() async -> Bool {
         guard !backgroundActive, !Task.isCancelled, canAccessData() else { return false }
-        loadIfNeeded()
-        guard ready else { return false }
+        if !ready {
+            beginLoading()
+            await waitForLoad()
+        }
+        guard ready, !backgroundActive, !Task.isCancelled, canAccessData() else { return false }
         backgroundActive = true
         defer { backgroundActive = false }
         var succeeded = true

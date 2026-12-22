@@ -28,7 +28,7 @@ struct SchoolEventsAvailableLoad {
     }
 }
 
-final class SchoolEventsStore {
+final class SchoolEventsStore: Sendable {
     // The API bounds the payload alone to 1 MB. The on-disk envelope also
     // contains a timestamp and a bounded, JSON-escaped ETag.
     private static let maximumSavedBytes = 1_000_000 + 2_048
@@ -181,5 +181,90 @@ final class SchoolEventsStore {
         #else
         try data.write(to: url, options: .atomic)
         #endif
+    }
+}
+
+/// One read per model. Only the serial queue touches the result slot. The main
+/// actor takes it once, even if a synchronous caller joins before delivery.
+@MainActor
+final class SavedDataLoader<Value: Sendable> {
+    private final class Slot: @unchecked Sendable {
+        var result: Result<Value, Error>?
+    }
+
+    private let queue = DispatchQueue(label: "jp.n624.takupoke.saved-data", qos: .userInitiated)
+    private var pending: Slot?
+    private var delivery: Task<Void, Never>?
+    private var publish: ((Result<Value, Error>) -> Void)?
+
+    func start(read: @escaping @Sendable () throws -> Value,
+               publish: @escaping (Result<Value, Error>) -> Void) {
+        guard pending == nil else { return }
+        let slot = Slot()
+        pending = slot
+        self.publish = publish
+        queue.async { slot.result = Result { try read() } }
+        delivery = Task { [weak self, queue] in
+            await withCheckedContinuation { continuation in
+                queue.async { continuation.resume() }
+            }
+            if self?.pending === slot { self?.finish() }
+        }
+    }
+
+    func wait() async { await delivery?.value }
+
+    // For existing synchronous consumers (including public-only countdown).
+    func finish() {
+        guard let slot = pending else { return }
+        let result = queue.sync {
+            defer { slot.result = nil }
+            return slot.result
+        }
+        let apply = publish
+        pending = nil
+        delivery = nil
+        publish = nil
+        if let result { apply?(result) }
+    }
+
+    // Drain before retention moves or deletes files. No suspended task holds
+    // an open database after this returns, even if delivery was already queued.
+    func discard() {
+        publish = nil
+        finish()
+    }
+}
+
+extension SchoolEventsStore {
+    struct Snapshot: Sendable {
+        let store: SchoolEventsStore
+        let available: SchoolEventsAvailableLoad
+        let statuses: [Int: SavedSchoolEventsSourceStatus]
+        let errors: [Int: String]
+        let states: [Int: SchoolEventsRefreshState]
+    }
+
+    static func read(storeRoot: URL?, preferredFormat: SchoolEventsFormat) throws -> Snapshot {
+        let base = try storeRoot ?? FileManager.default.url(for: .applicationSupportDirectory,
+                                               in: .userDomainMask, appropriateFor: nil, create: true)
+        let opened = try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI", isDirectory: true))
+        let available = try opened.loadAvailable()
+        let saved = available.saved
+        var sourceStatuses: [Int: SavedSchoolEventsSourceStatus] = [:]
+        var sourceErrors: [Int: String] = [:]
+        var states: [Int: SchoolEventsRefreshState] = [:]
+        for (year, current) in saved {
+            do { sourceStatuses[year] = try opened.loadSourceStatus(year: year) }
+            catch { sourceErrors[year] = NSLocalizedString("保存済みの元PDF確認結果を読み取れません。学校行事は表示しています。", comment: "Status of downloading or checking updates to School Events.") }
+            if let state = try? opened.loadRefreshState(year: year),
+               state.target == SchoolEventsSourceTarget(current), state.requestedBodyFormat == preferredFormat {
+                states[year] = state
+            } else {
+                states[year] = SchoolEventsRefreshState(target: SchoolEventsSourceTarget(current),
+                                                        requestedBodyFormat: preferredFormat)
+            }
+        }
+        return Snapshot(store: opened, available: available, statuses: sourceStatuses, errors: sourceErrors, states: states)
     }
 }
