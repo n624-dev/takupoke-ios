@@ -83,6 +83,7 @@ struct HomeTodayView: View {
     // Selections hold lesson snapshots. Close them when their underlying
     // accepted data or display scope changes; loading status is not a revision.
     private var detailRevision: [String] {
+        let schedule = self.schedule
         var values = [day.iso8601, classesValue, String(international)]
         values.append(times.current?.revision ?? "")
         values.append(mappings.current?.revision ?? "")
@@ -110,6 +111,8 @@ struct HomeTodayView: View {
     }
 
     var body: some View {
+        // One schedule for the whole evaluation; each read of the property assembles it again.
+        let schedule = self.schedule
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text(JapaneseDateDisplay.monthDayWithWeekday(day))
@@ -136,10 +139,10 @@ struct HomeTodayView: View {
                 }
             } else {
                 if schedule.changes == nil { status(String(localized: "時間割変更の解析結果がありません。")) }
-                let groups = visibleClassBlocks
+                let groups = visibleClassBlocks(in: schedule)
                 ForEach(groups.indices, id: \.self) { index in
                     let group = groups[index]
-                    classRows(group.name, blocks: group.blocks, sharedChanges: group.sharedChanges)
+                    classRows(group.name, blocks: group.blocks, sharedChanges: group.sharedChanges, schedule: schedule)
                 }
             }
             personalEventRows
@@ -209,7 +212,8 @@ struct HomeTodayView: View {
         ApplicationData.shared.scheduleWidgetSnapshot()
     }
 
-    private var visibleClassBlocks: [(name: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange])] {
+    private func visibleClassBlocks(in schedule: TimetableDaySchedule)
+        -> [(name: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange])] {
         let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
         var seen = Set<TimetableSchedule.ExpandedBlock>()
         return classes.map { name in
@@ -230,7 +234,8 @@ struct HomeTodayView: View {
         mappings.current?.rules.isInternationalStudentChangeField(subject, className: className, schoolYear: year) == true
     }
 
-    @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange]) -> some View {
+    @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange],
+                                        schedule: TimetableDaySchedule) -> some View {
         let missing = schedule.missingMessages(on: day, className: className) + (mappings.failed && mappings.current == nil
             ? [String(localized: "名称データを読み込めません。資料に記載された名称で表示しています。")] : [])
         let pending = schedule.changes?.pendingTargets(for: [className], dates: day...day) ?? []
