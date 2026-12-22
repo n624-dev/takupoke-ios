@@ -146,7 +146,13 @@ final class SchoolEventsAPITests: XCTestCase {
         XCTAssertFalse(model.failed)
         unlocked = true
         model.beginLoading()
+        model.resetForRetention()
+        await Task.yield()
+        XCTAssertFalse(model.ready)
+        model.beginLoading()
         await model.waitForLoad()
+        XCTAssertTrue(model.ready)
+        model.resetForRetention()
         XCTAssertTrue(model.ready)
     }
 

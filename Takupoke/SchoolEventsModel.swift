@@ -172,6 +172,10 @@ final class SchoolEventsModel: ObservableObject {
         }
     }
 
+    // Events remain public during retention recovery. Invalidate only the
+    // pending read, keeping already validated years available to countdowns.
+    func resetForRetention() { loader.discard() }
+
     func waitForLoad() async { await loader.wait() }
 
     func loadIfNeeded() {

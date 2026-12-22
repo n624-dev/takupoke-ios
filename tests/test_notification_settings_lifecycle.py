@@ -924,6 +924,7 @@ enum WidgetSnapshotStore {
     let notifications = RetentionUpdateNotifications()
     let projections = RetentionDependency(), textMeasurements = RetentionDependency(), homeClock = RetentionDependency()
     let recovery = RetentionDependency(), account = RetentionDependency(), materials = RetentionDependency()
+    let schoolEvents = RetentionDependency()
     let specialSchedules = RetentionDependency(), mappings = RetentionDependency(), links = RetentionDependency(), times = RetentionDependency(), syllabus = RetentionDependency()
     var ready = true, preparing = false, retentionFailure = false, retentionNotice = false
     var retentionFailureReason: SchoolDataRetention.Failure?
@@ -2583,6 +2584,10 @@ extension String { static let completed = "completed", cancelled = "cancelled", 
     func setSourceChecksActive(_ active: Bool) {}
     func loadIfNeeded() {}
     func refreshAtStartup() {}
+    let generation = UUID()
+    func resumeAfterRetention() {}
+    func beginLoading() {}
+    func waitForLoad() async {}
     func checkAtStartup() {}
     func refresh() async {}
     func check() async {}
@@ -2594,7 +2599,7 @@ extension String { static let completed = "completed", cancelled = "cancelled", 
     var pending: Int? = nil
     var reconcileTask: NotificationWork?
     var waiting: CheckedContinuation<Void, Never>?
-    func reconcile(state: Int, records: Int, sources: Int, period: Int,
+    func reconcile(state: Int, records: Int, sources: Int, period: App.Period,
                    materialsReady: Bool, specialsReady: Bool, mapping: () -> Int) async {
         pending = 1
         await drainPending()
@@ -2643,7 +2648,8 @@ WORKERS
     let materials = Material(), specialSchedules = Material(), schoolEvents = Material()
     let mappings = Material(), times = Material(), syllabus = Material(), links = Material(), account = Material()
     let notifications = ScheduleNotices(), countdown = Countdown()
-    var loadedPeriod: Int? = 1
+    struct Period: Equatable { static func current() -> Period { Period() } }
+    var loadedPeriod: Period? = .current()
     var backgroundRefresh: Task<Bool, Never>?
     var finished = false
     var ready = true, readyForCurrentPeriod = true

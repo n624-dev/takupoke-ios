@@ -281,6 +281,12 @@ final class ApplicationData: ObservableObject {
         homeClock.suspend()
         recovery.cancel()
         setFileMonitoring(false)
+        account.cancel()
+        // Invalidate pending reads before the first suspension of cleanup.
+        schoolEvents.resetForRetention()
+        mappings.resetForRetention()
+        times.resetForRetention()
+        syllabus.resetForRetention()
         let countdownCleared = await countdown.expirePrivateNotices(removeDelivered: resetNotifications)
         let updatesCleared: Bool
         if resetNotifications { updatesCleared = await notifications.resetForRetention() }
@@ -288,10 +294,7 @@ final class ApplicationData: ObservableObject {
         await account.stopForRetention()
         await materials.closeForRetention()
         await specialSchedules.closeForRetention()
-        mappings.resetForRetention()
         links.resetForRetention()
-        times.resetForRetention()
-        syllabus.resetForRetention()
         return countdownCleared && updatesCleared
     }
 
@@ -310,15 +313,36 @@ final class ApplicationData: ObservableObject {
         if ready && !readyForCurrentPeriod { ready = false }
         backgroundRefresh?.cancel()
         if let task = backgroundRefresh { _ = await task.value }
-        guard await prepare(), UIApplication.shared.applicationState != .background else { return }
+        let opening = !readyForCurrentPeriod
+        guard await prepare(), UIApplication.shared.applicationState != .background,
+              UIApplication.shared.isProtectedDataAvailable else { return }
+        mappings.resumeAfterRetention()
+        times.resumeAfterRetention()
+        syllabus.resumeAfterRetention()
+        if !mappings.ready || !schoolEvents.ready || !times.ready || !syllabus.ready {
+            // Keep the initial loading row until the timetable can use the saved
+            // names and times. A retry must not dismantle an existing tab.
+            if opening { ready = false }
+            let generation = mappings.generation
+            mappings.beginLoading()
+            schoolEvents.beginLoading()
+            times.beginLoading()
+            syllabus.beginLoading()
+            await mappings.waitForLoad()
+            await schoolEvents.waitForLoad()
+            await times.waitForLoad()
+            await syllabus.waitForLoad()
+            guard generation == mappings.generation, loadedPeriod == .current(),
+                  UIApplication.shared.isProtectedDataAvailable else { return }
+            if opening { ready = true }
+            guard UIApplication.shared.applicationState != .background else { return }
+        }
         schoolEvents.setSourceChecksActive(true)
         materials.loadIfNeeded()
         specialSchedules.loadIfNeeded()
         schoolEvents.refreshAtStartup()
         updateCountdown()
         mappings.checkAtStartup()
-        times.loadIfNeeded()
-        syllabus.loadIfNeeded()
         if UIApplication.shared.applicationState != .background { setFileMonitoring(true) }
         if !account.busy {
             async let linkCheck: Void = links.refresh()
@@ -346,8 +370,17 @@ final class ApplicationData: ObservableObject {
             return
         }
         let task = Task { @MainActor () -> Bool in
+            let opening = !self.readyForCurrentPeriod
             guard await self.prepare() else { return false }
+            // Foreground activation may have to cancel and join this cold start.
+            // In that case it reopens the gate after joining the saved reads.
+            if opening { self.ready = false }
             guard !Task.isCancelled else { return true }
+            guard UIApplication.shared.isProtectedDataAvailable else { return false }
+            self.mappings.resumeAfterRetention()
+            self.times.resumeAfterRetention()
+            self.syllabus.resumeAfterRetention()
+            let generation = self.mappings.generation
             self.setFileMonitoring(false)
             // The protected endpoints are never downloaded or authenticated
             // here; only their public revisions are checked.
@@ -356,7 +389,9 @@ final class ApplicationData: ObservableObject {
             async let events = self.schoolEvents.refreshInBackground()
             async let revisions: Void = self.checkRevisionsInBackground()
             _ = await (materials, specials, events, revisions)
-            if !Task.isCancelled, let period = self.loadedPeriod {
+            if !Task.isCancelled, generation == self.mappings.generation,
+               UIApplication.shared.isProtectedDataAvailable, let period = self.loadedPeriod, period == .current() {
+                if opening { self.ready = true }
                 self.updateCountdown()
                 async let scheduleNotices: Void = self.notifications.reconcile(state: self.materials.state,
                     records: self.specialSchedules.records, sources: self.specialSchedules.sources, period: period,

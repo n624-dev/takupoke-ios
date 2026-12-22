@@ -37,7 +37,16 @@ class ManualInputLifecycleTests(unittest.TestCase):
  var isProtectedDataAvailable=true
 }
 @MainActor final class Unit {
- var busy=true, active=false, refreshes=0
+ var ready=false, busy=true, active=false, refreshes=0
+ var generation = UUID()
+ var suspendLoad = false
+ var waiting: CheckedContinuation<Void, Never>?
+ func resumeAfterRetention() {}
+ func beginLoading() {}
+ func waitForLoad() async {
+  if suspendLoad { await withCheckedContinuation { waiting = $0 } }
+  ready = true
+ }
  func loadIfNeeded() {} ; func checkAtStartup() {}
  func refreshAtStartup() { precondition(active); refreshes += 1 }
  func setSourceChecksActive(_ value:Bool) { active=value }
@@ -99,7 +108,25 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
    precondition(app.schoolEvents.active == (stage==0))
    precondition(app.countdown.updatedAt == (stage==0 ? [app.homeClock.currentDate] : []))
   }
-  print("Verified actual activation foreground guards across both suspension points.")
+  for stop in 0...3 {
+   UIApplication.shared.applicationState = .active
+   UIApplication.shared.isProtectedDataAvailable = true
+   let app = Application(), screen = Content(application: app)
+   app.ready = false
+   app.mappings.suspendLoad = true
+   let loading = Task { await app.activate() }
+   while app.mappings.waiting == nil { await Task.yield() }
+   precondition(!screen.showsData && !app.schoolEvents.active && app.countdown.updatedAt.isEmpty)
+   if stop == 1 { app.mappings.generation = UUID() }
+   if stop == 2 { UIApplication.shared.isProtectedDataAvailable = false }
+   if stop == 3 { UIApplication.shared.applicationState = .background }
+   app.mappings.waiting?.resume()
+   await loading.value
+   precondition(screen.showsData == (stop == 0 || stop == 3))
+   precondition(app.schoolEvents.refreshes == (stop == 0 ? 1 : 0))
+   precondition(app.countdown.updatedAt.count == (stop == 0 ? 1 : 0))
+  }
+  print("Verified activation guards before and during saved data loading.")
   for nextPeriod in [2,3] {
    for crossedBoundary in [false,true] {
     UIApplication.shared.applicationState = .active
@@ -460,6 +487,7 @@ enum WidgetSnapshotStore {
     init(root: URL) { testRoot = root }
     let projections = Unit(), textMeasurements = Unit(), homeClock = Unit(), recovery = Unit()
     let notifications = UpdateNotifications(), account = Unit(), materials = Unit(), specialSchedules = Unit()
+    let schoolEvents = Unit()
     let mappings = Unit(), links = Unit(), times = Unit(), syllabus = Unit(), countdown = Countdown()
     var ready = true, preparing = false, retentionNotice = false, retentionFailure = false
     var retentionFailureReason: SchoolDataRetention.Failure?
@@ -500,6 +528,7 @@ STOP
             precondition(SchoolDataRetention.installed?.half == 1 && SchoolDataRetention.replaced == 0)
             precondition(SchoolDataRetention.quarantined == 0 && app.materials.resumed == 0)
             precondition(app.account.closed == 1 && app.materials.closed == 1 && app.specialSchedules.closed == 1)
+            precondition(app.schoolEvents.resets == 1 && app.mappings.resets == 1 && app.syllabus.resets == 1)
             precondition(app.links.resets == 1 && app.times.resets == 1 && app.countdown.includesDelivered == [true])
             app.countdown.response = true
             app.notifications.response = true
