@@ -1,3 +1,4 @@
+import os
 import CryptoKit
 import SwiftUI
 import UIKit
@@ -350,6 +351,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                    mapping: @escaping @MainActor () -> SavedMapping? = { nil }) async {
         guard !Task.isCancelled, UIApplication.shared.isProtectedDataAvailable,
               period == SchoolDataPeriod.current() else { return }
+        let signposter = ApplicationData.signposter
+        let interval = signposter.beginInterval("Notification preparation", id: signposter.makeSignpostID())
         var rows: [ScheduleNotificationSnapshot.Change: ScheduleChange]?
         var unresolved: PendingChangeCoverage?
         var previousRows = Set<ScheduleNotificationSnapshot.Change>()
@@ -383,6 +386,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                         undonePersonalRows: Set(state.changeAnalysis?.undonePersonalNoticeFingerprints ?? []),
                         changeScope: scope, specials: specials,
                         availability: availability, period: period)
+        signposter.endInterval("Notification preparation", interval)
         await drainPending()
     }
 

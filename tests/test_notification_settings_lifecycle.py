@@ -14,6 +14,67 @@ from test_manual_input_lifecycle import block
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class ForegroundNotificationTests(unittest.TestCase):
+    def test_bursts_read_final_values_even_during_reconciliation(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required for the foreground notification worker")
+        app = (ROOT / "Takupoke/ApplicationData.swift").read_text(encoding="utf-8")
+        source = r"""
+import Foundation
+@MainActor final class UIApplication {
+    static let shared = UIApplication()
+    enum State { case active, background }
+    var applicationState = State.active
+}
+@MainActor final class App {
+    var readyForCurrentPeriod = true
+    var loadedPeriod: Int? = 1
+    var materials = (state: 0, ready: true)
+    var specialSchedules = (records: 0, sources: 0, ready: true)
+    var mappings = (current: 0, ready: true)
+    var notifications: App { self }
+    var inputs = [[Int]]()
+    var release: CheckedContinuation<Void, Never>?
+    func reconcile(state: Int, records: Int, sources: Int, period: Int,
+                   materialsReady: Bool, specialsReady: Bool, mapping: @MainActor () -> Int) async {
+        inputs.append([state, records, sources, mapping()])
+        if inputs.count == 1 { await withCheckedContinuation { release = $0 } }
+    }
+    WORKER
+    func burst(_ value: Int) {
+        checkNotificationsWhenActive()
+        materials.state = value
+        checkNotificationsWhenActive()
+        specialSchedules.records = value
+        specialSchedules.sources = value
+        checkNotificationsWhenActive()
+        mappings.current = value
+    }
+}
+@main struct Probe {
+    @MainActor static func main() async {
+        let app = App()
+        app.burst(1)
+        while app.release == nil { await Task.yield() }
+        app.burst(2)
+        app.burst(3)
+        app.release?.resume()
+        while app.inputs.count < 2 { await Task.yield() }
+        await Task { @MainActor in }.value
+        precondition(app.inputs == [[1,1,1,1], [3,3,3,3]])
+    }
+}
+"""
+        worker = app[app.index("    private var notificationCheckScheduled"):app.index("    func prepare(")]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "Probe.swift"
+            path.write_text(source.replace("WORKER", worker), encoding="utf-8")
+            program = path.with_suffix("")
+            subprocess.run([compiler, "-swift-version", "6", "-parse-as-library", path, "-o", program], check=True)
+            subprocess.run([program], check=True, timeout=10)
+
+
 class CountdownInputObservationTests(unittest.TestCase):
     def test_countdown_observers_refresh_available_data_and_hold_during_cleanup(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")

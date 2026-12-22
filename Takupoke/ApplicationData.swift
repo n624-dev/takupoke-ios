@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 import Combine
@@ -8,6 +9,7 @@ import Network
 @MainActor
 final class ApplicationData: ObservableObject {
     static let shared = ApplicationData()
+    static let signposter = OSSignposter(subsystem: "jp.n624.takupoke", category: "Launch")
 
     let recovery = PDFRecoveryCoordinator()
     let materials = MaterialsModel()
@@ -61,7 +63,7 @@ final class ApplicationData: ObservableObject {
             let state: NetworkPathState = reachable ? .satisfied
                 : path.status == .requiresConnection ? .requiresConnection : .unsatisfied
             Task { @MainActor [weak self] in
-                self?.networkPath = state
+                if self?.networkPath != state { self?.networkPath = state }
                 self?.schoolEvents.setNetworkReachable(reachable)
             }
         }
@@ -167,9 +169,16 @@ final class ApplicationData: ObservableObject {
         return true
     }
 
+    private var notificationCheckScheduled = false
+
     private func checkNotificationsWhenActive() {
+        guard !notificationCheckScheduled else { return }
+        notificationCheckScheduled = true
         Task { @MainActor [weak self] in
-            guard let self, self.readyForCurrentPeriod, UIApplication.shared.applicationState == .active,
+            guard let self else { return }
+            // A change during drainPending must be able to enqueue the next input.
+            self.notificationCheckScheduled = false
+            guard self.readyForCurrentPeriod, UIApplication.shared.applicationState == .active,
                   let period = self.loadedPeriod else { return }
             await self.notifications.reconcile(state: self.materials.state, records: self.specialSchedules.records,
                                                 sources: self.specialSchedules.sources, period: period,
@@ -277,6 +286,10 @@ final class ApplicationData: ObservableObject {
     }
 
     func activate() async {
+        #if os(iOS)
+        let interval = Self.signposter.beginInterval("Activation", id: Self.signposter.makeSignpostID())
+        defer { Self.signposter.endInterval("Activation", interval) }
+        #endif
         guard UIApplication.shared.applicationState != .background else { return }
         // Hide the previous half even while an older refresh is unwinding.
         if ready && !readyForCurrentPeriod { ready = false }
