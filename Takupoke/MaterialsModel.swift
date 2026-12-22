@@ -11,6 +11,24 @@ final class MaterialsModel: ObservableObject {
         }
     }
     private(set) var scheduleGeneration = UUID()
+    private var preparedSchedule: (generation: UUID, materials: TimetableSchedule.SourceIndex.Materials)?
+    /// Built on the material queue together with the state; made here only when that one is not for the current state.
+    var scheduleMaterials: TimetableSchedule.SourceIndex.Materials {
+        if let preparedSchedule, preparedSchedule.generation == scheduleGeneration { return preparedSchedule.materials }
+        let materials = Self.scheduleMaterials(of: state)
+        preparedSchedule = (scheduleGeneration, materials)
+        return materials
+    }
+
+    nonisolated private static func scheduleMaterials(of state: MaterialLibraryState) -> TimetableSchedule.SourceIndex.Materials {
+        .init(timetable: state.pdfAnalyses?[MaterialKind.timetable.rawValue], changes: state.changeAnalysis)
+    }
+
+    private func publish(_ state: MaterialLibraryState, _ materials: TimetableSchedule.SourceIndex.Materials) {
+        self.state = state
+        preparedSchedule = (scheduleGeneration, materials)
+    }
+
     @Published private(set) var busy = false
     @Published private(set) var ready = false
     @Published private(set) var message: String?
@@ -129,9 +147,10 @@ final class MaterialsModel: ObservableObject {
                 library.localURL(for: kind).map { (kind.rawValue, $0) }
             })
             let analysisURLs = Self.analysisPDFURLs(in: library, visible: display.state)
+            let scheduleMaterials = Self.scheduleMaterials(of: display.state)
             DispatchQueue.main.async {
                 guard !self.retired, self.generation == capturedGeneration else { return }
-                self.state = display.state
+                self.publish(display.state, scheduleMaterials)
                 self.rejectedRecoveryKinds = display.rejected
                 if self.pdfURLs != urls { self.pdfURLs = urls }
                 if self.analysisPDFURLs != analysisURLs { self.analysisPDFURLs = analysisURLs }
@@ -352,6 +371,7 @@ final class MaterialsModel: ObservableObject {
             }
         }
         state = MaterialLibraryState()
+        preparedSchedule = nil
         if !pdfURLs.isEmpty { pdfURLs = [:] }
         if !analysisPDFURLs.isEmpty { analysisPDFURLs = [:] }
         if changePreview != nil { changePreview = nil }
@@ -471,7 +491,7 @@ final class MaterialsModel: ObservableObject {
             let preview = worker.changePreview
             worker.clearPreview()
             let display = worker.library.map { MaterialLibrary.displayableTimetables($0.state) }
-            let snapshot = display?.state
+            let snapshot = display.map { ($0.state, Self.scheduleMaterials(of: $0.state)) }
             let wasRecovered = worker.library?.wasPartiallyRecovered == true
             let timetableReport = worker.timetableReadReport
             let timetableFailure = worker.timetableFailure
@@ -479,7 +499,7 @@ final class MaterialsModel: ObservableObject {
             for kind in [MaterialKind.timetable, .events] { collectedURLs[kind.rawValue] = worker.pdfURL(for: kind) }
             let pdfURLs = collectedURLs
             let analysisURLs = worker.library.flatMap { library in
-                snapshot.map { Self.analysisPDFURLs(in: library, visible: $0) }
+                snapshot.map { Self.analysisPDFURLs(in: library, visible: $0.0) }
             } ?? [:]
             let usedPipeline = control.usedPipeline
             let pipelineSources = control.pipelineSources
@@ -491,7 +511,7 @@ final class MaterialsModel: ObservableObject {
                 guard !self.retired, operationGeneration == self.generation else { completion?(false); return }
                 if self.ready != (snapshot != nil) { self.ready = snapshot != nil }
                 if self.wasPartiallyRecovered != wasRecovered { self.wasPartiallyRecovered = wasRecovered }
-                if let snapshot = snapshot { self.state = snapshot }
+                if let snapshot = snapshot { self.publish(snapshot.0, snapshot.1) }
                 self.rejectedRecoveryKinds = display?.rejected ?? []
                 if self.pdfURLs != pdfURLs { self.pdfURLs = pdfURLs }
                 if self.analysisPDFURLs != analysisURLs { self.analysisPDFURLs = analysisURLs }

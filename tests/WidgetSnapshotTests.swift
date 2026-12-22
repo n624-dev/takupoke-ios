@@ -248,6 +248,16 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(old.days[0].lessons[0].subject, "架空科目A")
     }
 
+    func testShortNamesKeepTheirOtherSpellings() throws {
+        var value = snapshot([lesson("架空科目A", (8, 50), (10, 20))])
+        value.days[0].lessons[0].cell = .init(subject: "架空コン科A", teacher: "架空教員", room: "架空セミナー室",
+                                              otherSubjects: ["架空ｺﾝ科A"], otherRooms: ["架空ｾﾐﾅｰ室"])
+        let read = try XCTUnwrap(WidgetAppGroup.decode(try WidgetAppGroup.encode(value))?.days[0].lessons[0].cell)
+        XCTAssertEqual(read.subjects, ["架空コン科A", "架空ｺﾝ科A"])
+        XCTAssertEqual(read.rooms, ["架空セミナー室", "架空ｾﾐﾅｰ室"])
+        XCTAssertEqual(WidgetSnapshot.Cell(subject: "架空A", teacher: "", room: "").subjects, ["架空A"], "An older app's snapshot")
+    }
+
     func testComingEventsLeaveOutTheYearOnlyWhenItIsClear() {
         let today = SchoolDate(year: 2026, month: 12, day: 22)!, ja = Locale(identifier: "ja_JP"), en = Locale(identifier: "en_US")
         func text(_ start: String, _ end: String, _ locale: Locale) -> String {

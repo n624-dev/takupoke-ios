@@ -14,10 +14,19 @@ struct PersonalEvent: Identifiable, Hashable {
     let calendarTitle: String
     let location: String?
     let span: Span
+    /// The calendar's own color; nil when it has none.
+    var color: PersonalEventColor? = nil
 }
 
-/// Where the events of one day appear: on the lessons they overlap, or in the strip below the date.
-struct PersonalEventDay: Equatable {
+/// A calendar's color as sRGB components, so that events can leave the calendar store's actor.
+struct PersonalEventColor: Hashable, Sendable {
+    let red: Double
+    let green: Double
+    let blue: Double
+}
+
+/// The part of the calendar events that belongs to one day.
+enum PersonalEventDay {
     struct Item: Hashable {
         let event: PersonalEvent
         /// Minutes from midnight in Japan on this day; nil for an all-day event.
@@ -25,21 +34,6 @@ struct PersonalEventDay: Equatable {
     }
 
     static let dayMinutes = 24 * 60
-
-    /// Items for each lesson, in the order of the given lessons.
-    let onLessons: [[Item]]
-    /// All-day events first, then events outside every lesson by their start.
-    let strip: [Item]
-
-    /// `lessons` holds the minutes each card is actually in session, without its breaks, so an event
-    /// in the lunch break belongs to the strip rather than to the lessons around it.
-    init(items: [Item], lessons: [[Range<Int>]]) {
-        onLessons = lessons.map { ranges in
-            items.filter { Self.overlaps($0, ranges) }
-        }
-        let placed = Set(onLessons.joined())
-        strip = items.filter { !placed.contains($0) }
-    }
 
     /// The part of each event on `day`: all-day events first, then by start, end and title.
     static func items(_ events: [PersonalEvent], on day: SchoolDate) -> [Item] {
@@ -69,6 +63,229 @@ struct PersonalEventDay: Equatable {
     static func overlaps(_ item: Item, _ lesson: [Range<Int>]) -> Bool {
         guard let event = item.minutes else { return false }
         return lesson.contains { event.isEmpty ? $0.contains(event.lowerBound) : event.overlaps($0) }
+    }
+}
+
+/// Where the timed events of a shown week are drawn over its lesson rows (user decision, 2026-12-22).
+///
+/// The rows keep their heights and the lessons their places. Time outside the lessons has no labels: it opens
+/// only where an event starts or ends, at 28 points per hour, and time without an event is folded. Every day
+/// shares these openings, so events of different days stay in the order of their times.
+struct PersonalEventGrid: Equatable {
+    struct Day {
+        let items: [PersonalEventDay.Item]
+        /// The minutes of each row on this day; nil when the row has no known time.
+        let periods: [Range<Int>?]
+        /// The rows each lesson card covers.
+        let lessons: [ClosedRange<Int>]
+    }
+
+    enum Style: Equatable {
+        /// Drawn on top. Events that would cover each other share the width.
+        case filled(lane: Int, lanes: Int)
+        /// Takes a whole lesson's time: a frame, so that the lesson stays readable. Events with the same time are nested.
+        case frame(index: Int, count: Int)
+    }
+
+    struct Box: Equatable {
+        let item: PersonalEventDay.Item
+        let y: CGFloat
+        let height: CGFloat
+        let style: Style
+        var bottom: CGFloat { y + height }
+    }
+
+    let rowOrigins: [CGFloat]
+    let height: CGFloat
+    /// The boxes of each day, in the order of the given days.
+    let days: [[Box]]
+
+    static let hourHeight: CGFloat = 28
+    private static let lessonMinimum: CGFloat = 15
+    private static let fold: CGFloat = 6
+    /// A break shorter than this keeps the ordinary space between two rows.
+    private static let openedBreak = 30
+
+    /// A stretch of time outside the lessons, shared by all days.
+    private struct Opening {
+        let points: [Point]
+        let end: CGFloat
+
+        func y(_ minute: Int) -> CGFloat { PersonalEventGrid.y(minute, on: points, startsEvent: true) }
+
+        /// The part between two minutes of one day, whose lessons can end or start at other times than on other days.
+        func points(from first: Int, to last: Int) -> [Point] {
+            [Point(minute: first, y: y(first))] + points.filter { first < $0.minute && $0.minute < last } + [Point(minute: last, y: y(last))]
+        }
+    }
+
+    private struct Point: Equatable {
+        let minute: Int
+        let y: CGFloat
+    }
+
+    /// - Parameter rowHeights: empty for a week without lessons, where the whole day is one opening.
+    init(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat) {
+        let timed = days.map { $0.items.filter { $0.minutes != nil } }
+        let rows = rowHeights.indices
+        /// Each day's interval between two rows, or nil when the day has no such interval.
+        func opening(_ intervals: [(after: Int, before: Int)?], at top: CGFloat, afterRow: Bool, beforeRow: Bool) -> Opening? {
+            var inner = Set<Int>()
+            for (items, interval) in zip(timed, intervals) {
+                guard let interval else { continue }
+                for minutes in items.compactMap(\.minutes) {
+                    for minute in [minutes.lowerBound, minutes.upperBound] where interval.after < minute && minute < interval.before {
+                        inner.insert(minute)
+                    }
+                    // An event that takes the whole break needs it open, too.
+                    if !minutes.isEmpty, interval.after <= minutes.lowerBound, minutes.upperBound <= interval.before {
+                        inner.formUnion([minutes.lowerBound, minutes.upperBound])
+                    }
+                }
+            }
+            guard let first = inner.min(), let last = inner.max() else { return nil }
+            let lower = afterRow ? min(first, intervals.compactMap { $0?.after }.min() ?? first) : first
+            let upper = beforeRow ? max(last, intervals.compactMap { $0?.before }.max() ?? last) : last
+            let minutes = inner.union([lower, upper]).sorted()
+            let all = timed.joined().compactMap(\.minutes)
+            var points = [Point(minute: lower, y: top)]
+            for (start, end) in zip(minutes, minutes.dropFirst()) {
+                var length = CGFloat(end - start) / 60 * Self.hourHeight
+                if !all.contains(where: { $0.lowerBound <= start && end <= $0.upperBound }) {
+                    // The space beside a row is part of the fold.
+                    let besideRow = (afterRow && start == lower) || (beforeRow && end == upper)
+                    length = min(length, besideRow ? Self.fold - 2 : Self.fold)
+                }
+                points.append(Point(minute: end, y: points[points.count - 1].y + length * scale))
+            }
+            // A short event is taller than its time. Only the space after the opening grows, not the time itself.
+            var end = points[points.count - 1].y
+            for (items, interval) in zip(timed, intervals) {
+                guard let interval else { continue }
+                for minutes in items.compactMap(\.minutes)
+                where interval.after <= minutes.lowerBound && minutes.upperBound <= upper && (minutes.lowerBound < upper || !beforeRow) {
+                    let bottom = Self.y(minutes.lowerBound, on: points, startsEvent: true) + Self.hourHeight * scale
+                    end = max(end, bottom + (beforeRow ? (Self.fold - 2) * scale : 0))
+                }
+            }
+            return Opening(points: points, end: end)
+        }
+
+        var origins: [CGFloat] = []
+        var y: CGFloat = 0
+        var openings: [Int: Opening] = [:]  // By the row they follow; -1 before the first row.
+        let endOfDay = PersonalEventDay.dayMinutes + 1
+        let clocked = days.map { day in rows.filter { day.periods.indices.contains($0) && day.periods[$0] != nil } }
+        func minutes(_ day: Int, _ row: Int) -> Range<Int>? {
+            days[day].periods.indices.contains(row) ? days[day].periods[row] : nil
+        }
+        let before = days.indices.map { day -> (after: Int, before: Int)? in
+            (-1, clocked[day].first.flatMap { minutes(day, $0)?.lowerBound } ?? endOfDay)
+        }
+        if let opening = opening(before, at: 0, afterRow: false, beforeRow: !rowHeights.isEmpty) {
+            openings[-1] = opening
+            y = opening.end + (rowHeights.isEmpty ? 0 : spacing)
+        }
+        for row in rows {
+            origins.append(y)
+            y += rowHeights[row] + spacing
+            let last = row == rows.last
+            let intervals = days.indices.map { day -> (after: Int, before: Int)? in
+                if last {
+                    guard let end = clocked[day].last.flatMap({ minutes(day, $0)?.upperBound }) else { return nil }
+                    return (end, endOfDay)
+                }
+                guard let end = minutes(day, row)?.upperBound, let start = minutes(day, row + 1)?.lowerBound,
+                      start - end >= Self.openedBreak else { return nil }
+                return (end, start)
+            }
+            if let opening = opening(intervals, at: y, afterRow: true, beforeRow: !last) {
+                openings[row] = opening
+                y = opening.end + spacing
+            }
+        }
+        if !rowHeights.isEmpty { y -= spacing }
+
+        self.days = days.indices.map { day in
+            var points: [Point] = []
+            if let opening = openings[-1], let interval = before[day] {
+                let first = opening.points[0].minute, last = opening.points[opening.points.count - 1].minute
+                points = rowHeights.isEmpty || first >= interval.before ? opening.points.filter { $0.minute < interval.before }
+                    : opening.points(from: first, to: min(last, interval.before))
+            }
+            for row in clocked[day] {
+                guard let time = minutes(day, row), time.lowerBound >= points.last?.minute ?? 0 else { continue }
+                points.append(Point(minute: time.lowerBound, y: origins[row]))
+                points.append(Point(minute: time.upperBound, y: origins[row] + rowHeights[row]))
+                if row != rows.last, let opening = openings[row], let next = minutes(day, row + 1)?.lowerBound,
+                   next - time.upperBound >= Self.openedBreak {
+                    points += opening.points(from: time.upperBound, to: next)
+                }
+            }
+            if let row = rows.last, let opening = openings[row], let end = points.last?.minute {
+                points += opening.points(from: end, to: max(end, opening.points[opening.points.count - 1].minute))
+            }
+            guard !points.isEmpty else { return [] }
+            let placed = timed[day].compactMap { item -> (item: PersonalEventDay.Item, minutes: Range<Int>, y: CGFloat, bottom: CGFloat)? in
+                guard let minutes = item.minutes else { return nil }
+                let top = Self.y(minutes.lowerBound, on: points, startsEvent: true)
+                let end = minutes.isEmpty ? top : max(top, Self.y(minutes.upperBound, on: points, startsEvent: false))
+                let onLessons = clocked[day].contains { row in
+                    guard let time = days[day].periods[row] else { return false }
+                    return time.contains(minutes.lowerBound) || (time.lowerBound < minutes.upperBound && minutes.upperBound <= time.upperBound)
+                }
+                let opened = openings.values.contains { opening in
+                    guard let first = opening.points.first, let last = opening.points.last else { return false }
+                    return first.minute <= minutes.lowerBound && minutes.upperBound <= last.minute
+                }
+                let minimum = onLessons || !opened ? Self.lessonMinimum : Self.hourHeight
+                return (item, minutes, top, max(end, top + minimum * scale))
+            }
+            let lessons = days[day].lessons.compactMap { rows -> Range<Int>? in
+                guard let start = minutes(day, rows.lowerBound)?.lowerBound, let end = minutes(day, rows.upperBound)?.upperBound,
+                      start < end else { return nil }
+                return start..<end
+            }
+            var styles = [Style?](repeating: nil, count: placed.count)
+            // Events at one time, with nothing else beside them, that take a whole lesson.
+            for (_, group) in Dictionary(grouping: placed.indices, by: { placed[$0].minutes }) {
+                let time = placed[group[0]].minutes
+                guard lessons.contains(where: { time.lowerBound <= $0.lowerBound && $0.upperBound <= time.upperBound }),
+                      !placed.contains(where: { $0.minutes != time && $0.minutes.overlaps(time) }) else { continue }
+                for (index, member) in group.sorted().enumerated() { styles[member] = .frame(index: index, count: group.count) }
+            }
+            // The others share the width while their boxes touch the same height.
+            let filled = placed.indices.filter { styles[$0] == nil }
+                .sorted { (placed[$0].y, placed[$0].bottom, $0) < (placed[$1].y, placed[$1].bottom, $1) }
+            var group: [(index: Int, lane: Int)] = [], ends: [CGFloat] = []
+            func close() {
+                for member in group { styles[member.index] = .filled(lane: member.lane, lanes: ends.count) }
+                group = []; ends = []
+            }
+            for index in filled {
+                let box = placed[index]
+                if let bottom = ends.max(), box.y >= bottom - 0.1 { close() }
+                let lane = ends.firstIndex { $0 <= box.y + 0.1 } ?? ends.count
+                if lane == ends.count { ends.append(box.bottom) } else { ends[lane] = box.bottom }
+                group.append((index, lane))
+            }
+            close()
+            return zip(placed, styles).map { box, style in
+                Box(item: box.item, y: box.y, height: box.bottom - box.y, style: style ?? .filled(lane: 0, lanes: 1))
+            }
+        }
+        rowOrigins = origins
+        height = max(y, self.days.joined().map(\.bottom).max() ?? 0)
+    }
+
+    /// Two rows can meet at one minute: an event starts at the lower row and ends at the upper one.
+    private static func y(_ minute: Int, on points: [Point], startsEvent: Bool) -> CGFloat {
+        let exact = points.filter { $0.minute == minute }.map(\.y)
+        if let value = startsEvent ? exact.max() : exact.min() { return value }
+        guard let next = points.firstIndex(where: { $0.minute > minute }) else { return points.last?.y ?? 0 }
+        guard next > 0 else { return points[0].y }
+        let from = points[next - 1], to = points[next]
+        return from.y + (to.y - from.y) * CGFloat(minute - from.minute) / CGFloat(to.minute - from.minute)
     }
 }
 

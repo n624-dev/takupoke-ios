@@ -89,8 +89,27 @@ struct TimetableView: View {
         let fullDayEventTitle: String?
         let hasWarning: Bool
         let unconfirmedPeriods: Set<Int>
-        /// #254: the minutes each card is in session, for the personal events; nil while the link is off.
-        let lessonMinutes: [[Range<Int>]]?
+        /// #254: the day's personal events; empty while the link is off.
+        let personalItems: [PersonalEventDay.Item]
+        /// What VoiceOver says of the shown events over each card; empty without any.
+        let personalOverlaps: [String]
+    }
+
+    /// Where the rows of a week are. Personal events can open space between them (#254).
+    struct GridRows {
+        let heights: [CGFloat]
+        let origins: [CGFloat]
+        let total: CGFloat
+        /// The boxes over each day's lessons, in the order of the columns; empty without any.
+        let boxes: [[PersonalEventGrid.Box]]
+
+        /// From the first row's top to the last one's bottom, without the time around them.
+        var lessons: ClosedRange<CGFloat> {
+            guard let first = origins.first, let last = origins.last else { return 0...total }
+            return first...(last + heights[heights.count - 1])
+        }
+        func bottom(of period: Int) -> CGFloat { origins[period - 1] + heights[period - 1] }
+        func space(above period: Int) -> CGFloat { origins[period - 1] - (period == 1 ? 0 : bottom(of: period - 1)) }
     }
 
     // Selections hold lesson snapshots. Close them when their underlying

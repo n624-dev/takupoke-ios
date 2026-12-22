@@ -27,14 +27,51 @@ enum TimetableSchedule {
     /// Display scope and mapping rules are applied by the existing callers.
     final class SourceIndex {
         private struct DayClass: Hashable { let day:SchoolDate; let name:String }
-        private struct NormalKey: Hashable { let weekday:Int; let period:Int; let name:String }
-        private struct SlotKey: Hashable { let day:SchoolDate; let period:Int; let name:String; let includesChanges:Bool }
-        private let range: SchoolDateRange?
+        fileprivate struct NormalKey: Hashable { let weekday:Int; let period:Int; let name:String }
+        fileprivate struct SlotKey: Hashable { let day:SchoolDate; let period:Int; let name:String; let includesChanges:Bool }
+
+        /// The lookup tables of the timetable and changes files, the slow part of an index. It is a value without
+        /// caches, so the material queue can build it before the main actor needs an index.
+        struct Materials {
+            fileprivate let range: SchoolDateRange?
+            fileprivate let pendingChangeTargets: [String: [ChangeUnresolvedTargets]]
+            fileprivate let normalClassCoverage: Set<String>
+            fileprivate private(set) var normal = [NormalKey:[PDFLesson]]()
+            fileprivate private(set) var changes = [SlotKey:[ScheduleChange]]()
+
+            init(timetable:PDFAnalysis?,changes:ChangeAnalysis?) {
+                range = timetable.flatMap { TimetableSchedule.termRange(for:$0) }
+                pendingChangeTargets = Dictionary(grouping: changes?.pendingTargets ?? [], by: \.date)
+                normalClassCoverage = Set((timetable?.lessons.map(\.className) ?? []) +
+                    (timetable?.strictTimetableSlots?.map(\.className) ?? []))
+                for lesson in timetable?.lessons ?? [] {
+                    normal[NormalKey(weekday:lesson.weekday,period:lesson.period,name:lesson.className),default:[]].append(lesson)
+                }
+                var dates = ExactDates()
+                for change in changes?.scheduleRecords ?? [] {
+                    guard let day = dates.date(change.change_date), let periods = change.detailPeriods else { continue }
+                    for period in periods {
+                        self.changes[SlotKey(day:day,period:period,name:change.displayClassName,includesChanges:true),default:[]].append(change)
+                    }
+                }
+            }
+        }
+
+        /// Parses every distinct raw date once. Keeps exact canonical matching:
+        /// the old source selectors compare the original text to iso8601.
+        private struct ExactDates {
+            private var dates = [String:SchoolDate](), invalid = Set<String>()
+            mutating func date(_ text:String) -> SchoolDate? {
+                if let value = dates[text] { return value }
+                if invalid.contains(text) { return nil }
+                guard let value = SchoolDate(iso8601:text), value.iso8601 == text else { invalid.insert(text); return nil }
+                dates[text] = value; return value
+            }
+        }
+
+        private let materials: Materials
         private let specials: [SpecialScheduleAnalysis]
-        private let pendingChangeTargets: [String: [ChangeUnresolvedTargets]]
-        let normalClassCoverage: Set<String>
-        private var normal = [NormalKey:[PDFLesson]]()
-        private var changes = [SlotKey:[ScheduleChange]]()
+        var normalClassCoverage: Set<String> { materials.normalClassCoverage }
         private var specialItems = [DayClass:[SpecialItem]]()
         private var eventIntervals = [(SchoolDate,SchoolDate,PDFSchoolEvent)]()
         private var plans = [SchoolDate:DayPlan]()
@@ -43,33 +80,16 @@ enum TimetableSchedule {
         var cachedPlanCount:Int { plans.count }
         var cachedSlotCount:Int { slots.count }
 
-        init(timetable:PDFAnalysis?,changes:ChangeAnalysis?,events:PDFAnalysis?,specials:[SpecialScheduleAnalysis]) {
-            range = timetable.flatMap { TimetableSchedule.termRange(for:$0) }; self.specials = specials
-            pendingChangeTargets = Dictionary(grouping: changes?.pendingTargets ?? [], by: \.date)
-            normalClassCoverage = Set((timetable?.lessons.map(\.className) ?? []) +
-                (timetable?.strictTimetableSlots?.map(\.className) ?? []))
-            for lesson in timetable?.lessons ?? [] {
-                normal[NormalKey(weekday:lesson.weekday,period:lesson.period,name:lesson.className),default:[]].append(lesson)
-            }
-            // Parse every distinct raw date once. Keep exact canonical matching:
-            // the old source selectors compare the original text to iso8601.
-            var dates = [String:SchoolDate]()
-            var invalid = Set<String>()
-            func date(_ text:String) -> SchoolDate? {
-                if let value = dates[text] { return value }
-                if invalid.contains(text) { return nil }
-                guard let value = SchoolDate(iso8601:text), value.iso8601 == text else { invalid.insert(text); return nil }
-                dates[text] = value; return value
-            }
-            for change in changes?.scheduleRecords ?? [] {
-                guard let day = date(change.change_date), let periods = change.detailPeriods else { continue }
-                for period in periods {
-                    self.changes[SlotKey(day:day,period:period,name:change.displayClassName,includesChanges:true),default:[]].append(change)
-                }
-            }
+        convenience init(timetable:PDFAnalysis?,changes:ChangeAnalysis?,events:PDFAnalysis?,specials:[SpecialScheduleAnalysis]) {
+            self.init(materials:Materials(timetable:timetable,changes:changes),events:events,specials:specials)
+        }
+
+        init(materials:Materials,events:PDFAnalysis?,specials:[SpecialScheduleAnalysis]) {
+            self.materials = materials; self.specials = specials
+            var dates = ExactDates()
             for source in specials {
                 for lesson in source.lessons {
-                    guard let day = date(lesson.date) else { continue }
+                    guard let day = dates.date(lesson.date) else { continue }
                     specialItems[DayClass(day:day,name:lesson.className),default:[]].append(
                         SpecialItem(kind:source.kind,lesson:lesson,timeRange:source.timeRange(for:lesson), sourceDigest: source.sourceDigest))
                 }
@@ -85,11 +105,11 @@ enum TimetableSchedule {
         }
 
         func hasPendingChangeTargets(on day: SchoolDate, classes: [String]) -> Bool {
-            pendingChangeTargets[day.iso8601, default: []].contains { pending in classes.contains(where: pending.scope.includes) }
+            materials.pendingChangeTargets[day.iso8601, default: []].contains { pending in classes.contains(where: pending.scope.includes) }
         }
 
         func pendingChanges(on day: SchoolDate, classes: [String]) -> [ChangeUnresolvedTargets] {
-            pendingChangeTargets[day.iso8601, default: []].filter { pending in classes.contains(where: pending.scope.includes) }
+            materials.pendingChangeTargets[day.iso8601, default: []].filter { pending in classes.contains(where: pending.scope.includes) }
         }
 
         func plan(on day:SchoolDate) -> DayPlan {
@@ -112,9 +132,9 @@ enum TimetableSchedule {
             let key = SlotKey(day:day,period:period,name:className,includesChanges:includesChanges)
             if let value = slots[key] { return value }
             let plan = plan(on:day)
-            let base = range?.contains(day) == true ? normal[NormalKey(weekday:plan.weekdayOverride ?? day.schoolWeekday,period:period,name:className),default:[]]:[]
+            let base = materials.range?.contains(day) == true ? materials.normal[NormalKey(weekday:plan.weekdayOverride ?? day.schoolWeekday,period:period,name:className),default:[]]:[]
             let special = specialItems[DayClass(day:day,name:className),default:[]].filter { $0.lesson.period == period }
-            let changed = includesChanges ? changes[key,default:[]]:[]
+            let changed = includesChanges ? materials.changes[key,default:[]]:[]
             let value = TimetableSchedule.resolvedSlot(plan:plan,specialDayApplies:!applicableSpecials(on:day,className:className).isEmpty,
                 base:base,special:special,changes:changed)
             if slots.count >= 4096 { slots.removeAll(keepingCapacity:true) }

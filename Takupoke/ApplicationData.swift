@@ -30,8 +30,8 @@ final class ApplicationData: ObservableObject {
 
     func scheduleSourceIndex(materials:MaterialsModel,specials:SpecialSchedulesModel,events:SchoolEventsModel) -> TimetableSchedule.SourceIndex {
         projections.sourceIndex(for:.init(materials:materials.scheduleGeneration,specials:specials.scheduleGeneration,events:events.scheduleGeneration)) {
-            TimetableSchedule.SourceIndex(timetable:materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue],
-                changes:materials.state.changeAnalysis,events:events.analysis,specials:specials.scheduleAnalyses)
+            TimetableSchedule.SourceIndex(materials:materials.scheduleMaterials,
+                events:events.analysis,specials:specials.scheduleAnalyses)
         }
     }
 

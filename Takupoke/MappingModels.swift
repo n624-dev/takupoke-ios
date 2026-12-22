@@ -267,8 +267,10 @@ struct ChangeComparison {
 
     /// One piece of a list row; `emphasized` marks what the row is about (the lesson after a change, the new room).
     struct Part: Equatable {
-        let text: String
+        var text: String
         var emphasized = false
+        /// The part ends with 「→」 and the next one follows it after a normal space.
+        var leadsToNext = false
     }
 
     private func value(_ field: Field, after: Bool) -> String {
@@ -305,8 +307,7 @@ struct ChangeComparison {
             let before = value(.subject, after: false)
             let after = value(.subject, after: true)
             if !after.isEmpty && !before.isEmpty && before != after {
-                return label + [Part(text: String(format: NSLocalizedString("%@ →", comment: "The lesson before a change, followed by the lesson after it."), before)),
-                                Part(text: after, emphasized: true)]
+                return label + Self.replacement(before, after)
             }
             if !after.isEmpty { return label + [Part(text: after, emphasized: true)] }
             if !before.isEmpty { return label + [Part(text: before)] }
@@ -314,10 +315,91 @@ struct ChangeComparison {
         }
     }
 
-    var summary: String {
-        summaryParts.map(\.text).joined(separator: Self.separator)
+    var summary: String { Self.text(summaryParts) }
+
+    private static func replacement(_ before: String, _ after: String) -> [Part] {
+        [Part(text: String(format: NSLocalizedString("%@ →", comment: "The lesson before a change, followed by the lesson after it."), before),
+              leadsToNext: true),
+         Part(text: after, emphasized: true)]
     }
 
-    static var separator: String { JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? " " : "　"
+    /// One list row for a cancelled lesson and the make-up lesson held in its place: 「休講・補講　A → B」.
+    /// Nil when either lesson is unknown or differs between the periods or classes, or when both are the same
+    /// lesson (probably a mistake in the source, which one row would hide); the two then keep their own rows.
+    static func replacementParts(cancelled: [ChangeComparison], makeup: [ChangeComparison]) -> [Part]? {
+        func subject(_ comparisons: [ChangeComparison], after: Bool) -> String? {
+            let names = Set(comparisons.flatMap(\.groups).map { group in
+                group.pairs.first { $0.field == .subject }.map { after ? $0.after : $0.before } ?? ""
+            })
+            return names.count == 1 ? names.first.flatMap { $0.isEmpty ? nil : $0 } : nil
+        }
+        guard let before = subject(cancelled, after: false), let after = subject(makeup, after: true),
+              TimetableDisplayText.kana(before) != TimetableDisplayText.kana(after) else { return nil }
+        let label = Part(text: NSLocalizedString("休講・補講", comment: "Kind of a timetable changes row that shows a canceled lesson and the make-up lesson held in its place."))
+        return [label] + replacement(before, after)
+    }
+
+    /// The space after a part: a normal one after 「→」, otherwise the wide one between the kind and the lesson.
+    static func separator(after part: Part) -> String {
+        part.leadsToNext || JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? " " : "　"
+    }
+
+    static func text(_ parts: [Part]) -> String {
+        parts.enumerated().map { index, part in
+            part.text + (index + 1 < parts.count ? separator(after: part) : "")
+        }.joined()
+    }
+}
+
+/// A row of the timetable changes list: one change of the source for its classes, or a cancelled lesson
+/// together with the make-up lesson in the same place. The changes themselves are kept as in the source.
+struct ChangeListRow {
+    /// The change the row opens, once per class; the make-up lesson of a combined row.
+    let group: [ScheduleChange]
+    var cancelled: ScheduleChange? = nil
+    /// Set only for a combined row.
+    var combinedParts: [ChangeComparison.Part]? = nil
+
+    var notes: [String] {
+        [cancelled, group.first].compactMap { $0?.displayedNote }.filter { !$0.isEmpty }
+            .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// Combines a cancellation and a make-up lesson only when they have the same classes, date and periods and
+    /// no other cancellation or make-up lesson touches them, so that a pair is never guessed.
+    static func rows(_ records: [ScheduleChange], comparison: (ScheduleChange) -> ChangeComparison) -> [ChangeListRow] {
+        let groups = ScheduleChange.sourceRowGroups(records)
+        struct Place {
+            let index: Int, change: ScheduleChange
+            /// Retained results can keep different periods for each class.
+            let periods: [String: Set<Int>]
+            func touches(_ other: Place) -> Bool {
+                periods.contains { className, own in other.periods[className].map { !own.isDisjoint(with: $0) } ?? false }
+            }
+        }
+        var places = [String: [Place]]()
+        for (index, group) in groups.enumerated() {
+            guard let change = group.first, change.isCancellation || change.isMakeup else { continue }
+            let periods = Dictionary(group.map { ($0.displayClassName, Set($0.detailPeriods ?? [])) }, uniquingKeysWith: { $0.union($1) })
+            places[change.change_date, default: []].append(Place(index: index, change: change, periods: periods))
+        }
+        var combined = [Int: ChangeListRow](), hidden = Set<Int>()
+        for day in places.values {
+            for cancelled in day where cancelled.change.isCancellation {
+                let touching = day.filter { $0.index != cancelled.index && $0.touches(cancelled) }
+                guard touching.count == 1, let makeup = touching.first, makeup.change.isMakeup,
+                      makeup.periods == cancelled.periods, !makeup.periods.values.contains([]),
+                      makeup.change.retainedFrom == cancelled.change.retainedFrom,
+                      day.filter({ $0.index != makeup.index && $0.touches(makeup) }).count == 1,
+                      let parts = ChangeComparison.replacementParts(cancelled: groups[cancelled.index].map(comparison),
+                                                                    makeup: groups[makeup.index].map(comparison)) else { continue }
+                combined[min(cancelled.index, makeup.index)] = ChangeListRow(group: groups[makeup.index],
+                    cancelled: cancelled.change, combinedParts: parts)
+                hidden.insert(max(cancelled.index, makeup.index))
+            }
+        }
+        return groups.indices.compactMap { index in
+            hidden.contains(index) ? nil : combined[index] ?? ChangeListRow(group: groups[index])
+        }
     }
 }

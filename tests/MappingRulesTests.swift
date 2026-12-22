@@ -407,6 +407,70 @@ extension MappingRulesTests {
         XCTAssertEqual(mapping.presenting(change).after.subject, "架空科目A：架空室B")
     }
 
+    func testCancellationAndMakeupInTheSamePlaceShareOneListRow() {
+        func row(_ kind: String, _ subject: String, period: String = "5,6", className: String = "2_IT", date: String = "2032-04-05",
+                 source: Int? = nil, note: String = "") -> ScheduleChange {
+            var change = ScheduleChange(change_date: date, class_name: className, period: period,
+                before_subject: kind == "休講" ? subject : "", after_subject: kind == "休講" ? "" : subject,
+                teacher: "", room: "", note: note, raw_text: "", canonical_text: "", sourceRow: source)
+            change.change_kind = kind
+            return change
+        }
+        func rows(_ records: [ScheduleChange]) -> [ChangeListRow] {
+            ChangeListRow.rows(records) { ChangeComparison(change: $0, names: .source($0), candidates: [:]) }
+        }
+        let cancelled = row("休講", "架空科目A", note: "架空備考A"), makeup = row("補講", "架空科目B", period: "5〜6", note: "架空備考B")
+        for records in [[cancelled, makeup], [makeup, cancelled]] {
+            let result = rows(records)
+            XCTAssertEqual(result.count, 1)
+            XCTAssertEqual(result[0].combinedParts.map(ChangeComparison.text), "休講・補講　架空科目A → 架空科目B")
+            // The row opens the make-up lesson, and both source changes stay as they are.
+            XCTAssertEqual(result[0].group, [makeup])
+            XCTAssertEqual(result[0].cancelled, cancelled)
+            XCTAssertEqual(result[0].notes, ["架空備考A", "架空備考B"])
+        }
+        // Anything but one cancellation and one make-up lesson in exactly the same place keeps its own rows.
+        for records in [
+            [cancelled, row("補講", "架空科目B", period: "5")],
+            [cancelled, row("補講", "架空科目B", className: "2_EM")],
+            [cancelled, row("補講", "架空科目B", date: "2032-04-06")],
+            [cancelled, row("変更", "架空科目B")],
+            [cancelled, makeup, row("補講", "架空科目C", period: "6")],
+            [cancelled, makeup, row("休講", "架空科目C", period: "5")],
+            [cancelled, row("補講", "架空科目A")], [row("休講", "架空科目ｶ"), row("補講", "架空科目カ")], [cancelled, row("補講", "")], [row("休講", ""), makeup],
+            [row("休講", "架空科目A", period: "架空の時間"), row("補講", "架空科目B", period: "架空の時間")],
+        ] {
+            let result = rows(records)
+            XCTAssertEqual(result.flatMap(\.group), records)
+            XCTAssertTrue(result.allSatisfy { $0.combinedParts == nil && $0.cancelled == nil })
+        }
+        // A lesson that is known for only one of the periods is not shown as the lesson of both.
+        let blank = row("休講", "")
+        let base = ChangeBaseCandidate(names: .init(subject: "架空科目A"), source: .regular)
+        func combined(_ candidates: [Int: [ChangeBaseCandidate]]) -> [String?] {
+            ChangeListRow.rows([blank, makeup]) {
+                ChangeComparison(change: $0, names: .source($0), candidates: $0.isCancellation ? candidates : [:])
+            }.map { $0.combinedParts.map(ChangeComparison.text) }
+        }
+        XCTAssertEqual(combined([5: [base], 6: [base]]), ["休講・補講　架空科目A → 架空科目B"])
+        XCTAssertEqual(combined([5: [base], 6: [base, base]]), [nil, nil])
+        // One source row for two classes is combined only when each class has the same periods.
+        func shared(_ kind: String, _ subject: String, source: Int, second: [Int]) -> [ScheduleChange] {
+            ["2_IT", "2_EM"].map { className in
+                var change = row(kind, subject, className: className, source: source)
+                change.explicitTargets = ["2_IT", "2_EM"]
+                change.retainedPeriods = className == "2_IT" ? [5] : second
+                return change
+            }
+        }
+        let first = shared("休講", "架空科目A", source: 1, second: [6])
+        XCTAssertEqual(rows(first + shared("補講", "架空科目B", source: 2, second: [6])).map(\.group.count), [2])
+        XCTAssertEqual(rows(first + shared("補講", "架空科目B", source: 2, second: [7])).map(\.group.count), [2, 2])
+        // An unrelated change in between keeps its place.
+        let other = row("変更", "架空科目D", period: "1")
+        XCTAssertEqual(rows([cancelled, other, makeup]).map(\.group), [[makeup], [other]])
+    }
+
     func testChangesOnADayAreOrderedByPeriodNumber() {
         func row(_ period: String) -> ScheduleChange {
             ScheduleChange(change_date: "2032-04-05", class_name: "2_IT", period: period, before_subject: "",

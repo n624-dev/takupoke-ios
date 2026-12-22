@@ -168,9 +168,8 @@ extension TimetableView {
     }
 
     func cardRoom(_ source: String, width: CGFloat) -> String {
-        let full = TimetableDisplayText.continuous(source)
-        let compact = PDFDisplayText.continuous(TimetableDisplayText.halfwidthKana(source))
-        return cardText(full, fontSize: 9, width: width, alternatives: [compact])
+        let spellings = TimetableDisplayText.roomSpellings(source)
+        return cardText(spellings[0], fontSize: 9, width: width, alternatives: Array(spellings.dropFirst()))
     }
 
     func changeCardSubject(_ change: ScheduleChange, names: TimetableLessonNames, width: CGFloat) -> String {

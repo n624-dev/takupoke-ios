@@ -40,12 +40,12 @@ extension TimetableView {
     @ViewBuilder func dayHeaderCell(_ column: DayGridLayout) -> some View {
         let header = dayHeader(on: column.day, hasFullDayCard: column.fullDayEventTitle != nil, hasIssue: column.hasWarning)
         let identifier = "timetable-day-\(column.day.iso8601)"
-        if let lessons = column.lessonMinutes {
-            // The strip is its own button, so only the date carries the header's identifier.
+        if !column.personalItems.isEmpty {
+            // The events are their own button, so only the date carries the header's identifier.
             dayHeaderBox(VStack(spacing: 0) {
                 header.accessibilityIdentifier(identifier)
-                PersonalEventStrip(day: column.day, lessons: lessons) {
-                    showDetail { selectedPersonalDay = PersonalEventDaySelection(day: column.day) }
+                PersonalEventHeader(day: column.day, items: column.personalItems, showsBoxes: personalEventsModel.showsInTimetable) {
+                    openPersonalEvents(on: column.day)
                 }
             }, column: column)
         } else {

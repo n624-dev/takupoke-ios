@@ -274,6 +274,29 @@ final class TimetableScheduleTests: XCTestCase {
         XCTAssertTrue(TimetableSchedule.sameProjection(normal,remapped))
     }
 
+    /// The material queue prepares the tables once; every index made from them answers like one made from the files.
+    func testPreparedMaterialsGiveTheSameSlotsToEveryIndex() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
+        let normal = timetable(term: "前期")
+        let change = ScheduleChange(change_date: day.iso8601, class_name: "1_A", period: "1", before_subject: "",
+            after_subject: "架空変更科目A", teacher: "", room: "", note: "変更", raw_text: "", canonical_text: "")
+        let changes = ChangeAnalysis(sourceDigest: "架空", sourceName: "架空.xlsx", defaultYear: 2032, parsedAt: normal.parsedAt, records: [change])
+        let direct = TimetableSchedule.SourceIndex(timetable: normal, changes: changes, events: nil, specials: [])
+        let materials = TimetableSchedule.SourceIndex.Materials(timetable: normal, changes: changes)
+        let first = TimetableSchedule.SourceIndex(materials: materials, events: nil, specials: [])
+        for index in [first, TimetableSchedule.SourceIndex(materials: materials, events: nil, specials: [])] {
+            XCTAssertEqual(index.cachedSlotCount, 0, "An index never shares its caches")
+            XCTAssertEqual(index.normalClassCoverage, direct.normalClassCoverage)
+            for period in 1...8 {
+                for includesChanges in [true, false] {
+                    XCTAssertEqual(index.slot(on: day, period: period, className: "1_A", includesChanges: includesChanges),
+                                   direct.slot(on: day, period: period, className: "1_A", includesChanges: includesChanges))
+                }
+            }
+        }
+        XCTAssertEqual(direct.slot(on: day, period: 1, className: "1_A", includesChanges: true).changes, [change])
+    }
+
     @MainActor func testReachableWeekCacheUsesCurrentSourcesAndDisplayScope() async throws {
         let cache = TimetableProjectionCache()
         let start = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))

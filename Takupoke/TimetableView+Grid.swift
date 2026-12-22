@@ -11,7 +11,9 @@ extension TimetableView {
             String(describing: gridDynamicTypeSize), String(Double(gridViewportWidth)),
             String(Double(standardPeriodColumnWidth)), String(Double(periodColumnWidth)), updateFocus?.iso8601 ?? "",
             String(personalEventsModel.enabled)]
+        // Personal events change the height of their own week only, so only its page is built again.
         return WeekPages(selection: weekSelection, bounds: bounds, revision: revision,
+                         weekRevision: { personalEventsModel.timetableRevision(of: $0) },
                          viewportWidth: gridViewportWidth, pull: weekPull, accent: weekControlColor,
                          content: { AnyView(weekPage(on: $0)) },
                          arrive: { source, target in
@@ -47,6 +49,7 @@ extension TimetableView {
         let columns = days.map(dayLayout)
         let eventsOnly = !columns.isEmpty && columns.allSatisfy { $0.fullDayEventTitle != nil }
         let rowHeights = gridRowHeights(columns, days: days)
+        let rows = gridRows(columns, days: days, heights: rowHeights, eventsOnly: eventsOnly)
         let grid = ScrollView(.horizontal) {
             WeekColumnsLayout(widths: [periodColumnWidth] + columns.map(\.width), spacing: gridSpacing) {
                 Group {
@@ -59,7 +62,7 @@ extension TimetableView {
                     if eventsOnly {
                         Color.clear.frame(width: periodColumnWidth, height: gridRowHeight)
                     } else {
-                        VStack(spacing: gridSpacing) {
+                        VStack(spacing: 0) {
                             ForEach(1...rowHeights.count, id: \.self) { period in
                                 let commonTime = commonPeriodTime(period, days: days)
                                 VStack(spacing: 2) {
@@ -71,18 +74,20 @@ extension TimetableView {
                                 }
                                 .multilineTextAlignment(.center)
                                 .frame(width: periodColumnWidth, height: rowHeights[period - 1], alignment: .center)
+                                .padding(.top, rows.space(above: period))
                             }
                         }
+                        .frame(height: rows.total, alignment: .top)
                     }
                 }
                 // This probe starts at the first lesson, so the header's
                 // final bottom is read from geometry, never fed back into layout.
                 .background(WeekPullAttachment(week: week, selection: weekSelection, pull: weekPull))
-                ForEach(columns, id: \.day) { column in
-                    if eventsOnly, let title = column.fullDayEventTitle {
+                ForEach(Array(columns.enumerated()), id: \.element.day) { index, column in
+                    if eventsOnly, rows.boxes.isEmpty, let title = column.fullDayEventTitle {
                         fullDayEventCard(title, width: column.width, height: nil)
                     } else {
-                        dayColumn(column, days: days, rowHeights: rowHeights)
+                        dayColumn(column, days: days, rows: rows, boxes: rows.boxes.isEmpty ? [] : rows.boxes[index])
                     }
                 }
             }
@@ -205,7 +210,8 @@ private final class PreparedWeekPages {
     private var revision: [String] = []
     private var byDate: [SchoolDate: WeekPage] = [:]
 
-    func pages(for weeks: [SchoolDate], revision: [String], build: @escaping (SchoolDate) -> AnyView) -> [WeekPage] {
+    func pages(for weeks: [SchoolDate], revision: [String], weekRevision: (SchoolDate) -> [String] = { _ in [] },
+               build: @escaping (SchoolDate) -> AnyView) -> [WeekPage] {
         if revision != self.revision {
             self.revision = revision
             byDate.removeAll(keepingCapacity: true)
@@ -213,8 +219,10 @@ private final class PreparedWeekPages {
         let prepared = Set(weeks)
         byDate = byDate.filter { prepared.contains($0.key) }
         return weeks.map { week in
-            if let page = byDate[week] { return page }
-            let page = WeekPage(id: week, revision: revision, content: WeekPageContent { build(week) })
+            let own = weekRevision(week)
+            let complete = own.isEmpty ? revision : revision + own
+            if let page = byDate[week], page.revision == complete { return page }
+            let page = WeekPage(id: week, revision: complete, content: WeekPageContent { build(week) })
             byDate[week] = page
             return page
         }
@@ -243,6 +251,7 @@ private struct WeekPages: View {
     let selection: TimetableWeekSelection
     let bounds: ClosedRange<SchoolDate>
     let revision: [String]
+    let weekRevision: (SchoolDate) -> [String]
     let viewportWidth: CGFloat
     let pull: WeekPullProgress
     let accent: WeekControlAccent
@@ -254,9 +263,11 @@ private struct WeekPages: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(selection: TimetableWeekSelection, bounds: ClosedRange<SchoolDate>, revision: [String],
+         weekRevision: @escaping (SchoolDate) -> [String],
          viewportWidth: CGFloat, pull: WeekPullProgress, accent: WeekControlAccent,
          content: @escaping (SchoolDate) -> AnyView, arrive: @escaping (SchoolDate, SchoolDate) -> Void) {
         self.selection = selection; self.bounds = bounds; self.revision = revision
+        self.weekRevision = weekRevision
         self.pull = pull; self.content = content
         self.viewportWidth = viewportWidth
         self.accent = accent; self.arrive = arrive
@@ -270,7 +281,8 @@ private struct WeekPages: View {
                                               within: bounds)
         // Selection changes can invalidate an already prepared page's body.
         // Keep its view for the same date and revision while it stays prepared.
-        let pages = preparedPages.pages(for: weeks, revision: revision, build: content)
+        let pages = preparedPages.pages(for: weeks, revision: revision, weekRevision: weekRevision, build: content)
+        let revisions = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.revision) })
         WeekPagesCanvas(pages: pages, selection: selection, viewportWidth: viewportWidth, motion: motion)
         .clipped()
         .background(WeekTransitionPullObserver(pull: pull))
@@ -280,7 +292,7 @@ private struct WeekPages: View {
                     pull.cancelWeekMove()
                     motion.selection = date
                 }
-                configure(weeks)
+                configure(revisions)
             }
         }
         // Glass is deliberately outside the page clip, with measured clearance
@@ -289,22 +301,23 @@ private struct WeekPages: View {
             WeekPullOverlay(pull: pull, selection: selection, bounds: bounds, accent: accent)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
-        .onAppear { motion.selection = selection.date; configure(weeks) }
-        .onChange(of: weeks) { _, _ in configure(weeks) }
+        .onAppear { motion.selection = selection.date; configure(revisions) }
+        .onChange(of: revisions) { _, _ in configure(revisions) }
         .onChange(of: bounds) { _, _ in
-            pull.cancelWeekMove(); configure(weeks)
+            pull.cancelWeekMove(); configure(revisions)
         }
         .onChange(of: revision) { _, _ in
-            pull.completeWeekMove(); configure(weeks)
+            pull.completeWeekMove(); configure(revisions)
         }
-        .onChange(of: reduceMotion) { _, _ in pull.completeWeekMove(); configure(weeks) }
+        .onChange(of: reduceMotion) { _, _ in pull.completeWeekMove(); configure(revisions) }
         .onDisappear { pull.completeWeekMove() }
     }
 
-    private func configure(_ weeks: [SchoolDate]) {
+    private func configure(_ revisions: [SchoolDate: [String]]) {
         motion.bounds = bounds
-        motion.available = Set(weeks)
-        motion.revision = revision
+        motion.available = Set(revisions.keys)
+        motion.revisions = revisions
+        motion.updateHeightTarget()
         motion.reduceMotion = reduceMotion
         motion.arrive = arrive
         motion.retain(weeks: motion.available)
@@ -465,7 +478,7 @@ private final class WeekPageMotion: NSObject {
     var selection: SchoolDate?
     var bounds: ClosedRange<SchoolDate>?
     var available = Set<SchoolDate>()
-    var revision: [String] = []
+    var revisions: [SchoolDate: [String]] = [:]
     var reduceMotion = false
     var arrive: ((SchoolDate, SchoolDate) -> Void)?
     private var scrolls: [SchoolDate: ScrollReference] = [:]
@@ -492,7 +505,19 @@ private final class WeekPageMotion: NSObject {
     }
     func measure(_ measurement: WeekPageMeasurement, week: SchoolDate) {
         measurements[week] = measurement
+        updateHeightTarget()
         scheduleQueuedMove()
+    }
+    /// Personal events can arrive while the height already moves to the landed week. The new page's
+    /// measurement and its revision come in either order.
+    func updateHeightTarget() {
+        guard let adjustment = heightAdjustment, let height = reservedHeight, let selection,
+              let target = readyHeight(of: selection), abs(target - adjustment.targetHeight) >= 1 else { return }
+        heightAdjustment = (nil, height, target)
+    }
+    private func readyHeight(of week: SchoolDate) -> CGFloat? {
+        guard let measured = measurements[week], measured.revision == revisions[week], measured.size.height > 0 else { return nil }
+        return measured.size.height
     }
     func scroll(for week: SchoolDate) -> UIScrollView? {
         scrolls[week]?.value
@@ -593,7 +618,7 @@ private final class WeekPageMotion: NSObject {
     func isReady(_ week: SchoolDate?) -> Bool {
         guard let week, available.contains(week), let scroll = scrolls[week]?.value,
               scroll.window != nil, scroll.bounds.width > 0, let measured = measurements[week],
-              measured.revision == revision else { return false }
+              measured.revision == revisions[week] else { return false }
         let size = measured.size
         return size.height > 0 && abs(size.width - scroll.bounds.width) < 1
     }
@@ -644,10 +669,12 @@ private final class WeekPageMotion: NSObject {
     private func settle(id: UUID) {
         guard let value = transition, value.id == id else { return }
         guard let initialHeight = reservedHeight else { cancel(); return }
-        if !reduceMotion, abs(initialHeight - value.targetHeight) >= 1 {
+        // Personal events can change the height of the destination during the slide.
+        let targetHeight = readyHeight(of: value.destination) ?? value.targetHeight
+        if !reduceMotion, abs(initialHeight - targetHeight) >= 1 {
             // Keep the page window and display link through the handoff.
             // Rebuilding them here would add work to the first height frame.
-            heightAdjustment = (nil, initialHeight, value.targetHeight)
+            heightAdjustment = (nil, initialHeight, targetHeight)
         }
         promote(value)
         defer { scheduleQueuedMove() }

@@ -1,10 +1,9 @@
 import XCTest
 @testable import TakupokeParsing
 
-/// #254: which lesson or strip a calendar event appears in. All data is fictional.
+/// #254: the part of a calendar event on a day, and where it is drawn over the lessons. All data is fictional.
 final class PersonalEventsTests: XCTestCase {
     private let day = SchoolDate(year: 2026, month: 12, day: 21)!
-    private let lessons = [[530..<620], [630..<720], [770..<820, 830..<860]]
 
     private func timed(_ title: String, _ start: (Int, Int, Int), _ end: (Int, Int, Int), seconds: TimeInterval = 0) -> PersonalEvent {
         func date(_ value: (Int, Int, Int)) -> Date {
@@ -19,27 +18,22 @@ final class PersonalEventsTests: XCTestCase {
                       span: .allDay(first: SchoolDate(year: 2026, month: 12, day: first)!, last: SchoolDate(year: 2026, month: 12, day: last)!))
     }
 
-    private func placed(_ events: [PersonalEvent]) -> (lessons: [[String]], strip: [String]) {
-        let value = PersonalEventDay(items: PersonalEventDay.items(events, on: day), lessons: lessons)
-        return (value.onLessons.map { $0.map(\.event.title) }, value.strip.map(\.event.title))
-    }
-
-    func testTimedEventsAppearOnEveryLessonTheyOverlap() {
-        let value = placed([timed("両方", (21, 10, 0), (21, 10, 45)), timed("放課後", (21, 17, 0), (21, 18, 0))])
-        XCTAssertEqual(value.lessons, [["両方"], ["両方"], []])
-        XCTAssertEqual(value.strip, ["放課後"])
-    }
-
     func testTouchingEndsAndBreaksDoNotOverlapALesson() {
-        let value = placed([timed("休み時間", (21, 10, 20), (21, 10, 30)), timed("昼休み", (21, 12, 0), (21, 12, 50)),
-                            timed("連続授業の休憩", (21, 13, 40), (21, 13, 50))])
-        XCTAssertEqual(value.lessons, [[], [], []])
-        XCTAssertEqual(value.strip, ["休み時間", "昼休み", "連続授業の休憩"])
+        func overlapped(_ event: PersonalEvent) -> [Bool] {
+            let item = PersonalEventDay.items([event], on: day)[0]
+            return [[530..<620], [630..<720], [770..<820, 830..<860]].map { PersonalEventDay.overlaps(item, $0) }
+        }
+        XCTAssertEqual(overlapped(timed("両方", (21, 10, 0), (21, 10, 45))), [true, true, false])
+        XCTAssertEqual(overlapped(timed("休み時間", (21, 10, 20), (21, 10, 30))), [false, false, false])
+        XCTAssertEqual(overlapped(timed("連続授業の休憩", (21, 13, 40), (21, 13, 50))), [false, false, false])
+        XCTAssertEqual(overlapped(timed("時刻だけ", (21, 9, 0), (21, 9, 0))), [true, false, false])
+        XCTAssertEqual(overlapped(timed("終了時刻ちょうど", (21, 10, 20), (21, 10, 20))), [false, false, false])
+        XCTAssertEqual(overlapped(allDay("終日", 21, 21)), [false, false, false])
     }
 
     func testAllDayEventsCoverBothEndsAndComeFirst() {
         let events = [timed("朝", (21, 7, 0), (21, 8, 0)), allDay("期間", 20, 21), allDay("翌日", 22, 22), allDay("前日", 19, 20)]
-        XCTAssertEqual(placed(events).strip, ["期間", "朝"])
+        XCTAssertEqual(PersonalEventDay.items(events, on: day).map(\.event.title), ["期間", "朝"])
     }
 
     func testTimedEventsAcrossMidnightAreCutToTheDay() {
@@ -47,24 +41,153 @@ final class PersonalEventsTests: XCTestCase {
                                             timed("丸一日", (20, 12, 0), (22, 12, 0)), timed("零時まで", (20, 22, 0), (21, 0, 0))], on: day)
         XCTAssertEqual(items.map(\.event.title), ["前夜から", "丸一日", "翌朝まで"])
         XCTAssertEqual(items.map(\.minutes), [0..<60, 0..<1440, 1410..<1440])
-        // A timed event stays on the lessons even when it covers the whole day.
-        XCTAssertEqual(placed([timed("丸一日", (20, 12, 0), (22, 12, 0))]).lessons, [["丸一日"], ["丸一日"], ["丸一日"]])
     }
 
-    func testEventsWithoutALengthAndPartialMinutesStayVisible() {
-        let value = placed([timed("時刻だけ", (21, 9, 0), (21, 9, 0)), timed("終了時刻ちょうど", (21, 10, 20), (21, 10, 20)),
-                            timed("30秒だけ", (21, 10, 30), (21, 10, 30), seconds: 30)])
-        XCTAssertEqual(value.lessons, [["時刻だけ"], ["30秒だけ"], []])
-        XCTAssertEqual(value.strip, ["終了時刻ちょうど"])
+    func testEventsWithoutALengthPartialMinutesAndReversedTimes() {
+        XCTAssertEqual(PersonalEventDay.items([timed("30秒だけ", (21, 10, 30), (21, 10, 30), seconds: 30)], on: day).map(\.minutes), [630..<631])
         XCTAssertEqual(PersonalEventDay.items([timed("零時", (21, 0, 0), (21, 0, 0))], on: day).map(\.minutes), [0..<0])
         XCTAssertTrue(PersonalEventDay.items([timed("翌日の零時", (22, 0, 0), (22, 0, 0))], on: day).isEmpty)
+        XCTAssertTrue(PersonalEventDay.items([timed("逆順", (21, 12, 0), (21, 11, 0))], on: day).isEmpty)
     }
 
-    func testReversedTimesAreIgnoredAndADayWithoutLessonsUsesTheStrip() {
-        XCTAssertTrue(PersonalEventDay.items([timed("逆順", (21, 12, 0), (21, 11, 0))], on: day).isEmpty)
-        let value = PersonalEventDay(items: PersonalEventDay.items([timed("授業時間", (21, 9, 0), (21, 10, 0))], on: day), lessons: [])
-        XCTAssertEqual(value.strip.map(\.event.title), ["授業時間"])
-        XCTAssertTrue(value.onLessons.isEmpty)
+    // MARK: Boxes over the lessons
+
+    private static let ordinary: [Range<Int>?] = [530, 575, 630, 675, 770, 815, 870, 915].map { $0..<($0 + 45) }
+
+    private func item(_ start: Int, _ end: Int, _ title: String = "予定") -> PersonalEventDay.Item {
+        PersonalEventDay.Item(event: timed(title, (21, 0, 0), (21, 0, 0)), minutes: start..<end)
+    }
+
+    private func grid(_ days: [[PersonalEventDay.Item]], lessons: [ClosedRange<Int>] = [0...1, 2...3, 4...5, 6...7],
+                      periods: [[Range<Int>?]]? = nil) -> PersonalEventGrid {
+        PersonalEventGrid(days: days.indices.map { .init(items: days[$0], periods: periods?[$0] ?? Self.ordinary, lessons: lessons) },
+                          rowHeights: Array(repeating: 72, count: 8), spacing: 2, scale: 1)
+    }
+
+    private let ordinaryOrigins = (0..<8).map { CGFloat($0 * 74) }
+
+    private func assertBox(_ box: PersonalEventGrid.Box, _ y: CGFloat, _ height: CGFloat, _ style: PersonalEventGrid.Style = .filled(lane: 0, lanes: 1),
+                           file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(box.y, y, accuracy: 0.01, file: file, line: line)
+        XCTAssertEqual(box.height, height, accuracy: 0.01, file: file, line: line)
+        XCTAssertEqual(box.style, style, file: file, line: line)
+    }
+
+    func testBoxesInLessonTimeKeepTheRowsAndTheirExactTime() {
+        let value = grid([[item(645, 690)], [item(580, 670)], []])  // 10:45–11:30 and 9:40–11:10
+        XCTAssertEqual(value.rowOrigins, ordinaryOrigins)
+        XCTAssertEqual(value.height, 590)
+        assertBox(value.days[0][0], 148 + 24, 74)
+        assertBox(value.days[1][0], 74 + 8, 148 + 64 - 82)
+        XCTAssertTrue(value.days[2].isEmpty)
+        XCTAssertEqual(grid([[], []]).rowOrigins, ordinaryOrigins)
+    }
+
+    func testAnEventThatTakesAWholeLessonIsAFrame() {
+        assertBox(grid([[item(630, 720)]]).days[0][0], 148, 146, .frame(index: 0, count: 1))
+        // Longer than the lessons, across the lunch break: the break stays closed.
+        let long = grid([[item(630, 860)]])
+        XCTAssertEqual(long.rowOrigins, ordinaryOrigins)
+        assertBox(long.days[0][0], 148, 294, .frame(index: 0, count: 1))
+        XCTAssertEqual(grid([[item(630, 720), item(630, 720)]]).days[0].map(\.style), [.frame(index: 0, count: 2), .frame(index: 1, count: 2)])
+        // One minute short of the lesson, a day without that lesson, or another event beside it: an ordinary box.
+        XCTAssertEqual(grid([[item(631, 720)]]).days[0][0].style, .filled(lane: 0, lanes: 1))
+        XCTAssertEqual(grid([[item(630, 720)]], lessons: []).days[0][0].style, .filled(lane: 0, lanes: 1))
+        XCTAssertEqual(grid([[item(630, 720), item(645, 660)]]).days[0].map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2)])
+    }
+
+    func testOverlappingEventsShareTheWidthOnlyWhileTheyTouch() {
+        let value = grid([[item(645, 690), item(660, 720), item(780, 820), item(820, 860)]]).days[0]
+        XCTAssertEqual(value.map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2), .filled(lane: 0, lanes: 1), .filled(lane: 0, lanes: 1)])
+        let three = grid([[item(540, 600), item(540, 620), item(550, 620)]]).days[0]
+        XCTAssertEqual(three.map(\.style), (0..<3).map { .filled(lane: $0, lanes: 3) })
+    }
+
+    func testTimeOutsideTheLessonsOpensOnlyForItsEventsAndFoldsTheRest() {
+        let morning = grid([[item(450, 500)], []])  // 7:30–8:20
+        assertBox(morning.days[0][0], 0, 28)
+        XCTAssertEqual(morning.rowOrigins[0], 28 + 4 + 2, accuracy: 0.01)
+        XCTAssertEqual(morning.rowOrigins.map { $0 - morning.rowOrigins[0] }, ordinaryOrigins)
+
+        let lunch = grid([[], [item(725, 765)]])  // 12:05–12:45
+        XCTAssertEqual(Array(lunch.rowOrigins.prefix(4)), Array(ordinaryOrigins.prefix(4)))
+        let start: CGFloat = 296 + 5 * 28 / 60
+        assertBox(lunch.days[1][0], start, 28)
+        XCTAssertEqual(lunch.rowOrigins[4], start + 28 + 4 + 2, accuracy: 0.01)
+
+        let evening = grid([[item(990, 1080)], [item(1170, 1260)]])  // 16:30–18:00 and 19:30–21:00
+        assertBox(evening.days[0][0], 592 + 4, 42)
+        assertBox(evening.days[1][0], 592 + 4 + 42 + 6, 42)
+        XCTAssertEqual(evening.rowOrigins, ordinaryOrigins)
+        XCTAssertEqual(evening.height, evening.days[1][0].bottom, accuracy: 0.01)
+    }
+
+    func testAnEventThatTakesTheWholeLunchBreakStaysOutOfTheLessons() {
+        let lunch = Self.ordinary[3]!.upperBound..<Self.ordinary[4]!.lowerBound
+        let value = grid([[item(lunch.lowerBound, lunch.upperBound)]])
+        let box = value.days[0][0]
+        XCTAssertGreaterThanOrEqual(box.y, value.rowOrigins[3] + 72)
+        XCTAssertGreaterThanOrEqual(box.height, 23)
+        XCTAssertLessThanOrEqual(box.bottom, value.rowOrigins[4])
+        XCTAssertEqual(box.style, .filled(lane: 0, lanes: 1))
+    }
+
+    func testAShortEventGrowsAloneAndSitsBesideTheOneItReaches() {
+        // 17:00–17:10 on one day; an hour from 17:00 on another keeps its own height.
+        let value = grid([[item(1020, 1030)], [item(1020, 1080)]])
+        assertBox(value.days[0][0], 596, 28)
+        assertBox(value.days[1][0], 596, 28)
+        XCTAssertEqual(grid([[item(660, 675)]]).days[0][0].height, 15.0 / 45 * 72, accuracy: 0.01)
+        XCTAssertEqual(grid([[item(660, 665)]]).days[0][0].height, 15, accuracy: 0.01)
+        XCTAssertEqual(grid([[item(660, 660)]]).days[0][0].height, 15, accuracy: 0.01)
+        XCTAssertEqual(grid([[item(1020, 1030), item(1035, 1100)]]).days[0].map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2)])
+    }
+
+    func testEventsAcrossTheEdgeOfTheLessonsAndMidnight() {
+        let value = grid([[item(500, 570)], [item(930, 1050)], [item(1380, 1440)], [item(0, 60)]])
+        // 8:20–9:30 ends inside the first period.
+        XCTAssertEqual(value.days[0][0].bottom, value.rowOrigins[0] + 64, accuracy: 0.01)
+        // 15:30–17:30 starts in the eighth period and goes on below it.
+        XCTAssertEqual(value.days[1][0].y, value.rowOrigins[7] + 24, accuracy: 0.01)
+        XCTAssertEqual(value.days[1][0].bottom, value.rowOrigins[7] + 72 + 2 + 42, accuracy: 0.01)
+        XCTAssertEqual(value.days[2][0].bottom, value.height, accuracy: 0.01)
+        assertBox(value.days[3][0], 0, 28)
+        XCTAssertLessThan(value.days[3][0].bottom, value.days[0][0].y)
+    }
+
+    func testAWeekWithoutLessonsKeepsTheOrderOfTimeWithoutRows() {
+        let value = PersonalEventGrid(days: [[item(600, 720), item(1170, 1260)], [item(840, 855)], [item(780, 1020), item(900, 1080)]]
+            .map { .init(items: $0, periods: [], lessons: []) }, rowHeights: [], spacing: 2, scale: 1)
+        XCTAssertTrue(value.rowOrigins.isEmpty)
+        assertBox(value.days[0][0], 0, 56)
+        assertBox(value.days[2][0], 62, 112, .filled(lane: 0, lanes: 2))
+        assertBox(value.days[2][1], 62 + 56, 84, .filled(lane: 1, lanes: 2))
+        assertBox(value.days[1][0], 62 + 28, 28)
+        assertBox(value.days[0][1], 62 + 140 + 6, 42)
+        XCTAssertEqual(value.height, 250, accuracy: 0.01)
+        XCTAssertEqual(PersonalEventGrid(days: [], rowHeights: [], spacing: 2, scale: 1).height, 0)
+    }
+
+    func testADayWithItsOwnClockAndRowsWithoutATimeStayInOrder() {
+        // Shortened lessons on the second day; its afternoon starts earlier, and a ninth row has no time.
+        let short: [Range<Int>?] = [530, 565, 610, 645, 730, 765, 810, 845].map { $0..<($0 + 35) }
+        let value = PersonalEventGrid(days: [
+            .init(items: [item(630, 675), item(725, 760)], periods: Self.ordinary + [nil], lessons: [2...2]),
+            .init(items: [item(610, 645), item(685, 725), item(900, 960)], periods: short + [nil], lessons: [2...2]),
+        ], rowHeights: Array(repeating: 72, count: 9), spacing: 2, scale: 1)
+        for day in value.days { assertBox(day[0], value.rowOrigins[2], 72, .frame(index: 0, count: 1)) }
+        for day in value.days {
+            XCTAssertGreaterThanOrEqual(day[1].y, value.rowOrigins[3] + 72)
+            XCTAssertLessThanOrEqual(day[1].bottom, value.rowOrigins[4])
+        }
+        XCTAssertGreaterThanOrEqual(value.days[1][2].y, value.rowOrigins[8] + 72)
+    }
+
+    func testLargerTextScalesEveryPartOfAnOpening() {
+        let large = PersonalEventGrid(days: [.init(items: [item(450, 500)], periods: Self.ordinary, lessons: [])],
+                                      rowHeights: Array(repeating: 144, count: 8), spacing: 2, scale: 2)
+        assertBox(large.days[0][0], 0, 56)
+        XCTAssertEqual(large.rowOrigins[0], 56 + 8 + 2, accuracy: 0.01)
     }
 
     func testCalendarChoicesRoundTripAndStartEmpty() {

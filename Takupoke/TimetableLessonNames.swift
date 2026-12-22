@@ -75,12 +75,33 @@ enum TimetableDisplayText {
     /// Choose the first spelling that fits one line. If none does, keep the
     /// last short spelling intact so the card can grow instead of truncating it.
     static func changeCardSubject(_ source: String, short: String?, fitsOneLine: (String) -> Bool) -> String {
-        let original = continuous(source).replacingOccurrences(of: "\n", with: " ")
-        let compactOriginal = halfwidthKana(original)
-        let shortFull = short.map { continuous($0).replacingOccurrences(of: "\n", with: " ") }
-        let candidates = [original, compactOriginal] + (shortFull.map { [$0, halfwidthKana($0)] } ?? [])
-        for candidate in candidates where fitsOneLine(candidate) { return candidate }
-        return shortFull.map(halfwidthKana) ?? original
+        let spellings = changeCardSpellings(source, short: short)
+        return spellings.first(where: fitsOneLine) ?? spellings[spellings.count - 1]
+    }
+
+    /// The spellings in the order they are tried; the last one is used when none fits one line.
+    static func changeCardSpellings(_ source: String, short: String?) -> [String] {
+        let original = cardLine(continuous(source))
+        let shortFull = short.map { cardLine(continuous($0)) }
+        return distinct([original, halfwidthKana(original)] + (shortFull.map { [$0, halfwidthKana($0)] } ?? [original]))
+    }
+
+    /// The room as written, then with half-width katakana for a card it does not fit.
+    static func roomSpellings(_ source: String) -> [String] {
+        distinct([continuous(source), PDFDisplayText.continuous(halfwidthKana(source))].map(cardLine))
+    }
+
+    /// The full name with half-width katakana, then the card's short names in both widths; nil without any other.
+    static func shorterSpellings(than full: String, short: [String]) -> [String]? {
+        var values: [String] = []
+        for value in [halfwidthKana(full)] + short.flatMap({ [$0, halfwidthKana($0)] })
+        where !value.isEmpty && value != full && !values.contains(value) { values.append(value) }
+        return values.isEmpty ? nil : values
+    }
+
+    /// Leaves out a spelling equal to the one before it.
+    private static func distinct(_ values: [String]) -> [String] {
+        values.reduce(into: []) { if $0.last != $1 { $0.append($1) } }
     }
 
     private static var voiceOverSeparator: String {

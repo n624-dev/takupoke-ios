@@ -149,15 +149,19 @@ extension TimetableScheduleTests {
                                                  today: today, weekStart: weekStart).count, 3)
     }
 
-    func testChangePeriodDisplayKeepsCombinedSourceValue() {
+    func testChangePeriodDisplayNamesEveryPeriodAndKeepsAnUnreadableSourceValue() {
         func change(period: String) -> ScheduleChange {
             ScheduleChange(change_date: "2032-04-06", class_name: "1_A", period: period,
                            before_subject: "架空科目A", after_subject: "架空科目B",
                            teacher: "", room: "", note: "", raw_text: "", canonical_text: "")
         }
         XCTAssertEqual(change(period: "1").displayPeriod, "1限")
-        XCTAssertEqual(change(period: "1,2").displayPeriod, "1,2")
-        XCTAssertEqual(change(period: "1〜2").displayPeriod, "1〜2")
+        XCTAssertEqual(change(period: "1,2").displayPeriod, "1・2限")
+        XCTAssertEqual(change(period: "1〜4").displayPeriod, "1・2・3・4限")
+        XCTAssertEqual(change(period: "3,1").displayPeriod, "1・3限")
+        XCTAssertEqual(change(period: "１・３限").displayPeriod, "1・3限")
+        XCTAssertEqual(change(period: "架空の時間").displayPeriod, "架空の時間")
+        XCTAssertEqual(TimetableDisplayText.changePeriod(change(period: "5,6")), "5・6限")
         XCTAssertEqual(change(period: "").displayPeriod, "記載なし")
         XCTAssertEqual(change(period: "1,2").period, "1,2")
     }

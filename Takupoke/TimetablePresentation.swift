@@ -17,18 +17,21 @@ struct TimetablePresentation {
         schedule.normalTime(from: start, to: end)
     }
 
-    func changeSelection(for change: ScheduleChange, classes: [String]) -> ChangeSelection {
-        let names = mappings.names(for: change)
-        guard let day = SchoolDate(iso8601: change.change_date) else {
-            return ChangeSelection(change: change, baseLessons: [], baseSpecialLessons: [], relatedChanges: [],
-                                   comparison: ChangeComparison(change: change, names: names, candidates: [:]))
+    /// The comparison alone, without searching every change for related ones.
+    func comparison(for change: ScheduleChange) -> ChangeComparison {
+        ChangeComparison(change: change, names: mappings.names(for: change), candidates: candidates(for: change, originals: originals(for: change)))
+    }
+
+    private func originals(for change: ScheduleChange) -> [(period: Int, slot: TimetableSchedule.Slot)] {
+        guard let day = SchoolDate(iso8601: change.change_date) else { return [] }
+        return (change.detailPeriods ?? []).map { period in
+            (period, schedule.sourceIndex.slot(on: day, period: period, className: change.displayClassName, includesChanges: false))
         }
-        let periods = change.detailPeriods ?? []
-        let originals = periods.map { period in
-            schedule.sourceIndex.slot(on: day, period: period, className: change.displayClassName, includesChanges: false)
-        }
+    }
+
+    private func candidates(for change: ScheduleChange, originals: [(period: Int, slot: TimetableSchedule.Slot)]) -> [Int: [ChangeBaseCandidate]] {
         var candidates: [Int: [ChangeBaseCandidate]] = [:]
-        for (period, slot) in zip(periods, originals) {
+        for (period, slot) in originals {
             candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: mappings.names(for: $0), source: .regular) }
                 + slot.specialLessons.map { item in
                     let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
@@ -36,10 +39,20 @@ struct TimetablePresentation {
                     return ChangeBaseCandidate(names: mapped, source: item.kind == .exam ? .exam : .examReturn)
                 }
         }
+        return candidates
+    }
+
+    func changeSelection(for change: ScheduleChange, classes: [String]) -> ChangeSelection {
+        let names = mappings.names(for: change)
+        guard let day = SchoolDate(iso8601: change.change_date) else {
+            return ChangeSelection(change: change, baseLessons: [], baseSpecialLessons: [], relatedChanges: [],
+                                   comparison: ChangeComparison(change: change, names: names, candidates: [:]))
+        }
+        let originals = originals(for: change)
         let related = schedule.relatedChanges(for: change, on: day, classes: classes)
-        return ChangeSelection(change: change, baseLessons: originals.flatMap(\.baseLessons),
-                               baseSpecialLessons: originals.flatMap(\.specialLessons), relatedChanges: related,
-                               comparison: ChangeComparison(change: change, names: names, candidates: candidates))
+        return ChangeSelection(change: change, baseLessons: originals.flatMap(\.slot.baseLessons),
+                               baseSpecialLessons: originals.flatMap(\.slot.specialLessons), relatedChanges: related,
+                               comparison: ChangeComparison(change: change, names: names, candidates: candidates(for: change, originals: originals)))
     }
 
 

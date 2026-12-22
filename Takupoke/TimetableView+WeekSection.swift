@@ -39,14 +39,11 @@ extension TimetableView {
                 Toggle(isOn: $personalEventsModel.showsInTimetable) {
                     Label(String(localized: "個人予定", comment: "Timetable layer that shows the user's calendar events."), systemImage: PersonalEventStyle.symbol)
                 }
-                .tint(PersonalEventStyle.color)
                 .accessibilityIdentifier("timetable-layer-personal")
             }
             Spacer(minLength: 0)
         }
-        .toggleStyle(.button)
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .toggleStyle(LayerToggleStyle(theme: mainColor.selection))
     }
 
     @ViewBuilder fileprivate func weekControls(within bounds: ClosedRange<SchoolDate>) -> some View {
@@ -331,6 +328,30 @@ extension TimetableView {
         .accessibilityLabel(spokenRange)
         .accessibilityIdentifier("timetable-week-calendar")
         .accessibilityHint(String(localized: "カレンダーで表示する週を選びます", comment: "VoiceOver hint for the timetable calendar button."))
+    }
+}
+
+/// A shown layer is filled and carries a checkmark; a hidden one is only an outline.
+private struct LayerToggleStyle: ToggleStyle {
+    let theme: MainColor
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isOn = configuration.isOn
+        return Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 5) {
+                if isOn { Image(systemName: "checkmark").font(.caption.bold()).accessibilityHidden(true) }
+                configuration.label.labelStyle(.titleOnly).fontWeight(isOn ? .semibold : .regular)
+            }
+            .font(.subheadline)
+            .foregroundStyle(isOn ? theme.filledLabelColor : Color.secondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background { if isOn { Capsule().fill(WeekControlAccent(theme: theme)) } }
+            .overlay { if !isOn { Capsule().strokeBorder(Color.secondary.opacity(0.4)) } }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

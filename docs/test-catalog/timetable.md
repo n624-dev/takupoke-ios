@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`fa943aa59fe172b9671a50a0994e37ecf6bd06f9f12d68e76fbc5a502b06b181`
+`40bf747ff79c4bc18b81996ce57ea58cee94090449fc0188a87cf171aa70e3a5`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -57,18 +57,27 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 
 ## [tests/PersonalEventsTests.swift](../../tests/PersonalEventsTests.swift)
 
-- `testTimedEventsAppearOnEveryLessonTheyOverlap`
 - `testTouchingEndsAndBreaksDoNotOverlapALesson`
 - `testAllDayEventsCoverBothEndsAndComeFirst`
 - `testTimedEventsAcrossMidnightAreCutToTheDay`
-- `testEventsWithoutALengthAndPartialMinutesStayVisible`
-- `testReversedTimesAreIgnoredAndADayWithoutLessonsUsesTheStrip`
+- `testEventsWithoutALengthPartialMinutesAndReversedTimes`
+- `testBoxesInLessonTimeKeepTheRowsAndTheirExactTime`
+- `testAnEventThatTakesAWholeLessonIsAFrame`
+- `testOverlappingEventsShareTheWidthOnlyWhileTheyTouch`
+- `testTimeOutsideTheLessonsOpensOnlyForItsEventsAndFoldsTheRest`
+- `testAnEventThatTakesTheWholeLunchBreakStaysOutOfTheLessons`
+- `testAShortEventGrowsAloneAndSitsBesideTheOneItReaches`
+- `testEventsAcrossTheEdgeOfTheLessonsAndMidnight`
+- `testAWeekWithoutLessonsKeepsTheOrderOfTimeWithoutRows`
+- `testADayWithItsOwnClockAndRowsWithoutATimeStayInOrder`
+- `testLargerTextScalesEveryPartOfAnOpening`
 - `testCalendarChoicesRoundTripAndStartEmpty`
 
 ## [tests/TimetableNameTests.swift](../../tests/TimetableNameTests.swift)
 
 - `testAccessibleLessonKeepsFullNamesAndFieldMeanings`
 - `testChangeSubjectTriesOneLineSpellingBeforeWrappingWithoutTruncation`
+- `testCardSpellingsAreListedOnceInTheOrderTheyAreTried`
 - `testPeriodTimeUsesThreeCenteredLines`
 - `testHalfwidthKatakanaChangesOnlyAtPresentationBoundary`
 - `testBothFormsSurviveSavingAndDisplayWithoutChangingSource`
@@ -101,7 +110,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testHiddenCancellationPreservesSpecialLessonsWithoutFillingSpecialBlanks`
 - `testHiddenCancellationKeepsWeekendWithWeekdayOverrideVisible`
 - `testChangeRangesUseDatesWithoutDiscardingPastRows`
-- `testChangePeriodDisplayKeepsCombinedSourceValue`
+- `testChangePeriodDisplayNamesEveryPeriodAndKeepsAnUnreadableSourceValue`
 - `testMergedSlotReplacesPeriodButRetainsOriginalForDetails`
 - `testConsecutiveChangeNotationCoversBothPeriodsWithoutChangingSource`
 - `testMakeupWinsSharedPeriodAndOtherRowsRemainAvailable`
@@ -134,6 +143,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testCommonClockCacheSeparatesDisplayScopeAndStopsAtRetentionBoundary`
 - `testAcceptedSourceIndexMatchesOriginalSelectorsAndBlocksAcrossScopes`
 - `testProjectionCacheUsesGenerationAndSuspendsBeforeRebuilding`
+- `testPreparedMaterialsGiveTheSameSlotsToEveryIndex`
 - `testReachableWeekCacheUsesCurrentSourcesAndDisplayScope`
 - `testTermBoundariesAndUnknownTermNeverReuseOldLessons`
 - `testSelectableClassesIncludeAbsentKnownClasses`
@@ -218,6 +228,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testChangeComparisonReportsOnlyConfirmedDifferencesAndKeepsCandidatesByPeriod`
 - `testKindsComeFromTheWorkbookColumnOnly`
 - `testRoomChangesReadBothWrittenFormsAndKeepTheLesson`
+- `testCancellationAndMakeupInTheSamePlaceShareOneListRow`
 - `testChangesOnADayAreOrderedByPeriodNumber`
 
 ## [tests/TimetableClockEvidenceTests.swift](../../tests/TimetableClockEvidenceTests.swift)

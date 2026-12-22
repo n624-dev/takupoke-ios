@@ -2,16 +2,23 @@ import SwiftUI
 import UIKit
 
 extension TimetableView {
-    func dayColumn(_ column: DayGridLayout, days: [SchoolDate], rowHeights: [CGFloat]) -> some View {
-        let totalHeight = rowHeights.reduce(0, +) + CGFloat(rowHeights.count - 1) * gridSpacing
-        return Group {
+    func dayColumn(_ column: DayGridLayout, days: [SchoolDate], rows: GridRows, boxes: [PersonalEventGrid.Box]) -> some View {
+        ZStack(alignment: .topLeading) {
             if let title = column.fullDayEventTitle {
-                fullDayEventCard(title, width: column.width, height: totalHeight)
+                fullDayEventCard(title, width: column.width, height: rows.lessons.upperBound - rows.lessons.lowerBound)
+                    .offset(y: rows.lessons.lowerBound)
             } else {
-                dayCards(column, days: days, rowHeights: rowHeights)
+                dayCards(column, days: days, rows: rows)
+            }
+            if !boxes.isEmpty {
+                PersonalEventBoxes(day: column.day, boxes: boxes, width: column.width, scale: gridScale) { openPersonalEvents(on: column.day) }
             }
         }
-        .frame(width: column.width, height: totalHeight, alignment: .topLeading)
+        .frame(width: column.width, height: rows.total, alignment: .topLeading)
+    }
+
+    func openPersonalEvents(on day: SchoolDate) {
+        showDetail { selectedPersonalDay = PersonalEventDaySelection(day: day) }
     }
 
     func fullDayEventCard(_ title: String, width: CGFloat, height: CGFloat?) -> some View {
@@ -27,14 +34,12 @@ extension TimetableView {
             .accessibilityLabel(title)
             .accessibilityIdentifier("timetable-event-\(title)")
     }
-    private func dayCards(_ column: DayGridLayout, days: [SchoolDate], rowHeights: [CGFloat]) -> some View {
+    private func dayCards(_ column: DayGridLayout, days: [SchoolDate], rows: GridRows) -> some View {
         let day = column.day
         let plan = daySchedule.sourceIndex.plan(on: day)
-        let origins = rowHeights.reduce(into: [CGFloat(0)]) { offsets, height in
-            offsets.append(offsets[offsets.count - 1] + height + gridSpacing)
-        }
+        let origins = rows.origins
         return ZStack(alignment: .topLeading) {
-            ForEach(column.layout.emptyPeriods(upTo: rowHeights.count), id: \.self) { period in
+            ForEach(column.layout.emptyPeriods(upTo: rows.heights.count), id: \.self) { period in
                 Group {
                     if column.unconfirmedPeriods.contains(period) {
                         Image(systemName: "questionmark").foregroundStyle(.secondary)
@@ -45,7 +50,7 @@ extension TimetableView {
                         Text("—").foregroundStyle(.tertiary)
                     }
                 }
-                .frame(width: column.width, height: rowHeights[period - 1])
+                .frame(width: column.width, height: rows.heights[period - 1])
                 .background(plan.isNoClass ? Color.orange.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground),
                             in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
@@ -56,19 +61,14 @@ extension TimetableView {
                 let entry = column.layout.placements[index]
                 let block = entry.card.block
                 let y = origins[block.startPeriod - 1]
-                let height = origins[block.endPeriod] - y - gridSpacing
+                let height = rows.bottom(of: block.endPeriod) - y
                 let card = gridCard(entry.card, on: day, days: days, width: laneWidth(entry.laneSpan), height: height)
                 Group {
-                    // While the calendar link is off, no card observes the personal events.
-                    if let lessons = column.lessonMinutes {
-                        card.modifier(PersonalEventBadge(day: day, lesson: lessons[index]))
-                    } else {
-                        card
-                    }
+                    if column.personalOverlaps.isEmpty { card } else { card.accessibilityValue(column.personalOverlaps[index]) }
                 }
                     .offset(x: CGFloat(entry.startLane) * (dayColumnWidth + gridSpacing), y: y)
             }
         }
-        .frame(width: column.width, height: origins[8] - gridSpacing, alignment: .topLeading)
+        .frame(width: column.width, height: rows.total, alignment: .topLeading)
     }
 }

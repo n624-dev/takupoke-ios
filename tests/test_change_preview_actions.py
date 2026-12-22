@@ -604,6 +604,8 @@ final class MaterialWorker {
     let worker = MaterialWorker(), queue = DispatchQueue(label: "fictional-review-worker")
     var observedAcquisitions = Set<String>()
     nonisolated static func analysisPDFURLs(in library: MaterialLibrary, visible state: MaterialLibraryState) -> [String: URL] { [:] }
+    nonisolated static func scheduleMaterials(of state: MaterialLibraryState) -> String { state.marker }
+    func publish(_ state: MaterialLibraryState, _ materials: String) { precondition(materials == state.marker); self.state = state }
     func updateFileMonitoring(retryFailedFor acquired: Set<String>) { observedAcquisitions = acquired }
     func runPendingSelection() {}
     func runPendingFileRefresh() {}

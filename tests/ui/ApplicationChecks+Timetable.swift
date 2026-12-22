@@ -1435,8 +1435,10 @@ extension ApplicationChecks {
         let timetable = ui("時間割", "Timetable"), homeTab = ui("ホーム", "Home"), home = ui("たくポケ", "Takupoke")
         let calendarA = "personal-calendar-fixture-calendar-a", calendarB = "personal-calendar-fixture-calendar-b"
         let grid = app.scrollViews["timetable-week-grid"]
-        let strips = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "personal-events-2"))
-        // The lessons that carry the badge name the overlapping event in their value.
+        // Below the date: every event while the layer is off, only the all-day ones while it is on.
+        let lines = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "personal-events-2"))
+        let boxes = grid.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "personal-event-box-"))
+        // The lessons below a box name the overlapping event in their value.
         let marked = grid.buttons.matching(NSPredicate(format: "value CONTAINS %@", "架空面談"))
         let personalLayer = app.descendants(matching: .any)["timetable-layer-personal"].firstMatch
         let changesLayer = app.descendants(matching: .any)["timetable-layer-changes"].firstMatch
@@ -1460,8 +1462,17 @@ extension ApplicationChecks {
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"), object: control)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed, app.debugDescription)
         }
+        func choose(_ identifier: String, on: Bool) {
+            let calendar = app.buttons[identifier].firstMatch
+            XCTAssertTrue(calendar.waitForExistence(timeout: 10), app.debugDescription)
+            _ = visible(calendar, navigation: personal)
+            XCTAssertEqual(calendar.isSelected, !on, identifier)
+            calendar.tap()
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == %@", NSNumber(value: on)), object: calendar)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed, app.debugDescription)
+        }
         func lessonLabels() -> [String] {
-            grid.buttons.matching(NSPredicate(format: "NOT identifier BEGINSWITH %@", "personal-events-"))
+            grid.buttons.matching(NSPredicate(format: "NOT identifier BEGINSWITH %@", "personal-event"))
                 .allElementsBoundByIndex.map(\.label).sorted()
         }
 
@@ -1471,27 +1482,31 @@ extension ApplicationChecks {
         XCTAssertFalse(personalLayer.exists)
         XCTAssertTrue(grid.waitForExistence(timeout: 10), app.debugDescription)
         inPersonalSettings {
-            XCTAssertFalse(app.switches[calendarA].exists)
+            XCTAssertFalse(app.buttons[calendarA].exists)
             turn("personal-events-enabled", on: true)
-            XCTAssertTrue(app.switches[calendarA].waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(app.buttons[calendarA].waitForExistence(timeout: 10), app.debugDescription)
         }
         tab(timetable)
         XCTAssertTrue(personalLayer.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(strips.count, 0, "No calendar is chosen yet")
+        XCTAssertEqual(lines.count + boxes.count, 0, "No calendar is chosen yet")
 
         inPersonalSettings {
-            turn(calendarA, on: true)
-            captureWarningEvidence("personal-events-settings", anchor: app.switches[calendarA].firstMatch)
+            choose(calendarA, on: true)
+            captureWarningEvidence("personal-events-settings", anchor: app.buttons[calendarA].firstMatch)
         }
         tab(timetable)
-        XCTAssertTrue(strips.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        let strip = visible(strips.firstMatch, navigation: timetable)
-        XCTAssertTrue(strip.label.hasSuffix(ui("、2件", ", 2")), strip.label)
+        XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        let line = visible(lines.firstMatch, navigation: timetable)
+        XCTAssertTrue(line.label.hasSuffix(ui("、2件", ", 2")), line.label)
+        let box = boxes.firstMatch
+        XCTAssertTrue(box.exists, app.debugDescription)
+        XCTAssertEqual(box.label, "架空面談")
+        XCTAssertEqual(box.value as? String, ui("09:00〜10:00", "09:00–10:00"))
         XCTAssertTrue(marked.firstMatch.exists, "A lesson over 9:00–10:00 names the overlapping event: " + app.debugDescription)
         XCTAssertLessThan(marked.count, lessonLabels().count, "Lessons at other times stay unmarked")
         XCTAssertFalse(grid.buttons.matching(NSPredicate(format: "value CONTAINS %@", "架空終日")).firstMatch.exists)
-        captureWarningEvidence("personal-events-timetable", anchor: strip)
-        strip.tap()
+        captureWarningEvidence("personal-events-timetable", anchor: line)
+        visible(box, navigation: timetable).tap()
         screen(personal)
         XCTAssertTrue(rows("架空終日").firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(rows("架空面談").matching(NSPredicate(format: "label CONTAINS %@", "架空会議室")).firstMatch.exists, app.debugDescription)
@@ -1499,15 +1514,23 @@ extension ApplicationChecks {
         app.navigationBars[personal].buttons[ui("閉じる", "Close")].tap()
         XCTAssertTrue(app.navigationBars[personal].waitForNonExistence(timeout: 10), app.debugDescription)
 
+        line.tap()
+        screen(personal)
+        XCTAssertTrue(rows("架空面談").firstMatch.waitForExistence(timeout: 5), "The lines below the date open the same page")
+        app.navigationBars[personal].buttons[ui("閉じる", "Close")].tap()
+        XCTAssertTrue(app.navigationBars[personal].waitForNonExistence(timeout: 10), app.debugDescription)
+
         // Each layer has its own switch; one tap changes only that layer.
         let lessons = lessonLabels()
         let layer = visible(personalLayer, navigation: timetable, searchEarlierRows: true)
+        let height = line.frame.height
         layer.tap()
-        XCTAssertTrue(strips.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(boxes.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertGreaterThan(lines.firstMatch.frame.height, height, "The timed event moves below the date")
         XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
         XCTAssertEqual(lessonLabels(), lessons, "The changes layer must stay as it was")
         layer.tap()
-        XCTAssertTrue(strips.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(boxes.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(marked.firstMatch.exists, app.debugDescription)
 
         tab(homeTab)
@@ -1521,22 +1544,24 @@ extension ApplicationChecks {
 
         // Changing the calendar, and then the link, removes the events from the prepared pages too.
         inPersonalSettings {
-            turn(calendarA, on: false)
-            turn(calendarB, on: true)
+            choose(calendarA, on: false)
+            choose(calendarB, on: true)
         }
         tab(homeTab)
         XCTAssertTrue(visible(rows("架空夜の予定").firstMatch, navigation: home).exists, app.debugDescription)
         XCTAssertFalse(rows("架空面談").firstMatch.exists)
         tab(timetable)
-        XCTAssertTrue(strips.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(boxes.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(boxes.firstMatch.label, "架空夜の予定")
         XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
+        XCTAssertEqual(lines.count, 0, "An evening event is a box below the lessons, not a line")
         inPersonalSettings {
             turn("personal-events-enabled", on: false)
-            XCTAssertTrue(app.switches[calendarB].waitForNonExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(app.buttons[calendarB].waitForNonExistence(timeout: 10), app.debugDescription)
         }
         tab(timetable)
         XCTAssertFalse(personalLayer.exists)
-        XCTAssertEqual(strips.count, 0)
+        XCTAssertEqual(lines.count + boxes.count, 0)
         tab(homeTab)
         XCTAssertTrue(rows("架空夜の予定").firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
     }

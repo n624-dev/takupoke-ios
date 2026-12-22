@@ -35,7 +35,7 @@ WEEK_MOTION_INSERTIONS = (
     ('            releaseHeldScroll()',
      '\n            FixtureWeekMotionRecorder.shared.checkpoint("scroll-restored")'
      '\n            if heightAdjustment != nil { FixtureWeekSequenceRecorder.shared.signalHeightWindow() }'),
-    ('    private func configure(_ weeks: [SchoolDate]) {',
+    ('    private func configure(_ revisions: [SchoolDate: [String]]) {',
      '\n        FixtureWeekMotionRecorder.shared.checkpoint("configuration-begin")'),
     ('        motion.resetNeighborScrolls(selected: selection.date)\n        motion.scheduleQueuedMove()',
      '\n        FixtureWeekMotionRecorder.shared.checkpoint("configuration-end")'),

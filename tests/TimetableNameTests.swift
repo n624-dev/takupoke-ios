@@ -29,6 +29,21 @@ final class TimetableNameTests: XCTestCase {
         XCTAssertEqual(TimetableDisplayText.changeCardSubject(source, short: nil) { _ in false }, source)
     }
 
+    func testCardSpellingsAreListedOnceInTheOrderTheyAreTried() {
+        XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空コンピュータ科目A", short: "架空コン科A"),
+                       ["架空コンピュータ科目A", "架空ｺﾝﾋﾟｭｰﾀ科目A", "架空コン科A", "架空ｺﾝ科A"])
+        XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空コン科目A", short: nil),
+                       ["架空コン科目A", "架空ｺﾝ科目A", "架空コン科目A"], "Without a short name the original wraps")
+        XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空科目A", short: nil), ["架空科目A"])
+        XCTAssertEqual(TimetableDisplayText.roomSpellings("架空ｾﾐﾅｰ\n室"), ["架空セミナー室", "架空ｾﾐﾅｰ室"])
+        XCTAssertEqual(TimetableDisplayText.roomSpellings("架空室A"), ["架空室A"])
+        XCTAssertEqual(TimetableDisplayText.roomSpellings(""), [""])
+        XCTAssertEqual(TimetableDisplayText.shorterSpellings(than: "架空コンピュータ科目", short: ["架空コン科"]),
+                       ["架空ｺﾝﾋﾟｭｰﾀ科目", "架空コン科", "架空ｺﾝ科"])
+        XCTAssertNil(TimetableDisplayText.shorterSpellings(than: "架空室A", short: ["架空室A"]))
+        XCTAssertNil(TimetableDisplayText.shorterSpellings(than: "", short: [""]))
+    }
+
     func testPeriodTimeUsesThreeCenteredLines() {
         XCTAssertEqual(TimetableDisplayText.periodTime("08:50〜09:35"), "08:50\n〜\n09:35")
         XCTAssertEqual(TimetableDisplayText.periodTime("08:50～09:35"), "08:50\n〜\n09:35")

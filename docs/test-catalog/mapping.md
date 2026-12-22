@@ -1,7 +1,7 @@
 # 名称対応・パッケージ・認証取得
 
 対応関係・宣言名・実行方法のSHA-256：
-`af7f2ab1db9a09791d6931fa19ff1f3cb403063abb664bbdeb826968a2a7f3cf`
+`31c742515e7472766d4a4c4fe26318bf909a8ccd569510e0849c94cf28ef93f6`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -73,6 +73,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testChangeComparisonReportsOnlyConfirmedDifferencesAndKeepsCandidatesByPeriod`
 - `testKindsComeFromTheWorkbookColumnOnly`
 - `testRoomChangesReadBothWrittenFormsAndKeepTheLesson`
+- `testCancellationAndMakeupInTheSamePlaceShareOneListRow`
 - `testChangesOnADayAreOrderedByPeriodNumber`
 
 ## [tests/MappingServiceTests.swift](../../tests/MappingServiceTests.swift)

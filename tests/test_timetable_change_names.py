@@ -49,10 +49,13 @@ SUBJECT
     def test_list_rows_open_from_their_blank_space(self):
         view = (ROOT / "Takupoke/TimetableView+Changes.swift").read_text()
         label = block(view, "private func changeRowLabel(")
-        # Plain buttons and menus only take touches on drawn content (#258 left the row centre blank).
+        # Plain buttons only take touches on drawn content (#258 left the row centre blank).
         self.assertIn(".contentShape(Rectangle())", label)
         rows = block(view, "ForEach(days[date] ?? [], id: \\.self) { index in")
-        self.assertEqual(rows.count("changeRowLabel("), 2)
+        self.assertEqual(rows.count("changeRowLabel("), 1)
+        # A row for several classes opens the detail like any other row, in the same colours.
+        self.assertNotIn("Menu", rows)
+        self.assertIn("selection.additionalAffiliations = group.dropFirst()", rows)
 
     def test_list_uses_formal_names_for_explicit_and_inferred_subjects_with_source_fallback(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
@@ -60,7 +63,7 @@ SUBJECT
             self.skipTest("Swift required to execute production list presentation")
         model = (ROOT / "Takupoke/MappingModels.swift").read_text()
         view = (ROOT / "Takupoke/TimetableView+Changes.swift").read_text()
-        self.assertIn("selection.comparison.summaryParts", view)
+        self.assertIn("presentation.comparison(for: change).summaryParts", view)
         program = '''import Foundation
 enum PDFDisplayText { static func continuous(_ value: String) -> String { value } }
 struct ScheduleChange {
@@ -99,8 +102,8 @@ MODELS
         let names = ChangePresentation(before: .init(subject: ""), after: .init(subject: "架空未登録B"))
         let change = ScheduleChange()
         let inferred = ChangeComparison(change: change, names: names, candidates: [1: [base]])
-        // #258: the row reads 「kind　before →　after」 with formal names.
-        precondition(inferred.summary == "変更　架空正式科目A →　架空未登録B", inferred.summary)
+        // #258: the row reads 「kind　before → after」 with formal names.
+        precondition(inferred.summary == "変更　架空正式科目A → 架空未登録B", inferred.summary)
         let ambiguous = ChangeComparison(change: change, names: names, candidates: [1: [base, base]]).summary
         precondition(ambiguous == "変更　架空未登録B", ambiguous)
         let explicit = ChangePresentation(before: mapped, after: .init(subject: "架空正式科目A"))

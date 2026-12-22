@@ -65,14 +65,39 @@ extension TimetableView {
         let pending = schedule.pendingChangePeriods(on: day, classes: selectedClasses)
         let title = !pending.isEmpty || issues.contains { $0.document != nil } ? nil :
             TimetableSchedule.fullDayEventTitle(plan: index.plan(on: day), hasCards: !layout.placements.isEmpty)
+        let personal = personalEventsModel.items(on: day)
+        let overlaps = !personalEventsModel.showsInTimetable || !personal.contains { $0.minutes != nil } ? [] :
+            layout.placements.map { placement in
+                PersonalEventDay.overlapValue(personal, lesson: zip(placement.card.blocks, placement.card.classNames).flatMap { block, className in
+                    schedule.activityMinuteRanges(block, on: day, className: className)
+                })
+            }
         return DayGridLayout(day: day, layout: layout, width: laneWidth(Double(layout.laneCount)),
                              fullDayEventTitle: title, hasWarning: !issues.isEmpty || !pending.isEmpty,
                              unconfirmedPeriods: issues.isEmpty ? pending : Set(TimetablePeriods.all),
-                             lessonMinutes: !personalEventsModel.enabled ? nil : layout.placements.map { placement in
-            zip(placement.card.blocks, placement.card.classNames).flatMap { block, className in
-                schedule.activityMinuteRanges(block, on: day, className: className)
-            }
-        })
+                             personalItems: personal, personalOverlaps: overlaps)
+    }
+
+    /// - Parameter eventsOnly: a week without lessons has no rows, and its height comes from the events alone.
+    func gridRows(_ columns: [DayGridLayout], days: [SchoolDate], heights: [CGFloat], eventsOnly: Bool) -> GridRows {
+        let origins = heights.reduce(into: [CGFloat(0)]) { offsets, height in offsets.append(offsets[offsets.count - 1] + height + gridSpacing) }
+        guard personalEventsModel.showsInTimetable, columns.contains(where: { $0.personalItems.contains { $0.minutes != nil } }) else {
+            return GridRows(heights: heights, origins: Array(origins.dropLast()), total: origins[heights.count] - gridSpacing, boxes: [])
+        }
+        let rows = eventsOnly ? [] : heights
+        let common = rows.indices.map { commonPeriodTime($0 + 1, days: days) }
+        let grid = PersonalEventGrid(days: columns.map { column in
+            // Boxes follow the day's own clock where it differs from the week's.
+            .init(items: column.personalItems, periods: rows.indices.map { row in
+                TimetableDaySchedule.minuteRange(commonPeriodTime(row + 1, days: [column.day])
+                    ?? daySchedule.customTimes?.time(on: column.day, period: row + 1) ?? common[row] ?? TimetableSchedule.normalPeriodTime(row + 1))
+            }, lessons: column.layout.placements.map { ($0.card.block.startPeriod - 1)...($0.card.block.endPeriod - 1) })
+        }, rowHeights: rows, spacing: gridSpacing, scale: gridScale)
+        // The week's holiday cards need room for their titles.
+        let least = !eventsOnly ? 0 : columns.map { column in
+            measuredTextHeight(TimetableDisplayText.kana(column.fullDayEventTitle ?? ""), font: gridUIFont(14, weight: .semibold), width: column.width - 6) + 6
+        }.reduce(gridRowHeight, max)
+        return GridRows(heights: rows, origins: grid.rowOrigins, total: max(least, grid.height), boxes: grid.days)
     }
 
     func laneWidth(_ lanes: Double) -> CGFloat {

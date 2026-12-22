@@ -22,12 +22,26 @@ struct WidgetSnapshot: Codable, Equatable {
         var changed: Bool
         /// The short names on the timetable's cards, for the week widget (nil in an older app's snapshot).
         var cell: Cell? = nil
+        /// Shorter spellings to try when `subject` or `room` does not fit a list row's line, the longer first;
+        /// nil when there is none, and in an older app's snapshot.
+        var otherSubjects: [String]? = nil
+        var otherRooms: [String]? = nil
+
+        var subjects: [String] { [subject] + (otherSubjects ?? []) }
+        var rooms: [String] { [room] + (otherRooms ?? []) }
     }
 
     struct Cell: Codable, Equatable {
         var subject: String
         var teacher: String
         var room: String
+        /// Spellings to try when `subject` or `room` does not fit one line, in the timetable's order;
+        /// nil when there is no other spelling, and in an older app's snapshot.
+        var otherSubjects: [String]? = nil
+        var otherRooms: [String]? = nil
+
+        var subjects: [String] { [subject] + (otherSubjects ?? []) }
+        var rooms: [String] { [room] + (otherRooms ?? []) }
     }
 
     struct Day: Codable, Equatable {

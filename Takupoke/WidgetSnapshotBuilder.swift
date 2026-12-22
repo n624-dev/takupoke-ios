@@ -189,19 +189,44 @@ struct WidgetSnapshotBuilder {
         let names = names(for: block)
         let source = names.detailSubject.isEmpty ? NSLocalizedString("変更を確認", comment: "Fallback description for a change with no subject name.") : names.detailSubject
         let subject = raw ? TimetableDisplayText.cardLine(TimetableDisplayText.kana(source)) : TimetableDisplayText.continuous(source)
+        let cell = cell(for: block)
+        let fullSubject = TimetableDisplayText.cellSubject(subject)
+        let room = TimetableDisplayText.continuous(raw ? names.room : names.cellRoom)
         return WidgetSnapshot.Lesson(className: TimetableDisplayText.className(className), start: start, end: end,
             time: schedule.cardTime(block, on: day, className: className).map(TimetableDisplayText.clockRange),
             startPeriod: block.startPeriod, endPeriod: block.endPeriod,
-            subject: TimetableDisplayText.cellSubject(subject),
-            room: TimetableDisplayText.continuous(raw ? names.room : names.cellRoom), changed: changed,
-            cell: cell(names, subject: source))
+            subject: fullSubject, room: room, changed: changed, cell: cell,
+            otherSubjects: TimetableDisplayText.shorterSpellings(than: fullSubject, short: cell.subjects),
+            otherRooms: TimetableDisplayText.shorterSpellings(than: room, short: cell.rooms))
     }
 
-    /// The names on the timetable's card (TimetableView.gridCard).
-    private func cell(_ names: TimetableLessonNames, subject: String) -> WidgetSnapshot.Cell {
-        func line(_ value: String) -> String { TimetableDisplayText.cardLine(TimetableDisplayText.continuous(value)) }
-        return WidgetSnapshot.Cell(subject: TimetableDisplayText.cellSubject(line(names.cellSubject.isEmpty ? subject : names.cellSubject)),
-                                   teacher: line(names.cellTeacher), room: line(names.cellRoom))
+    /// The names on the timetable's card and their other spellings, as TimetableView.gridCard writes them.
+    private func cell(for block: TimetableSchedule.GridBlock) -> WidgetSnapshot.Cell {
+        let subjects: [String], teacher: String, room: String
+        switch block.content {
+        case .normal(let lesson):
+            subjects = [TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(lesson.names.cellSubject))]
+            teacher = TimetableDisplayText.continuous(lesson.names.cellTeacher)
+            room = lesson.names.cellRoom
+        case .special(let item):
+            subjects = [TimetableDisplayText.cellSubject(TimetableDisplayText.kana(item.lesson.subject))]
+            teacher = TimetableDisplayText.kana(item.lesson.teacher)
+            room = item.lesson.room
+        case .change(let change):
+            let names = names(for: change).after
+            let source = TimetableDisplayText.cellSubject(names.cellSubject)
+            let short = rules?.shortSubject(for: change, in: schedule.timetable?.lessons ?? []).map(TimetableDisplayText.cellSubject)
+            subjects = source.isEmpty
+                ? [NSLocalizedString("変更を確認", comment: "Fallback description for a change with no subject name.")]
+                : TimetableDisplayText.changeCardSpellings(source, short: short)
+            teacher = TimetableDisplayText.kana(names.cellTeacher)
+            room = names.cellRoom
+        }
+        func others(_ values: [String]) -> [String]? { values.count > 1 ? Array(values.dropFirst()) : nil }
+        let rooms = TimetableDisplayText.roomSpellings(room)
+        return WidgetSnapshot.Cell(subject: TimetableDisplayText.cardLine(subjects[0]),
+                                   teacher: TimetableDisplayText.cardLine(teacher), room: rooms[0],
+                                   otherSubjects: others(subjects), otherRooms: others(rooms))
     }
 
     private func names(for block: TimetableSchedule.GridBlock) -> TimetableLessonNames {
@@ -248,15 +273,18 @@ struct WidgetSnapshotBuilder {
         }.filter { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: isMappedInternational) }
             .sorted { ($0.change_date, $0.firstPeriodNumber, $0.period, $0.displayClassName) <
                       ($1.change_date, $1.firstPeriodNumber, $1.period, $1.displayClassName) }
-        return ScheduleChange.sourceRowGroups(filtered).prefix(Self.maximumChanges).compactMap { group in
-            guard let change = group.first else { return nil }
+        return ChangeListRow.rows(filtered, comparison: comparison(for:)).prefix(Self.maximumChanges).compactMap { row in
+            guard let change = row.group.first else { return nil }
             let period = change.period.isEmpty
                 ? String(localized: "時限未記載", comment: "Missing period in the timetable changes list.")
                 : TimetableDisplayText.changePeriod(change)
-            let summary = comparison(for: change).summaryParts
-                .map { TimetableDisplayText.kana($0.text) }.joined(separator: ChangeComparison.separator)
+            let summary = ChangeComparison.text((row.combinedParts ?? comparison(for: change).summaryParts).map { part in
+                var part = part
+                part.text = TimetableDisplayText.kana(part.text)
+                return part
+            })
             return WidgetSnapshot.Change(day: change.change_date, dateText: TimetableDisplayText.changeDate(change),
-                                         classes: TimetableDisplayText.classNames(group.map(\.displayClassName)),
+                                         classes: TimetableDisplayText.classNames(row.group.map(\.displayClassName)),
                                          period: period, summary: summary)
         }
     }

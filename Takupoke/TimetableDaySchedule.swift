@@ -395,11 +395,14 @@ extension TimetableDaySchedule {
             guard ordinaryCardTime(block, on: day, className: className) != nil else { return [] }
             clocks = activityTimes(block, on: day, className: className).map { Optional($0) }
         }
-        return clocks.compactMap { clock in
-            guard let ends = clock?.components(separatedBy: "〜"), ends.count == 2,
-                  let start = Self.minutes(ends[0]), let end = Self.minutes(ends[1]), start < end else { return nil }
-            return start..<end
-        }
+        return clocks.compactMap(Self.minuteRange)
+    }
+
+    /// The minutes from midnight of a 「08:50〜09:35」 time.
+    static func minuteRange(_ clock: String?) -> Range<Int>? {
+        guard let ends = clock?.components(separatedBy: "〜"), ends.count == 2,
+              let start = minutes(ends[0]), let end = minutes(ends[1]), start < end else { return nil }
+        return start..<end
     }
     func isInProgress(_ block: TimetableSchedule.GridBlock, on day: SchoolDate,
                       className: String, now: Date) -> Bool {

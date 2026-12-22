@@ -1090,7 +1090,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@・%@"
+            "value": "%@　%@"
           }
         }
       }
@@ -8006,6 +8006,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "休講"
+          }
+        }
+      }
+    },
+    "休講・補講": {
+      "comment": "Kind of a timetable changes row that shows a canceled lesson and the make-up lesson held in its place.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled · Make-up"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "休講・補講"
           }
         }
       }

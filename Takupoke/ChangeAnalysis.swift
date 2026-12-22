@@ -135,10 +135,9 @@ struct ScheduleChange: Codable, Equatable {
         isCancellation ? "休講" : (isMakeup ? "補講" : "変更")
     }
 
+    /// Every period with 「・」 and 「限」 (「5・6限」); a value that cannot be read stays as in the source.
     var displayPeriod: String {
-        if let retainedPeriods, !retainedPeriods.isEmpty {
-            return retainedPeriods.map(String.init).joined(separator: "・") + "限"
-        }
+        if let periods = detailPeriods { return periods.sorted().map(String.init).joined(separator: "・") + "限" }
         let value = period.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return "記載なし" }
         return value.range(of: "^[0-9]+$", options: .regularExpression) == nil ? period : "\(value)限"

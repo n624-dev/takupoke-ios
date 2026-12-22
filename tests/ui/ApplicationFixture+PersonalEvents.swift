@@ -3,8 +3,10 @@ import Foundation
 /// #254: fictional calendars in place of EventKit, so no UI test reads a calendar or shows its prompt.
 /// Every day has one all-day event, one over the first lessons, and one in a second calendar.
 actor FixturePersonalEventSource: PersonalEventSource {
-    private static let first = PersonalCalendar(id: "fixture-calendar-a", title: "架空カレンダーA", account: "架空アカウント")
-    private static let second = PersonalCalendar(id: "fixture-calendar-b", title: "架空カレンダーB", account: "架空アカウント")
+    private static let first = PersonalCalendar(id: "fixture-calendar-a", title: "架空カレンダーA", account: "架空アカウントA", accountID: "a",
+                                                color: PersonalEventColor(red: 0.6, green: 0.3, blue: 0.8))
+    private static let second = PersonalCalendar(id: "fixture-calendar-b", title: "架空カレンダーB", account: "架空アカウントB", accountID: "b",
+                                                 color: PersonalEventColor(red: 0.2, green: 0.65, blue: 0.3))
     private var current: PersonalEventsAccess = .notDetermined
 
     private var refuses: Bool { ProcessInfo.processInfo.arguments.contains("--personal-events-denied") }
@@ -26,11 +28,11 @@ actor FixturePersonalEventSource: PersonalEventSource {
         while let midnight = day.dateInJapan(), midnight < end, let next = day.addingDays(1) {
             func timed(_ title: String, _ from: Int, _ to: Int, _ calendar: PersonalCalendar, location: String? = nil) -> PersonalEvent {
                 PersonalEvent(id: "\(title)|\(day.iso8601)", title: title, calendarTitle: calendar.title, location: location,
-                              span: .timed(start: midnight.addingTimeInterval(Double(from) * 60), end: midnight.addingTimeInterval(Double(to) * 60)))
+                              span: .timed(start: midnight.addingTimeInterval(Double(from) * 60), end: midnight.addingTimeInterval(Double(to) * 60)), color: calendar.color)
             }
             if calendars.contains(Self.first.id) {
                 result.append(PersonalEvent(id: "架空終日|\(day.iso8601)", title: "架空終日", calendarTitle: Self.first.title,
-                                            location: nil, span: .allDay(first: day, last: day)))
+                                            location: nil, span: .allDay(first: day, last: day), color: Self.first.color))
                 result.append(timed("架空面談", 9 * 60, 10 * 60, Self.first, location: "架空会議室"))
             }
             if calendars.contains(Self.second.id) { result.append(timed("架空夜の予定", 20 * 60, 21 * 60, Self.second)) }

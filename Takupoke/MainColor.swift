@@ -52,6 +52,14 @@ enum MainColor: String, CaseIterable, Identifiable {
         self == .yellow && scheme == .light
     }
 
+    /// Text on a shape filled with the color: white is unreadable on the bright ones.
+    var filledLabelColor: Color {
+        switch self {
+        case .yellow, .green, .orange: return .black
+        case .systemDefault, .blue, .red, .pink, .purple: return .white
+        }
+    }
+
     // Custom text and shapes need a concrete color; use the inherited accent
     // when the user has not selected an override.
     func displayColor(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {

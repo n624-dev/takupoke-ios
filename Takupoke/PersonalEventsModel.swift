@@ -8,6 +8,9 @@ struct PersonalCalendar: Identifiable, Hashable, Sendable {
     let title: String
     /// The account that holds the calendar, such as iCloud.
     let account: String
+    /// Two accounts can have the same name.
+    let accountID: String
+    var color: PersonalEventColor? = nil
 }
 
 enum PersonalEventsAccess: Sendable { case notDetermined, allowed, denied }
@@ -42,9 +45,17 @@ actor EventKitPersonalEventSource: PersonalEventSource {
     func calendars() -> [PersonalCalendar] {
         guard access() == .allowed else { return [] }
         return store.calendars(for: .event).map { calendar in
-            PersonalCalendar(id: calendar.calendarIdentifier, title: calendar.title, account: calendar.source?.title ?? "")
+            PersonalCalendar(id: calendar.calendarIdentifier, title: calendar.title, account: calendar.source?.title ?? "",
+                             accountID: calendar.source?.sourceIdentifier ?? "", color: Self.color(calendar))
         }
-        .sorted { ($0.account, $0.title, $0.id) < ($1.account, $1.title, $1.id) }
+        .sorted { ($0.account, $0.accountID, $0.title, $0.id) < ($1.account, $1.accountID, $1.title, $1.id) }
+    }
+
+    private static func color(_ calendar: EKCalendar?) -> PersonalEventColor? {
+        guard let source = calendar?.cgColor else { return nil }
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        guard UIColor(cgColor: source).getRed(&red, green: &green, blue: &blue, alpha: nil) else { return nil }
+        return PersonalEventColor(red: red, green: green, blue: blue)
     }
 
     func events(in calendars: Set<String>, from start: Date, to end: Date) -> [PersonalEvent] {
@@ -75,7 +86,8 @@ actor EventKitPersonalEventSource: PersonalEventSource {
         // Repeated events share an identifier; the start tells them apart.
         return PersonalEvent(id: "\(value.calendarItemIdentifier)|\(start.timeIntervalSinceReferenceDate)",
                              title: title.isEmpty ? String(localized: "（タイトルなし）", comment: "Shown for a calendar event without a title.") : title,
-                             calendarTitle: value.calendar?.title ?? "", location: location.isEmpty ? nil : location, span: span)
+                             calendarTitle: value.calendar?.title ?? "", location: location.isEmpty ? nil : location, span: span,
+                             color: color(value.calendar))
     }
 }
 
@@ -130,6 +142,16 @@ final class PersonalEventsModel: ObservableObject {
     var active: Bool { enabled && access == .allowed && !chosen.isEmpty }
 
     func items(on day: SchoolDate) -> [PersonalEventDay.Item] { active ? days[day] ?? [] : [] }
+
+    /// What the timetable shows of one week. A prepared week page is built again only when this changes.
+    func timetableRevision(of week: SchoolDate) -> [String] {
+        guard active else { return [] }
+        let items = (0..<7).compactMap { week.addingDays($0) }.flatMap { day in days[day]?.map { (day, $0) } ?? [] }
+        guard !items.isEmpty else { return [] }
+        return [String(showsInTimetable)] + items.flatMap { day, item in
+            [day.iso8601, item.event.id, item.event.title, item.minutes.map { "\($0)" } ?? "", item.event.color.map { "\($0)" } ?? ""]
+        }
+    }
 
     /// Asks for the permission the first time the link is turned on; without it the link stays off.
     func setEnabled(_ value: Bool) {

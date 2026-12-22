@@ -14,8 +14,8 @@ extension TimetableView {
             // #258: by date, then by period number (「10限」 after 「9限」), then class.
             .sorted { ($0.change_date, $0.firstPeriodNumber, $0.period, $0.displayClassName) <
                       ($1.change_date, $1.firstPeriodNumber, $1.period, $1.displayClassName) }
-        let visible = ScheduleChange.sourceRowGroups(filtered)
-        let days = Dictionary(grouping: visible.indices) { visible[$0].first?.change_date ?? "" }
+        let visible = ChangeListRow.rows(filtered, comparison: presentation.comparison(for:))
+        let days = Dictionary(grouping: visible.indices) { visible[$0].group.first?.change_date ?? "" }
         let dates = days.keys.sorted()
         let pending = listClasses.isEmpty ? [] : (changes?.pendingTargets(for: listClasses) ?? []).filter { target in
             guard let date = SchoolDate(iso8601: target.date) else { return false }
@@ -66,32 +66,29 @@ extension TimetableView {
             } else {
                 // #258: one heading per date; the rows below it do not repeat the date.
                 ForEach(dates, id: \.self) { date in
-                    if let first = days[date]?.first.flatMap({ visible[$0].first }) {
+                    if let first = days[date]?.first.flatMap({ visible[$0].group.first }) {
                         Text(TimetableDisplayText.changeDate(first))
                             .font(.subheadline.weight(.semibold))
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("change-list-date-\(date)")
                     }
                     ForEach(days[date] ?? [], id: \.self) { index in
-                        let group = visible[index]
+                        let row = visible[index], group = row.group
                         if let change = group.first {
-                            let selection = presentation.changeSelection(for: change, classes: listClasses)
-                            if group.count == 1 {
-                                Button { showDetail { selectedChange = selection } } label: {
-                                    changeRowLabel(change, classes: [change.displayClassName], parts: selection.comparison.summaryParts)
-                                }
-                                    .buttonStyle(.plain)
-                            } else {
-                                Menu {
-                                    ForEach(group, id: \.displayClassName) { member in
-                                        Button(TimetableDisplayText.className(member.displayClassName)) {
-                                            showDetail { selectedChange = presentation.changeSelection(for: member, classes: listClasses) }
-                                        }
+                            // A row for several classes opens like any other; the detail lists the other classes.
+                            Button {
+                                showDetail {
+                                    var selection = presentation.changeSelection(for: change, classes: listClasses)
+                                    selection.additionalAffiliations = group.dropFirst().map {
+                                        presentation.changeSelection(for: $0, classes: listClasses)
                                     }
-                                } label: {
-                                    changeRowLabel(change, classes: group.map(\.displayClassName), parts: selection.comparison.summaryParts)
+                                    selectedChange = selection
                                 }
+                            } label: {
+                                changeRowLabel(row, change, classes: group.map(\.displayClassName),
+                                               parts: row.combinedParts ?? presentation.comparison(for: change).summaryParts)
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -99,7 +96,7 @@ extension TimetableView {
         } header: { Text("時間割変更一覧") }
     }
 
-    private func changeRowLabel(_ change: ScheduleChange, classes: [String], parts: [ChangeComparison.Part]) -> some View {
+    private func changeRowLabel(_ row: ChangeListRow, _ change: ScheduleChange, classes: [String], parts: [ChangeComparison.Part]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             let period = change.period.isEmpty ? String(localized: "時限未記載", comment: "Missing period in the timetable changes list.") : TimetableDisplayText.changePeriod(change)
             Text(String(localized: "\(TimetableDisplayText.classNames(classes)) · \(period)", comment: "Timetable change row metadata under its date heading. Arguments are the class names and period label."))
@@ -110,10 +107,10 @@ extension TimetableView {
             if change.detailPeriods == nil {
                 Text("時間割・ホームに未反映").font(.caption).foregroundStyle(.secondary)
             }
-            if !change.displayedNote.isEmpty { Text(TimetableDisplayText.kana(change.displayedNote)).font(.caption).foregroundStyle(.secondary) }
+            ForEach(row.notes, id: \.self) { Text(TimetableDisplayText.kana($0)).font(.caption).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // The plain button and the menu only take touches on drawn content;
+        // The plain button only takes touches on drawn content;
         // the whole row, including its blank space, opens the change.
         .contentShape(Rectangle())
     }
@@ -121,7 +118,7 @@ extension TimetableView {
     /// The row's parts in one text, the emphasized ones bold.
     private static func summary(_ parts: [ChangeComparison.Part]) -> AttributedString {
         parts.enumerated().reduce(into: AttributedString()) { text, item in
-            if item.offset > 0 { text += AttributedString(ChangeComparison.separator) }
+            if item.offset > 0 { text += AttributedString(ChangeComparison.separator(after: parts[item.offset - 1])) }
             var part = AttributedString(TimetableDisplayText.kana(item.element.text))
             if item.element.emphasized { part.inlinePresentationIntent = .stronglyEmphasized }
             text += part

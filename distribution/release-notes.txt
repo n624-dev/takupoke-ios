@@ -1,21 +1,15 @@
-・端末のカレンダーの予定を、時間割に重ねて表示できます。「設定」→「個人予定」で連携をオンにし、表示するカレンダーを選びます。授業と重なる予定は授業カードに印が付き、終日や授業時間外の予定は日付の下に出ます。ホームの「今日の予定」にも表示できます。予定は読み取るだけで、保存や送信はしません。
-・時間割の「通常」「変更込み」の切り替えを、「変更」のオン・オフに変えました。これまでの選択は引き継ぎます。
-・「今週の時間割」ウィジェットを、アプリの時間割と同じ形にしました。科目・教員・教室の略称を表示します。
-・カウントダウンのウィジェットを、残りの日数と日付が見やすい形にしました。
-・ほかのウィジェットも、行が枠に収まるようにし、余白がある大きさでは文字を大きくしました。
-・カウントダウンの詳細の「自分で設定する予定として登録」をなくしました。登録済みの予定はそのまま残ります。
-・授業詳細から開いたシラバスが、すぐ閉じたり、閉じると授業詳細まで閉じたりする問題を修正しました。科目データが未取得のときは、取得画面へのリンクを表示します。
-・AltStore Classic 2.3 で入れた場合に、バックグラウンド更新が「許可されていません」になる問題に対応しました。
-・起動時の読み込みと、ホーム・設定・時間割の画面更新の無駄を減らしました。
-・失敗したときのメッセージを短くしました。
+・時間割の個人予定を、カレンダーの色の四角で、始まりから終わりまでの時刻に合わせて表示するようにしました。授業とちょうど同じ時間の予定は枠で囲みます。「個人予定」をオフにすると、予定は日付の下に小さく出ます。
+・「設定」→「個人予定」のカレンダーを、アカウントごとに分け、カレンダーの色で選べるようにしました。
+・「次の授業」と「今日の時間割」のウィジェットを「時限・時刻・科目名」の順にそろえ、中サイズでは1件を1行にしました。
+・ウィジェットの長い科目名や教室名は、半角カタカナや略称も使って、なるべく省略せずに表示します。
+・ロック画面の「次の授業」と「カウントダウン」のウィジェットの配置を整えました。
+・変更一覧で、同じ時限の休講と補講を1行にまとめるようにしました。複数のクラスに共通の変更も、1回のタップで詳細が開きます。
+・起動時の時間割の準備の一部を、画面の処理と分けて行うようにしました。
 
-• Calendar events from your device can be shown over the timetable. In Settings > Personal Events, turn on the link and choose calendars. Lessons that overlap an event are marked, and all-day events and events outside lessons appear below the date. They can also appear in Today’s Timetable on Home. Events are only read, never saved or sent.
-• The Regular and With Changes views are now a single Changes switch. Your previous choice is kept.
-• The weekly timetable widget now looks like the timetable in the app, with the short names of subjects, teachers and rooms.
-• The countdown widget shows the days left and the dates more clearly.
-• Rows in the other widgets fit their frames, and text is larger where there is room.
-• Removed Add as a Personal Event from countdown details. Events you already added stay.
-• Fixed the syllabus opened from lesson details closing right away, or closing the lesson details with it. When the syllabus data is not downloaded yet, a link to download it is shown.
-• Addressed background updates showing as not permitted when installed with AltStore Classic 2.3.
-• Reduced unnecessary work when the app starts and when Home, Settings and the timetable update.
-• Shorter messages when something fails.
+• Personal events in the timetable are now boxes in the calendar’s color, placed from their start to their end time. An event at exactly the same time as a lesson is a frame around it. With Personal Events off, events appear in small text below the date.
+• In Settings > Personal Events, calendars are grouped by account and chosen by their color.
+• The next lesson and today’s timetable widgets now show the periods, time and subject in that order, with one line per lesson in the medium size.
+• Widgets use half-width katakana and short names for long subjects and rooms, so that fewer are cut off.
+• Tidied the layout of the next lesson and countdown widgets on the Lock Screen.
+• The list of timetable changes now shows a canceled lesson and the make-up lesson in the same periods in one row. A change shared by several classes opens its details with one tap.
+• Part of the timetable’s preparation at startup now runs apart from the screen’s own work.

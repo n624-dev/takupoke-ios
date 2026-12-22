@@ -5,6 +5,15 @@ import UIKit
 enum PersonalEventStyle {
     static let color = Color.teal
     static let symbol = "person.crop.circle"
+
+    static func color(_ value: PersonalEventColor?) -> Color {
+        value.map { Color(.sRGB, red: $0.red, green: $0.green, blue: $0.blue) } ?? color
+    }
+
+    /// Opaque, so that nothing of a covered lesson shows through.
+    static func fill(_ value: PersonalEventColor?, in scheme: ColorScheme) -> Color {
+        Color(uiColor: .secondarySystemGroupedBackground).mix(with: color(value), by: scheme == .dark ? 0.42 : 0.22, in: .device)
+    }
 }
 
 /// 設定 → 個人予定 (#254).
@@ -26,18 +35,14 @@ struct PersonalEventsSettingsView: View {
                 Text("端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、保存や送信はしません。")
             }
             if model.enabled && model.access == .allowed {
-                Section("表示するカレンダー") {
-                    if model.calendars.isEmpty { Text("カレンダーがありません。").foregroundStyle(.secondary) }
-                    ForEach(model.calendars) { calendar in
-                        Toggle(isOn: Binding(get: { model.chosen.contains(calendar.id) }, set: { model.choose(calendar, $0) })) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: calendar.title)
-                                if !calendar.account.isEmpty {
-                                    Text(verbatim: calendar.account).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        .accessibilityIdentifier("personal-calendar-\(calendar.id)")
+                if model.calendars.isEmpty {
+                    Section("表示するカレンダー") { Text("カレンダーがありません。").foregroundStyle(.secondary) }
+                }
+                ForEach(accounts, id: \.id) { account in
+                    Section {
+                        ForEach(account.calendars) { calendar in calendarRow(calendar) }
+                    } header: {
+                        if account.name.isEmpty { Text("表示するカレンダー") } else { Text(verbatim: account.name) }
                     }
                 }
                 Section("表示する場所") {
@@ -51,10 +56,38 @@ struct PersonalEventsSettingsView: View {
         .navigationTitle("個人予定")
         .onAppear { model.refresh() }
     }
+
+    private var accounts: [(id: String, name: String, calendars: [PersonalCalendar])] {
+        Dictionary(grouping: model.calendars, by: \.accountID)
+            .map { (id: $0.key, name: $0.value[0].account, calendars: $0.value) }
+            .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+    }
+
+    /// As in the Calendar app: a filled circle in the calendar's color is shown, an empty one is not.
+    private func calendarRow(_ calendar: PersonalCalendar) -> some View {
+        let chosen = model.chosen.contains(calendar.id)
+        return Button { model.choose(calendar, !chosen) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .symbolRenderingMode(chosen ? .palette : .monochrome)
+                    .foregroundStyle(chosen ? Color.white : PersonalEventStyle.color(calendar.color), PersonalEventStyle.color(calendar.color))
+                    .accessibilityHidden(true)
+                Text(verbatim: calendar.title).foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("personal-calendar-\(calendar.id)")
+    }
 }
 
 struct PersonalEventRow: View {
     let item: PersonalEventDay.Item
+    /// The day's list tells the calendars apart; Home only tells personal events from lessons.
+    var showsCalendar = false
 
     static func time(_ item: PersonalEventDay.Item) -> String {
         guard let minutes = item.minutes else { return String(localized: "終日", comment: "A calendar event that covers the whole day.") }
@@ -69,12 +102,19 @@ struct PersonalEventRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: PersonalEventStyle.symbol).foregroundStyle(PersonalEventStyle.color).accessibilityHidden(true)
+            if showsCalendar {
+                Image(systemName: "circle.fill").font(.caption2).foregroundStyle(PersonalEventStyle.color(item.event.color)).accessibilityHidden(true)
+            } else {
+                Image(systemName: PersonalEventStyle.symbol).foregroundStyle(PersonalEventStyle.color).accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.event.title)
                 Text(verbatim: Self.time(item)).font(.subheadline).foregroundStyle(.secondary)
                 if let location = item.event.location {
                     Text(verbatim: location).font(.caption).foregroundStyle(.secondary)
+                }
+                if showsCalendar && !item.event.calendarTitle.isEmpty {
+                    Text(verbatim: item.event.calendarTitle).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -100,12 +140,7 @@ struct PersonalEventDayView: View {
         List {
             Section(JapaneseDateDisplay.monthDayWithWeekday(day)) {
                 if items.isEmpty { Text("個人予定はありません。").foregroundStyle(.secondary) }
-                ForEach(items, id: \.self) { item in
-                    VStack(alignment: .leading, spacing: 2) {
-                        PersonalEventRow(item: item)
-                        Text(verbatim: item.event.calendarTitle).font(.caption).foregroundStyle(.secondary).padding(.leading, 28)
-                    }
-                }
+                ForEach(items, id: \.self) { PersonalEventRow(item: $0, showsCalendar: true) }
             }
         }
         .navigationTitle("個人予定")
@@ -114,34 +149,40 @@ struct PersonalEventDayView: View {
     }
 }
 
-/// Below the date: the events outside the lessons, and the way to every event of the day. The prepared
-/// week pages are not built again when the calendars change, so this and the badge observe the model.
-struct PersonalEventStrip: View {
+/// Below the date. Off: one line for each event, an all-day event by its name and another by its color and start.
+/// On: only the all-day events, as the others are boxes over the lessons.
+struct PersonalEventHeader: View {
     let day: SchoolDate
-    /// The minutes each card of the day is in session.
-    let lessons: [[Range<Int>]]
+    let items: [PersonalEventDay.Item]
+    let showsBoxes: Bool
     let open: () -> Void
-    @ObservedObject private var model = PersonalEventsModel.shared
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let items = model.showsInTimetable ? model.items(on: day) : []
-        if !items.isEmpty {
-            let first = PersonalEventDay(items: items, lessons: lessons).strip.first
+        let shown = showsBoxes ? items.filter { $0.minutes == nil } : items
+        if !shown.isEmpty {
             Button(action: open) {
-                VStack(spacing: 1) {
-                    if let first {
-                        Text(verbatim: first.event.title).lineLimit(2)
-                        if items.count > 1 { Text(verbatim: "+\(items.count - 1)").fontWeight(.semibold) }
-                    } else {
-                        Label { Text(verbatim: "\(items.count)") } icon: { Image(systemName: PersonalEventStyle.symbol) }
-                            .labelStyle(.titleAndIcon)
+                VStack(spacing: showsBoxes ? 2 : 1) {
+                    ForEach(shown, id: \.self) { item in
+                        if let minutes = item.minutes {
+                            HStack(spacing: 3) {
+                                Circle().fill(PersonalEventStyle.color(item.event.color)).frame(width: 6, height: 6)
+                                Text(verbatim: PersonalEventBoxText.clock(minutes.lowerBound)).monospacedDigit()
+                            }
+                        } else if showsBoxes {
+                            Text(verbatim: item.event.title).fontWeight(.semibold)
+                                .padding(.horizontal, 1).padding(.vertical, 1)
+                                .frame(maxWidth: .infinity)
+                                .background(PersonalEventStyle.fill(item.event.color, in: scheme), in: RoundedRectangle(cornerRadius: 5))
+                                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(PersonalEventStyle.color(item.event.color)))
+                        } else {
+                            Text(verbatim: item.event.title)
+                        }
                     }
                 }
                 .font(.caption2)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 2).padding(.vertical, 3)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity)
-                .background(PersonalEventStyle.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -152,28 +193,125 @@ struct PersonalEventStrip: View {
     }
 }
 
-/// Marks a lesson that overlaps personal events. The lesson keeps its own tap; the date's strip lists them.
-struct PersonalEventBadge: ViewModifier {
-    let day: SchoolDate
-    let lesson: [Range<Int>]
-    @ObservedObject private var model = PersonalEventsModel.shared
+/// The time a box can show below its name without wrapping it: the whole range on one line, the range on
+/// three lines, only the start, or nothing.
+@MainActor
+struct PersonalEventBoxText {
+    let time: [String]
 
-    init(day: SchoolDate, lesson: [Range<Int>]) {
-        self.day = day
-        self.lesson = lesson
+    init(_ item: PersonalEventDay.Item, width: CGFloat, height: CGFloat, name: UIFont, clock font: UIFont) {
+        guard let minutes = item.minutes else { time = []; return }
+        let measurements = ApplicationData.shared.textMeasurements
+        let start = Self.clock(minutes.lowerBound), end = Self.clock(minutes.upperBound)
+        let separator = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? "–" : "〜"
+        func fits(_ lines: [String], below nameHeight: CGFloat) -> Bool {
+            nameHeight + CGFloat(lines.count) * font.lineHeight + 2 <= height
+                && lines.allSatisfy { measurements.fits($0, font: font, width: width, lines: 1) }
+        }
+        let whole = measurements.height(item.event.title, font: name, width: width)
+        if minutes.isEmpty { time = fits([start], below: name.lineHeight) ? [start] : [] }
+        else if fits([start + separator + end], below: name.lineHeight) { time = [start + separator + end] }
+        else if fits([start, separator, end], below: whole) { time = [start, separator, end] }
+        else { time = fits([start], below: whole) ? [start] : [] }
     }
 
-    func body(content: Content) -> some View {
-        let items = model.showsInTimetable && !lesson.isEmpty
-            ? model.items(on: day).filter { PersonalEventDay.overlaps($0, lesson) } : []
-        content
-            .overlay(alignment: .topTrailing) {
-                // In the space the card's rounded corner leaves, clear of its text.
-                if !items.isEmpty {
-                    Circle().fill(PersonalEventStyle.color).frame(width: 7, height: 7)
-                        .allowsHitTesting(false).accessibilityHidden(true)
+    /// Without a leading zero, as a narrow box has no room for one. The end of a day is 24:00.
+    static func clock(_ minute: Int) -> String { String(format: "%d:%02d", minute / 60, minute % 60) }
+}
+
+/// The timed events of one day over its lessons, which stay where they are.
+struct PersonalEventBoxes: View {
+    let day: SchoolDate
+    let boxes: [PersonalEventGrid.Box]
+    let width: CGFloat
+    let scale: CGFloat
+    let open: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    private var nameFont: UIFont { .systemFont(ofSize: 11 * scale, weight: .semibold) }
+    private var clockFont: UIFont { .systemFont(ofSize: 9 * scale) }
+
+    var body: some View {
+        ForEach(Array(boxes.enumerated()), id: \.offset) { _, box in
+            switch box.style {
+            case .filled(let lane, let lanes): filled(box, lane: lane, lanes: lanes)
+            case .frame(let index, let count): frame(box, index: index, count: count)
+            }
+        }
+    }
+
+    private func filled(_ box: PersonalEventGrid.Box, lane: Int, lanes: Int) -> some View {
+        let laneWidth = width / CGFloat(lanes)
+        let text = PersonalEventBoxText(box.item, width: laneWidth - 4, height: box.height, name: nameFont, clock: clockFont)
+        let nameHeight = box.height - 2 - CGFloat(text.time.count) * clockFont.lineHeight
+        let shape = RoundedRectangle(cornerRadius: 6)
+        return button(box.item) {
+            VStack(spacing: 0) {
+                Text(verbatim: box.item.event.title)
+                    .font(Font(nameFont))
+                    .lineLimit(max(1, Int(nameHeight / nameFont.lineHeight)))
+                ForEach(Array(text.time.enumerated()), id: \.offset) { _, line in
+                    Text(verbatim: line).font(Font(clockFont)).lineLimit(1)
                 }
             }
-            .accessibilityValue(items.isEmpty ? "" : String(localized: "重なる個人予定、\(items.map(\.event.title).joined(separator: "、"))", comment: "VoiceOver for a lesson that overlaps the user's calendar events. Argument is their titles."))
+            .multilineTextAlignment(.center)
+            .padding(.top, 1).padding(.horizontal, 2)
+            .frame(width: laneWidth, height: box.height, alignment: .top)
+            .background(PersonalEventStyle.fill(box.item.event.color, in: scheme), in: shape)
+            .overlay(shape.strokeBorder(PersonalEventStyle.color(box.item.event.color)))
+            .clipShape(shape)
+            .contentShape(shape)
+        }
+        .offset(x: CGFloat(lane) * laneWidth, y: box.y)
+    }
+
+    /// Only the name takes touches; the lesson inside the frame keeps its own.
+    @ViewBuilder private func frame(_ box: PersonalEventGrid.Box, index: Int, count: Int) -> some View {
+        let color = PersonalEventStyle.color(box.item.event.color)
+        let line: CGFloat = count > 2 ? 1.5 : 2, step: CGFloat = count > 2 ? 1.5 : 2.5
+        let inset = CGFloat(index) * step, inner = CGFloat(count - 1) * step + line + 0.5
+        RoundedRectangle(cornerRadius: max(0, 10 - inset)).strokeBorder(color, lineWidth: line)
+            .frame(width: max(0, width - inset * 2), height: max(0, box.height - inset * 2))
+            .offset(x: inset, y: box.y + inset)
+            .allowsHitTesting(false).accessibilityHidden(true)
+        // The last strip that fits inside the frame also names the events that have none.
+        let strips = max(1, Int((box.height - inner * 2 + scale) / (15 * scale)))
+        if index < strips {
+            let title = index == strips - 1 && count > strips
+                ? frameTitles(at: box.y).dropFirst(index).joined(separator: "、") : box.item.event.title
+            button(box.item, title: title) {
+                Text(verbatim: title).font(Font(nameFont)).lineLimit(1)
+                    .frame(width: max(0, width - inner * 2), height: 14 * scale)
+                    .background(PersonalEventStyle.fill(box.item.event.color, in: scheme), in: RoundedRectangle(cornerRadius: 4))
+                    .contentShape(Rectangle())
+            }
+            .offset(x: inner, y: box.y + inner + CGFloat(index) * 15 * scale)
+        }
+    }
+
+    /// The names of the nested frames at one height, from the outer one in.
+    private func frameTitles(at y: CGFloat) -> [String] {
+        boxes.compactMap { box -> (index: Int, title: String)? in
+            guard box.y == y, case .frame(let index, _) = box.style else { return nil }
+            return (index, box.item.event.title)
+        }
+        .sorted { $0.index < $1.index }.map(\.title)
+    }
+
+    private func button(_ item: PersonalEventDay.Item, title: String? = nil, @ViewBuilder label: () -> some View) -> some View {
+        Button(action: open, label: label)
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.primary)
+            .accessibilityLabel(Text(verbatim: title ?? item.event.title))
+            .accessibilityValue(Text(verbatim: PersonalEventRow.time(item)))
+            .accessibilityIdentifier("personal-event-box-\(day.iso8601)")
+    }
+}
+
+extension PersonalEventDay {
+    /// VoiceOver for a lesson that a box covers or frames.
+    static func overlapValue(_ items: [Item], lesson: [Range<Int>]) -> String {
+        let titles = items.filter { overlaps($0, lesson) }.map(\.event.title)
+        return titles.isEmpty ? "" : String(localized: "重なる個人予定、\(titles.joined(separator: "、"))", comment: "VoiceOver for a lesson that overlaps the user's calendar events. Argument is their titles.")
     }
 }
