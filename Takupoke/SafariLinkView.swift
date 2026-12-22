@@ -53,6 +53,11 @@ struct SafariPresenter: UIViewControllerRepresentable {
         context.coordinator.update(page: page, from: anchor) { binding.wrappedValue = nil }
     }
 
+    static func dismantleUIViewController(_ anchor: UIViewController, coordinator: Coordinator) {
+        // The lesson can leave the side pane while its browser is open.
+        coordinator.close()
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     @MainActor
@@ -65,26 +70,30 @@ struct SafariPresenter: UIViewControllerRepresentable {
         func update(page: SafariPage?, from anchor: UIViewController, onClose: @escaping () -> Void) {
             guard page?.id != shown else { return }
             shown = page?.id
-            opening?.cancel()
-            // After the browser's own close, `browser` is already nil and nothing is dismissed twice.
-            browser?.dismiss(animated: true)
-            browser = nil
+            close()
             guard let page else { return }
             opening = Task { @MainActor [weak self, weak anchor] in
                 // The subject choice can still be closing; UIKit refuses a second presentation meanwhile.
                 for _ in 0..<60 {
                     guard !Task.isCancelled, let self, let anchor else { return }
-                    if anchor.viewIfLoaded?.window != nil, anchor.presentedViewController == nil {
-                        self.present(page.url, from: anchor, onClose: onClose)
-                        return
-                    }
+                    if anchor.viewIfLoaded?.window != nil, anchor.presentedViewController == nil,
+                       self.present(page.url, from: anchor, onClose: onClose) { return }
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 }
                 if !Task.isCancelled { onClose() }
             }
         }
 
-        private func present(_ url: URL, from anchor: UIViewController, onClose: @escaping () -> Void) {
+        /// After the browser's own close, `browser` is already nil and nothing is dismissed twice.
+        func close() {
+            opening?.cancel()
+            opening = nil
+            if browser?.presentingViewController != nil { browser?.dismiss(animated: true) }
+            browser = nil
+        }
+
+        /// False when UIKit refused the presentation; the caller tries again.
+        private func present(_ url: URL, from anchor: UIViewController, onClose: @escaping () -> Void) -> Bool {
             let browser = SafariLinkView.makeController(url: url)
             let delegate = SafariLinkView.Coordinator { [weak self] in
                 self?.browser = nil
@@ -92,9 +101,11 @@ struct SafariPresenter: UIViewControllerRepresentable {
             }
             browser.delegate = delegate
             browser.modalPresentationStyle = .fullScreen
+            anchor.present(browser, animated: true)
+            guard browser.presentingViewController != nil else { return false }
             self.delegate = delegate
             self.browser = browser
-            anchor.present(browser, animated: true)
+            return true
         }
     }
 }
