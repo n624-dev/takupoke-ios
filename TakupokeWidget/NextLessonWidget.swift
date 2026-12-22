@@ -97,8 +97,11 @@ private struct PeriodLabel: View {
 }
 
 private extension View {
-    /// Larger text while everything still fits the height; never smaller than the user's text size.
-    func enlargedToFit(_ enabled: Bool = true) -> some View { modifier(EnlargedToFit(enabled: enabled)) }
+    /// Larger text while everything still fits; never smaller than the user's text size.
+    /// `wraps` is for text that may take more lines, where only the height counts.
+    func enlargedToFit(_ enabled: Bool = true, wraps: Bool = false) -> some View {
+        modifier(EnlargedToFit(enabled: enabled, axes: wraps ? .vertical : [.horizontal, .vertical]))
+    }
 }
 
 private extension EnvironmentValues {
@@ -109,10 +112,11 @@ private extension EnvironmentValues {
 private struct EnlargedToFit: ViewModifier {
     @Environment(\.dynamicTypeSize) private var size
     let enabled: Bool
+    let axes: Axis.Set
 
     func body(content: Content) -> some View {
         if enabled {
-            ViewThatFits(in: .vertical) {
+            ViewThatFits(in: axes) {
                 content.dynamicTypeSize(max(size, .accessibility1)).environment(\.showsEveryRow, true)
                 content.dynamicTypeSize(max(size, .xxxLarge)).environment(\.showsEveryRow, true)
                 content.dynamicTypeSize(max(size, .xLarge)).environment(\.showsEveryRow, true)
@@ -126,6 +130,8 @@ private struct EnlargedToFit: ViewModifier {
 
 /// One lesson as a row of the today's and next-lesson lists.
 private struct LessonRow: View {
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var typeSize
     let lesson: WidgetSnapshot.Lesson
     let showsClass: Bool
     var ended = false
@@ -138,7 +144,9 @@ private struct LessonRow: View {
                     Text(lesson.subject).font(.subheadline.weight(.medium)).lineLimit(1)
                     if lesson.changed { ChangedBadge() }
                 }
-                Text(details).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                // The room may take a second line at the accessibility sizes, except in the low medium size.
+                Text(details).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(typeSize.isAccessibilitySize && family != .systemMedium ? 2 : 1)
             }
             Spacer(minLength: 0)
         }
@@ -227,9 +235,13 @@ struct NextLessonView: View {
         case .accessoryInline: inline.widgetFrame()
         case .accessoryCircular: circular.widgetFrame()
         case .accessoryRectangular: rectangular.widgetFrame()
-        case .systemSmall: VStack(alignment: .leading, spacing: 4) { small }.enlargedToFit().widgetFrame()
-        default: list.enlargedToFit(family != .systemMedium).widgetFrame()
+        case .systemSmall: VStack(alignment: .leading, spacing: 4) { small }.enlargedToFit(wraps: showsMessage).widgetFrame()
+        default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage).widgetFrame()
         }
+    }
+
+    private var showsMessage: Bool {
+        if case .lessons = today { false } else { true }
     }
 
     private var message: String {
@@ -347,6 +359,12 @@ struct TodayTimetableView: View {
     @Environment(\.widgetFamily) private var family
     let entry: SnapshotEntry
 
+    /// Neither lessons nor a note, which take one line each.
+    private var showsMessage: Bool {
+        guard let day = entry.snapshot?.today(at: entry.date) else { return true }
+        return day.lessons.isEmpty && day.note == nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             WidgetHeading(text: NextLessonWidgetText.todayName)
@@ -378,7 +396,7 @@ struct TodayTimetableView: View {
                 WidgetMessage(text: NextLessonWidgetText.stale)
             }
         }
-        .enlargedToFit(family != .systemMedium)
+        .enlargedToFit(family != .systemMedium, wraps: showsMessage)
         .widgetFrame()
     }
 }
@@ -541,7 +559,7 @@ struct TimetableChangesView: View {
                         FittingRows(counts: Array((1...6).reversed()), total: changes.count) { index in
                             VStack(alignment: .leading, spacing: 0) {
                                 Text([changes[index].dateText, changes[index].period, changes[index].classes].filter { !$0.isEmpty }.joined(separator: "  "))
-                                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                    .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                                 Text(changes[index].summary).font(.subheadline).lineLimit(2)
                             }
                         }
@@ -551,7 +569,7 @@ struct TimetableChangesView: View {
                 WidgetMessage(text: NextLessonWidgetText.stale)
             }
         }
-        .enlargedToFit(family != .systemMedium)
+        .enlargedToFit(family != .systemMedium, wraps: true)
         .widgetFrame()
     }
 }
@@ -605,7 +623,7 @@ struct SchoolEventsView: View {
                 WidgetMessage(text: NextLessonWidgetText.stale)
             }
         }
-        .enlargedToFit(family != .systemMedium)
+        .enlargedToFit(family != .systemMedium, wraps: entry.snapshot?.upcomingEvents(at: entry.date)?.isEmpty ?? true)
         .widgetFrame()
     }
 }
@@ -672,19 +690,53 @@ struct CountdownView: View {
                 }
             }
         default:
-            VStack(spacing: 8) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    ViewThatFits(in: .vertical) {
-                        card(item.countdown, item.phase, number: 56)
-                        card(item.countdown, item.phase, number: 36, titleLines: 1)
-                        Text("\(item.countdown.title) \(short(item.phase))").font(.headline).lineLimit(1)
-                    }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                }
+            // One layout for every row, so that rows with and without dates look the same.
+            ViewThatFits(in: .vertical) {
+                rows(items) { card($0, $1, number: 56, titleLines: items.count == 3 ? 1 : 2, reservesDates: true) }
+                rows(items) { card($0, $1, number: 36, titleLines: 1, reservesDates: true) }
+                rows(items) { line($0, $1, showsDates: true) }
+                rows(items) { line($0, $1, showsDates: false) }
             }
         }
+    }
+
+    private func rows<Row: View>(_ items: [(countdown: WidgetSnapshot.Countdown, phase: WidgetSnapshot.CountdownPhase)],
+                                 @ViewBuilder row: @escaping (WidgetSnapshot.Countdown, WidgetSnapshot.CountdownPhase) -> Row) -> some View {
+        VStack(spacing: 8) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                row(item.countdown, item.phase)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+    }
+
+    /// The title beside the days left, which are never cut; for rows too low for a card.
+    private func line(_ countdown: WidgetSnapshot.Countdown, _ phase: WidgetSnapshot.CountdownPhase, showsDates: Bool) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(countdown.title).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                if showsDates, let dates = countdown.dateText {
+                    Text(dates).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
+                }
+            }
+            Spacer(minLength: 4)
+            Group {
+                if showsDates {
+                    Text(emphasized(phase, number: 36))
+                } else {
+                    Text(short(phase)).font(.headline.monospacedDigit())
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.4).layoutPriority(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(countdown, phase))
+    }
+
+    private func spoken(_ countdown: WidgetSnapshot.Countdown, _ phase: WidgetSnapshot.CountdownPhase) -> String {
+        [countdown.title, label(phase), countdown.dateText ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     private func short(_ phase: WidgetSnapshot.CountdownPhase) -> String {
@@ -694,17 +746,18 @@ struct CountdownView: View {
 
     /// The title, the days left with a large number (or 「今日」 and so on), and the dates.
     private func card(_ countdown: WidgetSnapshot.Countdown, _ phase: WidgetSnapshot.CountdownPhase, number: CGFloat,
-                      titleLines: Int = 2) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(countdown.title).font(.headline).lineLimit(titleLines).minimumScaleFactor(0.8)
+                      titleLines: Int = 2, reservesDates: Bool = false) -> some View {
+        let isExtraLarge = family == .systemExtraLarge
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(countdown.title).font(isExtraLarge ? .title2.weight(.semibold) : .headline).lineLimit(titleLines).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             Text(emphasized(phase, number: number)).lineLimit(1).minimumScaleFactor(0.3)
-            if let dates = countdown.dateText {
-                Text(dates).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
+            if let dates = countdown.dateText ?? (reservesDates ? " " : nil) {
+                Text(dates).font(isExtraLarge ? .title3 : .footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([countdown.title, label(phase), countdown.dateText ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+        .accessibilityLabel(spoken(countdown, phase))
     }
 
     private func emphasized(_ phase: WidgetSnapshot.CountdownPhase, number: CGFloat) -> AttributedString {
