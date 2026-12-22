@@ -19172,6 +19172,40 @@
         }
       }
     },
+    "「設定」→「個人予定」で連携をオンにしてカレンダーを選ぶと、端末のカレンダーの予定を時間割に重ねて表示します。": {
+      "comment": "Usage help for linking calendars.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Settings > Personal Events, turn on the link and choose calendars to show your device’s calendar events over the timetable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「設定」→「個人予定」で連携をオンにしてカレンダーを選ぶと、端末のカレンダーの予定を時間割に重ねて表示します。"
+          }
+        }
+      }
+    },
+    "授業と重なる予定は、授業カードの右上に印が付きます。日付の下の帯を押すと、その日の予定をすべて確認できます。": {
+      "comment": "Usage help for reading personal events in the timetable.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lessons that overlap an event have a mark in the top-right corner. Tap the strip below a date to see all of that day’s events."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授業と重なる予定は、授業カードの右上に印が付きます。日付の下の帯を押すと、その日の予定をすべて確認できます。"
+          }
+        }
+      }
+    },
     "自分用の名称": {
       "comment": "Field label in countdown.",
       "localizations": {
