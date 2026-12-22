@@ -8,7 +8,7 @@ trap 'exit 143' TERM
 python3 -m venv "$diagnostic_dir/python"
 diagnostic_python="$diagnostic_dir/python/bin/python"
 "$diagnostic_python" -m pip install --no-cache-dir --disable-pip-version-check \
-    Pillow==12.3.0 fonttools==4.61.1 reportlab==4.4.9
+    Pillow==13.0.0 fonttools==4.61.1 reportlab==4.4.9
 # Same consumed fictional generation, not a new independent quality dataset.
 "$diagnostic_python" -B tools/ocr-windows-transfer/prepare.py --output "$diagnostic_dir/inputs"
 CLANG_MODULE_CACHE_PATH="$diagnostic_dir/modules" swiftc -parse-as-library \
