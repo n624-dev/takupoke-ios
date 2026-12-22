@@ -7,13 +7,11 @@ struct SettingsView: View {
     @AppStorage(SyllabusLinkPolicy.storageKey) private var syllabusDepartmentID = ""
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
     @AppStorage("timetableSelectedClasses") private var selectedClasses = ""
-    @ObservedObject var materials: MaterialsModel
-    @ObservedObject var specialSchedules: SpecialSchedulesModel
-    @ObservedObject var schoolEvents: SchoolEventsModel
-    @ObservedObject var mappings: MappingModel
-    @EnvironmentObject private var links: LinksModel
-    @EnvironmentObject private var times: TimetableTimesModel
-    @EnvironmentObject private var syllabus: SyllabusModel
+    // Only handed on. The rows and screens that show these models observe them.
+    let materials: MaterialsModel
+    let specialSchedules: SpecialSchedulesModel
+    let schoolEvents: SchoolEventsModel
+    let mappings: MappingModel
     @State private var showingSetup = false
 
     private var colorSelection: Binding<MainColor> {
@@ -64,8 +62,7 @@ struct SettingsView: View {
                         HStack {
                             dataLabel("リンク・名称・授業時刻", systemImage: "arrow.down.circle")
                             Spacer()
-                            if (mappings.current != nil && mappings.updateAvailable) || (links.saved != nil && links.updateAvailable) || (times.current != nil && times.updateAvailable) || (syllabus.current != nil && syllabus.updateAvailable) { Text("更新あり").font(.caption).foregroundStyle(.orange) }
-                            else if mappings.failed || links.failed || times.failed || syllabus.failed { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+                            DistributedDataIndicator(mappings: mappings)
                         }
                     }
                 }
@@ -119,6 +116,22 @@ struct SettingsView: View {
                 SetupView(materials: materials, specialSchedules: specialSchedules, schoolEvents: schoolEvents,
                           mappings: mappings, finish: { showingSetup = false })
             }
+        }
+    }
+}
+
+private struct DistributedDataIndicator: View {
+    @ObservedObject var mappings: MappingModel
+    @EnvironmentObject private var links: LinksModel
+    @EnvironmentObject private var times: TimetableTimesModel
+    @EnvironmentObject private var syllabus: SyllabusModel
+
+    var body: some View {
+        if (mappings.current != nil && mappings.updateAvailable) || (links.saved != nil && links.updateAvailable) ||
+            (times.current != nil && times.updateAvailable) || (syllabus.current != nil && syllabus.updateAvailable) {
+            Text("更新あり").font(.caption).foregroundStyle(.orange)
+        } else if mappings.failed || links.failed || times.failed || syllabus.failed {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
         }
     }
 }
