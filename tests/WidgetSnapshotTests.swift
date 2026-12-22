@@ -165,6 +165,8 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(cards([at("A", 1...4), at("B", 1...2), at("C", 3...4), at("D", 5...6)]),
                        ["A:1-4 0/2 +0", "B:1-2 1/2 +0", "C:3-4 1/2 +0", "D:5-6 0/1 +0"])
         XCTAssertEqual(cards([at("A", 1...2), at("B", 1...2), at("C", 1...2)]), ["A:1-2 0/2 +0", "B:1-2 1/2 +1"])
+        XCTAssertEqual(cards([at("A", 1...4), at("B", 1...2), at("C", 1...2), at("D", 3...4)]),
+                       ["A:1-4 0/2 +0", "B:1-2 1/2 +1", "D:3-4 1/2 +0"], "C is hidden beside B, not beside D")
         XCTAssertEqual(cards([]), [])
         let late = WidgetSnapshot.Day(day: "2026-12-21", lessons: [at("E", 9...10)])
         XCTAssertEqual(WidgetSnapshot.weekPeriodCount([late]), 10)

@@ -19206,6 +19206,35 @@
         }
       }
     },
+    "widget.countdown.left %lld": {
+      "comment": "Days left in the Home Screen countdown widget. The number is drawn larger than the words.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days left"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あと%lld日"
+          }
+        }
+      }
+    },
     "widget.countdown.days %lld": {
       "comment": "Days left in the round Lock Screen countdown widget. Keep it as short as possible.",
       "localizations": {

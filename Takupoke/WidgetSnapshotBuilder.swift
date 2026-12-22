@@ -73,7 +73,8 @@ struct WidgetSnapshotBuilder {
                 if let index = countdownIndexes[card.id] { return index }
                 guard let dates = card.dates else { return nil }
                 countdownIndexes[card.id] = countdowns.count
-                countdowns.append(WidgetSnapshot.Countdown(title: card.title, start: dates.start.iso8601, end: dates.end.iso8601))
+                countdowns.append(WidgetSnapshot.Countdown(title: card.title, start: dates.start.iso8601, end: dates.end.iso8601,
+                    dateText: JapaneseDateDisplay.nearPeriod(iso8601: dates.start.iso8601, dates.end.iso8601, today: today)))
                 return countdowns.count - 1
             }
             entry.shortDateText = JapaneseDateDisplay.numericWithWeekday(day)

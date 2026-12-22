@@ -68,6 +68,8 @@ struct WidgetSnapshot: Codable, Equatable {
         var title: String
         var start: String
         var end: String
+        /// 「12月26日〜1月4日」 (nil in an older app's snapshot).
+        var dateText: String? = nil
     }
 
     static let currentVersion = 2
@@ -189,7 +191,7 @@ struct WidgetSnapshot: Codable, Equatable {
     }
 
     /// The cards of a day. A lesson shared by two classes is shown once; lessons at the same periods stand
-    /// side by side, and the ones beyond `weekLanes` are counted on the last lane's card.
+    /// side by side, and the ones beyond `weekLanes` are counted on the last lane's card they overlap.
     static func weekCards(_ day: Day) -> [WeekCard] {
         var lessons = [Lesson]()
         for lesson in day.lessons.sorted(by: { ($0.startPeriod, $1.endPeriod, $0.className) < ($1.startPeriod, $0.endPeriod, $1.className) })
@@ -200,9 +202,12 @@ struct WidgetSnapshot: Codable, Equatable {
         var cards = [WeekCard](), group = [(lesson: Lesson, lane: Int)](), groupEnd = 0
         func close() {
             let count = min(weekLanes, (group.map(\.lane).max() ?? 0) + 1)
-            let hidden = group.filter { $0.lane >= weekLanes }.count
             var shown = group.filter { $0.lane < weekLanes }.map { WeekCard(lesson: $0.lesson, lane: $0.lane, laneCount: count) }
-            if hidden > 0, let last = shown.lastIndex(where: { $0.lane == weekLanes - 1 }) { shown[last].hidden = hidden }
+            // A lesson has no lane only because a card in the last lane overlaps it; it is counted there.
+            for (lesson, lane) in group where lane >= weekLanes {
+                if let card = shown.firstIndex(where: { $0.lane == weekLanes - 1 && $0.lesson.startPeriod <= lesson.endPeriod
+                    && lesson.startPeriod <= $0.lesson.endPeriod }) { shown[card].hidden += 1 }
+            }
             cards += shown
             group = []
         }

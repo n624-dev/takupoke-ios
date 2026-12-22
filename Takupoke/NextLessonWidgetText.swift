@@ -68,6 +68,10 @@ enum NextLessonWidgetText {
     static func days(_ count: Int) -> String {
         String(localized: "widget.countdown.days \(count)", comment: "Days left in the round Lock Screen countdown widget. Keep it as short as possible.")
     }
+    /// The days left as the main text of the Home Screen countdown; the number is drawn larger.
+    static func daysLeft(_ count: Int) -> String {
+        String(localized: "widget.countdown.left \(count)", comment: "Days left in the Home Screen countdown widget. The number is drawn larger than the words.")
+    }
     static func period(_ start: Int, _ end: Int) -> String {
         start == end ? String(localized: "\(start)限") : String(localized: "\(start)〜\(end)限")
     }
