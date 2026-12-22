@@ -319,6 +319,9 @@ final class ApplicationData: ObservableObject {
         mappings.resumeAfterRetention()
         times.resumeAfterRetention()
         syllabus.resumeAfterRetention()
+        // These read on their own queues, alongside the saved names and times.
+        materials.loadIfNeeded()
+        specialSchedules.loadIfNeeded()
         if !mappings.ready || !schoolEvents.ready || !times.ready || !syllabus.ready {
             // Keep the initial loading row until the timetable can use the saved
             // names and times. A retry must not dismantle an existing tab.
@@ -338,8 +341,6 @@ final class ApplicationData: ObservableObject {
             guard UIApplication.shared.applicationState != .background else { return }
         }
         schoolEvents.setSourceChecksActive(true)
-        materials.loadIfNeeded()
-        specialSchedules.loadIfNeeded()
         schoolEvents.refreshAtStartup()
         updateCountdown()
         mappings.checkAtStartup()
