@@ -100,9 +100,6 @@ struct LessonDetailList<Fields: View>: View {
         .alert("シラバスを開けませんでした", isPresented: $openFailed) {
             Button("閉じる", role: .cancel) {}
         }
-        .fullScreenCover(item: $safariPage) { page in
-            SafariLinkView(url: page.url) { safariPage = nil }
-                .ignoresSafeArea()
-        }
+        .background(SafariPresenter(page: $safariPage))
     }
 }

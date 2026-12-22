@@ -1580,7 +1580,8 @@ precondition(!absent)
         from test_manual_input_lifecycle import block
         original = (ROOT / "Takupoke/SafariLinkView.swift").read_text()
         generated = app_test_project.instrument_browser_fixture(original)
-        method = block(generated, "func makeUIViewController(")
+        method = (block(generated, "func makeUIViewController(") + "\n" +
+                  block(generated, "static func makeController("))
         url_validator = block(generated, "static func fixtureBrowserURL(")
         window_observer = block(generated, "private static func observeFixtureBrowserWindow(")
         self.assertIn("[weak controller]", window_observer)
