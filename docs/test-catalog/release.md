@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`fe08b83102e50350167621cafd96eafc78e03797c1919b4eb554b7376223940b`
+`e1ecbfc3b499742546dd8faf6e396234a4bfc21f99573f7e89b33a3cad3d2b4a`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -60,6 +60,8 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 
 ## [tests/WidgetSnapshotTests.swift](../../tests/WidgetSnapshotTests.swift)
 
+- `testPublicationReusesOnlySuccessfulRevisionsWithAnExistingFile`
+- `testLateWidgetBuildCannotOverwriteNewerFileOrUndoRemoval`
 - `testShowsTheCurrentOrNextLessonFollowedByTheRestAndThenTheEndOfTheDay`
 - `testDaysOutsideTheSnapshotOrAnotherFormatAreStale`
 - `testClassIsShownOnlyForSeveralClasses`

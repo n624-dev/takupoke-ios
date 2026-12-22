@@ -1,7 +1,7 @@
 # カウントダウン・日付・通知・保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`833d953f32aa188aeb16d401f52d486da6128273f4659c0264a1cc0c313725de`
+`4ed558d6e4a958fdad14e6f056e9d6f3f039b81cebc24a9e51a4b784fb8bf4af`
 
 環境：Linux Swift／iOS 26.5・27.0シミュレータ
 
@@ -18,9 +18,11 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 
 ## [tests/CountdownTests.swift](../../tests/CountdownTests.swift)
 
+- `testEventIndexReusesOnlyEqualPayloadsAndTracksCompleteYears`
 - `testReservationPriorityUsesOnlyObservedSlotsAndExpiresPublicProofBeforeAddition`
 - `testJapaneseCalendarPhaseCoversLeapDayYearBoundaryAndSplitRanges`
 - `testHomeFilteringAndProgressDoNotDependOnReservation`
+- `testNoticeIndexRequiresCurrentEvidenceEvenForTheSameTarget`
 - `testNotificationDeadlineAndSourcePauseApplyOnlyToTheirOwnTargets`
 - `testAutomaticClassExamReservesEveryDayWithoutReplacingTodaysCard`
 - `testSchoolAutomaticPlansLaterPeriodsAndHonorsFixedAndUnconfirmedEvents`

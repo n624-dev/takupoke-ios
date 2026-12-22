@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`02ad49262a8e03e0d6e050bd489e7b386d0547292521f5913fc8910d8c477d82`
+`75c037d4df50b904ebac61382cd8bfd092e03d3223b9729ed1c25dea03922546`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -61,6 +61,7 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 
 ## [tests/test_notification_settings_lifecycle.py](../../tests/test_notification_settings_lifecycle.py)
 
+- `test_bursts_read_final_values_even_during_reconciliation`
 - `test_countdown_observers_refresh_available_data_and_hold_during_cleanup`
 - `test_background_reservation_and_execution_preserve_separate_diagnostics`
 - `test_disabling_update_notices_removes_owned_ids_now_and_after_a_late_write`
