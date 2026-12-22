@@ -20,12 +20,22 @@ struct WidgetSnapshot: Codable, Equatable {
         var subject: String
         var room: String
         var changed: Bool
+        /// The short names on the timetable's cards, for the week widget (nil in an older app's snapshot).
+        var cell: Cell? = nil
+    }
+
+    struct Cell: Codable, Equatable {
+        var subject: String
+        var teacher: String
+        var room: String
     }
 
     struct Day: Codable, Equatable {
         var day: String
         /// The day's heading in the week widget, formatted by the app (JapaneseDateDisplay.monthDayWithWeekday).
         var dateText = ""
+        /// 「12/22（火）」 for the week widget's narrow columns (nil in an older app's snapshot).
+        var shortDateText: String? = nil
         /// Canceled lessons are left out.
         var lessons: [Lesson]
         /// A full-day event title (for example a day without classes), shown when there are no lessons.
@@ -160,6 +170,50 @@ struct WidgetSnapshot: Codable, Equatable {
         guard readable else { return nil }
         let days = (0..<5).compactMap { offset in Self.day(monday, adding: offset).flatMap { day in self.days.first { $0.day == day } } }
         return days.count == 5 ? days : nil
+    }
+
+    /// A card of the week widget: a lesson over its periods, in one of the lanes its overlapping lessons share.
+    struct WeekCard: Equatable {
+        let lesson: Lesson
+        let lane: Int
+        let laneCount: Int
+        /// Overlapping lessons that found no lane.
+        var hidden = 0
+    }
+
+    static let weekLanes = 2
+
+    /// The rows of the week widget: at least 8 periods, as in the timetable (#259).
+    static func weekPeriodCount(_ week: [Day]) -> Int {
+        max(8, week.flatMap { $0.lessons.map(\.endPeriod) }.max() ?? 0)
+    }
+
+    /// The cards of a day. A lesson shared by two classes is shown once; lessons at the same periods stand
+    /// side by side, and the ones beyond `weekLanes` are counted on the last lane's card.
+    static func weekCards(_ day: Day) -> [WeekCard] {
+        var lessons = [Lesson]()
+        for lesson in day.lessons.sorted(by: { ($0.startPeriod, $1.endPeriod, $0.className) < ($1.startPeriod, $0.endPeriod, $1.className) })
+        where !lessons.contains(where: {
+            $0.startPeriod == lesson.startPeriod && $0.endPeriod == lesson.endPeriod && $0.subject == lesson.subject
+                && $0.room == lesson.room && $0.cell == lesson.cell && $0.changed == lesson.changed
+        }) { lessons.append(lesson) }
+        var cards = [WeekCard](), group = [(lesson: Lesson, lane: Int)](), groupEnd = 0
+        func close() {
+            let count = min(weekLanes, (group.map(\.lane).max() ?? 0) + 1)
+            let hidden = group.filter { $0.lane >= weekLanes }.count
+            var shown = group.filter { $0.lane < weekLanes }.map { WeekCard(lesson: $0.lesson, lane: $0.lane, laneCount: count) }
+            if hidden > 0, let last = shown.lastIndex(where: { $0.lane == weekLanes - 1 }) { shown[last].hidden = hidden }
+            cards += shown
+            group = []
+        }
+        for lesson in lessons {
+            if lesson.startPeriod > groupEnd { close() }
+            let used = Set(group.filter { $0.lesson.endPeriod >= lesson.startPeriod }.map(\.lane))
+            group.append((lesson, (0...).first { !used.contains($0) }!))
+            groupEnd = max(groupEnd, lesson.endPeriod)
+        }
+        close()
+        return cards
     }
 
     /// The changes widget: changes on or after the day of `date`.

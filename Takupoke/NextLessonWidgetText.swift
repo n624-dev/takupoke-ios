@@ -64,6 +64,10 @@ enum NextLessonWidgetText {
         case .lastDay: String(localized: "最終日", comment: "The final day of a multi-day countdown event.")
         }
     }
+    /// The days in the round Lock Screen countdown.
+    static func days(_ count: Int) -> String {
+        String(localized: "widget.countdown.days \(count)", comment: "Days left in the round Lock Screen countdown widget. Keep it as short as possible.")
+    }
     static func period(_ start: Int, _ end: Int) -> String {
         start == end ? String(localized: "\(start)限") : String(localized: "\(start)〜\(end)限")
     }

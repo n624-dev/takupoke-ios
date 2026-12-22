@@ -76,6 +76,7 @@ struct WidgetSnapshotBuilder {
                 countdowns.append(WidgetSnapshot.Countdown(title: card.title, start: dates.start.iso8601, end: dates.end.iso8601))
                 return countdowns.count - 1
             }
+            entry.shortDateText = JapaneseDateDisplay.numericWithWeekday(day)
             days.append(entry)
             current = day.addingDays(1)
         }
@@ -84,6 +85,7 @@ struct WidgetSnapshotBuilder {
             var day = lastDay.addingDays(1)
             while let next = day, next <= friday, next <= last, next >= first {
                 days.append(WidgetSnapshot.Day(day: next.iso8601, dateText: JapaneseDateDisplay.monthDayWithWeekday(next),
+                                               shortDateText: JapaneseDateDisplay.numericWithWeekday(next),
                                                lessons: [], outsidePeriod: true))
                 day = next.addingDays(1)
             }
@@ -93,7 +95,7 @@ struct WidgetSnapshotBuilder {
             .sorted { ($0.startDate, $0.endDate, $0.title) < ($1.startDate, $1.endDate, $1.title) }
             .prefix(Self.maximumEvents)
             .map { WidgetSnapshot.Event(start: $0.startDate, end: $0.endDate,
-                                        dateText: JapaneseDateDisplay.period(iso8601: $0.startDate, $0.endDate), title: $0.title) }
+                                        dateText: JapaneseDateDisplay.nearPeriod(iso8601: $0.startDate, $0.endDate, today: today), title: $0.title) }
         return WidgetSnapshot(days: days, changes: changes(today: today), events: Array(events), countdowns: countdowns,
                               language: WidgetSnapshot.displayLanguage)
     }
@@ -153,7 +155,15 @@ struct WidgetSnapshotBuilder {
             time: schedule.cardTime(block, on: day, className: className).map(TimetableDisplayText.clockRange),
             startPeriod: block.startPeriod, endPeriod: block.endPeriod,
             subject: TimetableDisplayText.cellSubject(subject),
-            room: TimetableDisplayText.continuous(raw ? names.room : names.cellRoom), changed: changed)
+            room: TimetableDisplayText.continuous(raw ? names.room : names.cellRoom), changed: changed,
+            cell: cell(names, subject: source))
+    }
+
+    /// The names on the timetable's card (TimetableView.gridCard).
+    private func cell(_ names: TimetableLessonNames, subject: String) -> WidgetSnapshot.Cell {
+        func line(_ value: String) -> String { TimetableDisplayText.cardLine(TimetableDisplayText.continuous(value)) }
+        return WidgetSnapshot.Cell(subject: TimetableDisplayText.cellSubject(line(names.cellSubject.isEmpty ? subject : names.cellSubject)),
+                                   teacher: line(names.cellTeacher), room: line(names.cellRoom))
     }
 
     private func names(for block: TimetableSchedule.GridBlock) -> TimetableLessonNames {

@@ -106,6 +106,12 @@ enum JapaneseDateDisplay {
         return "\(monthDay(day, in: locale))（\(weekday(day, in: locale))）"
     }
 
+    /// 「12/22（火）」 for narrow columns, in English "Tue 12/22".
+    static func numericWithWeekday(_ day: SchoolDate, in locale: Locale = locale) -> String {
+        isEnglish(locale) ? "\(weekday(day, in: locale)) \(numeric(day, in: locale))"
+            : "\(numeric(day, in: locale))（\(weekday(day, in: locale))）"
+    }
+
     /// 日付「2026年12月1日」, in English the region's order: "Dec 1, 2026", "1 Dec 2026".
     static func full(_ day: SchoolDate, in locale: Locale = locale) -> String {
         if isEnglish(locale) { return formatted(day, using: style(in: locale).year().month(.abbreviated).day()) }
@@ -144,6 +150,18 @@ enum JapaneseDateDisplay {
         }
         let first = full(iso8601: start, in: locale)
         return start == end ? first : first + (isEnglish(locale) ? " – " : "〜") + full(iso8601: end, in: locale)
+    }
+
+    /// A coming period without its years where the month and day are enough: 「12月25日」, 「12月1日〜4日」,
+    /// 「12月26日〜1月4日」. A period that does not lie within about 11 months around `today` keeps the years.
+    static func nearPeriod(iso8601 start: String, _ end: String, today: SchoolDate, in locale: Locale = locale) -> String {
+        guard let first = SchoolDate(iso8601: start), let last = SchoolDate(iso8601: end), first <= last,
+              abs(today.days(until: first)) < 335, abs(today.days(until: last)) < 335, first.days(until: last) < 335 else {
+            return period(iso8601: start, end, in: locale)
+        }
+        guard first != last else { return monthDay(first, in: locale) }
+        if isEnglish(locale) { return monthDay(first, in: locale) + " – " + monthDay(last, in: locale) }
+        return monthDay(first, in: locale) + "〜" + (first.month == last.month ? "\(last.day)日" : monthDay(last, in: locale))
     }
 
     /// 学校年度「2026年度」.

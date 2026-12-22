@@ -19206,6 +19206,23 @@
         }
       }
     },
+    "widget.countdown.days %lld": {
+      "comment": "Days left in the round Lock Screen countdown widget. Keep it as short as possible.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldd"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld日"
+          }
+        }
+      }
+    },
     "自分用の名称": {
       "comment": "Field label in countdown.",
       "localizations": {

@@ -146,4 +146,61 @@ final class WidgetSnapshotTests: XCTestCase {
                        WidgetAppGroup.declared + ".TEAM0000")
         XCTAssertEqual(WidgetAppGroup.identifier(info: ["ALTAppGroups": ["group.example.other"]]), WidgetAppGroup.declared)
     }
+
+    func testWeekCardsCoverTheirPeriodsAndShareLanesOnlyWhileTheyOverlap() {
+        func at(_ subject: String, _ periods: ClosedRange<Int>, className: String = "架空1-1") -> WidgetSnapshot.Lesson {
+            var value = lesson(subject, (8, 50), (10, 20), period: periods.lowerBound, className: className)
+            value.endPeriod = periods.upperBound
+            return value
+        }
+        func cards(_ lessons: [WidgetSnapshot.Lesson]) -> [String] {
+            WidgetSnapshot.weekCards(.init(day: "2026-12-21", lessons: lessons)).map {
+                "\($0.lesson.subject):\($0.lesson.startPeriod)-\($0.lesson.endPeriod) \($0.lane)/\($0.laneCount) +\($0.hidden)"
+            }
+        }
+        XCTAssertEqual(cards([at("B", 3...4), at("A", 1...2), at("C", 7...7), at("D", 8...8)]),
+                       ["A:1-2 0/1 +0", "B:3-4 0/1 +0", "C:7-7 0/1 +0", "D:8-8 0/1 +0"])
+        // The same lesson of two classes is one card; different ones stand side by side.
+        XCTAssertEqual(cards([at("A", 1...2), at("A", 1...2, className: "架空1-2")]), ["A:1-2 0/1 +0"])
+        XCTAssertEqual(cards([at("A", 1...4), at("B", 1...2), at("C", 3...4), at("D", 5...6)]),
+                       ["A:1-4 0/2 +0", "B:1-2 1/2 +0", "C:3-4 1/2 +0", "D:5-6 0/1 +0"])
+        XCTAssertEqual(cards([at("A", 1...2), at("B", 1...2), at("C", 1...2)]), ["A:1-2 0/2 +0", "B:1-2 1/2 +1"])
+        XCTAssertEqual(cards([]), [])
+        let late = WidgetSnapshot.Day(day: "2026-12-21", lessons: [at("E", 9...10)])
+        XCTAssertEqual(WidgetSnapshot.weekPeriodCount([late]), 10)
+        XCTAssertEqual(WidgetSnapshot.weekPeriodCount([.init(day: "2026-12-21", lessons: [])]), 8)
+    }
+
+    func testAnOlderAppsSnapshotWithoutShortNamesStillReads() throws {
+        var value = snapshot([lesson("架空科目A", (8, 50), (10, 20))])
+        value.days[0].shortDateText = "12/21（月）"
+        value.days[0].lessons[0].cell = .init(subject: "架空A", teacher: "架空教員", room: "架空室")
+        let data = try WidgetAppGroup.encode(value)
+        XCTAssertEqual(WidgetAppGroup.decode(data), value)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var days = try XCTUnwrap(json["days"] as? [[String: Any]])
+        days[0]["shortDateText"] = nil
+        var lessons = try XCTUnwrap(days[0]["lessons"] as? [[String: Any]])
+        lessons[0]["cell"] = nil
+        days[0]["lessons"] = lessons
+        json["days"] = days
+        let old = try XCTUnwrap(WidgetAppGroup.decode(JSONSerialization.data(withJSONObject: json)))
+        XCTAssertNil(old.days[0].shortDateText)
+        XCTAssertNil(old.days[0].lessons[0].cell)
+        XCTAssertEqual(old.days[0].lessons[0].subject, "架空科目A")
+    }
+
+    func testComingEventsLeaveOutTheYearOnlyWhenItIsClear() {
+        let today = SchoolDate(year: 2026, month: 12, day: 22)!, ja = Locale(identifier: "ja_JP"), en = Locale(identifier: "en_US")
+        func text(_ start: String, _ end: String, _ locale: Locale) -> String {
+            JapaneseDateDisplay.nearPeriod(iso8601: start, end, today: today, in: locale)
+        }
+        XCTAssertEqual(text("2026-12-25", "2026-12-25", ja), "12月25日")
+        XCTAssertEqual(text("2026-12-26", "2027-01-04", ja), "12月26日〜1月4日")
+        XCTAssertEqual(text("2027-02-01", "2027-02-04", ja), "2月1日〜4日")
+        XCTAssertEqual(text("2026-12-26", "2027-01-04", en), "Dec 26 – Jan 4")
+        XCTAssertEqual(text("2027-12-25", "2027-12-25", ja), "2027年12月25日")
+        XCTAssertEqual(JapaneseDateDisplay.numericWithWeekday(today, in: ja), "12/22（火）")
+        XCTAssertEqual(JapaneseDateDisplay.numericWithWeekday(today, in: en), "Tue 12/22")
+    }
 }
