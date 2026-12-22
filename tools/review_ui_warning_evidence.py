@@ -27,6 +27,8 @@ ARTIFACTS = {
     "permission-ios26": (26, "iPhone 16"),
     "permission-ios27": (27, "iPhone 16"),
 }
+# The iPhone Duo job alone uses Xcode and iOS 27.3 (tools/ci_scope.py).
+DEVICE_VERSIONS = {"iPhone Duo": "27.3"}
 
 BACKGROUND_NOTIFICATION_ARTIFACTS = {
     f"localization-{version}-notification-background-{language}": (version, "iPhone 16", language)
@@ -176,9 +178,10 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                     or manifest.get("phase") != str(PurePosixPath(name).parent)
                     or (manifest.get("result") != "passed" and not failed_phase) or manifest.get("exportFailed")
                     or (manifest.get("missing") != [] and not failed_phase)
-                    or manifest.get("iOS") != {26: "26.5", 27: "27.2"}[major]
+                    or manifest.get("iOS") != DEVICE_VERSIONS.get(expected_device, {26: "26.5", 27: "27.2"}[major])
                     or manifest.get("device") != expected_device or not manifest.get("runtimeBuild")
-                    or manifest.get("sdk") != {26: "26.5", 27: "27.2"}[major] or manifest.get("appearance") not in ("light", "dark")
+                    or manifest.get("sdk") != DEVICE_VERSIONS.get(expected_device, {26: "26.5", 27: "27.2"}[major])
+                    or manifest.get("appearance") not in ("light", "dark")
                     or manifest.get("systemTextSize") not in TEXT_SIZES):
                 raise ValueError("An evidence manifest is incomplete or belongs to another commit, attempt or environment")
             if expected_tests is not None and manifest.get("tests") != sorted(expected_tests):

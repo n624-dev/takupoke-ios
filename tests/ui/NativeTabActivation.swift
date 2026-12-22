@@ -17,7 +17,31 @@ extension SimulatorIdentityTestCase {
                     tab.children[0].elementType == .button && tab.children[0].label == tab.label
             }
         }
-        return (topBars, true)
+        if !topBars.isEmpty { return (topBars, true) }
+        // The iPhone Duo inner display (iOS 27.3) shows the tabs as a vertical strip at the edge: a plain
+        // container whose children are only buttons, each holding just its icon.
+        let strips = nodes.filter { node in
+            guard node.elementType == .other, ObservedScreenGeometry.usable(node.frame), node.frame.height > node.frame.width else { return false }
+            return node.children.count >= 3 && node.children.allSatisfy {
+                $0.elementType == .button && $0.children.count == 1 && $0.children[0].elementType == .image
+            }
+        }
+        return (strips, true)
+    }
+
+    /// Synthesized contacts do not reach the iPhone Duo's inner display (50945157893); XCTest's own element
+    /// taps do. Only the opened Duo uses them.
+    var usesElementTaps: Bool { name.contains("testDuoInner") }
+
+    /// The tab on the opened iPhone Duo; `pressNativeTabIcon` has already observed it as the one enabled target.
+    private func pressTabElement(_ title: String, in app: XCUIApplication) -> Bool {
+        let tab = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        guard tab.exists, tab.isHittable else {
+            XCTFail("The tab cannot be tapped: \(title)")
+            return false
+        }
+        tab.tap()
+        return true
     }
 
     /// The tab controls of `bar`: the tab bar's buttons, or the top tab bar's direct children.
@@ -115,6 +139,7 @@ extension SimulatorIdentityTestCase {
             XCTFail("The current tab must have one visible, enabled native target: " + observation)
             return false
         }
+        if usesElementTaps { return pressTabElement(title, in: app) }
         // Both callers verify the selected tab after this single U63 contact.
         do {
             try NativeTestContacts.send([.init(start: contact, end: contact, duration: 0.1, pauseAfterLift: 0)],

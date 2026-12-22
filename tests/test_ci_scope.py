@@ -302,6 +302,9 @@ class SelectionTests(unittest.TestCase):
         groups = manifest.probe_groups()
         self.assertEqual(len({entry["profile"] for entry in ci_scope.EVIDENCE_MATRIX}), 7)
         self.assertTrue(all(entry["probe"] in groups for entry in ci_scope.EVIDENCE_MATRIX))
+        # Only the iPhone Duo leaves the release toolchain: XCUIHinge needs Xcode and iOS 27.3 (#252).
+        self.assertEqual({entry["profile"]: entry["sdk"] for entry in ci_scope.EVIDENCE_MATRIX if "sdk" in entry},
+                         {"duo-inner": "27.3"})
         self.assertEqual({f"Warning evidence / {entry['profile']}" for entry in ci_scope.EVIDENCE_MATRIX},
                          __import__("release_gate").WARNING_EVIDENCE_JOBS)
 

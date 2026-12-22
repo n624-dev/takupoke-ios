@@ -2,15 +2,18 @@
 
 The release workflow keeps iOS 27.0. A focused comparison may select 27.2 with
 TKPK_IOS27_RUNTIME (2026-12-08: iOS 27.0 simulators never showed the notification prompt).
+The iPhone Duo job uses 27.3 (2026-12-22): only that runtime lets XCTest open the hinge, and the hosted
+image does not include it. With -exportPath the download and its installation finish in about 3 minutes;
+without it xcodebuild stayed at "Installing..." (50937433454).
 """
 import json, os, subprocess, tempfile
 from pathlib import Path
 runtime = os.environ.get("TKPK_IOS27_RUNTIME", "27.0")
-if runtime not in ("27.0", "27.2"):
+if runtime not in ("27.0", "27.2", "27.3"):
     raise SystemExit("Unsupported iOS 27 runtime " + runtime)
 expected_runtime = tuple(map(int, runtime.split(".")))
 expected_sdk = os.environ.get("TKPK_EXPECTED_IOS_SDK", "27.0")
-if expected_sdk not in ("27.0", "27.1", "27.2"):
+if expected_sdk not in ("27.0", "27.1", "27.2", "27.3"):
     raise SystemExit("Unsupported explicit comparison SDK")
 actual_sdk = subprocess.run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"],
                             check=True, capture_output=True, text=True, timeout=30).stdout.strip()
@@ -31,7 +34,8 @@ if not versions:
         raise SystemExit("Registered iOS 27 runtime is unavailable; refusing replacement")
     with tempfile.TemporaryDirectory(prefix="takupoke-runtime-owned-", dir=os.environ["RUNNER_TEMP"]) as owned:
         subprocess.run(["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", runtime,
-                        "-exportPath", owned], check=True, timeout=600)
+                        *(["-architectureVariant", "arm64"] if runtime == "27.3" else []),
+                        "-exportPath", owned], check=True, timeout=900 if runtime == "27.3" else 600)
         versions, _ = available27()
         if not versions:
             images = list(Path(owned).glob("*.dmg"))

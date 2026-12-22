@@ -1,13 +1,15 @@
-・ホーム画面とロック画面のウィジェットを追加しました。次の授業、今日の時間割、1週間の時間割（土日は翌週）、時間割変更、学校行事、カウントダウン（3件まで）を表示します。
-・iPad に対応しました。すべての向きと複数のウィンドウで使えます。横幅の広い画面では、時間割の右側に変更の一覧と、タップした授業の詳細を表示します。リンク一覧は複数列で表示します。
-・iPhone Duo では、開いた内側の画面で時間割の右側の欄を表示し、折り目をまたがないように表示します。
-・授業の詳細から、その授業のシラバスを開けます。シラバスの科目データは、ほかのアカウントのデータと同じように設定から取得・更新します。
-・ホーム画面の更新のお知らせに、更新されたデータの名前をまとめて表示します。
-・カウントダウンの通知を開くと、iPad では通知を開いたウィンドウだけにその予定を表示します。
+・端末のカレンダーの予定を、時間割に重ねて表示できます。「設定」→「個人予定」で連携をオンにし、表示するカレンダーを選びます。授業と重なる予定は授業カードに印が付き、終日や授業時間外の予定は日付の下に出ます。ホームの「今日の予定」にも表示できます。予定は読み取るだけで、保存や送信はしません。
+・時間割の「通常」「変更込み」の切り替えを、「変更」のオン・オフに変えました。これまでの選択は引き継ぎます。
+・「今週の時間割」ウィジェットを、アプリの時間割と同じ形にしました。科目・教員・教室の略称を表示します。
+・カウントダウンのウィジェットを、残りの日数と日付が見やすい形にしました。
+・ほかのウィジェットも、行が枠に収まるようにし、余白がある大きさでは文字を大きくしました。
+・カウントダウンの詳細の「自分で設定する予定として登録」をなくしました。登録済みの予定はそのまま残ります。
+・失敗したときのメッセージを短くしました。
 
-• Added Home Screen and Lock Screen widgets: the next lesson, today's timetable, the week's timetable (next week on weekends), timetable changes, School Events and countdowns (up to 3).
-• Added iPad support in every orientation and with multiple windows. In wide windows the timetable shows the list of changes and the tapped lesson's details beside it, and the links list uses columns.
-• On iPhone Duo, the open inner display shows the side pane of the timetable and keeps content clear of the fold.
-• Lesson details can open that lesson's syllabus. The syllabus subject data is downloaded and updated in Settings like the other account data.
-• The Home update notice names every data set that was updated.
-• Opening a countdown notification on iPad shows the countdown only in the window where the notification was opened.
+• Calendar events from your device can be shown over the timetable. In Settings > Personal Events, turn on the link and choose calendars. Lessons that overlap an event are marked, and all-day events and events outside lessons appear below the date. They can also appear in Today’s Schedule on Home. Events are only read, never saved or sent.
+• The Regular and With Changes views are now a single Changes switch. Your previous choice is kept.
+• The weekly timetable widget now looks like the timetable in the app, with the short names of subjects, teachers and rooms.
+• The countdown widget shows the days left and the dates more clearly.
+• Rows in the other widgets fit their frames, and text is larger where there is room.
+• Removed Add as a Personal Event from countdown details. Events you already added stay.
+• Shorter messages when something fails.

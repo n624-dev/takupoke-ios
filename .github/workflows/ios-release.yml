@@ -632,8 +632,10 @@ jobs:
     timeout-minutes: 70
     env:
       TKPK_UI_ONLY_TESTS: ${{ needs.plan.outputs.only_tests }}
-      DEVELOPER_DIR: ${{ matrix.ios == 26 && '/Applications/Xcode_26.6.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
-      TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && '26.5' || '27.2' }}
+      DEVELOPER_DIR: ${{ matrix.ios == 26 && '/Applications/Xcode_26.6.app/Contents/Developer' || format('/Applications/Xcode_{0}.app/Contents/Developer', matrix.sdk || '27.2') }}
+      TKPK_EXPECTED_IOS_SDK: ${{ matrix.ios == 26 && '26.5' || matrix.sdk || '27.2' }}
+      # The iPhone Duo job alone runs on iOS 27.3 (tools/ci_scope.py).
+      TKPK_IOS27_RUNTIME: ${{ matrix.sdk || '27.2' }}
       TKPK_SIMULATOR_FRONTEND: ${{ matrix.frontend }}
       TKPK_TEST_IOS: ${{ matrix.ios }}
       TKPK_UI_TEST_DEVICE: ${{ matrix.device }}
@@ -654,7 +656,7 @@ jobs:
       - name: Require the preinstalled iOS 26.5 runtime
         if: matrix.ios == 26
         run: python3 -B tools/prepare-ios26-runtime.py
-      - name: Prepare exact iOS 27.2 with the shipping SDK
+      - name: Prepare the exact iOS 27 runtime
         if: matrix.ios == 27
         run: python3 -B tools/prepare-ios27-runtime.py
       - name: Exercise warnings at the selected width, appearance and text size

@@ -130,7 +130,9 @@ EVIDENCE_MATRIX = [
     {"profile": "ipad-native", "ios": 27, "device": "iPad (A16)", "frontend": "headless",
      "appearance": "light", "text_size": "large", "probe": "warning-ipad-native"},
     {"profile": "duo-inner", "ios": 27, "device": "iPhone Duo", "frontend": "headless",
-     "appearance": "light", "text_size": "large", "probe": "warning-duo-inner"},
+     "appearance": "light", "text_size": "large", "probe": "warning-duo-inner",
+     # XCUIHinge needs Xcode 27.3 and its runtime; the other jobs stay on 27.2 (#252).
+     "sdk": "27.3"},
     {"profile": "permission-ios26", "ios": 26, "device": "iPhone 16", "frontend": "gui",
      "appearance": "light", "text_size": "large", "probe": "warning-notification-denial"},
     {"profile": "permission-ios27", "ios": 27, "device": "iPhone 16", "frontend": "headless",

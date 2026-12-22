@@ -425,7 +425,7 @@ elif args[:2] == ['simctl','list']:
 else: sys.exit(99)
 '''
         for runtime, installed, success in [(None,'27.0 27.2',True),('27.0','27.0 27.2',True),('27.2','27.0 27.2',True),
-                                            ('27.2','27.0',False),('27.1','27.0 27.1 27.2',False),('28.0','27.2',False)]:
+                                            ('27.3','27.2 27.3',True),('27.2','27.0',False),('27.1','27.0 27.1 27.2',False),('28.0','27.2',False)]:
             with self.subTest(runtime=runtime, installed=installed), tempfile.TemporaryDirectory() as directory:
                 tool=Path(directory)/'xcrun'; tool.write_text(fake); tool.chmod(0o700)
                 xcodebuild=Path(directory)/'xcodebuild'; xcodebuild.write_text('#!/bin/sh\nexit 9\n'); xcodebuild.chmod(0o700)

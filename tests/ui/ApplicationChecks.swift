@@ -194,6 +194,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             launchReady(waitForReadyMarker: false)
             return
         }
+        if name.contains("testDuoInner"), !openHinge() { return }
         launchReady()
         if name.contains("testNativePseudolanguageExpandsRealTabLabels") { return }
         // #252: iPad and the iPhone Duo inner display show the tabs at the top, not in a tab bar.
@@ -204,6 +205,35 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         browserFixture = nil
         super.tearDown()
     }
+    /// Opens the iPhone Duo before the app launches, with XCUIDevice.hinge and XCUIHinge.angle (public in
+    /// Xcode 27.3). Read by name, because the other jobs build these checks with Xcode 27.2 and 26.6.
+    private func openHinge() -> Bool {
+        let device = XCUIDevice.shared as NSObject
+        guard device.responds(to: NSSelectorFromString("hinge")), let hinge = device.value(forKey: "hinge") as? NSObject else {
+            XCTFail("This Xcode or device has no hinge; the iPhone Duo check needs Xcode and iOS 27.3")
+            return false
+        }
+        func angle() -> Double { (hinge.value(forKey: "angle") as? NSNumber)?.doubleValue ?? -1 }
+        let before = angle()
+        hinge.setValue(NSNumber(value: Double.pi), forKey: "angle")
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(angle() - .pi) < 0.05 }, object: nil)
+        let result = XCTWaiter.wait(for: [opened], timeout: 60)
+        print("TAKUPOKE_HINGE before=\(before) after=\(angle())")
+        guard result == .completed else {
+            XCTFail("The iPhone Duo did not open: \(angle())")
+            return false
+        }
+        return true
+    }
+
+    /// The window's frame. On the opened iPhone Duo the application element keeps the portrait size
+    /// (669×951) while its window and elements use the landscape one (951×669).
+    var windowFrame: CGRect {
+        let window = app.windows.firstMatch
+        let frame = window.exists ? window.frame : .null
+        return usesElementTaps && usable(frame) ? frame : app.frame
+    }
+
     private func prepareSystemUI() -> Bool {
         // U43: a successful initial process did not prove input readiness after
         // relaunch. Observe the system surface for each single cold launch.

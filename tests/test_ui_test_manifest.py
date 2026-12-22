@@ -945,8 +945,13 @@ enum SimulatorEventsYearFixture {
         self.assertIn("$0.elementType == .button && $0.label == title && ObservedScreenGeometry.usable($0.frame)", selection)
         self.assertIn("return matches.count == 1 && matches[0].isSelected && ProcessInfo.processInfo.systemUptime <= deadline", selection)
         self.assertIn("XCTWaiter.wait(for: [selected], timeout: timeout) == .completed", selection)
+        # #252: element taps are only for the opened iPhone Duo, after the same observation of the tab.
+        self.assertIn('var usesElementTaps: Bool { name.contains("testDuoInner") }', source)
+        self.assertEqual(source.count(".tap()"), 1)
+        self.assertIn(".tap()", block(source, "func pressTabElement("))
         contact = block(source, "func pressNativeTabIcon(")
         self.assertEqual(contact.count("app.snapshot()"), 1)
+        self.assertIn("if usesElementTaps { return pressTabElement(title, in: app) }", contact)
         self.assertIn("button.isEnabled", contact)
         self.assertNotIn("allElementsBoundByAccessibilityElement", contact)
         self.assertIn("icons.count == 1", contact)

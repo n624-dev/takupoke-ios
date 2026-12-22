@@ -135,7 +135,7 @@ WARNING_NETWORK_TESTS = (
     "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup",
 )
 IPAD_WARNING_TEST = "testIPadShowsTheTimetableSidePaneAndLinkColumns"
-# #252: the unfolded inner display of iPhone Duo (its own runtime, iOS-27-2-iPhone19-4).
+# #252: the unfolded inner display of iPhone Duo, opened with XCUIHinge (Xcode and iOS 27.3).
 DUO_WARNING_TEST = "testDuoInnerDisplayShowsTheTimetableSidePane"
 NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
 ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, DUO_WARNING_TEST, NOTIFICATION_DENIAL_TEST)

@@ -90,7 +90,9 @@ extension ApplicationChecks {
             guard let main = bars.first(where: { $0.identifier == timetable || $0.label == timetable }),
                   bars.allSatisfy({ $0.frame == main.frame || $0.frame.minX >= main.frame.maxX - 1 }),
                   grids.count == 1, let cells = self.snapshotNodes(in: grids[0]) else { return false }
-            let viewport = ObservedScreenGeometry.bodyViewport(app: root.frame, navigation: main.frame,
+            // As `windowFrame`, from this same snapshot.
+            let window = self.usesElementTaps ? nodes.first(where: { $0.elementType == .window })?.frame ?? root.frame : root.frame
+            let viewport = ObservedScreenGeometry.bodyViewport(app: window, navigation: main.frame,
                 tab: nodes.first(where: { $0.elementType == .tabBar })?.frame,
                 keyboards: nodes.filter { $0.elementType == .keyboard }.map(\.frame),
                 footers: nodes.filter { $0.elementType == .button && $0.label == next }.map(\.frame))
@@ -111,6 +113,12 @@ extension ApplicationChecks {
         // The detail assertions verify that the physical tap reached it.
         let center = CGPoint(x: frame.midX, y: frame.midY)
         print("TAKUPOKE_WEEK_CARD frame=\(frame) center=\(center)")
+        if usesElementTaps {
+            let cards = app.scrollViews["timetable-week-grid"].buttons.allElementsBoundByIndex.filter { $0.frame == frame }
+            XCTAssertEqual(cards.count, 1, "One card at the observed frame: " + app.debugDescription)
+            cards.first?.tap()
+            return
+        }
         try NativeTestContacts.send([.init(start: center, end: center, duration: 0.1, pauseAfterLift: 0)],
                                     named: "Visible timetable lesson card")
     }
@@ -1491,8 +1499,9 @@ extension ApplicationChecks {
 
     func testDuoInnerDisplayShowsTheTimetableSidePane() throws {
         // The outer display is compact (about 400 pt wide); the inner one is about 700 pt.
-        XCTAssertGreaterThanOrEqual(min(app.frame.width, app.frame.height), 600,
-            "The iPhone Duo Simulator must run on its inner display: \(app.frame)")
+        // setUp opened the hinge; the window, not the angle, proves which display the app uses.
+        XCTAssertGreaterThanOrEqual(min(windowFrame.width, windowFrame.height), 600,
+            "The iPhone Duo Simulator must run on its inner display: \(windowFrame)")
         try requireTimetableSidePane(evidencePrefix: "duo-inner")
     }
 
@@ -1507,7 +1516,7 @@ extension ApplicationChecks {
         XCTAssertTrue(main.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(pane.waitForExistence(timeout: 10), "The changes stay beside the timetable: " + app.debugDescription)
         XCTAssertGreaterThanOrEqual(pane.frame.minX, main.frame.maxX - 1, app.debugDescription)
-        captureWarningEvidence(evidencePrefix + "-timetable-side-pane-changes", anchor: pane, viewport: app.frame, systemScreen: true)
+        captureWarningEvidence(evidencePrefix + "-timetable-side-pane-changes", anchor: pane, viewport: windowFrame, systemScreen: true)
 
         let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains("架空科目") }), app.debugDescription)
         try tapWeekCard(card)
@@ -1516,7 +1525,7 @@ extension ApplicationChecks {
         XCTAssertTrue(main.exists, "The lesson opens beside the timetable, not in a sheet: " + app.debugDescription)
         XCTAssertGreaterThanOrEqual(detail.frame.minX, main.frame.maxX - 1, app.debugDescription)
         XCTAssertFalse(pane.exists, "The lesson replaces the change list in the pane: " + app.debugDescription)
-        captureWarningEvidence(evidencePrefix + "-timetable-side-pane-lesson", anchor: detail, viewport: app.frame, systemScreen: true)
+        captureWarningEvidence(evidencePrefix + "-timetable-side-pane-lesson", anchor: detail, viewport: windowFrame, systemScreen: true)
         let close = app.buttons["timetable-side-pane-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5) && close.isHittable, app.debugDescription)
         close.tap()
