@@ -2118,7 +2118,7 @@ METHOD
                             ("simulator-27-b", "app_27_b"), ("simulator-26-a", "app_26_a"),
                             ("simulator-26-b", "app_26_b"), ("manual-27", "manual_any"), ("manual-26", "manual_any"),
                             ("simulator-warning", "warning_any"), ("warning-evidence-boundaries", "evidence_any"),
-                            ("native-localization", "localization")):
+                            ("widget-build", "widget_build"), ("native-localization", "localization")):
             with self.subTest(job=key):
                 self.assertIn(f"    if: ({reuse}) && needs.plan.outputs.{output} == 'true'\n", jobs_by_key[key])
                 self.assertIn("    needs: [checks, plan]\n", jobs_by_key[key])
@@ -2131,7 +2131,7 @@ METHOD
         self.assertEqual(set(jobs_by_key) - {"checks", "plan", "full-suite", "native-parsing", "simulator-27-a", "simulator-27-b",
                                              "simulator-26-a", "simulator-26-b", "manual-27", "manual-26",
                                              "simulator-warning", "warning-evidence-boundaries", "native-localization",
-                                             "localization-ready", "build-check", "release"}, set())
+                                             "localization-ready", "widget-build", "build-check", "release"}, set())
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                workflow, re.MULTILINE | re.DOTALL))
         self.assertIn("matrix: ${{ fromJSON(needs.plan.outputs.warning) }}", jobs["simulator-warning"])

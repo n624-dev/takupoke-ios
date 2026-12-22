@@ -36,7 +36,7 @@ on:
         description: "With suite auto: the commit to compare against (default: this branch's merge base with main)"
         type: string
       tests:
-        description: "Run only these checks, ignoring suite and base: comma-separated release UI test names or app areas (tools/ci_scope.py). The run has no Full suite; ignored when review_run is set"
+        description: "Run only these checks, ignoring suite and base: comma-separated release UI test names, app areas or widget (tools/ci_scope.py). The run has no Full suite; ignored when review_run is set"
         type: string
       picker_waiver:
         description: "Continue the IPA build after the native picker checks failed or timed out: User waived <commit> Picker UI"
@@ -118,6 +118,7 @@ jobs:
       full: ${{ steps.scope.outputs.full }}
       only_tests: ${{ steps.scope.outputs.only_tests }}
       native_parsing: ${{ steps.scope.outputs.native_parsing }}
+      widget_build: ${{ steps.scope.outputs.widget_build }}
       app_27_a: ${{ steps.scope.outputs.app_27_a }}
       app_27_b: ${{ steps.scope.outputs.app_27_b }}
       app_26_a: ${{ steps.scope.outputs.app_26_a }}
@@ -168,6 +169,32 @@ jobs:
           persist-credentials: false
       - name: Verify actual PDFKit visibility and recovery contracts with fictional PDFs
         run: bash tools/test-parsing.sh
+
+  widget-build:
+    name: Widget build
+    needs: [checks, plan]
+    # The UI test app has no widget extension; this finds its build errors before publishing.
+    if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.widget_build == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Select the active Xcode for CLI and GUI services
+        run: python3 -B tools/select-ci-xcode.py
+      - name: Build the app with its widget extension
+        run: |
+          xcodebuild -project Takupoke.xcodeproj -scheme Takupoke -configuration Debug \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/widget-build" -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+          test -x "$RUNNER_TEMP/widget-build/Build/Products/Debug-iphoneos/Takupoke.app/PlugIns/TakupokeWidget.appex/TakupokeWidget"
 
   simulator-27-a:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}

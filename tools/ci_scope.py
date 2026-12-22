@@ -7,7 +7,8 @@
 
 A manual dispatch is full unless it asks for "auto" or names checks in "tests" (2026-12-21 user
 request: run chosen checks on their own). "tests" takes comma-separated release UI test names
-and APP_AREAS names; it replaces the diff, never schedules "Full suite", and refuses names no
+and APP_AREAS names, and "widget" for a build of the app with its widget extension, which the UI
+test jobs leave out; it replaces the diff, never schedules "Full suite", and refuses names no
 release job runs. Pushes and pull requests choose from the
 diff. Anything that cannot be traced to specific tests (shared fixtures, runners, the project,
 helpers outside a test function) runs the full suite.
@@ -114,6 +115,8 @@ APP_AREAS = {
                "testUnopenableSavedPDFShowsRecoveryGuidance")),
 }
 APP_ROOT = "Takupoke/"
+# A name for a dispatch's "tests": the "Widget build" job, which full runs start too.
+WIDGET_BUILD = "widget"
 
 APP_JOBS = {"app_27_a": (27, "A"), "app_27_b": (27, "B"), "app_26_a": (26, "A"), "app_26_b": (26, "B")}
 WARNING_MATRIX = [
@@ -341,13 +344,15 @@ def entries(selected):
 
 
 def chosen_tests(root, names):
-    """Return (selected tests, native parsing, localization tests) for a dispatch's "tests" input."""
-    selected, native_parsing, localized = set(), False, set()
+    """Return (selected tests, native parsing, localization tests, widget build) for a dispatch's "tests" input."""
+    selected, native_parsing, localized, widget = set(), False, set(), False
     runnable = runnable_tests()
     outside_localization = runnable_tests(localization=False)
     unknown = []
     for name in dict.fromkeys(filter(None, (part.strip() for part in names.split(",")))):
-        if name in APP_AREAS and name != "shared":
+        if name == WIDGET_BUILD:
+            widget = True
+        elif name in APP_AREAS and name != "shared":
             selected |= area_tests(root, name, outside_localization)
             native_parsing = True
         elif name in runnable:
@@ -358,18 +363,18 @@ def chosen_tests(root, names):
     if unknown:
         raise ValueError("No release job runs " + ", ".join(unknown)
                          + " (use release UI test names or app areas: "
-                         + ", ".join(area for area in APP_AREAS if area != "shared") + ")")
-    if not selected:
+                         + ", ".join(area for area in APP_AREAS if area != "shared") + f", {WIDGET_BUILD})")
+    if not selected and not widget:
         raise ValueError("The tests input names no test")
-    return selected, native_parsing, localized
+    return selected, native_parsing, localized, widget
 
 
 def plan(root, event, base, suite, tests=""):
-    reason, native, localized = "", False, None
+    reason, native, localized, widget = "", False, None, False
     if event == "workflow_dispatch" and tests:  # Only an unset input means "not chosen".
         chosen = "selected"
         try:
-            selected, native, localized = chosen_tests(root, tests)
+            selected, native, localized, widget = chosen_tests(root, tests)
         except Full as error:
             raise ValueError(str(error)) from None
         reason = "manual selection"
@@ -399,6 +404,8 @@ def plan(root, event, base, suite, tests=""):
         "only_tests": "" if selected is None else ",".join(sorted(selected)),
         # The Swift package tests (every unit test) run in full runs and for any app change.
         "native_parsing": chosen == "full" or native,
+        # The UI test app has no widget extension, and on main only publishing builds it otherwise.
+        "widget_build": chosen == "full" or widget,
         **jobs,
         "warning": {"include": warning},
         "warning_any": bool(warning),

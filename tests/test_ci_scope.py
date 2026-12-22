@@ -211,6 +211,17 @@ class ScopeTests(unittest.TestCase):
         # Only a dispatch reads the input; pushes keep choosing from the diff.
         self.assertEqual(ci_scope.plan(self.repository.root, "push", self.repository.base, "", "syllabus")["suite"], "none")
 
+    def test_dispatch_can_build_the_widget_alone_or_beside_named_tests(self):
+        alone = ci_scope.plan(ROOT, "workflow_dispatch", "", "", "widget")
+        self.assertEqual((alone["suite"], alone["widget_build"], alone["only_tests"], alone["full"]), ("selected", True, "", False))
+        self.assertFalse(alone["native_parsing"] or alone["localization"] or alone["warning_any"] or alone["evidence_any"]
+                         or alone["manual_any"] or any(alone[key] for key in ci_scope.APP_JOBS))
+        test = "testAuthenticationFailureIsVisibleInSettingsAndSetup"
+        both = ci_scope.plan(ROOT, "workflow_dispatch", "", "", f"{test}, widget")
+        self.assertEqual((both["only_tests"], both["widget_build"]), (test, True))
+        self.assertFalse(ci_scope.plan(ROOT, "workflow_dispatch", "", "", test)["widget_build"])
+        self.assertTrue(ci_scope.plan(ROOT, "workflow_dispatch", "", "full")["widget_build"])
+
     def test_dispatch_tests_refuse_unknown_names_and_the_shared_area(self):
         for names in ("testNoSuchCheck", "shared", " ", " , ", "testIPadShowsTheTimetableSidePaneAndLinkColumns,typo"):
             with self.subTest(names=names), self.assertRaises(ValueError):
