@@ -1,0 +1,75 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		D00000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DuoProbe.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000000002 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DuoProbeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		D00000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		D00000000000000000000005 = {isa = PBXGroup; children = (D00000000000000000000003, D00000000000000000000004, D00000000000000000000006, ); sourceTree = "<group>"; };
+		D00000000000000000000006 = {isa = PBXGroup; children = (D00000000000000000000001, D00000000000000000000002, ); name = Products; sourceTree = "<group>"; };
+		D00000000000000000000010 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000011 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000012 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000020 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000022 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000030 = {isa = PBXNativeTarget; buildConfigurationList = D00000000000000000000041; buildPhases = (D00000000000000000000010, D00000000000000000000011, D00000000000000000000012, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (D00000000000000000000003, ); name = DuoProbe; productName = DuoProbe; productReference = D00000000000000000000001; productType = "com.apple.product-type.application"; };
+		D00000000000000000000031 = {isa = PBXNativeTarget; buildConfigurationList = D00000000000000000000043; buildPhases = (D00000000000000000000020, D00000000000000000000021, D00000000000000000000022, ); buildRules = (); dependencies = (D00000000000000000000033, ); fileSystemSynchronizedGroups = (D00000000000000000000004, ); name = DuoProbeUITests; productName = DuoProbeUITests; productReference = D00000000000000000000002; productType = "com.apple.product-type.bundle.ui-testing"; };
+		D00000000000000000000032 = {isa = PBXContainerItemProxy; containerPortal = D00000000000000000000050; proxyType = 1; remoteGlobalIDString = D00000000000000000000030; remoteInfo = DuoProbe; };
+		D00000000000000000000033 = {isa = PBXTargetDependency; target = D00000000000000000000030; targetProxy = D00000000000000000000032; };
+		D00000000000000000000040 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_TESTABILITY = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = example.duo-probe;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+			};
+			name = Debug;
+		};
+		D00000000000000000000041 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000040, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		D00000000000000000000042 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_TESTABILITY = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = example.duo-probe.uitests;
+				TEST_TARGET_NAME = DuoProbe;
+			};
+			name = Debug;
+		};
+		D00000000000000000000043 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000042, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		D00000000000000000000044 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+			};
+			name = Debug;
+		};
+		D00000000000000000000045 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000044, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		D00000000000000000000050 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; TargetAttributes = {D00000000000000000000031 = {TestTargetID = D00000000000000000000030; }; }; }; buildConfigurationList = D00000000000000000000045; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = D00000000000000000000005; productRefGroup = D00000000000000000000006; projectDirPath = ""; projectRoot = ""; targets = (D00000000000000000000030, D00000000000000000000031, ); };
+	};
+	rootObject = D00000000000000000000050;
+}

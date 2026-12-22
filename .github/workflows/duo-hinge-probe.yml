@@ -1,0 +1,80 @@
+name: iPhone Duo hinge probe
+# Temporary: does Xcode 27.3 RC's public XCUIHinge open the Duo simulator on the hosted runner?
+on:
+  push:
+    branches: [claude/duo-hinge-probe]
+permissions:
+  contents: read
+jobs:
+  hinge:
+    name: XCUIHinge on the hosted runner
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3_Release_Candidate.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record the toolchain, runtimes and the hinge header
+        run: |
+          ls -d /Applications/Xcode*27* || true
+          xcodebuild -version
+          xcrun simctl list runtimes
+          df -h / | tail -1
+          find "$DEVELOPER_DIR/Platforms/iPhoneSimulator.platform" -name 'XCUIHinge.h' -exec cat {} +
+      - name: Build
+        run: |
+          xcodebuild -project Probe.xcodeproj -scheme DuoProbe -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | head -30; tail -40 build.log; exit 1; }
+        shell: bash
+      - name: Open the Duo and test on the iOS 27.2 runtime
+        shell: bash
+        run: |
+          set -uo pipefail
+          runtime="$(xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
+                and any(d["name"] == "iPhone Duo" for d in r.get("supportedDeviceTypes", []))]
+          print(max(rs, key=lambda r: tuple(map(int, r["version"].split("."))))["identifier"])')"
+          echo "DUO_PROBE runtime=$runtime"
+          # The Duo has its own runtime identifier, such as iOS-27-2-iPhone19-4.
+          case "$runtime" in *.iOS-27-2*) ;; *) echo 'Expected the iOS 27.2 Duo runtime' >&2; exit 1 ;; esac
+          udid="$(xcrun simctl create 'Duo Probe' 'iPhone Duo' "$runtime")" || exit 1
+          echo "udid=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b
+          xcrun devicectl device info displays -d "$udid" --json-output - 2>&1 | head -120 || true
+          run="$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun)"
+          status=0
+          python3 - "$run" "$udid" <<'PY' || status=$?
+          import subprocess, sys
+          command = ["xcodebuild", "test-without-building", "-xctestrun", sys.argv[1],
+                     "-destination", "platform=iOS Simulator,id=" + sys.argv[2],
+                     "-parallel-testing-enabled", "NO", "-resultBundlePath", "probe.xcresult"]
+          try:
+              code = subprocess.run(command, timeout=1200).returncode
+          except subprocess.TimeoutExpired:
+              print("DUO_PROBE RESULT timed out"); code = 124
+          sys.exit(code)
+          PY
+          xcrun devicectl device info displays -d "$udid" --json-output - 2>&1 | head -120 || true
+          exit $status
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path probe.xcresult --output-path shots || true
+          ls -la shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: duo-hinge-probe
+          path: |
+            shots/
+            probe.xcresult/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Delete the owned simulator
+        if: always()
+        run: if [ -n "${udid:-}" ]; then xcrun simctl delete "$udid" || true; fi
