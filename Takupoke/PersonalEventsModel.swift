@@ -183,11 +183,12 @@ final class PersonalEventsModel: ObservableObject {
         if !again && needed.isSubset(of: loadedWeeks) { return }
         loading?.cancel()
         guard enabled else {
-            calendars = []
+            // Every publication redraws the timetable, also while paging with the link off.
+            if !calendars.isEmpty { calendars = [] }
             clearEvents()
             loading = Task {
                 let current = await source.access()
-                if !Task.isCancelled { access = current }
+                if !Task.isCancelled && access != current { access = current }
             }
             return
         }
@@ -198,7 +199,7 @@ final class PersonalEventsModel: ObservableObject {
             guard !Task.isCancelled else { return }
             if access != current { access = current }
             guard current == .allowed else {
-                calendars = []
+                if !calendars.isEmpty { calendars = [] }
                 clearEvents()
                 return
             }
@@ -226,8 +227,8 @@ final class PersonalEventsModel: ObservableObject {
             current = await source.access()
             guard !Task.isCancelled else { return }
             guard current == .allowed else {
-                access = current
-                calendars = []
+                if access != current { access = current }
+                if !calendars.isEmpty { calendars = [] }
                 clearEvents()
                 return
             }

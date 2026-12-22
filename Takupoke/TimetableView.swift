@@ -135,7 +135,7 @@ struct TimetableView: View {
         }
         .onAppear { refreshToday(); consumeTodayRequest(); consumeUpdateRequest()
                     personalEventsModel.show(weekStart, on: personalEventsScreen) }
-        .onChange(of: selectedWeek.date) { _, week in personalEventsModel.show(week, on: personalEventsScreen) }
+        .modifier(SelectedWeekObserver(selection: selectedWeek) { personalEventsModel.show($0, on: personalEventsScreen) })
         .onDisappear { personalEventsModel.hide(personalEventsScreen) }
         .onChange(of: todayRequest) { _ in consumeTodayRequest() }
         .onChange(of: updateRequest) { _, _ in consumeUpdateRequest() }
@@ -255,6 +255,16 @@ final class TimetableWeekSelection {
 
     init(date: SchoolDate) {
         self.date = date
+    }
+}
+
+/// Reads the selected week outside `TimetableView.body`, so a landing does not recompute the whole screen.
+private struct SelectedWeekObserver: ViewModifier {
+    let selection: TimetableWeekSelection
+    let action: (SchoolDate) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: selection.date) { _, week in action(week) }
     }
 }
 
