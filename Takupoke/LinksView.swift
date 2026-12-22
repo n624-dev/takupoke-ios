@@ -62,14 +62,15 @@ struct LinksView: View {
                         }
                     }
                 } else if request.query.isEmpty {
-                    ForEach(visibleCategories) { entry in
+                    let categories = visibleCategories
+                    ForEach(categories) { entry in
                         Section(entry.category.label) {
                             LinkColumns(items: entry.items, columns: columns) { item in
                                 LinkRow(item: item, model: model, actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }.equatable()
                             }
                         }
                     }
-                    if visibleCategories.isEmpty {
+                    if categories.isEmpty {
                         Section { Text("表示できるリンクがありません。").foregroundStyle(.secondary) }
                     }
                 } else {

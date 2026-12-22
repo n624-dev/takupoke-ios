@@ -1,14 +1,12 @@
 import SwiftUI
 
 struct HomeView: View {
-    private enum Destination: Hashable { case accountData }
+    fileprivate enum Destination: Hashable { case accountData }
     @EnvironmentObject private var times: TimetableTimesModel
-    @EnvironmentObject private var syllabus: SyllabusModel
     @ObservedObject var materials: MaterialsModel
     @ObservedObject var specialSchedules: SpecialSchedulesModel
     @ObservedObject var schoolEvents: SchoolEventsModel
     let openTimetable: () -> Void
-    @EnvironmentObject private var links: LinksModel
     @EnvironmentObject private var mappings: MappingModel
     @State private var safariPage: SafariPage?
     @State private var linkActionOwner = UUID()
@@ -29,33 +27,13 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let notice = updateNotice {
-                    Section {
-                        NavigationLink(value: Destination.accountData) {
-                            Label(notice, systemImage: "arrow.triangle.2.circlepath")
-                        }
-                    }
-                }
-                LinksPreferencesWarning(model: links)
+                HomeNotices()
                 HomeTodayView(materials: materials, specialSchedules: specialSchedules,
                               schoolEvents: schoolEvents, selectedLesson: $selectedLesson,
                               selectedSpecial: $selectedSpecial, selectedChange: $selectedChange,
                               openTimetable: openTimetable)
                 CountdownHomeSection(events: schoolEvents)
-                if !links.visibleFavorites.isEmpty {
-                    Section("お気に入り") {
-                        ForEach(links.visibleFavorites) { item in
-                            LinkRow(item: item, model: links, actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }.equatable()
-                        }
-                    }
-                }
-                if !links.visibleRecommendations.isEmpty {
-                    Section("おすすめ") {
-                        ForEach(links.visibleRecommendations) { item in
-                            LinkRow(item: item, model: links, actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }.equatable()
-                        }
-                    }
-                }
+                HomeLinkSections(actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }
             }
             .navigationTitle("たくポケ")
             .navigationDestination(for: Destination.self) { _ in AccountDataSettingsView() }
@@ -75,6 +53,26 @@ struct HomeView: View {
             }
         }
     }
+}
+
+/// The notices above today's schedule. They observe the distributed data, so a check that starts or
+/// ends does not evaluate the whole Home screen again.
+private struct HomeNotices: View {
+    @EnvironmentObject private var links: LinksModel
+    @EnvironmentObject private var mappings: MappingModel
+    @EnvironmentObject private var times: TimetableTimesModel
+    @EnvironmentObject private var syllabus: SyllabusModel
+
+    var body: some View {
+        if let notice = updateNotice {
+            Section {
+                NavigationLink(value: HomeView.Destination.accountData) {
+                    Label(notice, systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+        }
+        LinksPreferencesWarning(model: links)
+    }
 
     private var updateNotice: String? {
         let linksUpdated = links.saved != nil && links.updateAvailable
@@ -85,5 +83,31 @@ struct HomeView: View {
             (times.updateAvailable, String(localized: "授業時刻")), (syllabusUpdated, String(localized: "シラバス")),
         ]
         return StatusPresentation.updateNotice(updated.filter(\.0).map(\.1))
+    }
+}
+
+private struct HomeLinkSections: View {
+    @EnvironmentObject private var links: LinksModel
+    let actionOwner: UUID
+    let open: (URL) -> Void
+
+    var body: some View {
+        // Each list filters every saved link, so it is read once.
+        let favorites = links.visibleFavorites
+        let recommendations = links.visibleRecommendations
+        if !favorites.isEmpty {
+            Section("お気に入り") {
+                ForEach(favorites) { item in
+                    LinkRow(item: item, model: links, actionOwner: actionOwner, openInApp: open).equatable()
+                }
+            }
+        }
+        if !recommendations.isEmpty {
+            Section("おすすめ") {
+                ForEach(recommendations) { item in
+                    LinkRow(item: item, model: links, actionOwner: actionOwner, openInApp: open).equatable()
+                }
+            }
+        }
     }
 }
