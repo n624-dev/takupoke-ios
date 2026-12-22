@@ -3,8 +3,7 @@ import UIKit
 
 extension TimetableView {
     func gridCard(_ card: TimetableSchedule.DayCard, on day: SchoolDate,
-                  days: [SchoolDate], width: CGFloat, height: CGFloat,
-                  lessonMinutes: [Range<Int>] = []) -> some View {
+                  days: [SchoolDate], width: CGFloat, height: CGFloat) -> some View {
         let block = card.block
         let time = cardTime(card, on: day)
         let isChange: Bool = {
@@ -107,7 +106,6 @@ extension TimetableView {
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel(gridCardAccessibilityLabel(block, on: day, classNames: card.classNames, time: time))
         .accessibilityHint("授業詳細を開きます")
-        .modifier(PersonalEventBadge(day: day, lesson: lessonMinutes))
     }
 
     @ViewBuilder

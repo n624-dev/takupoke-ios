@@ -57,8 +57,15 @@ extension TimetableView {
                 let block = entry.card.block
                 let y = origins[block.startPeriod - 1]
                 let height = origins[block.endPeriod] - y - gridSpacing
-                gridCard(entry.card, on: day, days: days, width: laneWidth(entry.laneSpan), height: height,
-                         lessonMinutes: column.lessonMinutes?[index] ?? [])
+                let card = gridCard(entry.card, on: day, days: days, width: laneWidth(entry.laneSpan), height: height)
+                Group {
+                    // While the calendar link is off, no card observes the personal events.
+                    if let lessons = column.lessonMinutes {
+                        card.modifier(PersonalEventBadge(day: day, lesson: lessons[index]))
+                    } else {
+                        card
+                    }
+                }
                     .offset(x: CGFloat(entry.startLane) * (dayColumnWidth + gridSpacing), y: y)
             }
         }
