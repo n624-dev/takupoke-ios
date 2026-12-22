@@ -32,51 +32,53 @@ final class SyllabusModel: ObservableObject {
         confirmation.save(beside: file)
     }
 
+    private let loader = SavedDataLoader<SavedRevisionFile<SavedSyllabus>>()
+    private var retired = false
+
+    func resumeAfterRetention() { retired = false }
+
+    func beginLoading() {
+        guard !ready, !retired, MappingModel.protectedDataAvailable else { return }
+        loader.start(read: { [directoryOverride] in
+            try SavedRevisionFile<SavedSyllabus>.read(directory: directoryOverride, name: "Syllabus",
+                                                  maximumBytes: SyllabusData.maximumBytes + 64 * 1024) { saved in
+                guard MappingPackage.validRevision(saved.revision) else { throw SyllabusError.storage }
+                _ = try saved.data.validated()
+                return .init(revision: saved.revision, acquiredAt: saved.fetchedAt)
+            }
+        }) { [weak self] result in
+            guard let self, !self.ready, !self.retired, MappingModel.protectedDataAvailable else { return }
+            switch result {
+            case .success(let snapshot):
+                self.file = snapshot.file
+                self.current = snapshot.current
+                self.revisionConfirmation = snapshot.confirmation
+                self.updateAvailable = snapshot.confirmation?.hasNewerRevision == true
+                self.storedReadWarning = snapshot.invalid ? NSLocalizedString("保存済みのシラバスの科目データを読み込めませんでした。学校アカウントで取得し直してください。", comment: "Status of the saved syllabus data and its update.") : nil
+                self.failed = snapshot.invalid
+                self.message = self.storedReadWarning
+                self.ready = true
+            case .failure:
+                self.report(SyllabusError.storage)
+            }
+        }
+    }
+
+    func waitForLoad() async { await loader.wait() }
+
     func loadIfNeeded() {
-        guard !ready else { return }
-        do {
-            let directory: URL
-            if let directoryOverride { directory = directoryOverride }
-            else {
-                let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                directory = base.appendingPathComponent("Syllabus", isDirectory: true)
-            }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            #if os(iOS)
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
-            #endif
-            var protectedDirectory = directory
-            var values = URLResourceValues(); values.isExcludedFromBackup = true
-            try protectedDirectory.setResourceValues(values)
-            let file = directory.appendingPathComponent("current.json")
-            // An unreadable cache must not prevent a user-requested replacement.
-            // Directory setup failures still leave the model unavailable.
-            if FileManager.default.fileExists(atPath: file.path) {
-                do {
-                    guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= SyllabusData.maximumBytes + 64 * 1024 else { throw SyllabusError.storage }
-                    let saved = try JSONDecoder().decode(SavedSyllabus.self, from: Data(contentsOf: file))
-                    guard MappingPackage.validRevision(saved.revision) else { throw SyllabusError.storage }
-                    _ = try saved.data.validated()
-                    current = saved
-                } catch {
-                    storedReadWarning = NSLocalizedString("保存済みのシラバスの科目データを読み込めませんでした。学校アカウントで取得し直してください。", comment: "Status of the saved syllabus data and its update.")
-                }
-            }
-            self.file = file
-            if let installation {
-                revisionConfirmation = .load(beside: file, installation: installation)
-                updateAvailable = revisionConfirmation?.hasNewerRevision == true
-            }
-            failed = storedReadWarning != nil
-            message = storedReadWarning
-            ready = true
-        } catch { report(SyllabusError.storage) }
+        beginLoading()
+        loader.finish()
     }
 
     func revision(using suppliedNetwork: URLSession? = nil) async throws -> MappingRevisionResult {
-        loadIfNeeded()
-        guard ready else { throw SyllabusError.storage }
         let operation = generation
+        if !ready {
+            beginLoading()
+            await waitForLoad()
+        }
+        guard operation == generation, !retired, MappingModel.protectedDataAvailable, !Task.isCancelled else { throw CancellationError() }
+        guard ready else { throw SyllabusError.storage }
         let inspected = installation
         return try await revisions.value(installed: inspected?.revision, force: true) { [self] in
             guard operation == generation, installation == inspected else { throw CancellationError() }
@@ -144,6 +146,8 @@ final class SyllabusModel: ObservableObject {
     }
 
     func resetForRetention() {
+        retired = true
+        loader.discard()
         generation = UUID(); current = nil; file = nil; ready = false; busy = false
         revisions.reset(); revisionBusyOwner = nil
         storedReadWarning = nil
