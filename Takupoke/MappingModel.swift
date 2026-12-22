@@ -1,5 +1,8 @@
 import Foundation
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 @MainActor
 final class MappingModel: ObservableObject {
@@ -19,7 +22,7 @@ final class MappingModel: ObservableObject {
     private var storedReadFailed = false
     private static let storedReadWarning = NSLocalizedString("保存した名称データを読み込めません。学校アカウントで取得し直してください。", comment: "Status of the saved name mappings and their update.")
     private var checkedAtStartup = false
-    private var generation = UUID()
+    private(set) var generation = UUID()
     private let directory: URL?
     private let baseURL: URL
 
@@ -36,61 +39,110 @@ final class MappingModel: ObservableObject {
         confirmation.save(beside: dataFile)
     }
 
-    func loadIfNeeded() {
-        guard !ready else { return }
+    private struct Snapshot: Sendable {
+        let file: URL
+        let store: MappingStore?
+        let damage: MappingStore.DamagedFile?
+        let current: SavedMapping?
+        let invalid: Bool
+        let confirmation: DistributedRevisionConfirmation?
+    }
+
+    private let loader = SavedDataLoader<Snapshot>()
+    private var retired = false
+
+    private var accessible: Bool { !retired && Self.protectedDataAvailable }
+
+    static var protectedDataAvailable: Bool {
+        #if os(iOS)
+        return UIApplication.shared.isProtectedDataAvailable
+        #else
+        return true
+        #endif
+    }
+
+    nonisolated private static func read(_ configuredDirectory: URL?) throws -> Snapshot {
+        let directory: URL
+        if let configured = configuredDirectory { directory = configured }
+        else {
+            let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                appropriateFor: nil, create: true)
+            directory = base.appendingPathComponent("NameMappings", isDirectory: true)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var protectedDirectory = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try protectedDirectory.setResourceValues(values)
+        #if os(iOS)
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
+        #endif
+        let file = directory.appendingPathComponent("mappings.sqlite")
+        var opened: MappingStore?
+        var damagedFile: MappingStore.DamagedFile?
+        var current: SavedMapping?
+        var storedReadFailed = false
+        try? MappingStore.DamagedFile.discardAbandonedStage(in:directory)
         do {
-            let directory: URL
-            if let configured = self.directory { directory = configured }
-            else {
-                let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                    appropriateFor: nil, create: true)
-                directory = base.appendingPathComponent("NameMappings", isDirectory: true)
-            }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            var protectedDirectory = directory
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try protectedDirectory.setResourceValues(values)
+            let store = try MappingStore(url: file)
             #if os(iOS)
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
             #endif
-            let file = directory.appendingPathComponent("mappings.sqlite")
-            dataFile = file
-            try? MappingStore.DamagedFile.discardAbandonedStage(in:directory)
             do {
-                let store = try MappingStore(url: file)
-                #if os(iOS)
-                try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
-                #endif
-                do {
-                    current = try store.load()
-                    storedReadFailed = false
-                } catch is MappingStore.InvalidPayload {
-                    current = nil
-                    storedReadFailed = true
-                }
-                self.store = store
-            } catch {
-                guard let damage = try? MappingStore.DamagedFile(url:file,error:error) else { throw error }
-                damagedFile = damage
+                current = try store.load()
+                storedReadFailed = false
+            } catch is MappingStore.InvalidPayload {
                 current = nil
                 storedReadFailed = true
             }
-            failed = storedReadFailed
-            if let installation {
-                revisionConfirmation = .load(beside: file, installation: installation)
-                updateAvailable = revisionConfirmation?.hasNewerRevision == true
-            }
-            message = storedReadFailed ? Self.storedReadWarning : nil
-            ready = true
+            opened = store
         } catch {
-            failed = true
-            message = MappingError.storage.localizedDescription
+            guard let damage = try? MappingStore.DamagedFile(url:file,error:error) else { throw error }
+            damagedFile = damage
+            current = nil
+            storedReadFailed = true
+        }
+        let confirmation = current.flatMap {
+            DistributedRevisionConfirmation.load(beside: file, installation: .init(revision: $0.revision, acquiredAt: $0.fetchedAt))
+        }
+        return Snapshot(file: file, store: opened, damage: damagedFile, current: current,
+                        invalid: storedReadFailed, confirmation: confirmation)
+    }
+
+    func resumeAfterRetention() { retired = false }
+
+    func beginLoading() {
+        guard !ready, accessible else { return }
+        loader.start(read: { [directory] in try Self.read(directory) }) { [weak self] result in
+            guard let self, self.accessible, !self.ready else { return }
+            switch result {
+            case .success(let snapshot):
+                self.dataFile = snapshot.file
+                self.store = snapshot.store
+                self.damagedFile = snapshot.damage
+                self.current = snapshot.current
+                self.storedReadFailed = snapshot.invalid
+                self.failed = snapshot.invalid
+                self.revisionConfirmation = snapshot.confirmation
+                self.updateAvailable = snapshot.confirmation?.hasNewerRevision == true
+                self.message = snapshot.invalid ? Self.storedReadWarning : nil
+                self.ready = true
+            case .failure:
+                self.failed = true
+                self.message = MappingError.storage.localizedDescription
+            }
         }
     }
 
+    func waitForLoad() async { await loader.wait() }
+
+    func loadIfNeeded() {
+        beginLoading()
+        loader.finish()
+    }
+
+    // Activation has already joined the read. Retry a failed open on the next load request.
     func checkAtStartup() {
-        loadIfNeeded()
         guard ready, !checkedAtStartup, !busy else { return }
         checkedAtStartup = true
         let operation = generation
@@ -106,9 +158,13 @@ final class MappingModel: ObservableObject {
     }
 
     func revision(using suppliedNetwork: URLSession? = nil) async throws -> MappingRevisionResult {
-        loadIfNeeded()
-        guard ready else { throw MappingError.storage }
         let operation = generation
+        if !ready {
+            beginLoading()
+            await waitForLoad()
+        }
+        guard operation == generation, accessible, !Task.isCancelled else { throw CancellationError() }
+        guard ready else { throw MappingError.storage }
         let inspected = installation
         return try await revisions.value(installed: inspected?.revision, force: true) { [self] in
             guard operation == generation, installation == inspected else { throw CancellationError() }
@@ -191,7 +247,9 @@ final class MappingModel: ObservableObject {
     }
 
     func resetForRetention() {
+        retired = true
         generation = UUID()
+        loader.discard()
         revisions.reset()
         revisionBusyOwner = nil
         current = nil; store = nil; damagedFile = nil; ready = false; busy = false

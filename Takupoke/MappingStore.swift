@@ -3,7 +3,7 @@ import GRDB
 
 /// The validated package and its corresponding public revision change in one SQLite transaction.
 
-final class MappingStore {
+final class MappingStore: Sendable {
     enum InvalidPayload: Error { case corrupt }
     private let queue: DatabaseQueue
 
@@ -123,6 +123,47 @@ final class MappingStore {
         let data = try JSONEncoder().encode(mapping)
         try queue.write { db in
             try db.execute(sql: "INSERT OR REPLACE INTO currentMapping (id, payload) VALUES (1, ?)", arguments: [data])
+        }
+    }
+}
+
+/// Revisioned JSON caches share a recovery boundary. A broken directory
+/// prevents installation, while a bad current.json can still be replaced.
+struct SavedRevisionFile<Value: Decodable & Sendable>: Sendable {
+    let file: URL
+    let current: Value?
+    let confirmation: DistributedRevisionConfirmation?
+    let invalid: Bool
+
+    static func read(directory override: URL?, name: String, maximumBytes: Int,
+                     validate: (Value) throws -> DistributedRevisionConfirmation.Installation) throws -> Self {
+        let directory: URL
+        if let override { directory = override }
+        else {
+            let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                   appropriateFor: nil, create: true)
+            directory = base.appendingPathComponent(name, isDirectory: true)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #if os(iOS)
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
+        #endif
+        var protectedDirectory = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try protectedDirectory.setResourceValues(values)
+        let file = directory.appendingPathComponent("current.json")
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            return Self(file: file, current: nil, confirmation: nil, invalid: false)
+        }
+        do {
+            guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                  size <= maximumBytes else { throw MappingError.storage }
+            let saved = try JSONDecoder().decode(Value.self, from: Data(contentsOf: file))
+            let installation = try validate(saved)
+            return Self(file: file, current: saved, confirmation: .load(beside: file, installation: installation), invalid: false)
+        } catch {
+            return Self(file: file, current: nil, confirmation: nil, invalid: true)
         }
     }
 }

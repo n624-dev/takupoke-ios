@@ -1,6 +1,7 @@
 import SwiftUI
 import Foundation
 import Darwin
+import os
 
 @MainActor
 final class FixturePerformanceReports: ObservableObject {
@@ -257,10 +258,10 @@ private func milliseconds(since time: DispatchTime, until end: DispatchTime = .n
 @MainActor
 enum FixtureMappingPerformance {
     nonisolated static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("--mapping-performance") }
-    static var seeding: Bool { ProcessInfo.processInfo.arguments.contains("--mapping-performance-seed") }
+    nonisolated static var seeding: Bool { ProcessInfo.processInfo.arguments.contains("--mapping-performance-seed") }
     private static var firstSelectedWeek: DispatchTime?
     private static var measuredFrame = false
-    private static var pendingLookup: MappingRules?
+    nonisolated private static let pendingLookup = OSAllocatedUnfairLock<MappingRules?>(initialState: nil)
 
     static func fixtureBytes() throws -> Data {
         let count = ProcessInfo.processInfo.arguments.contains("--mapping-near-limit") ? 9_991 : 25
@@ -277,7 +278,7 @@ enum FixtureMappingPerformance {
         ], options: .sortedKeys)
     }
 
-    static func load(_ read: () throws -> SavedMapping?) rethrows -> SavedMapping? {
+    nonisolated static func load(_ read: () throws -> SavedMapping?) rethrows -> SavedMapping? {
         guard enabled, !seeding else { return try read() }
         let before = footprint()
         let start = DispatchTime.now()
@@ -287,7 +288,7 @@ enum FixtureMappingPerformance {
         guard let rules = saved?.rules else { return saved }
         let count = rules.subjects.count + rules.teachers.count + rules.rooms.count + rules.teacherContexts.count
         FixturePerformanceReports.record("mapping-loaded", "rules=\(count);loadMs=\(elapsed);beforeBytes=\(before);afterBytes=\(after)")
-        pendingLookup = rules
+        pendingLookup.withLock { $0 = rules }
         return saved
     }
 
@@ -313,7 +314,7 @@ enum FixtureMappingPerformance {
     static func weekStarted() -> DispatchTime? { enabled && !seeding ? .now() : nil }
 
     static func weekPrepared(_ start: DispatchTime?, selected: Bool, days: Int) {
-        guard let start, selected, pendingLookup != nil, firstSelectedWeek == nil, days > 0 else { return }
+        guard let start, selected, pendingLookup.withLock({ $0 != nil }), firstSelectedWeek == nil, days > 0 else { return }
         firstSelectedWeek = start
         FixturePerformanceReports.record("mapping-grid-prepared", "days=\(days);ms=\(milliseconds(since: start))")
         FixtureCITrace.mark("mapping-grid-prepared")
@@ -325,13 +326,14 @@ enum FixtureMappingPerformance {
         measuredFrame = true
         FixturePerformanceReports.record("mapping-grid-laid-out", "ms=\(milliseconds(since: start));footprintBytes=\(footprint())")
         FixtureCITrace.mark("mapping-grid-laid-out")
-        if let rules = pendingLookup {
-            pendingLookup = nil
-            measureLookup(rules)
+        let rules = pendingLookup.withLock { value in
+            defer { value = nil }
+            return value
         }
+        if let rules { measureLookup(rules) }
     }
 
-    private static func footprint() -> Int64 {
+    nonisolated private static func footprint() -> Int64 {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) { pointer in

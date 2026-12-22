@@ -6,6 +6,25 @@ import GRDB
 @testable import TakupokeParsing
 
 final class MappingPackageTests: XCTestCase {
+    @MainActor
+    func testResetDuringLoadDiscardsSnapshotAndBlocksLateReadsUntilResumed() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = MappingModel(directory: root)
+        model.beginLoading()
+        model.resetForRetention()
+        if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
+        model.loadIfNeeded()
+        await Task.yield()
+        XCTAssertFalse(model.ready)
+        XCTAssertNil(model.current)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+        model.resumeAfterRetention()
+        model.beginLoading()
+        await model.waitForLoad()
+        XCTAssertTrue(model.ready)
+    }
+
     private let revision = String(repeating: "A", count: 43)
 
     private func package(subjects: [[String: Any]]? = nil, teacherContexts: [[String: Any]]? = nil,
