@@ -31,13 +31,29 @@ struct SchoolEventsSourceStatus: Codable, Equatable {
         value.hasPrefix("sha256-") && isHash(String(value.dropFirst(7)))
     }
 
+    // ISO8601DateFormatter is not Sendable. Serialize all access, including first use.
+    private final class DateParser: @unchecked Sendable {
+        private let lock = NSLock()
+        private let fractional = ISO8601DateFormatter()
+        private let whole = ISO8601DateFormatter()
+
+        init() {
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            whole.formatOptions = [.withInternetDateTime]
+        }
+
+        func parse(_ value: String) -> Date? {
+            lock.lock()
+            defer { lock.unlock() }
+            return fractional.date(from: value) ?? whole.date(from: value)
+        }
+    }
+
+    private static let parser = DateParser()
+
     static func date(_ value: String?) -> Date? {
         guard let value, value.utf8.count <= 40 else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: value) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: value)
+        return parser.parse(value)
     }
 
     static func decode(_ data: Data, year: Int) throws -> Self {

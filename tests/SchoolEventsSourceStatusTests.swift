@@ -3,6 +3,23 @@ import XCTest
 @testable import TakupokeParsing
 
 final class SchoolEventsSourceStatusTests: XCTestCase {
+    func testConcurrentDatesMatchFreshFormatters() {
+        let inputs: [String?] = [nil, "", "2032-05-01T03:04:05.842Z", "2032-05-01T12:04:05+09:00",
+                                 "2032-05-01T03:04:05Z", "invalid", String(repeating: "0", count: 41)]
+        let expected = inputs.map { value -> Date? in
+            guard let value, value.utf8.count <= 40 else { return nil }
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = formatter.date(from: value) { return date }
+            formatter.formatOptions = [.withInternetDateTime]
+            return formatter.date(from: value)
+        }
+        DispatchQueue.concurrentPerform(iterations: 256) { index in
+            let i = index % inputs.count
+            XCTAssertEqual(SchoolEventsSourceStatus.date(inputs[i]), expected[i])
+        }
+    }
+
     private let instant = SchoolEventsSourceStatus.date("2032-05-01T03:04:05.842Z")!
     private let expectedSourceHash = String(repeating: "a", count: 64)
     private let version = "sha256-" + String(repeating: "b", count: 64)
