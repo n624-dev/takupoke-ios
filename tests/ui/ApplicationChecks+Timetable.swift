@@ -220,7 +220,8 @@ extension ApplicationChecks {
     /// #253: the browser once closed at once together with the lesson's sheet.
     func testLessonSyllabusStaysOpenAndReturnsToTheLesson() {
         let lessonDetails = ui("授業詳細", "Lesson Details")
-        tab(ui("ホーム", "Home"))
+        // The week grid has lessons on every day of the week; Home has none on a weekend.
+        tab(ui("時間割", "Timetable"))
         let card = visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目")).firstMatch)
         card.tap()
         screen(lessonDetails)

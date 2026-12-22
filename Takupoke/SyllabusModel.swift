@@ -14,7 +14,8 @@ final class SyllabusModel: ObservableObject {
     private var revisionBusyOwner: UUID?
     private let baseURL: URL
     private var file: URL?
-    private var storedReadWarning: String?
+    /// Set when saved data exists but cannot be read; it is not the same as data never downloaded.
+    private(set) var storedReadWarning: String?
     private let directoryOverride: URL?
 
     init(directory: URL? = nil, baseURL: URL = URL(string: "https://takupoke-api.n624.jp")!) {

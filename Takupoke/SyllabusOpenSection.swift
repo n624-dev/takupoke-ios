@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Opens the syllabus page of a lesson (#253). Uses the distributed syllabus data and the
 /// syllabus department chosen in Settings; falls back to the subject list when no subject matches.
-/// A Section is flattened into List rows, and a presenter on it is repeated on each row: the browser
-/// closed at once together with the lesson's sheet. `LessonDetailList` holds the presenters instead.
+/// A Section is flattened into List rows, so it holds no browser or alert: with the cover on the Section,
+/// 0.1.638 closed the browser at once together with the lesson's sheet. `LessonDetailList` presents them.
 private struct SyllabusOpenSection: View {
     let subject: String
     let className: String
@@ -40,7 +40,10 @@ private struct SyllabusOpenSection: View {
                         }
                     }
             case .needsData(let url):
-                Text("シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。")
+                Group {
+                    if let warning = syllabus.storedReadWarning { InlineWarning(verbatim: warning) }
+                    else { Text("シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。") }
+                }
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("syllabus-needs-data")
