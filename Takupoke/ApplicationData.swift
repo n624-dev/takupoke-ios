@@ -35,7 +35,9 @@ final class ApplicationData: ObservableObject {
         }
     }
 
-    @Published private(set) var ready = false
+    @Published private(set) var ready = false {
+        didSet { if !ready { WidgetSnapshotStore.invalidate(forgetRevision: true) } }
+    }
     @Published private(set) var loadedPeriod: SchoolDataPeriod?
     var readyForCurrentPeriod: Bool { ready && loadedPeriod == SchoolDataPeriod.current() }
     @Published private(set) var retentionFailure = false
@@ -67,6 +69,8 @@ final class ApplicationData: ObservableObject {
                 self?.schoolEvents.setNetworkReachable(reachable)
             }
         }
+        NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)
+            .sink { _ in WidgetSnapshotStore.invalidate() }.store(in: &observations)
         eventsNetwork.start(queue: DispatchQueue(label: "jp.n624.takupoke.events-network"))
         countdown.onChange = { [weak self] in
             guard let self else { return false }
@@ -121,6 +125,7 @@ final class ApplicationData: ObservableObject {
     /// loading or analyzing; the change that ends it schedules the snapshot again.
     func scheduleWidgetSnapshot() {
         guard !widgetSnapshotScheduled else { return }
+        WidgetSnapshotStore.invalidate()
         widgetSnapshotScheduled = true
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 500_000_000)
@@ -132,13 +137,23 @@ final class ApplicationData: ObservableObject {
 
     private func publishWidgetSnapshot() {
         // Without an App Group container (UI-test builds) nothing is built.
-        guard WidgetSnapshotStore.isAvailable, readyForCurrentPeriod, !preparing, UIApplication.shared.isProtectedDataAvailable,
-              !materials.busy, !specialSchedules.busy, !schoolEvents.busy else { return }
-        switch WidgetSnapshotBuilder.make(from: self, at: homeClock.currentDate) {
-        case .snapshot(let snapshot): WidgetSnapshotStore.publish(snapshot)
+        guard WidgetSnapshotStore.isAvailable, canPublishWidgetSnapshot else { return }
+        switch WidgetSnapshotBuilder.capture(from: self, at: homeClock.currentDate) {
+        case .input(let input):
+            WidgetSnapshotStore.publish(input) { [weak self] in
+                guard let self, self.canPublishWidgetSnapshot,
+                      case .input(let current) = WidgetSnapshotBuilder.capture(from: self, at: self.homeClock.currentDate)
+                else { return false }
+                return current.revision == input.revision
+            }
         case .noClass: WidgetSnapshotStore.remove()
         case .notReady: break
         }
+    }
+
+    private var canPublishWidgetSnapshot: Bool {
+        readyForCurrentPeriod && !preparing && UIApplication.shared.isProtectedDataAvailable &&
+            !materials.busy && !specialSchedules.busy && !schoolEvents.busy
     }
 
     private var countdownUpdateScheduled = false

@@ -1,15 +1,15 @@
+import os
 import Foundation
 
 /// #251: builds the widgets' snapshot from the same sources, names and rules as Home and the timetable
 /// tab, for the days from Monday of the shown week through 13 days after today.
-@MainActor
 struct WidgetSnapshotBuilder {
     /// Changes, events and countdowns are cut to what the largest widget can show.
     static let maximumChanges = 20
     static let maximumEvents = 20
 
     let schedule: TimetableDaySchedule
-    let mappings: MappingModel
+    let rules: MappingRules?
     let classes: [String]
     let changeClasses: [String]
     let international: Bool
@@ -20,16 +20,54 @@ struct WidgetSnapshotBuilder {
     /// is shown after the half-year switch (docs/private-data-lifecycle.md).
     let lastDay: SchoolDate?
 
+    struct Revision: Equatable, Sendable {
+        let materials, specials, events: UUID
+        // Timetable projections alone need not change when the public event list changes.
+        let payloads: [Int: SchoolEventsPayload]
+        let mapping: String?
+        let times: TimetableTimes?
+        let countdowns: [CountdownCard]
+        let classes, changeClasses: [String]
+        let international: Bool
+        let schoolYear: String?
+        let today: SchoolDate
+        let period: SchoolDataPeriod
+        let language: String?
+    }
+
+    struct Input: Sendable {
+        let revision: Revision
+        let timetable: PDFAnalysis?
+        let changes: ChangeAnalysis?
+        let events: PDFAnalysis?
+        let specials: [SpecialScheduleAnalysis]
+        let rules: MappingRules?
+
+        func build() -> WidgetSnapshot {
+            // The default initializer makes a private SourceIndex. Its mutable caches
+            // never escape this build or touch the timetable's main-actor index.
+            let schedule = TimetableDaySchedule(timetable: timetable, changes: changes, events: events,
+                specials: specials, includesChanges: true, customTimes: revision.times)
+            let lastDay = revision.period.endsAt.map { TimetableDaySchedule.schoolDay(at: $0.addingTimeInterval(-1)) }
+            return WidgetSnapshotBuilder(schedule: schedule, rules: rules, classes: revision.classes,
+                changeClasses: revision.changeClasses, international: revision.international,
+                events: revision.payloads.keys.sorted().flatMap { revision.payloads[$0]?.events ?? [] },
+                countdowns: revision.countdowns, lastDay: lastDay)
+                .build(today: revision.today, language: revision.language)
+        }
+    }
+
     enum Outcome {
-        case snapshot(WidgetSnapshot)
+        case input(Input)
         /// No class is selected; Home asks for one and the widgets show that the app has to be opened.
         case noClass
         case notReady
     }
 
-    /// The snapshot, or nil while the timetable, special schedules, school events, name data, lesson times
-    /// or countdowns are loading or failed or no class is selected, so such a state never replaces the last complete snapshot.
-    static func make(from data: ApplicationData, at now: Date) -> Outcome {
+    /// Capture the same readiness gates as Home before releasing value copies to the worker.
+    /// Loading and unavailable sources must never replace the last complete snapshot.
+    @MainActor
+    static func capture(from data: ApplicationData, at now: Date) -> Outcome {
         let materials = data.materials, specials = data.specialSchedules, schoolEvents = data.schoolEvents
         let availability = HomeScheduleAvailability(
             materials: .init(ready: materials.ready, busy: materials.busy, failed: materials.failed),
@@ -47,21 +85,20 @@ struct WidgetSnapshotBuilder {
         let changeClassesValue = defaults.string(forKey: "timetableChangeClasses") ?? ""
         let changeClasses = (changeClassesValue.isEmpty ? classes : TimetableView.decode(changeClassesValue))
             .filter(TimetableSchedule.selectableClasses.contains)
-        let periodEnd = SchoolDataPeriod.current(at: now).endsAt.map { TimetableDaySchedule.schoolDay(at: $0.addingTimeInterval(-1)) }
-        let schedule = TimetableDaySchedule(timetable: materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue],
-            changes: materials.state.changeAnalysis, events: schoolEvents.analysis,
-            specials: specials.scheduleAnalyses,
-            includesChanges: true, customTimes: data.times.current?.data,
-            sourceIndex: data.scheduleSourceIndex(materials: materials, specials: specials, events: schoolEvents))
-        let builder = WidgetSnapshotBuilder(schedule: schedule, mappings: data.mappings, classes: classes,
-            changeClasses: changeClasses,
+        let revision = Revision(materials: materials.scheduleGeneration, specials: specials.scheduleGeneration,
+            events: schoolEvents.scheduleGeneration, payloads: schoolEvents.saved.mapValues(\.payload),
+            mapping: data.mappings.current?.revision, times: data.times.current?.data,
+            countdowns: data.countdown.cards, classes: classes, changeClasses: changeClasses,
             international: defaults.bool(forKey: "timetableInternationalStudent"),
-            events: schoolEvents.saved.keys.sorted().flatMap { schoolEvents.saved[$0]?.payload.events ?? [] },
-            countdowns: data.countdown.cards, lastDay: periodEnd)
-        return .snapshot(builder.build(today: TimetableDaySchedule.schoolDay(at: now)))
+            schoolYear: defaults.string(forKey: ChangeNormalizer.schoolYearSettingKey),
+            today: TimetableDaySchedule.schoolDay(at: now), period: .current(at: now),
+            language: WidgetSnapshot.displayLanguage)
+        return .input(Input(revision: revision, timetable: materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue],
+            changes: materials.state.changeAnalysis, events: schoolEvents.analysis,
+            specials: specials.scheduleAnalyses, rules: data.mappings.current?.rules))
     }
 
-    func build(today: SchoolDate) -> WidgetSnapshot {
+    private func build(today: SchoolDate, language: String?) -> WidgetSnapshot {
         let first = min(today.monday, today.displayWeekStart)
         var days = [WidgetSnapshot.Day]()
         var current: SchoolDate? = first
@@ -98,11 +135,11 @@ struct WidgetSnapshotBuilder {
             .map { WidgetSnapshot.Event(start: $0.startDate, end: $0.endDate,
                                         dateText: JapaneseDateDisplay.nearPeriod(iso8601: $0.startDate, $0.endDate, today: today), title: $0.title) }
         return WidgetSnapshot(days: days, changes: changes(today: today), events: Array(events), countdowns: countdowns,
-                              language: WidgetSnapshot.displayLanguage)
+                              language: language)
     }
 
     private func isMappedInternational(_ subject: String, _ className: String, _ year: Int?) -> Bool {
-        mappings.current?.rules.isInternationalStudentChangeField(subject, className: className, schoolYear: year) == true
+        rules?.isInternationalStudentChangeField(subject, className: className, schoolYear: year) == true
     }
 
     /// The lessons of `day` for every selected class, as Home lists them (HomeTodayView).
@@ -169,12 +206,39 @@ struct WidgetSnapshotBuilder {
 
     private func names(for block: TimetableSchedule.GridBlock) -> TimetableLessonNames {
         switch block.content {
-        case .normal(let lesson): return mappings.names(for: lesson)
+        case .normal(let lesson): return names(for: lesson)
         case .special(let item):
             let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
-            return mappings.current?.rules.applying(to: source, className: item.lesson.className) ?? source
-        case .change(let change): return mappings.names(for: change).after
+            return rules?.applying(to: source, className: item.lesson.className) ?? source
+        case .change(let change): return names(for: change).after
         }
+    }
+
+    private func names(for lesson: PDFLesson) -> TimetableLessonNames {
+        rules?.applying(to: lesson.names, className: lesson.className) ?? lesson.names
+    }
+
+    private func names(for change: ScheduleChange) -> ChangePresentation {
+        rules?.presenting(change) ?? .source(change)
+    }
+
+    // Same original slots and candidate order as TimetablePresentation.changeSelection.
+    // The widget needs only the comparison, without the main-actor MappingModel.
+    private func comparison(for change: ScheduleChange) -> ChangeComparison {
+        var candidates = [Int: [ChangeBaseCandidate]]()
+        if let day = SchoolDate(iso8601: change.change_date) {
+            for period in change.detailPeriods ?? [] {
+                let slot = schedule.sourceIndex.slot(on: day, period: period,
+                    className: change.displayClassName, includesChanges: false)
+                candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: names(for: $0), source: .regular) }
+                    + slot.specialLessons.map { item in
+                        let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
+                        let mapped = rules?.applying(to: source, className: change.displayClassName) ?? source
+                        return ChangeBaseCandidate(names: mapped, source: item.kind == .exam ? .exam : .examReturn)
+                    }
+            }
+        }
+        return ChangeComparison(change: change, names: names(for: change), candidates: candidates)
     }
 
     /// The rows of the timetable changes list from today on (TimetableChangesSection with 「今日以降」).
@@ -184,17 +248,49 @@ struct WidgetSnapshotBuilder {
         }.filter { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: isMappedInternational) }
             .sorted { ($0.change_date, $0.firstPeriodNumber, $0.period, $0.displayClassName) <
                       ($1.change_date, $1.firstPeriodNumber, $1.period, $1.displayClassName) }
-        let presentation = TimetablePresentation(schedule: schedule, mappings: mappings, sourceRecord: nil)
         return ScheduleChange.sourceRowGroups(filtered).prefix(Self.maximumChanges).compactMap { group in
             guard let change = group.first else { return nil }
             let period = change.period.isEmpty
                 ? String(localized: "時限未記載", comment: "Missing period in the timetable changes list.")
                 : TimetableDisplayText.changePeriod(change)
-            let summary = presentation.changeSelection(for: change, classes: changeClasses).comparison.summaryParts
+            let summary = comparison(for: change).summaryParts
                 .map { TimetableDisplayText.kana($0.text) }.joined(separator: ChangeComparison.separator)
             return WidgetSnapshot.Change(day: change.change_date, dateText: TimetableDisplayText.changeDate(change),
                                          classes: TimetableDisplayText.classNames(group.map(\.displayClassName)),
                                          period: period, summary: summary)
         }
+    }
+}
+
+extension WidgetSnapshotStore {
+    private static let publication = WidgetSnapshotPublication<WidgetSnapshotBuilder.Revision>()
+
+    static func invalidate(forgetRevision: Bool = false) {
+        publication.invalidate(forgetRevision: forgetRevision)
+    }
+
+    @MainActor
+    static func publish(_ input: WidgetSnapshotBuilder.Input, whileCurrent: @escaping @MainActor @Sendable () -> Bool) {
+        guard let url else { return }
+        let token = publication.invalidate()
+        let signposter = ApplicationData.signposter
+        Task.detached(priority: .utility) {
+            guard let data = publication.prepare(input.revision, at: url, generation: token, build: {
+                let interval = signposter.beginInterval("Widget build", id: signposter.makeSignpostID())
+                defer { signposter.endInterval("Widget build", interval) }
+                return input.build()
+            }), await whileCurrent() else { return }
+            if publication.publish(data, revision: input.revision, at: url, generation: token) {
+                reload()
+            }
+        }
+    }
+
+    /// Retention cannot advance until removal has succeeded, even if a build is in flight.
+    @discardableResult
+    static func remove() -> Bool {
+        let result = publication.remove(at: url)
+        if result.changed { reload() }
+        return result.success
     }
 }

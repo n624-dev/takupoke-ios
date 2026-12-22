@@ -315,9 +315,67 @@ enum WidgetAppGroup {
     }
 }
 
+/// Only a successful write (or an identical file) records a revision. All mutable
+/// state and final file operations share the lock, including synchronous removal.
+/// Building and encoding hold no lock, so removal never waits for a build.
+final class WidgetSnapshotPublication<Revision: Equatable & Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var generation = UUID()
+    private var published: (URL, Revision)?
+
+    @discardableResult
+    func invalidate(forgetRevision: Bool = false) -> UUID {
+        lock.withLock {
+            if forgetRevision { published = nil }
+            generation = UUID()
+            return generation
+        }
+    }
+
+    func prepare(_ revision: Revision, at url: URL, generation token: UUID,
+                 build: () -> WidgetSnapshot) -> Data? {
+        let needed = lock.withLock {
+            generation == token && (published?.0 != url || published?.1 != revision ||
+                !FileManager.default.fileExists(atPath: url.path))
+        }
+        guard needed else { return nil }
+        return try? WidgetAppGroup.encode(build())
+    }
+
+    /// True only when WidgetKit should reload.
+    func publish(_ data: Data, revision: Revision, at url: URL, generation token: UUID) -> Bool {
+        lock.withLock {
+            guard token == generation else { return false }
+            let changed = (try? Data(contentsOf: url)) != data
+            if changed {
+                do { try data.write(to: url, options: [.atomic]) }
+                catch { return false }
+            }
+            published = (url, revision)
+            return changed
+        }
+    }
+
+    func remove(at url: URL?) -> (success: Bool, changed: Bool) {
+        lock.withLock {
+            generation = UUID()
+            published = nil
+            guard let url else { return (true, false) }
+            do {
+                try FileManager.default.removeItem(at: url)
+                return (true, true)
+            } catch CocoaError.fileNoSuchFile {
+                return (true, false)
+            } catch {
+                return (!FileManager.default.fileExists(atPath: url.path), false)
+            }
+        }
+    }
+}
+
 #if os(iOS)
 enum WidgetSnapshotStore {
-    private static var url: URL? {
+    static var url: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetAppGroup.identifier(info: Bundle.main.infoDictionary))?
             .appendingPathComponent(WidgetAppGroup.fileName)
     }
@@ -330,36 +388,7 @@ enum WidgetSnapshotStore {
         return WidgetAppGroup.decode(data)
     }
 
-    /// Writes the snapshot when it changed and asks WidgetKit to reload. Without an App Group
-    /// container (an unsigned build) nothing is written.
-    static func publish(_ snapshot: WidgetSnapshot) {
-        guard let url, let data = try? WidgetAppGroup.encode(snapshot) else { return }
-        if (try? Data(contentsOf: url)) == data { return }
-        do {
-            try data.write(to: url, options: [.atomic])
-        } catch {
-            return
-        }
-        reload()
-    }
-
-    /// Deletes the snapshot at the half-year switch (docs/private-data-lifecycle.md); the widgets then
-    /// show that the app has to be opened. Returns false when a snapshot remains.
-    @discardableResult
-    static func remove() -> Bool {
-        guard let url else { return true }
-        do {
-            try FileManager.default.removeItem(at: url)
-        } catch CocoaError.fileNoSuchFile {
-            return true
-        } catch {
-            return !FileManager.default.fileExists(atPath: url.path)
-        }
-        reload()
-        return true
-    }
-
-    private static func reload() {
+    static func reload() {
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif

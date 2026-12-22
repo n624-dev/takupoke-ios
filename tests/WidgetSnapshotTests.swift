@@ -3,6 +3,62 @@ import XCTest
 
 /// #251: what the widgets show from the snapshot the app shares through the App Group.
 final class WidgetSnapshotTests: XCTestCase {
+    func testPublicationReusesOnlySuccessfulRevisionsWithAnExistingFile() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("fictional.json")
+        let store = WidgetSnapshotPublication<Int>()
+        var builds = 0
+        func publish(_ revision: Int) -> Bool {
+            let token = store.invalidate()
+            guard let data = store.prepare(revision, at: url, generation: token, build: {
+                builds += 1
+                return snapshot()
+            }) else { return false }
+            return store.publish(data, revision: revision, at: url, generation: token)
+        }
+
+        XCTAssertFalse(publish(1)) // No parent directory yet.
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        XCTAssertTrue(publish(1))
+        XCTAssertFalse(publish(1))
+        XCTAssertEqual(builds, 2)
+        XCTAssertFalse(publish(2)) // Identical bytes still acknowledge the new revision.
+        XCTAssertFalse(publish(2))
+        XCTAssertEqual(builds, 3)
+        try FileManager.default.removeItem(at: url)
+        XCTAssertTrue(publish(2))
+        XCTAssertTrue(store.remove(at: url).success)
+        XCTAssertTrue(publish(2))
+        XCTAssertEqual(builds, 5)
+    }
+
+    func testLateWidgetBuildCannotOverwriteNewerFileOrUndoRemoval() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = WidgetSnapshotPublication<Int>()
+        let older = store.invalidate()
+        let stale = try XCTUnwrap(store.prepare(1, at: url, generation: older) { snapshot() })
+        let newer = store.invalidate()
+        let current = try XCTUnwrap(store.prepare(2, at: url, generation: newer) { snapshot(count: 3) })
+        XCTAssertTrue(store.publish(current, revision: 2, at: url, generation: newer))
+        XCTAssertFalse(store.publish(stale, revision: 1, at: url, generation: older))
+        XCTAssertEqual(try Data(contentsOf: url), current)
+
+        let interrupted = store.invalidate()
+        store.invalidate()
+        XCTAssertFalse(store.publish(stale, revision: 1, at: url, generation: interrupted))
+        XCTAssertEqual(try Data(contentsOf: url), current)
+        let removing = store.invalidate()
+        XCTAssertTrue(store.remove(at: url).success)
+        XCTAssertFalse(store.publish(stale, revision: 1, at: url, generation: removing))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        let missing = store.invalidate()
+        XCTAssertTrue(store.remove(at: url).success)
+        XCTAssertFalse(store.publish(stale, revision: 1, at: url, generation: missing))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
     private func time(_ hour: Int, _ minute: Int, day: Int = 21) -> Date {
         WidgetSnapshot.japanCalendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
     }
