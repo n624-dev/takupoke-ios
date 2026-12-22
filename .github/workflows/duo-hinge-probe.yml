@@ -9,7 +9,7 @@ jobs:
   hinge:
     name: XCUIHinge on the hosted runner
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3_Release_Candidate.app/Contents/Developer
     steps:
@@ -23,67 +23,12 @@ jobs:
           xcrun simctl list runtimes
           df -h / | tail -1
           find "$DEVELOPER_DIR/Platforms/iPhoneSimulator.platform" -name 'XCUIHinge.h' -exec cat {} +
-      - name: Download the iOS 27.3 runtime and log its speed (20 minutes at most)
+      - name: Download the iOS 27.3 runtime, import it and log each stage
         id: download
         shell: bash
         run: |
-          xcodebuild -help 2>&1 | grep -iA4 'downloadPlatform' || true
-          python3 -u - <<'PY'
-          import json, os, re, signal, subprocess, sys, threading, time
-          LIMIT = 20 * 60
-          def received():
-              out = subprocess.run(["netstat", "-ibn"], capture_output=True, text=True).stdout.splitlines()
-              column = out[0].split().index("Ibytes")
-              total = 0
-              for line in out[1:]:
-                  parts = line.split()
-                  if len(parts) > column and "<Link#" in line and not parts[0].startswith("lo"):
-                      # Interfaces without an address have one column fewer.
-                      index = column if len(parts) == len(out[0].split()) else column - 1
-                      total += int(parts[index]) if parts[index].isdigit() else 0
-              return total
-          def free():
-              value = os.statvfs("/System/Volumes/Data"); return value.f_bavail * value.f_frsize
-          start, first, disk = time.time(), received(), free()
-          command = ["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", "27.3", "-architectureVariant", "arm64"]
-          print("DUO_DOWNLOAD command=" + " ".join(command), flush=True)
-          process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
-          def relay():
-              last = ""
-              for line in process.stdout:
-                  for part in re.split(r"[\r\n]+", line):
-                      # The progress line repeats; keep one per whole percent.
-                      shown = re.sub(r"(\d+)\.\d+%.*", r"\1%", part.strip())
-                      if shown and shown != last:
-                          last = shown; print(f"DUO_DOWNLOAD t={time.time() - start:.0f}s {part.strip()[:300]}", flush=True)
-          reader = threading.Thread(target=relay, daemon=True); reader.start()
-          previous, when, stalled = first, start, 0
-          while process.poll() is None:
-              try:
-                  process.wait(10); break
-              except subprocess.TimeoutExpired: pass
-              now, count = time.time(), received()
-              rate = (count - previous) / (now - when) / 1e6
-              stalled = stalled + (now - when) if rate < 0.2 else 0
-              print(f"DUO_SPEED t={now - start:.0f}s total={(count - first) / 1e9:.2f}GB rate={rate:.1f}MB/s idle={stalled:.0f}s "
-                    f"disk_used={(disk - free()) / 1e9:.1f}GB load={os.getloadavg()[0]:.0f}", flush=True)
-              previous, when = count, now
-              if now - start > LIMIT:
-                  os.killpg(process.pid, signal.SIGTERM)
-                  try: process.wait(30)
-                  except subprocess.TimeoutExpired: os.killpg(process.pid, signal.SIGKILL); process.wait()
-                  print("DUO_DOWNLOAD RESULT stopped after 20 minutes", flush=True); sys.exit(1)
-          reader.join(10)
-          seconds = time.time() - start
-          print(f"DUO_DOWNLOAD RESULT exit={process.returncode} seconds={seconds:.0f} received={(received() - first) / 1e9:.2f}GB "
-                f"average={(received() - first) / seconds / 1e6:.1f}MB/s", flush=True)
-          runtimes = json.loads(subprocess.run(["xcrun", "simctl", "list", "runtimes", "-j"], capture_output=True, text=True).stdout)["runtimes"]
-          found = [r for r in runtimes if r.get("isAvailable") and r["version"].split(".")[:2] == ["27", "3"] and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
-          for r in found:
-              names = [d["name"] for d in r.get("supportedDeviceTypes", [])]
-              print(f"DUO_DOWNLOAD runtime={r['identifier']} build={r['buildversion']} available={r.get('isAvailable')} duo={'iPhone Duo' in names} devices={len(names)}")
-          sys.exit(process.returncode or (0 if any("iPhone Duo" in [d["name"] for d in r.get("supportedDeviceTypes", [])] for r in found) else 3))
-          PY
+          xcodebuild -help 2>&1 | grep -iE 'downloadPlatform|importPlatform' || true
+          python3 -u tools/duo_runtime.py
       - name: Build
         run: |
           xcodebuild -project Probe.xcodeproj -scheme DuoProbe -configuration Debug \
