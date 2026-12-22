@@ -140,6 +140,7 @@ enum RenderWidgets {
             save("next-medium-\(count)", .systemMedium, medium, NextLessonView(entry: .init(date: morning, snapshot: snapshot(lessonsToday: count))))
         }
         save("next-medium-5-SE-large-text", .systemMedium, mediumSE, type: .xxxLarge, NextLessonView(entry: week))
+        save("countdown-large-3-SE", .systemLarge, largeSE, CountdownView(entry: three))
         save("next-small", .systemSmall, small, NextLessonView(entry: week))
         save("today-medium-3", .systemMedium, medium, TodayTimetableView(entry: .init(date: early, snapshot: snapshot(lessonsToday: 3))))
         save("today-medium-5", .systemMedium, medium, TodayTimetableView(entry: week))
@@ -151,6 +152,7 @@ enum RenderWidgets {
             save("type-\(name)-countdown-medium", .systemMedium, medium, type: type, CountdownView(entry: largest))
             save("type-\(name)-countdown-large-SE", .systemLarge, largeSE, type: type, CountdownView(entry: largest))
             save("type-\(name)-today-large-SE", .systemLarge, largeSE, type: type, TodayTimetableView(entry: largest))
+            save("type-\(name)-next-small", .systemSmall, small, type: type, NextLessonView(entry: largest))
             save("type-\(name)-events-small", .systemSmall, small, type: type, SchoolEventsView(entry: largest))
         }
         print("WIDGET_RENDER done")
