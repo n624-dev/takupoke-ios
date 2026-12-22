@@ -20,7 +20,7 @@ final class PersonalEventsTests: XCTestCase {
     }
 
     private func placed(_ events: [PersonalEvent]) -> (lessons: [[String]], strip: [String]) {
-        let value = PersonalEventDay(events: events, on: day, lessons: lessons)
+        let value = PersonalEventDay(items: PersonalEventDay.items(events, on: day), lessons: lessons)
         return (value.onLessons.map { $0.map(\.event.title) }, value.strip.map(\.event.title))
     }
 
@@ -45,8 +45,10 @@ final class PersonalEventsTests: XCTestCase {
     func testTimedEventsAcrossMidnightAreCutToTheDay() {
         let items = PersonalEventDay.items([timed("前夜から", (20, 23, 0), (21, 1, 0)), timed("翌朝まで", (21, 23, 30), (22, 2, 0)),
                                             timed("丸一日", (20, 12, 0), (22, 12, 0)), timed("零時まで", (20, 22, 0), (21, 0, 0))], on: day)
-        XCTAssertEqual(items.map(\.event.title), ["丸一日", "前夜から", "翌朝まで"])
-        XCTAssertEqual(items.map(\.minutes), [nil, 0..<60, 1410..<1440])
+        XCTAssertEqual(items.map(\.event.title), ["前夜から", "丸一日", "翌朝まで"])
+        XCTAssertEqual(items.map(\.minutes), [0..<60, 0..<1440, 1410..<1440])
+        // A timed event stays on the lessons even when it covers the whole day.
+        XCTAssertEqual(placed([timed("丸一日", (20, 12, 0), (22, 12, 0))]).lessons, [["丸一日"], ["丸一日"], ["丸一日"]])
     }
 
     func testEventsWithoutALengthAndPartialMinutesStayVisible() {
@@ -60,7 +62,7 @@ final class PersonalEventsTests: XCTestCase {
 
     func testReversedTimesAreIgnoredAndADayWithoutLessonsUsesTheStrip() {
         XCTAssertTrue(PersonalEventDay.items([timed("逆順", (21, 12, 0), (21, 11, 0))], on: day).isEmpty)
-        let value = PersonalEventDay(events: [timed("授業時間", (21, 9, 0), (21, 10, 0))], on: day, lessons: [])
+        let value = PersonalEventDay(items: PersonalEventDay.items([timed("授業時間", (21, 9, 0), (21, 10, 0))], on: day), lessons: [])
         XCTAssertEqual(value.strip.map(\.event.title), ["授業時間"])
         XCTAssertTrue(value.onLessons.isEmpty)
     }

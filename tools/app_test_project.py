@@ -825,7 +825,9 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
     @State var fixtureGridMeasurements = FixtureGridMeasurements()
 ''')
         if path.name == 'TimetableView+GridHeaders.swift':
-            marker = next(line for line in text.splitlines() if '.accessibilityIdentifier("timetable-day-' in line)
+            # The whole header cell, with the personal events strip (#254).
+            marker = '            .frame(maxHeight: .infinity, alignment: .top)'
+            assert text.count(marker) == 1, 'Timetable header geometry insertion point missing'
             text = text.replace(marker, marker + '''
             .onGeometryChange(for: CGRect?.self) { proxy in
                 FixtureGridMeasurements.capturesDetailGeometry ? proxy.frame(in: .named("fixture-grid")) : nil

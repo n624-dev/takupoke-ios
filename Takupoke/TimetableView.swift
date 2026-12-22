@@ -44,6 +44,7 @@ struct TimetableView: View {
     /// #254: the day whose personal events are open.
     @State var selectedPersonalDay: PersonalEventDaySelection?
     @ObservedObject var personalEventsModel = PersonalEventsModel.shared
+    @State private var personalEventsScreen = UUID()
     /// Whether the resolved arrangement currently shows the side pane (reported by TimetableAdaptiveContainer).
     @State var sidePaneShown = false
     @State var showingWeekPicker = false
@@ -88,7 +89,8 @@ struct TimetableView: View {
         let fullDayEventTitle: String?
         let hasWarning: Bool
         let unconfirmedPeriods: Set<Int>
-        var personalEvents: PersonalEventDay?
+        /// #254: the minutes each card is in session, for the personal events; nil while the link is off.
+        let lessonMinutes: [[Range<Int>]]?
     }
 
     // Selections hold lesson snapshots. Close them when their underlying
@@ -131,8 +133,10 @@ struct TimetableView: View {
         } pane: { arrangement in
             TimetableSidePane(timetable: self, bounds: bounds, showsControls: arrangement.controlsInPane)
         }
-        .onAppear { refreshToday(); consumeTodayRequest(); consumeUpdateRequest() }
-        .onChange(of: selectedWeek.date, initial: true) { _, week in personalEventsModel.show(week) }
+        .onAppear { refreshToday(); consumeTodayRequest(); consumeUpdateRequest()
+                    personalEventsModel.show(weekStart, on: personalEventsScreen) }
+        .onChange(of: selectedWeek.date) { _, week in personalEventsModel.show(week, on: personalEventsScreen) }
+        .onDisappear { personalEventsModel.hide(personalEventsScreen) }
         .onChange(of: todayRequest) { _ in consumeTodayRequest() }
         .onChange(of: updateRequest) { _, _ in consumeUpdateRequest() }
         .onChange(of: model.ready) { _, _ in consumeUpdateRequest() }

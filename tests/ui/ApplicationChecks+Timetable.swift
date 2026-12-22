@@ -1376,6 +1376,119 @@ extension ApplicationChecks {
 
     /// #252: the unfolded inner display of iPhone Duo is regular in both directions, so the timetable
     /// keeps the same side pane as iPad. The fold itself is checked in Device Hub, not here.
+    /// #254: nothing is read or shown before the link and a calendar are chosen; the timetable and Home
+    /// have their own switches, the changes stay a separate layer, and turning the link off removes everything.
+    func testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer() throws {
+        let settings = ui("設定", "Settings"), personal = ui("個人予定", "Personal Events")
+        let timetable = ui("時間割", "Timetable"), homeTab = ui("ホーム", "Home"), home = ui("たくポケ", "Takupoke")
+        let calendarA = "personal-calendar-fixture-calendar-a", calendarB = "personal-calendar-fixture-calendar-b"
+        let grid = app.scrollViews["timetable-week-grid"]
+        let strips = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "personal-events-2"))
+        // The lessons that carry the badge name the overlapping event in their value.
+        let marked = grid.buttons.matching(NSPredicate(format: "value CONTAINS %@", "架空面談"))
+        let personalLayer = app.descendants(matching: .any)["timetable-layer-personal"].firstMatch
+        let changesLayer = app.descendants(matching: .any)["timetable-layer-changes"].firstMatch
+        func rows(_ title: String) -> XCUIElementQuery {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "personal-event-row", title))
+        }
+        /// Runs in the settings page and returns to Settings, which keeps the tab's own title on screen.
+        func inPersonalSettings(_ body: () -> Void) {
+            tab(settings)
+            tap(personal)
+            screen(personal)
+            body()
+            back(to: settings)
+        }
+        func turn(_ identifier: String, on: Bool) {
+            let control = app.switches[identifier].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 10), app.debugDescription)
+            _ = visible(control, navigation: personal, searchEarlierRows: identifier == "personal-events-enabled")
+            XCTAssertEqual(control.value as? String, on ? "0" : "1", identifier)
+            tapNativeSwitch(control, navigation: personal)
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"), object: control)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed, app.debugDescription)
+        }
+        func lessonLabels() -> [String] {
+            grid.buttons.matching(NSPredicate(format: "NOT identifier BEGINSWITH %@", "personal-events-"))
+                .allElementsBoundByIndex.map(\.label).sorted()
+        }
+
+        // Prepare the week pages before any event exists, so that later events must reach a prepared page.
+        tab(timetable)
+        XCTAssertTrue(changesLayer.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(personalLayer.exists)
+        XCTAssertTrue(grid.waitForExistence(timeout: 10), app.debugDescription)
+        inPersonalSettings {
+            XCTAssertFalse(app.switches[calendarA].exists)
+            turn("personal-events-enabled", on: true)
+            XCTAssertTrue(app.switches[calendarA].waitForExistence(timeout: 10), app.debugDescription)
+        }
+        tab(timetable)
+        XCTAssertTrue(personalLayer.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(strips.count, 0, "No calendar is chosen yet")
+
+        inPersonalSettings {
+            turn(calendarA, on: true)
+            captureWarningEvidence("personal-events-settings", anchor: app.switches[calendarA].firstMatch)
+        }
+        tab(timetable)
+        XCTAssertTrue(strips.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        let strip = visible(strips.firstMatch, navigation: timetable)
+        XCTAssertTrue(strip.label.hasSuffix(ui("、2件", ", 2")), strip.label)
+        XCTAssertTrue(marked.firstMatch.exists, "A lesson over 9:00–10:00 names the overlapping event: " + app.debugDescription)
+        XCTAssertLessThan(marked.count, lessonLabels().count, "Lessons at other times stay unmarked")
+        XCTAssertFalse(grid.buttons.matching(NSPredicate(format: "value CONTAINS %@", "架空終日")).firstMatch.exists)
+        captureWarningEvidence("personal-events-timetable", anchor: strip)
+        strip.tap()
+        screen(personal)
+        XCTAssertTrue(rows("架空終日").firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(rows("架空面談").matching(NSPredicate(format: "label CONTAINS %@", "架空会議室")).firstMatch.exists, app.debugDescription)
+        XCTAssertFalse(rows("架空夜の予定").firstMatch.exists, "Calendar B is not chosen")
+        app.navigationBars[personal].buttons[ui("閉じる", "Close")].tap()
+        XCTAssertTrue(app.navigationBars[personal].waitForNonExistence(timeout: 10), app.debugDescription)
+
+        // Each layer has its own switch; one tap changes only that layer.
+        let lessons = lessonLabels()
+        let layer = visible(personalLayer, navigation: timetable, searchEarlierRows: true)
+        layer.tap()
+        XCTAssertTrue(strips.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
+        XCTAssertEqual(lessonLabels(), lessons, "The changes layer must stay as it was")
+        layer.tap()
+        XCTAssertTrue(strips.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(marked.firstMatch.exists, app.debugDescription)
+
+        tab(homeTab)
+        screen(home)
+        XCTAssertFalse(rows("架空").firstMatch.exists, "Home needs its own switch")
+        inPersonalSettings { turn("personal-events-home", on: true) }
+        tab(homeTab)
+        let meeting = visible(rows("架空面談").firstMatch, navigation: home)
+        XCTAssertTrue(meeting.label.contains(ui("09:00〜10:00", "09:00–10:00")), meeting.label)
+        captureWarningEvidence("personal-events-home", anchor: meeting)
+
+        // Changing the calendar, and then the link, removes the events from the prepared pages too.
+        inPersonalSettings {
+            turn(calendarA, on: false)
+            turn(calendarB, on: true)
+        }
+        tab(homeTab)
+        XCTAssertTrue(visible(rows("架空夜の予定").firstMatch, navigation: home).exists, app.debugDescription)
+        XCTAssertFalse(rows("架空面談").firstMatch.exists)
+        tab(timetable)
+        XCTAssertTrue(strips.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
+        inPersonalSettings {
+            turn("personal-events-enabled", on: false)
+            XCTAssertTrue(app.switches[calendarB].waitForNonExistence(timeout: 10), app.debugDescription)
+        }
+        tab(timetable)
+        XCTAssertFalse(personalLayer.exists)
+        XCTAssertEqual(strips.count, 0)
+        tab(homeTab)
+        XCTAssertTrue(rows("架空夜の予定").firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+    }
+
     func testDuoInnerDisplayShowsTheTimetableSidePane() throws {
         // The outer display is compact (about 400 pt wide); the inner one is about 700 pt.
         XCTAssertGreaterThanOrEqual(min(app.frame.width, app.frame.height), 600,

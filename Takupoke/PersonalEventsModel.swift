@@ -1,5 +1,7 @@
+import Combine
 import EventKit
 import Foundation
+import UIKit
 
 struct PersonalCalendar: Identifiable, Hashable, Sendable {
     let id: String
@@ -86,20 +88,27 @@ final class PersonalEventsModel: ObservableObject {
 
     @Published private(set) var access = PersonalEventsAccess.notDetermined
     @Published private(set) var calendars: [PersonalCalendar] = []
-    @Published private(set) var weeks: [SchoolDate: [PersonalEvent]] = [:]
+    /// The events of each day of the loaded weeks.
+    @Published private(set) var days: [SchoolDate: [PersonalEventDay.Item]] = [:]
     @Published private(set) var requesting = false
     @Published private(set) var enabled: Bool
     @Published private(set) var chosen: Set<String>
     @Published var showsInTimetable: Bool { didSet { defaults.set(showsInTimetable, forKey: PersonalEventSettings.showsInTimetableKey) } }
     @Published var showsOnHome: Bool { didSet { defaults.set(showsOnHome, forKey: PersonalEventSettings.showsOnHomeKey) } }
 
-    private static let keptWeeks = 12
     private let source: any PersonalEventSource
     private let defaults: UserDefaults
-    /// The requested weeks, the most recent last.
-    private var wanted: [SchoolDate] = []
-    private var generation = 0
-    private var observer: NSObjectProtocol?
+    /// The weeks each screen shows (several windows can show different weeks), with the weeks beside them.
+    private var shown: [UUID: Set<SchoolDate>] = [:]
+    private var loadedWeeks: Set<SchoolDate> = []
+    /// The calendars behind `days`.
+    private var readCalendars: Set<String> = []
+    private var loading: Task<Void, Never>?
+    /// Set until a refresh has read the calendars, also when paging replaces that refresh.
+    private var calendarsOutdated = true
+    /// The current attempt to turn the link on; an older request must not finish a newer one.
+    private var attempt: UUID?
+    private var observers: [NSObjectProtocol] = []
 
     init(source: any PersonalEventSource, defaults: UserDefaults = .standard) {
         self.source = source
@@ -108,31 +117,40 @@ final class PersonalEventsModel: ObservableObject {
         chosen = PersonalEventSettings.calendars(defaults.string(forKey: PersonalEventSettings.calendarsKey) ?? "")
         showsInTimetable = defaults.object(forKey: PersonalEventSettings.showsInTimetableKey) as? Bool ?? true
         showsOnHome = defaults.bool(forKey: PersonalEventSettings.showsOnHomeKey)
-        observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+        // The calendars change in other apps, and the permission in the Settings app.
+        observers = [Notification.Name.EKEventStoreChanged, UIApplication.didBecomeActiveNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refresh() }
+            }
         }
     }
 
-    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
     var active: Bool { enabled && access == .allowed && !chosen.isEmpty }
 
-    func events(around day: SchoolDate) -> [PersonalEvent] { active ? weeks[day.monday] ?? [] : [] }
+    func items(on day: SchoolDate) -> [PersonalEventDay.Item] { active ? days[day] ?? [] : [] }
 
     /// Asks for the permission the first time the link is turned on; without it the link stays off.
     func setEnabled(_ value: Bool) {
+        attempt = nil
+        requesting = false
         guard value else {
-            requesting = false
             save(enabled: false)
             refresh()
             return
         }
-        guard !requesting else { return }
+        let current = UUID()
+        attempt = current
         requesting = true
         Task {
             var result = await source.access()
-            if result == .notDetermined { result = await source.requestAccess() }
-            guard requesting else { return }  // Turned off meanwhile.
+            guard attempt == current else { return }
+            if result == .notDetermined {
+                result = await source.requestAccess()
+                guard attempt == current else { return }
+            }
+            attempt = nil
             requesting = false
             access = result
             save(enabled: result == .allowed)
@@ -141,49 +159,87 @@ final class PersonalEventsModel: ObservableObject {
     }
 
     func choose(_ calendar: PersonalCalendar, _ included: Bool) {
-        if included { chosen.insert(calendar.id) } else { chosen.remove(calendar.id) }
+        if included { chosen.insert(calendar.id) } else {
+            chosen.remove(calendar.id)
+            clearEvents()  // Its events must not stay on screen while the others load again.
+        }
         defaults.set(PersonalEventSettings.encode(chosen), forKey: PersonalEventSettings.calendarsKey)
         refresh()
     }
 
-    /// Loads the week of `day` and the weeks beside it, which the timetable prepares for paging.
-    func show(_ day: SchoolDate) {
-        let added = [-7, 7, 0].compactMap { day.monday.addingDays($0) }
-        let missing = added.contains { !wanted.contains($0) }
-        wanted.removeAll(where: added.contains)
-        wanted += added
-        if wanted.count > Self.keptWeeks { wanted.removeFirst(wanted.count - Self.keptWeeks) }
-        if missing { refresh() }
+    /// A screen shows the week of `day`; the timetable also prepares the weeks beside it for paging.
+    func show(_ day: SchoolDate, on screen: UUID) {
+        shown[screen] = Set([-7, 0, 7].compactMap { day.monday.addingDays($0) })
+        load(again: false)
     }
 
-    func refresh() {
-        generation += 1
-        let token = generation
+    func hide(_ screen: UUID) { shown[screen] = nil }
+
+    /// Reads the permission, the calendars and every shown week again.
+    func refresh() { load(again: true) }
+
+    private func load(again: Bool) {
+        let needed = shown.values.reduce(into: Set<SchoolDate>()) { $0.formUnion($1) }
+        if !again && needed.isSubset(of: loadedWeeks) { return }
+        loading?.cancel()
         guard enabled else {
-            weeks = [:]; calendars = []
-            Task {
+            calendars = []
+            clearEvents()
+            loading = Task {
                 let current = await source.access()
-                if token == generation { access = current }
+                if !Task.isCancelled { access = current }
             }
             return
         }
-        let requested = wanted, ids = chosen
-        Task {
-            let current = await source.access()
-            let available = current == .allowed ? await source.calendars() : []
-            var loaded: [SchoolDate: [PersonalEvent]] = [:]
-            if current == .allowed, !ids.isEmpty {
-                for week in requested {
-                    guard let start = week.dateInJapan(), let end = week.addingDays(7)?.dateInJapan() else { continue }
-                    // All-day events use the device's zone; a day on each side covers every offset.
-                    loaded[week] = await source.events(in: ids, from: start.addingTimeInterval(-86_400), to: end.addingTimeInterval(86_400))
-                }
+        if again { loadedWeeks = []; calendarsOutdated = true }
+        var ids = chosen
+        loading = Task {
+            var current = await source.access()
+            guard !Task.isCancelled else { return }
+            if access != current { access = current }
+            guard current == .allowed else {
+                calendars = []
+                clearEvents()
+                return
             }
-            guard token == generation else { return }
-            access = current
-            calendars = available
-            weeks = loaded
+            if calendarsOutdated {
+                let available = await source.calendars()
+                guard !Task.isCancelled else { return }
+                calendarsOutdated = false
+                if calendars != available { calendars = available }
+            }
+            // A calendar deleted in another app takes its events with it at once.
+            let existing = ids.intersection(calendars.map(\.id))
+            if existing != ids && existing != readCalendars { clearEvents() }
+            ids = existing
+            var result = days.filter { loadedWeeks.contains($0.key.monday) && needed.contains($0.key.monday) }
+            var weeks = loadedWeeks.intersection(needed)
+            for week in needed.subtracting(weeks).sorted() where !ids.isEmpty {
+                guard let start = week.dateInJapan(), let end = week.addingDays(7)?.dateInJapan() else { continue }
+                // All-day events use the device's zone; a day on each side covers every offset.
+                let events = await source.events(in: ids, from: start.addingTimeInterval(-86_400), to: end.addingTimeInterval(86_400))
+                guard !Task.isCancelled else { return }
+                for day in (0..<7).compactMap({ week.addingDays($0) }) { result[day] = PersonalEventDay.items(events, on: day) }
+                weeks.insert(week)
+            }
+            // The permission can be removed while the weeks load.
+            current = await source.access()
+            guard !Task.isCancelled else { return }
+            guard current == .allowed else {
+                access = current
+                calendars = []
+                clearEvents()
+                return
+            }
+            loadedWeeks = weeks
+            readCalendars = ids
+            if days != result { days = result }
         }
+    }
+
+    private func clearEvents() {
+        loadedWeeks = []
+        if !days.isEmpty { days = [:] }
     }
 
     private func save(enabled value: Bool) {

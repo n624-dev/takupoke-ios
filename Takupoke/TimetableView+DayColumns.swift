@@ -58,7 +58,7 @@ extension TimetableView {
                 let y = origins[block.startPeriod - 1]
                 let height = origins[block.endPeriod] - y - gridSpacing
                 gridCard(entry.card, on: day, days: days, width: laneWidth(entry.laneSpan), height: height,
-                         personalEvents: column.personalEvents?.onLessons[index] ?? [])
+                         lessonMinutes: column.lessonMinutes?[index] ?? [])
                     .offset(x: CGFloat(entry.startLane) * (dayColumnWidth + gridSpacing), y: y)
             }
         }

@@ -37,7 +37,7 @@ struct PersonalEventsSettingsView: View {
                                 }
                             }
                         }
-                        .accessibilityIdentifier("personal-calendar-\(calendar.title)")
+                        .accessibilityIdentifier("personal-calendar-\(calendar.id)")
                     }
                 }
                 Section("表示する場所") {
@@ -50,8 +50,6 @@ struct PersonalEventsSettingsView: View {
         }
         .navigationTitle("個人予定")
         .onAppear { model.refresh() }
-        // The permission can change in the Settings app.
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in model.refresh() }
     }
 }
 
@@ -98,7 +96,7 @@ struct PersonalEventDayView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let items = PersonalEventDay.items(model.events(around: day), on: day)
+        let items = model.items(on: day)
         List {
             Section(JapaneseDateDisplay.monthDayWithWeekday(day)) {
                 if items.isEmpty { Text("個人予定はありません。").foregroundStyle(.secondary) }
@@ -116,31 +114,26 @@ struct PersonalEventDayView: View {
     }
 }
 
-extension TimetableView {
-    /// The personal events of a column, placed over its lessons; nil while the layer is off.
-    func personalEvents(in column: DayGridLayout) -> PersonalEventDay? {
-        guard personalEventsModel.active, personalEventsModel.showsInTimetable else { return nil }
-        let events = personalEventsModel.events(around: column.day)
-        guard !events.isEmpty else { return nil }
-        let schedule = daySchedule
-        return PersonalEventDay(events: events, on: column.day, lessons: column.layout.placements.map { placement in
-            zip(placement.card.blocks, placement.card.classNames).flatMap { block, className in
-                schedule.activityMinuteRanges(block, on: column.day, className: className)
-            }
-        })
-    }
+/// Below the date: the events outside the lessons, and the way to every event of the day. The prepared
+/// week pages are not built again when the calendars change, so this and the badge observe the model.
+struct PersonalEventStrip: View {
+    let day: SchoolDate
+    /// The minutes each card of the day is in session.
+    let lessons: [[Range<Int>]]
+    let open: () -> Void
+    @ObservedObject private var model = PersonalEventsModel.shared
 
-    /// Below the date: the events outside the lessons, and the way to every event of the day.
-    @ViewBuilder func personalEventStrip(_ value: PersonalEventDay?, on day: SchoolDate) -> some View {
-        if let value, !value.strip.isEmpty || value.onLessons.contains(where: { !$0.isEmpty }) {
-            let count = Set(value.strip + value.onLessons.joined()).count
-            Button { showDetail { selectedPersonalDay = PersonalEventDaySelection(day: day) } } label: {
+    var body: some View {
+        let items = model.showsInTimetable ? model.items(on: day) : []
+        if !items.isEmpty {
+            let first = PersonalEventDay(items: items, lessons: lessons).strip.first
+            Button(action: open) {
                 VStack(spacing: 1) {
-                    if let first = value.strip.first {
+                    if let first {
                         Text(verbatim: first.event.title).lineLimit(2)
-                        if count > 1 { Text(verbatim: "+\(count - 1)").fontWeight(.semibold) }
+                        if items.count > 1 { Text(verbatim: "+\(items.count - 1)").fontWeight(.semibold) }
                     } else {
-                        Label { Text(verbatim: "\(count)") } icon: { Image(systemName: PersonalEventStyle.symbol) }
+                        Label { Text(verbatim: "\(items.count)") } icon: { Image(systemName: PersonalEventStyle.symbol) }
                             .labelStyle(.titleAndIcon)
                     }
                 }
@@ -153,20 +146,34 @@ extension TimetableView {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 2).padding(.bottom, 3)
-            .accessibilityLabel(String(localized: "\(JapaneseDateDisplay.monthDay(day))の個人予定、\(count)件", comment: "VoiceOver for a day's personal events. Arguments are the date and the number of events."))
+            .accessibilityLabel(String(localized: "\(JapaneseDateDisplay.monthDay(day))の個人予定、\(items.count)件", comment: "VoiceOver for a day's personal events. Arguments are the date and the number of events."))
             .accessibilityIdentifier("personal-events-\(day.iso8601)")
         }
     }
+}
 
-    /// The badge in a lesson's corner. The lesson keeps its own tap; the date's strip lists the events.
-    @ViewBuilder func personalEventBadge(_ items: [PersonalEventDay.Item]) -> some View {
-        if !items.isEmpty {
-            Image(systemName: PersonalEventStyle.symbol + ".fill")
-                .font(gridFont(9))
-                .foregroundStyle(PersonalEventStyle.color)
-                .padding(2)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+/// Marks a lesson that overlaps personal events. The lesson keeps its own tap; the date's strip lists them.
+struct PersonalEventBadge: ViewModifier {
+    let day: SchoolDate
+    let lesson: [Range<Int>]
+    @ObservedObject private var model = PersonalEventsModel.shared
+
+    init(day: SchoolDate, lesson: [Range<Int>]) {
+        self.day = day
+        self.lesson = lesson
+    }
+
+    func body(content: Content) -> some View {
+        let items = model.showsInTimetable && !lesson.isEmpty
+            ? model.items(on: day).filter { PersonalEventDay.overlaps($0, lesson) } : []
+        content
+            .overlay(alignment: .topTrailing) {
+                // In the space the card's rounded corner leaves, clear of its text.
+                if !items.isEmpty {
+                    Circle().fill(PersonalEventStyle.color).frame(width: 7, height: 7)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .accessibilityValue(items.isEmpty ? "" : String(localized: "重なる個人予定、\(items.map(\.event.title).joined(separator: "、"))", comment: "VoiceOver for a lesson that overlaps the user's calendar events. Argument is their titles."))
     }
 }

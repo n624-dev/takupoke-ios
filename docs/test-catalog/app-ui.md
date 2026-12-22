@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`95785fd18bc03a4915b81fa961f44b3c896355d8e8aabfcde6d7b56794b1c013`
+`c0c8395ccc34a8c3d2e6fd0b9939c8a4a6787da0fdfde31370e9f1f625f10878`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -66,6 +66,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tests/ui/ApplicationFixture+Grid.swift](../../tests/ui/ApplicationFixture+Grid.swift)
 - [tests/ui/ApplicationFixture+NotificationPermission.swift](../../tests/ui/ApplicationFixture+NotificationPermission.swift)
 - [tests/ui/ApplicationFixture+OCR.swift](../../tests/ui/ApplicationFixture+OCR.swift)
+- [tests/ui/ApplicationFixture+PersonalEvents.swift](../../tests/ui/ApplicationFixture+PersonalEvents.swift)
 - [tests/ui/ApplicationFixture+Recovery.swift](../../tests/ui/ApplicationFixture+Recovery.swift)
 - [tests/ui/ApplicationFixture+Selection.swift](../../tests/ui/ApplicationFixture+Selection.swift)
 - [tests/ui/ApplicationFixture.swift](../../tests/ui/ApplicationFixture.swift)
@@ -254,6 +255,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testSharedTimetableRectanglesFollowVisibleOverlap`
 - `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`
 - `testIPadShowsTheTimetableSidePaneAndLinkColumns`
+- `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer`
 - `testDuoInnerDisplayShowsTheTimetableSidePane`
 
 ## [tests/ui/ApplicationChecks+Notifications.swift](../../tests/ui/ApplicationChecks+Notifications.swift)

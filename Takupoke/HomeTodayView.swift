@@ -38,6 +38,7 @@ struct HomeTodayView: View {
     @EnvironmentObject private var mainColor: MainColorModel
     @ObservedObject private var homeClock = ApplicationData.shared.homeClock
     @ObservedObject private var personalEvents = PersonalEventsModel.shared
+    @State private var personalEventsScreen = UUID()
     private var now:Date { homeClock.currentDate }
     @Binding var selectedLesson: LessonSelection?
     @Binding var selectedSpecial: SpecialSelection?
@@ -158,9 +159,9 @@ struct HomeTodayView: View {
             }
             .textCase(nil)
         }
-        .onAppear { configureClock() }
-        .onChange(of: day, initial: true) { _, day in personalEvents.show(day) }
-        .onDisappear { homeClock.configure([]) }
+        .onAppear { configureClock(); personalEvents.show(day, on: personalEventsScreen) }
+        .onChange(of: day) { _, day in personalEvents.show(day, on: personalEventsScreen) }
+        .onDisappear { homeClock.configure([]); personalEvents.hide(personalEventsScreen) }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.significantTimeChangeNotification)) { _ in
             if scenePhase == .active { homeClock.refresh() }
         }
@@ -176,7 +177,7 @@ struct HomeTodayView: View {
     /// #254: shown only when the user turned Home on; it does not depend on the school's documents.
     @ViewBuilder private var personalEventRows: some View {
         if personalEvents.active && personalEvents.showsOnHome {
-            let items = PersonalEventDay.items(personalEvents.events(around: day), on: day)
+            let items = personalEvents.items(on: day)
             if !items.isEmpty {
                 Text("個人予定").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(items, id: \.self) { PersonalEventRow(item: $0) }

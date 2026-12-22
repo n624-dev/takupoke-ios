@@ -52,11 +52,14 @@ extension TimetableView {
         let pending = schedule.pendingChangePeriods(on: day, classes: selectedClasses)
         let title = !pending.isEmpty || issues.contains { $0.document != nil } ? nil :
             TimetableSchedule.fullDayEventTitle(plan: index.plan(on: day), hasCards: !layout.placements.isEmpty)
-        var column = DayGridLayout(day: day, layout: layout, width: laneWidth(Double(layout.laneCount)),
+        return DayGridLayout(day: day, layout: layout, width: laneWidth(Double(layout.laneCount)),
                              fullDayEventTitle: title, hasWarning: !issues.isEmpty || !pending.isEmpty,
-                             unconfirmedPeriods: issues.isEmpty ? pending : Set(TimetablePeriods.all))
-        column.personalEvents = personalEvents(in: column)
-        return column
+                             unconfirmedPeriods: issues.isEmpty ? pending : Set(TimetablePeriods.all),
+                             lessonMinutes: !personalEventsModel.enabled ? nil : layout.placements.map { placement in
+            zip(placement.card.blocks, placement.card.classNames).flatMap { block, className in
+                schedule.activityMinuteRanges(block, on: day, className: className)
+            }
+        })
     }
 
     func laneWidth(_ lanes: Double) -> CGFloat {

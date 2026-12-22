@@ -149,6 +149,7 @@ struct SimulatorApplication: App {
         FixtureYearInputObservation.shared.install()
         _ = FixtureNotificationDelivery.startedAt
         FixtureLaunchDiagnostics.record("init-enter")
+        PersonalEventsModel.makeSource = { FixturePersonalEventSource() }
         URLProtocol.registerClass(FixtureNetwork.self)
         FixtureLaunchDiagnostics.record("seed-enter")
         do { try Self.seed() } catch { fatalError("Synthetic fixture initialization failed: \(error)") }

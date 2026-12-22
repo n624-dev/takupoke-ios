@@ -9,7 +9,8 @@ extension TimetableView {
         // layout and scroll view; there is no image-to-view handoff on arrival.
         let revision = detailRevision + [mainColor.selection.rawValue,
             String(describing: gridDynamicTypeSize), String(Double(gridViewportWidth)),
-            String(Double(standardPeriodColumnWidth)), String(Double(periodColumnWidth)), updateFocus?.iso8601 ?? ""]
+            String(Double(standardPeriodColumnWidth)), String(Double(periodColumnWidth)), updateFocus?.iso8601 ?? "",
+            String(personalEventsModel.enabled)]
         return WeekPages(selection: weekSelection, bounds: bounds, revision: revision,
                          viewportWidth: gridViewportWidth, pull: weekPull, accent: weekControlColor,
                          content: { AnyView(weekPage(on: $0)) },

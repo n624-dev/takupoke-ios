@@ -86,8 +86,8 @@
 | 試験返却時間割 | Exam Return Timetable |
 | 時間割変更 | Timetable Changes |
 | 時間割ファイル | Timetable Files |
-| 通常 | Regular |
-| 変更込み | With Changes |
+| 変更（時間割の表示） | Changes |
+| 個人予定 | Personal Events |
 | 変更 | Changed |
 | 休講 | Cancelled |
 | 補講 | Make-up |
