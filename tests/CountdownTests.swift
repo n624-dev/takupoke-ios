@@ -88,6 +88,17 @@ final class CountdownTests: XCTestCase {
         XCTAssertEqual(next.progress(from: today, on: today), .value(0))
     }
 
+    func testNoticeIndexRequiresCurrentEvidenceEvenForTheSameTarget() {
+        let date = dates("架空予定A", "2032-10-01")
+        var card = CountdownCard(id: UUID(), title: date.title, dates: date, preferences: .init(),
+                                 availability: .available, reference: .init(year: 2032, eventID: "fictional"))
+        let index = [card.noticeTarget: card]
+        XCTAssertTrue(CountdownNotice.matchesIndex(index, cards: [card]))
+        card.publicSourceFreshUntil = day("2032-09-30").dateInJapan()
+        XCTAssertFalse(CountdownNotice.matchesIndex(index, cards: [card]))
+        XCTAssertFalse(CountdownNotice.matchesIndex(index, cards: []))
+    }
+
     func testNotificationDeadlineAndSourcePauseApplyOnlyToTheirOwnTargets() throws {
         let target = dates("架空予定", "2032-10-01")
         let options = CountdownPreferences(notifications: true,

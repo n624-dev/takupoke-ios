@@ -551,6 +551,11 @@ struct CountdownNotice: Equatable {
         return storedScope.map { $0 == currentScope } ?? acceptsLegacy
     }
 
+    /// Targets are unique within a plan. Even a freshness-only change requires a new card.
+    static func matchesIndex(_ index: [CountdownNoticeTarget: CountdownCard], cards: [CountdownCard]) -> Bool {
+        index.count == cards.count && cards.allSatisfy { index[$0.noticeTarget] == $0 }
+    }
+
     static func planned(for cards: [CountdownCard], at now: Date) -> [Self] {
         let today = TimetableDaySchedule.schoolDay(at: now)
         return cards.flatMap { card -> [Self] in

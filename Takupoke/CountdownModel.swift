@@ -601,8 +601,13 @@ final class CountdownModel: ObservableObject {
 
     private func planNotifications(for cards: [CountdownCard], at now: Date,
                                    loadingClassScope: String?, acceptsLegacyClassNotice: Bool) {
-        let indexed = Dictionary(uniqueKeysWithValues: cards.map { ($0.noticeTarget, $0) })
-        if notificationCards != indexed { notificationCards = indexed }
+        let indexed: [CountdownNoticeTarget: CountdownCard]
+        if let notificationCards, CountdownNotice.matchesIndex(notificationCards, cards: cards) {
+            indexed = notificationCards
+        } else {
+            indexed = Dictionary(uniqueKeysWithValues: cards.map { ($0.noticeTarget, $0) })
+            notificationCards = indexed
+        }
         let token = UUID(); revision = token
         request = .init(revision: token, desired: CountdownNotice.planned(for: cards, at: now),
                         cards: indexed, loadingClassScope: loadingClassScope,
