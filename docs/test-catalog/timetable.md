@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`3eddbdf8b656e46bc8b0cccb749d015a0874a14086b0657132c3ddc58a470875`
+`fa943aa59fe172b9671a50a0994e37ecf6bd06f9f12d68e76fbc5a502b06b181`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -164,7 +164,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testExactSubjectUsesCodeParameterAndLinkYear`
 - `testGradeSelectsAmongSameNamedSubjects`
 - `testElectivesListEveryOptionOrTheNamedOnes`
-- `testUnknownSubjectsAndMissingDataOpenTheSubjectList`
+- `testUnknownSubjectsOpenTheSubjectListAndMissingDataGuidesToTheDownload`
 - `testNoDepartmentGuidesToSettings`
 - `testGradesOfClasses`
 - `testValidationRejectsMalformedData`

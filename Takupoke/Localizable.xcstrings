@@ -5481,6 +5481,40 @@
         }
       }
     },
+    "シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The syllabus data has not been downloaded yet. Download it to open the syllabus for this lesson."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。"
+          }
+        }
+      }
+    },
+    "シラバスの科目データを取得": {
+      "comment": "Syllabus section in timetable lesson details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download Syllabus Data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの科目データを取得"
+          }
+        }
+      }
+    },
     "シラバスの科目データの形式を確認できませんでした。": {
       "comment": "User-facing Syllabus or authentication error.",
       "extractionState": "manual",

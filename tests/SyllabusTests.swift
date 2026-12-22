@@ -61,11 +61,13 @@ final class SyllabusTests: XCTestCase {
                        .subject(url("9203", department: "51")))
     }
 
-    func testUnknownSubjectsAndMissingDataOpenTheSubjectList() {
+    func testUnknownSubjectsOpenTheSubjectListAndMissingDataGuidesToTheDownload() {
         let syllabus = data([subject("9001", "架空科目Ⅰ")])
         XCTAssertEqual(destination("架空活動", syllabus), .subjectList(list))
         XCTAssertEqual(destination("", syllabus), .subjectList(list))
-        XCTAssertEqual(destination("架空科目Ⅰ", nil), .subjectList(list))
+        // Without the data no subject can be said not to match.
+        XCTAssertEqual(destination("架空科目Ⅰ", nil), .needsData(list))
+        XCTAssertEqual(destination("架空科目Ⅰ", department: "", nil), .needsDepartment)
         XCTAssertEqual(destination("架空科目Ⅰ", year: 2033, syllabus),
                        .subjectList(URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSubjects?school_id=39&department_id=37&year=2033&lang=ja")!))
         // Another department in the settings has no data here.

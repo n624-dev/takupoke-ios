@@ -93,8 +93,10 @@ enum SyllabusDestination: Equatable {
     case subject(URL)
     /// The timetable names several elective subjects; let the user choose (#253 decision).
     case candidates([Candidate])
-    /// No subject matches (activities, or no data for the department or year): open the subject list.
+    /// No subject matches (activities, or the data lacks the department or year): open the subject list.
     case subjectList(URL)
+    /// The syllabus data is not on this device yet; guide to its download, and offer the subject list.
+    case needsData(URL)
     /// No syllabus department is selected; guide to Settings.
     case needsDepartment
 }
@@ -116,7 +118,8 @@ enum SyllabusLookup {
         guard SyllabusLinkPolicy.departments.contains(where: { $0.id == departmentID }) else { return .needsDepartment }
         let school = data?.schoolId ?? schoolID
         let list = subjectListURL(school: school, departmentID: departmentID, year: schoolYear)
-        guard let department = data?.departments.first(where: { $0.departmentId == departmentID && $0.openingYear == schoolYear }) else {
+        guard let data else { return .needsData(list) }
+        guard let department = data.departments.first(where: { $0.departmentId == departmentID && $0.openingYear == schoolYear }) else {
             return .subjectList(list)
         }
         let grade = grade(of: className)

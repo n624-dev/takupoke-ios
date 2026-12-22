@@ -327,7 +327,9 @@ def instrument_browser_fixture(text):
 ''' + BROWSER_WINDOW_OBSERVATION + '\n' + factory)
     text = text.replace(marker, '''        let local = Self.fixtureBrowserURL()
         if local != nil {
-            precondition(url.absoluteString == "https://fixture.example.test",
+            let syllabusList = ProcessInfo.processInfo.arguments.contains("--syllabus-browser-fixture") &&
+                url.scheme == "https" && url.host == "syllabus.kosen-k.go.jp" && url.path == "/Pages/PublicSubjects"
+            precondition(url.absoluteString == "https://fixture.example.test" || syllabusList,
                          "The browser fixture requires its original fictional input")
         }
         let controller = SFSafariViewController(url: local ?? url)

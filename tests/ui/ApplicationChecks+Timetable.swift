@@ -217,6 +217,33 @@ extension ApplicationChecks {
         saveWarningEvidence("week-weekend-makeup-and-event", screenshot: app.screenshot(), label: observedWeekend.saturday)
         XCTAssertEqual(try gridMetrics(allowScrolling: false)["days"] as? [String], days)
     }
+    /// #253: the browser once closed at once together with the lesson's sheet.
+    func testLessonSyllabusStaysOpenAndReturnsToTheLesson() {
+        let lessonDetails = ui("授業詳細", "Lesson Details")
+        tab(ui("ホーム", "Home"))
+        let card = visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目")).firstMatch)
+        card.tap()
+        screen(lessonDetails)
+        // The missing download is named instead of a subject that does not match.
+        let guidance = app.staticTexts["syllabus-needs-data"]
+        XCTAssertTrue(guidance.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons[ui("シラバスの科目データを取得", "Download Syllabus Data")].exists, app.debugDescription)
+        let open = app.buttons["syllabus-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10) && open.isHittable, app.debugDescription)
+        open.tap()
+        let page = app.staticTexts[LoopbackBrowserFixture.pageText]
+        XCTAssertTrue(page.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertFalse(page.waitForNonExistence(timeout: 5), "The browser closed by itself: " + app.debugDescription)
+        let close = app.buttons["Close"]
+        guard close.waitForExistence(timeout: 10), close.isHittable else {
+            XCTFail("The browser has no usable close control: " + app.debugDescription)
+            return
+        }
+        close.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10))
+        screen(lessonDetails)
+        XCTAssertTrue(open.isHittable, app.debugDescription)
+    }
     func testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork() {
         let home = ui("ホーム", "Home")
         let timetable = ui("時間割", "Timetable")

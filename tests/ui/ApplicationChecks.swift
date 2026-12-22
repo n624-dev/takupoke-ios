@@ -21,6 +21,9 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testHomeClockSettingChangesAcrossBoundariesUpdateTheActualInProgressLabel": ["--home-clock-boundary", "--normal-only"],
             "testLinkPreferencesSurviveRelaunch": ["--fixture-input-trace", "--fixture-link-press-trace", "--loopback-browser-fixture"],
+            "testLessonSyllabusStaysOpenAndReturnsToTheLesson": [
+                "--normal-only", "--loopback-browser-fixture", "--syllabus-browser-fixture",
+            ],
             "testSettingsAccountDataAndFileDetails": ["--ai-feature-probe", "--fixture-input-trace"],
             "testDistributedFailuresKeepSavedDataAndClearAfterRetry": ["--warning-network-failure"],
             "testAuthenticationFailureIsVisibleInSettingsAndSetup": ["--warning-authentication-failure"],
@@ -172,7 +175,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         for (method, arguments) in initialConditions where name.contains(method) {
             app.launchArguments += arguments
         }
-        if name.contains("testLinkPreferencesSurviveRelaunch") {
+        if app.launchArguments.contains("--loopback-browser-fixture") {
             do {
                 let fixture = try LoopbackBrowserFixture()
                 browserFixture = fixture

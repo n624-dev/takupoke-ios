@@ -4,7 +4,7 @@ extension TimetablePresentation {
     func lessonDetail(_ selection: LessonSelection) -> some View {
         let lesson = selection.lesson
         let names = mappings.names(for: lesson)
-        return List {
+        return LessonDetailList(subject: names.detailSubject, className: lesson.className, date: selection.date) {
             Section("通常の授業") {
                 LabeledContent("日付", value: JapaneseDateDisplay.full(selection.date))
                 LabeledContent("クラス", value: TimetableDisplayText.classNames(
@@ -20,7 +20,6 @@ extension TimetablePresentation {
                     }
                 }
             }
-            SyllabusOpenSection(subject: names.detailSubject, className: lesson.className, date: selection.date)
         }
         .navigationTitle("授業詳細")
         .navigationBarTitleDisplayMode(.inline)

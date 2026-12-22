@@ -2,18 +2,20 @@ import SwiftUI
 
 /// Opens the syllabus page of a lesson (#253). Uses the distributed syllabus data and the
 /// syllabus department chosen in Settings; falls back to the subject list when no subject matches.
-struct SyllabusOpenSection: View {
+/// A Section is flattened into List rows, and a presenter on it is repeated on each row: the browser
+/// closed at once together with the lesson's sheet. `LessonDetailList` holds the presenters instead.
+private struct SyllabusOpenSection: View {
     let subject: String
     let className: String
     let date: SchoolDate
+    @Binding var safariPage: SafariPage?
+    @Binding var openFailed: Bool
     @EnvironmentObject private var syllabus: SyllabusModel
     @AppStorage(SyllabusLinkPolicy.storageKey) private var departmentID = ""
     @AppStorage("linkOpeningMode") private var linkOpeningMode = LinkOpeningMode.inApp.rawValue
     @Environment(\.openURL) private var openURL
-    @State private var safariPage: SafariPage?
     @State private var candidates: [SyllabusDestination.Candidate] = []
     @State private var choosing = false
-    @State private var openFailed = false
 
     private var destination: SyllabusDestination {
         SyllabusLookup.destination(subject: subject, className: className, departmentID: departmentID,
@@ -32,6 +34,18 @@ struct SyllabusOpenSection: View {
                 openButton("シラバスを開く") { open(url) }
             case .candidates(let list):
                 openButton("シラバスを開く") { candidates = list; choosing = true }
+                    .confirmationDialog("開く科目を選択", isPresented: $choosing, titleVisibility: .visible) {
+                        ForEach(candidates) { candidate in
+                            Button(candidate.name) { open(candidate.url) }
+                        }
+                    }
+            case .needsData(let url):
+                Text("シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("syllabus-needs-data")
+                NavigationLink("シラバスの科目データを取得") { AccountDataSettingsView() }
+                openButton("科目一覧を開く") { open(url) }
             case .subjectList(let url):
                 openButton("科目一覧を開く") { open(url) }
             }
@@ -41,18 +55,6 @@ struct SyllabusOpenSection: View {
             if case .subjectList = destination {
                 Text("この授業に当てはまる科目が見つからないため、学科の科目一覧を開きます。")
             }
-        }
-        .confirmationDialog("開く科目を選択", isPresented: $choosing, titleVisibility: .visible) {
-            ForEach(candidates) { candidate in
-                Button(candidate.name) { open(candidate.url) }
-            }
-        }
-        .alert("シラバスを開けませんでした", isPresented: $openFailed) {
-            Button("閉じる", role: .cancel) {}
-        }
-        .fullScreenCover(item: $safariPage) { page in
-            SafariLinkView(url: page.url) { safariPage = nil }
-                .ignoresSafeArea()
         }
     }
 
@@ -72,6 +74,32 @@ struct SyllabusOpenSection: View {
             openURL(url) { accepted in
                 if !accepted { DispatchQueue.main.async { openFailed = true } }
             }
+        }
+    }
+}
+
+/// A lesson's detail fields with its syllabus section (#253). The browser and the alert belong to the
+/// single List, so each is presented once and the lesson's sheet stays open behind it.
+struct LessonDetailList<Fields: View>: View {
+    let subject: String
+    let className: String
+    let date: SchoolDate
+    @ViewBuilder let fields: () -> Fields
+    @State private var safariPage: SafariPage?
+    @State private var openFailed = false
+
+    var body: some View {
+        List {
+            fields()
+            SyllabusOpenSection(subject: subject, className: className, date: date,
+                                safariPage: $safariPage, openFailed: $openFailed)
+        }
+        .alert("シラバスを開けませんでした", isPresented: $openFailed) {
+            Button("閉じる", role: .cancel) {}
+        }
+        .fullScreenCover(item: $safariPage) { page in
+            SafariLinkView(url: page.url) { safariPage = nil }
+                .ignoresSafeArea()
         }
     }
 }

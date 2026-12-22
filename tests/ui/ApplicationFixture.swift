@@ -653,8 +653,13 @@ struct SimulatorApplication: App {
                       requirement: "架空必修", grades: [1], quarters: ["1Q"], linkYear: 2032)])])
             let syllabusDirectory = base.appendingPathComponent("Syllabus")
             try FileManager.default.createDirectory(at: syllabusDirectory, withIntermediateDirectories: true)
-            try JSONEncoder().encode(SavedSyllabus(revision: String(repeating: "S", count: 43), fetchedAt: Date(), data: syllabus.validated()))
-                .write(to: syllabusDirectory.appendingPathComponent("current.json"))
+            if ProcessInfo.processInfo.arguments.contains("--syllabus-browser-fixture") {
+                // A department is chosen but the syllabus was never downloaded.
+                defaults.set("37", forKey: SyllabusLinkPolicy.storageKey)
+            } else {
+                try JSONEncoder().encode(SavedSyllabus(revision: String(repeating: "S", count: 43), fetchedAt: Date(), data: syllabus.validated()))
+                    .write(to: syllabusDirectory.appendingPathComponent("current.json"))
+            }
             try Data().write(to: base.appendingPathComponent("fixture-seeded"))
         }
         let arguments = ProcessInfo.processInfo.arguments
