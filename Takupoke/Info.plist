@@ -22,6 +22,8 @@
     <string>$(CURRENT_PROJECT_VERSION)</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>カレンダーの予定を時間割に重ねて表示するために読み取ります。予定の変更や送信はしません。</string>
     <key>UIBackgroundModes</key>
     <array>
         <string>fetch</string>

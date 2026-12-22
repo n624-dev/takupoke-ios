@@ -3,7 +3,8 @@ import UIKit
 
 extension TimetableView {
     func gridCard(_ card: TimetableSchedule.DayCard, on day: SchoolDate,
-                  days: [SchoolDate], width: CGFloat, height: CGFloat) -> some View {
+                  days: [SchoolDate], width: CGFloat, height: CGFloat,
+                  personalEvents: [PersonalEventDay.Item] = []) -> some View {
         let block = card.block
         let time = cardTime(card, on: day)
         let isChange: Bool = {
@@ -103,8 +104,10 @@ extension TimetableView {
         .foregroundStyle(isChange ? Color.orange : Color.primary)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+        .overlay(alignment: .topTrailing) { personalEventBadge(personalEvents) }
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel(gridCardAccessibilityLabel(block, on: day, classNames: card.classNames, time: time))
+        .accessibilityValue(personalEvents.isEmpty ? "" : String(localized: "重なる個人予定、\(personalEvents.map(\.event.title).joined(separator: "、"))", comment: "VoiceOver for a lesson that overlaps the user's calendar events. Argument is their titles."))
         .accessibilityHint("授業詳細を開きます")
     }
 

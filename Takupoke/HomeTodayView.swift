@@ -37,6 +37,7 @@ struct HomeTodayView: View {
     @AppStorage("timetableInternationalStudent") private var international = false
     @EnvironmentObject private var mainColor: MainColorModel
     @ObservedObject private var homeClock = ApplicationData.shared.homeClock
+    @ObservedObject private var personalEvents = PersonalEventsModel.shared
     private var now:Date { homeClock.currentDate }
     @Binding var selectedLesson: LessonSelection?
     @Binding var selectedSpecial: SpecialSelection?
@@ -140,6 +141,7 @@ struct HomeTodayView: View {
                     classRows(group.name, blocks: group.blocks, sharedChanges: group.sharedChanges)
                 }
             }
+            personalEventRows
         } header: {
             HStack {
                 Text("今日の予定")
@@ -157,6 +159,7 @@ struct HomeTodayView: View {
             .textCase(nil)
         }
         .onAppear { configureClock() }
+        .onChange(of: day, initial: true) { _, day in personalEvents.show(day) }
         .onDisappear { homeClock.configure([]) }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.significantTimeChangeNotification)) { _ in
             if scenePhase == .active { homeClock.refresh() }
@@ -167,6 +170,17 @@ struct HomeTodayView: View {
         .onChange(of: detailRevision) { _ in
             selectedLesson = nil; selectedSpecial = nil; selectedChange = nil
             configureClock()
+        }
+    }
+
+    /// #254: shown only when the user turned Home on; it does not depend on the school's documents.
+    @ViewBuilder private var personalEventRows: some View {
+        if personalEvents.active && personalEvents.showsOnHome {
+            let items = PersonalEventDay.items(personalEvents.events(around: day), on: day)
+            if !items.isEmpty {
+                Text("個人予定").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(items, id: \.self) { PersonalEventRow(item: $0) }
+            }
         }
     }
 

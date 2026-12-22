@@ -78,6 +78,8 @@ struct SettingsView: View {
                     }
                     NavigationLink("カウントダウン") { CountdownManagementView(events: schoolEvents) }
                         .accessibilityIdentifier("countdown-settings")
+                    NavigationLink("個人予定") { PersonalEventsSettingsView() }
+                        .accessibilityIdentifier("personal-events-settings")
                     Picker("シラバスの学科", selection: $syllabusDepartmentID) {
                         Text("学科を選択しない").tag("")
                         ForEach(SyllabusLinkPolicy.departments) { department in

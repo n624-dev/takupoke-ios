@@ -64,7 +64,9 @@ APP_AREAS = {
         r"AdaptiveLayout(\+\w+)?\.swift"),
         checks=(), tests=()),
     "timetable": dict(files=(
-        r"Timetable(?!Times)\w*(\+\w+)?\.swift", r"Home\w*\.swift"),
+        r"Timetable(?!Times)\w*(\+\w+)?\.swift", r"Home\w*\.swift",
+        # #254: the user's calendar events over the timetable, with their settings.
+        r"PersonalEvents\w*\.swift"),
         checks=("ApplicationChecks+Timetable.swift", "ApplicationChecks+WeekAppearance.swift"),
         tests=()),
     "lesson-times": dict(files=(r"TimetableTimes\w*\.swift",),

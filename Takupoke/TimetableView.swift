@@ -41,6 +41,9 @@ struct TimetableView: View {
     @State var selectedLesson: LessonSelection?
     @State var selectedSpecial: SpecialSelection?
     @State var selectedChange: ChangeSelection?
+    /// #254: the day whose personal events are open.
+    @State var selectedPersonalDay: PersonalEventDaySelection?
+    @ObservedObject var personalEventsModel = PersonalEventsModel.shared
     /// Whether the resolved arrangement currently shows the side pane (reported by TimetableAdaptiveContainer).
     @State var sidePaneShown = false
     @State var showingWeekPicker = false
@@ -85,6 +88,7 @@ struct TimetableView: View {
         let fullDayEventTitle: String?
         let hasWarning: Bool
         let unconfirmedPeriods: Set<Int>
+        var personalEvents: PersonalEventDay?
     }
 
     // Selections hold lesson snapshots. Close them when their underlying
@@ -128,6 +132,7 @@ struct TimetableView: View {
             TimetableSidePane(timetable: self, bounds: bounds, showsControls: arrangement.controlsInPane)
         }
         .onAppear { refreshToday(); consumeTodayRequest(); consumeUpdateRequest() }
+        .onChange(of: selectedWeek.date, initial: true) { _, week in personalEventsModel.show(week) }
         .onChange(of: todayRequest) { _ in consumeTodayRequest() }
         .onChange(of: updateRequest) { _, _ in consumeUpdateRequest() }
         .onChange(of: model.ready) { _, _ in consumeUpdateRequest() }
@@ -160,6 +165,9 @@ struct TimetableView: View {
         }
         .sheet(item: sheetSelection($selectedSpecial)) { selection in
             NavigationStack { specialDetail(selection) }
+        }
+        .sheet(item: $selectedPersonalDay) { selection in
+            NavigationStack { PersonalEventDayView(day: selection.day) }
         }
         .sheet(isPresented: $showingWeekPicker) {
             NavigationStack {
@@ -229,6 +237,7 @@ struct TimetableView: View {
         if selectedLesson != nil { selectedLesson = nil }
         if selectedSpecial != nil { selectedSpecial = nil }
         if selectedChange != nil { selectedChange = nil }
+        if selectedPersonalDay != nil { selectedPersonalDay = nil }
     }
 
     var weekControlColor: WeekControlAccent { WeekControlAccent(theme: mainColor.selection) }

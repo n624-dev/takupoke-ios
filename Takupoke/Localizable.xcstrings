@@ -3403,23 +3403,6 @@
         }
       }
     },
-    "「通常」「変更込み」で表示を切り替えます。ホームの今日の予定は変更込みです。": {
-      "comment": "Text in Help.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch between Regular and With Changes. Today’s Timetable on Home includes changes."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「通常」「変更込み」で表示を切り替えます。ホームの今日の予定は変更込みです。"
-          }
-        }
-      }
-    },
     "あと%lld行の確認が必要です。": {
       "comment": "Text in timetable change editor.",
       "localizations": {
@@ -12372,23 +12355,6 @@
         }
       }
     },
-    "変更込み": {
-      "comment": "Text in weekly timetable. Timetable mode that applies changes.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "With Changes"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "変更込み"
-          }
-        }
-      }
-    },
     "失敗した場合も選択したファイルを保持し、前回の正常な結果があれば使い続けます。": {
       "comment": "Text in Help.",
       "localizations": {
@@ -18934,6 +18900,278 @@
         }
       }
     },
+    "個人予定": {
+      "comment": "Calendar events the user chose to show in the app.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal Events"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人予定"
+          }
+        }
+      }
+    },
+    "（タイトルなし）": {
+      "comment": "Shown for a calendar event without a title.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(No Title)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（タイトルなし）"
+          }
+        }
+      }
+    },
+    "カレンダーと連携": {
+      "comment": "Switch that links the device's calendars.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Calendar Events"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーと連携"
+          }
+        }
+      }
+    },
+    "カレンダーを読み取れません。設定アプリで、カレンダーへのフルアクセスを許可してください。": {
+      "comment": "Shown when calendar access is denied or write-only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to read your calendars. Allow full access to Calendars in the Settings app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーを読み取れません。設定アプリで、カレンダーへのフルアクセスを許可してください。"
+          }
+        }
+      }
+    },
+    "設定アプリを開く": {
+      "comment": "Opens this app's page in the iOS Settings app.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings App"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定アプリを開く"
+          }
+        }
+      }
+    },
+    "端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、保存や送信はしません。": {
+      "comment": "Explanation below the calendar link switch.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows events from your device's calendars over the timetable. Events are only read, never saved or sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、保存や送信はしません。"
+          }
+        }
+      }
+    },
+    "表示するカレンダー": {
+      "comment": "Heading for the list of calendars.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendars to Show"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示するカレンダー"
+          }
+        }
+      }
+    },
+    "カレンダーがありません。": {
+      "comment": "The device has no calendars.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calendars."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーがありません。"
+          }
+        }
+      }
+    },
+    "表示する場所": {
+      "comment": "Heading for the places that show personal events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where to Show"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示する場所"
+          }
+        }
+      }
+    },
+    "ホームの「今日の予定」": {
+      "comment": "Switch that shows personal events on Home.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today’s Schedule on Home"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホームの「今日の予定」"
+          }
+        }
+      }
+    },
+    "終日": {
+      "comment": "A calendar event that covers the whole day.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終日"
+          }
+        }
+      }
+    },
+    "個人予定はありません。": {
+      "comment": "The day has no calendar events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No personal events."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人予定はありません。"
+          }
+        }
+      }
+    },
+    "%@の個人予定、%lld件": {
+      "comment": "VoiceOver for a day's personal events. Arguments are the date and the number of events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal events on %@, %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の個人予定、%lld件"
+          }
+        }
+      }
+    },
+    "重なる個人予定、%@": {
+      "comment": "VoiceOver for a lesson that overlaps the user's calendar events. Argument is their titles.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overlapping personal events: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重なる個人予定、%@"
+          }
+        }
+      }
+    },
+    "「変更」をオンにすると、時間割変更を反映して表示します。ホームの今日の予定にはいつも反映します。": {
+      "comment": "Usage help for the timetable layers.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Changes to apply timetable changes. Today’s Schedule on Home always applies them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「変更」をオンにすると、時間割変更を反映して表示します。ホームの今日の予定にはいつも反映します。"
+          }
+        }
+      }
+    },
+    "timetable.layer.changes": {
+      "comment": "Timetable layer that applies the timetable changes.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更"
+          }
+        }
+      }
+    },
     "自分用の名称": {
       "comment": "Field label in countdown.",
       "localizations": {
@@ -19432,23 +19670,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "表示クラス"
-          }
-        }
-      }
-    },
-    "表示モード": {
-      "comment": "Picker label in weekly timetable. Segmented control for the weekly timetable mode.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Display Mode"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "表示モード"
           }
         }
       }
@@ -21551,23 +21772,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "通信が制限時間を超えました。"
-          }
-        }
-      }
-    },
-    "通常": {
-      "comment": "Text in weekly timetable. Regular timetable mode without changes.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Regular"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通常"
           }
         }
       }

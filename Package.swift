@@ -86,7 +86,7 @@ let package = Package(
                     "MappingSettingsView.swift",
                     "LinksView.swift",
                     "SafariLinkView.swift",
-                    "SyllabusOpenSection.swift", "WidgetSnapshotBuilder.swift",
+                    "SyllabusOpenSection.swift", "WidgetSnapshotBuilder.swift", "PersonalEventsModel.swift", "PersonalEventsView.swift",
                     "LinkRow.swift",
                     "Takupoke.entitlements",
                 ] + mappingExcludes,

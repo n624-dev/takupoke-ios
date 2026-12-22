@@ -1052,18 +1052,21 @@ extension ApplicationChecks {
         let compactLesson = visible(card(for: "架空重複科目B"), navigation: ui("時間割", "Timetable"))
         captureWarningEvidence("week-rectangles-collapsed", anchor: compactLesson)
 
-        let ordinaryMode = visible(app.buttons[ui("通常", "Regular")], navigation: ui("時間割", "Timetable"), searchEarlierRows: true)
-        XCTAssertTrue(ordinaryMode.isEnabled && ordinaryMode.isHittable)
-        ordinaryMode.tap()
+        // #254: the changes are a layer over the regular timetable with its own switch.
+        let changesLayer = app.descendants(matching: .any)["timetable-layer-changes"].firstMatch
+        let shownLayer = visible(changesLayer, navigation: ui("時間割", "Timetable"), searchEarlierRows: true)
+        XCTAssertTrue(shownLayer.isEnabled && shownLayer.isHittable)
+        XCTAssertFalse(app.descendants(matching: .any)["timetable-layer-personal"].exists, "The personal layer needs the calendar link")
+        shownLayer.tap()
         let ordinary = try gridMetrics(requiringTextFrames: true)
         let ordinaryCards = try XCTUnwrap(ordinary["cards"] as? [[String: Any]])
         XCTAssertEqual(Set(ordinaryCards.filter { ($0["day"] as? String) == friday }.compactMap { $0["subject"] as? String }),
                        ["架空変更前科目J", "架空変更前科目K"])
         let ordinaryHeaders = try XCTUnwrap(ordinary["headerFrames"] as? [String: [String: Double]])
         XCTAssertEqual(try weekRect(ordinaryHeaders[friday]).width, 2 * baseWidth + 2, accuracy: 1)
-        let changedMode = visible(app.buttons[ui("変更込み", "With Changes")], navigation: ui("時間割", "Timetable"), searchEarlierRows: true)
-        XCTAssertTrue(changedMode.isEnabled && changedMode.isHittable)
-        changedMode.tap()
+        let hiddenLayer = visible(changesLayer, navigation: ui("時間割", "Timetable"), searchEarlierRows: true)
+        XCTAssertTrue(hiddenLayer.isEnabled && hiddenLayer.isHittable)
+        hiddenLayer.tap()
         let common = visible(card(for: "架空共通変更L"), navigation: ui("時間割", "Timetable"))
         XCTAssertTrue(common.label.contains(ui("1-1・1-IT", "1-1, 1-IT")), common.label)
         guard let commonFrame = readyWeekCard(matching: { $0.contains("架空共通変更L") }) else {

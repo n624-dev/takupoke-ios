@@ -28,7 +28,7 @@ extension TimetableView {
         classSection
         Section {
             TimetableWeekControls(timetable: self, bounds: bounds)
-            displayModePicker
+            layerToggles
         } header: { Text(String(localized: "週の時間割", comment: "Heading for the timetable of the current week.")) }
     }
 }

@@ -34,6 +34,23 @@
           }
         }
       }
+    },
+    "NSCalendarsFullAccessUsageDescription": {
+      "comment": "Reason shown in the system prompt for reading calendars.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads your calendar events to show them over the timetable. Events are never changed or sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの予定を時間割に重ねて表示するために読み取ります。予定の変更や送信はしません。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

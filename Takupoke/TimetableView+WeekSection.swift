@@ -6,7 +6,7 @@ extension TimetableView {
         Section {
             if includesControls {
                 TimetableWeekControls(timetable: self, bounds: bounds)
-                displayModePicker
+                layerToggles
             }
             if let updateFocus {
                 LabeledContent(String(localized: "通知から表示した日", comment: "Identification of the timetable date opened by a notification."), value: JapaneseDateDisplay.monthDay(updateFocus))
@@ -28,12 +28,25 @@ extension TimetableView {
         } header: { Text(String(localized: "週の時間割", comment: "Heading for the timetable of the current week.")) }
     }
 
-    var displayModePicker: some View {
-        Picker(String(localized: "表示モード", comment: "Segmented control for the weekly timetable mode."), selection: $includesChanges) {
-            Text(String(localized: "通常", comment: "Regular timetable mode without changes.")).tag(false)
-            Text(String(localized: "変更込み", comment: "Timetable mode that applies changes.")).tag(true)
+    /// #254: the regular timetable is the base; each layer over it has its own switch.
+    var layerToggles: some View {
+        HStack(spacing: 8) {
+            Toggle(isOn: $includesChanges) {
+                Label("timetable.layer.changes", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .accessibilityIdentifier("timetable-layer-changes")
+            if personalEventsModel.enabled {
+                Toggle(isOn: $personalEventsModel.showsInTimetable) {
+                    Label(String(localized: "個人予定", comment: "Timetable layer that shows the user's calendar events."), systemImage: PersonalEventStyle.symbol)
+                }
+                .tint(PersonalEventStyle.color)
+                .accessibilityIdentifier("timetable-layer-personal")
+            }
+            Spacer(minLength: 0)
         }
-        .pickerStyle(.segmented)
+        .toggleStyle(.button)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
     }
 
     @ViewBuilder fileprivate func weekControls(within bounds: ClosedRange<SchoolDate>) -> some View {

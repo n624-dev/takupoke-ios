@@ -254,6 +254,9 @@
         "Takupoke/TimetableSchedule+Events.swift",
         "Takupoke/TimetableSchedule+Weeks.swift",
         "Takupoke/TimetableSchedule.swift",
+        "Takupoke/PersonalEvents.swift",
+        "Takupoke/PersonalEventsModel.swift",
+        "Takupoke/PersonalEventsView.swift",
         "Takupoke/TimetableTimes.swift",
         "Takupoke/TimetableTimesModel.swift",
         "Takupoke/TimetableTimesService.swift",
@@ -266,6 +269,7 @@
       ],
       "checks": [
         "tests/HomeScheduleTests.swift",
+        "tests/PersonalEventsTests.swift",
         "tests/TimetableNameTests.swift",
         "tests/TimetableScheduleTests+Blocks.swift",
         "tests/TimetableScheduleTests+Changes.swift",

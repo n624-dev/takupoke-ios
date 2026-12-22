@@ -37,8 +37,22 @@ extension TimetableView {
         .accessibilityHidden(true)
     }
 
-    func dayHeaderCell(_ column: DayGridLayout) -> some View {
-        dayHeader(on: column.day, hasFullDayCard: column.fullDayEventTitle != nil, hasIssue: column.hasWarning)
+    @ViewBuilder func dayHeaderCell(_ column: DayGridLayout) -> some View {
+        let header = dayHeader(on: column.day, hasFullDayCard: column.fullDayEventTitle != nil, hasIssue: column.hasWarning)
+        let identifier = "timetable-day-\(column.day.iso8601)"
+        if column.personalEvents == nil {
+            dayHeaderBox(header, column: column).accessibilityIdentifier(identifier)
+        } else {
+            // The strip is its own button, so only the date carries the header's identifier.
+            dayHeaderBox(VStack(spacing: 0) {
+                header.accessibilityIdentifier(identifier)
+                personalEventStrip(column.personalEvents, on: column.day)
+            }, column: column)
+        }
+    }
+
+    private func dayHeaderBox(_ content: some View, column: DayGridLayout) -> some View {
+        content
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: column.width, alignment: .top)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -47,7 +61,6 @@ extension TimetableView {
                 if column.day == today { shape.fill(weekControlColor).opacity(0.14) }
                 else { shape.fill(Color(uiColor: .secondarySystemGroupedBackground)) }
             }
-            .accessibilityIdentifier("timetable-day-\(column.day.iso8601)")
     }
 
     private func dayHeader(on day: SchoolDate, hasFullDayCard: Bool, hasIssue: Bool) -> some View {
