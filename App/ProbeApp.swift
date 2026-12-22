@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ProbeApp: App {
     @State private var count = 0
+    init() { if ProcessInfo.processInfo.arguments.contains("--render-widgets") { RenderWidgets.run() } }
     private var orientation: Int {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.first?.effectiveGeometry.interfaceOrientation.rawValue ?? 0

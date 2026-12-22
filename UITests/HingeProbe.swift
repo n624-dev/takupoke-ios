@@ -29,7 +29,7 @@ final class HingeProbe: XCTestCase {
 
     private func captureAll(_ app: XCUIApplication, _ stage: String) {
         capture(XCUIScreen.main.screenshot(), stage + "-main")
-        for (index, screen) in XCUIScreen.screens.enumerated() { capture(screen.screenshot(), "\(stage)-screen\(index)") }
+        // Only the active display can be captured; asking for the other one fails the test (50940754468).
         if app.state == .runningForeground { capture(app.screenshot(), stage + "-app") }
     }
 

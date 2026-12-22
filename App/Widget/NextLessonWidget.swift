@@ -1,0 +1,704 @@
+import SwiftUI
+import WidgetKit
+
+// #251: the Home Screen and Lock Screen widgets. Every widget reads the snapshot the app writes into the
+// App Group (WidgetSnapshot.swift); the app reloads all timelines whenever it writes a new one.
+// @main (the probe app has its own entry)
+struct TakupokeWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        NextLessonWidget()
+        TodayTimetableWidget()
+        WeekTimetableWidget()
+        TimetableChangesWidget()
+        SchoolEventsWidget()
+        CountdownWidget()
+    }
+}
+
+struct SnapshotEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot?
+}
+
+struct SnapshotProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry {
+        SnapshotEntry(date: Date(), snapshot: nil)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
+        completion(SnapshotEntry(date: Date(), snapshot: WidgetSnapshotStore.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+        let now = Date()
+        let snapshot = WidgetSnapshotStore.load()
+        let dates = [now] + (snapshot?.refreshDates(after: now) ?? [])
+        completion(Timeline(entries: dates.map { SnapshotEntry(date: $0, snapshot: snapshot) }, policy: .atEnd))
+    }
+}
+
+// MARK: - Shared parts
+
+private struct WidgetMessage: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct WidgetHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+    }
+}
+
+private struct ChangedBadge: View {
+    var body: some View {
+        Text(NextLessonWidgetText.changed).font(.caption2.weight(.semibold)).foregroundStyle(.orange).lineLimit(1)
+    }
+}
+
+private struct MoreRows: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text(NextLessonWidgetText.moreLessons(count)).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private extension View {
+    func widgetFrame() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .containerBackground(.fill.tertiary, for: .widget)
+    }
+}
+
+private extension WidgetSnapshot.Lesson {
+    var timeText: String { time ?? NextLessonWidgetText.unconfirmedTime }
+    var periodText: String { NextLessonWidgetText.period(startPeriod, endPeriod) }
+}
+
+/// One lesson as a row of the today's and next-lesson lists.
+private struct LessonRow: View {
+    let lesson: WidgetSnapshot.Lesson
+    let showsClass: Bool
+    var ended = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(lesson.periodText).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                .fixedSize()
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(lesson.subject).font(.subheadline.weight(.medium)).lineLimit(1)
+                    if lesson.changed { ChangedBadge() }
+                }
+                Text(details).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .opacity(ended ? 0.5 : 1)
+    }
+
+    private var details: String {
+        ([lesson.timeText, lesson.room] + (showsClass ? [lesson.className] : [])).filter { !$0.isEmpty }.joined(separator: "  ")
+    }
+}
+
+/// One lesson in one line, for the medium size.
+private struct CompactLessonRow: View {
+    let lesson: WidgetSnapshot.Lesson
+    let showsClass: Bool
+    var ended = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(lesson.periodText).font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+            Text(lesson.subject).font(.subheadline.weight(.medium)).lineLimit(1)
+            // A symbol, because a tinted Home Screen removes the color.
+            if lesson.changed {
+                Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(.orange)
+                    .accessibilityLabel(NextLessonWidgetText.changed)
+            }
+            Spacer(minLength: 4)
+            Text(((showsClass ? [lesson.className] : []) + [lesson.timeText]).joined(separator: "  "))
+                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)
+        }
+        .opacity(ended ? 0.5 : 1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// As many rows as fit the height, trying the larger counts first, with the rest counted below.
+private struct FittingRows<Row: View>: View {
+    let counts: [Int]
+    let total: Int
+    @ViewBuilder let row: (Int) -> Row
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach(Array(counts.enumerated()), id: \.offset) { _, count in
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(0..<min(count, total), id: \.self) { row($0) }
+                    MoreRows(count: total - count)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            MoreRows(count: total)
+        }
+    }
+}
+
+// MARK: - Next lesson
+
+struct NextLessonWidget: Widget {
+    var body: some WidgetConfiguration {
+        // The kind is the #250 prototype's, so widgets already on the Home Screen are kept.
+        StaticConfiguration(kind: "NextLesson", provider: SnapshotProvider()) { entry in
+            NextLessonView(entry: entry)
+        }
+        .configurationDisplayName(NextLessonWidgetText.name)
+        .description(NextLessonWidgetText.description)
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
+                            .accessoryRectangular, .accessoryInline, .accessoryCircular])
+    }
+}
+
+struct NextLessonView: View {
+    @Environment(\.probeFamily) private var family
+    let entry: SnapshotEntry
+
+    private var today: WidgetSnapshot.Today { entry.snapshot?.upcoming(at: entry.date) ?? .stale }
+
+    var body: some View {
+        switch family {
+        case .accessoryInline: inline.widgetFrame()
+        case .accessoryCircular: circular.widgetFrame()
+        case .accessoryRectangular: rectangular.widgetFrame()
+        case .systemSmall: VStack(alignment: .leading, spacing: 4) { small }.widgetFrame()
+        default: list.widgetFrame()
+        }
+    }
+
+    private var message: String {
+        switch today {
+        case .lessons: ""
+        case .finished: NextLessonWidgetText.finished
+        case .noLessons(let note): note ?? NextLessonWidgetText.noLessons
+        case .stale: NextLessonWidgetText.stale
+        }
+    }
+
+    private func heading(_ inProgress: Bool) -> String {
+        inProgress ? NextLessonWidgetText.inProgress : NextLessonWidgetText.upcoming
+    }
+
+    @ViewBuilder private var inline: some View {
+        if case .lessons(let lessons, _, _) = today, let lesson = lessons.first {
+            Text("\(lesson.periodText) \(lesson.subject)")
+        } else {
+            Text(message)
+        }
+    }
+
+    @ViewBuilder private var circular: some View {
+        if case .lessons(let lessons, _, _) = today, let lesson = lessons.first {
+            VStack(spacing: 0) {
+                Text(lesson.periodText).font(.caption2).lineLimit(1).minimumScaleFactor(0.6)
+                Text(lesson.subject).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.5)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            Image(systemName: "calendar").font(.title3).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel(message)
+        }
+    }
+
+    @ViewBuilder private var rectangular: some View {
+        if case .lessons(let lessons, let inProgress, _) = today, let lesson = lessons.first {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(heading(inProgress))  \(lesson.periodText)").font(.caption2.weight(.semibold)).lineLimit(1)
+                Text(lesson.subject).font(.headline).lineLimit(1)
+                Text([lesson.timeText, lesson.room].filter { !$0.isEmpty }.joined(separator: "  "))
+                    .font(.caption2).lineLimit(1)
+            }
+        } else {
+            Text(message).font(.caption).lineLimit(3)
+        }
+    }
+
+    @ViewBuilder private var small: some View {
+        if case .lessons(let lessons, let inProgress, let showsClass) = today, let lesson = lessons.first {
+            WidgetHeading(text: heading(inProgress))
+            Text("\(lesson.periodText)  \(lesson.timeText)").font(.subheadline.monospacedDigit()).lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(lesson.subject).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
+            if !lesson.room.isEmpty {
+                Text(lesson.room).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if showsClass {
+                Text(lesson.className).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if lesson.changed { ChangedBadge() }
+        } else {
+            WidgetHeading(text: NextLessonWidgetText.name)
+            WidgetMessage(text: message)
+        }
+    }
+
+    /// Medium and larger: the current or next lesson, then the ones after it.
+    @ViewBuilder private var list: some View {
+        if case .lessons(let lessons, let inProgress, let showsClass) = today, let lesson = lessons.first {
+            let limit = 7
+            let later = Array(lessons.dropFirst())
+            VStack(alignment: .leading, spacing: 6) {
+                WidgetHeading(text: heading(inProgress))
+                LessonRow(lesson: lesson, showsClass: showsClass)
+                if !later.isEmpty && family == .systemMedium {
+                    WidgetHeading(text: NextLessonWidgetText.later)
+                    // Every row with its room while they all fit, otherwise one line each.
+                    ViewThatFits(in: .vertical) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            ForEach(Array(later.enumerated()), id: \.offset) { _, lesson in LessonRow(lesson: lesson, showsClass: showsClass) }
+                        }
+                        FittingRows(counts: [3, 2, 1], total: later.count) { CompactLessonRow(lesson: later[$0], showsClass: showsClass) }
+                    }
+                } else if !later.isEmpty {
+                    WidgetHeading(text: NextLessonWidgetText.later)
+                    ForEach(Array(later.prefix(limit).enumerated()), id: \.offset) { _, lesson in
+                        LessonRow(lesson: lesson, showsClass: showsClass)
+                    }
+                    MoreRows(count: later.count - limit)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                WidgetHeading(text: NextLessonWidgetText.name)
+                WidgetMessage(text: message)
+            }
+        }
+    }
+}
+
+// MARK: - Today
+
+struct TodayTimetableWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TodayTimetable", provider: SnapshotProvider()) { entry in
+            TodayTimetableView(entry: entry)
+        }
+        .configurationDisplayName(NextLessonWidgetText.todayName)
+        .description(NextLessonWidgetText.todayDescription)
+        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+    }
+}
+
+struct TodayTimetableView: View {
+    @Environment(\.probeFamily) private var family
+    let entry: SnapshotEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WidgetHeading(text: NextLessonWidgetText.todayName)
+            if let snapshot = entry.snapshot, let day = snapshot.today(at: entry.date) {
+                if let note = day.note { Text(note).font(.caption.weight(.semibold)).lineLimit(1) }
+                if day.lessons.isEmpty {
+                    if day.note == nil { WidgetMessage(text: NextLessonWidgetText.noLessons) }
+                } else {
+                    let showsClass = snapshot.showsClass(on: day)
+                    if family == .systemMedium {
+                        ViewThatFits(in: .vertical) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                ForEach(Array(day.lessons.enumerated()), id: \.offset) { _, lesson in
+                                    LessonRow(lesson: lesson, showsClass: showsClass, ended: lesson.end <= entry.date)
+                                }
+                            }
+                            FittingRows(counts: [6, 5, 4, 3, 2], total: day.lessons.count) { index in
+                                CompactLessonRow(lesson: day.lessons[index], showsClass: showsClass,
+                                                 ended: day.lessons[index].end <= entry.date)
+                            }
+                        }
+                    } else {
+                        let limit = 8
+                        ForEach(Array(day.lessons.prefix(limit).enumerated()), id: \.offset) { _, lesson in
+                            LessonRow(lesson: lesson, showsClass: showsClass, ended: lesson.end <= entry.date)
+                        }
+                        MoreRows(count: day.lessons.count - limit)
+                    }
+                }
+            } else {
+                WidgetMessage(text: NextLessonWidgetText.stale)
+            }
+        }
+        .widgetFrame()
+    }
+}
+
+// MARK: - Week
+
+struct WeekTimetableWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "WeekTimetable", provider: SnapshotProvider()) { entry in
+            WeekTimetableView(entry: entry)
+        }
+        .configurationDisplayName(NextLessonWidgetText.weekName)
+        .description(NextLessonWidgetText.weekDescription)
+        .supportedFamilies([.systemLarge, .systemExtraLarge])
+    }
+}
+
+/// The week as in the app's timetable: one row per period, and a card with the short names over the
+/// periods of each lesson.
+struct WeekTimetableView: View {
+    @Environment(\.probeFamily) private var family
+    let entry: SnapshotEntry
+
+    private let gap: CGFloat = 2
+    private let periodWidth: CGFloat = 14
+    private let headerHeight: CGFloat = 16
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WidgetHeading(text: NextLessonWidgetText.weekName)
+            if let week = entry.snapshot?.week(at: entry.date) {
+                GeometryReader { proxy in grid(week, size: proxy.size) }
+            } else {
+                WidgetMessage(text: NextLessonWidgetText.stale)
+            }
+        }
+        .widgetFrame()
+    }
+
+    private func grid(_ week: [WidgetSnapshot.Day], size: CGSize) -> some View {
+        let periods = WidgetSnapshot.weekPeriodCount(week)
+        let column = max(1, (size.width - periodWidth) / CGFloat(max(1, week.count)) - gap)
+        let row = max(1, (size.height - headerHeight) / CGFloat(periods) - gap)
+        let today = WidgetSnapshot.dayString(entry.date)
+        return ZStack(alignment: .topLeading) {
+            ForEach(1...periods, id: \.self) { period in
+                Text(verbatim: "\(period)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: periodWidth, height: row, alignment: .leading)
+                    .offset(y: top(period, row: row))
+                    .accessibilityHidden(true)
+            }
+            ForEach(Array(week.enumerated()), id: \.offset) { index, day in
+                dayColumn(day, isToday: day.day == today, periods: periods, column: column, row: row)
+                    .offset(x: periodWidth + gap + CGFloat(index) * (column + gap))
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    private func top(_ period: Int, row: CGFloat) -> CGFloat { headerHeight + gap + CGFloat(period - 1) * (row + gap) }
+
+    private func dayColumn(_ day: WidgetSnapshot.Day, isToday: Bool, periods: Int, column: CGFloat, row: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            Text(day.shortDateText ?? day.dateText)
+                .font(.caption2.weight(isToday ? .bold : .regular)).foregroundStyle(isToday ? .primary : .secondary)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(width: column, height: headerHeight)
+            if day.lessons.isEmpty {
+                if let note = day.note {
+                    Text(note).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+                        .padding(2)
+                        .frame(width: column, height: CGFloat(periods) * (row + gap) - gap)
+                        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                        .offset(y: top(1, row: row))
+                }
+            } else {
+                ForEach(Array(WidgetSnapshot.weekCards(day).enumerated()), id: \.offset) { _, card in
+                    let width = (column + gap) / CGFloat(card.laneCount) - gap
+                    let count = CGFloat(card.lesson.endPeriod - card.lesson.startPeriod + 1)
+                    cardView(card, day: day, width: width, height: count * (row + gap) - gap)
+                        .offset(x: CGFloat(card.lane) * (width + gap), y: top(card.lesson.startPeriod, row: row))
+                }
+            }
+        }
+        .frame(width: column, alignment: .topLeading)
+    }
+
+    /// The subject first, then the count of hidden lessons, the room and the teacher, as far as whole lines fit.
+    private func cardView(_ card: WidgetSnapshot.WeekCard, day: WidgetSnapshot.Day, width: CGFloat, height: CGFloat) -> some View {
+        let lesson = card.lesson
+        let large = family == .systemExtraLarge
+        let subjectSize: CGFloat = large ? 13 : 10.5, detailSize: CGFloat = large ? 10 : 8.5
+        let subjectLine = subjectSize * 1.25, detailLine = detailSize * 1.25
+        let teacher = lesson.cell?.teacher ?? "", room = lesson.cell?.room ?? lesson.room
+        let hidden = card.hidden > 0 ? NextLessonWidgetText.moreLessons(card.hidden) : ""
+        // Two subject lines only when every other line still fits.
+        let wanted = [hidden, teacher, room].filter { !$0.isEmpty }
+        let subjectLines = height - 4 >= subjectLine * 2 + detailLine * CGFloat(wanted.count) ? 2 : 1
+        let free = max(0, Int((height - 4 - subjectLine * CGFloat(subjectLines)) / detailLine))
+        // In reading order: teacher, room, hidden count; the count is kept first, then the room.
+        let kept = Set([hidden, room, teacher].filter { !$0.isEmpty }.prefix(free))
+        let label = [day.dateText, lesson.periodText, lesson.subject, teacher, room, lesson.changed ? NextLessonWidgetText.changed : "", hidden]
+        return VStack(spacing: 0) {
+            Text(lesson.cell?.subject ?? lesson.subject)
+                .font(.system(size: subjectSize, weight: .semibold)).lineLimit(subjectLines).minimumScaleFactor(0.75)
+            ForEach([teacher, room, hidden].filter { kept.contains($0) }, id: \.self) { line in
+                Text(line).font(.system(size: detailSize)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 2)
+        .frame(width: max(1, width), height: max(1, height))
+        .foregroundStyle(lesson.changed ? Color.orange : Color.primary)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 5))
+        .overlay {
+            // An outline, because a tinted Home Screen removes the color.
+            if lesson.changed { RoundedRectangle(cornerRadius: 5).strokeBorder(Color.orange, lineWidth: 1) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label.filter { !$0.isEmpty }.joined(separator: " "))
+    }
+}
+
+// MARK: - Changes
+
+struct TimetableChangesWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TimetableChanges", provider: SnapshotProvider()) { entry in
+            TimetableChangesView(entry: entry)
+        }
+        .configurationDisplayName(NextLessonWidgetText.changesName)
+        .description(NextLessonWidgetText.changesDescription)
+        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+    }
+}
+
+struct TimetableChangesView: View {
+    @Environment(\.probeFamily) private var family
+    let entry: SnapshotEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WidgetHeading(text: NextLessonWidgetText.changesName)
+            if let changes = entry.snapshot?.upcomingChanges(at: entry.date) {
+                if changes.isEmpty {
+                    WidgetMessage(text: NextLessonWidgetText.noChanges)
+                } else {
+                    if family == .systemMedium {
+                        FittingRows(counts: [3, 2, 1], total: changes.count) { index in
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text([changes[index].dateText, changes[index].period, changes[index].classes].filter { !$0.isEmpty }.joined(separator: "  "))
+                                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                Text(changes[index].summary).font(.subheadline).lineLimit(1)
+                            }
+                        }
+                    } else {
+                    let limit = 6
+                    ForEach(Array(changes.prefix(limit).enumerated()), id: \.offset) { _, change in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text([change.dateText, change.period, change.classes].filter { !$0.isEmpty }.joined(separator: "  "))
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(change.summary).font(.subheadline).lineLimit(2)
+                        }
+                    }
+                    MoreRows(count: changes.count - limit)
+                    }
+                }
+            } else {
+                WidgetMessage(text: NextLessonWidgetText.stale)
+            }
+        }
+        .widgetFrame()
+    }
+}
+
+// MARK: - School events
+
+struct SchoolEventsWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "SchoolEvents", provider: SnapshotProvider()) { entry in
+            SchoolEventsView(entry: entry)
+        }
+        .configurationDisplayName(NextLessonWidgetText.eventsName)
+        .description(NextLessonWidgetText.eventsDescription)
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
+    }
+}
+
+struct SchoolEventsView: View {
+    @Environment(\.probeFamily) private var family
+    let entry: SnapshotEntry
+
+    private var limit: Int { family == .systemSmall ? 2 : 8 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WidgetHeading(text: NextLessonWidgetText.eventsName)
+            if let events = entry.snapshot?.upcomingEvents(at: entry.date) {
+                if events.isEmpty {
+                    WidgetMessage(text: NextLessonWidgetText.noEvents)
+                } else {
+                    if family == .systemMedium {
+                        FittingRows(counts: [5, 4, 3, 2], total: events.count) { index in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(events[index].title).font(.subheadline).lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(events[index].dateText).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                                    .lineLimit(1).layoutPriority(1)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    } else {
+                    ForEach(Array(events.prefix(limit).enumerated()), id: \.offset) { _, event in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(event.dateText).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(event.title).font(.subheadline).lineLimit(family == .systemSmall ? 2 : 1)
+                        }
+                    }
+                    MoreRows(count: events.count - limit)
+                    }
+                }
+            } else {
+                WidgetMessage(text: NextLessonWidgetText.stale)
+            }
+        }
+        .widgetFrame()
+    }
+}
+
+// MARK: - Countdown
+
+struct CountdownWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Countdown", provider: SnapshotProvider()) { entry in
+            CountdownView(entry: entry)
+        }
+        .configurationDisplayName(NextLessonWidgetText.countdownName)
+        .description(NextLessonWidgetText.countdownDescription)
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
+                            .accessoryRectangular, .accessoryInline, .accessoryCircular])
+    }
+}
+
+struct CountdownView: View {
+    @Environment(\.probeFamily) private var family
+    let entry: SnapshotEntry
+
+    private var items: [(countdown: WidgetSnapshot.Countdown, phase: WidgetSnapshot.CountdownPhase)]? {
+        entry.snapshot?.countdowns(at: entry.date).map { Array($0.prefix(3)) }
+    }
+
+    private var message: String { items == nil ? NextLessonWidgetText.stale : NextLessonWidgetText.noCountdowns }
+
+    private func label(_ phase: WidgetSnapshot.CountdownPhase) -> String { NextLessonWidgetText.phase(phase) }
+
+    var body: some View {
+        content.widgetFrame()
+    }
+
+    /// Small: the first countdown large, the others in one line each. Medium: side by side. Large: one row each.
+    @ViewBuilder private func home(_ items: [(countdown: WidgetSnapshot.Countdown, phase: WidgetSnapshot.CountdownPhase)]) -> some View {
+        switch family {
+        case .systemSmall:
+            card(items[0].countdown, items[0].phase, number: 44)
+            ForEach(Array(items.dropFirst().enumerated()), id: \.offset) { _, item in
+                Text("\(item.countdown.title) \(short(item.phase))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityLabel("\(item.countdown.title) \(label(item.phase))")
+            }
+        case .systemMedium:
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    card(item.countdown, item.phase, number: items.count == 1 ? 64 : items.count == 2 ? 52 : 40)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        default:
+            VStack(spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    card(item.countdown, item.phase, number: 56)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+    }
+
+    private func short(_ phase: WidgetSnapshot.CountdownPhase) -> String {
+        if case .before(let days) = phase { return NextLessonWidgetText.daysLeft(days) }
+        return label(phase)
+    }
+
+    /// The title, the days left with a large number (or 「今日」 and so on), and the dates.
+    private func card(_ countdown: WidgetSnapshot.Countdown, _ phase: WidgetSnapshot.CountdownPhase, number: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(countdown.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Text(emphasized(phase, number: number)).lineLimit(1).minimumScaleFactor(0.5)
+            if let dates = countdown.dateText {
+                Text(dates).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([countdown.title, label(phase), countdown.dateText ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+    }
+
+    private func emphasized(_ phase: WidgetSnapshot.CountdownPhase, number: CGFloat) -> AttributedString {
+        var text = AttributedString(short(phase))
+        guard case .before(let days) = phase, let range = text.range(of: String(days)) else {
+            text.font = .system(size: number * 0.6, weight: .bold, design: .rounded)
+            return text
+        }
+        text.font = .title3.weight(.semibold)
+        text[range].font = .system(size: number, weight: .bold, design: .rounded)
+        return text
+    }
+
+    @ViewBuilder private var content: some View {
+        let items = items ?? []
+        switch family {
+        case .accessoryInline:
+            if let item = items.first { Text("\(item.countdown.title) \(label(item.phase))") } else { Text(message) }
+        case .accessoryCircular:
+            if let item = items.first {
+                VStack(spacing: 0) {
+                    if case .before(let days) = item.phase {
+                        Text(NextLessonWidgetText.days(days)).font(.title3.weight(.semibold).monospacedDigit()).minimumScaleFactor(0.5)
+                    } else {
+                        Text(label(item.phase)).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
+                    }
+                    Text(item.countdown.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(item.countdown.title) \(label(item.phase))")
+            } else {
+                Image(systemName: "hourglass").font(.title3).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel(message)
+            }
+        case .accessoryRectangular:
+            if items.isEmpty {
+                Text(message).font(.caption).lineLimit(3)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                        Text("\(item.countdown.title) \(label(item.phase))").font(.caption).lineLimit(1)
+                    }
+                }
+            }
+        default:
+            VStack(alignment: .leading, spacing: 6) {
+                // The days left explain themselves; only the empty widget needs its name.
+                if items.isEmpty {
+                    WidgetHeading(text: NextLessonWidgetText.countdownName)
+                    WidgetMessage(text: message)
+                } else {
+                    home(items)
+                }
+            }
+        }
+    }
+}

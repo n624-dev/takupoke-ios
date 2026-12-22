@@ -30,12 +30,38 @@ jobs:
           xcodebuild -help 2>&1 | grep -iE 'downloadPlatform|importPlatform' || true
           python3 -u tools/duo_runtime.py
       - name: Build
+        id: build
         run: |
           xcodebuild -project Probe.xcodeproj -scheme DuoProbe -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | head -30; tail -40 build.log; exit 1; }
         shell: bash
+      - name: Draw the widgets with fictional data
+        shell: bash
+        run: |
+          phone="$(xcrun simctl create 'Widget Probe' 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-27-3)"
+          echo "phone=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone" && xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/DuoProbe.app"
+          xcrun simctl launch --console-pty "$phone" example.duo-probe --render-widgets -AppleLanguages '(ja)' -AppleLocale ja_JP > render.log 2>&1 &
+          for _ in $(seq 60); do grep -q 'WIDGET_RENDER done' render.log 2>/dev/null && break; sleep 5; done
+          grep WIDGET_RENDER render.log || tail -40 render.log
+          mkdir -p widgets
+          cp "$(xcrun simctl get_app_container "$phone" example.duo-probe data)"/Documents/widgets/*.png widgets/
+          ls widgets | wc -l
+          xcrun simctl shutdown "$phone"; xcrun simctl delete "$phone"
+          grep -q 'WIDGET_RENDER done' render.log
+          if grep -q 'WIDGET_RENDER failed' render.log; then exit 1; fi
+      - name: Upload the widget images
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: widget-images
+          path: widgets/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Open the Duo and test on the iOS 27.3 runtime
+        if: "!cancelled() && steps.build.outcome == 'success'"
         shell: bash
         run: |
           set -uo pipefail
@@ -82,4 +108,4 @@ jobs:
           retention-days: 7
       - name: Delete the owned simulator
         if: always()
-        run: if [ -n "${udid:-}" ]; then xcrun simctl delete "$udid" || true; fi
+        run: for id in ${udid:-} ${phone:-}; do xcrun simctl delete "$id" || true; done
