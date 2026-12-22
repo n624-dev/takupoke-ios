@@ -95,9 +95,13 @@ struct TimetableView: View {
 
     // Selections hold lesson snapshots. Close them when their underlying
     // accepted data or display scope changes; loading status is not a revision.
-    var detailRevision: [String] {
+    var detailRevision: [String] { gridRevision + [changeClassesValue, changeRangeValue] }
+
+    /// What the week pages show. The changes list's own class and range filters do not appear in them,
+    /// so choosing a filter keeps the prepared pages.
+    var gridRevision: [String] {
         let schedule = daySchedule
-        var values = [today.iso8601, selectedClassesValue, changeClassesValue, String(isInternationalStudent), String(includesChanges), changeRangeValue]
+        var values = [today.iso8601, selectedClassesValue, String(isInternationalStudent), String(includesChanges)]
         values.append(times.current?.revision ?? "")
         values.append(mappings.current?.revision ?? "")
         for kind: MaterialKind in [.timetable,.changes] {

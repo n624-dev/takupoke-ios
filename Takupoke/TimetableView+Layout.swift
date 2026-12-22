@@ -1,12 +1,25 @@
 import SwiftUI
 import UIKit
 
+@MainActor
+private enum GridScaleCache {
+    static var scales: [DynamicTypeSize: CGFloat] = [:]
+}
+
 extension TimetableView {
     // Use one Dynamic Type ratio for the entire grid, keeping its existing
     // typography proportions and never going below the standard (.large) size.
     var gridScale: CGFloat {
+        // Every font and measurement of every card reads this; it depends only on the text size.
+        if let scale = GridScaleCache.scales[gridDynamicTypeSize] { return scale }
+        let scale = Self.gridScale(for: gridDynamicTypeSize)
+        GridScaleCache.scales[gridDynamicTypeSize] = scale
+        return scale
+    }
+
+    private static func gridScale(for size: DynamicTypeSize) -> CGFloat {
         let category: UIContentSizeCategory
-        switch gridDynamicTypeSize {
+        switch size {
         case .xSmall: category = .extraSmall
         case .small: category = .small
         case .medium: category = .medium

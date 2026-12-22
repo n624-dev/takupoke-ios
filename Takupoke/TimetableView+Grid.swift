@@ -7,7 +7,7 @@ extension TimetableView {
     func weekGrid(within bounds: ClosedRange<SchoolDate>) -> some View {
         // The date is the identity. Promoting a prepared page preserves its live
         // layout and scroll view; there is no image-to-view handoff on arrival.
-        let revision = detailRevision + [mainColor.selection.rawValue,
+        let revision = gridRevision + [mainColor.selection.rawValue,
             String(describing: gridDynamicTypeSize), String(Double(gridViewportWidth)),
             String(Double(standardPeriodColumnWidth)), String(Double(periodColumnWidth)), updateFocus?.iso8601 ?? "",
             String(personalEventsModel.enabled)]
