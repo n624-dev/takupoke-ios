@@ -1,3 +1,4 @@
+import os
 import Foundation
 import SwiftUI
 import CryptoKit
@@ -300,14 +301,18 @@ final class CountdownModel: ObservableObject {
     }
 
     func update(using app: ApplicationData, at now: Date) {
+        let signposter = ApplicationData.signposter
+        let interval = signposter.beginInterval("Countdown update", id: signposter.makeSignpostID())
+        defer { signposter.endInterval("Countdown update", interval) }
         load()
         guard let store else { return }
         let today = TimetableDaySchedule.schoolDay(at: now)
         if today != day { day = today }
         let events = app.schoolEvents
-        let (nextEvents, completeYears) = publishedEvents(in: events)
+        let projection = publishedEvents.index(for: events.saved.mapValues(\.payload))
+        let nextEvents = projection.events, completeYears = projection.completeYears
         if publicEvents != nextEvents { publicEvents = nextEvents }
-        let indexed = Dictionary(uniqueKeysWithValues: nextEvents.map { ($0.reference, $0) })
+        let indexed = projection.byReference
         var updated = library
         for index in updated.registrations.indices {
             guard case .school(let reference, let old, let alias) = updated.registrations[index].target,
@@ -384,17 +389,7 @@ final class CountdownModel: ObservableObject {
                           acceptsLegacyClassNotice: loadingClassScope == initialScope)
     }
 
-    private func publishedEvents(in events: SchoolEventsModel) -> ([PublicEvent], Set<Int>) {
-        let nextEvents = events.saved.keys.sorted().flatMap { year in
-            (events.saved[year]?.payload.identifiedEvents ?? []).compactMap { event in
-                CountdownDates(event).map { PublicEvent(reference: .init(year: year, eventID: event.eventId), dates: $0, tag: event.tag) }
-            }
-        }.sorted { ($0.dates.start, $0.dates.end, $0.id) < ($1.dates.start, $1.dates.end, $1.id) }
-        let completeYears = Set(events.saved.compactMap { year, snapshot in
-            snapshot.payload.identifiedEvents == nil ? nil : year
-        })
-        return (nextEvents, completeYears)
-    }
+    private let publishedEvents = CountdownEventCache()
 
     private func classProgress(in store: CountdownStore, period: SchoolDataPeriod) -> CountdownClassProgress? {
         if let cached = loadedClassProgress, cached.file == library.classProgressFile, cached.value.period == period {
@@ -413,7 +408,8 @@ final class CountdownModel: ObservableObject {
         let unavailable = AutomaticDraftPreview(progress: nil, availability: nil, classProgressUnavailable: false)
         guard draft.enabled, let store else { return unavailable }
         let today = TimetableDaySchedule.schoolDay(at: now)
-        let (events, completeYears) = publishedEvents(in: app.schoolEvents)
+        let projection = publishedEvents.index(for: app.schoolEvents.saved.mapValues(\.payload))
+        let events = projection.events, completeYears = projection.completeYears
         let fixedReferences = Set(library.registrations.compactMap { item -> CountdownEventReference? in
             guard case .school(let reference, _, _) = item.target else { return nil }
             return reference

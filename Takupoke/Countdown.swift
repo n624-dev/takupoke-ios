@@ -166,6 +166,38 @@ struct CountdownPublicEvent: Identifiable, Equatable {
     var id: String { reference.key }
 }
 
+/// Only the published data is stable. Source evidence, dates and notice plans are evaluated on every update.
+final class CountdownEventCache {
+    final class Index {
+        let events: [CountdownPublicEvent]
+        let completeYears: Set<Int>
+        let byReference: [CountdownEventReference: CountdownPublicEvent]
+
+        init(_ payloads: [Int: SchoolEventsPayload]) {
+            events = payloads.keys.sorted().flatMap { year in
+                (payloads[year]?.identifiedEvents ?? []).compactMap { event in
+                    CountdownDates(event).map {
+                        CountdownPublicEvent(reference: .init(year: year, eventID: event.eventId), dates: $0, tag: event.tag)
+                    }
+                }
+            }.sorted { ($0.dates.start, $0.dates.end, $0.id) < ($1.dates.start, $1.dates.end, $1.id) }
+            completeYears = Set(payloads.compactMap { $0.value.identifiedEvents == nil ? nil : $0.key })
+            byReference = Dictionary(uniqueKeysWithValues: events.map { ($0.reference, $0) })
+        }
+    }
+
+    private var payloads = [Int: SchoolEventsPayload]()
+    private var cached = Index([:])
+
+    func index(for next: [Int: SchoolEventsPayload]) -> Index {
+        if payloads != next {
+            cached = Index(next)
+            payloads = next
+        }
+        return cached
+    }
+}
+
 enum CountdownAnnouncementCoverage: Equatable { case missing, checking, unavailable }
 
 enum CountdownProgressOrigin: Equatable {

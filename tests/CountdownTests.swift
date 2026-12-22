@@ -3,6 +3,25 @@ import XCTest
 @testable import TakupokeParsing
 
 final class CountdownTests: XCTestCase {
+    func testEventIndexReusesOnlyEqualPayloadsAndTracksCompleteYears() {
+        let cache = CountdownEventCache()
+        func payload(_ title: String) -> SchoolEventsPayload {
+            .init(schoolYear: 2026, sourcePdfSha256: "fictional", sourcePdfETag: nil, identifiedEvents: [
+                .init(eventId: "b", title: title, tag: "", ranges: [.init(startDate: "2026-06-01", endDate: "2026-06-01")]),
+                .init(eventId: "a", title: "架空予定A", tag: "", ranges: [.init(startDate: "2026-05-01", endDate: "2026-05-01")])
+            ])
+        }
+        let legacy = SchoolEventsPayload(version: "1", schoolYear: 2025, sourcePdfSha256: "fictional", sourcePdfETag: nil, events: [])
+        let first = cache.index(for: [2025: legacy, 2026: payload("架空予定B")])
+        XCTAssertTrue(first === cache.index(for: [2026: payload("架空予定B"), 2025: legacy]))
+        XCTAssertEqual(first.completeYears, [2026])
+        XCTAssertEqual(first.events.map(\.dates.title), ["架空予定A", "架空予定B"])
+        let changed = cache.index(for: [2025: legacy, 2026: payload("架空予定C")])
+        XCTAssertEqual(changed.byReference[.init(year: 2026, eventID: "b")]?.dates.title, "架空予定C")
+        let empty = cache.index(for: [2025: legacy])
+        XCTAssertTrue(empty.events.isEmpty && empty.completeYears.isEmpty && empty.byReference.isEmpty)
+    }
+
     func testReservationPriorityUsesOnlyObservedSlotsAndExpiresPublicProofBeforeAddition() throws {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let target = CountdownNoticeTarget(id: UUID(), key: "fictional")
