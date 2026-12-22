@@ -21,6 +21,12 @@ ASSETS = ("takupoke.ipa", "altstore-source.json", "icon.png", "release.json")
 # entitlement; AltStore refuses an app whose entitlements differ from them.
 APP_GROUP = "group.io.github.n624dev.takupoke"
 ENTITLEMENTS = {"com.apple.security.application-groups": [APP_GROUP]}
+# Sources must also list every UsageDescription key of the app's Info.plist with its text; AltStore
+# refuses an app whose privacy permissions differ (#254). Add a new permission here on purpose.
+PRIVACY = {
+    "NSCalendarsFullAccessUsageDescription":
+        "カレンダーの予定を時間割に重ねて表示するために読み取ります。予定の変更や送信はしません。",
+}
 WIDGET = "PlugIns/TakupokeWidget.appex/"
 
 
@@ -97,7 +103,7 @@ def inspect_ipa(ipa, config, version, build, commit):
             raise ValueError("An iPhone device build is required")
         require_app_id_name(info, "App")
         require_background_refresh(info)
-        if any(key.endswith("UsageDescription") for key in info):
+        if {key: text for key, text in info.items() if key.endswith("UsageDescription")} != PRIVACY:
             raise ValueError("Declare new privacy permissions in the Source before release")
         executable = info.get("CFBundleExecutable", "")
         if not executable or "/" in executable:
@@ -225,7 +231,7 @@ def make_source(config, version, build, size, date, notes):
             "tintColor": config["tintColor"],
             "category": "utilities",
             "versions": [item],
-            "appPermissions": {"entitlements": sorted(ENTITLEMENTS), "privacy": {}},
+            "appPermissions": {"entitlements": sorted(ENTITLEMENTS), "privacy": dict(PRIVACY)},
         }],
         "news": [],
     }

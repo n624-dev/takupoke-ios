@@ -189,7 +189,7 @@ UI検証用のXcodeプロジェクトは `tools/picker_test_project.py` が一�
 - SwiftUI 画面は `Takupoke/` に追加する。新しい Swift ファイルは Xcode プロジェクトの Sources にも登録する。
 - Bundle ID と最低 iOS は `distribution/config.json` と Xcode の設定を一致させる。導入済みアプリの更新を維持するため、Bundle ID は安易に変更しない。
 - バージョンの major / minor は `distribution/config.json` の `versionPrefix` で管理する。patch と build は CI が付与する。
-- 権限、拡張機能、署名設定を追加するときは、Source の `appPermissions` と IPA 検証処理も更新する。現在は通知許可・バックグラウンド更新の登録と、Required Reason APIのプライバシー宣言を含む。
+- 権限、拡張機能、署名設定を追加するときは、Source の `appPermissions` と IPA 検証処理も更新する。`Info.plist` に `…UsageDescription` を足したら、同じキーと文を `tools/release.py` の `PRIVACY` にも書く（違うとAltStoreがインストールを拒否する。`tests/test_distribution.py` が一致を確認する）。現在はカレンダーの読み取り（#254）・通知許可・バックグラウンド更新の登録と、Required Reason APIのプライバシー宣言を含む。
 - 配布や機能の挙動を変えたらREADMEと関連手順、`distribution/release-notes.txt` を更新する。
 
 アイコンはWeb版のクラシックを元にした `Takupoke/AppIcon.icon` です。Xcode 27.2でLiquid Glass用にコンパイルします。素材の出典・更新方法・各外観の指定は[アプリアイコン](app-icon.md)を参照してください。

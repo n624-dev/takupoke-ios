@@ -47,7 +47,7 @@ XCTestの失敗画像には、撮影時のテスト名をPNGのチェックサ�
 
 6. 利用者が例外を承認した場合（[テスト保守方針](test-maintenance-policy.md)）、例外のテストの画面は撮影されず、直接レビューの対象から外れる（2026-12-08利用者選択）。レビュー用のSHA-256は `review_ui_warning_evidence.py --waived-tests <テスト> --waiver-approval <承認文>` で求め、出力の「Not reviewed under the user's waiver」の画面を検証記録に未確認として残す。失敗した段階の撮影は、欠けている画面が例外のテストのものだけである場合に限り受理し、失敗時の画像はレビュー対象に含めない。
 
-7. 所有者の例外公開（2026-12-16利用者決定）: 利用者が公開実行の `owner_override` に `Owner override <検査したSHA> <RUN>.<ATTEMPT>` を指定した場合だけ、その実行（完了したmainの最新試行）で検査したコミットのソースを、必須チェックの失敗と画像の直接レビュー・承認入力なしで公開する。公開するmainのコミットは検査したコミットの子孫で、追加の変更が公開ツール（`.github/workflows/ios-release.yml`・`tools/release_gate.py`・`tools/publish.py`・`tests/test_release_gate.py`・`tests/test-catalog.json`）と `docs/` だけの場合に限る（`release_gate.py` の `verify_owner_override`、`publish.py` でも再確認）。成功しなかった必須ジョブはログに残す。`waived_tests`・`waiver_approval`・`codex_review`・`user_review` は空にする。入力が空の通常の公開は従来どおり。
+7. 所有者の例外公開（2026-12-16利用者決定）: 利用者が公開実行の `owner_override` に `Owner override <検査したSHA> <RUN>.<ATTEMPT>` を指定した場合だけ、その実行（完了したmainの最新試行）で検査したコミットのソースを、必須チェックの失敗と画像の直接レビュー・承認入力なしで公開する。公開するmainのコミットは検査したコミットの子孫で、追加の変更が公開ツール（`.github/workflows/ios-release.yml`・`tools/release_gate.py`・`tools/publish.py`・`tools/release.py`・`tests/test_distribution.py`・`tests/test_release_gate.py`・`tests/test-catalog.json`）と `docs/` だけの場合に限る（`release_gate.py` の `verify_owner_override`、`publish.py` でも再確認）。成功しなかった必須ジョブはログに残す。`waived_tests`・`waiver_approval`・`codex_review`・`user_review` は空にする。入力が空の通常の公開は従来どおり。
 
 ## 現時点の検証
 

@@ -161,6 +161,8 @@ def verify_reviewed_run(run_id, attempt, commit, *, read=api, waived=frozenset()
 
 # A later main commit may add only these files to the tested commit, so the app source stays identical.
 OVERRIDE_FILES = {".github/workflows/ios-release.yml", "tools/release_gate.py", "tools/publish.py",
+                  # Sets the version and build numbers, checks the IPA and writes the Source; no app code.
+                  "tools/release.py", "tests/test_distribution.py",
                   "tests/test_release_gate.py", "tests/test-catalog.json"}
 OVERRIDE_FOLDERS = ("docs/",)
 

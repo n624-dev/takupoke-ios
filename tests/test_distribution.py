@@ -166,6 +166,7 @@ class IPAFixture(unittest.TestCase):
             "TakupokeCommit": COMMIT,
             "UIBackgroundModes": ["fetch"],
             "BGTaskSchedulerPermittedIdentifiers": [release.BACKGROUND_REFRESH_IDENTIFIER],
+            **release.PRIVACY,
         }
 
     @staticmethod
@@ -310,12 +311,27 @@ class DistributionTests(IPAFixture):
         with self.assertRaisesRegex(ValueError, "signing profile"):
             release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
 
+    def test_source_declares_exactly_the_permissions_of_the_app(self):
+        # AltStore refuses an app whose privacy permissions differ from its Source (#254).
+        info = plistlib.loads((release.ROOT / "Takupoke/Info.plist").read_bytes())
+        self.assertEqual({key: text for key, text in info.items() if key.endswith("UsageDescription")},
+                         release.PRIVACY)
+        for key, text in release.PRIVACY.items():
+            for changed in (None, text + "X"):
+                with self.subTest(key=key, changed=changed):
+                    if changed is None: del self.info[key]
+                    else: self.info[key] = changed
+                    self.write_ipa()
+                    with self.assertRaisesRegex(ValueError, "privacy permissions"):
+                        release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+                    self.info[key] = text
+
     def test_widget_extension_and_app_group_entitlements_are_exactly_declared(self):
         # #250 prototype: the Source lists the App Group entitlement AltStore checks against the IPA.
         self.generate()
         source = json.loads((self.output / "altstore-source.json").read_text())
         self.assertEqual(source["apps"][0]["appPermissions"],
-                         {"entitlements": ["com.apple.security.application-groups"], "privacy": {}})
+                         {"entitlements": ["com.apple.security.application-groups"], "privacy": release.PRIVACY})
         other = {"com.apple.security.application-groups": ["group.example.other"]}
         extra = {**release.ENTITLEMENTS, "com.apple.developer.siri": True}
         cases = {
