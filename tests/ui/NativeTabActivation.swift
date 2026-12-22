@@ -17,7 +17,7 @@ extension SimulatorIdentityTestCase {
                     tab.children[0].elementType == .button && tab.children[0].label == tab.label
             }
         }
-        if !topBars.isEmpty { return (topBars, true) }
+        if !topBars.isEmpty || !usesElementTaps { return (topBars, true) }
         // The iPhone Duo inner display (iOS 27.3) shows the tabs as a vertical strip at the edge: a plain
         // container whose children are only buttons, each holding just its icon.
         let strips = nodes.filter { node in
@@ -34,9 +34,10 @@ extension SimulatorIdentityTestCase {
     var usesElementTaps: Bool { name.contains("testDuoInner") }
 
     /// The tab on the opened iPhone Duo; `pressNativeTabIcon` has already observed it as the one enabled target.
-    private func pressTabElement(_ title: String, in app: XCUIApplication) -> Bool {
-        let tab = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
-        guard tab.exists, tab.isHittable else {
+    private func pressTabElement(_ title: String, at observed: CGPoint, in app: XCUIApplication) -> Bool {
+        let matches = app.buttons.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
+            .filter { $0.frame.contains(observed) }
+        guard matches.count == 1, let tab = matches.first, tab.isHittable else {
             XCTFail("The tab cannot be tapped: \(title)")
             return false
         }
@@ -139,7 +140,7 @@ extension SimulatorIdentityTestCase {
             XCTFail("The current tab must have one visible, enabled native target: " + observation)
             return false
         }
-        if usesElementTaps { return pressTabElement(title, in: app) }
+        if usesElementTaps { return pressTabElement(title, at: contact, in: app) }
         // Both callers verify the selected tab after this single U63 contact.
         do {
             try NativeTestContacts.send([.init(start: contact, end: contact, duration: 0.1, pauseAfterLift: 0)],

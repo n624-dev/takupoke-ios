@@ -19059,7 +19059,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today’s Schedule on Home"
+            "value": "Today’s Timetable on Home"
           }
         },
         "ja": {
@@ -19144,7 +19144,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on Changes to apply timetable changes. Today’s Schedule on Home always applies them."
+            "value": "Turn on Changes to apply timetable changes. Today’s Timetable on Home always applies them."
           }
         },
         "ja": {

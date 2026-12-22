@@ -101,6 +101,11 @@ private extension View {
     func enlargedToFit(_ enabled: Bool = true) -> some View { modifier(EnlargedToFit(enabled: enabled)) }
 }
 
+private extension EnvironmentValues {
+    /// Set while a larger text size is tried, so that enlarging never hides a row.
+    @Entry var showsEveryRow = false
+}
+
 private struct EnlargedToFit: ViewModifier {
     @Environment(\.dynamicTypeSize) private var size
     let enabled: Bool
@@ -108,9 +113,9 @@ private struct EnlargedToFit: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             ViewThatFits(in: .vertical) {
-                content.dynamicTypeSize(max(size, .accessibility1))
-                content.dynamicTypeSize(max(size, .xxxLarge))
-                content.dynamicTypeSize(max(size, .xLarge))
+                content.dynamicTypeSize(max(size, .accessibility1)).environment(\.showsEveryRow, true)
+                content.dynamicTypeSize(max(size, .xxxLarge)).environment(\.showsEveryRow, true)
+                content.dynamicTypeSize(max(size, .xLarge)).environment(\.showsEveryRow, true)
                 content
             }
         } else {
@@ -171,21 +176,28 @@ private struct CompactLessonRow: View {
 
 /// As many rows as fit the height, trying the larger counts first, with the rest counted below.
 private struct FittingRows<Row: View>: View {
+    @Environment(\.showsEveryRow) private var showsEveryRow
     let counts: [Int]
     let total: Int
     @ViewBuilder let row: (Int) -> Row
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            ForEach(Array(counts.enumerated()), id: \.offset) { _, count in
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(0..<min(count, total), id: \.self) { row($0) }
-                    MoreRows(count: total - count)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        if showsEveryRow {
+            rows(counts.first ?? 0)
+        } else {
+            ViewThatFits(in: .vertical) {
+                ForEach(Array(counts.enumerated()), id: \.offset) { _, count in rows(count) }
+                MoreRows(count: total)
             }
-            MoreRows(count: total)
         }
+    }
+
+    private func rows(_ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(0..<min(count, total), id: \.self) { row($0) }
+            MoreRows(count: total - count)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -306,10 +318,7 @@ struct NextLessonView: View {
                     }
                 } else if !later.isEmpty {
                     WidgetHeading(text: NextLessonWidgetText.later)
-                    ForEach(Array(later.prefix(limit).enumerated()), id: \.offset) { _, lesson in
-                        LessonRow(lesson: lesson, showsClass: showsClass)
-                    }
-                    MoreRows(count: later.count - limit)
+                    FittingRows(counts: Array((1...limit).reversed()), total: later.count) { LessonRow(lesson: later[$0], showsClass: showsClass) }
                 }
             }
         } else {
@@ -354,17 +363,15 @@ struct TodayTimetableView: View {
                                     LessonRow(lesson: lesson, showsClass: showsClass, ended: lesson.end <= entry.date)
                                 }
                             }
-                            FittingRows(counts: [6, 5, 4, 3, 2], total: day.lessons.count) { index in
+                            FittingRows(counts: [6, 5, 4, 3, 2, 1], total: day.lessons.count) { index in
                                 CompactLessonRow(lesson: day.lessons[index], showsClass: showsClass,
                                                  ended: day.lessons[index].end <= entry.date)
                             }
                         }
                     } else {
-                        let limit = 8
-                        ForEach(Array(day.lessons.prefix(limit).enumerated()), id: \.offset) { _, lesson in
-                            LessonRow(lesson: lesson, showsClass: showsClass, ended: lesson.end <= entry.date)
+                        FittingRows(counts: Array((1...8).reversed()), total: day.lessons.count) { index in
+                            LessonRow(lesson: day.lessons[index], showsClass: showsClass, ended: day.lessons[index].end <= entry.date)
                         }
-                        MoreRows(count: day.lessons.count - limit)
                     }
                 }
             } else {
@@ -472,14 +479,15 @@ struct WeekTimetableView: View {
         let subjectLines = height - 4 >= subjectLine * 2 + detailLine * CGFloat(wanted.count) ? 2 : 1
         let free = max(0, Int((height - 4 - subjectLine * CGFloat(subjectLines)) / detailLine))
         // In reading order: teacher, room, hidden count; the count is kept first, then the room.
-        let kept = Set([hidden, room, teacher].filter { !$0.isEmpty }.prefix(free))
+        let lines = [teacher, room, hidden]
+        let kept = Set([2, 1, 0].filter { !lines[$0].isEmpty }.prefix(free))
         let label = [day.dateText, lesson.periodText, lesson.subject, teacher, room, lesson.changed ? NextLessonWidgetText.changed : "", hidden]
         return VStack(spacing: 0) {
             Text(lesson.cell?.subject ?? lesson.subject)
                 .font(.system(size: subjectSize, weight: .semibold)).lineLimit(subjectLines).minimumScaleFactor(0.75)
-            ForEach([teacher, room, hidden].filter { kept.contains($0) }, id: \.self) { line in
+            ForEach([0, 1, 2].filter(kept.contains), id: \.self) { index in
                 // Not the hierarchical style: on a changed card it would be a pale orange.
-                Text(line).font(.system(size: detailSize)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Color.secondary)
+                Text(lines[index]).font(.system(size: detailSize)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Color.secondary)
             }
         }
         .multilineTextAlignment(.center)
@@ -530,15 +538,13 @@ struct TimetableChangesView: View {
                             }
                         }
                     } else {
-                    let limit = 6
-                    ForEach(Array(changes.prefix(limit).enumerated()), id: \.offset) { _, change in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text([change.dateText, change.period, change.classes].filter { !$0.isEmpty }.joined(separator: "  "))
-                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            Text(change.summary).font(.subheadline).lineLimit(2)
+                        FittingRows(counts: Array((1...6).reversed()), total: changes.count) { index in
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text([changes[index].dateText, changes[index].period, changes[index].classes].filter { !$0.isEmpty }.joined(separator: "  "))
+                                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                Text(changes[index].summary).font(.subheadline).lineLimit(2)
+                            }
                         }
-                    }
-                    MoreRows(count: changes.count - limit)
                     }
                 }
             } else {
@@ -577,7 +583,7 @@ struct SchoolEventsView: View {
                     WidgetMessage(text: NextLessonWidgetText.noEvents)
                 } else {
                     if family == .systemMedium {
-                        FittingRows(counts: [5, 4, 3, 2], total: events.count) { index in
+                        FittingRows(counts: [5, 4, 3, 2, 1], total: events.count) { index in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(events[index].title).font(.subheadline).lineLimit(1)
                                 Spacer(minLength: 4)
@@ -587,13 +593,12 @@ struct SchoolEventsView: View {
                             .accessibilityElement(children: .combine)
                         }
                     } else {
-                    ForEach(Array(events.prefix(limit).enumerated()), id: \.offset) { _, event in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(event.dateText).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            Text(event.title).font(.subheadline).lineLimit(family == .systemSmall ? 2 : 1)
+                        FittingRows(counts: Array((1...limit).reversed()), total: events.count) { index in
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(events[index].dateText).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                Text(events[index].title).font(.subheadline).lineLimit(family == .systemSmall ? 2 : 1)
+                            }
                         }
-                    }
-                    MoreRows(count: events.count - limit)
                     }
                 }
             } else {
@@ -621,6 +626,7 @@ struct CountdownWidget: Widget {
 
 struct CountdownView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: SnapshotEntry
 
     private var items: [(countdown: WidgetSnapshot.Countdown, phase: WidgetSnapshot.CountdownPhase)]? {
@@ -645,6 +651,17 @@ struct CountdownView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityLabel("\(item.countdown.title) \(label(item.phase))")
             }
+        case .systemMedium where typeSize > (items.count == 3 ? .xLarge : .xxLarge):
+            // Cards would cut large text; one line each keeps the user's size.
+            FittingRows(counts: [3, 2, 1], total: items.count) { index in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(items[index].countdown.title).font(.headline).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(short(items[index].phase)).font(.headline.monospacedDigit()).lineLimit(1).layoutPriority(1)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(items[index].countdown.title) \(label(items[index].phase))")
+            }
         case .systemMedium, .systemExtraLarge:
             HStack(alignment: .top, spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
@@ -654,12 +671,14 @@ struct CountdownView: View {
                         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
                 }
             }
-            // Three narrow cards cut the number off at the larger text sizes.
-            .dynamicTypeSize(...(items.count == 3 && family == .systemMedium ? DynamicTypeSize.large : .xxxLarge))
         default:
             VStack(spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    card(item.countdown, item.phase, number: 56)
+                    ViewThatFits(in: .vertical) {
+                        card(item.countdown, item.phase, number: 56)
+                        card(item.countdown, item.phase, number: 36, titleLines: 1)
+                        Text("\(item.countdown.title) \(short(item.phase))").font(.headline).lineLimit(1)
+                    }
                         .padding(12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
@@ -674,9 +693,10 @@ struct CountdownView: View {
     }
 
     /// The title, the days left with a large number (or 「今日」 and so on), and the dates.
-    private func card(_ countdown: WidgetSnapshot.Countdown, _ phase: WidgetSnapshot.CountdownPhase, number: CGFloat) -> some View {
+    private func card(_ countdown: WidgetSnapshot.Countdown, _ phase: WidgetSnapshot.CountdownPhase, number: CGFloat,
+                      titleLines: Int = 2) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(countdown.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+            Text(countdown.title).font(.headline).lineLimit(titleLines).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             Text(emphasized(phase, number: number)).lineLimit(1).minimumScaleFactor(0.3)
             if let dates = countdown.dateText {

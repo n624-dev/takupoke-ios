@@ -6,7 +6,7 @@
 ・カウントダウンの詳細の「自分で設定する予定として登録」をなくしました。登録済みの予定はそのまま残ります。
 ・失敗したときのメッセージを短くしました。
 
-• Calendar events from your device can be shown over the timetable. In Settings > Personal Events, turn on the link and choose calendars. Lessons that overlap an event are marked, and all-day events and events outside lessons appear below the date. They can also appear in Today’s Schedule on Home. Events are only read, never saved or sent.
+• Calendar events from your device can be shown over the timetable. In Settings > Personal Events, turn on the link and choose calendars. Lessons that overlap an event are marked, and all-day events and events outside lessons appear below the date. They can also appear in Today’s Timetable on Home. Events are only read, never saved or sent.
 • The Regular and With Changes views are now a single Changes switch. Your previous choice is kept.
 • The weekly timetable widget now looks like the timetable in the app, with the short names of subjects, teachers and rooms.
 • The countdown widget shows the days left and the dates more clearly.

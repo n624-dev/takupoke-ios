@@ -951,7 +951,7 @@ enum SimulatorEventsYearFixture {
         self.assertIn(".tap()", block(source, "func pressTabElement("))
         contact = block(source, "func pressNativeTabIcon(")
         self.assertEqual(contact.count("app.snapshot()"), 1)
-        self.assertIn("if usesElementTaps { return pressTabElement(title, in: app) }", contact)
+        self.assertIn("if usesElementTaps { return pressTabElement(title, at: contact, in: app) }", contact)
         self.assertIn("button.isEnabled", contact)
         self.assertNotIn("allElementsBoundByAccessibilityElement", contact)
         self.assertIn("icons.count == 1", contact)

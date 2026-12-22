@@ -439,4 +439,33 @@ else: sys.exit(99)
                 if success:
                     self.assertIn('Comparison runtime: iOS '+(runtime or '27.0'),result.stdout)
 
+    def test_the_duo_job_downloads_and_imports_the_missing_27_3_runtime(self):
+        fake = """import json, os, sys
+from pathlib import Path
+args = sys.argv[1:]; root = Path(os.environ['RUNNER_TEMP']); ready = root / 'ready'
+if args[:1] == ['--sdk']: print('27.3')
+elif args[:4] == ['simctl', 'list', 'runtimes', '-j']:
+    versions = ['27.2'] + (['27.3'] if ready.exists() else [])
+    print(json.dumps({'runtimes': [{'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-' + v.replace('.', '-'), 'version': v,
+                                    'isAvailable': True} for v in versions]}))
+elif args[:1] == ['-downloadPlatform']:
+    assert args[1:6] == ['iOS', '-buildVersion', '27.3', '-architectureVariant', 'arm64'], args
+    target = Path(args[args.index('-exportPath') + 1]); assert target.is_dir()
+    if os.environ['MODE'] == 'installed': ready.write_text('')
+    else: (target / 'runtime.dmg').write_text('fictional')
+elif args[:1] == ['-importPlatform']:
+    assert Path(args[1]).read_text() == 'fictional'; ready.write_text('')
+else: sys.exit(99)
+"""
+        for mode in ('installed', 'exported'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                for name in ('xcrun', 'xcodebuild'):
+                    tool = Path(directory) / name; tool.write_text('#!' + sys.executable + '\n' + fake); tool.chmod(0o700)
+                env = os.environ | {'PATH': directory + os.pathsep + os.environ['PATH'], 'TKPK_EXPECTED_IOS_SDK': '27.3',
+                                    'TKPK_IOS27_RUNTIME': '27.3', 'RUNNER_TEMP': directory, 'MODE': mode}
+                result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools' / 'prepare-ios27-runtime.py')],
+                                        env=env, text=True, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('Comparison runtime: iOS 27.3', result.stdout)
+
 if __name__=='__main__': unittest.main()
