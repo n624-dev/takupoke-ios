@@ -1554,7 +1554,11 @@ extension ApplicationChecks {
         XCTAssertGreaterThanOrEqual(pane.frame.minX, main.frame.maxX - 1, app.debugDescription)
         captureWarningEvidence(evidencePrefix + "-timetable-side-pane-changes", anchor: pane, viewport: windowFrame, systemScreen: true)
 
-        let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains("架空科目") }), app.debugDescription)
+        // The iPhone Duo's inner display is 669 pt high, so the first cards end below its edge.
+        let subject = "架空科目A"
+        _ = visible(app.scrollViews["timetable-week-grid"].buttons.matching(NSPredicate(format: "label CONTAINS %@", subject)).firstMatch,
+                    navigation: timetable)
+        let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains(subject) }), app.debugDescription)
         try tapWeekCard(card)
         let detail = app.navigationBars[lessonDetails]
         XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
