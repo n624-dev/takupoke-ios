@@ -551,7 +551,7 @@ struct ChangeParseError: Error, LocalizedError {
     var code: Code = .failed
     var errorDescription: String? { "review-failed" }
 }
-struct PDFParseError: Error, LocalizedError {
+struct PDFParseError: Error, LocalizedError, Equatable {
     enum Code { case failed, cancelled }
     var code: Code = .failed
     var errorDescription: String? { "pdf-failed" }

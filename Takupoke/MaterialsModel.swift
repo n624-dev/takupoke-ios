@@ -106,13 +106,14 @@ final class MaterialsModel: ObservableObject {
               let result = observation.result(for: request.id, sources: request.sources) else { return }
         pendingPipelineRequest = nil
         switch result {
-        case .succeeded: message = request.successMessage
+        case .succeeded: if message != request.successMessage { message = request.successMessage }
         case .cancelled:
-            lastOperationWasCancelled = true
-            message = MaterialError.cancelled.localizedDescription
+            if !lastOperationWasCancelled { lastOperationWasCancelled = true }
+            let description = MaterialError.cancelled.localizedDescription
+            if message != description { message = description }
         case .failed(let explanation):
-            failed = true
-            message = explanation
+            if !failed { failed = true }
+            if message != explanation { message = explanation }
         }
     }
 
@@ -130,9 +131,12 @@ final class MaterialsModel: ObservableObject {
             let analysisURLs = Self.analysisPDFURLs(in: library, visible: display.state)
             DispatchQueue.main.async {
                 guard !self.retired, self.generation == capturedGeneration else { return }
-                self.state = display.state; self.rejectedRecoveryKinds = display.rejected; self.pdfURLs = urls
-                self.analysisPDFURLs = analysisURLs
-                self.timetableReadReport = report; self.timetableFailure = failure
+                self.state = display.state
+                self.rejectedRecoveryKinds = display.rejected
+                if self.pdfURLs != urls { self.pdfURLs = urls }
+                if self.analysisPDFURLs != analysisURLs { self.analysisPDFURLs = analysisURLs }
+                if self.timetableReadReport != report { self.timetableReadReport = report }
+                if self.timetableFailure != failure { self.timetableFailure = failure }
 
                 let latest = FilePipeline.shared.observation
                 let currentOutcomes = outcomes.filter { latest.completed[$0.key]?.id == $0.value.id }
@@ -218,7 +222,9 @@ final class MaterialsModel: ObservableObject {
 
     private func acceptsChangeYear(_ kind: MaterialKind) -> Bool {
         guard kind == .changes, automaticChangeSchoolYear == nil else { return true }
-        failed = true; message = ChangeParseError(code: .defaultYear).localizedDescription
+        if !failed { failed = true }
+        let description = ChangeParseError(code: .defaultYear).localizedDescription
+        if message != description { message = description }
         return false
     }
 
@@ -234,7 +240,10 @@ final class MaterialsModel: ObservableObject {
 
     func analyzeChanges(defaultYear: Int?) {
         guard let year = defaultYear ?? automaticChangeSchoolYear, (1900...9998).contains(year) else {
-            failed = true; message = ChangeParseError(code: .defaultYear).localizedDescription; return
+            if !failed { failed = true }
+            let description = ChangeParseError(code: .defaultYear).localizedDescription
+            if message != description { message = description }
+            return
         }
         perform(success: NSLocalizedString("時間割変更を解析しました。", comment: "Status or recovery instruction for timetable file analysis."), changeYear: year) {
             worker, control in
@@ -315,7 +324,7 @@ final class MaterialsModel: ObservableObject {
         return nil
     }
 
-    func dismissPreview() { changePreview = nil }
+    func dismissPreview() { if changePreview != nil { changePreview = nil } }
 
     @discardableResult
     func skipChangeRows(_ preview: ChangePreview, rows: Set<Int>, correctWeekdays: Bool = false) -> String? {
@@ -342,10 +351,20 @@ final class MaterialsModel: ObservableObject {
                 DispatchQueue.main.async { continuation.resume() }
             }
         }
-        state = MaterialLibraryState(); pdfURLs = [:]; analysisPDFURLs = [:]; changePreview = nil
-        wasPartiallyRecovered = false
-        timetableReadReport = nil; timetableFailure = nil
-        ready = false; busy = false; cancellationRequested = false; lastOperationWasCancelled = false; control = nil; message = nil; failed = false
+        state = MaterialLibraryState()
+        if !pdfURLs.isEmpty { pdfURLs = [:] }
+        if !analysisPDFURLs.isEmpty { analysisPDFURLs = [:] }
+        if changePreview != nil { changePreview = nil }
+        if wasPartiallyRecovered { wasPartiallyRecovered = false }
+        if timetableReadReport != nil { timetableReadReport = nil }
+        if timetableFailure != nil { timetableFailure = nil }
+        if ready { ready = false }
+        if busy { busy = false }
+        if cancellationRequested { cancellationRequested = false }
+        if lastOperationWasCancelled { lastOperationWasCancelled = false }
+        control = nil
+        if message != nil { message = nil }
+        if failed { failed = false }
         fileMonitor.update([])
     }
 
@@ -376,7 +395,7 @@ final class MaterialsModel: ObservableObject {
         }
         FileRefreshDiagnostics.shared.record(.cancelled)
         // A delayed retry has no model operation completion to clear this flag.
-        cancellationRequested = busy
+        if cancellationRequested != busy { cancellationRequested = busy }
         fileRefreshQueue.discardPending()
         fileMonitor.discardPendingRefreshes()
         pendingSelections.clear()
@@ -385,11 +404,13 @@ final class MaterialsModel: ObservableObject {
         FilePipeline.shared.cancel([.timetable, .changes])
         control?.cancel()
         if busy {
-            message = NSLocalizedString("中止を要求しました。処理の終了を待っています。", comment: "Status or recovery instruction for timetable file analysis.")
+            let description = NSLocalizedString("中止を要求しました。処理の終了を待っています。", comment: "Status or recovery instruction for timetable file analysis.")
+            if message != description { message = description }
         } else {
-            lastOperationWasCancelled = true
-            failed = false
-            message = MaterialError.cancelled.localizedDescription
+            if !lastOperationWasCancelled { lastOperationWasCancelled = true }
+            if failed { failed = false }
+            let description = MaterialError.cancelled.localizedDescription
+            if message != description { message = description }
             pendingPipelineRequest = nil
         }
     }
@@ -430,21 +451,21 @@ final class MaterialsModel: ObservableObject {
                  changeYear: Int? = nil,
                  operation: @escaping (MaterialWorker, AcquisitionControl) throws -> Void) {
         guard !busy, !retired else { completion?(false); return }
-        busy = true
-        cancellationRequested = false
-        lastOperationWasCancelled = false
-        failed = false
-        message = nil
+        if !busy { busy = true }
+        if cancellationRequested { cancellationRequested = false }
+        if lastOperationWasCancelled { lastOperationWasCancelled = false }
+        if failed { failed = false }
+        if message != nil { message = nil }
         changeFailureContext = changeYear.flatMap { year in
             state.record(for: .changes).map { (identity: $0.source.selectionID ?? $0.storedName, digest: $0.digest, year: year) }
         }
-        if !preserveChangePreview { changePreview = nil }
+        if !preserveChangePreview, changePreview != nil { changePreview = nil }
         let worker = self.worker
         let operationGeneration = generation
         let control = AcquisitionControl(intents: FilePipeline.shared.intentSnapshot)
         self.control = control
         pendingPipelineRequest = nil
-        lastOperationUsedPipeline = false
+        if lastOperationUsedPipeline { lastOperationUsedPipeline = false }
         queue.async {
             let result = Result { try operation(worker, control) }
             let preview = worker.changePreview
@@ -454,8 +475,9 @@ final class MaterialsModel: ObservableObject {
             let wasRecovered = worker.library?.wasPartiallyRecovered == true
             let timetableReport = worker.timetableReadReport
             let timetableFailure = worker.timetableFailure
-            var pdfURLs: [String: URL] = [:]
-            for kind in [MaterialKind.timetable, .events] { pdfURLs[kind.rawValue] = worker.pdfURL(for: kind) }
+            var collectedURLs: [String: URL] = [:]
+            for kind in [MaterialKind.timetable, .events] { collectedURLs[kind.rawValue] = worker.pdfURL(for: kind) }
+            let pdfURLs = collectedURLs
             let analysisURLs = worker.library.flatMap { library in
                 snapshot.map { Self.analysisPDFURLs(in: library, visible: $0) }
             } ?? [:]
@@ -467,23 +489,23 @@ final class MaterialsModel: ObservableObject {
             }
             DispatchQueue.main.async {
                 guard !self.retired, operationGeneration == self.generation else { completion?(false); return }
-                self.ready = snapshot != nil
-                self.wasPartiallyRecovered = wasRecovered
+                if self.ready != (snapshot != nil) { self.ready = snapshot != nil }
+                if self.wasPartiallyRecovered != wasRecovered { self.wasPartiallyRecovered = wasRecovered }
                 if let snapshot = snapshot { self.state = snapshot }
                 self.rejectedRecoveryKinds = display?.rejected ?? []
-                self.pdfURLs = pdfURLs
-                self.analysisPDFURLs = analysisURLs
-                self.timetableReadReport = timetableReport
-                self.timetableFailure = timetableFailure
-                self.busy = false
-                self.lastOperationUsedPipeline = usedPipeline
+                if self.pdfURLs != pdfURLs { self.pdfURLs = pdfURLs }
+                if self.analysisPDFURLs != analysisURLs { self.analysisPDFURLs = analysisURLs }
+                if self.timetableReadReport != timetableReport { self.timetableReadReport = timetableReport }
+                if self.timetableFailure != timetableFailure { self.timetableFailure = timetableFailure }
+                if self.busy { self.busy = false }
+                if self.lastOperationUsedPipeline != usedPipeline { self.lastOperationUsedPipeline = usedPipeline }
                 self.control = nil
                 if self.cancellationRequested {
                     self.fileRefreshQueue.discardPending()
                     self.fileMonitor.discardPendingRefreshes()
                 }
                 let cancelled = self.cancellationRequested
-                self.cancellationRequested = false
+                if self.cancellationRequested { self.cancellationRequested = false }
                 let latest = FilePipeline.shared.observation
                 let currentOutcomes = outcomes.restricting(to: pipelineSources).completed
                     .filter { latest.completed[$0.key]?.id == $0.value.id && $0.value.requestID == control.operationID }
@@ -498,16 +520,20 @@ final class MaterialsModel: ObservableObject {
                 }
                 switch result {
                 case .success:
-                    self.message = success
-                    if !preserveChangePreview || preview != nil || dismissChangePreviewOnSuccess { self.changePreview = preview }
+                    if self.message != success { self.message = success }
+                    if preview != nil || (self.changePreview != nil && (!preserveChangePreview || dismissChangePreviewOnSuccess)) {
+                        self.changePreview = preview
+                    }
                 case .failure(let error):
-                    self.lastOperationWasCancelled = FileOperationOutcome.isCancellation(error)
-                    self.failed = !self.lastOperationWasCancelled
-                    self.message = self.lastOperationWasCancelled ? MaterialError.cancelled.localizedDescription :
+                    let cancelled = FileOperationOutcome.isCancellation(error)
+                    if self.lastOperationWasCancelled != cancelled { self.lastOperationWasCancelled = cancelled }
+                    if self.failed != !cancelled { self.failed = !cancelled }
+                    let failureMessage = self.lastOperationWasCancelled ? MaterialError.cancelled.localizedDescription :
                         (error as? ChangeParseError)?.localizedDescription
                         ?? (error as? PDFParseError)?.localizedDescription
                         ?? (error as? FilePipeline.Failure)?.localizedDescription
                         ?? ((error as? MaterialError) ?? .unavailable).localizedDescription
+                    if self.message != failureMessage { self.message = failureMessage }
                 }
                 if case .success = result { completion?(true) } else { completion?(false) }
             }

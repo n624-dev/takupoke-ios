@@ -109,13 +109,14 @@ final class SpecialSchedulesModel: ObservableObject {
               let result = observation.result(for: request.id, sources: request.sources) else { return }
         pendingPipelineRequest = nil
         switch result {
-        case .succeeded: message = request.successMessage
+        case .succeeded: if message != request.successMessage { message = request.successMessage }
         case .cancelled:
-            lastOperationWasCancelled = true
-            message = MaterialError.cancelled.localizedDescription
+            if !lastOperationWasCancelled { lastOperationWasCancelled = true }
+            let description = MaterialError.cancelled.localizedDescription
+            if message != description { message = description }
         case .failed(let explanation):
-            failed = true
-            message = explanation
+            if !failed { failed = true }
+            if message != explanation { message = explanation }
         }
     }
 
@@ -134,8 +135,9 @@ final class SpecialSchedulesModel: ObservableObject {
             DispatchQueue.main.async {
                 guard !self.retired, self.generation == capturedGeneration else { return }
                 self.records = projection.records; self.rejectedRecoveryKinds = projection.rejected
-                self.sources = sources; self.urls = urls
-                self.analysisPDFURLs = analysisURLs
+                self.sources = sources
+                if self.urls != urls { self.urls = urls }
+                if self.analysisPDFURLs != analysisURLs { self.analysisPDFURLs = analysisURLs }
                 self.acquisitionAttempts = acquisitionAttempts
 
                 let latest = FilePipeline.shared.observation
@@ -145,11 +147,12 @@ final class SpecialSchedulesModel: ObservableObject {
                 self.applyPipelineResult(latest)
                 for kind in SpecialScheduleKind.allCases {
                     if let value = evidence[kind], value.storedName == sources[kind]?.storedName, value.digest == sources[kind]?.digest {
-                        self.fullReadReports[kind] = value.report
+                        if self.fullReadReports[kind] != value.report { self.fullReadReports[kind] = value.report }
                         if let pages = value.pages, let storedName = value.storedName { self.recoveryCaptures[kind] = (storedName, pages) }
                         else { self.recoveryCaptures.removeValue(forKey: kind) }
                     } else if self.recoveryCaptures[kind]?.0 != sources[kind]?.storedName {
-                        self.recoveryCaptures.removeValue(forKey: kind); self.fullReadReports[kind] = nil
+                        self.recoveryCaptures.removeValue(forKey: kind)
+                        if self.fullReadReports[kind] != nil { self.fullReadReports[kind] = nil }
                     }
                 }
             }
@@ -228,11 +231,23 @@ final class SpecialSchedulesModel: ObservableObject {
                 DispatchQueue.main.async { continuation.resume() }
             }
         }
-        store = nil; recoveryCaptures = [:]; records = [:]; sources = [:]; urls = [:]; analysisPDFURLs = [:]
-        fullReadReports = [:]; returnPositionsReport = nil
+        store = nil
+        recoveryCaptures = [:]
+        records = [:]
+        sources = [:]
+        if !urls.isEmpty { urls = [:] }
+        if !analysisPDFURLs.isEmpty { analysisPDFURLs = [:] }
+        if !fullReadReports.isEmpty { fullReadReports = [:] }
+        if returnPositionsReport != nil { returnPositionsReport = nil }
         acquisitionAttempts = [:]
-        wasPartiallyRecovered = false
-        ready = false; busy = false; cancellationRequested = false; lastOperationWasCancelled = false; control = nil; message = nil; failed = false
+        if wasPartiallyRecovered { wasPartiallyRecovered = false }
+        if ready { ready = false }
+        if busy { busy = false }
+        if cancellationRequested { cancellationRequested = false }
+        if lastOperationWasCancelled { lastOperationWasCancelled = false }
+        control = nil
+        if message != nil { message = nil }
+        if failed { failed = false }
         fileMonitor.update([])
     }
 
@@ -263,7 +278,7 @@ final class SpecialSchedulesModel: ObservableObject {
         }
         FileRefreshDiagnostics.shared.record(.cancelled)
         // A delayed retry has no model operation completion to clear this flag.
-        cancellationRequested = busy
+        if cancellationRequested != busy { cancellationRequested = busy }
         fileRefreshQueue.discardPending()
         fileMonitor.discardPendingRefreshes()
         pendingSelections.clear()
@@ -272,11 +287,13 @@ final class SpecialSchedulesModel: ObservableObject {
         FilePipeline.shared.cancel([.exam, .examReturn])
         control?.cancel()
         if busy {
-            message = NSLocalizedString("中止を要求しました。処理の終了を待っています。", comment: "Status or recovery instruction for timetable file analysis.")
+            let description = NSLocalizedString("中止を要求しました。処理の終了を待っています。", comment: "Status or recovery instruction for timetable file analysis.")
+            if message != description { message = description }
         } else {
-            lastOperationWasCancelled = true
-            failed = false
-            message = MaterialError.cancelled.localizedDescription
+            if !lastOperationWasCancelled { lastOperationWasCancelled = true }
+            if failed { failed = false }
+            let description = MaterialError.cancelled.localizedDescription
+            if message != description { message = description }
             pendingPipelineRequest = nil
         }
     }
@@ -313,17 +330,17 @@ final class SpecialSchedulesModel: ObservableObject {
                          operation: @escaping (SpecialScheduleStore, AcquisitionControl,
                                                SpecialDiagnosticCapture) throws -> Void) {
         guard !busy, !retired else { completion?(false); return }
-        busy = true
-        cancellationRequested = false
-        lastOperationWasCancelled = false
-        returnPositionsReport = nil
-        failed = false
-        message = nil
+        if !busy { busy = true }
+        if cancellationRequested { cancellationRequested = false }
+        if lastOperationWasCancelled { lastOperationWasCancelled = false }
+        if returnPositionsReport != nil { returnPositionsReport = nil }
+        if failed { failed = false }
+        if message != nil { message = nil }
         let operationGeneration = generation
         let control = AcquisitionControl(intents: FilePipeline.shared.intentSnapshot)
         self.control = control
         pendingPipelineRequest = nil
-        lastOperationUsedPipeline = false
+        if lastOperationUsedPipeline { lastOperationUsedPipeline = false }
         let existingStore = store
         let ownerQueue = queue
         queue.async {
@@ -358,27 +375,27 @@ final class SpecialSchedulesModel: ObservableObject {
             }
             DispatchQueue.main.async {
                 guard !self.retired, operationGeneration == self.generation else { completion?(false); return }
-                self.busy = false
-                self.lastOperationUsedPipeline = usedPipeline
+                if self.busy { self.busy = false }
+                if self.lastOperationUsedPipeline != usedPipeline { self.lastOperationUsedPipeline = usedPipeline }
                 self.control = nil
                 if self.cancellationRequested {
                     self.fileRefreshQueue.discardPending()
                     self.fileMonitor.discardPendingRefreshes()
                 }
                 let cancelled = self.cancellationRequested
-                self.cancellationRequested = false
-                self.returnPositionsReport = capture.positionsReport
-                if let kind { self.fullReadReports[kind] = capture.report }
+                if self.cancellationRequested { self.cancellationRequested = false }
+                if self.returnPositionsReport != capture.positionsReport { self.returnPositionsReport = capture.positionsReport }
+                if let kind, self.fullReadReports[kind] != capture.report { self.fullReadReports[kind] = capture.report }
                 if let store = capture.store {
                     self.store = store
-                    self.wasPartiallyRecovered = store.wasPartiallyRecovered
+                    if self.wasPartiallyRecovered != store.wasPartiallyRecovered { self.wasPartiallyRecovered = store.wasPartiallyRecovered }
                     self.records = projection?.records ?? [:]
                     self.rejectedRecoveryKinds = projection?.rejected ?? []
                     self.sources = frozenSources
                     self.acquisitionAttempts = frozenAcquisitionAttempts
-                    self.urls = frozenURLs
-                    self.analysisPDFURLs = analysisURLs
-                    self.ready = true
+                    if self.urls != frozenURLs { self.urls = frozenURLs }
+                    if self.analysisPDFURLs != analysisURLs { self.analysisPDFURLs = analysisURLs }
+                    if !self.ready { self.ready = true }
                     if let kind, let pages = capture.recoveryPages, let source = frozenSources[kind],
                        capture.evidenceStoredName == source.storedName, capture.evidenceDigest == source.digest {
                         self.recoveryCaptures[kind] = (source.storedName, pages)
@@ -398,15 +415,17 @@ final class SpecialSchedulesModel: ObservableObject {
                 }
                 switch result {
                 case .success:
-                    self.message = success
+                    if self.message != success { self.message = success }
                 case .failure(let error):
-                    self.lastOperationWasCancelled = FileOperationOutcome.isCancellation(error)
-                    self.failed = !self.lastOperationWasCancelled
-                    self.message = self.lastOperationWasCancelled ? MaterialError.cancelled.localizedDescription :
+                    let cancelled = FileOperationOutcome.isCancellation(error)
+                    if self.lastOperationWasCancelled != cancelled { self.lastOperationWasCancelled = cancelled }
+                    if self.failed != !cancelled { self.failed = !cancelled }
+                    let failureMessage = self.lastOperationWasCancelled ? MaterialError.cancelled.localizedDescription :
                         (error as? PDFParseError)?.localizedDescription
                         ?? (error as? FilePipeline.Failure)?.localizedDescription
                         ?? (error as? MaterialError)?.localizedDescription
                         ?? String.localizedStringWithFormat(NSLocalizedString("%@を保存できませんでした。", comment: "The type of timetable that could not be saved."), kind?.title ?? NSLocalizedString("試験時間割・試験返却時間割", comment: "Combined label for both optional timetable file types."))
+                    if self.message != failureMessage { self.message = failureMessage }
                 }
                 if case .success = result { completion?(true) } else { completion?(false) }
             }

@@ -22,7 +22,7 @@ extension SpecialSchedulesModel {
 
     func analyze(kind: SpecialScheduleKind, selection: ScopedMaterialSelection?) {
         guard !busy else { return }
-        fullReadReports[kind] = nil
+        if fullReadReports[kind] != nil { fullReadReports[kind] = nil }
         perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を解析して保存しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title), reporting: kind) { store, control, capture in
             defer {
                 if let evidence = store.pipelineEvidence[kind] {
