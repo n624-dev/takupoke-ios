@@ -231,7 +231,7 @@ struct RecoveryTitle {
             # SwiftUI's State setters are nonmutating. The stub supplies the
             # same property semantics independently of the view framework.
             details = "\n".join(f"    var {name}: Int? {{ get {{ nil }} nonmutating set {{}} }}"
-                                for name in ("selectedLesson", "selectedSpecial", "selectedChange"))
+                                for name in ("selectedLesson", "selectedSpecial", "selectedChange", "selectedPersonalDay"))
             view.write_text("struct TimetableView {\n" + details + "\n" + function + "\n}\n")
             route = root / "TimetableView+Navigation.swift"
             route.write_text("extension TimetableView {\n    func clearDetailsForNotification() {\n" + call + "\n    }\n}\n")
