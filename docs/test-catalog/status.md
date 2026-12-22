@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`8c4ec212db8921a510ac449f8afee12bcb1550c3258980bbc22794c6a1ae1327`
+`3f6e86214c609048eab8ce18a85dcd161f33e18189bd5aea19c14eef865df800`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -52,6 +52,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testOnlyCancellationErrorsAreNeutral`
 - `testExplicitResumeIsInSessionAndDoesNotReplayDiscardedRequests`
 - `testDeviceStatesUseTheAgreedColors`
+- `testBackgroundRefreshUsesTheIdentifierTheInstalledAppMaySchedule`
 
 ## [tests/ui/ApplicationChecks+ServiceWarnings.swift](../../tests/ui/ApplicationChecks+ServiceWarnings.swift)
 

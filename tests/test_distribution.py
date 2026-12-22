@@ -282,8 +282,8 @@ class DistributionTests(IPAFixture):
 
     def test_background_update_keys_are_required(self):
         # #261: both keys must reach the distributed app, with the identifier the app schedules.
-        source = (ROOT / "Takupoke/BackgroundRefresh.swift").read_text(encoding="utf-8")
-        self.assertIn(f'static let identifier = "{release.BACKGROUND_REFRESH_IDENTIFIER}"', source)
+        source = (ROOT / "Takupoke/BackgroundRefreshStatus.swift").read_text(encoding="utf-8")
+        self.assertIn(f'static let declared = "{release.BACKGROUND_REFRESH_IDENTIFIER}"', source)
         with (ROOT / "Takupoke/Info.plist").open("rb") as stream:
             release.require_background_refresh(plistlib.load(stream))
         for key, value, message in (("UIBackgroundModes", ["remote-notification"], "UIBackgroundModes"),

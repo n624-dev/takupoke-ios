@@ -299,4 +299,17 @@ final class StatusPresentationTests: XCTestCase {
             XCTAssertEqual(StatusPresentation.backgroundRefresh(state).tone, tone)
         }
     }
+
+    func testBackgroundRefreshUsesTheIdentifierTheInstalledAppMaySchedule() {
+        typealias Identifier = BackgroundRefreshIdentifier
+        let key = "BGTaskSchedulerPermittedIdentifiers"
+        let original = "io.github.n624dev.takupoke", signed = original + ".ABCDE12345"
+        // As distributed, and re-signed by a tool that renames the list with the bundle identifier.
+        XCTAssertEqual(Identifier.permitted(in: [key: [Identifier.declared]], bundleID: original), Identifier.declared)
+        XCTAssertEqual(Identifier.permitted(in: [key: [signed + ".refresh"]], bundleID: signed), signed + ".refresh")
+        // A tool that renames only the bundle identifier leaves the declared one in the list.
+        XCTAssertEqual(Identifier.permitted(in: [key: [Identifier.declared]], bundleID: signed), Identifier.declared)
+        XCTAssertEqual(Identifier.permitted(in: nil, bundleID: signed), Identifier.declared)
+        XCTAssertEqual(Identifier.permitted(in: [key: [signed + ".refresh"]], bundleID: nil), Identifier.declared)
+    }
 }

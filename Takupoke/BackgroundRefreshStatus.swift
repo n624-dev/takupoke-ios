@@ -1,5 +1,21 @@
 import Foundation
 
+/// The app refresh task's identifier (#261).
+enum BackgroundRefreshIdentifier {
+    /// The identifier in the distributed app's BGTaskSchedulerPermittedIdentifiers.
+    static let declared = "io.github.n624dev.takupoke.refresh"
+
+    /// AltStore adds the signing team to the bundle identifier, and AltStore Classic 2.3 renames the permitted
+    /// identifiers with it. iOS refuses an identifier that is not in the installed app's list, so the
+    /// renamed one is used when it is listed there; a tool that leaves the list alone keeps the declared one.
+    static func permitted(in info: [String: Any]?, bundleID: String?) -> String {
+        let listed = info?["BGTaskSchedulerPermittedIdentifiers"] as? [String] ?? []
+        guard let bundleID else { return declared }
+        let renamed = bundleID + ".refresh"
+        return listed.contains(renamed) ? renamed : declared
+    }
+}
+
 /// What the app recorded about background updates (#257, #261). It holds times, fixed result
 /// kinds and the scheduler's error code only: no names, addresses, file names or contents.
 struct BackgroundRefreshDiagnostics: Codable, Equatable {

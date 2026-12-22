@@ -2,7 +2,9 @@ import BackgroundTasks
 import Foundation
 
 @MainActor enum BackgroundRefresh {
-    static let identifier = "io.github.n624dev.takupoke.refresh"
+    /// The identifier the installed app may schedule; the signing tool can have renamed it (#261).
+    static let identifier = BackgroundRefreshIdentifier.permitted(
+        in: Bundle.main.infoDictionary, bundleID: Bundle.main.bundleIdentifier)
     private static let diagnosticsKey = "backgroundRefreshDiagnostics"
     /// Whether a request was already sent since the app was last in the foreground (#261).
     private static var requestedInThisBackground = false
