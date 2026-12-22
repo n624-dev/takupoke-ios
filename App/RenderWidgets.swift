@@ -146,6 +146,13 @@ enum RenderWidgets {
         save("events-medium", .systemMedium, medium, SchoolEventsView(entry: week))
         save("events-medium-SE", .systemMedium, mediumSE, SchoolEventsView(entry: week))
         save("changes-medium", .systemMedium, medium, TimetableChangesView(entry: week))
+        let largest = SnapshotEntry(date: early, snapshot: snapshot(countdowns: 3, lessonsToday: 5))
+        for (name, type) in [("xLarge", DynamicTypeSize.xLarge), ("accessibility2", .accessibility2)] {
+            save("type-\(name)-countdown-medium", .systemMedium, medium, type: type, CountdownView(entry: largest))
+            save("type-\(name)-countdown-large-SE", .systemLarge, largeSE, type: type, CountdownView(entry: largest))
+            save("type-\(name)-today-large-SE", .systemLarge, largeSE, type: type, TodayTimetableView(entry: largest))
+            save("type-\(name)-events-small", .systemSmall, small, type: type, SchoolEventsView(entry: largest))
+        }
         print("WIDGET_RENDER done")
     }
 }
