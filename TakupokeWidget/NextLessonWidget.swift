@@ -600,16 +600,16 @@ struct CountdownView: View {
     @ViewBuilder private func home(_ items: [(countdown: WidgetSnapshot.Countdown, phase: WidgetSnapshot.CountdownPhase)]) -> some View {
         switch family {
         case .systemSmall:
-            card(items[0].countdown, items[0].phase, number: 34)
+            card(items[0].countdown, items[0].phase, number: 44)
             ForEach(Array(items.dropFirst().enumerated()), id: \.offset) { _, item in
-                Text("\(item.countdown.title) \(short(item.phase))").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text("\(item.countdown.title) \(short(item.phase))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .accessibilityLabel("\(item.countdown.title) \(label(item.phase))")
             }
         case .systemMedium:
             HStack(alignment: .top, spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    card(item.countdown, item.phase, number: items.count == 1 ? 48 : items.count == 2 ? 40 : 32)
+                    card(item.countdown, item.phase, number: items.count == 1 ? 64 : items.count == 2 ? 52 : 40)
                         .padding(10)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
@@ -618,7 +618,7 @@ struct CountdownView: View {
         default:
             VStack(spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    card(item.countdown, item.phase, number: 44)
+                    card(item.countdown, item.phase, number: 56)
                         .padding(12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12))
@@ -635,11 +635,11 @@ struct CountdownView: View {
     /// The title, the days left with a large number (or 「今日」 and so on), and the dates.
     private func card(_ countdown: WidgetSnapshot.Countdown, _ phase: WidgetSnapshot.CountdownPhase, number: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(countdown.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+            Text(countdown.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             Text(emphasized(phase, number: number)).lineLimit(1).minimumScaleFactor(0.5)
             if let dates = countdown.dateText {
-                Text(dates).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(dates).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -652,7 +652,7 @@ struct CountdownView: View {
             text.font = .system(size: number * 0.6, weight: .bold, design: .rounded)
             return text
         }
-        text.font = .subheadline.weight(.semibold)
+        text.font = .title3.weight(.semibold)
         text[range].font = .system(size: number, weight: .bold, design: .rounded)
         return text
     }
@@ -691,8 +691,9 @@ struct CountdownView: View {
             }
         default:
             VStack(alignment: .leading, spacing: 6) {
-                WidgetHeading(text: NextLessonWidgetText.countdownName)
+                // The days left explain themselves; only the empty widget needs its name.
                 if items.isEmpty {
+                    WidgetHeading(text: NextLessonWidgetText.countdownName)
                     WidgetMessage(text: message)
                 } else {
                     home(items)
