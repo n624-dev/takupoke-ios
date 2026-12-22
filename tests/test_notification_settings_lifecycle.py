@@ -2659,6 +2659,11 @@ WORKERS
     func setFileMonitoring(_ enabled: Bool) { precondition(enabled == (UIApplication.shared.applicationState == .active)) }
     func checkRevisionsInBackground() async {}
     func checkNotificationsWhenActive() {}
+    private(set) var widgetSnapshotUpdate: Task<Void, Never>?
+    var widgetSnapshots = 0
+    func scheduleWidgetSnapshot() {
+        widgetSnapshotUpdate = Task { await Task.yield(); widgetSnapshots += 1 }
+    }
     func updateCountdown() { if UIApplication.shared.applicationState == .background { countdown.enqueue() } }
 BACKGROUND
 ACTIVATION
@@ -2696,6 +2701,8 @@ ACTIVATION
             precondition(app.finished && app.backgroundRefresh == nil)
             precondition(app.countdown.applied == (cancel ? [] : [token]))
             precondition(BackgroundRefresh.ends.last == (cancel ? .cancelled : .completed))
+            // A completed run ends only after its widget snapshot.
+            precondition(app.widgetSnapshots == (cancel ? 0 : 1))
         }
         let app = App()
         let task = app.start()

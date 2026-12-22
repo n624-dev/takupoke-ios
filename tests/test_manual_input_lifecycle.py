@@ -81,7 +81,9 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
   return true
  }
  func setFileMonitoring(_ active:Bool) { schoolEvents.setSourceChecksActive(active) }
- func checkNotificationsWhenActive() {}
+ var notificationChecks=0, widgetSnapshots=0
+ func checkNotificationsWhenActive() { notificationChecks += 1 }
+ func scheduleWidgetSnapshot() { precondition(readyForCurrentPeriod); widgetSnapshots += 1 }
 ''' + block(application, "    func activate() async") + "\n" + block(application, "    func updateCountdown()") + "\n" + block(
             application, "    var readyForCurrentPeriod:") + '''
 }
@@ -107,6 +109,8 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
    precondition(app.schoolEvents.refreshes == (stage==0 ? 1:0))
    precondition(app.schoolEvents.active == (stage==0))
    precondition(app.countdown.updatedAt == (stage==0 ? [app.homeClock.currentDate] : []))
+   // Requests dropped while the screen was closed are repeated once it opens.
+   precondition(app.widgetSnapshots == (stage==0 ? 1:0) && (app.notificationChecks > 0) == (stage==0))
   }
   for stop in 0...3 {
    UIApplication.shared.applicationState = .active

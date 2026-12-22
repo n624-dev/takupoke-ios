@@ -119,6 +119,8 @@ final class ApplicationData: ObservableObject {
     }
 
     private var widgetSnapshotScheduled = false
+    /// The latest scheduled snapshot, up to its file. A background run waits for it before it ends.
+    private(set) var widgetSnapshotUpdate: Task<Void, Never>?
 
     /// Coalesces the changes of half a second into one snapshot (#251). objectWillChange fires before
     /// the new value is stored; the snapshot is built after it. Nothing is built while a source is
@@ -127,20 +129,20 @@ final class ApplicationData: ObservableObject {
         guard !widgetSnapshotScheduled else { return }
         WidgetSnapshotStore.invalidate()
         widgetSnapshotScheduled = true
-        Task { @MainActor [weak self] in
+        widgetSnapshotUpdate = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard let self else { return }
             self.widgetSnapshotScheduled = false
-            self.publishWidgetSnapshot()
+            await self.publishWidgetSnapshot()?.value
         }
     }
 
-    private func publishWidgetSnapshot() {
+    private func publishWidgetSnapshot() -> Task<Void, Never>? {
         // Without an App Group container (UI-test builds) nothing is built.
-        guard WidgetSnapshotStore.isAvailable, canPublishWidgetSnapshot else { return }
+        guard WidgetSnapshotStore.isAvailable, canPublishWidgetSnapshot else { return nil }
         switch WidgetSnapshotBuilder.capture(from: self, at: homeClock.currentDate) {
         case .input(let input):
-            WidgetSnapshotStore.publish(input) { [weak self] in
+            return WidgetSnapshotStore.publish(input) { [weak self] in
                 guard let self, self.canPublishWidgetSnapshot,
                       case .input(let current) = WidgetSnapshotBuilder.capture(from: self, at: self.homeClock.currentDate)
                 else { return false }
@@ -149,6 +151,7 @@ final class ApplicationData: ObservableObject {
         case .noClass: WidgetSnapshotStore.remove()
         case .notReady: break
         }
+        return nil
     }
 
     private var canPublishWidgetSnapshot: Bool {
@@ -343,6 +346,9 @@ final class ApplicationData: ObservableObject {
         schoolEvents.setSourceChecksActive(true)
         schoolEvents.refreshAtStartup()
         updateCountdown()
+        // Changes that arrived while `ready` was closed were dropped; do not wait for the checks below.
+        checkNotificationsWhenActive()
+        scheduleWidgetSnapshot()
         mappings.checkAtStartup()
         if UIApplication.shared.applicationState != .background { setFileMonitoring(true) }
         if !account.busy {
@@ -400,6 +406,11 @@ final class ApplicationData: ObservableObject {
                     mapping: { self.mappings.current })
                 await self.countdown.waitForNotificationReconciliation()
                 await scheduleNotices
+                // The process can be suspended as soon as this run ends.
+                if !Task.isCancelled {
+                    self.scheduleWidgetSnapshot()
+                    await self.widgetSnapshotUpdate?.value
+                }
             }
             return true
         }

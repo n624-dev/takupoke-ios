@@ -270,11 +270,11 @@ extension WidgetSnapshotStore {
     }
 
     @MainActor
-    static func publish(_ input: WidgetSnapshotBuilder.Input, whileCurrent: @escaping @MainActor @Sendable () -> Bool) {
-        guard let url else { return }
+    static func publish(_ input: WidgetSnapshotBuilder.Input, whileCurrent: @escaping @MainActor @Sendable () -> Bool) -> Task<Void, Never>? {
+        guard let url else { return nil }
         let token = publication.invalidate()
         let signposter = ApplicationData.signposter
-        Task.detached(priority: .utility) {
+        return Task.detached(priority: .utility) {
             guard let data = publication.prepare(input.revision, at: url, generation: token, build: {
                 let interval = signposter.beginInterval("Widget build", id: signposter.makeSignpostID())
                 defer { signposter.endInterval("Widget build", interval) }
