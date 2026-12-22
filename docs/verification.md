@@ -1,3 +1,12 @@
+## 2026-12-22 保存済みデータの起動時読み込み
+
+- Linux x86_64、Swift 6.4.4、ローカル依存ライブラリ指定の `swift test` で920件成功。最終差分の SchoolEvents / Mapping / TimetableTimes / Syllabus に絞った再確認は70件成功。重複する実行を合算していない。
+- `testSavedDataLoaderJoinsOnceAndDiscardsBeforeReuse` で同時要求、破棄、同期呼出しとの合流を検査。`testBackgroundSnapshotKeepsValidYearsAndReadFailures` でメインスレッド外の実読込と破損年度の分離、`testConcurrentDatesMatchFreshFormatters` で日時の並行変換と従来結果の一致を確認した。公開行事は保持期限の切替時に未反映の読込だけを破棄する。
+- `GITHUB_STEP_SUMMARY` を外し Python の manual_input_lifecycle、notification_settings_lifecycle、change_preview_actions、mapping_oidc_form、date_formatting、localization、ui_test_manifest の7モジュール117件成功。起動待機中の表示・世代変更・保護・背景化を追加し、manual_input_lifecycle と test_catalog の20件、起動と通知の再検査8件、行事破棄追加後の保持期限関連7件も成功。既存のプレビュー維持・取消・保存完了ケースで代入抑制後の最終状態と完了通知を検査した。Combineの発行回数は未計測。
+- UI失敗索引を MappingModel、SchoolEventsModel、loadIfNeeded、MaterialsModel、SpecialSchedulesModel、MappingPerformance、mapping-performance、SchoolEventsSourceStatus、FullReadReports で検索。N105の未読込と未取得を区別し、N107のリンク設定再読込は変更しなかった。#120・#121の任意形式は保存済みの対象と要求形式で照合。N245の抽出ハーネスに合わせ、テスト用の解析エラーにも本体と同じ等値比較を追加した。N140とN183-L5の名前衝突・文言期待値は変更していない。
+- Swift構文解析、生成したアプリ用fixtureとXCTestの構文検査、日時表記検査、テスト一覧の再生成と edf3e02c 基準の検査が成功。補助検査ではSwiftUIの状態ラッパーと通信入口をLinux用の一時スタブに置き換え、Swift Cryptoと実ストアで名称SQLiteの復元、破損JSONの警告、期限リセット後の再作成防止、行事の保護解除後の再試行を確認した。
+- Apple専用モデルのXCTest、SwiftUIの実描画、実際のファイル保護・通知、起動時間の実機測定、CIは未実施。同期完了が必要な呼出しと保持期限リセットでは直列キューの完了を待つ。
+
 ## 2026-12-20 「次の授業」ウィジェットの試作（#250）
 
 - Linux Swift 6.4.3で `bash tools/test-parsing.sh` を実行し、861件が成功、失敗0。`WidgetSnapshotTests` の5件を含む。授業中・次の授業・終了後・授業なし・日付切れの表示と、更新時刻（授業の開始・終了と日本時間の翌0時）を架空の授業で確認した。

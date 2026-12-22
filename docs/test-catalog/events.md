@@ -1,7 +1,7 @@
 # 学校行事API・年度別保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`2c2dae5e0ad49b0cd18f6eb79979445fe5ef3caab90c126e0b9c123710b2ec04`
+`fa68039e0cee25379b75a823eba9dd7c31684d542bd64827ffefa717a80e93f6`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -29,6 +29,9 @@ bash tools/test-parsing.sh
 
 ## [tests/SchoolEventsAPITests.swift](../../tests/SchoolEventsAPITests.swift)
 
+- `testSavedDataLoaderJoinsOnceAndDiscardsBeforeReuse`
+- `testBackgroundSnapshotKeepsValidYearsAndReadFailures`
+- `testProtectedDataLostBeforePublicationAllowsRetry`
 - `testActualEventsModelCachesProjectionAcrossReads304FailureAndStoreReload`
 - `testNearLimitPayloadRemainsReadableAfterSavingItsMetadataEnvelope`
 - `testAnnualCoverageUsesValidatedYearEvenWithoutEventsOnDisplayedDay`
@@ -50,6 +53,7 @@ bash tools/test-parsing.sh
 
 ## [tests/SchoolEventsSourceStatusTests.swift](../../tests/SchoolEventsSourceStatusTests.swift)
 
+- `testConcurrentDatesMatchFreshFormatters`
 - `testSourceStatusValidatesWireVersionYearHashesStatesAndFractionalDates`
 - `testMetadataBindingRequiresYearAdoptedHashAndEventsVersionButNotPDFETag`
 - `testMetadataTTLIsTwelveHoursOrSixtySecondsWhileCheckingAndRejectsClockRollback`

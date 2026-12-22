@@ -1,7 +1,7 @@
 # 名称対応・パッケージ・認証取得
 
 対応関係・宣言名・実行方法のSHA-256：
-`7078ee768096b641a85d5d705519310be3f29373903dc623bd4a245392852966`
+`af7f2ab1db9a09791d6931fa19ff1f3cb403063abb664bbdeb826968a2a7f3cf`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -37,6 +37,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 
 ## [tests/MappingPackageTests.swift](../../tests/MappingPackageTests.swift)
 
+- `testResetDuringLoadDiscardsSnapshotAndBlocksLateReadsUntilResumed`
 - `testValidatedPackageAppliesExactRulesWithoutChangingSourceNames`
 - `testListSelectionResolvesExplicitAndInferredSubjectsThroughInstalledMappings`
 - `testInvalidNewPackageCannotReplaceSavedPackage`
