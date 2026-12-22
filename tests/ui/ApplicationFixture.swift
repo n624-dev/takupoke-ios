@@ -166,6 +166,9 @@ struct SimulatorApplication: App {
                         FixturePerformanceLabels()
                     }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if FixtureWidgetSnapshot.enabled { FixtureWidgetSnapshotLabel() }
+                }
                 .background {
                     if ProcessInfo.processInfo.arguments.contains("--increased-theme-contrast") {
                         FixtureIncreasedContrast().allowsHitTesting(false).accessibilityHidden(true)

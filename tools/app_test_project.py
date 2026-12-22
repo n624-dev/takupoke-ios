@@ -89,6 +89,28 @@ def instrument_retention_recovery(text):
     return text.replace(observer, RETENTION_RECOVERY_TRACE + observer)
 
 
+def instrument_widget_snapshot(filename, text):
+    """The UI-test app has no App Group. With --widget-snapshot a private folder stands in for it,
+    so the production capture, background build and file write run; other tests are unchanged."""
+    replacements = {
+        'WidgetSnapshot.swift': (
+            '    static var url: URL? {\n',
+            '    static var url: URL? {\n        if let fixture = FixtureWidgetSnapshot.url { return fixture }\n        return '),
+        'WidgetSnapshotBuilder.swift': (
+            '                return input.build()\n',
+            '                return FixtureWidgetSnapshot.observe { input.build() }\n'),
+    }
+    if filename not in replacements:
+        return text
+    marker, replacement = replacements[filename]
+    assert text.count(marker) == 1, 'Widget snapshot fixture insertion point missing: ' + filename
+    if filename == 'WidgetSnapshot.swift':
+        body = marker + '        FileManager.default.containerURL('
+        assert text.count(body) == 1, 'Widget snapshot container insertion point missing'
+        return text.replace(body, replacement + 'FileManager.default.containerURL(')
+    return text.replace(marker, replacement)
+
+
 def instrument_events_cache(text):
     marker = '    func refreshAtStartup() {'
     assert text.count(marker) == 1, 'Events cache fixture insertion point missing'
@@ -666,6 +688,7 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
                                            cwd=repo, text=True)
         text = instrument_performance_probe(path.name, text, probe_case)
         text = instrument_recovery_warning_fixture(path.name, text)
+        text = instrument_widget_snapshot(path.name, text)
         if path.name == 'SafariLinkView.swift':
             text = instrument_browser_fixture(text)
         if path.name == 'LinksView.swift':
@@ -872,7 +895,8 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
 def without_widget_extension(real):
     """UI checks build the app alone (#250): no widget extension, embedding or App Group entitlement.
 
-    The app then has no App Group container and writes no widget snapshot.
+    The app then has no App Group container and writes no widget snapshot, except where a test
+    asks for a stand-in folder (instrument_widget_snapshot).
     """
     objects = real['objects']
     extensions = {key for key, value in objects.items() if value.get('productType') == 'com.apple.product-type.app-extension'}

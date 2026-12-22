@@ -344,3 +344,58 @@ enum FixtureMappingPerformance {
         return result == KERN_SUCCESS ? Int64(info.phys_footprint) : -1
     }
 }
+
+/// #251: stands in for the App Group container, which the UI-test app does not have. The production
+/// code captures, builds and writes the snapshot; only its folder differs.
+enum FixtureWidgetSnapshot {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("--widget-snapshot")
+    static let url: URL? = {
+        guard enabled else { return nil }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-" + WidgetAppGroup.fileName)
+        // An earlier launch must not satisfy this one's check.
+        try? FileManager.default.removeItem(at: file)
+        return file
+    }()
+    private static let builds = OSAllocatedUnfairLock(initialState: (background: 0, main: 0))
+
+    static func observe(_ build: () -> WidgetSnapshot) -> WidgetSnapshot {
+        guard enabled else { return build() }
+        let main = Thread.isMainThread
+        let start = DispatchTime.now()
+        let snapshot = build()
+        builds.withLock { if main { $0.main += 1 } else { $0.background += 1 } }
+        print("TAKUPOKE_WIDGET build main=\(main) ms=\(milliseconds(since: start))")
+        return snapshot
+    }
+
+    /// The written file's changed lessons, as the widgets decode it.
+    static func summary() -> String {
+        guard let snapshot = WidgetSnapshotStore.load() else { return "missing" }
+        let count = builds.withLock { $0 }
+        let lessons = snapshot.days.flatMap { day in
+            day.lessons.filter(\.changed).map { "\(day.day) \($0.className) \($0.subject) \($0.room)" }
+        }
+        return "main=\(count.main);built=\(count.background > 0);days=\(snapshot.days.count);lessons=\(lessons.joined(separator: ","));changes=\(snapshot.changes.count)"
+    }
+}
+
+struct FixtureWidgetSnapshotLabel: View {
+    @State private var summary = "missing"
+
+    var body: some View {
+        Text(verbatim: summary)
+            .font(.system(size: 6))
+            .foregroundStyle(.clear)
+            .lineLimit(1)
+            .frame(maxWidth: 120)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("fixture-widget-snapshot")
+            .task {
+                while !Task.isCancelled {
+                    let next = FixtureWidgetSnapshot.summary()
+                    if next != summary { summary = next }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+            }
+    }
+}

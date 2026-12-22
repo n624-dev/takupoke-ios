@@ -124,7 +124,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testEventAvailabilityUsesCurrentDayAndAllSevenWeekDates": [
                 "--events-year-coverage", "--normal-only",
             ],
-            "testChangedRoomInHomeWeekAndList": ["--comparison"],
+            "testChangedRoomInHomeWeekAndList": ["--comparison", "--widget-snapshot"],
             "testLargeWorkbookAcceptsInputAndClosesDuringVerification": ["--workbook-performance", "--fixture-input-trace"],
             "testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload": ["--status-performance", "--only-distributed-data", "--fixture-input-trace"],
             "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules": ["--mapping-performance", "--mapping-performance-seed"],

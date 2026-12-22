@@ -455,6 +455,14 @@ extension ApplicationChecks {
             XCTAssertTrue(app.navigationBars[changes].waitForNonExistence(timeout: 10))
         }
         let destination = NSPredicate(format: "label CONTAINS %@", "架空移動先B")
+        // The widgets' file holds the same changed lesson, built off the main thread (#251). Its list of
+        // changes starts today, and this fixture's change can be earlier in the week.
+        let widget = app.staticTexts["fixture-widget-snapshot"]
+        let written = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label MATCHES %@", "main=0;built=true;.*lessons=[^;]*架空科目A 架空移動先B.*"),
+            object: widget)
+        XCTAssertEqual(XCTWaiter.wait(for: [written], timeout: 20), .completed,
+                       "Widget snapshot: \(widget.exists ? widget.label : "no label")")
         readDetail(from: app.collectionViews.buttons.matching(destination).element)
         tab(ui("時間割", "Timetable"))
         readDetail(from: app.scrollViews["timetable-week-grid"].buttons.matching(destination).element)
@@ -1554,12 +1562,18 @@ extension ApplicationChecks {
         XCTAssertGreaterThanOrEqual(pane.frame.minX, main.frame.maxX - 1, app.debugDescription)
         captureWarningEvidence(evidencePrefix + "-timetable-side-pane-changes", anchor: pane, viewport: windowFrame, systemScreen: true)
 
-        // The iPhone Duo's inner display is 669 pt high, so the first cards end below its edge.
         let subject = "架空科目A"
-        _ = visible(app.scrollViews["timetable-week-grid"].buttons.matching(NSPredicate(format: "label CONTAINS %@", subject)).firstMatch,
-                    navigation: timetable)
-        let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains(subject) }), app.debugDescription)
-        try tapWeekCard(card)
+        if usesElementTaps {
+            // The iPhone Duo's inner display is 669 pt high: the first cards end just below its edge, but
+            // their middle is visible and can be tapped. `visible` measures the portrait application frame there.
+            let card = app.scrollViews["timetable-week-grid"].buttons
+                .matching(NSPredicate(format: "label CONTAINS %@", subject)).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10) && card.isHittable, app.debugDescription)
+            card.tap()
+        } else {
+            let card = try XCTUnwrap(readyWeekCard(matching: { $0.contains(subject) }), app.debugDescription)
+            try tapWeekCard(card)
+        }
         let detail = app.navigationBars[lessonDetails]
         XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(main.exists, "The lesson opens beside the timetable, not in a sheet: " + app.debugDescription)

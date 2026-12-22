@@ -46,7 +46,7 @@
 - CI のビルドは署名なしのため、`tools/build-ios.sh` で拡張、アプリの順に entitlements 付きのアドホック署名をします。署名用のプロファイルは含めません。
 - AltStore はソースに書かれていない entitlements を持つアプリを導入しないため、`altstore-source.json` の `appPermissions.entitlements` に `com.apple.security.application-groups` を書きます。`tools/release.py` は、IPA に入る拡張がこのウィジェット1つだけで、アプリと拡張の entitlements がこの App Group だけであることを確かめます。
 - 拡張の分、無料の Apple Account で使う App ID が1つ増えます（本体と合わせて2つ）。
-- UI テスト用のアプリ（`tools/app_test_project.py`）は拡張と App Group を外してビルドします。このときアプリは App Group を持たず、スナップショットを書きません。
+- UI テスト用のアプリ（`tools/app_test_project.py`）は拡張と App Group を外してビルドします。このときアプリは App Group を持たず、スナップショットを書きません。`--widget-snapshot` を付けたテスト（`testChangedRoomInHomeWeekAndList`）だけは、一時フォルダを App Group の代わりにして、本体と同じ処理でスナップショットを作成・保存し、変更後の教室が入ることと、作成がメインスレッド外で動くことを確かめます。拡張へのデータの受け渡しとホーム画面での更新は確かめません。
 
 ## 確認項目
 
