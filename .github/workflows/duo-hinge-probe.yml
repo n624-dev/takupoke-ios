@@ -9,7 +9,7 @@ jobs:
   hinge:
     name: XCUIHinge on the hosted runner
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3_Release_Candidate.app/Contents/Developer
     steps:
@@ -23,24 +23,85 @@ jobs:
           xcrun simctl list runtimes
           df -h / | tail -1
           find "$DEVELOPER_DIR/Platforms/iPhoneSimulator.platform" -name 'XCUIHinge.h' -exec cat {} +
+      - name: Download the iOS 27.3 runtime and log its speed (20 minutes at most)
+        id: download
+        shell: bash
+        run: |
+          xcodebuild -help 2>&1 | grep -iA4 'downloadPlatform' || true
+          python3 -u - <<'PY'
+          import json, os, re, signal, subprocess, sys, threading, time
+          LIMIT = 20 * 60
+          def received():
+              out = subprocess.run(["netstat", "-ibn"], capture_output=True, text=True).stdout.splitlines()
+              column = out[0].split().index("Ibytes")
+              total = 0
+              for line in out[1:]:
+                  parts = line.split()
+                  if len(parts) > column and "<Link#" in line and not parts[0].startswith("lo"):
+                      # Interfaces without an address have one column fewer.
+                      index = column if len(parts) == len(out[0].split()) else column - 1
+                      total += int(parts[index]) if parts[index].isdigit() else 0
+              return total
+          def free():
+              value = os.statvfs("/System/Volumes/Data"); return value.f_bavail * value.f_frsize
+          start, first, disk = time.time(), received(), free()
+          command = ["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", "27.3", "-architectureVariant", "arm64"]
+          print("DUO_DOWNLOAD command=" + " ".join(command), flush=True)
+          process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+          def relay():
+              last = ""
+              for line in process.stdout:
+                  for part in re.split(r"[\r\n]+", line):
+                      # The progress line repeats; keep one per whole percent.
+                      shown = re.sub(r"(\d+)\.\d+%.*", r"\1%", part.strip())
+                      if shown and shown != last:
+                          last = shown; print(f"DUO_DOWNLOAD t={time.time() - start:.0f}s {part.strip()[:300]}", flush=True)
+          reader = threading.Thread(target=relay, daemon=True); reader.start()
+          previous, when, stalled = first, start, 0
+          while process.poll() is None:
+              try:
+                  process.wait(10); break
+              except subprocess.TimeoutExpired: pass
+              now, count = time.time(), received()
+              rate = (count - previous) / (now - when) / 1e6
+              stalled = stalled + (now - when) if rate < 0.2 else 0
+              print(f"DUO_SPEED t={now - start:.0f}s total={(count - first) / 1e9:.2f}GB rate={rate:.1f}MB/s idle={stalled:.0f}s "
+                    f"disk_used={(disk - free()) / 1e9:.1f}GB load={os.getloadavg()[0]:.0f}", flush=True)
+              previous, when = count, now
+              if now - start > LIMIT:
+                  os.killpg(process.pid, signal.SIGTERM)
+                  try: process.wait(30)
+                  except subprocess.TimeoutExpired: os.killpg(process.pid, signal.SIGKILL); process.wait()
+                  print("DUO_DOWNLOAD RESULT stopped after 20 minutes", flush=True); sys.exit(1)
+          reader.join(10)
+          seconds = time.time() - start
+          print(f"DUO_DOWNLOAD RESULT exit={process.returncode} seconds={seconds:.0f} received={(received() - first) / 1e9:.2f}GB "
+                f"average={(received() - first) / seconds / 1e6:.1f}MB/s", flush=True)
+          runtimes = json.loads(subprocess.run(["xcrun", "simctl", "list", "runtimes", "-j"], capture_output=True, text=True).stdout)["runtimes"]
+          found = [r for r in runtimes if r.get("isAvailable") and r["version"].split(".")[:2] == ["27", "3"] and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
+          for r in found:
+              names = [d["name"] for d in r.get("supportedDeviceTypes", [])]
+              print(f"DUO_DOWNLOAD runtime={r['identifier']} build={r['buildversion']} available={r.get('isAvailable')} duo={'iPhone Duo' in names} devices={len(names)}")
+          sys.exit(process.returncode or (0 if any("iPhone Duo" in [d["name"] for d in r.get("supportedDeviceTypes", [])] for r in found) else 3))
+          PY
       - name: Build
         run: |
           xcodebuild -project Probe.xcodeproj -scheme DuoProbe -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | head -30; tail -40 build.log; exit 1; }
         shell: bash
-      - name: Open the Duo and test on the iOS 27.2 runtime
+      - name: Open the Duo and test on the iOS 27.3 runtime
         shell: bash
         run: |
           set -uo pipefail
           runtime="$(xcrun simctl list runtimes -j | python3 -c '
           import json, sys
-          rs = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["version"].split(".")[:2] == ["27", "3"] and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
                 and any(d["name"] == "iPhone Duo" for d in r.get("supportedDeviceTypes", []))]
           print(max(rs, key=lambda r: tuple(map(int, r["version"].split("."))))["identifier"])')"
           echo "DUO_PROBE runtime=$runtime"
-          # The Duo has its own runtime identifier, such as iOS-27-2-iPhone19-4.
-          case "$runtime" in *.iOS-27-2*) ;; *) echo 'Expected the iOS 27.2 Duo runtime' >&2; exit 1 ;; esac
+          # The Duo can have its own runtime identifier, such as iOS-27-2-iPhone19-4.
+          case "$runtime" in *.iOS-27-3*) ;; *) echo 'Expected the iOS 27.3 Duo runtime' >&2; exit 1 ;; esac
           udid="$(xcrun simctl create 'Duo Probe' 'iPhone Duo' "$runtime")" || exit 1
           echo "udid=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b
@@ -61,7 +122,7 @@ jobs:
           xcrun devicectl device info displays -d "$udid" --json-output - 2>&1 | head -120 || true
           exit $status
       - name: Export screenshots
-        if: always()
+        if: always() && steps.download.outcome == 'success'
         run: |
           mkdir -p shots
           xcrun xcresulttool export attachments --path probe.xcresult --output-path shots || true
@@ -72,7 +133,6 @@ jobs:
           name: duo-hinge-probe
           path: |
             shots/
-            probe.xcresult/
           if-no-files-found: warn
           retention-days: 7
       - name: Delete the owned simulator
