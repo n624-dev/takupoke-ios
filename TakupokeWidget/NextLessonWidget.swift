@@ -156,7 +156,7 @@ private struct LessonRowMetrics {
         traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
     }
 
-    private func size(_ style: UIFont.TextStyle) -> CGFloat {
+    func size(_ style: UIFont.TextStyle) -> CGFloat {
         UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize
     }
 
@@ -337,18 +337,21 @@ private struct SmallPeriodAndTime: View {
     @Environment(\.rowWidth) private var width
     @Environment(\.showsEveryRow) private var isEnlarged
     private static let smallestScale: CGFloat = 0.7
+    /// The short text would fit at the full size, but the line would then be higher than the shrunk full text and
+    /// leave no height for the second of the later lessons.
+    private static let shortScale: CGFloat = 0.8
     let lesson: WidgetSnapshot.Lesson
 
     var body: some View {
         let full = "\(lesson.periodText)  \(lesson.timeText)"
-        Text(isCut(full) ? "\(NextLessonWidgetText.periodNumbers(lesson.startPeriod, lesson.endPeriod))  \(lesson.timeText)" : full)
-            .font(.subheadline.monospacedDigit()).lineLimit(1).minimumScaleFactor(Self.smallestScale)
+        let numbers = "\(NextLessonWidgetText.periodNumbers(lesson.startPeriod, lesson.endPeriod))  \(lesson.timeText)"
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: true)
+        // Japanese has no shorter text. Text is enlarged only while the full text fits.
+        let short = numbers != full && !isEnlarged && metrics.digits(full, scale: Self.smallestScale) + 1 > width
+        Text(short ? numbers : full)
+            .font(short ? .system(size: metrics.size(.subheadline) * Self.shortScale).monospacedDigit() : .subheadline.monospacedDigit())
+            .lineLimit(1).minimumScaleFactor(short ? Self.smallestScale / Self.shortScale : Self.smallestScale)
             .accessibilityLabel(full)
-    }
-
-    private func isCut(_ text: String) -> Bool {
-        // Text is enlarged only while the full text fits.
-        !isEnlarged && LessonRowMetrics(lesson, width: width, size: typeSize, small: true).digits(text, scale: Self.smallestScale) + 1 > width
     }
 }
 
