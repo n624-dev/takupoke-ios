@@ -8290,5 +8290,16 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `Widget build`：iPhone Duo だけに対応する iOS 27.2 のランタイムを選び、iPhone 16 を作れなかった（SimError 403）。
   - 対処：`tools/test-widget.sh` は、iPhone 16 に対応するランタイムだけを選ぶ。
 - localization-26-errors-B：`testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook` が2回とも `+Navigation.swift:374` で失敗した。行の下端は772、見える範囲の下端は769。ドラッグの始点（196.5, 441）が一覧の切り替え（y 422〜454）の上にあり、一覧が動かなかった。
-  - 対処：一覧の文字の上からドラッグする。効果は次の実行で確かめる。
+  - 対処：一覧の文字の上からドラッグする。短いCI 51256213736 の iOS 26 で成功した。
 - Application iOS 26 UI B：`testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` が失敗の扱いになった。失敗した判定はなく、終了後にシミュレータが起動していなかった（SimError 405）。原因は分かっていない。
+- localization-26-errors-A：`testTimetableCommonClocksAndEventOnlyWeekScale` が2回とも「No visible list label with room for the vertical drag」で失敗した。日付の見出しが下端に1.3ptだけ見えていて（上端767.7、見える範囲の下端769）、見出しからは引けず、「完全に隠れているとき」に限った短いドラッグも使われなかった。
+  - 対処：見出しの下が隠れていれば、短いドラッグを使う。位置の計算は `ObservedScreenGeometryTests` で確かめた。画面での効果は次の実行で確かめる。
+
+## 2026-12-23 短いCI 51256213736（1732aa76）
+
+- `testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`：iOS 26・27 の UI A で、2回とも `+Settings.swift:404` で失敗した。テストではなくアプリの不具合。ポップオーバーを開いている間、`PopoverDismissRegion` が画面全体を覆い、別の日を押せなかった。
+  - 対処：`ServiceStatusView` で日付の行をポップオーバーの `passthroughViews` に入れた。効果は次の実行で確かめる。
+- 追加したほかのテスト（iPhone Duo の3件、9・10限、VoiceOver）は、結果の出たジョブで成功した。
+- 画像の確認で見つけたアプリの不具合（テストは成功していた。1つ目は利用者の指摘）：
+  - iPhone Duo を横に開くと、時間割の表の右に約105ptの空白があった（左は約20pt）。推定原因：右端に縦に並ぶタブの分の余白が、右の欄だけでなく表の側にも入っている（差の約84ptがタブの分とほぼ同じ。未確認）。対処：右の欄が右端を占める配置では、表の側はその余白を使わない。左右の余白がそろうことをテストに加えた。
+  - iPad と開ききった Duo で、表と右の欄の区切り線が、右の欄を横切る横線になっていた。`Divider` をスタックに入れて縦線にした。画像で確かめる。

@@ -46,6 +46,14 @@ enum TimetablePaneArrangement: Equatable {
     /// In tabletop the week controls move below the fold with the pane.
     var controlsInPane: Bool { if case .tabletop = self { return true } else { return false } }
 
+    /// The pane, not the timetable, touches the window's trailing edge.
+    var paneTakesTrailingEdge: Bool {
+        switch self {
+        case .sideBySide, .book: return true
+        case .single, .tabletop: return false
+        }
+    }
+
     /// - Parameter division: the frame of the active fold in the container's coordinates, if any.
     static func resolve(usesPane: Bool, size: CGSize, division: CGRect?) -> Self {
         guard usesPane, size.width > 0, size.height > 0 else { return .single }

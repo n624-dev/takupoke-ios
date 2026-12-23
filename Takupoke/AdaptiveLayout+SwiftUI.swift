@@ -71,7 +71,8 @@ struct TimetableAdaptiveContainer<Main: View, Pane: View>: View {
                 if arrangement.showsPane {
                     pane(arrangement)
                         .overlay(alignment: .leading) {
-                            if case .sideBySide = arrangement { Divider().ignoresSafeArea() }
+                            // Only a stack makes a Divider vertical; alone it is a horizontal line across the pane.
+                            if case .sideBySide = arrangement { HStack(spacing: 0) { Divider() }.ignoresSafeArea() }
                         }
                 }
             }

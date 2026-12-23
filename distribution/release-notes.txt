@@ -3,9 +3,13 @@
 ・この2つのウィジェットの中サイズで、時限と時刻を小さくし、長い科目名は「…」になる前に略称で表示するようにしました。
 ・時間割の個人予定を、授業と同じ文字の大きさと中央揃えにしました。
 ・個人予定の四角の高さを時間どおりにしました。時間の重ならない予定が横に並ぶことがなくなり、名前が入らない短い予定は色だけで表示します。
+・サービスの稼働履歴で、日付の詳細を開いたまま、別の日付を押して切り替えられるようにしました。
+・iPhone Duo の時間割で、表の右に余分な空白ができていた問題を直しました。iPad と iPhone Duo で、表と右の欄の間の区切り線を正しい位置にしました。
 
 • Addressed the app being slow on every screen right after opening.
 • Addressed the next lesson and today’s timetable widgets no longer updating or staying gray.
 • In the medium size of these two widgets, the periods and time are smaller, and a long subject uses its short name before anything is cut off.
 • Personal events in the timetable now use the text sizes and centered layout of lessons.
 • The box of a personal event is now as high as its time. Events at different times no longer share the width, and one too short for its name shows only its color.
+• In a service’s uptime history, you can now tap another day while one day’s details are open.
+• On iPhone Duo, the timetable no longer leaves extra space on its right. On iPad and iPhone Duo, the line between the timetable and the side pane is in the right place.

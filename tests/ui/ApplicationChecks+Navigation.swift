@@ -341,7 +341,8 @@ extension ApplicationChecks {
                             anchoredDrag = (center, end)
                             break
                         }
-                        if let shortenedScrollLabel, frame.minY >= current.maxY,
+                        // A target showing only a sliver at the bottom cannot start a drag either (51232952386).
+                        if let shortenedScrollLabel, frame.minY >= current.minY, frame.maxY > current.maxY,
                            !ObservedScreenGeometry.contains(bounds, in: current, scale: UIScreen.main.scale),
                            label.elementType == .staticText, label.label == shortenedScrollLabel,
                            let candidate = ObservedScreenGeometry.shortenedUpwardScrollDrag(from: bounds, in: current, offset: offset),

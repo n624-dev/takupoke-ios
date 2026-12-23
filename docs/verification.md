@@ -1,6 +1,8 @@
 ## 2026-12-23 未確認だった点のシミュレータ検査（#252・#259・#260）
 
-まだシミュレータでは実行していない。Linux で構文と登録、単体テストだけを確かめた。
+短いCI 51256213736（1732aa76）の最初の試行で、iPhone Duo の3件、9・10限、VoiceOver の検査が成功した（画像も直接確認した）。稼働履歴の日の切り替えは失敗し、アプリを直した。直したあとはまだシミュレータで実行していない（[失敗の記録](ui-test-failures.md)）。
+
+修正（日の切り替え、Duo の表の右の空白、右の欄の区切り線）は、この環境（Linux）で確かめた：Swift 941件成功。Python 599件は、並行実行の負荷で `test_application_ui_runner` の2件が15秒の時間切れになり、そのファイルだけの再実行で27件すべて成功した。表の左右の余白は `requireEvenTimetableMargins` で、区切り線は画像で、次の実行で確かめる。
 
 - #259：`testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek`（9・10限の補講がホームと週に出る、その週だけ10行、別の週は8行、戻ると10行）。通知は単体テスト `testChangesAfterTheEighthPeriodAreCountedAndTargeted`。
 - #260：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`（開いたまま別の日を押すと切り替わる、同じ日で閉じる、大きな文字ではシート）。シートであることは位置と画像 `status-day-details-sheet` で見る。VoiceOver での読み上げとダブルタップは、`testVoiceOverReadsTimetableCard` の終わりに加えた。

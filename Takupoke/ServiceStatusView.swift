@@ -7,6 +7,7 @@ struct ServiceStatusView: View {
     @State private var visible = false
     @State private var owner = UUID()
     @State private var selectedDay: ServiceStatusSnapshot.Day?
+    @State private var historyRow = PopoverPassthrough.Row()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -53,6 +54,10 @@ struct ServiceStatusView: View {
                                 historyCell(day)
                             }
                         }
+                        // The whole row passes touches through, so a tap beside the days closes the details like a
+                        // tap outside. The negative padding also covers the row's own margins.
+                        .background { Color.clear.contentShape(Rectangle()).onTapGesture { selectedDay = nil }.padding(-40).accessibilityHidden(true) }
+                        .background { PopoverPassthrough(role: .row, row: historyRow).accessibilityHidden(true) }
                         .accessibilityElement(children: .contain)
                         Text("古い日付から順に表示しています。日付を押すと、その日の状態を確認できます。灰色は監視対象外または未確認です。")
                             .font(.caption).foregroundStyle(.secondary)
@@ -144,7 +149,9 @@ struct ServiceStatusView: View {
                 .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
                 .presentationDetents([.medium])
                 // Another day stays tappable while one is open, so choosing it switches the details (#260).
+                // The modifier serves the sheet only: a popover still covers the screen with its dismiss region.
                 .presentationBackgroundInteraction(.enabled)
+                .background { PopoverPassthrough(role: .popover, row: historyRow).accessibilityHidden(true) }
         }
     }
 
@@ -162,4 +169,44 @@ struct ServiceStatusView: View {
         .accessibilityIdentifier("status-monitor-day-detail-\(day.id)")
     }
 
+}
+
+/// Lets touches reach the history row while a popover from it is open (#260). SwiftUI has no such setting for
+/// popovers, so one instance marks the row and another, inside the popover, passes the row to UIKit.
+private struct PopoverPassthrough: UIViewRepresentable {
+    enum Role { case row, popover }
+    final class Row { weak var marker: UIView? }
+
+    let role: Role
+    let row: Row
+
+    func makeUIView(context: Context) -> MarkerView {
+        let view = MarkerView()
+        view.isUserInteractionEnabled = false
+        if role == .row { row.marker = view } else { view.row = row }
+        return view
+    }
+
+    func updateUIView(_ view: MarkerView, context: Context) {
+        if role == .row { row.marker = view }
+    }
+
+    final class MarkerView: UIView {
+        var row: Row?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, let row else { return }
+            // The list cell is the smallest UIKit view that holds the days.
+            var cell = row.marker?.superview
+            while let view = cell, !(view is UICollectionViewCell) { cell = view.superview }
+            var responder: UIResponder? = self
+            while let next = responder, !(next is UIViewController) { responder = next.next }
+            var controller = responder as? UIViewController
+            while let parent = controller?.parent { controller = parent }
+            // Nil for the sheet that large text uses.
+            guard let cell, let controller, controller.presentingViewController != nil else { return }
+            controller.popoverPresentationController?.passthroughViews = [cell]
+        }
+    }
 }

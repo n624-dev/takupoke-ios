@@ -151,6 +151,9 @@ struct TimetableView: View {
         TimetableAdaptiveContainer(usesPane: usesSidePane, paneShown: $sidePaneShown) { arrangement in
             NavigationStack {
                 mainList(within: bounds, arrangement: arrangement)
+                    // On iPhone Duo the timetable's list also got the inset of the tabs standing at the window's
+                    // trailing edge, where only the pane is (51232952386, 51256213736).
+                    .ignoresSafeArea(.container, edges: arrangement.paneTakesTrailingEdge ? .trailing : [])
                     .navigationTitle("時間割")
             }
         } pane: { arrangement in

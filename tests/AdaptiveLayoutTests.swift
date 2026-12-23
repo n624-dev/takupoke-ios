@@ -39,6 +39,7 @@ final class AdaptiveLayoutTests: XCTestCase {
         XCTAssertEqual(frames.pane?.minX, fold.maxX)
         XCTAssertEqual(frames.pane?.maxX, size.width)
         XCTAssertFalse(arrangement.controlsInPane)
+        XCTAssertTrue(arrangement.paneTakesTrailingEdge)
     }
 
     func testATabletopFoldPutsTheTimetableAboveAndTheControlsBelow() {
@@ -47,6 +48,7 @@ final class AdaptiveLayoutTests: XCTestCase {
         let arrangement = TimetablePaneArrangement.resolve(usesPane: true, size: size, division: fold)
         XCTAssertEqual(arrangement, .tabletop(mainHeight: 478, gap: 24))
         XCTAssertTrue(arrangement.controlsInPane)
+        XCTAssertFalse(arrangement.paneTakesTrailingEdge)
         let frames = arrangement.frames(in: size)
         XCTAssertEqual(frames.main.maxY, fold.minY)
         XCTAssertEqual(frames.pane?.minY, fold.maxY)

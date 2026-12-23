@@ -283,6 +283,12 @@ final class ObservedScreenGeometryTests: XCTestCase {
         XCTAssertGreaterThan(distance, offset)
         XCTAssertLessThan(distance, 0)
         XCTAssertTrue(ObservedScreenGeometry.usable(day.offsetBy(dx: 0, dy: distance).intersection(viewport)))
+        // 51232952386: with 1.3 pt of the day header visible, the header itself cannot start the drag.
+        let sliver = CGRect(x: 144, y: 767.667, width: 227.667, height: 166)
+        let sliverDrag = try XCTUnwrap(ObservedScreenGeometry.scrollDrag(for: sliver, in: viewport))
+        let sliverOffset = sliverDrag.end.y - sliverDrag.start.y
+        XCTAssertNil(ObservedScreenGeometry.visibleScrollStart(for: sliver, in: viewport, offset: sliverOffset))
+        XCTAssertNotNil(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading, in: viewport, offset: sliverOffset))
         XCTAssertNil(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading.offsetBy(dx: 0, dy: -42),
                                                                      in: viewport, offset: offset))
         XCTAssertNil(ObservedScreenGeometry.shortenedUpwardScrollDrag(from: heading, in: viewport, offset: 25))

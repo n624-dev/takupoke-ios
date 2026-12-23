@@ -409,6 +409,17 @@ extension ApplicationChecks {
         captureWarningEvidence("status-day-details-switched", anchor: detail(first))
         day(first).tap()
         XCTAssertTrue(detail(first).waitForNonExistence(timeout: 10), "The same day closes its details: " + app.debugDescription)
+        day(second).tap()
+        XCTAssertTrue(detail(second).waitForExistence(timeout: 10), app.debugDescription)
+        // The empty part of the row, right of the two days and below the popover.
+        day(second).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 220, dy: 0)).tap()
+        XCTAssertTrue(detail(second).waitForNonExistence(timeout: 10), "A tap beside the days closes the details: " + app.debugDescription)
+        day(second).tap()
+        XCTAssertTrue(detail(second).waitForExistence(timeout: 10), app.debugDescription)
+        // The row's own margin, left of the first day.
+        day(first).coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -8, dy: 0)).tap()
+        XCTAssertTrue(detail(second).waitForNonExistence(timeout: 10), "A tap in the row's margin closes the details: " + app.debugDescription)
+        XCTAssertFalse(detail(first).waitForExistence(timeout: 2), "The margin is not part of the first day: " + app.debugDescription)
 
         app.buttons["fixture-type-size"].tap()
         app.buttons["アクセシビリティ・大"].tap()

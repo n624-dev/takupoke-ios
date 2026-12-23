@@ -1665,7 +1665,17 @@ extension ApplicationChecks {
         let awayHasToday = away == previous && tokyo.isDateInWeekend(Date())
         tap(away)
         XCTAssertNotEqual(calendar.label, shown)
-        XCTAssertEqual(try lateCards(week(rows: awayHasToday ? 10 : 8)).isEmpty, !awayHasToday)
+        if awayHasToday {
+            XCTAssertFalse(try lateCards(week(rows: 10)).isEmpty)
+            let todaysWeek = calendar.label
+            tap(away)
+            XCTAssertNotEqual(calendar.label, todaysWeek)
+        }
+        XCTAssertTrue(try lateCards(week(rows: 8)).isEmpty)
+        if awayHasToday {
+            tap(back)
+            XCTAssertFalse(try lateCards(week(rows: 10)).isEmpty)
+        }
         tap(back)
         XCTAssertEqual(calendar.label, shown)
         XCTAssertEqual(try lateCards(week(rows: 10)).count, cards.count)
@@ -1690,6 +1700,7 @@ extension ApplicationChecks {
         XCTAssertTrue(main.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(pane.waitForExistence(timeout: 10), "The changes stay beside the timetable: " + app.debugDescription)
         XCTAssertGreaterThanOrEqual(pane.frame.minX, main.frame.maxX - 1, app.debugDescription)
+        requireEvenTimetableMargins(beside: main)
         captureWarningEvidence(evidencePrefix + "-timetable-side-pane-changes", anchor: pane, viewport: windowFrame, systemScreen: true)
 
         let subject = "架空科目A"
@@ -1717,6 +1728,14 @@ extension ApplicationChecks {
         XCTAssertTrue(pane.waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    /// The timetable must not keep room for tabs that stand beside the pane.
+    private func requireEvenTimetableMargins(beside main: XCUIElement) {
+        let grid = app.scrollViews["timetable-week-grid"].firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 10), app.debugDescription)
+        let leading = grid.frame.minX - main.frame.minX, trailing = main.frame.maxX - grid.frame.maxX
+        XCTAssertEqual(leading, trailing, accuracy: 4, "timetable=\(grid.frame);bar=\(main.frame)")
+    }
+
     /// Partly open iPhone Duo held like a book: the fold divides the timetable from the pane (#252).
     func testDuoInnerPartlyOpenBookSplitsTheTimetableAtTheFold() throws {
         let (main, pane) = openTimetableOnTheInnerDisplay()
@@ -1727,6 +1746,7 @@ extension ApplicationChecks {
             let middle = self.windowFrame.midX
             return main.exists && pane.exists && main.frame.maxX <= middle + 1 && pane.frame.minX >= middle - 1
         }, "flat pane=\(flat);main=\(main.frame);pane=\(pane.frame);window=\(windowFrame)")
+        requireEvenTimetableMargins(beside: main)
         captureWarningEvidence("duo-inner-timetable-book", anchor: pane, viewport: windowFrame, systemScreen: true)
         guard setHinge(.pi) else { return }
         XCTAssertTrue(waitForDuo("flat again") { pane.exists && abs(pane.frame.minX - flat.minX) <= 1 }, app.debugDescription)
