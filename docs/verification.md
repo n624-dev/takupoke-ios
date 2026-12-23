@@ -1,3 +1,12 @@
+## 2026-12-23 未確認だった点のシミュレータ検査（#252・#259・#260）
+
+まだシミュレータでは実行していない。Linux で構文と登録、単体テストだけを確かめた。
+
+- #259：`testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek`（9・10限の補講がホームと週に出る、その週だけ10行、別の週は8行、戻ると10行）。通知は単体テスト `testChangesAfterTheEighthPeriodAreCountedAndTargeted`。
+- #260：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`（開いたまま別の日を押すと切り替わる、同じ日で閉じる、大きな文字ではシート）。シートであることは位置と画像 `status-day-details-sheet` で見る。VoiceOver での読み上げとダブルタップは、`testVoiceOverReadsTimetableCard` の終わりに加えた。
+- #252：iPhone Duo の3件（本の形、テーブルトップ、外側の画面）。`docs/ci-performance.md` の「iPhone Duo のジョブ」を参照。
+- 既存テストを調べた結果：右の欄は開ききった Duo と iPad、稼働履歴の日の詳細は開閉、VoiceOver は時間割のカードだけを見ていて、上の点は含まれていなかった。
+
 ## 2026-12-23 起動直後の重さ（0.1.648 の実機報告）
 
 - 報告：アプリを開いた直後、ホーム・時間割・設定のどのタブでも重い。実機の計測はなく、原因は確定していない。

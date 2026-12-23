@@ -136,9 +136,15 @@ WARNING_NETWORK_TESTS = (
 )
 IPAD_WARNING_TEST = "testIPadShowsTheTimetableSidePaneAndLinkColumns"
 # #252: the unfolded inner display of iPhone Duo, opened with XCUIHinge (Xcode and iOS 27.3).
-DUO_WARNING_TEST = "testDuoInnerDisplayShowsTheTimetableSidePane"
+# All run in the iPhone Duo job: the opened inner display, partly open, and the closed phone (#252).
+DUO_WARNING_TESTS = (
+    "testDuoInnerDisplayShowsTheTimetableSidePane",
+    "testDuoInnerPartlyOpenBookSplitsTheTimetableAtTheFold",
+    "testDuoInnerPartlyOpenTabletopPutsTheControlsBelowTheFold",
+    "testDuoOuterDisplayKeepsDetailsInSheetsBesideVerticalBars",
+)
 NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
-ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, DUO_WARNING_TEST, NOTIFICATION_DENIAL_TEST)
+ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, *DUO_WARNING_TESTS, NOTIFICATION_DENIAL_TEST)
 COUNTDOWN_INPUT_WARNING_TEST = "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite"
 COUNTDOWN_WARNING_TESTS = (
     COUNTDOWN_INPUT_WARNING_TEST,
@@ -200,7 +206,7 @@ PROBE_GROUPS = {
                           "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable"),
     "warning-support": ("testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",),
     "warning-ipad-native": (IPAD_WARNING_TEST,),
-    "warning-duo-inner": (DUO_WARNING_TEST,),
+    "warning-duo-inner": DUO_WARNING_TESTS,
     "warning-notification-denial": (NOTIFICATION_DENIAL_TEST,),
     "warning-countdown": COUNTDOWN_WARNING_TESTS,
     "warning-countdown-input": (COUNTDOWN_INPUT_WARNING_TEST,),
@@ -289,6 +295,8 @@ SHARDS = {
         SCHOOL_COUNTDOWN_NOTIFICATION_TEST,
         "testSettingsGroupsAndCompactDataOverviews",
         "testStatusScreenUsesPublicResourcesAndDataRoutes",
+        "testStatusDayDetailsSwitchDaysAndUseASheetForLargeText",
+        "testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek",
         "testRecoveryClosingKeepsFormalAndModelManagementIsAccessible",
         "testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork",
         "testEventCacheCorruptionKeepsHealthyYearAndAllowsExplicitRepair",

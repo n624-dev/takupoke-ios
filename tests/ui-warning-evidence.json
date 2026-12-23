@@ -2041,6 +2041,64 @@
         "state": "personal-events",
         "position": "current"
       }
+    ],
+    "testDuoInnerPartlyOpenBookSplitsTheTimetableAtTheFold": [
+      {
+        "id": "duo-inner-timetable-book",
+        "screen": "Week timetable",
+        "state": "partly-open-book",
+        "position": "current"
+      }
+    ],
+    "testDuoInnerPartlyOpenTabletopPutsTheControlsBelowTheFold": [
+      {
+        "id": "duo-inner-timetable-tabletop",
+        "screen": "Week timetable",
+        "state": "partly-open-tabletop",
+        "position": "current"
+      }
+    ],
+    "testDuoOuterDisplayKeepsDetailsInSheetsBesideVerticalBars": [
+      {
+        "id": "duo-outer-timetable",
+        "screen": "Week timetable",
+        "state": "outer-display",
+        "position": "current"
+      },
+      {
+        "id": "duo-outer-timetable-lesson",
+        "screen": "Week timetable",
+        "state": "outer-display-lesson",
+        "position": "current"
+      }
+    ],
+    "testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek": [
+      {
+        "id": "home-late-make-up",
+        "screen": "Home",
+        "state": "late-make-up",
+        "position": "current"
+      },
+      {
+        "id": "week-late-make-up",
+        "screen": "Week timetable",
+        "state": "late-make-up",
+        "position": "current"
+      }
+    ],
+    "testStatusDayDetailsSwitchDaysAndUseASheetForLargeText": [
+      {
+        "id": "status-day-details-switched",
+        "screen": "Status",
+        "state": "day-details-switched",
+        "position": "current"
+      },
+      {
+        "id": "status-day-details-sheet",
+        "screen": "Status",
+        "state": "day-details-sheet",
+        "position": "current"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -2099,6 +2157,10 @@
     "data-times-network-revision-failure",
     "data-times-revision-failure",
     "data-times-revision-failure-retains-saved-time",
+    "duo-inner-timetable-book",
+    "duo-inner-timetable-tabletop",
+    "duo-outer-timetable",
+    "duo-outer-timetable-lesson",
     "events-cache-save-failed",
     "events-cache-save-recovered",
     "events-cancelled-fetch-recovered",
@@ -2163,6 +2225,7 @@
     "home-file-exam-previous",
     "home-file-exam-previous-enlarged",
     "home-first-special-parse-failure",
+    "home-late-make-up",
     "home-normal-period-unconfirmed",
     "home-primary-store-unreadable",
     "home-selected-class-unavailable",
@@ -2230,6 +2293,8 @@
     "setup-initial-links-authentication-failed",
     "status-data-confirmed",
     "status-check-completed",
+    "status-day-details-sheet",
+    "status-day-details-switched",
     "status-device-network-unavailable",
     "status-device-storage-unavailable",
     "status-functional-stale",
@@ -2256,6 +2321,7 @@
     "week-events-source-publication-waiting",
     "week-header-markers",
     "week-invalid-change-period-detail",
+    "week-late-make-up",
     "week-material-load-failed",
     "week-multi-source-enlarged",
     "week-multi-source-standard",

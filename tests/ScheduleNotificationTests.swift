@@ -348,6 +348,23 @@ final class ScheduleNotificationTests: XCTestCase {
         .init(date: date, className: className, period: period, fingerprint: fingerprint)
     }
 
+    /// #259: a change after the 8th period is announced like any other.
+    func testChangesAfterTheEighthPeriodAreCountedAndTargeted() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let row = ScheduleChange(change_date: today.iso8601, class_name: "3_XY", period: "9,10", before_subject: "",
+                                 after_subject: "架空夜間科目", teacher: "", room: "", note: "補講", raw_text: "", canonical_text: "")
+        let late = Snapshot.Change.from(row)
+        XCTAssertEqual(Snapshot(changes: []).changeCount(comparedWith: [late], today: today, classes: ["3_XY"]), 1)
+        let availability = Snapshot.Availability(changes: .available, specials: [:])
+        func reconcile(_ previous: Snapshot, _ rows: [Snapshot.Change: ScheduleChange]) throws -> Snapshot {
+            try previous.reconciling(changes: Set(rows.keys), specials: [:], availability: availability, today: today,
+                classes: ["3_XY"], changesEnabled: true, specialsEnabled: false,
+                scope: .init(visibility: .init(rows: rows, mapping: nil), international: false))
+        }
+        let notice = try XCTUnwrap(reconcile(reconcile(Snapshot(), [:]), [late: row]).pending["changes"])
+        XCTAssertEqual(notice.changeTargets?.map(\.period), ["9,10"])
+    }
+
     func testNoticesUseVisibleChangedRowsAndRecheckBeforeSending() throws {
         typealias Snapshot = ScheduleNotificationSnapshot
         let rules = try JSONDecoder().decode(MappingRules.self, from: JSONSerialization.data(withJSONObject: [

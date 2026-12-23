@@ -76,6 +76,28 @@ elif args[:2] in (['simctl','list'],['simctl','spawn']):raise AssertionError('No
                                         text=True, capture_output=True, timeout=12)
                 self.assertEqual(result.returncode, 2)
 
+    def test_widget_check_ignores_a_runtime_for_another_device(self):
+        script = (ROOT / "tools/test-widget.sh").read_text(encoding="utf-8")
+        code = script.split("simulators.json\" <<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        prefix = "com.apple.CoreSimulator.SimRuntime.iOS-"
+        phone, duo = {"identifier": "type.iPhone-16", "name": "iPhone 16"}, {"identifier": "type.Duo", "name": "iPhone Duo"}
+
+        def runtime(name, version, device):
+            return {"identifier": prefix + name, "version": version, "isAvailable": True, "supportedDeviceTypes": [device]}
+
+        general, special = runtime("27-2", "27.2", phone), runtime("27-2-iPhone19-4", "27.2", duo)
+        older = runtime("26-5", "26.5", phone)
+        for runtimes, expected in (([general, special, older], "27-2"), ([special, general, older], "27-2"),
+                                   ([special, older], "26-5"), ([special], None)):
+            with self.subTest(runtimes=[r["identifier"] for r in runtimes]), tempfile.TemporaryDirectory() as scratch:
+                path = Path(scratch) / "simulators.json"
+                path.write_text(json.dumps({"devicetypes": [phone, duo], "runtimes": runtimes}), encoding="utf-8")
+                result = subprocess.run([sys.executable, "-c", code, str(path)], capture_output=True, text=True, timeout=30)
+                if expected is None:
+                    self.assertNotEqual(result.returncode, 0)
+                else:
+                    self.assertEqual(result.stdout.split(), [phone["identifier"], prefix + expected], result.stderr)
+
     def test_selected_xcode_frontends_and_owned_window_preserve_boot_order(self):
         for frontend, override in (("legacy", True), ("hub", True), ("legacy", False)):
             with self.subTest(frontend=frontend, override=override):

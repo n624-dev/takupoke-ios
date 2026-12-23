@@ -132,7 +132,8 @@ struct SimulatorApplication: App {
     @State private var fixtureTypeSize: DynamicTypeSize = .large
     private var showsTypeSizeControl: Bool {
         let arguments = ProcessInfo.processInfo.arguments
-        return arguments.contains("--grid-probe") || arguments.contains("--failed-refresh") || arguments.contains("--countdown-reminder-layout")
+        return arguments.contains("--grid-probe") || arguments.contains("--failed-refresh") ||
+            arguments.contains("--countdown-reminder-layout") || arguments.contains("--type-size-control")
     }
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
     private var localeReceipt: String {
@@ -287,7 +288,8 @@ struct SimulatorApplication: App {
                     if showsTypeSizeControl {
                         Menu("文字サイズ") {
                             if ProcessInfo.processInfo.arguments.contains("--failed-refresh") ||
-                               ProcessInfo.processInfo.arguments.contains("--countdown-reminder-layout") {
+                               ProcessInfo.processInfo.arguments.contains("--countdown-reminder-layout") ||
+                               ProcessInfo.processInfo.arguments.contains("--type-size-control") {
                                 Button("アクセシビリティ・大") { fixtureTypeSize = .accessibility2 }
                             }
                             ForEach(["標準", "小", "大", "最大"], id: \.self) { title in
@@ -542,6 +544,14 @@ struct SimulatorApplication: App {
                               ["3", "IT", SimulatorSelectionFixture.day.iso8601, "1", "架空科目A", "架空教員A",
                                "架空移動先B", "架空の室内点検", "2032-04-01T23:05:00Z"]]
                 changeRecords = try ChangeNormalizer.parse(sample, defaultYear: period.schoolYear)
+            }
+            if ProcessInfo.processInfo.arguments.contains("--late-periods") {
+                // #259: make-up lessons after the 8th period, on Home's day and in the shown week.
+                for date in Set([day, changeDay]) {
+                    changeRecords.append(ScheduleChange(change_date: date.iso8601, class_name: "3_IT", period: "9,10",
+                        before_subject: "", after_subject: "架空夜間科目", teacher: "架空教員B", room: "架空教室B", note: "補講",
+                        raw_text: "", canonical_text: ""))
+                }
             }
             if ProcessInfo.processInfo.arguments.contains("--grid-probe") {
                 changeRecords.append(ScheduleChange(change_date: changeDay.iso8601, class_name: "3_IT", period: "3",

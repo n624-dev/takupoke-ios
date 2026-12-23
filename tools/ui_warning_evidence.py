@@ -76,6 +76,7 @@ TEXT_SIZES = {
 TEXT_SIZE_OVERRIDES = {
     "home-file-change-previous-enlarged": "accessibility-large",
     "home-file-exam-previous-enlarged": "accessibility-large",
+    "status-day-details-sheet": "accessibility-large",
     "week-multi-source-enlarged": "extra-extra-extra-large",
     "week-narrow-header-accessibility": "accessibility-extra-extra-extra-large",
     "week-warning-collapsed-accessibility": "accessibility-extra-extra-extra-large",

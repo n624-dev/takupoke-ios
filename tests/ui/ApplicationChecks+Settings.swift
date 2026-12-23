@@ -386,6 +386,43 @@ extension ApplicationChecks {
         XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 60), .completed, app.debugDescription)
         captureWarningEvidence("files-check-completed", anchor: visible(result, navigation: ui("時間割ファイル", "Timetable Files")))
     }
+    /// #260: with one day's details open, another day's tap switches them; large text shows them in a sheet.
+    func testStatusDayDetailsSwitchDaysAndUseASheetForLargeText() {
+        let status = ui("ステータス", "Status"), service = ui("たくポケAPI", "Takupoke API")
+        tab(ui("設定", "Settings"))
+        visible(app.buttons["settings-status"], navigation: ui("設定", "Settings")).tap()
+        screen(status)
+        visible(app.buttons["status-service-9028864"], navigation: status).tap()
+        screen(service)
+        func day(_ date: String) -> XCUIElement { app.buttons["status-monitor-day-" + date] }
+        func detail(_ date: String) -> XCUIElement {
+            app.descendants(matching: .any)["status-monitor-day-detail-" + date].firstMatch
+        }
+        let first = "2032-04-01", second = "2032-04-02"
+        visible(day(second), navigation: service).tap()
+        XCTAssertTrue(detail(second).waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(day(first).exists && day(first).isHittable, "The other days stay usable: " + app.debugDescription)
+        day(first).tap()
+        XCTAssertTrue(detail(first).waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(detail(second).waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(detail(first).label.contains(ui("2032年4月1日（木）", "Thu, Apr 1, 2032")), detail(first).label)
+        captureWarningEvidence("status-day-details-switched", anchor: detail(first))
+        day(first).tap()
+        XCTAssertTrue(detail(first).waitForNonExistence(timeout: 10), "The same day closes its details: " + app.debugDescription)
+
+        app.buttons["fixture-type-size"].tap()
+        app.buttons["アクセシビリティ・大"].tap()
+        visible(day(second), navigation: service).tap()
+        let large = detail(second)
+        XCTAssertTrue(large.waitForExistence(timeout: 10), app.debugDescription)
+        // The medium sheet fills the lower half and centers its text; the screenshot shows that it is a sheet.
+        let sheet = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            large.exists && large.frame.minY >= self.app.frame.midY && abs(large.frame.midX - self.app.frame.midX) <= 2
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [sheet], timeout: 10), .completed, "\(large.frame): " + app.debugDescription)
+        captureWarningEvidence("status-day-details-sheet", anchor: large, viewport: app.frame, textSize: "accessibility-large")
+    }
+
     func testStatusScreenUsesPublicResourcesAndDataRoutes() {
         tab(ui("設定", "Settings"))
         let entry = app.buttons["settings-status"]

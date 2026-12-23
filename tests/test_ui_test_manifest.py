@@ -946,7 +946,7 @@ enum SimulatorEventsYearFixture {
         self.assertIn("return matches.count == 1 && matches[0].isSelected && ProcessInfo.processInfo.systemUptime <= deadline", selection)
         self.assertIn("XCTWaiter.wait(for: [selected], timeout: timeout) == .completed", selection)
         # #252: element taps are only for the opened iPhone Duo, after the same observation of the tab.
-        self.assertIn('var usesElementTaps: Bool { name.contains("testDuoInner") }', source)
+        self.assertIn('var usesElementTaps: Bool { name.contains("testDuo") }', source)
         self.assertEqual(source.count(".tap()"), 1)
         self.assertIn(".tap()", block(source, "func pressTabElement("))
         contact = block(source, "func pressNativeTabIcon(")
@@ -2017,7 +2017,7 @@ METHOD
 
     def test_all_source_tests_are_assigned_once_and_both_os_checks_are_required(self):
         manifest.validate_source(manifest.check_source())
-        self.assertEqual(len(manifest.selected_tests("all")), 92)
+        self.assertEqual(len(manifest.selected_tests("all")), 94)
         self.assertIn("testStatusScreenUsesPublicResourcesAndDataRoutes", manifest.SHARDS["A"])
         self.assertIn(manifest.SCHOOL_COUNTDOWN_NOTIFICATION_TEST, manifest.SHARDS["A"])
         self.assertIn(manifest.COUNTDOWN_DELETE_TEST, manifest.SHARDS["A"])

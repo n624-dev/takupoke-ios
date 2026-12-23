@@ -93,7 +93,9 @@ APP_AREAS = {
                "testSchoolEventsSourceUnverifiedPreservesResult", "testTimetableCommonClocksAndEventOnlyWeekScale")),
     "service-status": dict(files=(r"ServiceStatus\w*\.swift", r"AppStatusView\.swift"),
         checks=("ApplicationChecks+ServiceWarnings.swift",),
-        tests=("testStatusScreenUsesPublicResourcesAndDataRoutes",)),
+        # The VoiceOver check also reads a day of the service history (#260).
+        tests=("testStatusScreenUsesPublicResourcesAndDataRoutes",
+               "testStatusDayDetailsSwitchDaysAndUseASheetForLargeText", "testVoiceOverReadsTimetableCard")),
     "settings-account": dict(files=(
         r"SettingsView\.swift", r"AccountData\w*\.swift", r"Link\w*\.swift", r"SafariLinkView\.swift",
         r"Mapping\w*(\+\w+)?\.swift", r"AboutView\.swift", r"LegalDocumentView\.swift", r"LegalDocuments",

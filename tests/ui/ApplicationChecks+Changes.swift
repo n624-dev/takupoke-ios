@@ -38,7 +38,8 @@ extension ApplicationChecks {
         XCTAssertTrue(visible(listWarning).exists)
         captureWarningEvidence("change-targets-list-pending", anchor: listWarning)
         let retainedChange = app.collectionViews.buttons.matching(contains(ui("前回結果・対象クラス確認待ち", "Previous Results (Target Classes Pending Review)"))).element
-        XCTAssertTrue(visible(retainedChange).exists)
+        // The middle of the screen can be the list's segmented control, which takes the drag; start on a label.
+        XCTAssertTrue(visible(retainedChange, scrollLabels: app.collectionViews.staticTexts).exists)
         captureWarningEvidence("change-targets-list-retained", anchor: retainedChange)
 
         func verifySourceStatus(capture: Bool = false) {

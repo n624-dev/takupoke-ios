@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`0de23aed38bc4ede2058a5b8d083a1b4bb5c2bd3cb7ef0f89e22fa08d39ebf44`
+`a85ee2d3d31237e9cc02c93bf0a0737061c9bd278a2642d7fabd8155725627d9`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -214,6 +214,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testSettingsAccountDataAndFileDetails`
 - `testUsageHelpIsOrganizedByTask`
 - `testSettingsGroupsAndCompactDataOverviews`
+- `testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`
 - `testStatusScreenUsesPublicResourcesAndDataRoutes`
 - `testEmptyDataCanBeConfigured`
 - `testChangedAccountDataNoticeOpensSharedAcquisition`
@@ -257,7 +258,11 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`
 - `testIPadShowsTheTimetableSidePaneAndLinkColumns`
 - `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer`
+- `testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek`
 - `testDuoInnerDisplayShowsTheTimetableSidePane`
+- `testDuoInnerPartlyOpenBookSplitsTheTimetableAtTheFold`
+- `testDuoInnerPartlyOpenTabletopPutsTheControlsBelowTheFold`
+- `testDuoOuterDisplayKeepsDetailsInSheetsBesideVerticalBars`
 
 ## [tests/ui/ApplicationChecks+Notifications.swift](../../tests/ui/ApplicationChecks+Notifications.swift)
 
@@ -439,6 +444,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 ## [tests/test_simulator_frontend.py](../../tests/test_simulator_frontend.py)
 
 - `test_device_specific_runtimes_boot_and_other_identifiers_are_refused`
+- `test_widget_check_ignores_a_runtime_for_another_device`
 - `test_selected_xcode_frontends_and_owned_window_preserve_boot_order`
 - `test_boot_frontend_window_errors_fail_without_retry`
 - `test_headless_bootstatus_is_not_reported_as_completed_ui_execution`

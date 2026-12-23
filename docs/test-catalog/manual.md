@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`2e5caa57222764f498f2f940ee221f55c874024d2b01771675208667a6e10915`
+`5ab011083a547a0380051abee0dcf32686fdb9f5ad2bade552ac2b93765d4e89`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -182,6 +182,7 @@ bash tools/test-manual-ui.sh
 ## [tests/test_simulator_frontend.py](../../tests/test_simulator_frontend.py)
 
 - `test_device_specific_runtimes_boot_and_other_identifiers_are_refused`
+- `test_widget_check_ignores_a_runtime_for_another_device`
 - `test_selected_xcode_frontends_and_owned_window_preserve_boot_order`
 - `test_boot_frontend_window_errors_fail_without_retry`
 - `test_headless_bootstatus_is_not_reported_as_completed_ui_execution`

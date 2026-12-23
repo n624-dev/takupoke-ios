@@ -1,7 +1,7 @@
 # ファイル選択・再選択・背景・キャンセル
 
 対応関係・宣言名・実行方法のSHA-256：
-`29f00179052d2819bc9d1be9ca8f197318fce612640c3b12607ad98560b376e0`
+`6a5963ca4f741e948c9a13aa09314a70541dbdedba51bd9738ffae8f9efb873f`
 
 環境：Apple iOS26/27 UI＋Nativeレイアウト
 
@@ -39,6 +39,7 @@ bash tools/test-picker-ui.sh
 ## [tests/test_simulator_frontend.py](../../tests/test_simulator_frontend.py)
 
 - `test_device_specific_runtimes_boot_and_other_identifiers_are_refused`
+- `test_widget_check_ignores_a_runtime_for_another_device`
 - `test_selected_xcode_frontends_and_owned_window_preserve_boot_order`
 - `test_boot_frontend_window_errors_fail_without_retry`
 - `test_headless_bootstatus_is_not_reported_as_completed_ui_execution`

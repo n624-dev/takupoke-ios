@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`6ec3efca203209807c02a7f6eb7865fcee63141acd3fb2c5d0c1f9b369ead660`
+`bcf00cd3dbe48a25428a65d1daf82a81584e800f7a9f7c8442a1dd8ec73964ad`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -129,6 +129,7 @@ bash tools/test-manual-ui.sh
 - `testSettingsAccountDataAndFileDetails`
 - `testUsageHelpIsOrganizedByTask`
 - `testSettingsGroupsAndCompactDataOverviews`
+- `testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`
 - `testStatusScreenUsesPublicResourcesAndDataRoutes`
 - `testEmptyDataCanBeConfigured`
 - `testChangedAccountDataNoticeOpensSharedAcquisition`

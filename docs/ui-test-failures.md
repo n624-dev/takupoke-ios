@@ -8284,3 +8284,11 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 対処：触れる範囲が24pt以上あること、90分の予定が30分より高いこと、時刻の順に並ぶことを確かめ、描いた高さは画像 `personal-events-evening` で見る。効果は次の実行で確かめる。
 - localization-26-errors-B の1回目は、同じテストが `+Navigation.swift:23`（Native tab tap did not select its current control）で失敗し、再試行ではそこを通った。原因は調べていない。
 - `Widget build` は成功した。比較のため同じ検査で描いた 0.1.648 は、「次の授業」の中の大きさで落ちた。[ウィジェット](widget.md)の「描画の検査」に書いた。比較の手順は外した。
+
+## 2026-12-23 フルCI 51232952386（e5a23771）の1回目
+
+- `Widget build`：iPhone Duo だけに対応する iOS 27.2 のランタイムを選び、iPhone 16 を作れなかった（SimError 403）。
+  - 対処：`tools/test-widget.sh` は、iPhone 16 に対応するランタイムだけを選ぶ。
+- localization-26-errors-B：`testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook` が2回とも `+Navigation.swift:374` で失敗した。行の下端は772、見える範囲の下端は769。ドラッグの始点（196.5, 441）が一覧の切り替え（y 422〜454）の上にあり、一覧が動かなかった。
+  - 対処：一覧の文字の上からドラッグする。効果は次の実行で確かめる。
+- Application iOS 26 UI B：`testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` が失敗の扱いになった。失敗した判定はなく、終了後にシミュレータが起動していなかった（SimError 405）。原因は分かっていない。

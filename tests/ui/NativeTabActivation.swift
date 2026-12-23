@@ -18,7 +18,7 @@ extension SimulatorIdentityTestCase {
             }
         }
         if !topBars.isEmpty || !usesElementTaps { return (topBars, true) }
-        // The iPhone Duo inner display (iOS 27.3) shows the tabs as a vertical strip at the edge: a plain
+        // The iPhone Duo (iOS 27.3) shows the tabs as a vertical strip at the edge: a plain
         // container whose children are only buttons, each holding just its icon.
         let strips = nodes.filter { node in
             guard node.elementType == .other, ObservedScreenGeometry.usable(node.frame), node.frame.height > node.frame.width else { return false }
@@ -30,8 +30,8 @@ extension SimulatorIdentityTestCase {
     }
 
     /// Synthesized contacts do not reach the iPhone Duo's inner display (50945157893); XCTest's own element
-    /// taps do. Only the opened Duo uses them.
-    var usesElementTaps: Bool { name.contains("testDuoInner") }
+    /// taps do. Only the iPhone Duo checks use them.
+    var usesElementTaps: Bool { name.contains("testDuo") }
 
     /// The tab on the opened iPhone Duo; `pressNativeTabIcon` has already observed it as the one enabled target.
     private func pressTabElement(_ title: String, at observed: CGPoint, in app: XCUIApplication) -> Bool {

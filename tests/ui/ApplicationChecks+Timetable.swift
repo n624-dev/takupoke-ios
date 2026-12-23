@@ -928,6 +928,38 @@ extension ApplicationChecks {
             for name in expected {
                 XCTAssertTrue(card.contains(name), card)
             }
+
+            // #260: VoiceOver reads a day of the service history with its date and state, and a double tap opens it.
+            try service.disable()
+            tab(ui("設定", "Settings"))
+            visible(app.buttons["settings-status"], navigation: ui("設定", "Settings")).tap()
+            let status = ui("ステータス", "Status"), api = ui("たくポケAPI", "Takupoke API")
+            screen(status)
+            visible(app.buttons["status-service-9028864"], navigation: status).tap()
+            screen(api)
+            let day = visible(app.buttons["status-monitor-day-2032-04-01"], navigation: api)
+            let dayLabel = day.label
+            XCTAssertTrue(dayLabel.contains(ui("2032年4月1日", "Apr 1, 2032")), dayLabel)
+            XCTAssertTrue(dayLabel.contains(ui("監視対象外", "Not Monitored")), dayLabel)
+            try service.enable()
+            XCTAssertTrue(day.exists && day.isHittable, app.debugDescription)
+            day.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
+            var spoken = Set<String>()
+            let dayDeadline = clock.now + .seconds(30)
+            while clock.now < dayDeadline && !spoken.contains(where: { $0.contains(dayLabel) }) {
+                do { spoken.insert(try service.currentSpeech().utterance) } catch {
+                    let failure = error as NSError
+                    guard failure.domain == XCUIVoiceOverService.Error.errorDomain,
+                          failure.code == XCUIVoiceOverService.Error.noSpeech.rawValue
+                    else { throw error }
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            print("UI_VOICEOVER phase=history-day;spoken=\(spoken)")
+            XCTAssertTrue(spoken.contains { $0.contains(dayLabel) }, "\(dayLabel): \(spoken)")
+            day.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+            let dayDetail = app.descendants(matching: .any)["status-monitor-day-detail-2032-04-01"].firstMatch
+            XCTAssertTrue(dayDetail.waitForExistence(timeout: 10), app.debugDescription)
         }
 
     #else
@@ -1585,6 +1617,60 @@ extension ApplicationChecks {
         XCTAssertTrue(rows("架空夜の予定").firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
     }
 
+    /// #259: a lesson after the 8th period adds its rows to the weeks that have one, and only to those.
+    func testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek() throws {
+        let timetable = ui("時間割", "Timetable"), subject = "架空夜間科目"
+        let late = NSPredicate(format: "label CONTAINS %@", subject)
+        let home = app.collectionViews.buttons.matching(late).firstMatch
+        _ = visible(home, navigation: ui("たくポケ", "Takupoke"))
+        XCTAssertTrue(home.label.contains(ui("補講", "Make-up")), home.label)
+        captureWarningEvidence("home-late-make-up", anchor: home)
+
+        func week(rows: Int) throws -> [String: Any] {
+            var metrics: [String: Any] = [:]
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let probe = self.app.staticTexts["fixture-grid-metrics"].firstMatch
+                guard probe.exists, let json = probe.value as? String,
+                      let value = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any],
+                      let heights = value["heights"] as? [Double] else { return false }
+                metrics = value
+                return heights.count == rows
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed,
+                           "Expected \(rows) period rows: \(metrics["heights"] ?? "none")")
+            return metrics
+        }
+        func lateCards(_ metrics: [String: Any]) throws -> [[String: Any]] {
+            try XCTUnwrap(metrics["cards"] as? [[String: Any]]).filter { ($0["subject"] as? String)?.contains(subject) == true }
+        }
+        tab(timetable)
+        _ = try gridMetrics()
+        let cards = try lateCards(week(rows: 10))
+        XCTAssertFalse(cards.isEmpty)
+        for card in cards {
+            XCTAssertEqual(card["start"] as? Int, 9)
+            XCTAssertEqual(card["end"] as? Int, 10)
+        }
+        captureWeekEvidence("week-late-make-up", showing: [card(for: subject)], scrollVertically: true)
+
+        let next = ui("翌週", "Next Week"), previous = ui("前週", "Previous Week")
+        let calendar = app.buttons["timetable-week-calendar"]
+        _ = visible(calendar, navigation: timetable, searchEarlierRows: true)
+        let shown = calendar.label
+        // The last week of a school period has no next week.
+        let (away, back) = app.buttons[next].exists ? (next, previous) : (previous, next)
+        // On a weekend the timetable already shows the next week, so going back shows today's late lesson too.
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let awayHasToday = away == previous && tokyo.isDateInWeekend(Date())
+        tap(away)
+        XCTAssertNotEqual(calendar.label, shown)
+        XCTAssertEqual(try lateCards(week(rows: awayHasToday ? 10 : 8)).isEmpty, !awayHasToday)
+        tap(back)
+        XCTAssertEqual(calendar.label, shown)
+        XCTAssertEqual(try lateCards(week(rows: 10)).count, cards.count)
+    }
+
     func testDuoInnerDisplayShowsTheTimetableSidePane() throws {
         // The outer display is compact (about 400 pt wide); the inner one is about 700 pt.
         // setUp opened the hinge; the window, not the angle, proves which display the app uses.
@@ -1629,5 +1715,92 @@ extension ApplicationChecks {
         close.tap()
         XCTAssertTrue(detail.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(pane.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    /// Partly open iPhone Duo held like a book: the fold divides the timetable from the pane (#252).
+    func testDuoInnerPartlyOpenBookSplitsTheTimetableAtTheFold() throws {
+        let (main, pane) = openTimetableOnTheInnerDisplay()
+        let flat = pane.frame
+        XCTAssertTrue(waitForDuo("landscape window") { self.windowFrame.width > self.windowFrame.height })
+        guard setHinge(Self.partlyOpenAngle) else { return }
+        XCTAssertTrue(waitForDuo("book posture") {
+            let middle = self.windowFrame.midX
+            return main.exists && pane.exists && main.frame.maxX <= middle + 1 && pane.frame.minX >= middle - 1
+        }, "flat pane=\(flat);main=\(main.frame);pane=\(pane.frame);window=\(windowFrame)")
+        captureWarningEvidence("duo-inner-timetable-book", anchor: pane, viewport: windowFrame, systemScreen: true)
+        guard setHinge(.pi) else { return }
+        XCTAssertTrue(waitForDuo("flat again") { pane.exists && abs(pane.frame.minX - flat.minX) <= 1 }, app.debugDescription)
+    }
+
+    /// Partly open iPhone Duo standing on a table: the timetable above the fold, the controls and changes below (#252).
+    func testDuoInnerPartlyOpenTabletopPutsTheControlsBelowTheFold() throws {
+        let (main, pane) = openTimetableOnTheInnerDisplay()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitForDuo("portrait window") { self.windowFrame.height > self.windowFrame.width })
+        guard setHinge(Self.partlyOpenAngle) else { return }
+        let selection = app.descendants(matching: .any)["timetable-class-selection"].firstMatch
+        let calendar = app.buttons["timetable-week-calendar"].firstMatch
+        let grid = app.scrollViews["timetable-week-grid"].firstMatch
+        XCTAssertTrue(waitForDuo("tabletop posture") {
+            let middle = self.windowFrame.midY
+            return main.exists && pane.exists && grid.exists && main.frame.maxY <= middle && grid.frame.minY < middle
+                && pane.frame.minY >= middle - 1 && selection.exists && selection.frame.minY >= pane.frame.minY
+                && calendar.exists && calendar.frame.minY >= pane.frame.minY
+        }, "main=\(main.frame);pane=\(pane.frame);window=\(windowFrame);" + app.debugDescription)
+        captureWarningEvidence("duo-inner-timetable-tabletop", anchor: pane, viewport: windowFrame, systemScreen: true)
+        // The controls work below the fold.
+        let next = ui("翌週", "Next Week"), previous = ui("前週", "Previous Week"), shown = calendar.label
+        let button = app.buttons[next].exists ? app.buttons[next] : app.buttons[previous]
+        XCTAssertTrue(button.exists && button.isHittable, app.debugDescription)
+        button.tap()
+        XCTAssertTrue(waitForDuo("another week") { calendar.exists && calendar.label != shown }, app.debugDescription)
+    }
+
+    /// The closed iPhone Duo: the compact layout with details in sheets, and the tabs standing at the edge (#252).
+    func testDuoOuterDisplayKeepsDetailsInSheetsBesideVerticalBars() throws {
+        let timetable = ui("時間割", "Timetable"), lessonDetails = ui("授業詳細", "Lesson Details")
+        XCTAssertLessThan(min(windowFrame.width, windowFrame.height), 600, "The closed phone uses its outer display: \(windowFrame)")
+        tab(timetable)
+        let grid = app.scrollViews["timetable-week-grid"].firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.navigationBars[ui("時間割変更一覧", "Timetable Changes")].exists, "No side pane in compact width")
+        let root = try app.snapshot(), nodes = try XCTUnwrap(snapshotNodes(in: root))
+        let bar = try XCTUnwrap(nativeTabBars(in: nodes).bars.first, app.debugDescription).frame
+        print("TAKUPOKE_DUO outer window=\(windowFrame);tabs=\(bar);grid=\(grid.frame)")
+        captureWarningEvidence("duo-outer-timetable", anchor: app.navigationBars[timetable], viewport: windowFrame, systemScreen: true)
+        XCTAssertGreaterThan(bar.height, bar.width, "The tabs stand at the edge of the outer display")
+        XCTAssertGreaterThan(bar.midX, windowFrame.midX, "The tabs stand at the trailing edge")
+        XCTAssertLessThanOrEqual(grid.frame.maxX, bar.minX + 1, "The timetable stays clear of the tabs")
+        let card = grid.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<4 where !card.isHittable { app.swipeUp() }
+        XCTAssertTrue(card.isHittable, app.debugDescription)
+        card.tap()
+        let detail = app.navigationBars[lessonDetails]
+        XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("duo-outer-timetable-lesson", anchor: detail, viewport: windowFrame, systemScreen: true)
+    }
+
+    /// About 110 degrees: neither closed nor flat.
+    private static let partlyOpenAngle = 1.92
+
+    private func openTimetableOnTheInnerDisplay() -> (main: XCUIElement, pane: XCUIElement) {
+        XCTAssertGreaterThanOrEqual(min(windowFrame.width, windowFrame.height), 600,
+            "The iPhone Duo Simulator must run on its inner display: \(windowFrame)")
+        tab(ui("時間割", "Timetable"))
+        let main = app.navigationBars[ui("時間割", "Timetable")], pane = app.navigationBars[ui("時間割変更一覧", "Timetable Changes")]
+        XCTAssertTrue(main.waitForExistence(timeout: 10) && pane.waitForExistence(timeout: 10), app.debugDescription)
+        return (main, pane)
+    }
+
+    /// Waits for a layout and prints the geometry it ended with, so a failing run shows what the Simulator did.
+    private func waitForDuo(_ name: String, until condition: @escaping () -> Bool) -> Bool {
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)],
+                                     timeout: 20) == .completed
+        let bars = app.navigationBars.allElementsBoundByIndex.map { "\($0.identifier)=\($0.frame)" }
+        print("TAKUPOKE_DUO \(name) reached=\(reached);window=\(windowFrame);bars=\(bars)")
+        if !reached { recoveryScreenshot("duo-" + name.replacingOccurrences(of: " ", with: "-")) }
+        return reached
     }
 }

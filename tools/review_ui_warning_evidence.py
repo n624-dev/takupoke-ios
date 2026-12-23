@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import zipfile
 
-from ui_test_manifest import DUO_WARNING_TEST, IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS, TIMETABLE_WARNING_TEST
+from ui_test_manifest import DUO_WARNING_TESTS, IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS, TIMETABLE_WARNING_TEST
 from ui_warning_evidence import (CATALOG, FILE_NAME, MANIFEST_SCHEMA, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
                                  SMALL_TIMETABLE_LANGUAGES, SMALL_TIMETABLE_PROFILE, bounded_label, checkpoint_applies,
                                  language_settings, png_dimensions, read_json, valid_native_locale)
@@ -245,7 +245,7 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
     registered = checkpoints()
     absent = required - registered.keys()
     ipad = {identifier for identifier, (test, _) in registered.items() if test == IPAD_WARNING_TEST}
-    duo = {identifier for identifier, (test, _) in registered.items() if test == DUO_WARNING_TEST}
+    duo = {identifier for identifier, (test, _) in registered.items() if test in DUO_WARNING_TESTS}
     exceptions = {
         test: (version, environment, size, device, language)
         for group, version, environment, size, device, language in (

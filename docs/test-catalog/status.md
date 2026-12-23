@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`3f6e86214c609048eab8ce18a85dcd161f33e18189bd5aea19c14eef865df800`
+`24a4a3537851c5be4f8c25b8af933ff10bf106b2befbd956dfed0c778daa642f`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -80,6 +80,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testSettingsAccountDataAndFileDetails`
 - `testUsageHelpIsOrganizedByTask`
 - `testSettingsGroupsAndCompactDataOverviews`
+- `testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`
 - `testStatusScreenUsesPublicResourcesAndDataRoutes`
 - `testEmptyDataCanBeConfigured`
 - `testChangedAccountDataNoticeOpensSharedAcquisition`

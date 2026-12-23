@@ -82,6 +82,8 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testSettingsGroupsAndCompactDataOverviews": ["--fixture-input-trace"],
             "testStatusScreenUsesPublicResourcesAndDataRoutes": ["--fixture-input-trace", "--only-distributed-data"],
+            "testStatusDayDetailsSwitchDaysAndUseASheetForLargeText": ["--only-distributed-data", "--type-size-control"],
+            "testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek": ["--grid-probe", "--late-periods"],
             "testRetentionMarkerRecoversAutomaticallyAndPreservesOriginals": ["--retention-corrupt"],
             "testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation": ["--warning-retention-unreadable"],
             "testSharedTimetableRectanglesFollowVisibleOverlap": [
@@ -197,7 +199,9 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             launchReady(waitForReadyMarker: false)
             return
         }
-        if name.contains("testDuoInner"), !openHinge() { return }
+        // #252: the opened inner display, or the closed phone's outer display.
+        if name.contains("testDuoInner"), !setHinge(.pi) { return }
+        if name.contains("testDuoOuter"), !setHinge(0) { return }
         launchReady()
         if name.contains("testNativePseudolanguageExpandsRealTabLabels") { return }
         // #252: iPad and the iPhone Duo inner display show the tabs at the top, not in a tab bar.
@@ -208,9 +212,9 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         browserFixture = nil
         super.tearDown()
     }
-    /// Opens the iPhone Duo before the app launches, with XCUIDevice.hinge and XCUIHinge.angle (public in
-    /// Xcode 27.3). Read by name, because the other jobs build these checks with Xcode 27.2 and 26.6.
-    private func openHinge() -> Bool {
+    /// Folds the iPhone Duo to `target` radians (0 closed, .pi flat), with XCUIDevice.hinge and XCUIHinge.angle
+    /// (public in Xcode 27.3). Read by name, because the other jobs build these checks with Xcode 27.2 and 26.6.
+    func setHinge(_ target: Double) -> Bool {
         let device = XCUIDevice.shared as NSObject
         guard device.responds(to: NSSelectorFromString("hinge")), let hinge = device.value(forKey: "hinge") as? NSObject else {
             XCTFail("This Xcode or device has no hinge; the iPhone Duo check needs Xcode and iOS 27.3")
@@ -218,12 +222,12 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         }
         func angle() -> Double { (hinge.value(forKey: "angle") as? NSNumber)?.doubleValue ?? -1 }
         let before = angle()
-        hinge.setValue(NSNumber(value: Double.pi), forKey: "angle")
-        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(angle() - .pi) < 0.05 }, object: nil)
-        let result = XCTWaiter.wait(for: [opened], timeout: 60)
-        print("TAKUPOKE_HINGE before=\(before) after=\(angle())")
+        hinge.setValue(NSNumber(value: target), forKey: "angle")
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(angle() - target) < 0.05 }, object: nil)
+        let result = XCTWaiter.wait(for: [moved], timeout: 60)
+        print("TAKUPOKE_HINGE before=\(before) target=\(target) after=\(angle())")
         guard result == .completed else {
-            XCTFail("The iPhone Duo did not open: \(angle())")
+            XCTFail("The iPhone Duo hinge did not reach \(target): \(angle())")
             return false
         }
         return true
