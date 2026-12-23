@@ -76,6 +76,15 @@ enum RenderCheck {
                 fflush(stdout)
                 var images = ["light": draw(now), "dark": draw(now, scheme: .dark)]
                 if family == .systemMedium { images["narrow"] = draw(now, narrow: true) }
+                if kind.name == "next" && family == .systemSmall {
+                    images["narrow"] = draw(now, narrow: true)
+                    images["second-narrow"] = draw(date(21, 10, 25), narrow: true)
+                    // Before the second, third and last lesson: a change, a room, and one lesson without later ones.
+                    for (name, hour, minute) in [("second", 10, 25), ("third", 12, 30), ("last", 14, 25)] {
+                        images[name] = draw(date(21, hour, minute))
+                        images[name + "-dark"] = draw(date(21, hour, minute), scheme: .dark)
+                    }
+                }
                 if home.contains(family) { images["large-text"] = draw(now, type: .accessibility2) }
                 for (name, value) in images {
                     guard let data = value?.pngData(),
@@ -100,10 +109,10 @@ enum RenderCheck {
         return renderer.uiImage
     }
 
-    /// Measured on a 402-point wide iPhone; `narrow` is the medium size of a 375-point wide one.
+    /// Measured on a 402-point wide iPhone; `narrow` is the small and medium size of a 375-point wide one.
     private static func size(_ family: WidgetFamily, narrow: Bool) -> CGSize {
         switch family {
-        case .systemSmall: CGSize(width: 167, height: 167)
+        case .systemSmall: narrow ? CGSize(width: 155, height: 155) : CGSize(width: 167, height: 167)
         case .systemMedium: narrow ? CGSize(width: 329, height: 155) : CGSize(width: 352, height: 167)
         case .systemLarge: CGSize(width: 352, height: 369)
         case .systemExtraLarge: CGSize(width: 715, height: 342)
@@ -137,7 +146,7 @@ enum RenderCheck {
             let clocks = [((8, 50), (10, 20)), ((10, 30), (12, 0)), ((12, 50), (14, 20)), ((14, 30), (16, 0))][index]
             let names = [("架空の科目A", "架空科A", "架空科A"), ("架空の科目B", "架空科B", "架空科B"),
                          ("架空の科目C", "架空科C", "架空科C"), ("架空の長い科目名D", "テストD", "ﾃｽﾄD")][index]
-            let rooms = [("", ""), ("", ""), ("テスト室", "ﾃｽﾄ室"), ("サンプルテストルーム", "ｻﾝﾌﾟﾙﾃｽﾄﾙｰﾑ")][index]
+            let rooms = [("架空室", "架空室"), ("", ""), ("テスト室", "ﾃｽﾄ室"), ("サンプルテストルーム", "ｻﾝﾌﾟﾙﾃｽﾄﾙｰﾑ")][index]
             let others = names.1 == names.2 ? [names.1] : [names.1, names.2]
             func text(_ clock: (Int, Int)) -> String { String(format: "%02d:%02d", clock.0, clock.1) }
             return .init(className: "架空3-1", start: date(day, clocks.0.0, clocks.0.1), end: date(day, clocks.1.0, clocks.1.1),

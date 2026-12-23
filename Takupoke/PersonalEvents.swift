@@ -87,8 +87,8 @@ struct PersonalEventGrid: Equatable {
         case filled(lane: Int, lanes: Int)
         /// Takes a whole lesson's time: a frame, so that the lesson stays readable. Events with the same time are nested.
         case frame(index: Int, count: Int)
-        /// While the layer is off: a thin line around the lessons that a frame takes, without its name.
-        case outline
+        /// While the layer is off: a thin line around the lessons that a frame takes, without its name. Nested like frames.
+        case outline(index: Int)
     }
 
     struct Box: Equatable {
@@ -294,13 +294,13 @@ struct PersonalEventGrid: Equatable {
     }
 
     /// What stays while the layer is off (user decision, 2026-12-23): a thin outline where the layer shows frames. The
-    /// rows keep their places, so an outline ends with the lessons that its event takes. Events at one time share it.
+    /// rows keep their places, so an outline ends with the lessons that its event takes. Every event has its own.
     static func outlines(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat) -> [[Box]] {
         let origins = rowHeights.reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1 + spacing) }
         let shown = PersonalEventGrid(days: days, rowHeights: rowHeights, spacing: spacing, scale: scale).days
         return zip(days, shown).map { day, boxes in
             boxes.compactMap { box in
-                guard case .frame(index: 0, _) = box.style, let event = box.item.minutes else { return nil }
+                guard case .frame(let index, _) = box.style, let event = box.item.minutes else { return nil }
                 let taken = day.lessons.filter { rows in
                     guard let start = day.minutes(of: rows.lowerBound)?.lowerBound, let end = day.minutes(of: rows.upperBound)?.upperBound,
                           start < end else { return false }
@@ -308,7 +308,7 @@ struct PersonalEventGrid: Equatable {
                 }
                 guard let first = taken.map(\.lowerBound).min(), let last = taken.map(\.upperBound).max(),
                       rowHeights.indices.contains(first), rowHeights.indices.contains(last) else { return nil }
-                return Box(item: box.item, y: origins[first], height: origins[last] + rowHeights[last] - origins[first], style: .outline)
+                return Box(item: box.item, y: origins[first], height: origins[last] + rowHeights[last] - origins[first], style: .outline(index: index))
             }
         }
     }

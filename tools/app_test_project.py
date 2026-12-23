@@ -260,8 +260,8 @@ def instrument_service_status_endpoint(text):
 
 # #260: iOS 26 in English closes one day's details without opening the next. These marks show which path ran.
 STATUS_DAY_TRACES = (
-    ('            select(selected ? nil : day)\n',
-     '            FixtureCITrace.mark("status-day-button-\\(day.id)-selected-\\(selected)")\n', 'before'),
+    ('        if let day = history.first(where: { $0.id == id }) { toggle(day) } else { select(nil) }\n',
+     '        FixtureCITrace.mark("status-day-tap-\\(id ?? "none")-x-\\(max(0, Int(point.x)))-y-\\(max(0, Int(point.y)))")\n', 'before'),
     ('.onTapGesture { ', 'FixtureCITrace.mark("status-day-row-tapped"); ', 'after'),
     ('        .onHover { inside in\n',
      '            FixtureCITrace.mark("status-day-hover-\\(day.id)-\\(inside)")\n', 'after'),

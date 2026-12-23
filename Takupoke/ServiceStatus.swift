@@ -36,6 +36,19 @@ struct ServiceStatusSnapshot: Equatable, Sendable {
         }
     }
 
+    /// The space between two days of the history grid, across and down.
+    static let historySpacing = CGSize(width: 3, height: 4)
+
+    /// The day of the history grid at a point: the one it lies in, or the nearest one across the space between days.
+    static func historyDay(at point: CGPoint, in frames: [(id: String, frame: CGRect)]) -> String? {
+        frames.compactMap { day -> (id: String, distance: CGFloat)? in
+            let x = max(day.frame.minX - point.x, point.x - day.frame.maxX, 0)
+            let y = max(day.frame.minY - point.y, point.y - day.frame.maxY, 0)
+            guard x <= historySpacing.width / 2 + 0.5, y <= historySpacing.height / 2 + 0.5 else { return nil }
+            return (day.id, x * x + y * y)
+        }.min { $0.distance < $1.distance }?.id
+    }
+
     /// Better Stack's automatic report texts in plain Japanese (#260). An administrator's own text is shown as written.
     static func incidentText(_ text: String) -> String {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)

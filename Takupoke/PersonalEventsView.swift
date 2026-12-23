@@ -266,11 +266,14 @@ struct PersonalEventBoxes: View {
             switch box.style {
             case .filled(let lane, let lanes): filled(box, lane: lane, lanes: lanes)
             case .frame(let index, let count): frame(box, index: index, count: count)
-            case .outline:
+            case .outline(let index):
                 // In place of the lesson card's own line. The event's start is shown below the date.
-                RoundedRectangle(cornerRadius: Self.cardRadius).strokeBorder(PersonalEventStyle.color(box.item.event.color), lineWidth: 1)
-                    .frame(width: width, height: box.height)
-                    .offset(y: box.y)
+                // One point wide, with one point between two of them.
+                let inset = CGFloat(index) * 2
+                RoundedRectangle(cornerRadius: max(0, Self.cardRadius - inset))
+                    .strokeBorder(PersonalEventStyle.color(box.item.event.color), lineWidth: 1)
+                    .frame(width: max(0, width - inset * 2), height: max(0, box.height - inset * 2))
+                    .offset(x: inset, y: box.y + inset)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }

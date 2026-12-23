@@ -8326,3 +8326,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - localization-26-errors-A：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText` が、attempt 1 と 2 の計4回とも失敗した。1回は画面の撮影の時間切れ、3回は `+Settings.swift:406`。別の日へのタップは届いたが、どちらの日の詳細も出ず、どちらの日も選ばれていなかった。iOS 26 の日本語と、iOS 27 の日本語・英語では成功した。
   - 前の日のポップオーバーが閉じ終わるのを待つ対処では直らなかった。51291723392 の「閉じる途中に開く」という推定原因では説明できない。原因は分かっていない。
 - 公開（利用者決定）：この不具合を残したまま、所有者の例外（`owner_override`、51330825731 attempt 2）と `picker_skip` で 0.1.656（656.1、2e503d31）を公開した（51346927337）。0.1.648 でも別の日を押すと閉じるだけだった。原因の調査と修正は公開後に行う。
+
+## 2026-12-24 短いCI 51356195966（1c3eb0e8）
+
+- localization-26-errors-A：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText` が、attempt 1 で2回とも `+Settings.swift:406` で失敗した。iOS 26 の日本語と、iOS 27 の日本語・英語では成功した。
+  - 記録で分かったこと：4月2日の詳細を開いたまま4月1日（x=32〜46.3）の中央 x=39 を押すと、タップは日付の行に届いたが、隣の4月2日（x=49.3〜64）のボタンが動いた。同じ日をもう一度押した扱いになり、詳細が閉じていた。同じ位置で、iOS 26 の日本語では4月1日が動いた。ポップオーバーの開閉の順序やタイミングは原因ではない。iOS が隣のボタンを選ぶ理由と、英語だけで起きた理由は分かっていない。
+  - 対処：日ごとのボタンをやめ、押した位置から日を決める（`ServiceStatusSnapshot.historyDay(at:in:)`）。位置と日の対応は `testAHistoryTapChoosesTheDayItLiesInOrTheNearestAcrossTheSpace` で確かめた。画面での効果は次の実行で確かめる。

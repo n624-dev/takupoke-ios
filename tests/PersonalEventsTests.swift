@@ -101,15 +101,17 @@ final class PersonalEventsTests: XCTestCase {
             PersonalEventGrid.outlines(days: [.init(items: items, periods: Self.ordinary, lessons: lessons), .init(items: [], periods: Self.ordinary, lessons: lessons)],
                                        rowHeights: Array(repeating: 72, count: 8), spacing: 2, scale: 1)[0]
         }
-        assertBox(outlines([item(630, 720)])[0], 148, 146, .outline)
+        assertBox(outlines([item(630, 720)])[0], 148, 146, .outline(index: 0))
         // From before the first lesson to the evening: neither end opens space or leaves the lessons.
         let long = outlines([item(480, 1200)])
         XCTAssertEqual(long.count, 1)
-        assertBox(long[0], 0, 590, .outline)
+        assertBox(long[0], 0, 590, .outline(index: 0))
         // Two whole lessons and a part of the third: only the whole ones.
-        assertBox(outlines([item(530, 800)])[0], 0, 294, .outline)
-        // Events at one time share the first one's outline.
-        XCTAssertEqual(outlines([item(630, 720, "予定A"), item(630, 720, "予定B")]).map(\.item.event.title), ["予定A"])
+        assertBox(outlines([item(530, 800)])[0], 0, 294, .outline(index: 0))
+        // Every event at one time has its own, in the order of the frames.
+        let same = [item(630, 720, "予定A"), item(630, 720, "予定B"), item(630, 720, "予定C")]
+        for (index, box) in outlines(same).enumerated() { assertBox(box, 148, 146, .outline(index: index)) }
+        XCTAssertEqual(outlines(same).map(\.item.event.title), ["予定A", "予定B", "予定C"])
         XCTAssertEqual(outlines([item(530, 620), item(630, 720)]).map(\.y), [0, 148])
         // A part of a lesson, an evening, an event beside another one, and a day without lessons have none.
         XCTAssertTrue(outlines([item(631, 720), item(1200, 1260)]).isEmpty)

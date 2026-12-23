@@ -1,7 +1,13 @@
 ・時間割の「個人予定」をオフにしても、終日の予定を日付の下に色付きの四角で表示するようにしました。
-・「個人予定」がオフのときも、授業1つ以上をまるごと占める予定は、授業のまわりに細い枠を残すようにしました。
+・「個人予定」がオフのときも、授業1つ以上をまるごと占める予定は、授業のまわりに細い枠を残すようにしました。同じ時間に複数あるときは、予定の数だけ枠を重ねます。
 ・授業を囲む個人予定で、名前の帯の角の丸みと位置を外枠に合わせました。
+・「次の授業」の小サイズのウィジェットに、そのあとの授業も表示するようにしました。
+・「次の授業」と「今日の予定」のウィジェットの中サイズで、時限と時刻の文字を少し大きくしました。
+・ステータスの「日別の稼働履歴」で、別の日を押しても切り替わらずに閉じることがある不具合を修正しました。
 
 • All-day events now keep their colored boxes below the date while “Personal Events” is off in the timetable.
-• While “Personal Events” is off, an event that takes one or more whole lessons keeps a thin outline around them.
+• While “Personal Events” is off, an event that takes one or more whole lessons keeps a thin outline around them. Events at the same time each keep their own.
 • On a personal event that frames lessons, the name’s corners and position now match the frame.
+• The small “Next Lesson” widget now also shows the lessons that follow.
+• In the medium size of the “Next Lesson” and “Today’s Timetable” widgets, the periods and time are slightly larger.
+• Fixed a problem where tapping another day in a service’s daily history could close the details instead of switching to that day.

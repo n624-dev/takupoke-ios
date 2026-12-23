@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`24a4a3537851c5be4f8c25b8af933ff10bf106b2befbd956dfed0c778daa642f`
+`279c56049432dfaab53977ef31310eb12fba45c29073a4f1f1b879f48de5103e`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -34,6 +34,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testMissingResourcesKeepTheirPreviousHistoryWithoutRevalidatingThem`
 - `testInvalidEnvelopeAndOversizedResponseAreRejected`
 - `testMonitorStalenessFieldAndPageMetadataAreNotProbeDates`
+- `testAHistoryTapChoosesTheDayItLiesInOrTheNearestAcrossTheSpace`
 - `testPastDaysUsePastTenseAndAutomaticReportsArePlain`
 
 ## [tests/StatusPresentationTests.swift](../../tests/StatusPresentationTests.swift)

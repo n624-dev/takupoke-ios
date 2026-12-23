@@ -2,7 +2,7 @@ import Foundation
 
 /// #254: fictional calendars in place of EventKit, so no UI test reads a calendar or shows its prompt.
 /// Every day has one all-day event, one over the first lessons, and more in a second calendar. A third one has an
-/// all-day event and one that takes the whole morning.
+/// all-day event and one that takes the whole morning, on Mondays together with two more at the same time.
 actor FixturePersonalEventSource: PersonalEventSource {
     private static let first = PersonalCalendar(id: "fixture-calendar-a", title: "架空カレンダーA", account: "架空アカウントA", accountID: "a",
                                                 color: PersonalEventColor(red: 0.6, green: 0.3, blue: 0.8))
@@ -48,6 +48,10 @@ actor FixturePersonalEventSource: PersonalEventSource {
                 result.append(PersonalEvent(id: "架空旅行|\(day.iso8601)", title: "架空旅行", calendarTitle: Self.third.title,
                                             location: nil, span: .allDay(first: day, last: day), color: Self.third.color))
                 result.append(timed("架空講習", 8 * 60, 12 * 60 + 30, Self.third))
+                if day.schoolWeekday == 1 {
+                    result.append(timed("架空説明会", 8 * 60, 12 * 60 + 30, Self.first))
+                    result.append(timed("架空見学", 8 * 60, 12 * 60 + 30, Self.second))
+                }
             }
             day = next
         }

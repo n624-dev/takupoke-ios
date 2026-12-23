@@ -66,6 +66,18 @@ private struct ChangedBadge: View {
     }
 }
 
+/// Marks a change in a one-line row: a symbol, because a tinted Home Screen removes the color.
+private struct ChangedSymbol: View {
+    let lesson: WidgetSnapshot.Lesson
+
+    var body: some View {
+        if lesson.changed {
+            Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(.orange)
+                .accessibilityLabel(NextLessonWidgetText.changed)
+        }
+    }
+}
+
 private struct MoreRows: View {
     let count: Int
 
@@ -90,7 +102,7 @@ private extension WidgetSnapshot.Lesson {
 }
 
 /// The small gray text before a subject: the periods and the time, each as wide as its widest usual text, so
-/// the subjects line up. The medium size, with one line per lesson, sets them smaller than its room.
+/// the subjects line up. The small and medium sizes, with one line per lesson, set them as small as a room.
 private struct LeadingLabel: View {
     @ScaledMetric(relativeTo: .caption) private var smallSize = LessonRowMetrics.smallSize
     let text: String
@@ -124,7 +136,7 @@ private extension View {
 /// the subject and room in every row count, were the likely reason that iOS stopped drawing the lesson widgets (0.1.648).
 @MainActor
 private struct LessonRowMetrics {
-    static let smallSize: CGFloat = 10
+    static let smallSize: CGFloat = 11
     static let spacing: CGFloat = 6
     static let badgeSpacing: CGFloat = 4
     /// The least room for a name that ends in 「…」.
@@ -160,7 +172,9 @@ private struct LessonRowMetrics {
 
     var period: CGFloat { leading(lesson.periodText, widest: Self.widestPeriod) }
     var time: CGFloat { leading(lesson.timeText, widest: Self.widestTime) }
-    func subject(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.subheadline), weight: .medium)) }
+    func subject(_ text: String, _ style: UIFont.TextStyle = .subheadline) -> CGFloat {
+        measured(text, .systemFont(ofSize: size(style), weight: .medium))
+    }
     func detail(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.caption2))) }
     var badge: CGFloat {
         lesson.changed ? Self.badgeSpacing + measured(NextLessonWidgetText.changed, .systemFont(ofSize: size(.caption2), weight: .semibold)) : 0
@@ -296,11 +310,7 @@ private struct CompactLessonRow: View {
             LeadingLabel(text: lesson.periodText, widest: LessonRowMetrics.widestPeriod, small: true)
             LeadingLabel(text: lesson.timeText, widest: LessonRowMetrics.widestTime, small: true)
             Text(subject).font(.subheadline.weight(.medium)).lineLimit(1).layoutPriority(1).accessibilityLabel(lesson.subject)
-            // A symbol, because a tinted Home Screen removes the color.
-            if lesson.changed {
-                Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(.orange)
-                    .accessibilityLabel(NextLessonWidgetText.changed)
-            }
+            ChangedSymbol(lesson: lesson)
             if !showsClass && room.isEmpty {
                 Spacer(minLength: 0)
             } else {
@@ -313,6 +323,49 @@ private struct CompactLessonRow: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
+    }
+}
+
+/// The lessons after the first one, in the small size: a heading and as many rows as the first lesson leaves room
+/// for, otherwise only their number, or nothing. A row has the periods and the subject; the rest has no room.
+private struct SmallLaterLessons: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    let lessons: [WidgetSnapshot.Lesson]
+
+    var body: some View {
+        // More than three never fit.
+        let most = min(3, lessons.count)
+        ViewThatFits(in: .vertical) {
+            ForEach(0..<most, id: \.self) { rows(most - $0) }
+            MoreRows(count: lessons.count).padding(.top, 4)
+            Color.clear.frame(height: 0)
+        }
+    }
+
+    private func rows(_ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            // The count stands beside the heading, because a line of its own would cost a lesson.
+            HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+                WidgetHeading(text: NextLessonWidgetText.later)
+                Spacer(minLength: 0)
+                MoreRows(count: lessons.count - count).lineLimit(1)
+            }
+            ForEach(0..<count, id: \.self) { row(lessons[$0]) }
+        }
+        .padding(.top, 4)
+    }
+
+    private func row(_ lesson: WidgetSnapshot.Lesson) -> some View {
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: true)
+        let free = width - metrics.period - metrics.symbol
+        let subject = lesson.subjects.first { metrics.subject($0, .footnote) <= free } ?? lesson.subjects.last ?? lesson.subject
+        return HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+            LeadingLabel(text: lesson.periodText, widest: LessonRowMetrics.widestPeriod, small: true)
+            Text(subject).font(.footnote.weight(.medium)).lineLimit(1).accessibilityLabel(lesson.subject)
+            ChangedSymbol(lesson: lesson)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -370,7 +423,7 @@ struct NextLessonView: View {
         case .accessoryInline: inline.widgetFrame()
         case .accessoryCircular: circular.widgetFrame()
         case .accessoryRectangular: rectangular.widgetFrame(.leading)
-        case .systemSmall: VStack(alignment: .leading, spacing: 4) { small }.enlargedToFit(wraps: showsMessage).widgetFrame()
+        case .systemSmall: small.measuresRowWidth().widgetFrame()
         default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage).measuresRowWidth().widgetFrame()
         }
     }
@@ -427,7 +480,17 @@ struct NextLessonView: View {
         }
     }
 
-    @ViewBuilder private var small: some View {
+    /// The first lesson takes the height it needs and is enlarged as if it were alone; the later ones share what is left.
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) { smallFirst }.enlargedToFit(wraps: showsMessage).layoutPriority(1)
+            if case .lessons(let lessons, _, _) = today, lessons.count > 1 {
+                SmallLaterLessons(lessons: Array(lessons.dropFirst()))
+            }
+        }
+    }
+
+    @ViewBuilder private var smallFirst: some View {
         if case .lessons(let lessons, let inProgress, let showsClass) = today, let lesson = lessons.first {
             WidgetHeading(text: heading(inProgress))
             Text("\(lesson.periodText)  \(lesson.timeText)").font(.subheadline.monospacedDigit()).lineLimit(1)

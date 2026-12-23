@@ -1617,6 +1617,9 @@ extension ApplicationChecks {
         tab(timetable)
         let framed = boxes.matching(NSPredicate(format: "label == %@", "架空講習")).firstMatch
         XCTAssertTrue(framed.waitForExistence(timeout: 10), app.debugDescription)
+        for title in ["架空説明会", "架空見学"] {
+            XCTAssertTrue(boxes.matching(NSPredicate(format: "label == %@", title)).firstMatch.exists, "Every event at one time keeps its name: " + title)
+        }
         captureWarningEvidence("personal-events-frame", anchor: visible(framed, navigation: timetable, searchEarlierRows: true))
         visible(personalLayer, navigation: timetable, searchEarlierRows: true).tap()
         XCTAssertTrue(framed.waitForNonExistence(timeout: 10), app.debugDescription)

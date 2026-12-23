@@ -10,6 +10,7 @@ struct ServiceStatusView: View {
     /// The chosen day until its details open, once those of another day have left the screen.
     @State private var nextDay: ServiceStatusSnapshot.Day?
     @State private var historyRow = PopoverPassthrough.Row()
+    @State private var historyFrames = HistoryFrames()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -51,11 +52,17 @@ struct ServiceStatusView: View {
                 }
                 if !resource.history.isEmpty {
                     Section("日別の稼働履歴") {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 14), spacing: 3)], spacing: 4) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 14), spacing: ServiceStatusSnapshot.historySpacing.width)],
+                                  spacing: ServiceStatusSnapshot.historySpacing.height) {
                             ForEach(resource.history) { day in
                                 historyCell(day)
                             }
                         }
+                        // One tap for the whole grid. With a button for each day, a tap on one of these narrow days
+                        // could reach the button beside it on iOS 26 (51356195966).
+                        .contentShape(Rectangle())
+                        .gesture(SpatialTapGesture().onEnded { tap(at: $0.location, in: resource.history) })
+                        .coordinateSpace(.named(HistoryFrames.space))
                         // The whole row passes touches through, so a tap beside the days closes the details like a
                         // tap outside. The negative padding also covers the row's own margins.
                         .background { Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }.padding(-40).accessibilityHidden(true) }
@@ -133,22 +140,21 @@ struct ServiceStatusView: View {
     private func historyCell(_ day: ServiceStatusSnapshot.Day) -> some View {
         let presentation = ServiceStatusSnapshot.historyPresentation(day.state)
         let selected = (nextDay ?? selectedDay)?.id == day.id
-        return Button {
-            select(selected ? nil : day)
-        } label: {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(presentation.color)
-                .frame(height: 20)
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.primary, lineWidth: selected ? 2 : 0))
-        }
-        .buttonStyle(.plain)
+        return RoundedRectangle(cornerRadius: 3)
+            .fill(presentation.color)
+            .frame(height: 20)
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.primary, lineWidth: selected ? 2 : 0))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(HistoryFrames.space)) } action: { historyFrames.days[day.id] = $0 }
         // Pointing away closes the day it opened.
         .onHover { inside in
             if inside { select(day) } else if (nextDay ?? selectedDay)?.id == day.id { select(nil) }
         }
+        // The grid takes the taps; VoiceOver and the keyboard use the day as a button.
+        .accessibilityElement()
         .accessibilityLabel(Text("\(JapaneseDateDisplay.full(day.date))：\(presentation.title)"))
         .accessibilityHint(Text("その日の状態と停止時間を表示します。"))
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { toggle(day) }
         .accessibilityIdentifier("status-monitor-day-\(day.id)")
         .popover(isPresented: Binding(get: { selectedDay?.id == day.id },
                                       set: { if !$0, selectedDay?.id == day.id { selectedDay = nil } }),
@@ -164,9 +170,20 @@ struct ServiceStatusView: View {
         }
     }
 
-    /// Every day waits in `nextDay` first. Switching could leave none open on iOS 26 (51291723392), probably because
-    /// the next popover opened while the last was closing. One popover for the whole grid instead left the other days
-    /// untappable (51318789417).
+    /// The space beside the days closes the details like a tap outside.
+    private func tap(at point: CGPoint, in history: [ServiceStatusSnapshot.Day]) {
+        let id = ServiceStatusSnapshot.historyDay(at: point, in: history.compactMap { day in
+            historyFrames.days[day.id].map { (day.id, $0) }
+        })
+        if let day = history.first(where: { $0.id == id }) { toggle(day) } else { select(nil) }
+    }
+
+    private func toggle(_ day: ServiceStatusSnapshot.Day) {
+        select((nextDay ?? selectedDay)?.id == day.id ? nil : day)
+    }
+
+    /// Every day waits in `nextDay` first, so that the next popover opens after the last one has closed. One popover
+    /// for the whole grid instead left the other days untappable (51318789417).
     private func select(_ day: ServiceStatusSnapshot.Day?) {
         if let day, day.id == (nextDay ?? selectedDay)?.id { return }
         nextDay = day
@@ -199,6 +216,13 @@ struct ServiceStatusView: View {
         .accessibilityIdentifier("status-monitor-day-detail-\(day.id)")
     }
 
+}
+
+/// Where each day of the history grid is. Not observed: only a tap reads it.
+@MainActor
+private final class HistoryFrames {
+    nonisolated static let space = "status-history"
+    var days: [String: CGRect] = [:]
 }
 
 /// Lets touches reach the history row while a popover from it is open (#260). SwiftUI has no such setting for

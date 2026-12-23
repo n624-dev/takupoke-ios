@@ -263,6 +263,34 @@ final class ServiceStatusTests: XCTestCase {
         XCTAssertEqual(cache.snapshot?.resources[.api]?.state, .operational)
     }
 
+    func testAHistoryTapChoosesTheDayItLiesInOrTheNearestAcrossTheSpace() {
+        // Two rows of three days, 14 by 20 points, with the spacing of the grid.
+        let step = CGSize(width: 14 + ServiceStatusSnapshot.historySpacing.width, height: 20 + ServiceStatusSnapshot.historySpacing.height)
+        let frames = (0..<6).map { index in
+            (id: "day\(index)", frame: CGRect(x: CGFloat(index % 3) * step.width, y: CGFloat(index / 3) * step.height, width: 14, height: 20))
+        }
+        func day(_ x: CGFloat, _ y: CGFloat) -> String? { ServiceStatusSnapshot.historyDay(at: CGPoint(x: x, y: y), in: frames) }
+        XCTAssertEqual(day(0, 0), "day0")
+        XCTAssertEqual(day(13.9, 19.9), "day0")
+        XCTAssertEqual(day(17.1, 10), "day1")
+        XCTAssertEqual(day(24, 34), "day4")
+        // Between two days across, and between two rows.
+        XCTAssertEqual(day(15, 10), "day0")
+        XCTAssertEqual(day(16, 10), "day1")
+        XCTAssertEqual(day(7, 21), "day0")
+        XCTAssertEqual(day(7, 23), "day3")
+        // Every point between the days belongs to one of them, also where four meet.
+        for x in stride(from: CGFloat(0), through: 48, by: 0.5) {
+            for y in stride(from: CGFloat(0), through: 44, by: 0.5) { XCTAssertNotNil(day(x, y), "\(x), \(y)") }
+        }
+        // Beside the grid, below it, and where the last row has no day.
+        XCTAssertNil(day(60, 10))
+        XCTAssertNil(day(-10, 10))
+        XCTAssertNil(day(7, 60))
+        XCTAssertNil(ServiceStatusSnapshot.historyDay(at: CGPoint(x: 41, y: 34), in: Array(frames.dropLast())))
+        XCTAssertNil(ServiceStatusSnapshot.historyDay(at: .zero, in: []))
+    }
+
     func testPastDaysUsePastTenseAndAutomaticReportsArePlain() {
         XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.downtime).title, "停止あり")
         XCTAssertEqual(ServiceStatusSnapshot.historyPresentation(.downtime).tone, .unavailable)

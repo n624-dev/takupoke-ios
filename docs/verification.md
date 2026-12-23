@@ -1,9 +1,25 @@
+## 2026-12-24 日別の稼働履歴で、押した日と違う日が反応する不具合（#260）
+
+iOS 26 の英語で、開いている日の隣を押すと、開いている日のボタンが動いて詳細が閉じていた（記録は `docs/ui-test-failures.md` の 51356195966）。日ごとのボタンをやめ、押した位置から日を決めるようにした。見た目、詳細の内容、VoiceOver の読み上げは変えていない。ただし、押している間に日が薄くなる表示はなくなった。
+
+- 位置から日を決める計算（日の中、隙間、行の間、日のない場所）は `testAHistoryTapChoosesTheDayItLiesInOrTheNearestAcrossTheSpace` で確かめた。
+- 画面の操作は `testStatusDayDetailsSwitchDaysAndUseASheetForLargeText` で確かめる。まだシミュレータで実行していない。
+- Linux で Swift 943件、Python 600件が成功した（この日の変更すべてを含む。画面とウィジェットのコードはコンパイルの対象外で、構文だけを確かめた）。
+- 日はボタンでなくなり、VoiceOver などの操作は `accessibilityAction` で受ける。実際の VoiceOver での操作は確かめていない。
+
+## 2026-12-24 小の「次の授業」に「このあと」を追加（#251）
+
+利用者の依頼：小のウィジェットの空きに情報を増やす。中サイズの時限と時刻は小さすぎたので、10ptから11ptにする。小は最初の授業の高さを先に取り、余りに「このあと」を入る行数だけ出す。
+
+- `tools/test-widget.sh` に、小の「次の授業」の画像（残り2件・1件・0件のライトとダーク、幅の狭い iPhone）を加えた。描画はまだシミュレータで実行していない。Linux では構文だけを確かめた。
+- 0.1.656 の実機（iPhone）の画像で、日付が変わったあとの「次の授業」（小・中）と「今週の時間割」が、その日の授業を表示していることを確かめた。
+
 ## 2026-12-23 個人予定の枠の角と、オフのときの表示（#254）
 
 利用者の報告：授業をまるごと占める予定で、名前の帯の角が外枠と合っていない。コードでは枠の内側の角が8、帯の角が4で、間に0.5ポイントの隙間もあった。帯を枠の線の下まで付け、同じ中心の角にした。オフのときも、終日の予定は四角のまま、枠で囲む授業には細い枠を残す。
 
-- 位置と対象（授業の範囲だけ、行を広げない、同じ時間の予定は1本）は `testOutlinesStayOnTheLessonsWhileTheLayerIsOff` で確かめた。
-- 描画は `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer` に画像2枚（`personal-events-frame`、`personal-events-layer-off`）を加えて確かめる。シミュレータではまだ実行していない。
+- 位置と対象（授業の範囲だけ、行を広げない、同じ時間の予定は件数分）は `testOutlinesStayOnTheLessonsWhileTheLayerIsOff` で確かめた。
+- 描画は `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer` の画像2枚（`personal-events-frame`、`personal-events-layer-off`）で確かめる。予定が1件のときの枠、帯、細い枠は、短いCI 51356195966（1c3eb0e8）の画像で確かめた。そのあと、細い枠を1本だけから件数分に変え、同じ時間の3件を架空の予定に加えた。3件の表示はまだシミュレータで実行していない。
 - `docs/ui-test-failures.md` をこのテスト名で照合した。
 - Linux で Swift 942件、Python 600件が成功した（画面のコードはコンパイルの対象外で、構文だけを確かめた）。
 
