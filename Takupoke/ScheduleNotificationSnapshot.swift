@@ -5,6 +5,18 @@ import CryptoKit
 import Crypto
 #endif
 
+extension Sequence where Element == UInt8 {
+    /// Lowercase hexadecimal. String(format:) took most of the time when every changed row was hashed at launch.
+    var hexadecimal: String {
+        var text = [UInt8]()
+        text.reserveCapacity(underestimatedCount * 2)
+        for byte in self {
+            for digit in [byte >> 4, byte & 15] { text.append(digit < 10 ? 48 + digit : 87 + digit) }
+        }
+        return String(decoding: text, as: UTF8.self)
+    }
+}
+
 struct ScheduleUpdateNotice: Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {
         case changes, exam, examReturn
@@ -30,7 +42,7 @@ struct ScheduleUpdateNotice: Equatable, Sendable {
     }
 
     static func digest(_ value: String) -> String {
-        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+        SHA256.hash(data: Data(value.utf8)).hexadecimal
     }
 
     static func selectedClassesRevision(_ classes: Set<String>, international: Bool = false,
@@ -111,7 +123,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
             if row.cardKindLabel != oldKind { fields.append(row.cardKindLabel) }
             func digest(_ values: [String]) -> String {
                 let data = (try? JSONEncoder().encode(values)) ?? Data()
-                return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                return SHA256.hash(data: data).hexadecimal
             }
             let legacyFingerprint = row.hasMultipleTargets || row.notificationOccurrence != nil ? digest(fields) : nil
             var expansionID: String?
@@ -200,8 +212,10 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                     mapping?.rules.isInternationalStudentChangeField(subject, className: name, schoolYear: year) == true
                 }) ? change : nil
             })
-            mappingRevision = mapping?.archiveSHA256 ?? "no-mapping"
+            mappingRevision = Self.revision(of: mapping)
         }
+
+        static func revision(of mapping: SavedMapping?) -> String { mapping?.archiveSHA256 ?? "no-mapping" }
 
         fileprivate func retaining(_ rows: Set<Change>, from previous: Self?) -> Self {
             guard !rows.isEmpty, let previous else { return self }
@@ -220,6 +234,23 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
             copy.ordinary = Set(ordinary.flatMap { replacements[$0] ?? [$0] })
             return copy
         }
+    }
+    /// The rows of one accepted result in the form the comparison needs. Every row is hashed, so a result is
+    /// prepared once, away from the main actor, and kept until the accepted result changes.
+    struct PreparedChanges: Sendable {
+        let analysis: ChangeAnalysis
+        let rows: [Change: ScheduleChange]
+        let changes: Set<Change>
+        let previousRows: Set<Change>
+
+        init(_ analysis: ChangeAnalysis) {
+            self.analysis = analysis
+            rows = Dictionary(analysis.records.map { (Change.from($0), $0) }, uniquingKeysWith: { first, _ in first })
+            changes = Set(rows.keys)
+            previousRows = analysis.isPartial ? Set(analysis.retainedRecords.flatMap { $0.records.map(Change.from) }) : []
+        }
+
+        func matches(_ other: ChangeAnalysis) -> Bool { TimetableSchedule.sameProjection(analysis, other) }
     }
     struct ChangeScope {
         let visibility: ChangeVisibility
@@ -352,7 +383,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
     static func notice(_ targets: [ChangeTarget]) throws -> Pending {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let identity = targets.map(\.deliveryTarget).sorted(by: targetOrder)
-        let hash = SHA256.hash(data: try encoder.encode(identity)).map { String(format: "%02x", $0) }.joined()
+        let hash = SHA256.hash(data: try encoder.encode(identity)).hexadecimal
         return Pending(fingerprint: hash, count: notificationCount(targets), changeTargets: targets)
     }
 

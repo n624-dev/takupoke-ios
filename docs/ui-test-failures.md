@@ -8277,3 +8277,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - `testNativeSettingsLanguageChangeKeepsSavedClass`（iOS 27、`+Localization.swift:351`）、`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration`（iOS 27、日本語 `+Notifications.swift:233`・英語 `:198`）、`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch`（iOS 27、`SimulatorIdentityTestCase.swift:152`）、`testChangeReviewShowsUnusablePreviousEdit`（iOS 26、同）、`testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`（iOS 27、画面の検索の時間切れ）、`testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook`（iOS 26、`+Navigation.swift:374`）、`testIPadShowsTheTimetableSidePaneAndLinkColumns`（アプリのプロセスIDを取れない）。
 - 公開の1回目 [51187196766](https://github.com/n624-dev/takupoke-ios/actions/runs/51187196766)：Picker UI が25分の制限で止まった。最初のテストがアプリの起動から進まず、負荷は 440〜484、空きメモリは約70MBだった。2回目 [51197148917](https://github.com/n624-dev/takupoke-ios/actions/runs/51197148917) は利用者の `picker_skip` で飛ばし、0.1.648 を公開した。
 - 公開後、実機で「次の授業」のウィジェットが更新されなかった。CI はウィジェットを描いていなかった。[ウィジェット](widget.md)の「描画の検査」に経過と追加した検査を書いた。
+
+### 短い選択の実行 51220934842（ca952dad、2026-12-23）
+- `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer`：iOS 26・27 の UI B と localization-26・27-errors-B が、失敗分だけの自動の再実行でも、「5分の予定は30分の予定より低い」の確認に失敗した（どちらも 24.0）。
+  - 原因：XCUITest が返すボタンの枠は、描いた四角ではなく `contentShape` で広げた触れる範囲（最低24pt）だった。測り方の誤りで、四角の高さの計算は `PersonalEventsTests` で確かめている。
+  - 対処：触れる範囲が24pt以上あること、90分の予定が30分より高いこと、時刻の順に並ぶことを確かめ、描いた高さは画像 `personal-events-evening` で見る。効果は次の実行で確かめる。
+- localization-26-errors-B の1回目は、同じテストが `+Navigation.swift:23`（Native tab tap did not select its current control）で失敗し、再試行ではそこを通った。原因は調べていない。
+- `Widget build` は成功した。比較のため同じ検査で描いた 0.1.648 は、「次の授業」の中の大きさで落ちた。[ウィジェット](widget.md)の「描画の検査」に書いた。比較の手順は外した。

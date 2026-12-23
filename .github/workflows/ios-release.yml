@@ -200,13 +200,6 @@ jobs:
           test -x "$RUNNER_TEMP/widget-build/Build/Products/Debug-iphoneos/Takupoke.app/PlugIns/TakupokeWidget.appex/TakupokeWidget"
       - name: Draw every widget and measure its time and memory
         run: bash tools/test-widget.sh "$RUNNER_TEMP/widget-images/current"
-      - name: Compare with the widgets of 0.1.648, which stopped on an iPhone
-        # 2026-12-23: shows whether this check would have found that failure. It never decides the result; remove it once known.
-        if: always()
-        continue-on-error: true
-        run: |
-          git fetch --no-tags --depth 1 origin 61ebdc90a411e9ce55a435fb7b97082052c2fa70
-          bash tools/test-widget.sh "$RUNNER_TEMP/widget-images/0.1.648" 61ebdc90a411e9ce55a435fb7b97082052c2fa70
       - name: Keep the images of the fictional widgets
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

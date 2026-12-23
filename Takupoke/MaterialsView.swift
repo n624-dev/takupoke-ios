@@ -5,6 +5,7 @@ struct MaterialsView: View {
     @ObservedObject var specialSchedules: SpecialSchedulesModel
     @ObservedObject var schoolEvents: SchoolEventsModel
     @ObservedObject var mappings: MappingModel
+    @ObservedObject private var fileStages = FileStageActivity.shared
     var setupMode = false
     @State var fileRequest: FileSelectionRequest?
 

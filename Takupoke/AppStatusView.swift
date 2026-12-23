@@ -224,6 +224,7 @@ struct AppStatusSummaryRow: View {
     @EnvironmentObject private var syllabus: SyllabusModel
     @ObservedObject private var services = ApplicationData.shared.serviceStatus
     @ObservedObject private var application = ApplicationData.shared
+    @ObservedObject private var fileStages = FileStageActivity.shared
     @AppStorage("eventsSelectedSchoolYear") private var yearValue = ""
     @AppStorage("timetableSelectedClasses") private var selectedClasses = ""
 
@@ -252,6 +253,7 @@ struct AppStatusView: View {
     @EnvironmentObject private var syllabus: SyllabusModel
     @EnvironmentObject private var account: AccountDataModel
     @ObservedObject private var application = ApplicationData.shared
+    @ObservedObject private var fileStages = FileStageActivity.shared
     @ObservedObject private var services = ApplicationData.shared.serviceStatus
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("eventsSelectedSchoolYear") private var yearValue = ""

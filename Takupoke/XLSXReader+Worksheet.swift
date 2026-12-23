@@ -153,7 +153,7 @@ extension XLSXReader {
                     if editing {
                         let dependency = [formula.text] + formula.attributes.sorted { $0.key < $1.key }.filter { $0.key != "ref" }.flatMap { [$0.key, $0.value] }
                         let bytes = Data(dependency.map { "\($0.utf8.count):" + $0 }.joined().utf8)
-                        fingerprint = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+                        fingerprint = SHA256.hash(data: bytes).hexadecimal
                     }
                     rangedMasters.append((start.row, start.column, end.row, end.column, fingerprint))
                 }
@@ -170,7 +170,7 @@ extension XLSXReader {
                         } else if sharedMasters[group] != nil {
                             duplicateMasters.insert(group)
                         } else {
-                            let fingerprint = SHA256.hash(data: Data(formula.text.utf8)).map { String(format: "%02x", $0) }.joined()
+                            let fingerprint = SHA256.hash(data: Data(formula.text.utf8)).hexadecimal
                             sharedMasters[group] = (number, position.column, fingerprint)
                         }
                     }

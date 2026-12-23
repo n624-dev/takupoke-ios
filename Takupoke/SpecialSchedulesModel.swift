@@ -88,14 +88,14 @@ final class SpecialSchedulesModel: ObservableObject {
         let previous = pipelineObservation
         guard current != previous else { return }
         pipelineObservation = current
-        objectWillChange.send()
+        FileStageActivity.shared.changed()
         if current.completed != previous?.completed { reloadPipelineProjection() }
         runPendingSelection()
         runPendingFileRefresh()
     }
     lazy var fileMonitor = SelectedFileMonitor(registrationChanged: { [weak self] in
         guard let self, !self.retired else { return }
-        self.objectWillChange.send()
+        FileStageActivity.shared.changed()
         self.runPendingSelection()
         self.runPendingFileRefresh()
     }, changed: { [weak self] id in

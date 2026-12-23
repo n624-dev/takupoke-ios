@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`75c037d4df50b904ebac61382cd8bfd092e03d3223b9729ed1c25dea03922546`
+`f900e9a9a320daaecb49f7c408da4e2e7eb3dc67a92c2fb7ca8b60448f595dea`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -45,6 +45,8 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 - `testIndexedChangesRetainAllContentsAndMergeOnlyEligiblePendingSlots`
 - `testFailedRemovalNoticeRemainsRelevantOnlyWhileSlotIsAbsent`
 - `testPersistedPendingSurvivesPartialStartupAndOnlyConfirmedAbsenceClearsIt`
+- `testHexadecimalMatchesTheFormattedDigest`
+- `testPreparedChangesHoldTheAcceptedRowsAndMatchOnlyTheSameResult`
 - `testInvalidDateCannotNotify`
 - `testFailedParseCannotReplaceNotificationBaselineWithPreviousAnalysis`
 
@@ -64,6 +66,7 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 - `test_bursts_read_final_values_even_during_reconciliation`
 - `test_countdown_observers_refresh_available_data_and_hold_during_cleanup`
 - `test_background_reservation_and_execution_preserve_separate_diagnostics`
+- `test_changed_rows_are_prepared_off_the_main_actor_once_per_accepted_result`
 - `test_disabling_update_notices_removes_owned_ids_now_and_after_a_late_write`
 - `test_countdown_only_withdraws_disabled_owners_after_saving`
 - `test_countdown_retries_missing_reservations_and_prioritizes_confirmed_capacity`

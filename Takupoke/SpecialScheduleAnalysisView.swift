@@ -5,6 +5,7 @@ import UIKit
 struct SpecialScheduleAnalysisView: View {
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
     @ObservedObject var model: SpecialSchedulesModel
+    @ObservedObject private var fileStages = FileStageActivity.shared
     let kind: SpecialScheduleKind
     @State private var sourceLease: SavedPDFLease?
     @State private var sourceOpenFailed = false

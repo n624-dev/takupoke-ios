@@ -196,17 +196,17 @@ final class WidgetSnapshotTests: XCTestCase {
     }
 
     func testARowTriesTheShortSubjectBeforeItCutsAnything() {
-        var value = lesson("架空ソフトウェア科目", (8, 50), (10, 20))
+        var value = lesson("架空の長い名前の科目", (8, 50), (10, 20))
         value.room = "架空セミナー室"
-        value.otherSubjects = ["架空ソフト", "架空ｿﾌﾄ"]
+        value.otherSubjects = ["架空テスト", "架空ﾃｽﾄ"]
         value.otherRooms = ["架空ｾﾐﾅｰ室"]
         func row(_ width: Int) -> String? {
             // Half-width katakana count half.
             func length(_ text: String) -> Int { text.unicodeScalars.reduce(0) { $0 + ((0xFF61...0xFF9F).contains($1.value) ? 1 : 2) } }
             return value.spellings { length($0) + length($1) <= width }.map { "\($0.subject)/\($0.room)" }
         }
-        XCTAssertEqual([34, 33, 29, 23, 18, 1].map(row), ["架空ソフトウェア科目/架空セミナー室", "架空ソフトウェア科目/架空ｾﾐﾅｰ室", "架空ソフト/架空セミナー室",
-                                                       "架空ソフト/架空ｾﾐﾅｰ室", "架空ｿﾌﾄ/架空ｾﾐﾅｰ室", nil])
+        XCTAssertEqual([34, 33, 29, 23, 18, 1].map(row), ["架空の長い名前の科目/架空セミナー室", "架空の長い名前の科目/架空ｾﾐﾅｰ室", "架空テスト/架空セミナー室",
+                                                       "架空テスト/架空ｾﾐﾅｰ室", "架空ﾃｽﾄ/架空ｾﾐﾅｰ室", nil])
     }
 
     func testSnapshotInAnotherLanguageIsStale() {
@@ -279,10 +279,10 @@ final class WidgetSnapshotTests: XCTestCase {
 
     func testShortNamesKeepTheirOtherSpellings() throws {
         var value = snapshot([lesson("架空科目A", (8, 50), (10, 20))])
-        value.days[0].lessons[0].cell = .init(subject: "架空コン科A", teacher: "架空教員", room: "架空セミナー室",
-                                              otherSubjects: ["架空ｺﾝ科A"], otherRooms: ["架空ｾﾐﾅｰ室"])
+        value.days[0].lessons[0].cell = .init(subject: "架空テスト科A", teacher: "架空教員", room: "架空セミナー室",
+                                              otherSubjects: ["架空ﾃｽﾄ科A"], otherRooms: ["架空ｾﾐﾅｰ室"])
         let read = try XCTUnwrap(WidgetAppGroup.decode(try WidgetAppGroup.encode(value))?.days[0].lessons[0].cell)
-        XCTAssertEqual(read.subjects, ["架空コン科A", "架空ｺﾝ科A"])
+        XCTAssertEqual(read.subjects, ["架空テスト科A", "架空ﾃｽﾄ科A"])
         XCTAssertEqual(read.rooms, ["架空セミナー室", "架空ｾﾐﾅｰ室"])
         XCTAssertEqual(WidgetSnapshot.Cell(subject: "架空A", teacher: "", room: "").subjects, ["架空A"], "An older app's snapshot")
     }

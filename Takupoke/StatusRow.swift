@@ -76,6 +76,7 @@ struct FileRefreshControls: View {
     @ObservedObject var materials: MaterialsModel
     @ObservedObject var specials: SpecialSchedulesModel
     @ObservedObject private var center = FileCheckCenter.shared
+    @ObservedObject private var fileStages = FileStageActivity.shared
     private var paused: Bool { materials.fileRefreshQueue.suspended || specials.fileRefreshQueue.suspended }
     private var busy: Bool {
         materials.busy || specials.busy || !FilePipeline.shared.activeSources.isEmpty

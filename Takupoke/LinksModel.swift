@@ -76,34 +76,63 @@ final class LinksModel: ObservableObject {
         } onCancel: { task.cancel() }
     }
 
-    func loadIfNeeded() {
+    private struct Snapshot: Sendable {
+        let store: LinksStore
+        let saved: SavedLinks?
+        let readFailed: Bool
+        let confirmation: DistributedRevisionConfirmation?
+    }
+    private let loader = SavedDataLoader<Snapshot>()
+
+    nonisolated private static func read(_ storeRoot: URL?) throws -> Snapshot {
+        let base = try storeRoot ?? FileManager.default.url(for: .applicationSupportDirectory,
+                                               in: .userDomainMask, appropriateFor: nil, create: true)
+        let opened = try LinksStore(root: base.appendingPathComponent("LinksAPI", isDirectory: true))
+        do {
+            let saved = try opened.load()
+            let confirmation = saved.flatMap {
+                DistributedRevisionConfirmation.load(beside: opened.file, installation: .init(revision: $0.revision, acquiredAt: $0.checkedAt))
+            }
+            return Snapshot(store: opened, saved: saved, readFailed: false, confirmation: confirmation)
+        } catch {
+            return Snapshot(store: opened, saved: nil, readFailed: true, confirmation: nil)
+        }
+    }
+
+    /// The saved list is decoded and validated on the loader's queue, as the other saved data is.
+    private func beginLoading() {
         guard !ready else {
             if !preferencesReady { reloadPreferences() }
             return
         }
-        do {
-            let base = try storeRoot ?? FileManager.default.url(for: .applicationSupportDirectory,
-                                                   in: .userDomainMask, appropriateFor: nil, create: true)
-            let opened = try LinksStore(root: base.appendingPathComponent("LinksAPI", isDirectory: true))
-            store = opened
-            do {
-                saved = try opened.load()
-                if let installation {
-                    revisionConfirmation = .load(beside: opened.file, installation: installation)
-                    updateAvailable = revisionConfirmation?.hasNewerRevision == true
+        loader.start(read: { [storeRoot] in try Self.read(storeRoot) }) { [weak self] result in
+            guard let self, !self.ready else { return }
+            switch result {
+            case .success(let snapshot):
+                self.store = snapshot.store
+                if snapshot.readFailed {
+                    self.failed = true
+                    self.storedReadWarning = NSLocalizedString("保存済みの一覧を読み込めませんでした。更新を試してください。", comment: "Visible message about link data or preferences.")
+                    self.message = self.storedReadWarning
+                } else {
+                    self.saved = snapshot.saved
+                    if snapshot.saved != nil {
+                        self.revisionConfirmation = snapshot.confirmation
+                        self.updateAvailable = snapshot.confirmation?.hasNewerRevision == true
+                    }
                 }
+                self.reloadPreferences()
+                self.ready = true
+            case .failure:
+                self.failed = true
+                self.message = NSLocalizedString("一覧の保存先を開けませんでした。再試行してください。", comment: "Visible message about link data or preferences.")
             }
-            catch {
-                failed = true
-                storedReadWarning = NSLocalizedString("保存済みの一覧を読み込めませんでした。更新を試してください。", comment: "Visible message about link data or preferences.")
-                message = storedReadWarning
-            }
-            reloadPreferences()
-            ready = true
-        } catch {
-            failed = true
-            message = NSLocalizedString("一覧の保存先を開けませんでした。再試行してください。", comment: "Visible message about link data or preferences.")
         }
+    }
+
+    func loadIfNeeded() {
+        beginLoading()
+        loader.finish()
     }
 
     func reloadPreferences() {
@@ -125,9 +154,10 @@ final class LinksModel: ObservableObject {
 
     func refresh(force: Bool = false) async {
         guard !Task.isCancelled else { return }
-        loadIfNeeded()
-        guard ready else { return }
         let operation = generation
+        beginLoading()
+        await loader.wait()
+        guard operation == generation, !Task.isCancelled, ready else { return }
         do {
             _ = try await revision(force:force)
         } catch {
@@ -137,9 +167,11 @@ final class LinksModel: ObservableObject {
     }
 
     func revision(force:Bool = true) async throws -> MappingRevisionResult {
-        loadIfNeeded()
-        guard ready else { throw LinksError.storage }
         let operation = generation
+        beginLoading()
+        await loader.wait()
+        guard operation == generation, !Task.isCancelled else { throw CancellationError() }
+        guard ready else { throw LinksError.storage }
         let inspected = installation
         let installed = saved?.revision
         return try await revisions.value(installed:installed,force:force) { [self] in
@@ -219,6 +251,7 @@ final class LinksModel: ObservableObject {
 
     func resetForRetention() {
         generation = UUID()
+        loader.discard()
         revisions.reset()
         revisionBusyOwner = nil
         storedReadWarning = nil

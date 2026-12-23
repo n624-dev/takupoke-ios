@@ -3,6 +3,7 @@ import SwiftUI
 struct ChangeAnalysisView: View {
     @ObservedObject var model: MaterialsModel
     @ObservedObject var mappings: MappingModel
+    @ObservedObject private var fileStages = FileStageActivity.shared
     @AppStorage("changeDefaultSchoolYear") private var year = ""
     @AppStorage("changeAnalysisSelectedClass") private var selectedClass = ""
     @State private var fileRequest: FileSelectionRequest?

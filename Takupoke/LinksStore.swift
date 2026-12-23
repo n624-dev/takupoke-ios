@@ -1,6 +1,6 @@
 import Foundation
 
-final class LinksStore {
+final class LinksStore: Sendable {
     let file: URL
     private static let maximumSavedBytes = LinksPayload.maximumBytes + 100_000
 

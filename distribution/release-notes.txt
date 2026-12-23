@@ -1,8 +1,10 @@
+・アプリを開いた直後に、どの画面でも動きが重くなることがある問題に対応しました。
 ・「次の授業」と「今日の時間割」のウィジェットが更新されなくなったり、灰色のままになったりする問題に対応しました。
 ・この2つのウィジェットの中サイズで、時限と時刻を小さくし、長い科目名は「…」になる前に略称で表示するようにしました。
 ・時間割の個人予定を、授業と同じ文字の大きさと中央揃えにしました。
 ・個人予定の四角の高さを時間どおりにしました。時間の重ならない予定が横に並ぶことがなくなり、名前が入らない短い予定は色だけで表示します。
 
+• Addressed the app being slow on every screen right after opening.
 • Addressed the next lesson and today’s timetable widgets no longer updating or staying gray.
 • In the medium size of these two widgets, the periods and time are smaller, and a long subject uses its short name before anything is cut off.
 • Personal events in the timetable now use the text sizes and centered layout of lessons.

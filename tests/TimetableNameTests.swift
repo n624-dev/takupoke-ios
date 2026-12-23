@@ -4,42 +4,42 @@ import XCTest
 
 final class TimetableNameTests: XCTestCase {
     func testAccessibleLessonKeepsFullNamesAndFieldMeanings() {
-        let names = TimetableLessonNames(subject: "架空ｺﾝ科A", teacher: "架空教員A", room: "架空室A",
-            subjectFullName: "架空コンピュータ科目Aの正式名称", teacherFullName: "架空教員Aの正式名称",
+        let names = TimetableLessonNames(subject: "架空ｻﾝ科A", teacher: "架空教員A", room: "架空室A",
+            subjectFullName: "架空サンプル科目Aの正式名称", teacherFullName: "架空教員Aの正式名称",
             roomFullName: "架空教室Aの正式名称")
         XCTAssertEqual(TimetableDisplayText.lessonAccessibilityLabel(names: names, time: "08:50〜10:30", kind: "補講"),
-            "補講、科目、架空コンピュータ科目Aの正式名称、時刻、08:50〜10:30、教員、架空教員Aの正式名称、教室、架空教室Aの正式名称")
-        XCTAssertEqual(names.cellSubject, "架空ｺﾝ科A")
+            "補講、科目、架空サンプル科目Aの正式名称、時刻、08:50〜10:30、教員、架空教員Aの正式名称、教室、架空教室Aの正式名称")
+        XCTAssertEqual(names.cellSubject, "架空ｻﾝ科A")
         XCTAssertEqual(TimetableDisplayText.lessonAccessibilityLabel(
             names: TimetableLessonNames(subject: "架空科目B"), time: nil), "科目、架空科目B、時刻未確認")
     }
 
     func testChangeSubjectTriesOneLineSpellingBeforeWrappingWithoutTruncation() {
-        let source = "架空コンピュータ科目A"
-        let short = "架空コン科A"
+        let source = "架空サンプル科目A"
+        let short = "架空サン科A"
         var tried: [String] = []
         let selected = TimetableDisplayText.changeCardSubject(source, short: short) { candidate in
             tried.append(candidate)
-            return candidate == "架空コン科A"
+            return candidate == "架空サン科A"
         }
-        XCTAssertEqual(selected, "架空コン科A")
-        XCTAssertEqual(tried, [source, "架空ｺﾝﾋﾟｭｰﾀ科目A", short])
+        XCTAssertEqual(selected, "架空サン科A")
+        XCTAssertEqual(tried, [source, "架空ｻﾝﾌﾟﾙ科目A", short])
         XCTAssertEqual(TimetableDisplayText.changeCardSubject(source, short: short) { _ in false },
-                       "架空ｺﾝ科A")
+                       "架空ｻﾝ科A")
         XCTAssertEqual(TimetableDisplayText.changeCardSubject(source, short: nil) { _ in false }, source)
     }
 
     func testCardSpellingsAreListedOnceInTheOrderTheyAreTried() {
-        XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空コンピュータ科目A", short: "架空コン科A"),
-                       ["架空コンピュータ科目A", "架空ｺﾝﾋﾟｭｰﾀ科目A", "架空コン科A", "架空ｺﾝ科A"])
-        XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空コン科目A", short: nil),
-                       ["架空コン科目A", "架空ｺﾝ科目A", "架空コン科目A"], "Without a short name the original wraps")
+        XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空サンプル科目A", short: "架空サン科A"),
+                       ["架空サンプル科目A", "架空ｻﾝﾌﾟﾙ科目A", "架空サン科A", "架空ｻﾝ科A"])
+        XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空サン科目A", short: nil),
+                       ["架空サン科目A", "架空ｻﾝ科目A", "架空サン科目A"], "Without a short name the original wraps")
         XCTAssertEqual(TimetableDisplayText.changeCardSpellings("架空科目A", short: nil), ["架空科目A"])
         XCTAssertEqual(TimetableDisplayText.roomSpellings("架空ｾﾐﾅｰ\n室"), ["架空セミナー室", "架空ｾﾐﾅｰ室"])
         XCTAssertEqual(TimetableDisplayText.roomSpellings("架空室A"), ["架空室A"])
         XCTAssertEqual(TimetableDisplayText.roomSpellings(""), [""])
-        XCTAssertEqual(TimetableDisplayText.shorterSpellings(than: "架空コンピュータ科目", short: ["架空コン科"]),
-                       ["架空コン科", "架空ｺﾝ科"])
+        XCTAssertEqual(TimetableDisplayText.shorterSpellings(than: "架空サンプル科目", short: ["架空サン科"]),
+                       ["架空サン科", "架空ｻﾝ科"])
         XCTAssertEqual(TimetableDisplayText.shorterSpellings(than: "架空セミナー室", short: ["架空セミナー室", "架空ｾﾐﾅｰ室"]), ["架空ｾﾐﾅｰ室"],
                        "Without a short name only the width changes")
         XCTAssertNil(TimetableDisplayText.shorterSpellings(than: "架空室A", short: ["架空室A"]))
@@ -61,7 +61,7 @@ final class TimetableNameTests: XCTestCase {
         XCTAssertEqual(TimetableDisplayText.className("1_ES"), "1-ES")
         XCTAssertEqual(TimetableDisplayText.className("AI_2"), "AI-2")
         XCTAssertEqual(TimetableDisplayText.classNames(["1_1", "1_ES"]), "1-1・1-ES")
-        XCTAssertEqual(TimetableDisplayText.halfwidthKana("架空ソフト室A"), "架空ｿﾌﾄ室A")
+        XCTAssertEqual(TimetableDisplayText.halfwidthKana("架空テスト室A"), "架空ﾃｽﾄ室A")
         XCTAssertEqual(TimetableDisplayText.halfwidthKana("架空ｶﾞｯﾂ室A"), "架空ｶﾞｯﾂ室A")
     }
 

@@ -35,6 +35,7 @@ struct PDFAnalysisView: View {
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
     @ObservedObject var model: MaterialsModel
     @ObservedObject var mappings: MappingModel
+    @ObservedObject private var fileStages = FileStageActivity.shared
     let kind: MaterialKind
     @AppStorage("pdfAnalysisSelectedClass") private var selectedClass = ""
     @AppStorage("pdfAnalysisSelectedWeekday") private var selectedWeekday = 0

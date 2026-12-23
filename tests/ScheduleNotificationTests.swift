@@ -694,6 +694,32 @@ final class ScheduleNotificationTests: XCTestCase {
         XCTAssertNil(filtered.pending["changes"])
     }
 
+    func testHexadecimalMatchesTheFormattedDigest() {
+        let bytes = (UInt8.min...UInt8.max).map { $0 }
+        XCTAssertEqual(bytes.hexadecimal, bytes.map { String(format: "%02x", $0) }.joined())
+        XCTAssertEqual([UInt8]().hexadecimal, "")
+    }
+
+    func testPreparedChangesHoldTheAcceptedRowsAndMatchOnlyTheSameResult() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let header = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let resolved = try ChangeNormalizer.resolve([header, ["6", "IT", "2026-06-04", "1,3", "架空科目A"],
+                                                     ["5", "IT", "2026-06-04", "2", "架空科目B"]], defaultYear: 2026)
+        let parsed = Date(timeIntervalSince1970: 1_780_000_000)
+        func analysis(_ records: [ScheduleChange], at date: Date) -> ChangeAnalysis {
+            .init(sourceDigest: "synthetic-A", sourceName: "synthetic.xlsx", defaultYear: 2026, parsedAt: date, records: records)
+        }
+        let accepted = analysis(resolved.records, at: parsed)
+        let prepared = Snapshot.PreparedChanges(accepted)
+        XCTAssertFalse(prepared.changes.isEmpty)
+        XCTAssertEqual(prepared.changes, Set(resolved.records.map(Snapshot.Change.from)))
+        XCTAssertEqual(Set(prepared.rows.keys), prepared.changes)
+        XCTAssertTrue(prepared.previousRows.isEmpty)
+        XCTAssertTrue(prepared.matches(accepted))
+        XCTAssertFalse(prepared.matches(analysis(Array(resolved.records.dropLast()), at: parsed)))
+        XCTAssertFalse(prepared.matches(analysis(resolved.records, at: parsed.addingTimeInterval(1))))
+    }
+
     func testInvalidDateCannotNotify() {
         let saved = ScheduleNotificationSnapshot(changes: [])
         XCTAssertEqual(saved.changeCount(comparedWith: [change("a", date: "invalid")], today: today, classes: ["3_XY"]), 0)

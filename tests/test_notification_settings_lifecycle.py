@@ -323,6 +323,118 @@ enum FictionalServerError: Error { case unexpected }
             actual = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
             self.assertEqual(actual.returncode, 0, actual.stdout + actual.stderr)
 
+    def test_changed_rows_are_prepared_off_the_main_actor_once_per_accepted_result(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift required to execute the notification preparation")
+        source = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text(encoding="utf-8")
+        methods = "\n".join(block(source, name) for name in (
+            "private struct Request {", "private struct Input {", "private func prepare(", "private func currentVisibility("))
+        program = r"""import Foundation
+struct SavedMapping: Sendable { let archive: String }
+struct ChangeManualNoticeEvidence: Sendable {}
+struct SchoolDataPeriod: Sendable {}
+struct PendingChangeCoverage { init(_ targets: [Int]) {} }
+struct ChangeAnalysis: Sendable { let id: Int; var isPartial = false; var pendingTargets: [Int] = [] }
+final class Work: @unchecked Sendable {
+    static let shared = Work()
+    private let lock = NSLock()
+    private var mainThread = false, rows = 0, rules = 0
+    var paused: DispatchSemaphore?
+    func record(row: Bool) {
+        lock.withLock { if Thread.isMainThread { mainThread = true }; if row { rows += 1 } else { rules += 1 } }
+        if row { paused?.wait() }
+    }
+    var counts: [Int] { lock.withLock { [rows, rules] } }
+    var usedMainThread: Bool { lock.withLock { mainThread } }
+}
+struct ScheduleNotificationSnapshot {
+    struct Change: Hashable, Sendable { let id: Int }
+    struct Availability { }
+    struct PreparedChanges: Sendable {
+        let id: Int, rows: [Change: Int], changes: Set<Change>, previousRows: Set<Change>
+        init(_ analysis: ChangeAnalysis) {
+            Work.shared.record(row: true)
+            id = analysis.id; rows = [Change(id: id): id]; changes = [Change(id: id)]; previousRows = []
+        }
+        func matches(_ other: ChangeAnalysis) -> Bool { id == other.id }
+    }
+    struct ChangeVisibility: Sendable {
+        let mappingRevision: String
+        init(rows: [Change: Int], mapping: SavedMapping?) {
+            Work.shared.record(row: false); mappingRevision = Self.revision(of: mapping)
+        }
+        static func revision(of mapping: SavedMapping?) -> String { mapping?.archive ?? "none" }
+    }
+    struct ChangeScope {
+        let visibility: ChangeVisibility, international: Bool
+        var showsChanges = true
+        var previousRows: Set<Change> = []
+        var manualEvidence: ChangeManualNoticeEvidence? = nil
+    }
+}
+@MainActor enum ApplicationData {
+    struct Signposter {
+        func makeSignpostID() -> Int { 0 }
+        func beginInterval(_ name: StaticString, id: Int) -> Int { 0 }
+        func endInterval(_ name: StaticString, _ interval: Int) {}
+    }
+    static let signposter = Signposter()
+}
+@MainActor final class Schedule {
+    var generation = UUID(), lastSpecialRemoval = [String: UUID]()
+    var preparedChanges: ScheduleNotificationSnapshot.PreparedChanges?
+    var preparedVisibility: ScheduleNotificationSnapshot.ChangeVisibility?
+    var names: SavedMapping? = SavedMapping(archive: "fictional-1")
+    var preparing = false
+METHODS
+    /// The prepared row, or nil when the request was dropped or had no accepted result.
+    func run(_ analysis: ChangeAnalysis?, afterwards: () -> Void = {}) async -> (dropped: Bool, row: Int?, names: String?) {
+        let input = await prepare(Request(changeDocument: nil, personalEdit: false, revision: UUID(), accepted: analysis,
+            undonePersonalRows: [], manualEvidence: nil, mapping: { self.names }, specials: [:], availability: .init(), period: .init()))
+        afterwards()
+        return (input == nil, input?.changes?.first?.id, await input?.changeScope()?.visibility.mappingRevision)
+    }
+}
+@main struct Probe {
+    @MainActor static func main() async {
+        let work = Work.shared, schedule = Schedule()
+        let first = await schedule.run(.init(id: 1))
+        precondition(!first.dropped && first.row == 1 && first.names == "fictional-1" && work.counts == [1, 1])
+        for _ in 0..<5 { _ = await schedule.run(.init(id: 1)) }
+        precondition(work.counts == [1, 1], "An unchanged result must not be hashed again")
+        schedule.names = SavedMapping(archive: "fictional-2")
+        let renamed = await schedule.run(.init(id: 1))
+        precondition(renamed.names == "fictional-2" && work.counts == [1, 2], "New name data only repeats the name rules")
+        let replaced = await schedule.run(.init(id: 2))
+        precondition(replaced.row == 2 && work.counts == [2, 3], "A new result must never reuse the older rows")
+        let late = await schedule.run(.init(id: 2)) { schedule.names = SavedMapping(archive: "fictional-3") }
+        precondition(late.names == "fictional-3", "Names replaced after the preparation must decide the visible rows")
+        let afterwards = await schedule.run(.init(id: 2))
+        precondition(afterwards.names == "fictional-3" && work.counts == [2, 4], "The replaced names must be applied once")
+        precondition(!work.usedMainThread, "Rows and name rules must be prepared away from the main thread")
+
+        let empty = await schedule.run(nil)
+        precondition(!empty.dropped && empty.row == nil && empty.names == nil && schedule.preparedChanges == nil)
+
+        let gate = DispatchSemaphore(value: 0)
+        work.paused = gate
+        let before = work.counts[0]
+        let removed = Task { await schedule.run(.init(id: 3)) }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while work.counts[0] == before { precondition(ContinuousClock.now < deadline); await Task.yield() }
+        // Reaching this line while the rows wait also shows that the main actor stays free.
+        precondition(schedule.preparing, "Turning notifications off must not cancel the preparation")
+        schedule.generation = UUID()
+        gate.signal()
+        let dropped = await removed.value
+        precondition(dropped.dropped && schedule.preparedChanges == nil && !schedule.preparing, "Removed data must not return from a late preparation")
+        print("Verified one background preparation per accepted result.")
+    }
+}
+""".replace("METHODS", methods)
+        self.run_probe(compiler, program)
+
     def test_disabling_update_notices_removes_owned_ids_now_and_after_a_late_write(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:
@@ -372,6 +484,14 @@ DECLARATIONS
     static func requestAuthorization(from center: Center) async throws -> Bool { true }
     func storageFile() throws -> URL { URL(fileURLWithPath:"/fictional-discarded") }
     func save(_ snapshot: Snapshot, to url: URL) throws { baseline = snapshot }
+    var preparing = false, holdsPreparation = false
+    func prepare(_ id: String) async -> String? {
+        guard holdsPreparation else { return id }
+        preparing = true
+        while holdsPreparation { await Task.yield() }
+        preparing = false
+        return Task.isCancelled ? nil : id
+    }
     func apply(_ id: String) async { await center.add(id) }
     func start(_ id: String) -> Task<Void,Never> {
         Task { pending = id; await drainPending() }
@@ -423,6 +543,20 @@ METHODS
         precondition(idle.center.pending == ["takupoke.changes","fictional.unrelated"] && idle.center.pending == idle.center.delivered)
         precondition(idle.baseline?.pending == ["changes":1] && idle.message == nil)
         precondition(idle.baseline?.heldChangeTargets == Snapshot().heldChangeTargets)
+
+        let early = Schedule()
+        early.specialsEnabled = false
+        early.holdsPreparation = true
+        let writeEarly = early.start("takupoke.changes")
+        await observe { early.preparing }
+        let offEarly = Task { await early.setEnabled(changes:true,value:false) }
+        await observe { !early.changesEnabled }
+        precondition(early.reconcileTask?.task.isCancelled == false, "The baseline must still be compared when updates are turned off")
+        early.holdsPreparation = false
+        await observe { early.center.waiting != nil }
+        early.center.complete()
+        await writeEarly.value; await offEarly.value
+        precondition(!early.center.pending.contains("takupoke.changes"))
 
         let last = Schedule()
         last.specialsEnabled = false
@@ -2126,7 +2260,7 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  var changesEnabled=true,specialsEnabled=true,permissionMessage:String?
  var status: Status?
  var message: String? { status?.message }
- private var deniedEnableRequest=false
+ private var deniedEnableRequest=false,preparing=false
  private var permissionReadSequence=0,lastAppliedPermissionSequence=0
  let center=UNUserNotificationCenter();var generation=UUID(),latestRevision=UUID(),loaded=true
  var baseline:ScheduleNotificationSnapshot?=ScheduleNotificationSnapshot();var failSave=false,saves=0
@@ -2135,7 +2269,7 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  var attempted=[String](), removed=[String](), rejected:String?, duringSend:((String)->Void)?
  let root:URL
  init(_ root:URL){self.root=root}
- struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var unresolvedChanges:PendingChangeCoverage?;var undonePersonalRows:Set<String>=[];var changeScope:()->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability()}
+ struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var unresolvedChanges:PendingChangeCoverage?;var undonePersonalRows:Set<String>=[];var changeScope:()async->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability()}
  func storageFile()throws->URL{root.appendingPathComponent("fictional-baseline.json")}
  func save(_ value:ScheduleNotificationSnapshot,to file:URL)throws{saves+=1;if failSave{throw CocoaError(.fileWriteNoPermission)};baseline=value}
  func send(kind:String,notice:ScheduleNotificationSnapshot.Pending,revision:UUID)async throws{
@@ -2149,8 +2283,8 @@ PERMISSION
 BRIDGE
 OBSERVED
 METHODS
- func update(_ available:Set<String> = [])async{
-  await apply(Input(revision:latestRevision,availability:.init(available:available)))
+ func update(_ available:Set<String> = [],scope:@escaping ()async->ScheduleNotificationSnapshot.ChangeScope? = { nil })async{
+  await apply(Input(revision:latestRevision,changeScope:scope,availability:.init(available:available)))
  }
 }
 @main struct Probe {
@@ -2200,6 +2334,23 @@ METHODS
   await mixed.update(["changes","exam"])
   precondition(mixed.attempted==["changes","exam"] && mixed.removed==["takupoke.changes"])
   precondition(mixed.baseline?.pending.isEmpty==true)
+
+  // A newer input arrives while the names are applied away from the main actor.
+  for step in [1,2] {
+    let late=Harness(root)
+    late.center.response=UNNotificationSettings(.authorized)
+    late.baseline?.pending=["changes":.init(changeTargets:[.init()])]
+    let before=late.baseline
+    var reads=0
+    await late.update(["changes"]) {
+      reads+=1
+      if reads==step { late.latestRevision=UUID() }
+      return nil
+    }
+    precondition(reads==step && late.attempted.isEmpty)
+    precondition(late.saves==step-1 && late.baseline?.pending.keys.contains("changes")==true)
+    if step==1 { precondition(late.baseline==before,"An older input must not become the baseline") }
+  }
 
   let superseded=Harness(root)
   superseded.center.response=UNNotificationSettings(.authorized)
@@ -2448,6 +2599,7 @@ final class Center: @unchecked Sendable {
     let retentionRemovals = NotificationRemovalOwner()
     var generation = UUID()
     var pending: Int? = 1, baseline: Int? = 1
+    var preparedChanges: Int? = 1, preparedVisibility: Int? = 1
     var loaded = true
     var reconcileTask: NotificationWork?
     func start() {
@@ -2605,6 +2757,7 @@ extension String { static let completed = "completed", cancelled = "cancelled", 
         await drainPending()
         finished = true
     }
+    private func prepare(_ request: Int) async -> Int? { request }
     private func apply(_ input: Int) async {
         if pausesWrite { await withCheckedContinuation { waiting = $0 } }
     }

@@ -2,6 +2,15 @@ import Combine
 import Foundation
 import SwiftUI
 
+/// The stages of file checks and the registration of file monitoring. Only the screens that show a file's
+/// state observe them: a check of four files passes through dozens of stages, and Home and the timetable
+/// show none of them.
+@MainActor
+final class FileStageActivity: ObservableObject {
+    static let shared = FileStageActivity()
+    func changed() { objectWillChange.send() }
+}
+
 @MainActor
 final class MaterialsModel: ObservableObject {
     @Published private(set) var state = MaterialLibraryState() {
@@ -103,14 +112,14 @@ final class MaterialsModel: ObservableObject {
         let previous = pipelineObservation
         guard current != previous else { return }
         pipelineObservation = current
-        objectWillChange.send()
+        FileStageActivity.shared.changed()
         if current.completed != previous?.completed { reloadPipelineProjection() }
         runPendingSelection()
         runPendingFileRefresh()
     }
     lazy var fileMonitor = SelectedFileMonitor(registrationChanged: { [weak self] in
         guard let self, !self.retired else { return }
-        self.objectWillChange.send()
+        FileStageActivity.shared.changed()
         self.runPendingSelection()
         self.runPendingFileRefresh()
     }, changed: { [weak self] id in

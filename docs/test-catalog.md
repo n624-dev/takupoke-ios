@@ -38,7 +38,7 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [Strict PDF・文字・位置・罫線](test-catalog/pdf.md) | 123 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 230 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [確認訂正・画像比較・入力変更・実操作](test-catalog/manual.md) | 145 | Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認 |
-| [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 52 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
+| [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 55 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
 | [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 351 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 32 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 49 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |

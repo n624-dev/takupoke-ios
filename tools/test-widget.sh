@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Draw every widget in every size with fictional data in a small Simulator app, and measure its time and memory.
-# Usage: test-widget.sh <output folder> [commit]. With a commit, the widget sources of that commit are drawn (0.1.648).
+# Usage: test-widget.sh <output folder>
 set -euo pipefail
-[[ $# == 1 || $# == 2 ]] || exit 2
+[[ $# == 1 ]] || exit 2
 mkdir -p "$1"
 output="$(cd "$1" && pwd)"
-baseline="${2:-}"
 scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/takupoke-widget-check.XXXXXX")"
 simulator_id=""
 cleanup() {
@@ -26,11 +25,9 @@ identifier=jp.n624.takupoke.widget-checks
 mkdir -p "$app"
 sources=(TakupokeWidget/NextLessonWidget.swift Takupoke/NextLessonWidgetText.swift Takupoke/WidgetSnapshot.swift)
 compiled=(tests/widget/WidgetRenderCheck.swift)
-flags=()
-if [[ -n "$baseline" ]]; then flags=(-D WIDGET_BASELINE); fi
 for path in "${sources[@]}"; do
     copy="$scratch_dir/$(basename "$path")"
-    if [[ -n "$baseline" ]]; then git show "$baseline:$path" > "$copy"; else cp "$path" "$copy"; fi
+    cp "$path" "$copy"
     compiled+=("$copy")
 done
 # The app has its own entry point, and only WidgetKit can set the widget's size.
@@ -44,7 +41,7 @@ if text.count("\n@main\n") != 1 or "@Environment(\\.widgetFamily)" not in text:
 path.write_text(text.replace("\n@main\n", "\n").replace("\\.widgetFamily", "\\.renderFamily"), encoding="utf-8")
 PY
 python3 -B tools/timed_command.py "Widget check build" xcrun -sdk iphonesimulator swiftc -swift-version 5 -O -whole-module-optimization \
-    -parse-as-library -target arm64-apple-ios26.0-simulator -module-name WidgetRenderCheck ${flags[@]+"${flags[@]}"} \
+    -parse-as-library -target arm64-apple-ios26.0-simulator -module-name WidgetRenderCheck \
     "${compiled[@]}" -o "$app/WidgetRenderCheck"
 xcrun xcstringstool compile Takupoke/Localizable.xcstrings --output-directory "$app"
 python3 - "$app/Info.plist" "$identifier" <<'PY'

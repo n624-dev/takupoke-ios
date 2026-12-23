@@ -4,7 +4,7 @@ import WidgetKit
 
 // tools/test-widget.sh compiles this file with the extension's sources into a small app: it draws every widget in
 // every size for its whole timeline, as WidgetKit has the extension do, measures the time and memory, and
-// saves one image of each. All names are fictional. `WIDGET_BASELINE` is for the sources of 0.1.648.
+// saves one image of each. All names are fictional.
 
 extension EnvironmentValues {
     /// Replaces WidgetKit's widgetFamily, which only WidgetKit can set.
@@ -55,11 +55,7 @@ enum RenderCheck {
         // The first text and image load fonts and the renderer, which is not a widget's own cost.
         _ = image(AnyView(Text(verbatim: "架空")), size: CGSize(width: 100, height: 100), scheme: .light, type: .large)
         for kind in kinds {
-            #if WIDGET_BASELINE
-            let dates = [now] + snapshot.refreshDates(after: now)
-            #else
             let dates = [now] + snapshot.timelineDates(after: now, lessons: kind.lessons)
-            #endif
             for family in kind.families {
                 func draw(_ date: Date, scheme: ColorScheme = .light, type: DynamicTypeSize = .large, narrow: Bool = false) -> UIImage? {
                     image(AnyView(kind.view(SnapshotEntry(date: date, snapshot: snapshot)).environment(\.renderFamily, family)),
@@ -139,13 +135,10 @@ enum RenderCheck {
     private static func fixture() -> WidgetSnapshot {
         func lesson(_ day: Int, _ index: Int) -> WidgetSnapshot.Lesson {
             let clocks = [((8, 50), (10, 20)), ((10, 30), (12, 0)), ((12, 50), (14, 20)), ((14, 30), (16, 0))][index]
-            let names = [("架空英語ⅢB", "架英ⅢB", "架英ⅢB"), ("架空物理学Ⅱ", "架物Ⅱ", "架物Ⅱ"),
-                         ("架空情報工学", "架空情報", "架空情報"), ("架空ソフトウェア論", "カソフト", "ｶｿﾌﾄ")][index]
-            let rooms = [("", ""), ("", ""), ("メディア", "ﾒﾃﾞｨｱ"), ("カクウーセキュリティ", "ｶｸｳｰｾｷｭﾘﾃｨ")][index]
-            var others = names.1 == names.2 ? [names.1] : [names.1, names.2]
-            #if WIDGET_BASELINE
-            if index == 3 { others.insert("架空ｿﾌﾄｳｪｱ論", at: 0) }
-            #endif
+            let names = [("架空の科目A", "架空科A", "架空科A"), ("架空の科目B", "架空科B", "架空科B"),
+                         ("架空の科目C", "架空科C", "架空科C"), ("架空の長い科目名D", "テストD", "ﾃｽﾄD")][index]
+            let rooms = [("", ""), ("", ""), ("テスト室", "ﾃｽﾄ室"), ("サンプルテストルーム", "ｻﾝﾌﾟﾙﾃｽﾄﾙｰﾑ")][index]
+            let others = names.1 == names.2 ? [names.1] : [names.1, names.2]
             func text(_ clock: (Int, Int)) -> String { String(format: "%02d:%02d", clock.0, clock.1) }
             return .init(className: "架空3-1", start: date(day, clocks.0.0, clocks.0.1), end: date(day, clocks.1.0, clocks.1.1),
                          time: "\(text(clocks.0))〜\(text(clocks.1))", startPeriod: index * 2 + 1, endPeriod: index * 2 + 2,
@@ -162,12 +155,12 @@ enum RenderCheck {
         }
         return WidgetSnapshot(days: days,
             changes: (22...29).map { .init(day: "2026-12-\($0)", dateText: "12月\($0)日", classes: "架空3-1", period: "3〜4限",
-                                           summary: "架空物理学Ⅱ → 架空ソフトウェア論") },
-            events: [("架空成績通知", 25, 25), ("架空閉寮", 26, 26), ("架空冬季休業", 26, 30), ("架空清掃", 28, 28), ("架空点検", 29, 29), ("架空会議", 30, 30)].map {
+                                           summary: "架空の科目B → 架空の長い科目名D") },
+            events: [("架空行事A", 25, 25), ("架空行事B", 26, 26), ("架空の長い行事C", 26, 30), ("架空行事D", 28, 28), ("架空行事E", 29, 29), ("架空行事F", 30, 30)].map {
                 .init(start: "2026-12-\($0.1)", end: "2026-12-\($0.2)", dateText: $0.1 == $0.2 ? "12月\($0.1)日" : "12月\($0.1)日〜12月\($0.2)日", title: $0.0)
             },
-            countdowns: [.init(title: "架空冬休み", start: "2026-12-26", end: "2026-12-30", dateText: "12月26日〜12月30日"),
-                         .init(title: "架空授業開始", start: "2026-12-31", end: "2026-12-31", dateText: "12月31日")])
+            countdowns: [.init(title: "架空の期間A", start: "2026-12-26", end: "2026-12-30", dateText: "12月26日〜12月30日"),
+                         .init(title: "架空の行事日B", start: "2026-12-31", end: "2026-12-31", dateText: "12月31日")])
     }
 }
 

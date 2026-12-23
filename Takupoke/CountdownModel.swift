@@ -62,7 +62,7 @@ final class CountdownModel: ObservableObject {
         var scope: String? {
             guard !classes.isEmpty else { return nil }
             let identity = ([String(international)] + classes.sorted()).joined(separator: "\u{0}")
-            return SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+            return SHA256.hash(data: Data(identity.utf8)).hexadecimal
         }
     }
 
@@ -531,7 +531,7 @@ final class CountdownModel: ObservableObject {
             guard !subjects.isEmpty else { continue }
             let evidence = ([candidate.iso8601, record.digest, app.materials.state.changeAnalysis?.sourceDigest ?? "",
                 app.mappings.current?.revision ?? "", String(international)] + classes + subjects).joined(separator: "\u{0}")
-            let key = SHA256.hash(data: Data(evidence.utf8)).map { String(format: "%02x", $0) }.joined()
+            let key = SHA256.hash(data: Data(evidence.utf8)).hexadecimal
             results.append(CountdownCard(id: automatic.id, title: automatic.mode.label,
                 dates: .init(title: automatic.mode.label, ranges: [.init(start: candidate, end: candidate)]),
                 preferences: automatic.preferences, availability: availability, expiry: expiry,

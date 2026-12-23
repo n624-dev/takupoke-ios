@@ -207,7 +207,10 @@ final class LinkDownloadTransport: URLProtocol, @unchecked Sendable {
             (root / "Host.swift").write_text(host + "\n" + revision_models + LINUX_HTTP_FIXTURE, encoding="utf-8")
             model = (ROOT / "Takupoke/LinksModel.swift").read_text(encoding="utf-8")
             model = model.replace("import SwiftUI", "#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif")
-            (root / "LinksModel.swift").write_text(model, encoding="utf-8")
+            events = (ROOT / "Takupoke/SchoolEventsStore.swift").read_text(encoding="utf-8")
+            loader = events[events.index("@MainActor\nfinal class SavedDataLoader<Value: Sendable> {"):
+                            events.index("extension SchoolEventsStore {\n    struct Snapshot: Sendable {")]
+            (root / "LinksModel.swift").write_text(model + "\n" + loader, encoding="utf-8")
             subprocess.run([compiler, "-swift-version", "5", "-parse-as-library", "-module-cache-path", str(root / "modules"),
                             str(ROOT / "Takupoke/LinksAPI.swift"), str(ROOT / "Takupoke/LinksStore.swift"), str(ROOT / "Takupoke/LinkSearch.swift"),
                             str(ROOT / "Takupoke/BoundedHTTPResponse.swift"), str(root / "LinksModel.swift"),

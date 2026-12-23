@@ -1565,8 +1565,12 @@ extension ApplicationChecks {
             XCTAssertEqual(frame.minX, frames[2].minX, accuracy: 1)
             XCTAssertEqual(frame.width, frames[2].width, accuracy: 1)
         }
-        XCTAssertLessThan(frames[1].height, frames[0].height, "Five minutes have no room for a name")
-        XCTAssertLessThan(frames[0].height, frames[2].height)
+        // A button's frame is its touch area, at least 24 pt high around a lower box. The heights of the boxes
+        // are checked in PersonalEventsTests, and their drawing in the image below.
+        XCTAssertEqual(frames[1].height, 24, accuracy: 1, "Five minutes must stay easy to touch")
+        XCTAssertGreaterThanOrEqual(frames[0].height, 23)
+        XCTAssertGreaterThan(frames[2].height, frames[0].height, "Ninety minutes are higher than thirty")
+        XCTAssertTrue(frames[0].midY < frames[1].midY && frames[1].midY < frames[2].midY, "Boxes must follow their times: \(frames)")
         captureWarningEvidence("personal-events-evening", anchor: evening)
         XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
         XCTAssertEqual(lines.count, 0, "An evening event is a box below the lessons, not a line")
