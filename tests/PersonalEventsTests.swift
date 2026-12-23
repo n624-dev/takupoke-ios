@@ -58,9 +58,14 @@ final class PersonalEventsTests: XCTestCase {
         PersonalEventDay.Item(event: timed(title, (21, 0, 0), (21, 0, 0)), minutes: start..<end)
     }
 
+    /// Lessons that show the time of their rows.
+    private func lessons(_ rows: [ClosedRange<Int>], _ periods: [Range<Int>?] = ordinary) -> [PersonalEventGrid.Lesson] {
+        rows.map { .init(rows: $0, minutes: periods[$0.lowerBound]!.lowerBound..<periods[$0.upperBound]!.upperBound) }
+    }
+
     private func grid(_ days: [[PersonalEventDay.Item]], lessons: [ClosedRange<Int>] = [0...1, 2...3, 4...5, 6...7],
                       periods: [[Range<Int>?]]? = nil) -> PersonalEventGrid {
-        PersonalEventGrid(days: days.indices.map { .init(items: days[$0], periods: periods?[$0] ?? Self.ordinary, lessons: lessons) },
+        PersonalEventGrid(days: days.indices.map { .init(items: days[$0], periods: periods?[$0] ?? Self.ordinary, lessons: self.lessons(lessons)) },
                           rowHeights: Array(repeating: 72, count: 8), spacing: 2, scale: 1)
     }
 
@@ -83,12 +88,16 @@ final class PersonalEventsTests: XCTestCase {
         XCTAssertEqual(grid([[], []]).rowOrigins, ordinaryOrigins)
     }
 
-    func testAnEventThatTakesAWholeLessonIsAFrame() {
+    func testOnlyAnEventAtExactlyOneLessonsTimeIsAFrame() {
         assertBox(grid([[item(630, 720)]]).days[0][0], 148, 146, .frame(index: 0, count: 1))
-        // Longer than the lessons, across the lunch break: the break stays closed.
+        // Longer than a lesson: an ordinary box. Across the lunch break: the break stays closed.
         let long = grid([[item(630, 860)]])
         XCTAssertEqual(long.rowOrigins, ordinaryOrigins)
-        assertBox(long.days[0][0], 148, 294, .frame(index: 0, count: 1))
+        assertBox(long.days[0][0], 148, 294)
+        // A minute more on either side, and two lessons from the first start to the last end.
+        for longer in [item(629, 720), item(630, 721), item(530, 720)] {
+            XCTAssertEqual(grid([[longer]]).days[0][0].style, .filled(lane: 0, lanes: 1))
+        }
         XCTAssertEqual(grid([[item(630, 720), item(630, 720)]]).days[0].map(\.style), [.frame(index: 0, count: 2), .frame(index: 1, count: 2)])
         // One minute short of the lesson, a day without that lesson, or another event beside it: an ordinary box.
         XCTAssertEqual(grid([[item(631, 720)]]).days[0][0].style, .filled(lane: 0, lanes: 1))
@@ -96,18 +105,29 @@ final class PersonalEventsTests: XCTestCase {
         XCTAssertEqual(grid([[item(630, 720), item(645, 660)]]).days[0].map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2)])
     }
 
+    func testAFrameFollowsTheTimeThatTheCardShows() {
+        // An exam from 8:50 to 10:10 over two rows that end at 10:20, and a card without a confirmed time.
+        let exam: [PersonalEventGrid.Lesson] = [.init(rows: 0...1, minutes: 530..<610), .init(rows: 2...3, minutes: nil)]
+        func day(_ item: PersonalEventDay.Item) -> [PersonalEventGrid.Day] { [.init(items: [item], periods: Self.ordinary, lessons: exam)] }
+        let heights = [CGFloat](repeating: 72, count: 8)
+        func shown(_ item: PersonalEventDay.Item) -> PersonalEventGrid.Box { PersonalEventGrid(days: day(item), rowHeights: heights, spacing: 2, scale: 1).days[0][0] }
+        func outlines(_ item: PersonalEventDay.Item) -> [PersonalEventGrid.Box] { PersonalEventGrid.outlines(days: day(item), rowHeights: heights, spacing: 2, scale: 1)[0] }
+        assertBox(shown(item(530, 610)), 0, 146, .frame(index: 0, count: 1))
+        assertBox(outlines(item(530, 610))[0], 0, 146, .outline(index: 0))
+        for other in [item(530, 620), item(630, 720)] {
+            XCTAssertEqual(shown(other).style, .filled(lane: 0, lanes: 1))
+            XCTAssertTrue(outlines(other).isEmpty)
+        }
+    }
+
     func testOutlinesStayOnTheLessonsWhileTheLayerIsOff() {
         func outlines(_ items: [PersonalEventDay.Item], lessons: [ClosedRange<Int>] = [0...1, 2...3, 4...5, 6...7]) -> [PersonalEventGrid.Box] {
-            PersonalEventGrid.outlines(days: [.init(items: items, periods: Self.ordinary, lessons: lessons), .init(items: [], periods: Self.ordinary, lessons: lessons)],
+            PersonalEventGrid.outlines(days: [.init(items: items, periods: Self.ordinary, lessons: self.lessons(lessons)), .init(items: [], periods: Self.ordinary, lessons: self.lessons(lessons))],
                                        rowHeights: Array(repeating: 72, count: 8), spacing: 2, scale: 1)[0]
         }
         assertBox(outlines([item(630, 720)])[0], 148, 146, .outline(index: 0))
-        // From before the first lesson to the evening: neither end opens space or leaves the lessons.
-        let long = outlines([item(480, 1200)])
-        XCTAssertEqual(long.count, 1)
-        assertBox(long[0], 0, 590, .outline(index: 0))
-        // Two whole lessons and a part of the third: only the whole ones.
-        assertBox(outlines([item(530, 800)])[0], 0, 294, .outline(index: 0))
+        // Longer than one lesson: the whole day, a minute more, or two lessons.
+        for longer in [item(480, 1200), item(630, 721), item(530, 720)] { XCTAssertTrue(outlines([longer]).isEmpty) }
         // Every event at one time has its own, in the order of the frames.
         let same = [item(630, 720, "予定A"), item(630, 720, "予定B"), item(630, 720, "予定C")]
         for (index, box) in outlines(same).enumerated() { assertBox(box, 148, 146, .outline(index: index)) }
@@ -213,8 +233,8 @@ final class PersonalEventsTests: XCTestCase {
         // Shortened lessons on the second day; its afternoon starts earlier, and a ninth row has no time.
         let short: [Range<Int>?] = [530, 565, 610, 645, 730, 765, 810, 845].map { $0..<($0 + 35) }
         let value = PersonalEventGrid(days: [
-            .init(items: [item(630, 675), item(725, 760)], periods: Self.ordinary + [nil], lessons: [2...2]),
-            .init(items: [item(610, 645), item(685, 725), item(900, 960)], periods: short + [nil], lessons: [2...2]),
+            .init(items: [item(630, 675), item(725, 760)], periods: Self.ordinary + [nil], lessons: lessons([2...2])),
+            .init(items: [item(610, 645), item(685, 725), item(900, 960)], periods: short + [nil], lessons: lessons([2...2], short)),
         ], rowHeights: Array(repeating: 72, count: 9), spacing: 2, scale: 1)
         for day in value.days { assertBox(day[0], value.rowOrigins[2], 72, .frame(index: 0, count: 1)) }
         for day in value.days {

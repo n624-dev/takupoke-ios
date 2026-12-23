@@ -75,6 +75,12 @@ enum NextLessonWidgetText {
     static func period(_ start: Int, _ end: Int) -> String {
         start == end ? String(localized: "\(start)限") : String(localized: "\(start)〜\(end)限")
     }
+    /// The periods without the English word, where the full text would be cut. The Japanese text is the same.
+    static func periodNumbers(_ start: Int, _ end: Int) -> String {
+        start == end
+            ? String(localized: "widget.period.number \(start)", comment: "One period in the small Home Screen widget where the full text does not fit. Only the number in English.")
+            : String(localized: "widget.period.numbers \(start) \(end)", comment: "First and last period in the small Home Screen widget where the full text does not fit. Only the numbers in English.")
+    }
     static func moreLessons(_ count: Int) -> String {
         String(localized: "ほか\(count)件", comment: "Widget note that more lessons or rows did not fit. Argument is how many.")
     }

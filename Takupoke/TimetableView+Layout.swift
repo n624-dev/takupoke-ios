@@ -93,7 +93,10 @@ extension TimetableView {
             PersonalEventGrid.Day(items: column.personalItems, periods: rows.indices.map { row in
                 TimetableDaySchedule.minuteRange(commonPeriodTime(row + 1, days: [column.day])
                     ?? daySchedule.customTimes?.time(on: column.day, period: row + 1) ?? common[row] ?? TimetableSchedule.normalPeriodTime(row + 1))
-            }, lessons: column.layout.placements.map { ($0.card.block.startPeriod - 1)...($0.card.block.endPeriod - 1) })
+            }, lessons: column.layout.placements.map {
+                PersonalEventGrid.Lesson(rows: ($0.card.block.startPeriod - 1)...($0.card.block.endPeriod - 1),
+                                         minutes: TimetableDaySchedule.minuteRange(cardTime($0.card, on: column.day)))
+            })
         }
         guard shows else {
             return plain(PersonalEventGrid.outlines(days: eventDays, rowHeights: rows, spacing: gridSpacing, scale: gridScale))

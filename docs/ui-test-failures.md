@@ -8331,4 +8331,4 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - localization-26-errors-A：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText` が、attempt 1 で2回とも `+Settings.swift:406` で失敗した。iOS 26 の日本語と、iOS 27 の日本語・英語では成功した。
   - 記録で分かったこと：4月2日の詳細を開いたまま4月1日（x=32〜46.3）の中央 x=39 を押すと、タップは日付の行に届いたが、隣の4月2日（x=49.3〜64）のボタンが動いた。同じ日をもう一度押した扱いになり、詳細が閉じていた。同じ位置で、iOS 26 の日本語では4月1日が動いた。ポップオーバーの開閉の順序やタイミングは原因ではない。iOS が隣のボタンを選ぶ理由と、英語だけで起きた理由は分かっていない。
-  - 対処：日ごとのボタンをやめ、押した位置から日を決める（`ServiceStatusSnapshot.historyDay(at:in:)`）。位置と日の対応は `testAHistoryTapChoosesTheDayItLiesInOrTheNearestAcrossTheSpace` で確かめた。画面での効果は次の実行で確かめる。
+  - 対処：日ごとのボタンをやめ、押した位置から日を決める（`ServiceStatusSnapshot.historyDay(at:in:)`）。位置と日の対応は `testAHistoryTapChoosesTheDayItLiesInOrTheNearestAcrossTheSpace` で確かめた。次の 51368569511（738ee918）では、iOS 26・27 の日本語・英語とも1回目で成功した。

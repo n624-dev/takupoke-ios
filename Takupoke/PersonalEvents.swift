@@ -72,22 +72,35 @@ enum PersonalEventDay {
 /// only where an event starts or ends, at 28 points per hour, and time without an event is folded. Every day
 /// shares these openings, so events of different days stay in the order of their times.
 struct PersonalEventGrid: Equatable {
+    struct Lesson {
+        /// The rows its card covers.
+        let rows: ClosedRange<Int>
+        /// The time its card shows, which on exam days can differ from the rows'; nil when it is not confirmed.
+        let minutes: Range<Int>?
+    }
+
     struct Day {
         let items: [PersonalEventDay.Item]
         /// The minutes of each row on this day; nil when the row has no known time.
         let periods: [Range<Int>?]
-        /// The rows each lesson card covers.
-        let lessons: [ClosedRange<Int>]
+        let lessons: [Lesson]
 
         func minutes(of row: Int) -> Range<Int>? { periods.indices.contains(row) ? periods[row] : nil }
+
+        /// The place of the lesson at exactly this time, from the top of its first row to the bottom of its last.
+        func card(at time: Range<Int>, origins: [CGFloat], heights: [CGFloat]) -> (y: CGFloat, bottom: CGFloat)? {
+            guard let rows = lessons.first(where: { $0.minutes == time })?.rows,
+                  heights.indices.contains(rows.lowerBound), heights.indices.contains(rows.upperBound) else { return nil }
+            return (origins[rows.lowerBound], origins[rows.upperBound] + heights[rows.upperBound])
+        }
     }
 
     enum Style: Equatable {
         /// Drawn on top. Events that would cover each other share the width.
         case filled(lane: Int, lanes: Int)
-        /// Takes a whole lesson's time: a frame, so that the lesson stays readable. Events with the same time are nested.
+        /// At exactly one lesson's time: a frame, so that the lesson stays readable. Events with the same time are nested.
         case frame(index: Int, count: Int)
-        /// While the layer is off: a thin line around the lessons that a frame takes, without its name. Nested like frames.
+        /// While the layer is off: a thin line around the lesson that a frame takes, without its name. Nested like frames.
         case outline(index: Int)
     }
 
@@ -256,16 +269,12 @@ struct PersonalEventGrid: Equatable {
                 let top = min(box.y, max(previous, bottom - Self.minimumHeight * scale))
                 return (item: box.item, minutes: box.minutes, y: top, bottom: max(bottom, top + Self.leastHeight * scale))
             }
-            let lessons = days[day].lessons.compactMap { rows -> Range<Int>? in
-                guard let start = minutes(day, rows.lowerBound)?.lowerBound, let end = minutes(day, rows.upperBound)?.upperBound,
-                      start < end else { return nil }
-                return start..<end
-            }
+            func card(_ time: Range<Int>) -> (y: CGFloat, bottom: CGFloat)? { days[day].card(at: time, origins: origins, heights: rowHeights) }
             var styles = [Style?](repeating: nil, count: placed.count)
-            // Events at one time, with nothing else beside them, that take a whole lesson.
+            // Events at exactly one lesson's time, with nothing else beside them. A longer one is an ordinary box (user decision).
             for (_, group) in Dictionary(grouping: placed.indices, by: { placed[$0].minutes }) {
                 let time = placed[group[0]].minutes
-                guard lessons.contains(where: { time.lowerBound <= $0.lowerBound && $0.upperBound <= time.upperBound }),
+                guard card(time) != nil,
                       !placed.contains(where: { $0.minutes != time && $0.minutes.overlaps(time) }) else { continue }
                 for (index, member) in group.sorted().enumerated() { styles[member] = .frame(index: index, count: group.count) }
             }
@@ -286,7 +295,10 @@ struct PersonalEventGrid: Equatable {
             }
             close()
             return zip(placed, styles).map { box, style in
-                Box(item: box.item, y: box.y, height: box.bottom - box.y, style: style ?? .filled(lane: 0, lanes: 1))
+                if let style, case .frame = style, let card = card(box.minutes) {
+                    return Box(item: box.item, y: card.y, height: card.bottom - card.y, style: style)
+                }
+                return Box(item: box.item, y: box.y, height: box.bottom - box.y, style: style ?? .filled(lane: 0, lanes: 1))
             }
         }
         rowOrigins = origins
@@ -294,21 +306,15 @@ struct PersonalEventGrid: Equatable {
     }
 
     /// What stays while the layer is off (user decision, 2026-12-23): a thin outline where the layer shows frames. The
-    /// rows keep their places, so an outline ends with the lessons that its event takes. Every event has its own.
+    /// rows keep their places. Every event has its own.
     static func outlines(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat) -> [[Box]] {
         let origins = rowHeights.reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1 + spacing) }
         let shown = PersonalEventGrid(days: days, rowHeights: rowHeights, spacing: spacing, scale: scale).days
         return zip(days, shown).map { day, boxes in
             boxes.compactMap { box in
-                guard case .frame(let index, _) = box.style, let event = box.item.minutes else { return nil }
-                let taken = day.lessons.filter { rows in
-                    guard let start = day.minutes(of: rows.lowerBound)?.lowerBound, let end = day.minutes(of: rows.upperBound)?.upperBound,
-                          start < end else { return false }
-                    return event.lowerBound <= start && end <= event.upperBound
-                }
-                guard let first = taken.map(\.lowerBound).min(), let last = taken.map(\.upperBound).max(),
-                      rowHeights.indices.contains(first), rowHeights.indices.contains(last) else { return nil }
-                return Box(item: box.item, y: origins[first], height: origins[last] + rowHeights[last] - origins[first], style: .outline(index: index))
+                guard case .frame(let index, _) = box.style, let event = box.item.minutes,
+                      let card = day.card(at: event, origins: origins, heights: rowHeights) else { return nil }
+                return Box(item: box.item, y: card.y, height: card.bottom - card.y, style: .outline(index: index))
             }
         }
     }

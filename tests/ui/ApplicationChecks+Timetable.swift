@@ -1608,18 +1608,21 @@ extension ApplicationChecks {
         XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
         XCTAssertEqual(lines.count, 0, "An evening event is a box below the lessons, not a line")
 
-        // An event that takes whole lessons frames them. Without the layer a thin outline stays, and all-day events
-        // keep their boxes; both are only drawn, so the images below show them.
+        // Events at exactly a lesson's time frame it, and a longer one covers the lessons. Without the layer a thin
+        // outline stays, and all-day events keep their boxes; both are only drawn, so the images below show them.
         inPersonalSettings {
             choose(calendarB, on: false)
             choose(calendarC, on: true)
         }
         tab(timetable)
-        let framed = boxes.matching(NSPredicate(format: "label == %@", "架空講習")).firstMatch
+        let framed = boxes.matching(NSPredicate(format: "label == %@", "架空見学")).firstMatch
         XCTAssertTrue(framed.waitForExistence(timeout: 10), app.debugDescription)
-        for title in ["架空説明会", "架空見学"] {
-            XCTAssertTrue(boxes.matching(NSPredicate(format: "label == %@", title)).firstMatch.exists, "Every event at one time keeps its name: " + title)
-        }
+        // The names of a frame are stacked; boxes at one time would start together and share the width.
+        let names = grid.buttons.matching(identifier: framed.identifier).allElementsBoundByIndex.map { (label: $0.label, frame: $0.frame) }
+        XCTAssertEqual(Set(names.map(\.label)), ["架空講習", "架空説明会", "架空見学"], "Every event at one time keeps its name")
+        XCTAssertEqual(Set(names.map { $0.frame.midY.rounded() }).count, 3, "The names are stacked: \(names)")
+        let courses = boxes.matching(NSPredicate(format: "label == %@", "架空講習")).allElementsBoundByIndex.map(\.frame.height)
+        XCTAssertGreaterThan(courses.max() ?? 0, 100, "A longer event is a box over the lessons: \(courses)")
         captureWarningEvidence("personal-events-frame", anchor: visible(framed, navigation: timetable, searchEarlierRows: true))
         visible(personalLayer, navigation: timetable, searchEarlierRows: true).tap()
         XCTAssertTrue(framed.waitForNonExistence(timeout: 10), app.debugDescription)

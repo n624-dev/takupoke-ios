@@ -175,6 +175,10 @@ private struct LessonRowMetrics {
     func subject(_ text: String, _ style: UIFont.TextStyle = .subheadline) -> CGFloat {
         measured(text, .systemFont(ofSize: size(style), weight: .medium))
     }
+    /// At the scaled size itself, because small text has wider letter spacing than large text made smaller.
+    func digits(_ text: String, scale: CGFloat) -> CGFloat {
+        measured(text, .monospacedDigitSystemFont(ofSize: size(.subheadline) * scale, weight: .regular))
+    }
     func detail(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.caption2))) }
     var badge: CGFloat {
         lesson.changed ? Self.badgeSpacing + measured(NextLessonWidgetText.changed, .systemFont(ofSize: size(.caption2), weight: .semibold)) : 0
@@ -326,6 +330,28 @@ private struct CompactLessonRow: View {
     }
 }
 
+/// The periods and time of the first lesson in the small size. English leaves out the word "Periods" where the end
+/// of the time would be cut even in the smallest text.
+private struct SmallPeriodAndTime: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    @Environment(\.showsEveryRow) private var isEnlarged
+    private static let smallestScale: CGFloat = 0.7
+    let lesson: WidgetSnapshot.Lesson
+
+    var body: some View {
+        let full = "\(lesson.periodText)  \(lesson.timeText)"
+        Text(isCut(full) ? "\(NextLessonWidgetText.periodNumbers(lesson.startPeriod, lesson.endPeriod))  \(lesson.timeText)" : full)
+            .font(.subheadline.monospacedDigit()).lineLimit(1).minimumScaleFactor(Self.smallestScale)
+            .accessibilityLabel(full)
+    }
+
+    private func isCut(_ text: String) -> Bool {
+        // Text is enlarged only while the full text fits.
+        !isEnlarged && LessonRowMetrics(lesson, width: width, size: typeSize, small: true).digits(text, scale: Self.smallestScale) + 1 > width
+    }
+}
+
 /// The lessons after the first one, in the small size: a heading and as many rows as the first lesson leaves room
 /// for, otherwise only their number, or nothing. A row has the periods and the subject; the rest has no room.
 private struct SmallLaterLessons: View {
@@ -344,7 +370,8 @@ private struct SmallLaterLessons: View {
     }
 
     private func rows(_ count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        // Close together, so that two lessons fit the 167-point widget in Japanese, whose lines are higher.
+        VStack(alignment: .leading, spacing: 2) {
             // The count stands beside the heading, because a line of its own would cost a lesson.
             HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
                 WidgetHeading(text: NextLessonWidgetText.later)
@@ -353,7 +380,7 @@ private struct SmallLaterLessons: View {
             }
             ForEach(0..<count, id: \.self) { row(lessons[$0]) }
         }
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 
     private func row(_ lesson: WidgetSnapshot.Lesson) -> some View {
@@ -493,8 +520,7 @@ struct NextLessonView: View {
     @ViewBuilder private var smallFirst: some View {
         if case .lessons(let lessons, let inProgress, let showsClass) = today, let lesson = lessons.first {
             WidgetHeading(text: heading(inProgress))
-            Text("\(lesson.periodText)  \(lesson.timeText)").font(.subheadline.monospacedDigit()).lineLimit(1)
-                .minimumScaleFactor(0.7)
+            SmallPeriodAndTime(lesson: lesson)
             Text(lesson.subject).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
             if !lesson.room.isEmpty {
                 Text(lesson.room).font(.caption).foregroundStyle(.secondary).lineLimit(1)
