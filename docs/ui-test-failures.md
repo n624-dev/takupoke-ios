@@ -8309,4 +8309,13 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - iPhone Duo の表の右の空白と、iPad・Duo の区切り線は直った（左右の余白のテストが成功し、画像でも確認した）。`testTimetableCommonClocksAndEventOnlyWeekScale` と `testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` も成功した。
 - localization-26-errors-A：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText` が2回とも `+Settings.swift:406` で失敗した。別の日へのタップは届いたが、どちらの日の詳細も出ず、どちらの日も選ばれていなかった。同じテストは iOS 26 の UI A と iOS 27 の両方では成功した。
   - 推定原因：日ごとに別のポップオーバーがあり、前の日のものが閉じる途中で次の日のものを開くため、開けずに選択が消える。
-  - 対処：ポップオーバーを表に1つだけにし、`popover(item:)` で選んだ日を入れ替える。テストでは切り替えを続けて5回行う。効果は次の実行で確かめる。
+  - 対処（b84488a2）：ポップオーバーを表に1つだけにし、`popover(item:)` で選んだ日を入れ替えた。次の節のとおり、うまくいかなかった。
+
+## 2026-12-23 短いCI 51318789417（b84488a2）
+
+- `testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`：iOS 26・27、日本語・英語の4ジョブとも、最初の試行で2回とも `+Settings.swift:404` で失敗した。詳細は正しい位置に出たが、別の日が `isHittable` にならなかった（`PopoverDismissRegion` が画面全体を覆っていた）。`passthroughViews` が設定されていなかったのか、設定されても効かなかったのかは確かめていない。
+  - 対処：日ごとのポップオーバーに戻した（d71af163 では行を押せた）。別の日を選ぶと、前の日のポップオーバーを UIKit が閉じ終えてから（`presentingViewController` が空になってから）次の日のものを開く。効果は次の実行で確かめる。
+
+## 2026-12-23 短いCI 51324183067（b84488a2）
+
+- Application iOS 27 UI B：`testVoiceOverReadsTimetableCard` が結果を出さずに終わった。時間割の見出しに触れた直後（`phase=heading-touched`）で止まり、テストの実行プロセスが再起動した。ステータス画面にはまだ進んでいない。クラッシュの記録が1件残ったが、どのプロセスのものかは確かめていない。実行マシンの負荷は500を超えていた。原因は分かっていない。

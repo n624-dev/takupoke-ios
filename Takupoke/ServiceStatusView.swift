@@ -7,10 +7,9 @@ struct ServiceStatusView: View {
     @State private var visible = false
     @State private var owner = UUID()
     @State private var selectedDay: ServiceStatusSnapshot.Day?
+    /// The chosen day until its details open, once those of another day have left the screen.
+    @State private var nextDay: ServiceStatusSnapshot.Day?
     @State private var historyRow = PopoverPassthrough.Row()
-    @State private var historyFrames = HistoryFrames()
-    /// The selected day's place in the history grid, for the popover's arrow.
-    @State private var selectedFrame = CGRect.zero
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -57,23 +56,9 @@ struct ServiceStatusView: View {
                                 historyCell(day)
                             }
                         }
-                        .coordinateSpace(.named(HistoryFrames.space))
-                        // One popover for the grid, not one for each day: with two, opening the next while the last
-                        // was closing could leave none open on iOS 26 (51291723392). SwiftUI replaces an item in order.
-                        .popover(item: $selectedDay, attachmentAnchor: .rect(.rect(selectedFrame)),
-                                 arrowEdge: .bottom) { day in
-                            dayDetail(day)
-                                // On iPhone, large text that does not fit next to the grid uses a sheet instead.
-                                .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
-                                .presentationDetents([.medium])
-                                // Another day stays tappable while one is open, so choosing it switches the details (#260).
-                                // The modifier serves the sheet only: a popover still covers the screen with its dismiss region.
-                                .presentationBackgroundInteraction(.enabled)
-                                .background { PopoverPassthrough(role: .popover, row: historyRow).accessibilityHidden(true) }
-                        }
                         // The whole row passes touches through, so a tap beside the days closes the details like a
                         // tap outside. The negative padding also covers the row's own margins.
-                        .background { Color.clear.contentShape(Rectangle()).onTapGesture { selectedDay = nil }.padding(-40).accessibilityHidden(true) }
+                        .background { Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }.padding(-40).accessibilityHidden(true) }
                         .background { PopoverPassthrough(role: .row, row: historyRow).accessibilityHidden(true) }
                         .accessibilityElement(children: .contain)
                         Text("古い日付から順に表示しています。日付を押すと、その日の状態を確認できます。灰色は監視対象外または未確認です。")
@@ -122,13 +107,15 @@ struct ServiceStatusView: View {
             }
         }
         .refreshable { await model.refresh() }
-        // A refresh updates the open day's details, or closes them when the day left the history.
+        // A day that left the history does not reopen when it comes back.
         .onChange(of: model.cache.retained[service]?.value.history) { _, history in
-            guard let id = selectedDay?.id else { return }
-            selectedDay = history?.first { $0.id == id }
+            let ids = Set((history ?? []).map(\.id))
+            if let day = nextDay, !ids.contains(day.id) { nextDay = nil }
+            if let day = selectedDay, !ids.contains(day.id) { selectedDay = nil }
         }
+        .task(id: nextDay?.id) { await openNextDay() }
         .onAppear { visible = true }
-        .onDisappear { visible = false; model.endObserving(owner) }
+        .onDisappear { visible = false; select(nil); model.endObserving(owner) }
         .task(id: visible && scenePhase == .active) {
             guard visible, scenePhase == .active else { model.endObserving(owner); return }
             model.beginObserving(owner)
@@ -145,7 +132,7 @@ struct ServiceStatusView: View {
     /// A day of the history grid. Tapping it (or pointing at it) shows that day's details (#260).
     private func historyCell(_ day: ServiceStatusSnapshot.Day) -> some View {
         let presentation = ServiceStatusSnapshot.historyPresentation(day.state)
-        let selected = selectedDay?.id == day.id
+        let selected = (nextDay ?? selectedDay)?.id == day.id
         return Button {
             select(selected ? nil : day)
         } label: {
@@ -157,22 +144,44 @@ struct ServiceStatusView: View {
         .buttonStyle(.plain)
         // Pointing away closes the day it opened.
         .onHover { inside in
-            if inside { select(day) } else if selectedDay?.id == day.id { selectedDay = nil }
+            if inside { select(day) } else if (nextDay ?? selectedDay)?.id == day.id { select(nil) }
         }
         .accessibilityLabel(Text("\(JapaneseDateDisplay.full(day.date))：\(presentation.title)"))
         .accessibilityHint(Text("その日の状態と停止時間を表示します。"))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("status-monitor-day-\(day.id)")
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(HistoryFrames.space)) } action: {
-            historyFrames.frames[day.id] = $0
-            // The grid reflows when the window's width changes.
-            if selectedDay?.id == day.id { selectedFrame = $0 }
+        .popover(isPresented: Binding(get: { selectedDay?.id == day.id },
+                                      set: { if !$0, selectedDay?.id == day.id { selectedDay = nil } }),
+                 attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
+            dayDetail(day)
+                // Large text that does not fit next to the grid uses a sheet instead.
+                .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
+                .presentationDetents([.medium])
+                // Another day stays tappable while one is open, so choosing it switches the details (#260).
+                // The modifier serves the sheet only: a popover still covers the screen with its dismiss region.
+                .presentationBackgroundInteraction(.enabled)
+                .background { PopoverPassthrough(role: .popover, row: historyRow).accessibilityHidden(true) }
         }
     }
 
+    /// Every day waits in `nextDay` first. Switching could leave none open on iOS 26 (51291723392), probably because
+    /// the next popover opened while the last was closing. One popover for the whole grid instead left the other days
+    /// untappable (51318789417).
     private func select(_ day: ServiceStatusSnapshot.Day?) {
-        // Without a day the last place stays, where the popover closes.
-        if let day, let frame = historyFrames.frames[day.id] { selectedFrame = frame }
+        if let day, day.id == (nextDay ?? selectedDay)?.id { return }
+        nextDay = day
+        selectedDay = nil
+    }
+
+    /// Opens `nextDay` once UIKit has finished closing the last popover. Another choice cancels the wait.
+    private func openNextDay() async {
+        guard let day = nextDay else { return }
+        // Waits at least once: a popover chosen just before may not be on the screen yet.
+        repeat {
+            do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return }
+        } while historyRow.showsPopover
+        guard nextDay?.id == day.id else { return }
+        nextDay = nil
         selectedDay = day
     }
 
@@ -192,18 +201,17 @@ struct ServiceStatusView: View {
 
 }
 
-/// Where each day of the history grid is. Not observed, so measuring the days does not redraw the screen.
-@MainActor
-private final class HistoryFrames {
-    nonisolated static let space = "status-history"
-    var frames: [ServiceStatusSnapshot.Day.ID: CGRect] = [:]
-}
-
 /// Lets touches reach the history row while a popover from it is open (#260). SwiftUI has no such setting for
 /// popovers, so one instance marks the row and another, inside the popover, passes the row to UIKit.
 private struct PopoverPassthrough: UIViewRepresentable {
     enum Role { case row, popover }
-    final class Row { weak var marker: UIView? }
+    @MainActor
+    final class Row {
+        weak var marker: UIView?
+        weak var popover: UIViewController?
+        /// Also true while the popover is closing: UIKit clears the presenter when the dismissal has finished.
+        var showsPopover: Bool { popover?.presentingViewController != nil }
+    }
 
     let role: Role
     let row: Row
@@ -232,8 +240,10 @@ private struct PopoverPassthrough: UIViewRepresentable {
             while let next = responder, !(next is UIViewController) { responder = next.next }
             var controller = responder as? UIViewController
             while let parent = controller?.parent { controller = parent }
+            guard let controller, controller.presentingViewController != nil else { return }
+            row.popover = controller
+            guard let cell else { return }
             // Nil for the sheet that large text uses.
-            guard let cell, let controller, controller.presentingViewController != nil else { return }
             controller.popoverPresentationController?.passthroughViews = [cell]
         }
     }
