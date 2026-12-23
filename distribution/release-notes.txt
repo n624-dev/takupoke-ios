@@ -1,15 +1,9 @@
-・時間割の個人予定を、カレンダーの色の四角で、始まりから終わりまでの時刻に合わせて表示するようにしました。授業とちょうど同じ時間の予定は枠で囲みます。「個人予定」をオフにすると、予定は日付の下に小さく出ます。
-・「設定」→「個人予定」のカレンダーを、アカウントごとに分け、カレンダーの色で選べるようにしました。
-・「次の授業」と「今日の時間割」のウィジェットを「時限・時刻・科目名」の順にそろえ、中サイズでは1件を1行にしました。
-・ウィジェットの長い科目名や教室名は、半角カタカナや略称も使って、なるべく省略せずに表示します。
-・ロック画面の「次の授業」と「カウントダウン」のウィジェットの配置を整えました。
-・変更一覧で、同じ時限の休講と補講を1行にまとめるようにしました。複数のクラスに共通の変更も、1回のタップで詳細が開きます。
-・起動時の時間割の準備の一部を、画面の処理と分けて行うようにしました。
+・「次の授業」と「今日の時間割」のウィジェットが更新されなくなったり、灰色のままになったりする問題に対応しました。
+・この2つのウィジェットの中サイズで、時限と時刻を小さくし、長い科目名は「…」になる前に略称で表示するようにしました。
+・時間割の個人予定を、授業と同じ文字の大きさと中央揃えにしました。
+・個人予定の四角の高さを時間どおりにしました。時間の重ならない予定が横に並ぶことがなくなり、名前が入らない短い予定は色だけで表示します。
 
-• Personal events in the timetable are now boxes in the calendar’s color, placed from their start to their end time. An event at exactly the same time as a lesson is a frame around it. With Personal Events off, events appear in small text below the date.
-• In Settings > Personal Events, calendars are grouped by account and chosen by their color.
-• The next lesson and today’s timetable widgets now show the periods, time and subject in that order, with one line per lesson in the medium size.
-• Widgets use half-width katakana and short names for long subjects and rooms, so that fewer are cut off.
-• Tidied the layout of the next lesson and countdown widgets on the Lock Screen.
-• The list of timetable changes now shows a canceled lesson and the make-up lesson in the same periods in one row. A change shared by several classes opens its details with one tap.
-• Part of the timetable’s preparation at startup now runs apart from the screen’s own work.
+• Addressed the next lesson and today’s timetable widgets no longer updating or staying gray.
+• In the medium size of these two widgets, the periods and time are smaller, and a long subject uses its short name before anything is cut off.
+• Personal events in the timetable now use the text sizes and centered layout of lessons.
+• The box of a personal event is now as high as its time. Events at different times no longer share the width, and one too short for its name shows only its color.

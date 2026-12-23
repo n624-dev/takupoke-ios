@@ -8267,3 +8267,13 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 全体実行の localization-27-fallback：テストの開始前に実行プログラムが落ちた。負荷は約 717、空きメモリは約 73 MB（原因は未確定）。限定実行で通った。
 - duo-inner：`testDuoInnerDisplayShowsTheTimetableSidePane` が両方の実行で失敗した。画面の表示は正しい。カードの下端は 683、画面の高さは 669 で、全体が見えるカードがなかった。edf3e02c でスクロールを足したが、`visible` は横長のウィンドウ（951×669）ではなく縦向きのままのアプリの枠（669×951）で範囲を計算し、カードが見えていると判定してスクロールしなかった。対処：Duo では中央が見えているカードを要素のタップで開く。
 - 限定実行の iOS 26 UI B：`testLessonSyllabusStaysOpenAndReturnsToTheLesson` が2回とも失敗した。アプリの不具合で、ブラウザは5秒以上開いたままだったが、「Close」を押すと授業の詳細まで閉じた。ブラウザが自分を閉じる処理と、`fullScreenCover` の項目を消したときの SwiftUI の処理が重なったとみている（未実証）。対処：授業の詳細からは `SafariPresenter` で UIKit から直接表示し、`fullScreenCover` を使わない。効果は次の実行で確かめる。
+
+### 選択の実行 51097589322（5b362b43）・main の全体実行 51107920414（61ebdc90）と 0.1.648 の公開（2026-12-23）
+- 選択の実行：`testTimetableCommonClocksAndEventOnlyWeekScale`（iOS 26）が日本語（文字の大きさのメニューの「標準」が見つからない）と英語（「No visible list label with room for the vertical drag」）で1回目に失敗し、ジョブ内の再試行で通った。
+- 全体実行の1回目：iOS 26 UI W2 が、テストの開始前に `xcrun simctl list runtimes` の時間切れ（120秒）で止まった。失敗したジョブだけの自動の再実行で通った。
+- 全体実行のジョブ内の再試行で通ったもの（原因は調べていない）：
+  - `testNotificationPermissionPromptAndDenial`（iOS 27、2ジョブ）：通知の許可の画面が出なかった（`ApplicationChecks+CountdownWarnings.swift:235`）。
+  - `testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges`（iOS 27、日本語・英語）：通知のスイッチの操作が終わらなかった（`+Notifications.swift:389`）。
+  - `testNativeSettingsLanguageChangeKeepsSavedClass`（iOS 27、`+Localization.swift:351`）、`testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration`（iOS 27、日本語 `+Notifications.swift:233`・英語 `:198`）、`testChangeRowsRequireSelectionAndConfirmationAndPersistAfterRelaunch`（iOS 27、`SimulatorIdentityTestCase.swift:152`）、`testChangeReviewShowsUnusablePreviousEdit`（iOS 26、同）、`testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`（iOS 27、画面の検索の時間切れ）、`testStoredChangeTargetsRecoverWithoutSelectingTheWorkbook`（iOS 26、`+Navigation.swift:374`）、`testIPadShowsTheTimetableSidePaneAndLinkColumns`（アプリのプロセスIDを取れない）。
+- 公開の1回目 [51187196766](https://github.com/n624-dev/takupoke-ios/actions/runs/51187196766)：Picker UI が25分の制限で止まった。最初のテストがアプリの起動から進まず、負荷は 440〜484、空きメモリは約70MBだった。2回目 [51197148917](https://github.com/n624-dev/takupoke-ios/actions/runs/51197148917) は利用者の `picker_skip` で飛ばし、0.1.648 を公開した。
+- 公開後、実機で「次の授業」のウィジェットが更新されなかった。CI はウィジェットを描いていなかった。[ウィジェット](widget.md)の「描画の検査」に経過と追加した検査を書いた。

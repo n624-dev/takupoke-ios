@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`c1d0577ac83c0d8a13815a91384f122639a372d9e02b38e436423143248889bc`
+`143f71eb8ca44616be17efcc466f1fac45009fe12399f56067d5ad434031ad17`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -21,6 +21,8 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - [Takupoke/WidgetSnapshotBuilder.swift](../../Takupoke/WidgetSnapshotBuilder.swift)
 - [TakupokeWidget/Info.plist](../../TakupokeWidget/Info.plist)
 - [TakupokeWidget/NextLessonWidget.swift](../../TakupokeWidget/NextLessonWidget.swift)
+- [tests/widget/WidgetRenderCheck.swift](../../tests/widget/WidgetRenderCheck.swift)
+- [tools/test-widget.sh](../../tools/test-widget.sh)
 - [TakupokeWidget/TakupokeWidget.entitlements](../../TakupokeWidget/TakupokeWidget.entitlements)
 - [tools/build-ios-app.sh](../../tools/build-ios-app.sh)
 - [tools/build-ios.sh](../../tools/build-ios.sh)
@@ -68,7 +70,8 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - `testWeekShowsMondayToFridayAndTheNextWeekOnWeekends`
 - `testWeekOfThePeriodsLastDayKeepsItsLaterWeekdaysOnlyForTheWeekWidget`
 - `testChangesEventsAndCountdownsFromTheDayOfTheEntry`
-- `testRefreshesAtEveryLessonBoundaryAndAtEachMidnightUntilTheSnapshotEnds`
+- `testTimelineEndsWithTheNextDaySoThatWidgetKitDrawsFewEntriesAtOnce`
+- `testARowTriesTheShortSubjectBeforeItCutsAnything`
 - `testSnapshotInAnotherLanguageIsStale`
 - `testRoundTripAndAltStoreGroupIdentifier`
 - `testWeekCardsCoverTheirPeriodsAndShareLanesOnlyWhileTheyOverlap`

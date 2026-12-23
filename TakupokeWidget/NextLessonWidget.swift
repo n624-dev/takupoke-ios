@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // #251: the Home Screen and Lock Screen widgets. Every widget reads the snapshot the app writes into the
@@ -21,6 +22,9 @@ struct SnapshotEntry: TimelineEntry {
 }
 
 struct SnapshotProvider: TimelineProvider {
+    /// Whether the widget changes at each lesson's start and end, not only at midnight.
+    var showsCurrentLesson = false
+
     func placeholder(in context: Context) -> SnapshotEntry {
         SnapshotEntry(date: Date(), snapshot: nil)
     }
@@ -32,8 +36,9 @@ struct SnapshotProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
         let now = Date()
         let snapshot = WidgetSnapshotStore.load()
-        let dates = [now] + (snapshot?.refreshDates(after: now) ?? [])
-        completion(Timeline(entries: dates.map { SnapshotEntry(date: $0, snapshot: snapshot) }, policy: .atEnd))
+        let dates = [now] + (snapshot?.timelineDates(after: now, lessons: showsCurrentLesson) ?? [])
+        completion(Timeline(entries: dates.map { SnapshotEntry(date: $0, snapshot: snapshot) },
+                            policy: .after(WidgetSnapshot.reloadDate(after: now))))
     }
 }
 
@@ -84,30 +89,84 @@ private extension WidgetSnapshot.Lesson {
     var periodText: String { NextLessonWidgetText.period(startPeriod, endPeriod) }
 }
 
-/// The periods in a column as wide as two one-digit periods, so the subjects line up.
-private struct PeriodLabel: View {
+/// The small gray text before a subject: the periods and the time, each as wide as its widest usual text, so
+/// the subjects line up. The medium size, with one line per lesson, sets them smaller than its room.
+private struct LeadingLabel: View {
+    @ScaledMetric(relativeTo: .caption) private var smallSize = LessonRowMetrics.smallSize
     let text: String
+    let widest: String
+    let small: Bool
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Text(NextLessonWidgetText.period(7, 8)).hidden().accessibilityHidden(true)
+            Text(verbatim: widest).hidden().accessibilityHidden(true)
             Text(text)
         }
-        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+        .font((small ? Font.system(size: smallSize) : .caption).monospacedDigit())
+        .foregroundStyle(.secondary).lineLimit(1).fixedSize()
     }
 }
 
-/// The time between the periods and the subject, as wide as any time, so the subjects line up.
-private struct TimeLabel: View {
-    let text: String
+private extension EnvironmentValues {
+    /// The width of the widget's content, by which a lesson row chooses its spellings.
+    @Entry var rowWidth: CGFloat = 0
+}
 
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Text(verbatim: "00:00〜00:00").hidden().accessibilityHidden(true)
-            Text(text)
+private extension View {
+    func measuresRowWidth() -> some View {
+        GeometryReader { proxy in
+            environment(\.rowWidth, proxy.size.width).frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
-        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).fixedSize()
     }
+}
+
+/// Measures a lesson row's text, so that a row is laid out once. Nested ViewThatFits rows, with every spelling of
+/// the subject and room in every row count, were the likely reason that iOS stopped drawing the lesson widgets (0.1.648).
+@MainActor
+private struct LessonRowMetrics {
+    static let smallSize: CGFloat = 10
+    static let spacing: CGFloat = 6
+    static let badgeSpacing: CGFloat = 4
+    /// The least room for a name that ends in 「…」.
+    static let cutWidth: CGFloat = 32
+    static let widestTime = "00:00〜00:00"
+    static var widestPeriod: String { NextLessonWidgetText.period(7, 8) }
+
+    let lesson: WidgetSnapshot.Lesson
+    let width: CGFloat
+    let small: Bool
+    let traits: UITraitCollection
+
+    init(_ lesson: WidgetSnapshot.Lesson, width: CGFloat, size: DynamicTypeSize, small: Bool) {
+        self.lesson = lesson
+        self.width = width
+        self.small = small
+        traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+    }
+
+    private func size(_ style: UIFont.TextStyle) -> CGFloat {
+        UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize
+    }
+
+    private func measured(_ text: String, _ font: UIFont) -> CGFloat {
+        ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    }
+
+    private func leading(_ text: String, widest: String) -> CGFloat {
+        let points = small ? UIFontMetrics(forTextStyle: .caption1).scaledValue(for: Self.smallSize, compatibleWith: traits) : size(.caption1)
+        let font = UIFont.monospacedDigitSystemFont(ofSize: points, weight: .regular)
+        return max(measured(text, font), measured(widest, font)) + Self.spacing
+    }
+
+    var period: CGFloat { leading(lesson.periodText, widest: Self.widestPeriod) }
+    var time: CGFloat { leading(lesson.timeText, widest: Self.widestTime) }
+    func subject(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.subheadline), weight: .medium)) }
+    func detail(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.caption2))) }
+    var badge: CGFloat {
+        lesson.changed ? Self.badgeSpacing + measured(NextLessonWidgetText.changed, .systemFont(ofSize: size(.caption2), weight: .semibold)) : 0
+    }
+    /// The symbol of a change; a little more than its width.
+    var symbol: CGFloat { lesson.changed ? Self.spacing + size(.caption2) * 1.5 : 0 }
 }
 
 private extension View {
@@ -146,72 +205,96 @@ private struct EnlargedToFit: ViewModifier {
 private struct LessonRow: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    @Environment(\.showsEveryRow) private var isEnlarged
     let lesson: WidgetSnapshot.Lesson
     let showsClass: Bool
     var ended = false
 
     var body: some View {
-        // The time follows the periods; it moves below only when the subject would be cut.
-        ViewThatFits(in: .horizontal) {
-            row(lesson.subject)
-            // A long room is shortened in its own line and does not move the time.
-            ForEach(Array(lesson.subjects.enumerated()), id: \.offset) { _, subject in row(subject, cutsDetails: true) }
-            ForEach(Array(lesson.subjects.enumerated()), id: \.offset) { _, subject in
-                row(subject, timeBeside: false, cutsDetails: true)
-            }
-        }
-        .opacity(ended ? 0.5 : 1)
-    }
-
-    private func row(_ subject: String, timeBeside: Bool = true, cutsDetails: Bool = false) -> some View {
-        let details = lesson.rooms.map { room in
-            ((timeBeside ? [] : [lesson.timeText]) + [room] + (showsClass ? [lesson.className] : []))
-                .filter { !$0.isEmpty }.joined(separator: "  ")
-        }
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            PeriodLabel(text: lesson.periodText)
-            if timeBeside { TimeLabel(text: lesson.timeText) }
+        let layout = layout
+        HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+            LeadingLabel(text: lesson.periodText, widest: LessonRowMetrics.widestPeriod, small: small)
+            if layout.timeBeside { LeadingLabel(text: lesson.timeText, widest: LessonRowMetrics.widestTime, small: small) }
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 4) {
-                    Text(subject).font(.subheadline.weight(.medium)).lineLimit(1).accessibilityLabel(lesson.subject)
+                HStack(spacing: LessonRowMetrics.badgeSpacing) {
+                    Text(layout.subject).font(.subheadline.weight(.medium)).lineLimit(1).accessibilityLabel(lesson.subject)
                     if lesson.changed { ChangedBadge() }
                 }
-                if !details[0].isEmpty {
+                if !layout.details.isEmpty {
                     // The room may take a second line at the accessibility sizes, except in the low medium size.
-                    FittingSpelling(values: details).font(.caption2).foregroundStyle(.secondary)
+                    Text(layout.details).font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(typeSize.isAccessibilitySize && family != .systemMedium ? 2 : 1)
-                        .frame(idealWidth: cutsDetails ? 0 : nil, maxWidth: .infinity, alignment: .leading)
+                        .accessibilityLabel(details(lesson.room, timeBeside: layout.timeBeside))
                 }
             }
             Spacer(minLength: 0)
         }
+        .opacity(ended ? 0.5 : 1)
+    }
+
+    private var small: Bool { family == .systemMedium }
+
+    private func details(_ room: String, timeBeside: Bool) -> String {
+        ((timeBeside ? [] : [lesson.timeText]) + [room] + (showsClass ? [lesson.className] : [])).filter { !$0.isEmpty }.joined(separator: "  ")
+    }
+
+    /// The time follows the periods; it moves below only when even the shortest subject would be cut.
+    /// A long room is shortened in its own line and does not move the time.
+    private var layout: (timeBeside: Bool, subject: String, details: String) {
+        // Text is enlarged only while the full names fit.
+        if isEnlarged { return (true, lesson.subject, details(lesson.room, timeBeside: true)) }
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: small)
+        let below = width - metrics.period, beside = below - metrics.time
+        func subject(_ width: CGFloat) -> String? { lesson.subjects.first { metrics.subject($0) + metrics.badge <= width } }
+        let short = subject(beside)
+        let timeBeside = short != nil
+        let rooms = lesson.rooms.map { details($0, timeBeside: timeBeside) }
+        return (timeBeside, short ?? subject(below) ?? lesson.subjects.last ?? lesson.subject,
+                rooms.first { metrics.detail($0) <= (timeBeside ? beside : below) } ?? rooms.last ?? "")
     }
 }
 
 /// One lesson in one line, for the medium size: the periods, time and subject, with the room at the end.
 private struct CompactLessonRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
     let lesson: WidgetSnapshot.Lesson
     let showsClass: Bool
     var ended = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            // The full subject with the longest room that fits, then the shorter subjects.
-            ForEach(Array(lesson.subjects.enumerated()), id: \.offset) { _, subject in
-                ForEach(Array(lesson.rooms.enumerated()), id: \.offset) { _, room in line(subject, room) }
+        Group {
+            if let names {
+                line(names.subject, names.room)
+            } else {
+                // Large text takes a second line instead of losing the subject.
+                LessonRow(lesson: lesson, showsClass: showsClass)
             }
-            line(lesson.subjects.last ?? lesson.subject, lesson.rooms.last ?? lesson.room, cutsDetails: true)
-            // Large text takes a second line instead of losing the subject.
-            LessonRow(lesson: lesson, showsClass: showsClass)
         }
         .opacity(ended ? 0.5 : 1)
         .accessibilityElement(children: .combine)
     }
 
-    private func line(_ subject: String, _ room: String, cutsDetails: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            PeriodLabel(text: lesson.periodText)
-            TimeLabel(text: lesson.timeText)
+    /// The first spellings that fit the line, otherwise the shortest ones when only the class and room are cut.
+    private var names: (subject: String, room: String)? {
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: true)
+        let free = width - metrics.period - metrics.time - metrics.symbol
+        let className = showsClass ? metrics.detail(lesson.className) : 0
+        let shown = lesson.spellings { subject, room in
+            let details = [className, room.isEmpty ? 0 : metrics.detail(room)].filter { $0 > 0 }
+            return metrics.subject(subject) + details.reduce(0) { $0 + LessonRowMetrics.spacing + $1 } <= free
+        }
+        if let shown { return shown }
+        guard let subject = lesson.subjects.last, let room = lesson.rooms.last, showsClass || !room.isEmpty,
+              metrics.subject(subject) + LessonRowMetrics.spacing + LessonRowMetrics.cutWidth <= free else { return nil }
+        return (subject, room)
+    }
+
+    private func line(_ subject: String, _ room: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+            LeadingLabel(text: lesson.periodText, widest: LessonRowMetrics.widestPeriod, small: true)
+            LeadingLabel(text: lesson.timeText, widest: LessonRowMetrics.widestTime, small: true)
             Text(subject).font(.subheadline.weight(.medium)).lineLimit(1).layoutPriority(1).accessibilityLabel(lesson.subject)
             // A symbol, because a tinted Home Screen removes the color.
             if lesson.changed {
@@ -222,12 +305,12 @@ private struct CompactLessonRow: View {
                 Spacer(minLength: 0)
             } else {
                 // The class is cut before the room.
-                HStack(spacing: 6) {
+                HStack(spacing: LessonRowMetrics.spacing) {
                     if showsClass { Text(lesson.className) }
                     if !room.isEmpty { Text(room).layoutPriority(1).accessibilityLabel(lesson.room) }
                 }
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                .frame(idealWidth: cutsDetails ? 32 : nil, maxWidth: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
     }
@@ -266,7 +349,7 @@ private struct FittingRows<Row: View>: View {
 struct NextLessonWidget: Widget {
     var body: some WidgetConfiguration {
         // The kind is the #250 prototype's, so widgets already on the Home Screen are kept.
-        StaticConfiguration(kind: "NextLesson", provider: SnapshotProvider()) { entry in
+        StaticConfiguration(kind: "NextLesson", provider: SnapshotProvider(showsCurrentLesson: true)) { entry in
             NextLessonView(entry: entry)
         }
         .configurationDisplayName(NextLessonWidgetText.name)
@@ -288,7 +371,7 @@ struct NextLessonView: View {
         case .accessoryCircular: circular.widgetFrame()
         case .accessoryRectangular: rectangular.widgetFrame(.leading)
         case .systemSmall: VStack(alignment: .leading, spacing: 4) { small }.enlargedToFit(wraps: showsMessage).widgetFrame()
-        default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage).widgetFrame()
+        default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage).measuresRowWidth().widgetFrame()
         }
     }
 
@@ -398,7 +481,7 @@ struct NextLessonView: View {
 
 struct TodayTimetableWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "TodayTimetable", provider: SnapshotProvider()) { entry in
+        StaticConfiguration(kind: "TodayTimetable", provider: SnapshotProvider(showsCurrentLesson: true)) { entry in
             TodayTimetableView(entry: entry)
         }
         .configurationDisplayName(NextLessonWidgetText.todayName)
@@ -442,6 +525,7 @@ struct TodayTimetableView: View {
             }
         }
         .enlargedToFit(family != .systemMedium, wraps: showsMessage)
+        .measuresRowWidth()
         .widgetFrame()
     }
 }

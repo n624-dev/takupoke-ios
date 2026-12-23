@@ -101,7 +101,10 @@ struct PersonalEventGrid: Equatable {
     let days: [[Box]]
 
     static let hourHeight: CGFloat = 28
-    private static let lessonMinimum: CGFloat = 15
+    /// An event is as high as its time; only one of a few minutes grows to this, to be seen and touched.
+    static let minimumHeight: CGFloat = 6
+    /// The least of it that is left between two other events.
+    private static let leastHeight: CGFloat = 3
     private static let fold: CGFloat = 6
     /// A break shorter than this keeps the ordinary space between two rows.
     private static let openedBreak = 30
@@ -158,13 +161,13 @@ struct PersonalEventGrid: Equatable {
                 }
                 points.append(Point(minute: end, y: points[points.count - 1].y + length * scale))
             }
-            // A short event is taller than its time. Only the space after the opening grows, not the time itself.
+            // An event of a few minutes is taller than its time. Only the space after the opening grows, not the time itself.
             var end = points[points.count - 1].y
             for (items, interval) in zip(timed, intervals) {
                 guard let interval else { continue }
                 for minutes in items.compactMap(\.minutes)
                 where interval.after <= minutes.lowerBound && minutes.upperBound <= upper && (minutes.lowerBound < upper || !beforeRow) {
-                    let bottom = Self.y(minutes.lowerBound, on: points, startsEvent: true) + Self.hourHeight * scale
+                    let bottom = Self.y(minutes.lowerBound, on: points, startsEvent: true) + Self.minimumHeight * scale
                     end = max(end, bottom + (beforeRow ? (Self.fold - 2) * scale : 0))
                 }
             }
@@ -230,16 +233,24 @@ struct PersonalEventGrid: Equatable {
                 guard let minutes = item.minutes else { return nil }
                 let top = Self.y(minutes.lowerBound, on: points, startsEvent: true)
                 let end = minutes.isEmpty ? top : max(top, Self.y(minutes.upperBound, on: points, startsEvent: false))
-                let onLessons = clocked[day].contains { row in
-                    guard let time = days[day].periods[row] else { return false }
-                    return time.contains(minutes.lowerBound) || (time.lowerBound < minutes.upperBound && minutes.upperBound <= time.upperBound)
-                }
-                let opened = openings.values.contains { opening in
-                    guard let first = opening.points.first, let last = opening.points.last else { return false }
-                    return first.minute <= minutes.lowerBound && minutes.upperBound <= last.minute
-                }
-                let minimum = onLessons || !opened ? Self.lessonMinimum : Self.hourHeight
-                return (item, minutes, top, max(end, top + minimum * scale))
+                return (item, minutes, top, max(end, top + Self.minimumHeight * scale))
+            }
+            // What a short event grows by ends at the next event and goes on above its start instead, down to the
+            // event before it, so that only events at the same time share the width.
+            .map { box in
+                let own = box.minutes.isEmpty ? box.y : Self.y(box.minutes.upperBound, on: points, startsEvent: false)
+                guard own - box.y < Self.minimumHeight * scale else { return box }
+                let others = timed[day].compactMap(\.minutes).filter { $0 != box.minutes }
+                let next = others.filter { $0.lowerBound > box.minutes.lowerBound && $0.lowerBound >= box.minutes.upperBound }
+                    .map { Self.y($0.lowerBound, on: points, startsEvent: true) }.min() ?? .infinity
+                guard next < box.bottom else { return box }
+                let bottom = max(own, next)
+                let previous = others.filter { $0.lowerBound < box.minutes.lowerBound && $0.upperBound <= box.minutes.lowerBound }.map {
+                    max(Self.y($0.upperBound, on: points, startsEvent: false),
+                        min(box.y, Self.y($0.lowerBound, on: points, startsEvent: true) + Self.minimumHeight * scale))
+                }.max() ?? 0
+                let top = min(box.y, max(previous, bottom - Self.minimumHeight * scale))
+                return (item: box.item, minutes: box.minutes, y: top, bottom: max(bottom, top + Self.leastHeight * scale))
             }
             let lessons = days[day].lessons.compactMap { rows -> Range<Int>? in
                 guard let start = minutes(day, rows.lowerBound)?.lowerBound, let end = minutes(day, rows.upperBound)?.upperBound,

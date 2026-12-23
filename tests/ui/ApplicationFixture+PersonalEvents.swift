@@ -35,7 +35,12 @@ actor FixturePersonalEventSource: PersonalEventSource {
                                             location: nil, span: .allDay(first: day, last: day), color: Self.first.color))
                 result.append(timed("架空面談", 9 * 60, 10 * 60, Self.first, location: "架空会議室"))
             }
-            if calendars.contains(Self.second.id) { result.append(timed("架空夜の予定", 20 * 60, 21 * 60, Self.second)) }
+            if calendars.contains(Self.second.id) {
+                // Half an hour just after the lessons, five minutes, and an evening event: at no time together.
+                result.append(timed("架空通院", 16 * 60, 16 * 60 + 30, Self.second))
+                result.append(timed("架空連絡", 18 * 60, 18 * 60 + 5, Self.second))
+                result.append(timed("架空夜の予定", 20 * 60, 21 * 60 + 30, Self.second))
+            }
             day = next
         }
         return result

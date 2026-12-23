@@ -105,15 +105,15 @@ final class PersonalEventsTests: XCTestCase {
 
     func testTimeOutsideTheLessonsOpensOnlyForItsEventsAndFoldsTheRest() {
         let morning = grid([[item(450, 500)], []])  // 7:30–8:20
-        assertBox(morning.days[0][0], 0, 28)
-        XCTAssertEqual(morning.rowOrigins[0], 28 + 4 + 2, accuracy: 0.01)
-        XCTAssertEqual(morning.rowOrigins.map { $0 - morning.rowOrigins[0] }, ordinaryOrigins)
+        assertBox(morning.days[0][0], 0, 50.0 / 60 * 28)
+        XCTAssertEqual(morning.rowOrigins[0], 50.0 / 60 * 28 + 4 + 2, accuracy: 0.01)
+        for (row, y) in morning.rowOrigins.enumerated() { XCTAssertEqual(y - morning.rowOrigins[0], ordinaryOrigins[row], accuracy: 0.01) }
 
         let lunch = grid([[], [item(725, 765)]])  // 12:05–12:45
         XCTAssertEqual(Array(lunch.rowOrigins.prefix(4)), Array(ordinaryOrigins.prefix(4)))
         let start: CGFloat = 296 + 5 * 28 / 60
-        assertBox(lunch.days[1][0], start, 28)
-        XCTAssertEqual(lunch.rowOrigins[4], start + 28 + 4 + 2, accuracy: 0.01)
+        assertBox(lunch.days[1][0], start, 40.0 / 60 * 28)
+        XCTAssertEqual(lunch.rowOrigins[4], start + 40.0 / 60 * 28 + 5 * 28 / 60 + 2, accuracy: 0.01)
 
         let evening = grid([[item(990, 1080)], [item(1170, 1260)]])  // 16:30–18:00 and 19:30–21:00
         assertBox(evening.days[0][0], 592 + 4, 42)
@@ -132,15 +132,32 @@ final class PersonalEventsTests: XCTestCase {
         XCTAssertEqual(box.style, .filled(lane: 0, lanes: 1))
     }
 
-    func testAShortEventGrowsAloneAndSitsBesideTheOneItReaches() {
+    func testShortEventsKeepTheirTimeDownToASmallMinimum() {
         // 17:00–17:10 on one day; an hour from 17:00 on another keeps its own height.
         let value = grid([[item(1020, 1030)], [item(1020, 1080)]])
-        assertBox(value.days[0][0], 596, 28)
+        assertBox(value.days[0][0], 596, 6)
         assertBox(value.days[1][0], 596, 28)
         XCTAssertEqual(grid([[item(660, 675)]]).days[0][0].height, 15.0 / 45 * 72, accuracy: 0.01)
-        XCTAssertEqual(grid([[item(660, 665)]]).days[0][0].height, 15, accuracy: 0.01)
-        XCTAssertEqual(grid([[item(660, 660)]]).days[0][0].height, 15, accuracy: 0.01)
-        XCTAssertEqual(grid([[item(1020, 1030), item(1035, 1100)]]).days[0].map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2)])
+        XCTAssertEqual(grid([[item(660, 665)]]).days[0][0].height, 5.0 / 45 * 72, accuracy: 0.01)
+        XCTAssertEqual(grid([[item(660, 660)]]).days[0][0].height, 6, accuracy: 0.01)
+        // The height added to a short event ends where the next one starts.
+        let close = grid([[item(1020, 1030), item(1031, 1100)]]).days[0]
+        XCTAssertEqual(close.map(\.style), [.filled(lane: 0, lanes: 1), .filled(lane: 0, lanes: 1)])
+        XCTAssertLessThanOrEqual(close[0].bottom, close[1].y + 0.01)
+        XCTAssertEqual(close[0].height, 6, accuracy: 0.01)
+        // A ten-minute break is drawn 2 points high; its event stays above the one that starts with the lesson.
+        let breakTime = grid([[item(620, 630), item(630, 645)]]).days[0]
+        XCTAssertEqual(breakTime.map(\.style), [.filled(lane: 0, lanes: 1), .filled(lane: 0, lanes: 1)])
+        assertBox(breakTime[0], 142, 6)
+        assertBox(breakTime[1], 148, 24)
+    }
+
+    func testEventsAfterTheLessonsShareTheWidthOnlyWhenTheirTimesOverlap() {
+        // 16:00–16:30 and 19:00–21:30: the folded time between them keeps them apart.
+        let apart = grid([[item(960, 990), item(1140, 1290)]]).days[0]
+        assertBox(apart[0], 592, 14)
+        assertBox(apart[1], 592 + 14 + 6, 70)
+        XCTAssertEqual(grid([[item(960, 990), item(985, 1050)]]).days[0].map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2)])
     }
 
     func testEventsAcrossTheEdgeOfTheLessonsAndMidnight() {
@@ -162,7 +179,7 @@ final class PersonalEventsTests: XCTestCase {
         assertBox(value.days[0][0], 0, 56)
         assertBox(value.days[2][0], 62, 112, .filled(lane: 0, lanes: 2))
         assertBox(value.days[2][1], 62 + 56, 84, .filled(lane: 1, lanes: 2))
-        assertBox(value.days[1][0], 62 + 28, 28)
+        assertBox(value.days[1][0], 62 + 28, 7)
         assertBox(value.days[0][1], 62 + 140 + 6, 42)
         XCTAssertEqual(value.height, 250, accuracy: 0.01)
         XCTAssertEqual(PersonalEventGrid(days: [], rowHeights: [], spacing: 2, scale: 1).height, 0)
@@ -186,8 +203,8 @@ final class PersonalEventsTests: XCTestCase {
     func testLargerTextScalesEveryPartOfAnOpening() {
         let large = PersonalEventGrid(days: [.init(items: [item(450, 500)], periods: Self.ordinary, lessons: [])],
                                       rowHeights: Array(repeating: 144, count: 8), spacing: 2, scale: 2)
-        assertBox(large.days[0][0], 0, 56)
-        XCTAssertEqual(large.rowOrigins[0], 56 + 8 + 2, accuracy: 0.01)
+        assertBox(large.days[0][0], 0, 50.0 / 60 * 56)
+        XCTAssertEqual(large.rowOrigins[0], 50.0 / 60 * 56 + 8 + 2, accuracy: 0.01)
     }
 
     func testCalendarChoicesRoundTripAndStartEmpty() {

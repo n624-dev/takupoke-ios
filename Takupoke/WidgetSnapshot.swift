@@ -29,6 +29,14 @@ struct WidgetSnapshot: Codable, Equatable {
 
         var subjects: [String] { [subject] + (otherSubjects ?? []) }
         var rooms: [String] { [room] + (otherRooms ?? []) }
+
+        /// The first spellings that fit one line together: the full subject with each room, then each shorter subject.
+        func spellings(fitting fits: (_ subject: String, _ room: String) -> Bool) -> (subject: String, room: String)? {
+            for subject in subjects {
+                for room in rooms where fits(subject, room) { return (subject, room) }
+            }
+            return nil
+        }
     }
 
     struct Cell: Codable, Equatable {
@@ -284,19 +292,21 @@ struct WidgetSnapshot: Codable, Equatable {
     /// Whether the snapshot was written for a range that includes the day of `date`.
     func covers(_ date: Date) -> Bool { entry(for: Self.dayString(date)) != nil }
 
-    /// The times after `date` at which a widget's content changes: each lesson's start and end, and
-    /// every midnight in Japan through the day after the last covered day (when the snapshot becomes stale).
-    func refreshDates(after date: Date) -> [Date] {
-        var dates = Set(days.flatMap { $0.lessons.flatMap { [$0.start, $0.end] } }.filter { $0 > date })
-        if let last = days.map(\.day).max(), let end = Self.day(last, adding: 1).flatMap(Self.date(of:)) {
-            var midnight = Self.japanCalendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0, second: 0),
-                                                       matchingPolicy: .nextTime)
-            while let current = midnight, current <= end {
-                dates.insert(current)
-                midnight = Self.japanCalendar.date(byAdding: .day, value: 1, to: current)
-            }
-        }
-        return dates.sorted()
+    /// The times after `date` at which a widget's content changes, through the end of the next day: each
+    /// midnight in Japan and, for a widget that shows the current lesson, each lesson's start and end.
+    /// WidgetKit draws the widget for every one of them at once and stops an extension that takes too much
+    /// time or memory, so they do not go on to the end of the snapshot; `reloadDate` asks for the next ones.
+    func timelineDates(after date: Date, lessons: Bool) -> [Date] {
+        guard covers(date) else { return [] }
+        let midnights = [1, 2].compactMap { Self.day(Self.dayString(date), adding: $0).flatMap(Self.date(of:)) }
+        guard let end = midnights.last else { return [] }
+        let boundaries = lessons ? days.flatMap { $0.lessons.flatMap { [$0.start, $0.end] } } : []
+        return Set(boundaries.filter { date < $0 && $0 < end } + midnights).sorted()
+    }
+
+    /// The next midnight in Japan. The dates above go on for another day, in case WidgetKit comes later.
+    static func reloadDate(after date: Date) -> Date {
+        day(dayString(date), adding: 1).flatMap(Self.date(of:)) ?? date.addingTimeInterval(86_400)
     }
 }
 

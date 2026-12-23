@@ -100,6 +100,7 @@ jobs:
           bash -n tools/test-materials.sh
           bash -n tools/test-parsing.sh
           bash -n tools/test-picker-ui.sh
+          bash -n tools/test-widget.sh
           bash -n tools/test-app-ui.sh
           bash -n tools/test-manual-ui.sh
           bash -n tools/simulator-ci-trace.sh
@@ -173,12 +174,14 @@ jobs:
   widget-build:
     name: Widget build
     needs: [checks, plan]
-    # The UI test app has no widget extension; this finds its build errors before publishing.
+    # The UI test app has no widget extension; this finds its build errors, and draws every widget to find
+    # one that takes too much time or memory for iOS, before publishing.
     if: (github.event_name != 'workflow_dispatch' || inputs.review_run == '') && needs.plan.outputs.widget_build == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TKPK_SIMULATOR_FRONTEND: headless
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,6 +198,23 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/widget-build" -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
           test -x "$RUNNER_TEMP/widget-build/Build/Products/Debug-iphoneos/Takupoke.app/PlugIns/TakupokeWidget.appex/TakupokeWidget"
+      - name: Draw every widget and measure its time and memory
+        run: bash tools/test-widget.sh "$RUNNER_TEMP/widget-images/current"
+      - name: Compare with the widgets of 0.1.648, which stopped on an iPhone
+        # 2026-12-23: shows whether this check would have found that failure. It never decides the result; remove it once known.
+        if: always()
+        continue-on-error: true
+        run: |
+          git fetch --no-tags --depth 1 origin 61ebdc90a411e9ce55a435fb7b97082052c2fa70
+          bash tools/test-widget.sh "$RUNNER_TEMP/widget-images/0.1.648" 61ebdc90a411e9ce55a435fb7b97082052c2fa70
+      - name: Keep the images of the fictional widgets
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: widget-images-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/widget-images/
+          if-no-files-found: error
+          retention-days: 3
 
   simulator-27-a:
     name: Application iOS ${{ matrix.ios }} UI ${{ matrix.shard }}

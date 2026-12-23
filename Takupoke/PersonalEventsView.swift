@@ -193,30 +193,61 @@ struct PersonalEventHeader: View {
     }
 }
 
-/// The time a box can show below its name without wrapping it: the whole range on one line, the range on
-/// three lines, only the start, or nothing.
+/// What a box can show: nothing when its name does not fit the height, otherwise the name and below it the
+/// whole time range on one line, the range on three lines, only the start, or no time.
 @MainActor
 struct PersonalEventBoxText {
+    let showsName: Bool
     let time: [String]
+    let timeSize: CGFloat
 
-    init(_ item: PersonalEventDay.Item, width: CGFloat, height: CGFloat, name: UIFont, clock font: UIFont) {
-        guard let minutes = item.minutes else { time = []; return }
+    /// The sizes of a lesson card's subject and time (TimetableView.gridCard).
+    static let nameSize: CGFloat = 11, clockSize: CGFloat = 8.5
+    static let spacing: CGFloat = 1
+
+    init(_ item: PersonalEventDay.Item, width: CGFloat, height: CGFloat, scale: CGFloat) {
         let measurements = ApplicationData.shared.textMeasurements
+        let name = Self.nameFont(scale), clock = UIFont.systemFont(ofSize: Self.clockSize * scale)
+        showsName = name.lineHeight <= height + 0.5
+        guard showsName, let minutes = item.minutes else { time = []; timeSize = clock.pointSize; return }
         let start = Self.clock(minutes.lowerBound), end = Self.clock(minutes.upperBound)
         let separator = JapaneseDateDisplay.isEnglish(JapaneseDateDisplay.locale) ? "–" : "〜"
-        func fits(_ lines: [String], below nameHeight: CGFloat) -> Bool {
-            nameHeight + CGFloat(lines.count) * font.lineHeight + 2 <= height
-                && lines.allSatisfy { measurements.fits($0, font: font, width: width, lines: 1) }
+        func fits(_ lines: [String], below nameHeight: CGFloat, shrink: CGFloat = 1) -> Bool {
+            nameHeight + CGFloat(lines.count) * (clock.lineHeight + Self.spacing) <= height
+                && lines.allSatisfy { measurements.fits($0, font: clock, width: width / shrink, lines: 1) }
         }
         let whole = measurements.height(item.event.title, font: name, width: width)
+        // As on a lesson card, and shrunk a little like there before the range is split.
+        let range = Self.cardClock(minutes.lowerBound) + separator + Self.cardClock(minutes.upperBound)
+        var size = clock.pointSize
         if minutes.isEmpty { time = fits([start], below: name.lineHeight) ? [start] : [] }
-        else if fits([start + separator + end], below: name.lineHeight) { time = [start + separator + end] }
-        else if fits([start, separator, end], below: whole) { time = [start, separator, end] }
+        else if fits([range], below: name.lineHeight, shrink: Self.smallestShrink) {
+            time = [range]
+            let available = width - 2 * scale
+            if !measurements.fits(range, font: clock, width: available, lines: 1) {
+                size *= max(Self.smallestShrink, available / max(1, (range as NSString).size(withAttributes: [.font: clock]).width))
+            }
+        } else if fits([start, separator, end], below: whole) { time = [start, separator, end] }
         else { time = fits([start], below: whole) ? [start] : [] }
+        timeSize = size
     }
+
+    private static let smallestShrink: CGFloat = 0.85
+
+    static func nameFont(_ scale: CGFloat) -> UIFont { .systemFont(ofSize: nameSize * scale, weight: .semibold) }
 
     /// Without a leading zero, as a narrow box has no room for one. The end of a day is 24:00.
     static func clock(_ minute: Int) -> String { String(format: "%d:%02d", minute / 60, minute % 60) }
+
+    /// With the leading zero of a lesson card's time.
+    private static func cardClock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
+}
+
+/// A box with a taller area for touches, because the box of a short event is only as high as its time.
+private struct PersonalEventTouchArea: Shape {
+    let height: CGFloat
+
+    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: 0, dy: min(0, (rect.height - height) / 2))) }
 }
 
 /// The timed events of one day over its lessons, which stay where they are.
@@ -228,8 +259,7 @@ struct PersonalEventBoxes: View {
     let open: () -> Void
     @Environment(\.colorScheme) private var scheme
 
-    private var nameFont: UIFont { .systemFont(ofSize: 11 * scale, weight: .semibold) }
-    private var clockFont: UIFont { .systemFont(ofSize: 9 * scale) }
+    private var nameFont: UIFont { PersonalEventBoxText.nameFont(scale) }
 
     var body: some View {
         ForEach(Array(boxes.enumerated()), id: \.offset) { _, box in
@@ -242,25 +272,30 @@ struct PersonalEventBoxes: View {
 
     private func filled(_ box: PersonalEventGrid.Box, lane: Int, lanes: Int) -> some View {
         let laneWidth = width / CGFloat(lanes)
-        let text = PersonalEventBoxText(box.item, width: laneWidth - 4, height: box.height, name: nameFont, clock: clockFont)
-        let nameHeight = box.height - 2 - CGFloat(text.time.count) * clockFont.lineHeight
-        let shape = RoundedRectangle(cornerRadius: 6)
+        let text = PersonalEventBoxText(box.item, width: laneWidth - 4, height: box.height, scale: scale)
+        let clockFont = UIFont.systemFont(ofSize: text.timeSize)
+        let nameHeight = box.height - CGFloat(text.time.count) * (clockFont.lineHeight + PersonalEventBoxText.spacing)
+        // A lesson card's corners, as far as the height allows.
+        let shape = RoundedRectangle(cornerRadius: min(10, box.height / 2))
         return button(box.item) {
-            VStack(spacing: 0) {
-                Text(verbatim: box.item.event.title)
-                    .font(Font(nameFont))
-                    .lineLimit(max(1, Int(nameHeight / nameFont.lineHeight)))
+            VStack(spacing: PersonalEventBoxText.spacing) {
+                if text.showsName {
+                    Text(verbatim: box.item.event.title)
+                        .font(Font(nameFont))
+                        .lineLimit(max(1, Int(nameHeight / nameFont.lineHeight)))
+                }
                 ForEach(Array(text.time.enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: line).font(Font(clockFont)).lineLimit(1)
+                    // Lighter than the name, but darker than a lesson's gray, to be read on the calendar's color.
+                    Text(verbatim: line).font(Font(clockFont)).foregroundStyle(Color.primary.opacity(0.75)).lineLimit(1)
                 }
             }
             .multilineTextAlignment(.center)
-            .padding(.top, 1).padding(.horizontal, 2)
-            .frame(width: laneWidth, height: box.height, alignment: .top)
+            .padding(.horizontal, 2)
+            .frame(width: laneWidth, height: box.height, alignment: .center)
             .background(PersonalEventStyle.fill(box.item.event.color, in: scheme), in: shape)
             .overlay(shape.strokeBorder(PersonalEventStyle.color(box.item.event.color)))
             .clipShape(shape)
-            .contentShape(shape)
+            .contentShape(PersonalEventTouchArea(height: 24))
         }
         .offset(x: CGFloat(lane) * laneWidth, y: box.y)
     }

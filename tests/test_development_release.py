@@ -292,6 +292,11 @@ class DevelopmentReleaseTests(IPAFixture):
         source=(Path(__file__).resolve().parents[1]/".github/workflows/ios-release.yml").read_text()
         uploads = source.split("uses: actions/upload-artifact@")[1:]
         # Each grouped manual job uploads up to five case artifacts (2026-12-20).
+        # One more upload holds the widgets drawn from the check's own fictional data (2026-12-23).
+        widgets = [upload for upload in uploads if "name: widget-images-attempt-" in upload.split("\n      - name:", 1)[0]]
+        self.assertEqual(len(widgets), 1)
+        self.assertRegex(widgets[0], r"path: \$\{\{ runner\.temp \}\}/widget-images/\n +if-no-files-found: error\n +retention-days: 3\n")
+        uploads.remove(widgets[0])
         self.assertEqual(len(uploads), 16)
         for upload in uploads:
             action = upload.split("\n      - name:", 1)[0]

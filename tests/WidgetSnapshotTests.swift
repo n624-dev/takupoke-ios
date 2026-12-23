@@ -172,12 +172,41 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.countdowns(at: time(9, 0, day: 23))?.count, 0)
     }
 
-    func testRefreshesAtEveryLessonBoundaryAndAtEachMidnightUntilTheSnapshotEnds() {
-        let snapshot = snapshot([lesson("架空科目A", (8, 50), (10, 20)), lesson("架空科目B", (10, 20), (12, 0))], count: 2)
-        XCTAssertEqual(snapshot.refreshDates(after: time(9, 0)),
+    func testTimelineEndsWithTheNextDaySoThatWidgetKitDrawsFewEntriesAtOnce() {
+        let snapshot = snapshot([lesson("架空科目A", (8, 50), (10, 20)), lesson("架空科目B", (10, 20), (12, 0))], count: 14)
+        XCTAssertEqual(snapshot.timelineDates(after: time(9, 0), lessons: true),
                        [time(10, 20), time(12, 0), time(0, 0, day: 22), time(0, 0, day: 23)])
-        XCTAssertEqual(snapshot.refreshDates(after: time(13, 0)), [time(0, 0, day: 22), time(0, 0, day: 23)])
-        XCTAssertEqual(snapshot.refreshDates(after: time(0, 0, day: 23)), [])
+        XCTAssertEqual(snapshot.timelineDates(after: time(9, 0), lessons: false), [time(0, 0, day: 22), time(0, 0, day: 23)])
+        XCTAssertEqual(snapshot.timelineDates(after: time(0, 0, day: 22), lessons: true), [time(0, 0, day: 23), time(0, 0, day: 24)])
+        XCTAssertEqual(WidgetSnapshot.reloadDate(after: time(9, 0)), time(0, 0, day: 22))
+        XCTAssertEqual(WidgetSnapshot.reloadDate(after: time(0, 0, day: 22)), time(0, 0, day: 23))
+        // Two full weeks of four lessons: every lesson widget draws at most two days of them.
+        var full = snapshot
+        full.days = (21...31).map { day in
+            WidgetSnapshot.Day(day: "2026-12-\(day)", lessons: [(8, 10), (11, 12), (13, 14), (15, 16)].map { hours in
+                var value = lesson("架空科目A", (hours.0, 0), (hours.1, 0))
+                value.start = time(hours.0, 0, day: day)
+                value.end = time(hours.1, 0, day: day)
+                return value
+            })
+        }
+        XCTAssertEqual(full.timelineDates(after: time(0, 0), lessons: true).count, 18)
+        // After the last day the snapshot has nothing to show; the app has to be opened.
+        XCTAssertEqual(full.timelineDates(after: time(0, 0, day: 31).addingTimeInterval(86_400), lessons: true), [])
+    }
+
+    func testARowTriesTheShortSubjectBeforeItCutsAnything() {
+        var value = lesson("架空ソフトウェア科目", (8, 50), (10, 20))
+        value.room = "架空セミナー室"
+        value.otherSubjects = ["架空ソフト", "架空ｿﾌﾄ"]
+        value.otherRooms = ["架空ｾﾐﾅｰ室"]
+        func row(_ width: Int) -> String? {
+            // Half-width katakana count half.
+            func length(_ text: String) -> Int { text.unicodeScalars.reduce(0) { $0 + ((0xFF61...0xFF9F).contains($1.value) ? 1 : 2) } }
+            return value.spellings { length($0) + length($1) <= width }.map { "\($0.subject)/\($0.room)" }
+        }
+        XCTAssertEqual([34, 33, 29, 23, 18, 1].map(row), ["架空ソフトウェア科目/架空セミナー室", "架空ソフトウェア科目/架空ｾﾐﾅｰ室", "架空ソフト/架空セミナー室",
+                                                       "架空ソフト/架空ｾﾐﾅｰ室", "架空ｿﾌﾄ/架空ｾﾐﾅｰ室", nil])
     }
 
     func testSnapshotInAnotherLanguageIsStale() {

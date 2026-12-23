@@ -1552,7 +1552,22 @@ extension ApplicationChecks {
         XCTAssertFalse(rows("架空面談").firstMatch.exists)
         tab(timetable)
         XCTAssertTrue(boxes.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(boxes.firstMatch.label, "架空夜の予定")
+        let evening = boxes.matching(NSPredicate(format: "label == %@", "架空夜の予定")).firstMatch
+        XCTAssertTrue(evening.exists, app.debugDescription)
+        // Events at different times keep the whole width, and each is as high as its time.
+        let sameDay = grid.buttons.matching(identifier: evening.identifier)
+        let clinic = sameDay.matching(NSPredicate(format: "label == %@", "架空通院")).firstMatch
+        let note = sameDay.matching(NSPredicate(format: "label == %@", "架空連絡")).firstMatch
+        XCTAssertTrue(clinic.exists && note.exists, app.debugDescription)
+        _ = visible(evening, navigation: timetable)
+        let frames = [clinic, note, evening].map(\.frame)
+        for frame in frames {
+            XCTAssertEqual(frame.minX, frames[2].minX, accuracy: 1)
+            XCTAssertEqual(frame.width, frames[2].width, accuracy: 1)
+        }
+        XCTAssertLessThan(frames[1].height, frames[0].height, "Five minutes have no room for a name")
+        XCTAssertLessThan(frames[0].height, frames[2].height)
+        captureWarningEvidence("personal-events-evening", anchor: evening)
         XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
         XCTAssertEqual(lines.count, 0, "An evening event is a box below the lessons, not a line")
         inPersonalSettings {

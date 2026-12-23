@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`40bf747ff79c4bc18b81996ce57ea58cee94090449fc0188a87cf171aa70e3a5`
+`e8f9b1df60893ffd44c37308edb83f2043c43c5a25ee29d93ef00dc4fb27bdc6`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -66,7 +66,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testOverlappingEventsShareTheWidthOnlyWhileTheyTouch`
 - `testTimeOutsideTheLessonsOpensOnlyForItsEventsAndFoldsTheRest`
 - `testAnEventThatTakesTheWholeLunchBreakStaysOutOfTheLessons`
-- `testAShortEventGrowsAloneAndSitsBesideTheOneItReaches`
+- `testShortEventsKeepTheirTimeDownToASmallMinimum`
+- `testEventsAfterTheLessonsShareTheWidthOnlyWhenTheirTimesOverlap`
 - `testEventsAcrossTheEdgeOfTheLessonsAndMidnight`
 - `testAWeekWithoutLessonsKeepsTheOrderOfTimeWithoutRows`
 - `testADayWithItsOwnClockAndRowsWithoutATimeStayInOrder`

@@ -39,7 +39,9 @@ final class TimetableNameTests: XCTestCase {
         XCTAssertEqual(TimetableDisplayText.roomSpellings("架空室A"), ["架空室A"])
         XCTAssertEqual(TimetableDisplayText.roomSpellings(""), [""])
         XCTAssertEqual(TimetableDisplayText.shorterSpellings(than: "架空コンピュータ科目", short: ["架空コン科"]),
-                       ["架空ｺﾝﾋﾟｭｰﾀ科目", "架空コン科", "架空ｺﾝ科"])
+                       ["架空コン科", "架空ｺﾝ科"])
+        XCTAssertEqual(TimetableDisplayText.shorterSpellings(than: "架空セミナー室", short: ["架空セミナー室", "架空ｾﾐﾅｰ室"]), ["架空ｾﾐﾅｰ室"],
+                       "Without a short name only the width changes")
         XCTAssertNil(TimetableDisplayText.shorterSpellings(than: "架空室A", short: ["架空室A"]))
         XCTAssertNil(TimetableDisplayText.shorterSpellings(than: "", short: [""]))
     }

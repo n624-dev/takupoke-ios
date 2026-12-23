@@ -2030,6 +2030,12 @@
         "position": "current"
       },
       {
+        "id": "personal-events-evening",
+        "screen": "Week timetable",
+        "state": "personal-events-after-lessons",
+        "position": "current"
+      },
+      {
         "id": "personal-events-home",
         "screen": "Home",
         "state": "personal-events",
@@ -2346,6 +2352,7 @@
     "localized-settings-switched-japanese",
     "personal-events-settings",
     "personal-events-timetable",
+    "personal-events-evening",
     "personal-events-home"
   ]
 }

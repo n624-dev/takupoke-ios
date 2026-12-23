@@ -91,11 +91,13 @@ enum TimetableDisplayText {
         distinct([continuous(source), PDFDisplayText.continuous(halfwidthKana(source))].map(cardLine))
     }
 
-    /// The full name with half-width katakana, then the card's short names in both widths; nil without any other.
+    /// The card's short names in both widths, or without any the full name with half-width katakana; nil without either.
     static func shorterSpellings(than full: String, short: [String]) -> [String]? {
+        let halfwidth = halfwidthKana(full)
         var values: [String] = []
-        for value in [halfwidthKana(full)] + short.flatMap({ [$0, halfwidthKana($0)] })
-        where !value.isEmpty && value != full && !values.contains(value) { values.append(value) }
+        for value in short.flatMap({ [$0, halfwidthKana($0)] })
+        where !value.isEmpty && value != full && value != halfwidth && !values.contains(value) { values.append(value) }
+        if values.isEmpty && halfwidth != full { values = [halfwidth] }
         return values.isEmpty ? nil : values
     }
 

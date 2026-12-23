@@ -1,0 +1,199 @@
+import SwiftUI
+import UIKit
+import WidgetKit
+
+// tools/test-widget.sh compiles this file with the extension's sources into a small app: it draws every widget in
+// every size for its whole timeline, as WidgetKit has the extension do, measures the time and memory, and
+// saves one image of each. All names are fictional. `WIDGET_BASELINE` is for the sources of 0.1.648.
+
+extension EnvironmentValues {
+    /// Replaces WidgetKit's widgetFamily, which only WidgetKit can set.
+    @Entry var renderFamily = WidgetFamily.systemMedium
+}
+
+@main
+struct WidgetRenderCheckApp: App {
+    var body: some Scene {
+        WindowGroup {
+            Color.clear.task {
+                let passed = RenderCheck.run()
+                fflush(stdout)
+                exit(passed ? 0 : 1)
+            }
+        }
+    }
+}
+
+@MainActor
+enum RenderCheck {
+    /// The most one widget's timeline may take. iOS stops an extension at about 30 MB, or when it takes too long.
+    static let secondsLimit = 10.0, memoryLimit = 15.0
+
+    struct Kind {
+        let name: String
+        let families: [WidgetFamily]
+        var lessons = false
+        let view: (SnapshotEntry) -> AnyView
+    }
+
+    static let home: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge]
+    static let lock: [WidgetFamily] = [.accessoryRectangular, .accessoryInline, .accessoryCircular]
+    static let kinds = [
+        Kind(name: "next", families: home + lock, lessons: true) { AnyView(NextLessonView(entry: $0)) },
+        Kind(name: "today", families: Array(home.dropFirst()), lessons: true) { AnyView(TodayTimetableView(entry: $0)) },
+        Kind(name: "week", families: Array(home.dropFirst(2))) { AnyView(WeekTimetableView(entry: $0)) },
+        Kind(name: "changes", families: Array(home.dropFirst())) { AnyView(TimetableChangesView(entry: $0)) },
+        Kind(name: "events", families: home) { AnyView(SchoolEventsView(entry: $0)) },
+        Kind(name: "countdown", families: home + lock) { AnyView(CountdownView(entry: $0)) },
+    ]
+
+    static func run() -> Bool {
+        let folder = URL.documentsDirectory.appending(path: "widgets")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let snapshot = fixture(), now = date(21, 9, 0)
+        var passed = true
+        // The first text and image load fonts and the renderer, which is not a widget's own cost.
+        _ = image(AnyView(Text(verbatim: "架空")), size: CGSize(width: 100, height: 100), scheme: .light, type: .large)
+        for kind in kinds {
+            #if WIDGET_BASELINE
+            let dates = [now] + snapshot.refreshDates(after: now)
+            #else
+            let dates = [now] + snapshot.timelineDates(after: now, lessons: kind.lessons)
+            #endif
+            for family in kind.families {
+                func draw(_ date: Date, scheme: ColorScheme = .light, type: DynamicTypeSize = .large, narrow: Bool = false) -> UIImage? {
+                    image(AnyView(kind.view(SnapshotEntry(date: date, snapshot: snapshot)).environment(\.renderFamily, family)),
+                          size: size(family, narrow: narrow), scheme: scheme, type: type, padding: lock.contains(family) ? 0 : 18)
+                }
+                let before = footprint(), start = ContinuousClock.now
+                var drawn = 0
+                let sampler = FootprintSampler()
+                for date in dates {
+                    autoreleasepool { if draw(date) != nil { drawn += 1 } }
+                }
+                let elapsed = (ContinuousClock.now - start) / .seconds(1), growth = max(0, sampler.finish() - before)
+                // Without a reading there is no measurement, which must not pass.
+                let ok = before > 0 && sampler.reads && drawn == dates.count && elapsed <= secondsLimit && growth <= memoryLimit
+                passed = passed && ok
+                print("TAKUPOKE_WIDGET_RENDER \(ok ? "ok" : "over") widget=\(kind.name) family=\(family) entries=\(dates.count) drawn=\(drawn)"
+                      + String(format: " seconds=%.2f memoryMB=%.1f", elapsed, growth))
+                fflush(stdout)
+                var images = ["light": draw(now), "dark": draw(now, scheme: .dark)]
+                if family == .systemMedium { images["narrow"] = draw(now, narrow: true) }
+                if home.contains(family) { images["large-text"] = draw(now, type: .accessibility2) }
+                for (name, value) in images {
+                    guard let data = value?.pngData(),
+                          (try? data.write(to: folder.appending(path: "\(kind.name)-\(family)-\(name).png"))) != nil else {
+                        print("TAKUPOKE_WIDGET_IMAGE missing widget=\(kind.name) family=\(family) image=\(name)")
+                        passed = false
+                        continue
+                    }
+                }
+            }
+        }
+        // tools/test-widget.sh requires this line: simctl does not pass on the exit status.
+        print("TAKUPOKE_WIDGET_COMPLETE passed=\(passed)")
+        return passed
+    }
+
+    private static func image(_ view: AnyView, size: CGSize, scheme: ColorScheme, type: DynamicTypeSize, padding: CGFloat = 0) -> UIImage? {
+        let renderer = ImageRenderer(content: view.padding(padding).frame(width: size.width, height: size.height)
+            .background(Color(uiColor: .secondarySystemBackground)).environment(\.dynamicTypeSize, type).environment(\.colorScheme, scheme))
+        renderer.proposedSize = ProposedViewSize(size)
+        renderer.scale = 2
+        return renderer.uiImage
+    }
+
+    /// Measured on a 402-point wide iPhone; `narrow` is the medium size of a 375-point wide one.
+    private static func size(_ family: WidgetFamily, narrow: Bool) -> CGSize {
+        switch family {
+        case .systemSmall: CGSize(width: 167, height: 167)
+        case .systemMedium: narrow ? CGSize(width: 329, height: 155) : CGSize(width: 352, height: 167)
+        case .systemLarge: CGSize(width: 352, height: 369)
+        case .systemExtraLarge: CGSize(width: 715, height: 342)
+        case .accessoryRectangular: CGSize(width: 157, height: 66)
+        case .accessoryInline: CGSize(width: 234, height: 26)
+        default: CGSize(width: 66, height: 66)
+        }
+    }
+
+    /// The memory that iOS counts against the limit, in MB.
+    nonisolated static func footprint() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : 0
+    }
+
+    // MARK: Fictional data
+
+    private static func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        WidgetSnapshot.japanCalendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    /// Two weeks from Monday 2026-12-21 with four lessons on every weekday.
+    private static func fixture() -> WidgetSnapshot {
+        func lesson(_ day: Int, _ index: Int) -> WidgetSnapshot.Lesson {
+            let clocks = [((8, 50), (10, 20)), ((10, 30), (12, 0)), ((12, 50), (14, 20)), ((14, 30), (16, 0))][index]
+            let names = [("架空英語ⅢB", "架英ⅢB", "架英ⅢB"), ("架空物理学Ⅱ", "架物Ⅱ", "架物Ⅱ"),
+                         ("架空情報工学", "架空情報", "架空情報"), ("架空ソフトウェア論", "カソフト", "ｶｿﾌﾄ")][index]
+            let rooms = [("", ""), ("", ""), ("メディア", "ﾒﾃﾞｨｱ"), ("カクウーセキュリティ", "ｶｸｳｰｾｷｭﾘﾃｨ")][index]
+            var others = names.1 == names.2 ? [names.1] : [names.1, names.2]
+            #if WIDGET_BASELINE
+            if index == 3 { others.insert("架空ｿﾌﾄｳｪｱ論", at: 0) }
+            #endif
+            func text(_ clock: (Int, Int)) -> String { String(format: "%02d:%02d", clock.0, clock.1) }
+            return .init(className: "架空3-1", start: date(day, clocks.0.0, clocks.0.1), end: date(day, clocks.1.0, clocks.1.1),
+                         time: "\(text(clocks.0))〜\(text(clocks.1))", startPeriod: index * 2 + 1, endPeriod: index * 2 + 2,
+                         subject: names.0, room: rooms.0, changed: index == 1,
+                         cell: .init(subject: names.1, teacher: "架空教員", room: rooms.0, otherSubjects: names.1 == names.2 ? nil : [names.2],
+                                     otherRooms: rooms.0.isEmpty ? nil : [rooms.1]),
+                         otherSubjects: others, otherRooms: rooms.0.isEmpty ? nil : [rooms.1])
+        }
+        let days = (21...34).map { day in
+            let month = day > 31 ? "2027-01-0\(day - 31)" : "2026-12-\(day)", weekday = (day - 21) % 7
+            let label = day > 31 ? "1/\(day - 31)" : "12/\(day)"
+            return WidgetSnapshot.Day(day: month, dateText: label, shortDateText: label,
+                                      lessons: weekday < 5 ? (0..<4).map { lesson(day, $0) } : [], countdowns: [0, 1])
+        }
+        return WidgetSnapshot(days: days,
+            changes: (22...29).map { .init(day: "2026-12-\($0)", dateText: "12月\($0)日", classes: "架空3-1", period: "3〜4限",
+                                           summary: "架空物理学Ⅱ → 架空ソフトウェア論") },
+            events: [("架空成績通知", 25, 25), ("架空閉寮", 26, 26), ("架空冬季休業", 26, 30), ("架空清掃", 28, 28), ("架空点検", 29, 29), ("架空会議", 30, 30)].map {
+                .init(start: "2026-12-\($0.1)", end: "2026-12-\($0.2)", dateText: $0.1 == $0.2 ? "12月\($0.1)日" : "12月\($0.1)日〜12月\($0.2)日", title: $0.0)
+            },
+            countdowns: [.init(title: "架空冬休み", start: "2026-12-26", end: "2026-12-30", dateText: "12月26日〜12月30日"),
+                         .init(title: "架空授業開始", start: "2026-12-31", end: "2026-12-31", dateText: "12月31日")])
+    }
+}
+
+/// Reads the memory about every millisecond on its own thread, because what one drawing needs is freed before it returns.
+final class FootprintSampler: @unchecked Sendable {
+    private let lock = NSLock(), ended = DispatchSemaphore(value: 0)
+    private var peak = RenderCheck.footprint(), running = true, failed = false
+
+    init() {
+        Thread.detachNewThread { [self] in
+            while sample() { usleep(1000) }
+            ended.signal()
+        }
+    }
+
+    private func sample() -> Bool {
+        let value = RenderCheck.footprint()
+        return lock.withLock { peak = max(peak, value); failed = failed || value <= 0; return running }
+    }
+
+    var reads: Bool { lock.withLock { !failed && peak > 0 } }
+
+    /// The highest reading, in MB.
+    func finish() -> Double {
+        lock.withLock { running = false }
+        ended.wait()
+        return lock.withLock { peak }
+    }
+}

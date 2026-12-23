@@ -716,6 +716,8 @@
         "Takupoke/WidgetSnapshotBuilder.swift",
         "TakupokeWidget/Info.plist",
         "TakupokeWidget/NextLessonWidget.swift",
+        "tests/widget/WidgetRenderCheck.swift",
+        "tools/test-widget.sh",
         "TakupokeWidget/TakupokeWidget.entitlements",
         "tools/build-ios-app.sh",
         "tools/build-ios.sh",

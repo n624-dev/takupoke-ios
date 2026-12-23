@@ -168,6 +168,7 @@ let package = Package(
         .testTarget(name: "ParsingTests", dependencies: ["TakupokeParsing", "ZIPFoundation", .product(name: "GRDB", package: "GRDB.swift")], path: "tests",
                     exclude: [
                     "ui",
+                    "widget",
                     "test_distribution.py",
                     "test_change_preview_actions.py",
                     "test_parallel_build.py",
