@@ -258,6 +258,35 @@ def instrument_service_status_endpoint(text):
         '"https://fixture.example.test/auth-functional-status")!')
 
 
+# #260: iOS 26 in English closes one day's details without opening the next. These marks show which path ran.
+STATUS_DAY_TRACES = (
+    ('            select(selected ? nil : day)\n',
+     '            FixtureCITrace.mark("status-day-button-\\(day.id)-selected-\\(selected)")\n', 'before'),
+    ('.onTapGesture { ', 'FixtureCITrace.mark("status-day-row-tapped"); ', 'after'),
+    ('        .onHover { inside in\n',
+     '            FixtureCITrace.mark("status-day-hover-\\(day.id)-\\(inside)")\n', 'after'),
+    ('set: { ', 'FixtureCITrace.mark("status-day-binding-\\(day.id)-\\($0)"); ', 'after'),
+    ('        .onDisappear { ', 'FixtureCITrace.mark("status-day-screen-gone"); ', 'after'),
+    ('            if let day = nextDay, !ids.contains(day.id) { nextDay = nil }\n',
+     '            FixtureCITrace.mark("status-day-history-\\(ids.count)-keeps-next-\\(nextDay.map { ids.contains($0.id) } ?? true)")\n', 'before'),
+    ('        guard let day = nextDay else { return }\n',
+     '        FixtureCITrace.mark("status-day-wait-\\(day.id)-shown-\\(historyRow.showsPopover)")\n', 'after'),
+    ('50_000_000) } catch { ', 'FixtureCITrace.mark("status-day-wait-cancelled-\\(day.id)"); ', 'after'),
+    ('        nextDay = day\n        selectedDay = nil\n',
+     '        FixtureCITrace.mark("status-day-queued-\\(day?.id ?? "none")-open-\\(selectedDay?.id ?? "none")")\n', 'before'),
+    ('        selectedDay = day\n', '        FixtureCITrace.mark("status-day-opened-\\(day.id)")\n', 'after'),
+    ('            guard let controller, controller.presentingViewController != nil else { return }\n',
+     '            FixtureCITrace.mark("status-day-popover-cell-\\(cell != nil)-cell-window-\\(cell?.window != nil)-presented-\\(controller?.presentingViewController != nil)")\n',
+     'before'),
+)
+
+def instrument_status_days(text):
+    for marker, trace, place in STATUS_DAY_TRACES:
+        assert text.count(marker) == 1, 'Status day trace insertion point missing: ' + marker.strip()
+        text = text.replace(marker, trace + marker if place == 'before' else marker + trace)
+    return text
+
+
 TIMETABLE_DATE_SITES = {
     'TimetableView.swift': (
         '    @State private var selectedWeek = TimetableWeekSelection(date: SchoolDate.today().displayWeekStart)\n',
@@ -754,6 +783,8 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
                       lambda match: match[1] + "\n        " + match[2] + ".protocolClasses = [FixtureNetwork.self]", text)
         if path.name == 'ServiceStatusModel.swift':
             text = instrument_service_status_endpoint(text)
+        if path.name == 'ServiceStatusView.swift':
+            text = instrument_status_days(text)
         if path.name == 'SchoolEventsModel.swift':
             text = instrument_events_cache(text)
             endpoint = 'URL(string: "https://fixture.example.test")!'

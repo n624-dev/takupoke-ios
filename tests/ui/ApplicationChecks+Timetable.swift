@@ -1466,6 +1466,7 @@ extension ApplicationChecks {
         let settings = ui("設定", "Settings"), personal = ui("個人予定", "Personal Events")
         let timetable = ui("時間割", "Timetable"), homeTab = ui("ホーム", "Home"), home = ui("たくポケ", "Takupoke")
         let calendarA = "personal-calendar-fixture-calendar-a", calendarB = "personal-calendar-fixture-calendar-b"
+        let calendarC = "personal-calendar-fixture-calendar-c"
         let grid = app.scrollViews["timetable-week-grid"]
         // Below the date: every event while the layer is off, only the all-day ones while it is on.
         let lines = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "personal-events-2"))
@@ -1606,15 +1607,32 @@ extension ApplicationChecks {
         captureWarningEvidence("personal-events-evening", anchor: evening)
         XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
         XCTAssertEqual(lines.count, 0, "An evening event is a box below the lessons, not a line")
+
+        // An event that takes whole lessons frames them. Without the layer a thin outline stays, and all-day events
+        // keep their boxes; both are only drawn, so the images below show them.
+        inPersonalSettings {
+            choose(calendarB, on: false)
+            choose(calendarC, on: true)
+        }
+        tab(timetable)
+        let framed = boxes.matching(NSPredicate(format: "label == %@", "架空講習")).firstMatch
+        XCTAssertTrue(framed.waitForExistence(timeout: 10), app.debugDescription)
+        captureWarningEvidence("personal-events-frame", anchor: visible(framed, navigation: timetable, searchEarlierRows: true))
+        visible(personalLayer, navigation: timetable, searchEarlierRows: true).tap()
+        XCTAssertTrue(framed.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(boxes.count, 0, "An outline takes no touches from its lesson")
+        captureWarningEvidence("personal-events-layer-off", anchor: visible(lines.firstMatch, navigation: timetable))
+        tab(homeTab)
+        XCTAssertTrue(visible(rows("架空講習").firstMatch, navigation: home).exists, app.debugDescription)
         inPersonalSettings {
             turn("personal-events-enabled", on: false)
-            XCTAssertTrue(app.buttons[calendarB].waitForNonExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(app.buttons[calendarC].waitForNonExistence(timeout: 10), app.debugDescription)
         }
         tab(timetable)
         XCTAssertFalse(personalLayer.exists)
         XCTAssertEqual(lines.count + boxes.count, 0)
         tab(homeTab)
-        XCTAssertTrue(rows("架空夜の予定").firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(rows("架空").firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
     }
 
     /// #259: a lesson after the 8th period adds its rows to the weeks that have one, and only to those.

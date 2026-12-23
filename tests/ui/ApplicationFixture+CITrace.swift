@@ -123,6 +123,29 @@ enum FixtureCITrace {
         FixtureCITraceOutput.shared.emit("stage=\(stage)")
     }
 
+    /// While a popover is open: which view takes the touch, and whether UIKit still lets touches through to its
+    /// passthrough views (#260). Only type names and counts are logged.
+    private static func markPopover(under touch: UITouch) {
+        var top = touch.window?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        guard let top, top.presentingViewController != nil, top.modalPresentationStyle == .popover,
+              let popover = top.popoverPresentationController else { return }
+        let views = popover.passthroughViews ?? []
+        let attached = views.filter { $0.window != nil && $0.window === touch.window }
+        let containing = attached.filter { $0.bounds.contains(touch.location(in: $0)) }
+        let receiving = attached.filter { touch.view?.isDescendant(of: $0) == true }
+        mark("popover-phase-\(touch.phase.rawValue)-closing-\(top.isBeingDismissed)")
+        mark("popover-pass-\(views.count)-attached-\(attached.count)-under-\(containing.count)-receives-\(receiving.count)")
+        let name = touch.view.map { String(describing: type(of: $0)) } ?? "none"
+        mark("popover-view-" + String(name.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(48)))
+        // Whether the popover itself reaches the touch, in whole points.
+        let frame = top.view.convert(top.view.bounds, to: nil)
+        for (edge, value) in [("top", frame.minY), ("bottom", frame.maxY), ("left", frame.minX), ("right", frame.maxX)]
+        where value.isFinite {
+            mark("popover-\(edge)-\(max(0, Int(value)))")
+        }
+    }
+
     static func observe(_ event: UIEvent, deliver: () -> Void) {
         nextDispatch += 1
         let dispatch = nextDispatch
@@ -142,6 +165,7 @@ enum FixtureCITrace {
                     let phase = touch.phase.rawValue
                     output.emit("dispatch=\(dispatch) touch=\(id) phase=\(phase) event=\(touch.timestamp) x=\(Double(point.x)) y=\(Double(point.y))")
                 }
+                if touch.phase == .began || touch.phase == .ended { markPopover(under: touch) }
                 if touch.phase == .ended || touch.phase == .cancelled {
                     touches.removeValue(forKey: identity)
                 }

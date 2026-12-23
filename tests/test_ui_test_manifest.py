@@ -1804,6 +1804,18 @@ METHOD
                                     r'\.accessibilityValue\(localeReceipt\)\s*'
                                     r'\.allowsHitTesting\(false\)')
 
+    def test_status_day_observation_preserves_the_view(self):
+        source = (ROOT / "Takupoke/ServiceStatusView.swift").read_text(encoding="utf-8")
+        self.assertNotIn("FixtureCITrace", source)
+        generated = app_test_project.instrument_status_days(source)
+        self.assertEqual(generated.count("FixtureCITrace.mark("), len(app_test_project.STATUS_DAY_TRACES))
+        for marker, trace, _ in app_test_project.STATUS_DAY_TRACES:
+            self.assertEqual(generated.count(trace), 1)
+            generated = generated.replace(trace, "", 1)
+            with self.assertRaises(AssertionError):
+                app_test_project.instrument_status_days(source.replace(marker, ""))
+        self.assertEqual(generated, source)
+
     def test_retention_observation_preserves_the_real_automatic_recovery(self):
         source = (ROOT / "Takupoke/ContentView.swift").read_text(encoding="utf-8")
         self.assertNotIn("FixtureLaunchDiagnostics", source)

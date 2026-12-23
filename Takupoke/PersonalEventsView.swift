@@ -149,8 +149,8 @@ struct PersonalEventDayView: View {
     }
 }
 
-/// Below the date. Off: one line for each event, an all-day event by its name and another by its color and start.
-/// On: only the all-day events, as the others are boxes over the lessons.
+/// What a day shows below its date, together one button for the whole day. All-day events are boxes. While the layer
+/// is off, a timed event follows as a color dot and its start time; while it is on, it is a box over the lessons.
 struct PersonalEventHeader: View {
     let day: SchoolDate
     let items: [PersonalEventDay.Item]
@@ -162,21 +162,19 @@ struct PersonalEventHeader: View {
         let shown = showsBoxes ? items.filter { $0.minutes == nil } : items
         if !shown.isEmpty {
             Button(action: open) {
-                VStack(spacing: showsBoxes ? 2 : 1) {
+                VStack(spacing: 2) {
                     ForEach(shown, id: \.self) { item in
                         if let minutes = item.minutes {
                             HStack(spacing: 3) {
                                 Circle().fill(PersonalEventStyle.color(item.event.color)).frame(width: 6, height: 6)
                                 Text(verbatim: PersonalEventBoxText.clock(minutes.lowerBound)).monospacedDigit()
                             }
-                        } else if showsBoxes {
+                        } else {
                             Text(verbatim: item.event.title).fontWeight(.semibold)
                                 .padding(.horizontal, 1).padding(.vertical, 1)
                                 .frame(maxWidth: .infinity)
                                 .background(PersonalEventStyle.fill(item.event.color, in: scheme), in: RoundedRectangle(cornerRadius: 5))
                                 .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(PersonalEventStyle.color(item.event.color)))
-                        } else {
-                            Text(verbatim: item.event.title)
                         }
                     }
                 }
@@ -260,12 +258,20 @@ struct PersonalEventBoxes: View {
     @Environment(\.colorScheme) private var scheme
 
     private var nameFont: UIFont { PersonalEventBoxText.nameFont(scale) }
+    /// The corners of a lesson card (TimetableView.gridCard).
+    private static let cardRadius: CGFloat = 10
 
     var body: some View {
         ForEach(Array(boxes.enumerated()), id: \.offset) { _, box in
             switch box.style {
             case .filled(let lane, let lanes): filled(box, lane: lane, lanes: lanes)
             case .frame(let index, let count): frame(box, index: index, count: count)
+            case .outline:
+                // In place of the lesson card's own line. The event's start is shown below the date.
+                RoundedRectangle(cornerRadius: Self.cardRadius).strokeBorder(PersonalEventStyle.color(box.item.event.color), lineWidth: 1)
+                    .frame(width: width, height: box.height)
+                    .offset(y: box.y)
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
     }
@@ -276,7 +282,7 @@ struct PersonalEventBoxes: View {
         let clockFont = UIFont.systemFont(ofSize: text.timeSize)
         let nameHeight = box.height - CGFloat(text.time.count) * (clockFont.lineHeight + PersonalEventBoxText.spacing)
         // A lesson card's corners, as far as the height allows.
-        let shape = RoundedRectangle(cornerRadius: min(10, box.height / 2))
+        let shape = RoundedRectangle(cornerRadius: min(Self.cardRadius, box.height / 2))
         return button(box.item) {
             VStack(spacing: PersonalEventBoxText.spacing) {
                 if text.showsName {
@@ -304,24 +310,31 @@ struct PersonalEventBoxes: View {
     @ViewBuilder private func frame(_ box: PersonalEventGrid.Box, index: Int, count: Int) -> some View {
         let color = PersonalEventStyle.color(box.item.event.color)
         let line: CGFloat = count > 2 ? 1.5 : 2, step: CGFloat = count > 2 ? 1.5 : 2.5
-        let inset = CGFloat(index) * step, inner = CGFloat(count - 1) * step + line + 0.5
-        RoundedRectangle(cornerRadius: max(0, 10 - inset)).strokeBorder(color, lineWidth: line)
-            .frame(width: max(0, width - inset * 2), height: max(0, box.height - inset * 2))
-            .offset(x: inset, y: box.y + inset)
-            .allowsHitTesting(false).accessibilityHidden(true)
+        // The names lie half a point under the innermost line, so that no gap shows between them.
+        let inset = CGFloat(index) * step, inner = CGFloat(count - 1) * step + line - 0.5
         // The last strip that fits inside the frame also names the events that have none.
         let strips = max(1, Int((box.height - inner * 2 + scale) / (15 * scale)))
         if index < strips {
             let title = index == strips - 1 && count > strips
                 ? frameTitles(at: box.y).dropFirst(index).joined(separator: "、") : box.item.event.title
+            let height = 14 * scale, top = inner + CGFloat(index) * 15 * scale
+            // Around the same centers as the frame's own corners; straight below, except close to the frame's lower end.
+            let corner = max(0, Self.cardRadius - inner)
+            let upper = max(0, corner - (top - inner)), lower = max(0, corner - (box.height - inner - top - height))
             button(box.item, title: title) {
                 Text(verbatim: title).font(Font(nameFont)).lineLimit(1)
-                    .frame(width: max(0, width - inner * 2), height: 14 * scale)
-                    .background(PersonalEventStyle.fill(box.item.event.color, in: scheme), in: RoundedRectangle(cornerRadius: 4))
+                    .frame(width: max(0, width - inner * 2), height: height)
+                    .background(PersonalEventStyle.fill(box.item.event.color, in: scheme),
+                                in: UnevenRoundedRectangle(topLeadingRadius: upper, bottomLeadingRadius: lower,
+                                                           bottomTrailingRadius: lower, topTrailingRadius: upper))
                     .contentShape(Rectangle())
             }
-            .offset(x: inner, y: box.y + inner + CGFloat(index) * 15 * scale)
+            .offset(x: inner, y: box.y + top)
         }
+        RoundedRectangle(cornerRadius: max(0, Self.cardRadius - inset)).strokeBorder(color, lineWidth: line)
+            .frame(width: max(0, width - inset * 2), height: max(0, box.height - inset * 2))
+            .offset(x: inset, y: box.y + inset)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 
     /// The names of the nested frames at one height, from the outer one in.

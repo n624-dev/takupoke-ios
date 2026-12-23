@@ -81,18 +81,24 @@ extension TimetableView {
     /// - Parameter eventsOnly: a week without lessons has no rows, and its height comes from the events alone.
     func gridRows(_ columns: [DayGridLayout], days: [SchoolDate], heights: [CGFloat], eventsOnly: Bool) -> GridRows {
         let origins = heights.reduce(into: [CGFloat(0)]) { offsets, height in offsets.append(offsets[offsets.count - 1] + height + gridSpacing) }
-        guard personalEventsModel.showsInTimetable, columns.contains(where: { $0.personalItems.contains { $0.minutes != nil } }) else {
-            return GridRows(heights: heights, origins: Array(origins.dropLast()), total: origins[heights.count] - gridSpacing, boxes: [])
+        func plain(_ boxes: [[PersonalEventGrid.Box]] = []) -> GridRows {
+            GridRows(heights: heights, origins: Array(origins.dropLast()), total: origins[heights.count] - gridSpacing, boxes: boxes)
         }
+        let shows = personalEventsModel.showsInTimetable
+        guard columns.contains(where: { $0.personalItems.contains { $0.minutes != nil } }), shows || !eventsOnly else { return plain() }
         let rows = eventsOnly ? [] : heights
         let common = rows.indices.map { commonPeriodTime($0 + 1, days: days) }
-        let grid = PersonalEventGrid(days: columns.map { column in
+        let eventDays = columns.map { column in
             // Boxes follow the day's own clock where it differs from the week's.
-            .init(items: column.personalItems, periods: rows.indices.map { row in
+            PersonalEventGrid.Day(items: column.personalItems, periods: rows.indices.map { row in
                 TimetableDaySchedule.minuteRange(commonPeriodTime(row + 1, days: [column.day])
                     ?? daySchedule.customTimes?.time(on: column.day, period: row + 1) ?? common[row] ?? TimetableSchedule.normalPeriodTime(row + 1))
             }, lessons: column.layout.placements.map { ($0.card.block.startPeriod - 1)...($0.card.block.endPeriod - 1) })
-        }, rowHeights: rows, spacing: gridSpacing, scale: gridScale)
+        }
+        guard shows else {
+            return plain(PersonalEventGrid.outlines(days: eventDays, rowHeights: rows, spacing: gridSpacing, scale: gridScale))
+        }
+        let grid = PersonalEventGrid(days: eventDays, rowHeights: rows, spacing: gridSpacing, scale: gridScale)
         // The week's holiday cards need room for their titles.
         let least = !eventsOnly ? 0 : columns.map { column in
             measuredTextHeight(TimetableDisplayText.kana(column.fullDayEventTitle ?? ""), font: gridUIFont(14, weight: .semibold), width: column.width - 6) + 6

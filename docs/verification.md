@@ -1,8 +1,19 @@
+## 2026-12-23 個人予定の枠の角と、オフのときの表示（#254）
+
+利用者の報告：授業をまるごと占める予定で、名前の帯の角が外枠と合っていない。コードでは枠の内側の角が8、帯の角が4で、間に0.5ポイントの隙間もあった。帯を枠の線の下まで付け、同じ中心の角にした。オフのときも、終日の予定は四角のまま、枠で囲む授業には細い枠を残す。
+
+- 位置と対象（授業の範囲だけ、行を広げない、同じ時間の予定は1本）は `testOutlinesStayOnTheLessonsWhileTheLayerIsOff` で確かめた。
+- 描画は `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer` に画像2枚（`personal-events-frame`、`personal-events-layer-off`）を加えて確かめる。シミュレータではまだ実行していない。
+- `docs/ui-test-failures.md` をこのテスト名で照合した。
+- Linux で Swift 942件、Python 600件が成功した（画面のコードはコンパイルの対象外で、構文だけを確かめた）。
+
 ## 2026-12-23 未確認だった点のシミュレータ検査（#252・#259・#260）
 
 短いCI 51256213736（1732aa76）の最初の試行で、iPhone Duo の3件、9・10限、VoiceOver の検査が成功した（画像も直接確認した）。稼働履歴の日の切り替えは失敗し、アプリを直した。直したあとはまだシミュレータで実行していない（[失敗の記録](ui-test-failures.md)）。
 
 修正（日の切り替え、Duo の表の右の空白、右の欄の区切り線）は、この環境（Linux）で確かめた：Swift 941件成功。Python 599件は、並行実行の負荷で `test_application_ui_runner` の2件が15秒の時間切れになり、そのファイルだけの再実行で27件すべて成功した。表の左右の余白（`requireEvenTimetableMargins`）と区切り線（画像）は、短いCI 51291723392 で確かめた。日の切り替えは iOS 26 の英語表示だけで失敗したため、作りを変えた（[失敗の記録](ui-test-failures.md)）。最初に変えた作り（b84488a2）は短いCI 51318789417 で失敗し、もう一度直した。Linux では Swift 941件、Python 599件が成功した（`ServiceStatusView` はコンパイルの対象外で、構文だけを確かめた）。直したあとはまだシミュレータで実行していない。
+
+日の切り替え（#260）が iOS 26 の英語表示だけで失敗する原因は、まだわかっていない。タップがボタンに届いたのか、吹き出しを閉じる処理に取られたのかが既存のログに残らないため、UI検査用のアプリだけに記録を加えた（`instrument_status_days` と `FixtureCITrace.markPopover`）。配布するアプリのコードは変えていない。Linux では記録の差し込みと構文だけを確かめ、シミュレータではまだ実行していない。
 
 - #259：`testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek`（9・10限の補講がホームと週に出る、その週だけ10行、別の週は8行、戻ると10行）。通知は単体テスト `testChangesAfterTheEighthPeriodAreCountedAndTargeted`。
 - #260：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText`（開いたまま別の日を押すと切り替わる、同じ日で閉じる、大きな文字ではシート）。シートであることは位置と画像 `status-day-details-sheet` で見る。VoiceOver での読み上げとダブルタップは、`testVoiceOverReadsTimetableCard` の終わりに加えた。

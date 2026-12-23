@@ -1,12 +1,15 @@
 import Foundation
 
 /// #254: fictional calendars in place of EventKit, so no UI test reads a calendar or shows its prompt.
-/// Every day has one all-day event, one over the first lessons, and one in a second calendar.
+/// Every day has one all-day event, one over the first lessons, and more in a second calendar. A third one has an
+/// all-day event and one that takes the whole morning.
 actor FixturePersonalEventSource: PersonalEventSource {
     private static let first = PersonalCalendar(id: "fixture-calendar-a", title: "架空カレンダーA", account: "架空アカウントA", accountID: "a",
                                                 color: PersonalEventColor(red: 0.6, green: 0.3, blue: 0.8))
     private static let second = PersonalCalendar(id: "fixture-calendar-b", title: "架空カレンダーB", account: "架空アカウントB", accountID: "b",
                                                  color: PersonalEventColor(red: 0.2, green: 0.65, blue: 0.3))
+    private static let third = PersonalCalendar(id: "fixture-calendar-c", title: "架空カレンダーC", account: "架空アカウントB", accountID: "b",
+                                                color: PersonalEventColor(red: 0.85, green: 0.2, blue: 0.2))
     private var current: PersonalEventsAccess = .notDetermined
 
     private var refuses: Bool { ProcessInfo.processInfo.arguments.contains("--personal-events-denied") }
@@ -19,7 +22,7 @@ actor FixturePersonalEventSource: PersonalEventSource {
         return current
     }
 
-    func calendars() -> [PersonalCalendar] { current == .allowed ? [Self.first, Self.second] : [] }
+    func calendars() -> [PersonalCalendar] { current == .allowed ? [Self.first, Self.second, Self.third] : [] }
 
     func events(in calendars: Set<String>, from start: Date, to end: Date) -> [PersonalEvent] {
         guard current == .allowed else { return [] }
@@ -40,6 +43,11 @@ actor FixturePersonalEventSource: PersonalEventSource {
                 result.append(timed("架空通院", 16 * 60, 16 * 60 + 30, Self.second))
                 result.append(timed("架空連絡", 18 * 60, 18 * 60 + 5, Self.second))
                 result.append(timed("架空夜の予定", 20 * 60, 21 * 60 + 30, Self.second))
+            }
+            if calendars.contains(Self.third.id) {
+                result.append(PersonalEvent(id: "架空旅行|\(day.iso8601)", title: "架空旅行", calendarTitle: Self.third.title,
+                                            location: nil, span: .allDay(first: day, last: day), color: Self.third.color))
+                result.append(timed("架空講習", 8 * 60, 12 * 60 + 30, Self.third))
             }
             day = next
         }

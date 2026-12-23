@@ -96,6 +96,28 @@ final class PersonalEventsTests: XCTestCase {
         XCTAssertEqual(grid([[item(630, 720), item(645, 660)]]).days[0].map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2)])
     }
 
+    func testOutlinesStayOnTheLessonsWhileTheLayerIsOff() {
+        func outlines(_ items: [PersonalEventDay.Item], lessons: [ClosedRange<Int>] = [0...1, 2...3, 4...5, 6...7]) -> [PersonalEventGrid.Box] {
+            PersonalEventGrid.outlines(days: [.init(items: items, periods: Self.ordinary, lessons: lessons), .init(items: [], periods: Self.ordinary, lessons: lessons)],
+                                       rowHeights: Array(repeating: 72, count: 8), spacing: 2, scale: 1)[0]
+        }
+        assertBox(outlines([item(630, 720)])[0], 148, 146, .outline)
+        // From before the first lesson to the evening: neither end opens space or leaves the lessons.
+        let long = outlines([item(480, 1200)])
+        XCTAssertEqual(long.count, 1)
+        assertBox(long[0], 0, 590, .outline)
+        // Two whole lessons and a part of the third: only the whole ones.
+        assertBox(outlines([item(530, 800)])[0], 0, 294, .outline)
+        // Events at one time share the first one's outline.
+        XCTAssertEqual(outlines([item(630, 720, "予定A"), item(630, 720, "予定B")]).map(\.item.event.title), ["予定A"])
+        XCTAssertEqual(outlines([item(530, 620), item(630, 720)]).map(\.y), [0, 148])
+        // A part of a lesson, an evening, an event beside another one, and a day without lessons have none.
+        XCTAssertTrue(outlines([item(631, 720), item(1200, 1260)]).isEmpty)
+        XCTAssertTrue(outlines([item(630, 720), item(645, 660)]).isEmpty)
+        XCTAssertTrue(outlines([item(630, 720)], lessons: []).isEmpty)
+        XCTAssertEqual(PersonalEventGrid.outlines(days: [.init(items: [item(630, 720)], periods: [], lessons: [])], rowHeights: [], spacing: 2, scale: 1), [[]])
+    }
+
     func testOverlappingEventsShareTheWidthOnlyWhileTheyTouch() {
         let value = grid([[item(645, 690), item(660, 720), item(780, 820), item(820, 860)]]).days[0]
         XCTAssertEqual(value.map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2), .filled(lane: 0, lanes: 1), .filled(lane: 0, lanes: 1)])

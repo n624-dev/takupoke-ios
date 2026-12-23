@@ -2036,6 +2036,18 @@
         "position": "current"
       },
       {
+        "id": "personal-events-frame",
+        "screen": "Week timetable",
+        "state": "personal-events-whole-lessons",
+        "position": "current"
+      },
+      {
+        "id": "personal-events-layer-off",
+        "screen": "Week timetable",
+        "state": "personal-events-layer-off",
+        "position": "current"
+      },
+      {
         "id": "personal-events-home",
         "screen": "Home",
         "state": "personal-events",
@@ -2419,6 +2431,8 @@
     "personal-events-settings",
     "personal-events-timetable",
     "personal-events-evening",
+    "personal-events-frame",
+    "personal-events-layer-off",
     "personal-events-home"
   ]
 }

@@ -78,6 +78,8 @@ struct PersonalEventGrid: Equatable {
         let periods: [Range<Int>?]
         /// The rows each lesson card covers.
         let lessons: [ClosedRange<Int>]
+
+        func minutes(of row: Int) -> Range<Int>? { periods.indices.contains(row) ? periods[row] : nil }
     }
 
     enum Style: Equatable {
@@ -85,6 +87,8 @@ struct PersonalEventGrid: Equatable {
         case filled(lane: Int, lanes: Int)
         /// Takes a whole lesson's time: a frame, so that the lesson stays readable. Events with the same time are nested.
         case frame(index: Int, count: Int)
+        /// While the layer is off: a thin line around the lessons that a frame takes, without its name.
+        case outline
     }
 
     struct Box: Equatable {
@@ -180,7 +184,7 @@ struct PersonalEventGrid: Equatable {
         let endOfDay = PersonalEventDay.dayMinutes + 1
         let clocked = days.map { day in rows.filter { day.periods.indices.contains($0) && day.periods[$0] != nil } }
         func minutes(_ day: Int, _ row: Int) -> Range<Int>? {
-            days[day].periods.indices.contains(row) ? days[day].periods[row] : nil
+            days[day].minutes(of: row)
         }
         let before = days.indices.map { day -> (after: Int, before: Int)? in
             (-1, clocked[day].first.flatMap { minutes(day, $0)?.lowerBound } ?? endOfDay)
@@ -287,6 +291,26 @@ struct PersonalEventGrid: Equatable {
         }
         rowOrigins = origins
         height = max(y, self.days.joined().map(\.bottom).max() ?? 0)
+    }
+
+    /// What stays while the layer is off (user decision, 2026-12-23): a thin outline where the layer shows frames. The
+    /// rows keep their places, so an outline ends with the lessons that its event takes. Events at one time share it.
+    static func outlines(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat) -> [[Box]] {
+        let origins = rowHeights.reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1 + spacing) }
+        let shown = PersonalEventGrid(days: days, rowHeights: rowHeights, spacing: spacing, scale: scale).days
+        return zip(days, shown).map { day, boxes in
+            boxes.compactMap { box in
+                guard case .frame(index: 0, _) = box.style, let event = box.item.minutes else { return nil }
+                let taken = day.lessons.filter { rows in
+                    guard let start = day.minutes(of: rows.lowerBound)?.lowerBound, let end = day.minutes(of: rows.upperBound)?.upperBound,
+                          start < end else { return false }
+                    return event.lowerBound <= start && end <= event.upperBound
+                }
+                guard let first = taken.map(\.lowerBound).min(), let last = taken.map(\.upperBound).max(),
+                      rowHeights.indices.contains(first), rowHeights.indices.contains(last) else { return nil }
+                return Box(item: box.item, y: origins[first], height: origins[last] + rowHeights[last] - origins[first], style: .outline)
+            }
+        }
     }
 
     /// Two rows can meet at one minute: an event starts at the lower row and ends at the upper one.
