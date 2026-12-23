@@ -405,6 +405,12 @@ extension ApplicationChecks {
         day(first).tap()
         XCTAssertTrue(detail(first).waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(detail(second).waitForNonExistence(timeout: 10), app.debugDescription)
+        // Once each way is not enough: the switch failed only on some runs (51291723392).
+        for (open, closed) in [(second, first), (first, second), (second, first), (first, second)] {
+            day(open).tap()
+            XCTAssertTrue(detail(open).waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(detail(closed).waitForNonExistence(timeout: 10), app.debugDescription)
+        }
         XCTAssertTrue(detail(first).label.contains(ui("2032年4月1日（木）", "Thu, Apr 1, 2032")), detail(first).label)
         captureWarningEvidence("status-day-details-switched", anchor: detail(first))
         day(first).tap()

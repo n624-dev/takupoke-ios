@@ -8303,3 +8303,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 画像の確認で見つけたアプリの不具合（テストは成功していた。1つ目は利用者の指摘）：
   - iPhone Duo を横に開くと、時間割の表の右に約105ptの空白があった（左は約20pt）。推定原因：右端に縦に並ぶタブの分の余白が、右の欄だけでなく表の側にも入っている（差の約84ptがタブの分とほぼ同じ。未確認）。対処：右の欄が右端を占める配置では、表の側はその余白を使わない。左右の余白がそろうことをテストに加えた。
   - iPad と開ききった Duo で、表と右の欄の区切り線が、右の欄を横切る横線になっていた。`Divider` をスタックに入れて縦線にした。画像で確かめる。
+
+## 2026-12-23 短いCI 51291723392（d71af163）
+
+- iPhone Duo の表の右の空白と、iPad・Duo の区切り線は直った（左右の余白のテストが成功し、画像でも確認した）。`testTimetableCommonClocksAndEventOnlyWeekScale` と `testCountdownShowsProgressFromAnnouncementAndRestoresEditedLabel` も成功した。
+- localization-26-errors-A：`testStatusDayDetailsSwitchDaysAndUseASheetForLargeText` が2回とも `+Settings.swift:406` で失敗した。別の日へのタップは届いたが、どちらの日の詳細も出ず、どちらの日も選ばれていなかった。同じテストは iOS 26 の UI A と iOS 27 の両方では成功した。
+  - 推定原因：日ごとに別のポップオーバーがあり、前の日のものが閉じる途中で次の日のものを開くため、開けずに選択が消える。
+  - 対処：ポップオーバーを表に1つだけにし、`popover(item:)` で選んだ日を入れ替える。テストでは切り替えを続けて5回行う。効果は次の実行で確かめる。
