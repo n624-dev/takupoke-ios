@@ -1,7 +1,8 @@
 import Foundation
 
 /// #254: fictional calendars in place of EventKit, so no UI test reads a calendar or shows its prompt.
-/// Every day has one all-day event, one over the first lessons, and more in a second calendar. A third one has an
+/// Every day has one all-day event, one over the first lessons, and more in a second calendar, which also has one
+/// over exactly all lessons of the day named below. A third one has an
 /// all-day event and one longer than the morning lessons. On one day it has the exact time of the first lesson
 /// instead, together with two more: on Mondays, or on Thursdays when today, which has its own clock, is a Monday.
 actor FixturePersonalEventSource: PersonalEventSource {
@@ -28,6 +29,7 @@ actor FixturePersonalEventSource: PersonalEventSource {
     func events(in calendars: Set<String>, from start: Date, to end: Date) -> [PersonalEvent] {
         guard current == .allowed else { return [] }
         var result: [PersonalEvent] = []
+        let exactWeekday = SchoolDate.today().schoolWeekday == 1 ? 4 : 1
         var day = TimetableDaySchedule.schoolDay(at: start)
         while let midnight = day.dateInJapan(), midnight < end, let next = day.addingDays(1) {
             func timed(_ title: String, _ from: Int, _ to: Int, _ calendar: PersonalCalendar, location: String? = nil) -> PersonalEvent {
@@ -44,11 +46,13 @@ actor FixturePersonalEventSource: PersonalEventSource {
                 result.append(timed("架空通院", 16 * 60, 16 * 60 + 30, Self.second))
                 result.append(timed("架空連絡", 18 * 60, 18 * 60 + 5, Self.second))
                 result.append(timed("架空夜の予定", 20 * 60, 21 * 60 + 30, Self.second))
+                // From the start of the first lesson to the end of the last one.
+                if day.schoolWeekday == exactWeekday { result.append(timed("架空実習", 8 * 60 + 50, 16 * 60, Self.second)) }
             }
             if calendars.contains(Self.third.id) {
                 result.append(PersonalEvent(id: "架空旅行|\(day.iso8601)", title: "架空旅行", calendarTitle: Self.third.title,
                                             location: nil, span: .allDay(first: day, last: day), color: Self.third.color))
-                if day.schoolWeekday == (SchoolDate.today().schoolWeekday == 1 ? 4 : 1) {
+                if day.schoolWeekday == exactWeekday {
                     result.append(timed("架空講習", 8 * 60 + 50, 10 * 60 + 20, Self.third))
                     result.append(timed("架空説明会", 8 * 60 + 50, 10 * 60 + 20, Self.first))
                     result.append(timed("架空見学", 8 * 60 + 50, 10 * 60 + 20, Self.second))

@@ -88,16 +88,27 @@ final class PersonalEventsTests: XCTestCase {
         XCTAssertEqual(grid([[], []]).rowOrigins, ordinaryOrigins)
     }
 
-    func testOnlyAnEventAtExactlyOneLessonsTimeIsAFrame() {
+    func testOnlyAnEventFromExactlyALessonsStartToALessonsEndIsAFrame() {
         assertBox(grid([[item(630, 720)]]).days[0][0], 148, 146, .frame(index: 0, count: 1))
-        // Longer than a lesson: an ordinary box. Across the lunch break: the break stays closed.
+        // Several lessons from the first start to the last end, also across the lunch break, which stays closed.
+        assertBox(grid([[item(530, 720)]]).days[0][0], 0, 294, .frame(index: 0, count: 1))
         let long = grid([[item(630, 860)]])
         XCTAssertEqual(long.rowOrigins, ordinaryOrigins)
-        assertBox(long.days[0][0], 148, 294)
-        // A minute more on either side, and two lessons from the first start to the last end.
-        for longer in [item(629, 720), item(630, 721), item(530, 720)] {
-            XCTAssertEqual(grid([[longer]]).days[0][0].style, .filled(lane: 0, lanes: 1))
+        assertBox(long.days[0][0], 148, 294, .frame(index: 0, count: 1))
+        // Lessons of different lengths, and a free period between two lessons.
+        assertBox(grid([[item(770, 960)]], lessons: [4...5, 6...6, 7...7]).days[0][0], 296, 294, .frame(index: 0, count: 1))
+        assertBox(grid([[item(770, 960)]], lessons: [4...5, 7...7]).days[0][0], 296, 294, .frame(index: 0, count: 1))
+        // A parallel lesson inside the event, and one that goes on after it.
+        assertBox(grid([[item(530, 720)]], lessons: [0...1, 2...3, 0...3]).days[0][0], 0, 294, .frame(index: 0, count: 1))
+        XCTAssertEqual(grid([[item(530, 675)]], lessons: [0...1, 0...3, 2...2]).days[0][0].style, .filled(lane: 0, lanes: 1))
+        // A minute more or less on either side, or only one of the ends at a lesson's.
+        for other in [item(629, 720), item(630, 721), item(529, 720), item(530, 721), item(531, 720), item(530, 719), item(530, 675), item(575, 720)] {
+            XCTAssertEqual(grid([[other]]).days[0][0].style, .filled(lane: 0, lanes: 1))
         }
+        // From one lesson's end to another's start: the time between them.
+        XCTAssertEqual(grid([[item(720, 770)]]).days[0][0].style, .filled(lane: 0, lanes: 1))
+        // One lesson and two lessons from the same start lie beside each other.
+        XCTAssertEqual(grid([[item(530, 620), item(530, 720)]]).days[0].map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2)])
         XCTAssertEqual(grid([[item(630, 720), item(630, 720)]]).days[0].map(\.style), [.frame(index: 0, count: 2), .frame(index: 1, count: 2)])
         // One minute short of the lesson, a day without that lesson, or another event beside it: an ordinary box.
         XCTAssertEqual(grid([[item(631, 720)]]).days[0][0].style, .filled(lane: 0, lanes: 1))
@@ -114,7 +125,8 @@ final class PersonalEventsTests: XCTestCase {
         func outlines(_ item: PersonalEventDay.Item) -> [PersonalEventGrid.Box] { PersonalEventGrid.outlines(days: day(item), rowHeights: heights, spacing: 2, scale: 1)[0] }
         assertBox(shown(item(530, 610)), 0, 146, .frame(index: 0, count: 1))
         assertBox(outlines(item(530, 610))[0], 0, 146, .outline(index: 0))
-        for other in [item(530, 620), item(630, 720)] {
+        // An event over both ends at a time that the second card does not confirm.
+        for other in [item(530, 620), item(630, 720), item(530, 720)] {
             XCTAssertEqual(shown(other).style, .filled(lane: 0, lanes: 1))
             XCTAssertTrue(outlines(other).isEmpty)
         }
@@ -126,8 +138,11 @@ final class PersonalEventsTests: XCTestCase {
                                        rowHeights: Array(repeating: 72, count: 8), spacing: 2, scale: 1)[0]
         }
         assertBox(outlines([item(630, 720)])[0], 148, 146, .outline(index: 0))
-        // Longer than one lesson: the whole day, a minute more, or two lessons.
-        for longer in [item(480, 1200), item(630, 721), item(530, 720)] { XCTAssertTrue(outlines([longer]).isEmpty) }
+        // Several lessons have one outline around them all.
+        assertBox(outlines([item(530, 720)])[0], 0, 294, .outline(index: 0))
+        assertBox(outlines([item(770, 960)], lessons: [4...5, 6...6, 7...7])[0], 296, 294, .outline(index: 0))
+        // The whole day, a minute more, or two lessons and a minute.
+        for longer in [item(480, 1200), item(630, 721), item(530, 721)] { XCTAssertTrue(outlines([longer]).isEmpty) }
         // Every event at one time has its own, in the order of the frames.
         let same = [item(630, 720, "予定A"), item(630, 720, "予定B"), item(630, 720, "予定C")]
         for (index, box) in outlines(same).enumerated() { assertBox(box, 148, 146, .outline(index: index)) }

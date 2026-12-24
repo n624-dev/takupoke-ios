@@ -2111,6 +2111,70 @@
         "state": "day-details-sheet",
         "position": "current"
       }
+    ],
+    "testMainTabsStayReadableInPortraitAndLandscape": [
+      {
+        "id": "main-home-portrait",
+        "screen": "Home",
+        "state": "main-portrait",
+        "position": "current"
+      },
+      {
+        "id": "main-home-landscape",
+        "screen": "Home",
+        "state": "main-landscape",
+        "position": "current"
+      },
+      {
+        "id": "main-links-portrait",
+        "screen": "Links",
+        "state": "main-portrait",
+        "position": "current"
+      },
+      {
+        "id": "main-links-landscape",
+        "screen": "Links",
+        "state": "main-landscape",
+        "position": "current"
+      },
+      {
+        "id": "main-timetable-portrait",
+        "screen": "Week timetable",
+        "state": "main-portrait",
+        "position": "current"
+      },
+      {
+        "id": "main-timetable-landscape",
+        "screen": "Week timetable",
+        "state": "main-landscape",
+        "position": "current"
+      },
+      {
+        "id": "main-settings-portrait",
+        "screen": "Settings",
+        "state": "main-portrait",
+        "position": "current"
+      },
+      {
+        "id": "main-settings-landscape",
+        "screen": "Settings",
+        "state": "main-landscape",
+        "position": "current"
+      }
+    ],
+    "testIPadWindowMadeNarrowKeepsDetailsInSheets": [
+      {
+        "id": "ipad-narrow-timetable",
+        "screen": "Week timetable",
+        "state": "narrow-window",
+        "position": "current"
+      },
+      {
+        "id": "ipad-narrow-timetable-lesson",
+        "screen": "Week timetable",
+        "state": "narrow-window-lesson",
+        "position": "current"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -2433,6 +2497,16 @@
     "personal-events-evening",
     "personal-events-frame",
     "personal-events-layer-off",
-    "personal-events-home"
+    "personal-events-home",
+    "main-home-portrait",
+    "main-home-landscape",
+    "main-links-portrait",
+    "main-links-landscape",
+    "main-timetable-portrait",
+    "main-timetable-landscape",
+    "main-settings-portrait",
+    "main-settings-landscape",
+    "ipad-narrow-timetable",
+    "ipad-narrow-timetable-lesson"
   ]
 }

@@ -19241,19 +19241,19 @@
         }
       }
     },
-    "授業と重なる予定は、時間に合わせた四角で上に重なります。授業とちょうど同じ時間の予定は、授業を枠で囲みます。「個人予定」をオフにすると、授業の上には細い枠だけが残ります。四角や日付の下の予定を押すと、その日の予定をすべて確認できます。": {
+    "授業と重なる予定は、時間に合わせた四角で上に重なります。始まりと終わりが授業とちょうど同じ予定は、授業を枠で囲みます（複数の授業にまたがる予定も同じです）。「個人予定」をオフにすると、授業の上には細い枠だけが残ります。四角や日付の下の予定を押すと、その日の予定をすべて確認できます。": {
       "comment": "Usage help for reading personal events in the timetable.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An event that overlaps a lesson is a box over it, placed by its time. An event at exactly the time of a lesson frames it. With “Personal Events” off, only a thin outline stays over that lesson. Tap a box or an event below a date to see all of that day’s events."
+            "value": "An event that overlaps a lesson is a box over it, placed by its time. An event that starts and ends exactly with a lesson frames it, even across several lessons. With “Personal Events” off, only a thin outline stays there. Tap a box or an event below a date to see all of that day’s events."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "授業と重なる予定は、時間に合わせた四角で上に重なります。授業とちょうど同じ時間の予定は、授業を枠で囲みます。「個人予定」をオフにすると、授業の上には細い枠だけが残ります。四角や日付の下の予定を押すと、その日の予定をすべて確認できます。"
+            "value": "授業と重なる予定は、時間に合わせた四角で上に重なります。始まりと終わりが授業とちょうど同じ予定は、授業を枠で囲みます（複数の授業にまたがる予定も同じです）。「個人予定」をオフにすると、授業の上には細い枠だけが残ります。四角や日付の下の予定を押すと、その日の予定をすべて確認できます。"
           }
         }
       }

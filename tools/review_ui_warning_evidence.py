@@ -10,7 +10,8 @@ import subprocess
 import tempfile
 import zipfile
 
-from ui_test_manifest import DUO_WARNING_TESTS, IPAD_WARNING_TEST, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS, TIMETABLE_WARNING_TEST
+from ui_test_manifest import (DUO_WARNING_TESTS, IPAD_WARNING_TESTS, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS,
+                              TIMETABLE_WARNING_TEST, WARNING_BOUNDARY_TESTS)
 from ui_warning_evidence import (CATALOG, FILE_NAME, MANIFEST_SCHEMA, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
                                  SMALL_TIMETABLE_LANGUAGES, SMALL_TIMETABLE_PROFILE, bounded_label, checkpoint_applies,
                                  language_settings, png_dimensions, read_json, valid_native_locale)
@@ -244,7 +245,7 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
     required = set(read_json(CATALOG)["requiredCheckpoints"])
     registered = checkpoints()
     absent = required - registered.keys()
-    ipad = {identifier for identifier, (test, _) in registered.items() if test == IPAD_WARNING_TEST}
+    ipad = {identifier for identifier, (test, _) in registered.items() if test in IPAD_WARNING_TESTS}
     duo = {identifier for identifier, (test, _) in registered.items() if test in DUO_WARNING_TESTS}
     exceptions = {
         test: (version, environment, size, device, language)
@@ -271,17 +272,16 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
                       if (identifier, 27, "light", "large", "iPhone Duo", "ja") not in images)
     missing += sorted(f"{identifier}/{exceptions[test][-1]}" for identifier, (test, _) in registered.items()
                       if test in exceptions and (identifier, *exceptions[test]) not in images)
-    authentication = "testAuthenticationFailureIsVisibleInSettingsAndSetup"
-    for profile, appearance, size, case in (
-        ("small-dark", "dark", "accessibility-large", authentication),
-        ("large-light", "light", "extra-extra-extra-large", authentication),
-        (SMALL_TIMETABLE_PROFILE, "dark", "large", TIMETABLE_WARNING_TEST),
+    for profile, appearance, size, cases in (
+        ("small-dark", "dark", "accessibility-large", WARNING_BOUNDARY_TESTS),
+        ("large-light", "light", "extra-extra-extra-large", WARNING_BOUNDARY_TESTS),
+        (SMALL_TIMETABLE_PROFILE, "dark", "large", (TIMETABLE_WARNING_TEST,)),
     ):
         os_version, device = ARTIFACTS[profile]
         languages = SMALL_TIMETABLE_LANGUAGES if profile == SMALL_TIMETABLE_PROFILE else ("ja",)
         for identifier, (test, _) in registered.items():
             for language in languages:
-                if test == case and (identifier, os_version, appearance, size, device, language) not in images:
+                if test in cases and (identifier, os_version, appearance, size, device, language) not in images:
                     missing.append(f"{identifier}/{profile}/{language}")
     unreviewed = sorted(item for item in missing if registered.get(item.split("/", 1)[0], ("",))[0] in waived)
     if unreviewed:

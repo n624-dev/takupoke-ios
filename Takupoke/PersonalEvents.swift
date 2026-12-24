@@ -87,20 +87,28 @@ struct PersonalEventGrid: Equatable {
 
         func minutes(of row: Int) -> Range<Int>? { periods.indices.contains(row) ? periods[row] : nil }
 
-        /// The place of the lesson at exactly this time, from the top of its first row to the bottom of its last.
+        /// The place of the lessons that start and end at exactly this time, from the top of the first one's rows to
+        /// the bottom of the last one's. What lies between them does not matter, but a parallel lesson that goes on
+        /// beyond several lessons would be cut by the frame.
         func card(at time: Range<Int>, origins: [CGFloat], heights: [CGFloat]) -> (y: CGFloat, bottom: CGFloat)? {
-            guard let rows = lessons.first(where: { $0.minutes == time })?.rows,
-                  heights.indices.contains(rows.lowerBound), heights.indices.contains(rows.upperBound) else { return nil }
-            return (origins[rows.lowerBound], origins[rows.upperBound] + heights[rows.upperBound])
+            guard let first = lessons.filter({ $0.minutes?.lowerBound == time.lowerBound }).map(\.rows.lowerBound).min(),
+                  let last = lessons.filter({ $0.minutes?.upperBound == time.upperBound }).map(\.rows.upperBound).max(),
+                  lessons.contains(where: { $0.minutes == time }) || !lessons.contains(where: {
+                      guard let lesson = $0.minutes else { return false }
+                      return lesson.overlaps(time) && (lesson.lowerBound < time.lowerBound || lesson.upperBound > time.upperBound)
+                  }),
+                  first <= last, heights.indices.contains(first), heights.indices.contains(last) else { return nil }
+            return (origins[first], origins[last] + heights[last])
         }
     }
 
     enum Style: Equatable {
         /// Drawn on top. Events that would cover each other share the width.
         case filled(lane: Int, lanes: Int)
-        /// At exactly one lesson's time: a frame, so that the lesson stays readable. Events with the same time are nested.
+        /// From exactly the start of a lesson to the end of the same or a later one: a frame, so that the lessons stay
+        /// readable. Events with the same time are nested.
         case frame(index: Int, count: Int)
-        /// While the layer is off: a thin line around the lesson that a frame takes, without its name. Nested like frames.
+        /// While the layer is off: a thin line around the lessons that a frame takes, without its name. Nested like frames.
         case outline(index: Int)
     }
 
@@ -271,7 +279,8 @@ struct PersonalEventGrid: Equatable {
             }
             func card(_ time: Range<Int>) -> (y: CGFloat, bottom: CGFloat)? { days[day].card(at: time, origins: origins, heights: rowHeights) }
             var styles = [Style?](repeating: nil, count: placed.count)
-            // Events at exactly one lesson's time, with nothing else beside them. A longer one is an ordinary box (user decision).
+            // Events from exactly the start of a lesson to the end of the same or a later one, with nothing else beside
+            // them. One that starts or ends at another time is an ordinary box (user decision, 2026-12-24).
             for (_, group) in Dictionary(grouping: placed.indices, by: { placed[$0].minutes }) {
                 let time = placed[group[0]].minutes
                 guard card(time) != nil,

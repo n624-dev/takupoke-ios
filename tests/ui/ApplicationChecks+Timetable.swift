@@ -1458,6 +1458,108 @@ extension ApplicationChecks {
         captureWarningEvidence("ipad-links-columns", anchor: rows[0], viewport: app.frame, systemScreen: true)
     }
 
+    /// #243, #252: an iPad window made narrow has compact width, so the timetable stands alone and a
+    /// lesson opens in a sheet, as on iPhone.
+    func testIPadWindowMadeNarrowKeepsDetailsInSheets() throws {
+        let timetable = ui("時間割", "Timetable"), changes = ui("時間割変更一覧", "Timetable Changes")
+        let lessonDetails = ui("授業詳細", "Lesson Details")
+        let window = app.windows.firstMatch
+        let full = window.frame
+        XCTAssertGreaterThan(full.width, 700, "Require the native iPad window before it is resized")
+        tab(timetable)
+        XCTAssertTrue(app.navigationBars[changes].waitForExistence(timeout: 10), app.debugDescription)
+
+        // iPadOS resizes a window by its bottom trailing corner. The system keeps the size after the test.
+        addTeardownBlock { [self] in
+            if window.exists, window.frame.width < full.width - 1 {
+                dragWindowCorner(of: window, to: CGPoint(x: full.maxX - 2, y: full.maxY - 2))
+            }
+        }
+        dragWindowCorner(of: window, to: CGPoint(x: full.minX + 400, y: full.maxY - 20))
+        let narrow = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in window.exists && window.frame.width < 600 }, object: nil)
+        guard XCTWaiter.wait(for: [narrow], timeout: 15) == .completed else {
+            // The frames and the automatic failure screenshot show whether the windowing mode, the gesture
+            // or the coordinates were wrong.
+            XCTFail("The window did not become narrow: full=\(full);now=\(window.frame);app=\(app.frame)")
+            return
+        }
+        print("TAKUPOKE_IPAD_WINDOW full=\(full);narrow=\(window.frame)")
+
+        let main = app.navigationBars[timetable]
+        XCTAssertTrue(main.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.navigationBars[changes].waitForNonExistence(timeout: 10), "No side pane in compact width: " + app.debugDescription)
+        captureWarningEvidence("ipad-narrow-timetable", anchor: main, viewport: window.frame, systemScreen: true)
+        let card = app.scrollViews["timetable-week-grid"].buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<4 where !card.isHittable { window.swipeUp() }
+        XCTAssertTrue(card.isHittable, app.debugDescription)
+        card.tap()
+        let detail = app.navigationBars[lessonDetails]
+        XCTAssertTrue(detail.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["timetable-side-pane-close"].exists, "The lesson opens in a sheet: " + app.debugDescription)
+        captureWarningEvidence("ipad-narrow-timetable-lesson", anchor: detail, viewport: window.frame, systemScreen: true)
+    }
+
+    private func dragWindowCorner(of window: XCUIElement, to target: CGPoint) {
+        let frame = window.frame
+        let origin = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+        let corner = origin.withOffset(CGVector(dx: frame.maxX - 6, dy: frame.maxY - 6))
+        corner.press(forDuration: 0.3, thenDragTo: origin.withOffset(CGVector(dx: target.x, dy: target.y)))
+    }
+
+    /// #243, #252: the four tabs turn with the phone and keep their rows, title and tabs in the window. Clipped
+    /// or cut text is judged from the screenshots. The same check runs on the small dark phone and on the
+    /// largest phone (warning-boundaries).
+    func testMainTabsStayReadableInPortraitAndLandscape() {
+        let device = XCUIDevice.shared
+        // Runs after a failure too, so the next check never starts sideways.
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        device.orientation = .portrait
+        for (id, name, title) in [("home", ui("ホーム", "Home"), ui("たくポケ", "Takupoke")),
+                                  ("links", ui("一覧", "Links"), ui("一覧", "Links")),
+                                  ("timetable", ui("時間割", "Timetable"), ui("時間割", "Timetable")),
+                                  ("settings", ui("設定", "Settings"), ui("設定", "Settings"))] {
+            // Tabs are chosen upright, where the shared tab contact is already checked.
+            tab(name)
+            for (suffix, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
+                device.orientation = orientation
+                guard let layout = settledTabLayout(title: title, sideways: orientation == .landscapeLeft) else {
+                    XCTFail("\(id) did not settle in \(suffix): " + app.debugDescription)
+                    return
+                }
+                XCTAssertTrue(waitForNativeTab(name, in: app, timeout: 10), app.debugDescription)
+                for row in layout.rows {
+                    XCTAssertTrue(row.minX >= layout.window.minX - 1 && row.maxX <= layout.window.maxX + 1,
+                                  "\(id) \(suffix) row=\(row) window=\(layout.window)")
+                }
+                captureWarningEvidence("main-\(id)-\(suffix)", anchor: app.navigationBars[title], viewport: layout.window)
+            }
+            device.orientation = .portrait
+            XCTAssertNotNil(settledTabLayout(title: title, sideways: false), app.debugDescription)
+        }
+    }
+
+    /// The window and the row frames once two consecutive snapshots agree after a turn.
+    private func settledTabLayout(title: String, sideways: Bool) -> (window: CGRect, rows: [CGRect])? {
+        var previous: [CGRect] = [], settled: (window: CGRect, rows: [CGRect])?
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root),
+                  let window = nodes.first(where: { $0.elementType == .window })?.frame, self.usable(window),
+                  (window.width > window.height) == sideways,
+                  let bar = nodes.first(where: { $0.elementType == .navigationBar && ($0.identifier == title || $0.label == title) }),
+                  let list = nodes.first(where: { $0.elementType == .collectionView }),
+                  let listNodes = self.snapshotNodes(in: list) else { previous = []; return false }
+            let rows = listNodes.filter { $0.elementType == .cell && self.usable($0.frame) }.map(\.frame)
+            let current = [window, bar.frame] + rows
+            defer { previous = current }
+            guard !rows.isEmpty, current == previous else { return false }
+            settled = (window, rows)
+            return true
+        }, object: nil)
+        return XCTWaiter.wait(for: [ready], timeout: 45) == .completed ? settled : nil
+    }
+
     /// #252: the unfolded inner display of iPhone Duo is regular in both directions, so the timetable
     /// keeps the same side pane as iPad. The fold itself is checked in Device Hub, not here.
     /// #254: nothing is read or shown before the link and a calendar are chosen; the timetable and Home
@@ -1604,6 +1706,10 @@ extension ApplicationChecks {
         XCTAssertGreaterThanOrEqual(frames[0].height, 23)
         XCTAssertGreaterThan(frames[2].height, frames[0].height, "Ninety minutes are higher than thirty")
         XCTAssertTrue(frames[0].midY < frames[1].midY && frames[1].midY < frames[2].midY, "Boxes must follow their times: \(frames)")
+        // From the first lesson's start to the last one's end: a frame, whose button is only the name.
+        let training = boxes.matching(NSPredicate(format: "label == %@", "架空実習"))
+        XCTAssertEqual(training.count, 1, app.debugDescription)
+        XCTAssertLessThan(training.element.frame.height, 30, "An event over exactly several lessons must not cover them")
         captureWarningEvidence("personal-events-evening", anchor: evening)
         XCTAssertFalse(marked.firstMatch.exists, app.debugDescription)
         XCTAssertEqual(lines.count, 0, "An evening event is a box below the lessons, not a line")

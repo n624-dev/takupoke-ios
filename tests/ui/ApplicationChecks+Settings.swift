@@ -1783,7 +1783,11 @@ extension ApplicationChecks {
         XCTAssertFalse(app.staticTexts[unavailable].exists, app.debugDescription)
         let unresolved = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                                                          "架空時限要確認科目", ui("時間割・ホームに未反映", "Not Applied to Timetable or Home"))).firstMatch
-        let row = visible(unresolved, navigation: week)
+        // The middle of the screen can be the list's segmented control, which takes the drag (51458855725); start on
+        // the text of a heading or of another row.
+        let listTexts = app.collectionViews.staticTexts.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ OR label CONTAINS %@", "change-list-date-", "架空変更"))
+        let row = visible(unresolved, navigation: week, scrollLabels: listTexts)
         XCTAssertTrue(row.isEnabled && row.isHittable, app.debugDescription)
         row.tap()
         screen(ui("時間割変更", "Timetable Changes"))

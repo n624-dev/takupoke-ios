@@ -101,7 +101,7 @@ APP_AREAS = {
         r"Mapping\w*(\+\w+)?\.swift", r"AboutView\.swift", r"LegalDocumentView\.swift", r"LegalDocuments",
         r"OpenSourceLicensesView\.swift", r"LicenseDocuments", r"UsageHelpView\.swift"),
         checks=("ApplicationChecks+Settings.swift",),
-        tests=("testMergedCardsFromAllSources",)),
+        tests=("testMergedCardsFromAllSources", "testMainTabsStayReadableInPortraitAndLandscape")),
     "materials": dict(files=(
         r"Material\w*(\+\w+)?\.swift", r"SelectedFile\w*\.swift", r"GuidedDocumentPicker\.swift",
         r"SavedPDF\w*\.swift", r"WebPDFDownloader\.swift", r"FilePipeline\.swift", r"FileRefreshDiagnostics\.swift",

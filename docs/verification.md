@@ -1,3 +1,24 @@
+## 2026-12-24 横向き・ダーク・iPadの狭いウインドウの撮影を追加（#243・#252）
+
+- 足りなかった確認：普通のiPhoneの横向き、時間割と認証エラー以外のダーク、iPadの狭いウインドウ。既存テストを調べ、横向きはiPadのホームとiPhone Duoだけ、ダークは小型端末の2ジョブだけだった。
+- `testMainTabsStayReadableInPortraitAndLandscape`：4つのタブを縦と横で撮り、タイトル・タブ・行の枠がウインドウに収まることを見る。行の中の文字の切れや重なりは画像で見る。標準のiPhone 16（両OS・日英）、iPhone SE（ダーク・アクセシビリティ大）、iPhone 16 Pro Max（最大の標準文字）で動かす。
+- `testIPadWindowMadeNarrowKeepsDetailsInSheets`：右下の角を引いてウインドウを狭め、右の欄がなくなること、授業詳細がシートで開くことを見る。シミュレータでウインドウを狭められるかは、動かすまでわからない。
+- どちらも Linux で構文と登録だけを確かめた。シミュレータではまだ実行していない。
+- iOS 26.0 で実行できない理由は `docs/ui-warning-evidence.md`「環境と記録」に書いた。
+
+## 2026-12-24 複数の授業にまたがる予定の枠（#254 の追加）
+
+- 利用者の決定：始まりと終わりが授業とちょうど合っていれば、複数の授業にまたがる予定も枠にする。最初の授業の始まりの行から最後の授業の終わりの行までを1つの枠で囲む。オフのときの細い枠も同じ範囲。間に空き時限があっても同じ。どちらかが1分でも違う予定と、時間が重なる別の予定があるときは、これまでどおり四角。
+- `testOnlyAnEventFromExactlyALessonsStartToALessonsEndIsAFrame`、`testOutlinesStayOnTheLessonsWhileTheLayerIsOff`、`testAFrameFollowsTheTimeThatTheCardShows` で確かめる。並んだ別の授業が予定の外まで続くときは、枠の線がその授業を横切るので四角のままにする。UIテスト `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer` に、1日の授業全部とちょうど同じ架空の予定を足した。画面はまだシミュレータで確かめていない。
+- Linux で Swift 944件、Python 600件が成功した（画面は構文だけ）。
+- 全体CI 51458855725 で失敗した `testWeekChangeRoutesKeepUnresolvedTimesInTheirDetails` は、ドラッグの開始位置を直した（docs/ui-test-failures.md）。
+
+## 2026-12-24 0.1.662 の公開（708b730d）
+
+- 短いCI 51448087712 は、試行1ですべて成功した。画像で、英語の小の「次の授業」が残り3件のとき2件と「1 more」になり、時刻の終わりも出ることを確かめた。ほかのウィジェットの画像は、ea1d132b のときと画素まで同じだった。
+- 公開（利用者決定）：所有者の例外（`owner_override`、51448087712 attempt 1）と `picker_skip` で 0.1.662（662.1）を公開した（51454169657）。
+- 公開後、同じコミットで全体CI 51458855725 を始めた。
+
 ## 2026-12-24 0.1.659 の公開（738ee918）
 
 - 短いCI 51368569511 は、attempt 1 ですべて成功した。iOS 26 の英語でも、稼働履歴の日の切り替え（#260）が成功した。
@@ -6,7 +27,8 @@
 
 ## 2026-12-24 個人予定の枠の条件と、小の「次の授業」の行間（#254・#251）
 
-- 個人予定の枠：利用者の指定は「授業と完全に同じ時間のとき」だったが、授業を含む長い予定も枠にしていた。ちょうど同じ時間だけを枠にし、ほかは時間どおりの四角にした。オフのときの細い枠も同じ条件。比べる時刻はカードに出ている時刻で、時限の時刻と違う試験の日も、出ている時刻に合わせる（`testAFrameFollowsTheTimeThatTheCardShows`）。`testOnlyAnEventAtExactlyOneLessonsTimeIsAFrame` と `testOutlinesStayOnTheLessonsWhileTheLayerIsOff` で確かめる。
+- （複数の授業にまたがる予定の扱いは、上の「複数の授業にまたがる予定の枠」で変えた）
+- 個人予定の枠：利用者の指定は「授業と完全に同じ時間のとき」だったが、授業を含む長い予定も枠にしていた。ちょうど同じ時間だけを枠にし、ほかは時間どおりの四角にした。オフのときの細い枠も同じ条件。比べる時刻はカードに出ている時刻で、時限の時刻と違う試験の日も、出ている時刻に合わせる（`testAFrameFollowsTheTimeThatTheCardShows`）。`testOnlyAnEventFromExactlyALessonsStartToALessonsEndIsAFrame` と `testOutlinesStayOnTheLessonsWhileTheLayerIsOff` で確かめる。
 - 小の「次の授業」：短いCI 51368569511（738ee918）の画像で、日本語は残りが2件以上でも「このあと」が1件だけだった。すき間を合計4ポイント詰めた。英語は時刻の終わりが切れていたので、縮めても入らないときだけ「Periods」を省く。
 - Linux で Swift 944件、Python 600件が成功した。
 - 残した見た目の点：カードの時刻が時限の時刻と違う日に、枠の近くに余白が空くか、前後に続く予定の四角が枠の端に重なることがある。

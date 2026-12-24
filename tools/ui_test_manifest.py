@@ -134,7 +134,16 @@ WARNING_NETWORK_TESTS = (
     "testLinksCacheAndPreferencesWarningsRemainDistinct",
     "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup",
 )
-IPAD_WARNING_TEST = "testIPadShowsTheTimetableSidePaneAndLinkColumns"
+# The second one leaves its window narrow until its end, so its name sorts after the full-window check.
+IPAD_WARNING_TESTS = (
+    "testIPadShowsTheTimetableSidePaneAndLinkColumns",
+    "testIPadWindowMadeNarrowKeepsDetailsInSheets",
+)
+# Also run on the small dark phone and the largest light phone (#243, #252).
+WARNING_BOUNDARY_TESTS = (
+    "testAuthenticationFailureIsVisibleInSettingsAndSetup",
+    "testMainTabsStayReadableInPortraitAndLandscape",
+)
 # #252: the unfolded inner display of iPhone Duo, opened with XCUIHinge (Xcode and iOS 27.3).
 # All run in the iPhone Duo job: the opened inner display, partly open, and the closed phone (#252).
 DUO_WARNING_TESTS = (
@@ -144,7 +153,7 @@ DUO_WARNING_TESTS = (
     "testDuoOuterDisplayKeepsDetailsInSheetsBesideVerticalBars",
 )
 NOTIFICATION_DENIAL_TEST = "testNotificationPermissionPromptAndDenial"
-ISOLATED_WARNING_TESTS = (IPAD_WARNING_TEST, *DUO_WARNING_TESTS, NOTIFICATION_DENIAL_TEST)
+ISOLATED_WARNING_TESTS = (*IPAD_WARNING_TESTS, *DUO_WARNING_TESTS, NOTIFICATION_DENIAL_TEST)
 COUNTDOWN_INPUT_WARNING_TEST = "testCountdownEditorWarningsMatchNativeInputsAndFailedWrite"
 COUNTDOWN_WARNING_TESTS = (
     COUNTDOWN_INPUT_WARNING_TEST,
@@ -205,7 +214,7 @@ PROBE_GROUPS = {
                           "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument",
                           "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable"),
     "warning-support": ("testUnhandledLinkAndBundleErrorsShowTheirOwnMessages",),
-    "warning-ipad-native": (IPAD_WARNING_TEST,),
+    "warning-ipad-native": IPAD_WARNING_TESTS,
     "warning-duo-inner": DUO_WARNING_TESTS,
     "warning-notification-denial": (NOTIFICATION_DENIAL_TEST,),
     "warning-countdown": COUNTDOWN_WARNING_TESTS,
@@ -214,7 +223,7 @@ PROBE_GROUPS = {
     "warning-service": SERVICE_WARNING_TESTS,
     "warning-picker": ("testSetupAndMaterialsCancelTheNativeFilePicker",),
     "warning-mapping": ("testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate",),
-    "warning-boundaries": ("testAuthenticationFailureIsVisibleInSettingsAndSetup",),
+    "warning-boundaries": WARNING_BOUNDARY_TESTS,
     "warning-timetable-boundary": (TIMETABLE_WARNING_TEST,),
     "status-settings": STATUS_SETTINGS_TESTS,
     "status-settings-overviews": tuple(test for test in STATUS_SETTINGS_TESTS if test not in (SETTINGS_TEST, STATUS_SETTINGS_SCREEN_TEST)),
@@ -362,6 +371,7 @@ SHARDS = {
         "testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate",
         "testSetupAndMaterialsCancelTheNativeFilePicker",
         "testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation",
+        "testMainTabsStayReadableInPortraitAndLandscape",
     ),
 }
 
