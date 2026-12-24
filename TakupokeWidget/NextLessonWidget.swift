@@ -473,6 +473,8 @@ private struct FittingRows<Row: View>: View {
     var spacing: CGFloat = 5
     /// The rows to show when only so many fit; the first ones without it.
     var shown: ((Int) -> [Int])? = nil
+    /// Lower forms of a single row, with the count of the others inside, for when no whole row fits.
+    var short: [AnyView] = []
     @ViewBuilder let row: (Int) -> Row
 
     var body: some View {
@@ -481,6 +483,7 @@ private struct FittingRows<Row: View>: View {
         } else {
             ViewThatFits(in: .vertical) {
                 ForEach(Array(counts.enumerated()), id: \.offset) { _, count in rows(count) }
+                ForEach(short.indices, id: \.self) { short[$0] }
                 MoreRows(count: total)
             }
         }
@@ -674,7 +677,8 @@ struct TodayTimetableView: View {
                     // Lessons alone are at most eight; events can fill what is left of the height.
                     let most = family == .systemMedium ? 6 : min(14, max(8, rows.count))
                     FittingRows(counts: Array((1...most).reversed()), total: rows.count,
-                                shown: { WidgetSnapshot.shownRows(rows, count: $0, priority: priority) }) { index in
+                                shown: { WidgetSnapshot.shownRows(rows, count: $0, priority: priority) },
+                                short: family == .systemMedium ? shortRows(rows, priority: priority) : []) { index in
                         switch rows[index].content {
                         case .personal(let event):
                             PersonalEventRow(event: event, ended: rows[index].ended)
@@ -694,6 +698,88 @@ struct TodayTimetableView: View {
         .enlargedToFit(family != .systemMedium, wraps: showsMessage)
         .measuresRowWidth()
         .widgetFrame()
+    }
+}
+
+private extension TodayTimetableView {
+    /// The row that is kept longest, with its time below and then without it.
+    func shortRows(_ rows: [WidgetSnapshot.TodayRow], priority: PersonalEventWidgetPriority) -> [AnyView] {
+        guard let index = WidgetSnapshot.shownRows(rows, count: 1, priority: priority).first else { return [] }
+        return [true, false].map { AnyView(TodayShortRow(row: rows[index], others: rows.count - 1, showsTime: $0)) }
+    }
+}
+
+/// The only row of the medium size when large text leaves no height for a whole one: the periods or the dot and the
+/// name, with the number of the other rows at the end of the last line.
+private struct TodayShortRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    let row: WidgetSnapshot.TodayRow
+    let others: Int
+    let showsTime: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+                name
+                if !showsTime {
+                    Spacer(minLength: 0)
+                    MoreRows(count: others).fixedSize()
+                }
+            }
+            if showsTime {
+                HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+                    Text(timeText).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    MoreRows(count: others).fixedSize()
+                }
+            }
+        }
+        .opacity(row.ended ? 0.5 : 1)
+        // What is left out of sight is still read.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label.filter { !$0.isEmpty }.joined(separator: " "))
+    }
+
+    private var label: [String] {
+        let more = others > 0 ? NextLessonWidgetText.moreLessons(others) : ""
+        return switch row.content {
+        case .lesson(let lesson):
+            [lesson.periodText, lesson.timeText, lesson.subject, lesson.changed ? NextLessonWidgetText.changed : "", more]
+        case .personal(let event): [event.timeText, event.title, more]
+        }
+    }
+
+    private var timeText: String {
+        switch row.content {
+        case .lesson(let lesson): lesson.timeText
+        case .personal(let event): event.timeText
+        }
+    }
+
+    @ViewBuilder private var name: some View {
+        switch row.content {
+        case .lesson(let lesson):
+            let layout = self.layout(lesson)
+            if layout.showsPeriod { LeadingLabel(text: lesson.periodText, widest: "", small: true) }
+            Text(layout.subject).font(.subheadline.weight(.medium)).lineLimit(1)
+            ChangedSymbol(lesson: lesson)
+        case .personal(let event):
+            PersonalEventDot(event: event)
+            Text(verbatim: event.title).font(.subheadline.weight(.medium)).lineLimit(1)
+        }
+    }
+
+    /// The first spelling that fits beside the rest of the line. The largest text sizes leave out the periods, which
+    /// would leave hardly a character of the subject.
+    private func layout(_ lesson: WidgetSnapshot.Lesson) -> (showsPeriod: Bool, subject: String) {
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: true)
+        let count = showsTime || others == 0 ? 0 : LessonRowMetrics.spacing * 2 + metrics.detail(NextLessonWidgetText.moreLessons(others))
+        let whole = width - metrics.symbol - count, beside = whole - metrics.period
+        let shortest = lesson.subjects.map { metrics.subject($0) }.min() ?? 0
+        let showsPeriod = beside >= min(shortest, metrics.size(.subheadline) * 4)
+        let free = showsPeriod ? beside : whole
+        return (showsPeriod, lesson.subjects.first { metrics.subject($0) <= free } ?? lesson.subjects.last ?? lesson.subject)
     }
 }
 
@@ -857,7 +943,10 @@ struct WeekTimetableView: View {
         let lesson = card.lesson
         let large = family == .systemExtraLarge
         // Below the names of the events that frame the lesson.
-        let height = cardHeight - (names?.bottom ?? 0)
+        let height = cardHeight - (names?.bottom ?? 0) - (names?.inset ?? 0)
+        // The frames already keep the text off the card's edge.
+        let margin: CGFloat = names == nil ? 4 : 2
+        let side = max(2, (names?.inset ?? 0) + 0.5)
         let subjectSize: CGFloat = large ? 12 : 10.5, detailSize: CGFloat = large ? 9 : 8.5
         let subjectLine = subjectSize * 1.25, detailLine = detailSize * 1.25
         // A framed lesson of one period keeps only its subject.
@@ -866,8 +955,8 @@ struct WeekTimetableView: View {
         let hidden = card.hidden > 0 ? NextLessonWidgetText.moreLessons(card.hidden) : ""
         // Two subject lines only when every other line still fits.
         let wanted = [hidden, teacher, room].filter { !$0.isEmpty }
-        let subjectLines = height - 4 >= subjectLine * 2 + detailLine * CGFloat(wanted.count) ? 2 : 1
-        let free = max(0, Int((height - 4 - subjectLine * CGFloat(subjectLines)) / detailLine))
+        let subjectLines = height - margin >= subjectLine * 2 + detailLine * CGFloat(wanted.count) ? 2 : 1
+        let free = max(0, Int((height - margin - subjectLine * CGFloat(subjectLines)) / detailLine))
         // In reading order: teacher, room, hidden count; the count is kept first, then the room.
         let lines = [teacher, room, hidden]
         let kept = Set([2, 1, 0].filter { !lines[$0].isEmpty }.prefix(free))
@@ -881,9 +970,12 @@ struct WeekTimetableView: View {
             }
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 2)
+        // The frames go around the whole column, so a card beside another one touches them on one side only.
+        .padding(.leading, card.lane == 0 ? side : 2)
+        .padding(.trailing, card.lane == card.laneCount - 1 ? side : 2)
         .frame(width: max(1, width), height: max(1, height))
         .padding(.top, names?.bottom ?? 0)
+        .padding(.bottom, names?.inset ?? 0)
         .foregroundStyle(lesson.changed ? Color.orange : Color.primary)
         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 5))
         .overlay {
@@ -897,11 +989,12 @@ struct WeekTimetableView: View {
 }
 
 /// The names inside the frames of the events from exactly a lesson's start to a lesson's end: as many as leave room
-/// for the subject, and at least one.
+/// for the subject between the frames, and at least one. The events without a name are counted in the last line.
 private struct WeekFrameNames {
     static let subjectHeight: CGFloat = 14
     let count: Int
-    let shown: Int
+    /// The lines at the top, of which the last one is only the count when there are several and a name is left out.
+    let lines: Int
     let line: CGFloat
     let step: CGFloat
     let strip: CGFloat
@@ -911,12 +1004,16 @@ private struct WeekFrameNames {
         line = count > 2 ? 1 : 1.5
         step = count > 2 ? 1.5 : 2
         strip = min(11, max(1, height * 0.45))
-        shown = min(count, max(1, Int((height - Self.subjectHeight - CGFloat(count - 1) * step - line) / strip)))
+        let inset = CGFloat(count - 1) * step + line
+        lines = min(count, max(1, Int((height - Self.subjectHeight - inset * 2) / strip)))
     }
+
+    /// The events with a name.
+    var named: Int { lines < count && lines > 1 ? lines - 1 : lines }
 
     /// The inner edge of the innermost frame.
     var inset: CGFloat { CGFloat(count - 1) * step + line }
-    var bottom: CGFloat { inset + CGFloat(shown) * strip }
+    var bottom: CGFloat { inset + CGFloat(lines) * strip }
 }
 
 /// A timed event of the week widget, as in the app's timetable (PersonalEventBoxes) but without its time.
@@ -985,18 +1082,18 @@ private struct WeekEventBox: View {
             RoundedRectangle(cornerRadius: max(0, Self.cardRadius - inset)).strokeBorder(event.tint, lineWidth: names.line)
                 .frame(width: max(0, column - inset * 2), height: max(0, box.height - inset * 2))
                 .offset(x: inset, y: inset)
-            if place < names.shown {
+            if place < names.lines {
                 HStack(spacing: 2) {
-                    Text(verbatim: event.title).fontWeight(.semibold)
-                    // The last name also counts the events that have none.
-                    if place == names.shown - 1 && names.count > names.shown {
-                        Text(NextLessonWidgetText.moreLessons(names.count - names.shown)).fixedSize()
+                    if place < names.named { Text(verbatim: event.title).fontWeight(.semibold) }
+                    // Beside a name only when there is a single line.
+                    if place == names.lines - 1 && names.count > names.named {
+                        Text(NextLessonWidgetText.moreLessons(names.count - names.named)).fixedSize()
                     }
                 }
                 .font(.system(size: min(Self.nameSize, names.strip / 1.2))).lineLimit(1)
                 .padding(.horizontal, 1)
                 .frame(width: max(0, column - names.inset * 2), height: names.strip)
-                .background { Self.fill(event, Rectangle(), scheme: scheme) }
+                .background { if place < names.named { Self.fill(event, Rectangle(), scheme: scheme) } }
                 .offset(x: names.inset, y: names.inset + CGFloat(place) * names.strip)
             }
         }
