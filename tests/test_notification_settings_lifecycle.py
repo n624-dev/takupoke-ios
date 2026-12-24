@@ -2830,6 +2830,10 @@ ACTIVATION
         Task { await refreshInBackground(); finished = true }
     }
 }
+@MainActor enum WidgetSnapshotBuilder {
+    static var refreshes = 0
+    static func refreshPersonalEvents() { refreshes += 1 }
+}
 @main struct Probe {
     @MainActor static func observe(_ condition: () -> Bool) async {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
@@ -2862,6 +2866,8 @@ ACTIVATION
             precondition(BackgroundRefresh.ends.last == (cancel ? .cancelled : .completed))
             // A completed run ends only after its widget snapshot.
             precondition(app.widgetSnapshots == (cancel ? 0 : 1))
+            // The calendars are read again first (#264).
+            precondition(WidgetSnapshotBuilder.refreshes == 1)
         }
         // A run follows the snapshot that replaced the one it waited for; the end of its time
         // stops only the wait, never the snapshot.

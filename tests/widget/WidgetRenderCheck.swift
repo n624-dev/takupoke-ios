@@ -33,6 +33,8 @@ enum RenderCheck {
         let name: String
         let families: [WidgetFamily]
         var lessons = false
+        /// Also drawn with personal events (#264).
+        var personal = false
         let view: (SnapshotEntry) -> AnyView
     }
 
@@ -40,8 +42,8 @@ enum RenderCheck {
     static let lock: [WidgetFamily] = [.accessoryRectangular, .accessoryInline, .accessoryCircular]
     static let kinds = [
         Kind(name: "next", families: home + lock, lessons: true) { AnyView(NextLessonView(entry: $0)) },
-        Kind(name: "today", families: Array(home.dropFirst()), lessons: true) { AnyView(TodayTimetableView(entry: $0)) },
-        Kind(name: "week", families: Array(home.dropFirst(2))) { AnyView(WeekTimetableView(entry: $0)) },
+        Kind(name: "today", families: Array(home.dropFirst()), lessons: true, personal: true) { AnyView(TodayTimetableView(entry: $0)) },
+        Kind(name: "week", families: Array(home.dropFirst(2)), personal: true) { AnyView(WeekTimetableView(entry: $0)) },
         Kind(name: "changes", families: Array(home.dropFirst())) { AnyView(TimetableChangesView(entry: $0)) },
         Kind(name: "events", families: home) { AnyView(SchoolEventsView(entry: $0)) },
         Kind(name: "countdown", families: home + lock) { AnyView(CountdownView(entry: $0)) },
@@ -50,14 +52,16 @@ enum RenderCheck {
     static func run() -> Bool {
         let folder = URL.documentsDirectory.appending(path: "widgets")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let snapshot = fixture(), now = date(21, 9, 0)
+        let plain = fixture(), now = date(21, 9, 0)
         var passed = true
         // The first text and image load fonts and the renderer, which is not a widget's own cost.
         _ = image(AnyView(Text(verbatim: "架空")), size: CGSize(width: 100, height: 100), scheme: .light, type: .large)
-        for kind in kinds {
-            let dates = [now] + snapshot.timelineDates(after: now, lessons: kind.lessons)
+        for (kind, personal) in kinds.map({ ($0, false) }) + kinds.filter(\.personal).map({ ($0, true) }) {
+            let snapshot = personal ? withPersonalEvents(plain) : plain
+            let dates = [now] + snapshot.timelineDates(after: now, lessons: kind.lessons, events: kind.lessons)
             for family in kind.families {
-                func draw(_ date: Date, scheme: ColorScheme = .light, type: DynamicTypeSize = .large, narrow: Bool = false) -> UIImage? {
+                let variant = personal ? "personal-" : ""
+                func draw(_ date: Date, of snapshot: WidgetSnapshot = snapshot, scheme: ColorScheme = .light, type: DynamicTypeSize = .large, narrow: Bool = false) -> UIImage? {
                     image(AnyView(kind.view(SnapshotEntry(date: date, snapshot: snapshot)).environment(\.renderFamily, family)),
                           size: size(family, narrow: narrow), scheme: scheme, type: type, padding: lock.contains(family) ? 0 : 18)
                 }
@@ -71,7 +75,7 @@ enum RenderCheck {
                 // Without a reading there is no measurement, which must not pass.
                 let ok = before > 0 && sampler.reads && drawn == dates.count && elapsed <= secondsLimit && growth <= memoryLimit
                 passed = passed && ok
-                print("TAKUPOKE_WIDGET_RENDER \(ok ? "ok" : "over") widget=\(kind.name) family=\(family) entries=\(dates.count) drawn=\(drawn)"
+                print("TAKUPOKE_WIDGET_RENDER \(ok ? "ok" : "over") widget=\(variant)\(kind.name) family=\(family) entries=\(dates.count) drawn=\(drawn)"
                       + String(format: " seconds=%.2f memoryMB=%.1f", elapsed, growth))
                 fflush(stdout)
                 var images = ["light": draw(now), "dark": draw(now, scheme: .dark)]
@@ -86,10 +90,26 @@ enum RenderCheck {
                     }
                 }
                 if home.contains(family) { images["large-text"] = draw(now, type: .accessibility2) }
+                if personal {
+                    if kind.lessons {
+                        // Late in the day, when the choices leave out different rows, and a day without lessons.
+                        for priority in PersonalEventWidgetPriority.allCases {
+                            var chosen = snapshot
+                            chosen.personalPriority = priority
+                            images["\(priority.rawValue)"] = draw(date(21, 14, 25), of: chosen)
+                        }
+                        images["weekend"] = draw(date(26, 9, 0), of: snapshot)
+                    } else {
+                        var filled = snapshot
+                        filled.personalStyle = .filled
+                        images["filled"] = draw(now, of: filled)
+                        images["filled-dark"] = draw(now, of: filled, scheme: .dark)
+                    }
+                }
                 for (name, value) in images {
                     guard let data = value?.pngData(),
-                          (try? data.write(to: folder.appending(path: "\(kind.name)-\(family)-\(name).png"))) != nil else {
-                        print("TAKUPOKE_WIDGET_IMAGE missing widget=\(kind.name) family=\(family) image=\(name)")
+                          (try? data.write(to: folder.appending(path: "\(variant)\(kind.name)-\(family)-\(name).png"))) != nil else {
+                        print("TAKUPOKE_WIDGET_IMAGE missing widget=\(variant)\(kind.name) family=\(family) image=\(name)")
                         passed = false
                         continue
                     }
@@ -135,6 +155,48 @@ enum RenderCheck {
     }
 
     // MARK: Fictional data
+
+    /// The same weeks with events before, between, exactly on, across and after the lessons, and all-day ones.
+    private static func withPersonalEvents(_ plain: WidgetSnapshot) -> WidgetSnapshot {
+        let purple = PersonalEventColor(red: 0.6, green: 0.3, blue: 0.8), green = PersonalEventColor(red: 0.2, green: 0.65, blue: 0.3)
+        let red = PersonalEventColor(red: 0.85, green: 0.2, blue: 0.2)
+        func clock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
+        func timed(_ title: String, _ start: Int, _ end: Int, _ color: PersonalEventColor?) -> WidgetSnapshot.Personal {
+            .init(title: title, timeText: "\(clock(start))〜\(clock(end))", minutes: .init(start..<end), color: color)
+        }
+        func allDay(_ title: String, _ color: PersonalEventColor?) -> WidgetSnapshot.Personal {
+            .init(title: title, timeText: "終日", minutes: nil, color: color)
+        }
+        let events: [[WidgetSnapshot.Personal]] = [
+            [allDay("架空の準備期間", purple), allDay("架空旅行", green), timed("架空の朝練習", 450, 510, green), timed("架空面談", 630, 720, purple),
+             timed("架空通院", 990, 1050, red), timed("架空の長い名前の夜の予定", 1200, 1290, green)],
+            [timed("架空講習", 530, 620, purple), timed("架空説明会", 530, 620, red), timed("架空見学", 530, 620, green), timed("架空の昼休み", 725, 765, nil)],
+            [allDay("架空の準備期間", purple), allDay("架空旅行", green), allDay("架空の当番", red), timed("架空の実習", 530, 720, red)],
+            [timed("架空の会議", 640, 700, purple), timed("架空の相談", 670, 760, green), timed("架空連絡", 1080, 1085, red)],
+            [timed("架空の外出", 600, 860, green), timed("架空の夕食", 1110, 1200, nil)],
+            [allDay("架空旅行", green), timed("架空の部活動", 540, 720, purple), timed("架空の買い物", 840, 900, red)],
+            [],
+        ]
+        let periods: [WidgetSnapshot.Minutes?] = [530, 575, 630, 675, 770, 815, 870, 915].map { .init($0..<($0 + 45)) }
+        var result = plain
+        result.personalStyle = .frame
+        result.personalPriority = .upcoming
+        for index in result.days.indices {
+            result.days[index].personal = events[index % 7]
+            result.days[index].periods = periods
+            for lesson in result.days[index].lessons.indices {
+                let first = result.days[index].lessons[lesson].startPeriod - 1
+                if let start = periods[first]?.start, let end = periods[first + 1]?.end { result.days[index].lessons[lesson].minutes = .init(start..<end) }
+            }
+        }
+        // One lesson of a single period with an event at exactly its time: the lowest framed card.
+        if let last = result.days[3].lessons.indices.last {
+            result.days[3].lessons[last].endPeriod = 7
+            result.days[3].lessons[last].minutes = .init(870..<915)
+            result.days[3].personal?.append(timed("架空の発表", 870, 915, green))
+        }
+        return result
+    }
 
     private static func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
         WidgetSnapshot.japanCalendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!

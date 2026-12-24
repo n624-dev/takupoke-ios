@@ -133,6 +133,9 @@ final class ApplicationData: ObservableObject {
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard let self else { return }
             self.widgetSnapshotScheduled = false
+            if WidgetSnapshotStore.isAvailable, self.canPublishWidgetSnapshot {
+                await WidgetSnapshotBuilder.preparePersonalEvents(at: self.homeClock.currentDate)
+            }
             await self.publishWidgetSnapshot()?.value
         }
     }
@@ -421,6 +424,7 @@ final class ApplicationData: ObservableObject {
                 await scheduleNotices
                 // The process can be suspended as soon as this run ends.
                 if !Task.isCancelled {
+                    WidgetSnapshotBuilder.refreshPersonalEvents()
                     self.scheduleWidgetSnapshot()
                     await self.waitForWidgetSnapshot()
                 }

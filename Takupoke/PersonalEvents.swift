@@ -1,7 +1,7 @@
 import Foundation
 
-/// #254: an event read from the user's calendars. It is shown over the timetable and never saved,
-/// sent, or used to judge lessons, cancellations or changes.
+/// #254: an event read from the user's calendars. It is shown over the timetable and never sent
+/// or used to judge lessons, cancellations or changes. Only the widgets' snapshot saves names, times and colors (#264).
 struct PersonalEvent: Identifiable, Hashable {
     enum Span: Hashable {
         /// Calendar days without a time; both ends are included.
@@ -19,7 +19,7 @@ struct PersonalEvent: Identifiable, Hashable {
 }
 
 /// A calendar's color as sRGB components, so that events can leave the calendar store's actor.
-struct PersonalEventColor: Hashable, Sendable {
+struct PersonalEventColor: Codable, Hashable, Sendable {
     let red: Double
     let green: Double
     let blue: Double
@@ -152,8 +152,10 @@ struct PersonalEventGrid: Equatable {
         let y: CGFloat
     }
 
-    /// - Parameter rowHeights: empty for a week without lessons, where the whole day is one opening.
-    init(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat) {
+    /// - Parameters:
+    ///   - rowHeights: empty for a week without lessons, where the whole day is one opening.
+    ///   - style: whether an event from exactly a lesson's start to a lesson's end is a frame or a box like the others.
+    init(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat, style exactStyle: PersonalEventExactStyle = .frame) {
         let timed = days.map { $0.items.filter { $0.minutes != nil } }
         let rows = rowHeights.indices
         /// Each day's interval between two rows, or nil when the day has no such interval.
@@ -281,7 +283,7 @@ struct PersonalEventGrid: Equatable {
             var styles = [Style?](repeating: nil, count: placed.count)
             // Events from exactly the start of a lesson to the end of the same or a later one, with nothing else beside
             // them. One that starts or ends at another time is an ordinary box (user decision, 2026-12-24).
-            for (_, group) in Dictionary(grouping: placed.indices, by: { placed[$0].minutes }) {
+            for (_, group) in Dictionary(grouping: placed.indices, by: { placed[$0].minutes }) where exactStyle == .frame {
                 let time = placed[group[0]].minutes
                 guard card(time) != nil,
                       !placed.contains(where: { $0.minutes != time && $0.minutes.overlaps(time) }) else { continue }
@@ -316,9 +318,10 @@ struct PersonalEventGrid: Equatable {
 
     /// What stays while the layer is off (user decision, 2026-12-23): a thin outline where the layer shows frames. The
     /// rows keep their places. Every event has its own.
-    static func outlines(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat) -> [[Box]] {
+    static func outlines(days: [Day], rowHeights: [CGFloat], spacing: CGFloat, scale: CGFloat,
+                         style exactStyle: PersonalEventExactStyle = .frame) -> [[Box]] {
         let origins = rowHeights.reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1 + spacing) }
-        let shown = PersonalEventGrid(days: days, rowHeights: rowHeights, spacing: spacing, scale: scale).days
+        let shown = PersonalEventGrid(days: days, rowHeights: rowHeights, spacing: spacing, scale: scale, style: exactStyle).days
         return zip(days, shown).map { day, boxes in
             boxes.compactMap { box in
                 guard case .frame(let index, _) = box.style, let event = box.item.minutes,
@@ -339,6 +342,25 @@ struct PersonalEventGrid: Equatable {
     }
 }
 
+/// How an event from exactly a lesson's start to a lesson's end is drawn, in the app's timetable and in the week
+/// widget (user decision, 2026-12-24).
+enum PersonalEventExactStyle: String, Codable, CaseIterable, Sendable {
+    /// A frame with the event's name, so that the lesson stays readable.
+    case frame
+    /// A box over the lesson, like every other event.
+    case filled
+}
+
+/// What the today's-timetable widget keeps when a day has more rows than fit (user decision, 2026-12-24).
+enum PersonalEventWidgetPriority: String, Codable, CaseIterable, Sendable {
+    /// Lessons and events that have ended make room first.
+    case upcoming
+    /// Events take only the rows that the lessons leave.
+    case lessons
+    /// The day from its start, as in the list without events.
+    case earliest
+}
+
 /// The user's choices for the calendar link. Everything starts off (2026-12-22 user decision: after
 /// linking, chosen calendars appear in the timetable only; Home needs its own switch).
 enum PersonalEventSettings {
@@ -346,6 +368,15 @@ enum PersonalEventSettings {
     static let calendarsKey = "personalEventsCalendars"
     static let showsInTimetableKey = "personalEventsInTimetable"
     static let showsOnHomeKey = "personalEventsOnHome"
+    static let showsInWidgetsKey = "personalEventsInWidgets"
+    static let exactStyleKey = "personalEventsExactStyle"
+    static let widgetPriorityKey = "personalEventsWidgetPriority"
+
+    /// Whether the widgets' snapshot needs the events; nothing reads a calendar for it otherwise.
+    static func usesWidgets(_ defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: enabledKey) && defaults.bool(forKey: showsInWidgetsKey)
+            && !calendars(defaults.string(forKey: calendarsKey) ?? "").isEmpty
+    }
 
     static func calendars(_ value: String) -> Set<String> {
         guard let data = value.data(using: .utf8), let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }

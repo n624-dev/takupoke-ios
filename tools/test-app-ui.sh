@@ -583,17 +583,31 @@ PY_OWNED_UI
         fi
         stage "retry-$phase-complete"
     }
+    plan_deferred_retries() {
+        # $1 boots before the retries, $2.. the logs and cases
+        local boots="$1"
+        shift
+        python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
+            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --deadline "${TKPK_JOB_DEADLINE:-0}" --boots "$boots" "$@"
+    }
     run_deferred_retries() {
         [[ -s "$scratch_dir/deferred-retries" ]] || return 0
-        local phase log_path size tests all=() logs=() fresh=0 plan
+        local phase log_path size tests all=() logs=() fresh=0 restart=0 plan
         while IFS=$'\t' read -r phase log_path size tests; do
             for test in $tests; do all+=("$test"); done
             logs+=(--log "$log_path")
-            if needs_fresh_device "$phase"; then fresh=1; fi
+            if needs_fresh_device "$phase"; then
+                fresh=1
+            elif [[ "$(python3 -B tools/ui_retry.py permission-unanswered --log "$log_path" $tests)" == yes ]]; then
+                restart=1
+            fi
         done < "$scratch_dir/deferred-retries"
-        plan="$(python3 -B tools/ui_retry.py plan --ready "$simulator_ready_epoch" \
-            --deadline "${TKPK_UI_RUNNER_DEADLINE:-0}" --deadline "${TKPK_JOB_DEADLINE:-0}" --fresh-device "$fresh" "${logs[@]}" "${all[@]}")" \
-            || plan="planning failed"
+        plan="$(plan_deferred_retries "$((fresh + restart))" "${logs[@]}" "${all[@]}")" || plan="planning failed"
+        if [[ "$restart" == 1 && "$plan" == skip\ * ]]; then
+            # No time for the restart: retry without it, as before.
+            restart=0
+            plan="$(plan_deferred_retries "$fresh" "${logs[@]}" "${all[@]}")" || plan="planning failed"
+        fi
         if [[ "$plan" != wait\ * ]]; then
             # Only a planned skip (too many cases or too close to a deadline) names its cases; the
             # release gate lets an iOS 26 twin cover exactly those unretried failures.
@@ -632,6 +646,14 @@ PY_OWNED_UI
                 simulator_id=""
                 create_simulator
                 boot_simulator
+            elif [[ "$restart" == 1 ]]; then
+                # A permission prompt that iOS shows late outlives the app and covers the retry.
+                stage retry-restart-enter
+                collect_launch_trace
+                stop_simulator_ci_trace
+                shutdown_simulator
+                boot_simulator
+                stage retry-restart-complete
             fi
             wait="$(python3 -c 'import sys,time; print(max(0, int(float(sys.argv[1]) + float(sys.argv[2]) - time.time())))' \
                 "$simulator_ready_epoch" "$(python3 -B -c 'import sys; sys.path.insert(0, "tools"); import ui_retry; print(ui_retry.RETRY_AFTER_READY_SECONDS)')")"

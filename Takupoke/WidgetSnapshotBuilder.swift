@@ -19,6 +19,8 @@ struct WidgetSnapshotBuilder {
     /// The day the current school-data period ends; later days are left out, so nothing of this period
     /// is shown after the half-year switch (docs/private-data-lifecycle.md).
     let lastDay: SchoolDate?
+    /// nil while the widgets show no personal events (#264).
+    var personal: WidgetPersonalEvents? = nil
 
     struct Revision: Equatable, Sendable {
         let materials, specials, events: UUID
@@ -33,6 +35,7 @@ struct WidgetSnapshotBuilder {
         let today: SchoolDate
         let period: SchoolDataPeriod
         let language: String?
+        let personal: WidgetPersonalEvents?
     }
 
     struct Input: Sendable {
@@ -52,7 +55,7 @@ struct WidgetSnapshotBuilder {
             return WidgetSnapshotBuilder(schedule: schedule, rules: rules, classes: revision.classes,
                 changeClasses: revision.changeClasses, international: revision.international,
                 events: revision.payloads.keys.sorted().flatMap { revision.payloads[$0]?.events ?? [] },
-                countdowns: revision.countdowns, lastDay: lastDay)
+                countdowns: revision.countdowns, lastDay: lastDay, personal: revision.personal)
                 .build(today: revision.today, language: revision.language)
         }
     }
@@ -81,6 +84,12 @@ struct WidgetSnapshotBuilder {
               // names), so a snapshot written during launch does not show names Home replaces a moment later.
               data.mappings.ready || data.mappings.failed, data.times.ready || data.times.failed else { return .notReady }
         guard !classes.isEmpty else { return .noClass }
+        let personal: WidgetPersonalEvents?
+        switch personalEvents(at: now) {
+        case .off: personal = nil
+        case .pending: return .notReady
+        case .events(let events): personal = events
+        }
         // The changes list's classes (TimetableView.listClasses).
         let changeClassesValue = defaults.string(forKey: "timetableChangeClasses") ?? ""
         let changeClasses = (changeClassesValue.isEmpty ? classes : TimetableView.decode(changeClassesValue))
@@ -92,14 +101,40 @@ struct WidgetSnapshotBuilder {
             international: defaults.bool(forKey: "timetableInternationalStudent"),
             schoolYear: defaults.string(forKey: ChangeNormalizer.schoolYearSettingKey),
             today: TimetableDaySchedule.schoolDay(at: now), period: .current(at: now),
-            language: WidgetSnapshot.displayLanguage)
+            language: WidgetSnapshot.displayLanguage, personal: personal)
         return .input(Input(revision: revision, timetable: materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue],
             changes: materials.state.changeAnalysis, events: schoolEvents.analysis,
             specials: specials.scheduleAnalyses, rules: data.mappings.current?.rules))
     }
 
+    /// The Mondays of the weeks that a snapshot covers.
+    private static func weeks(at now: Date) -> Set<SchoolDate> {
+        let today = TimetableDaySchedule.schoolDay(at: now), first = firstDay(today)
+        return Set([0, 7, 14, 21].compactMap { first.addingDays($0) }.filter { monday in today.addingDays(13).map { monday <= $0 } ?? false })
+    }
+
+    private static func firstDay(_ today: SchoolDate) -> SchoolDate { min(today.monday, today.displayWeekStart) }
+
+    /// The calendars are not touched while the widgets show no personal events.
+    @MainActor
+    private static func personalEvents(at now: Date) -> PersonalEventsModel.WidgetEvents {
+        PersonalEventSettings.usesWidgets(.standard) ? PersonalEventsModel.shared.widgetEvents(in: weeks(at: now)) : .off
+    }
+
+    /// A background run can resume the app before it hears of a change in another app's calendars.
+    @MainActor
+    static func refreshPersonalEvents() {
+        if PersonalEventSettings.usesWidgets(.standard) { PersonalEventsModel.shared.refresh() }
+    }
+
+    @MainActor
+    static func preparePersonalEvents(at now: Date) async {
+        guard PersonalEventSettings.usesWidgets(.standard) else { return }
+        await PersonalEventsModel.shared.prepareWidgetEvents(in: weeks(at: now))
+    }
+
     private func build(today: SchoolDate, language: String?) -> WidgetSnapshot {
-        let first = min(today.monday, today.displayWeekStart)
+        let first = Self.firstDay(today)
         var days = [WidgetSnapshot.Day]()
         var current: SchoolDate? = first
         var countdowns = [WidgetSnapshot.Countdown]()
@@ -128,6 +163,7 @@ struct WidgetSnapshotBuilder {
                 day = next.addingDays(1)
             }
         }
+        if let personal { add(personal, to: &days) }
         let todayText = today.iso8601
         let events = events.filter { $0.endDate >= todayText }
             .sorted { ($0.startDate, $0.endDate, $0.title) < ($1.startDate, $1.endDate, $1.title) }
@@ -135,7 +171,40 @@ struct WidgetSnapshotBuilder {
             .map { WidgetSnapshot.Event(start: $0.startDate, end: $0.endDate,
                                         dateText: JapaneseDateDisplay.nearPeriod(iso8601: $0.startDate, $0.endDate, today: today), title: $0.title) }
         return WidgetSnapshot(days: days, changes: changes(today: today), events: Array(events), countdowns: countdowns,
-                              language: language)
+                              language: language, personalStyle: personal?.style, personalPriority: personal?.priority)
+    }
+
+    /// The events of each day, and the times of the periods in the weeks where a timed event needs its place.
+    private func add(_ personal: WidgetPersonalEvents, to days: inout [WidgetSnapshot.Day]) {
+        let dates = days.map { SchoolDate(iso8601: $0.day) }
+        for index in days.indices {
+            guard let items = dates[index].flatMap({ personal.days[$0] }), !items.isEmpty else { continue }
+            days[index].personal = items.map {
+                WidgetSnapshot.Personal(title: $0.event.title, timeText: PersonalEventRow.time($0),
+                                        minutes: $0.minutes.map(WidgetSnapshot.Minutes.init), color: $0.event.color)
+            }
+        }
+        // Monday to Friday, which the week widget shows.
+        let weekdays = days.indices.filter { index in dates[index].map { $0 < ($0.monday.addingDays(5) ?? $0) } ?? false }
+        for week in Dictionary(grouping: weekdays, by: { dates[$0]?.monday }).values {
+            guard week.contains(where: { !days[$0].timedEvents.isEmpty }) else { continue }
+            let shown = week.compactMap { dates[$0] }
+            let periods = 1...WidgetSnapshot.weekPeriodCount(week.map { days[$0] })
+            let common = periods.map { commonPeriodTime($0, days: shown) }
+            for index in week {
+                guard let day = dates[index] else { continue }
+                // As in the timetable (TimetableView.gridRows): the day's own clock where it differs from the week's.
+                days[index].periods = zip(periods, common).map { period, common in
+                    TimetableDaySchedule.minuteRange(commonPeriodTime(period, days: [day])
+                        ?? schedule.customTimes?.time(on: day, period: period) ?? common ?? TimetableSchedule.normalPeriodTime(period))
+                        .map(WidgetSnapshot.Minutes.init)
+                }
+            }
+        }
+    }
+
+    private func commonPeriodTime(_ period: Int, days: [SchoolDate]) -> String? {
+        schedule.commonPeriodTime(period, days: days, classes: classes, international: international, matchedByRule: isMappedInternational)
     }
 
     private func isMappedInternational(_ subject: String, _ className: String, _ year: Int?) -> Bool {
@@ -192,12 +261,14 @@ struct WidgetSnapshotBuilder {
         let cell = cell(for: block)
         let fullSubject = TimetableDisplayText.cellSubject(subject)
         let room = TimetableDisplayText.continuous(raw ? names.room : names.cellRoom)
+        let clock = schedule.cardTime(block, on: day, className: className)
         return WidgetSnapshot.Lesson(className: TimetableDisplayText.className(className), start: start, end: end,
-            time: schedule.cardTime(block, on: day, className: className).map(TimetableDisplayText.clockRange),
+            time: clock.map(TimetableDisplayText.clockRange),
             startPeriod: block.startPeriod, endPeriod: block.endPeriod,
             subject: fullSubject, room: room, changed: changed, cell: cell,
             otherSubjects: TimetableDisplayText.shorterSpellings(than: fullSubject, short: cell.subjects),
-            otherRooms: TimetableDisplayText.shorterSpellings(than: room, short: cell.rooms))
+            otherRooms: TimetableDisplayText.shorterSpellings(than: room, short: cell.rooms),
+            minutes: personal == nil ? nil : TimetableDaySchedule.minuteRange(clock).map(WidgetSnapshot.Minutes.init))
     }
 
     /// The names on the timetable's card and their other spellings, as TimetableView.gridCard writes them.
@@ -312,6 +383,14 @@ extension WidgetSnapshotStore {
                 reload()
             }
         }
+    }
+
+    /// Personal events leave the file as soon as they are no longer shown, without a new build (#264).
+    static func removePersonalEvents() {
+        let removed = publication.rewrite(at: url) { data in
+            WidgetAppGroup.decode(data)?.withoutPersonalEvents().flatMap { try? WidgetAppGroup.encode($0) }
+        }
+        if removed { reload() }
     }
 
     /// Retention cannot advance until removal has succeeded, even if a build is in flight.

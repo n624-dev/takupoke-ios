@@ -93,7 +93,8 @@ class WidgetProjectTests(unittest.TestCase):
             builds = re.findall(r"[A-F0-9]{24}", re.search(r"\bfiles = \(([^)]*)\);", objects[phase])[1])
             files[kind] = sorted(re.search(r'path = "?([^";]+)"?;', objects[re.search(r"fileRef = ([A-F0-9]{24});", objects[b])[1]])[1]
                                  for b in builds)
-        self.assertEqual(files["PBXSourcesBuildPhase"], ["NextLessonWidget.swift", "NextLessonWidgetText.swift", "WidgetSnapshot.swift"])
+        self.assertEqual(files["PBXSourcesBuildPhase"], ["NextLessonWidget.swift", "NextLessonWidgetText.swift",
+                                                         "PersonalEvents.swift", "SchoolDate.swift", "WidgetSnapshot.swift"])
         self.assertEqual(files["PBXResourcesBuildPhase"], ["Localizable.xcstrings"])
         self.assertEqual(files["PBXFrameworksBuildPhase"], [])
         # The app builds the extension first and embeds it among its plug-ins.

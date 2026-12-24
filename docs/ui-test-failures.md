@@ -8339,4 +8339,33 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
   - 記録で分かったこと：押す行の枠（y=718〜802.7）がタブバーの上端（769）をまたいでいた。2回とも、同じ位置（196.5, 441）からのドラッグを繰り返しても、枠は y=718 のまま動かなかった。その位置には、一覧の切り替え（「This Week」、x=143〜250、y=435.3〜467.3）があった。前回の全体CI 51107920414 の同じジョブでは、最初のスワイプだけで行が本文に収まり、ドラッグを使わなかった。
   - リストの端で止まったのではない：iOS 26 の失敗時のスクロールバーは94%で、まだ下へ動かせた。
   - 照合：`ApplicationChecks+Changes.swift` の「前回結果」の行と同じ原因で、そこでは文字の上からドラッグして直していた。
-  - 対処：このテストも、変更一覧の日付の見出しか、ほかの変更の文字の上からドラッグする。完全に見えることの判定と回数は変えていない。画面での効果は次の実行で確かめる。
+  - 対処：このテストも、変更一覧の日付の見出しか、ほかの変更の文字の上からドラッグする。完全に見えることの判定と回数は変えていない。
+  - 結果：直した `4248dd9a` の短いCI 51509960054 では、同じ2つのジョブ（localization-26・27-errors-W1）で成功した。直す前の `708b730d` のままの全体CI 51458855725 の試行2では、2つとも同じ行（`+Navigation.swift:375`）で再び失敗した。
+
+- localization-27-notification-background-ja：`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges` が、試行1で2回とも失敗した（[ジョブ](https://github.com/n624-dev/takupoke-ios/actions/runs/51458855725/job/159023525208)）。同じ実行の iOS 26 の日本語・英語と iOS 27 の英語では成功した。
+  - 1回目（`+Notifications.swift:389`）：スイッチへのタップは届き、アプリは 03:33:32 UTC に通知の許可を要求した。45秒の間、許可ダイアログは出ず、OS の応答もなかった。失敗時の画面にもダイアログはない。直前の負荷は load 421、空きメモリ79MB。
+  - やり直し（`+Navigation.swift:23`）：失敗時の画面には、通知の許可ダイアログが前面に出ていた。アプリはまだ許可を要求しておらず（`notification-auth-request` の記録なし）、「設定」タブへのタップもアプリに届いていない。1回目の要求のダイアログが遅れて出て、やり直しの画面をふさいだと判断した。
+  - 照合：下の permission-ios26 の記録（2026-12-21）と同じ形。`retry_one_phase` はアプリを削除するだけで、残ったダイアログを消さない。
+  - 原因：やり直しの失敗は、残ったダイアログ。1回目にダイアログが遅れた理由は、OS 側の処理の遅れと見ているが、確定していない。
+  - 対処：失敗したテストの記録に、OS が答えていない許可の要求が残っているときは、やり直す前にシミュレーターを再起動する（`tools/test-app-ui.sh`、`ui_retry.py permission-unanswered`）。再起動のあとは、最初の起動と同じ時間だけ待つ。ジョブの残り時間が足りないときは、これまでどおり再起動せずにやり直す。1回目にダイアログが遅れることは、これでは直らない。
+  - 試行2では、このジョブは成功した（やり直しの対処が入る前のコミット）。
+  - 確認：偽のコマンドを使う手元の検査だけ。実際のシミュレーターでの効果は、同じ失敗が次に起きたときに確かめる。
+
+### permission-ios26 の通知許可ダイアログが高負荷で遅れ、残ったダイアログで再試行も失敗（2026-12-21）
+
+- `b3eb5156` の [実行50722199033の Warning evidence / permission-ios26](https://github.com/n624-dev/takupoke-ios/actions/runs/50722199033/job/156519884217)、iPhone 16／iOS 26.5／SDK 27.2。同じジョブは直前の実行50702371167では成功している。
+- 1回目（04:30:33 UTC開始）：
+  - 時間割変更の実スイッチ操作と `notification-auth-request` は04:31:36に記録された。
+  - `ApplicationChecks+CountdownWarnings.swift:234` で許可ダイアログの存在確認を始めたが、1回の照会が04:31:37から約40秒戻らなかった。結果は「Failed to get matching snapshots: Timed out while evaluating UI query」。
+  - アプリが inactive になった（ダイアログが表示された）のは04:32:14で、照会開始から約37秒後だった。
+  - 04:31:37の負荷は load 640.23、空きメモリ57MB。
+- 遅延再試行（04:39:10 UTC開始、待機332秒）：
+  - `retry_one_phase` はアプリを `simctl uninstall` するだけで、Simulatorの再起動や消去はしない。
+  - 最初の手順の「設定」タブ選択で `ApplicationChecks+Navigation.swift:23`「Native tab tap did not select its current control」。
+  - 失敗画像（tab-selection-unresolved-設定）には「“Takupoke” Would Like to Send You Notifications」のダイアログが前面に残っていた。
+  - アプリは許可を通知の有効化操作のとき（`CountdownModel.notificationPermission` と `ScheduleNotifications`）にしか要求しない。再試行ではその操作の前に失敗しているので、このダイアログは1回目の要求の残りと判断した。
+- 照合：`testNotificationPermissionPromptAndDenial|permission-ios|Native tab tap did not select|Would Like to Send` で索引を検索した。#243（46861139154）は拒否後の案内の不具合で、原因が違う。U63などのタブ選択の失敗は、ダイアログが残っていない事例だった。
+- 原因：
+  - 1回目は高負荷によるSpringBoardのダイアログ表示の遅れと、AXスナップショット照会のタイムアウト。
+  - 再試行は、アプリを削除してもSpringBoardのダイアログが消えないまま同じSimulatorで始めたため、成功する余地がなかった。
+- 状態：2026-12-24 に、やり直しの前にシミュレーターを再起動するようにした（上の 51458855725 の記録）。

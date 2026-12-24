@@ -300,4 +300,164 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(JapaneseDateDisplay.numericWithWeekday(today, in: ja), "12/22（火）")
         XCTAssertEqual(JapaneseDateDisplay.numericWithWeekday(today, in: en), "Tue 12/22")
     }
+
+    // MARK: Personal events (#264)
+
+    private func event(_ title: String, _ start: Int? = nil, _ end: Int? = nil) -> WidgetSnapshot.Personal {
+        WidgetSnapshot.Personal(title: title, timeText: "架空の時刻", minutes: start.map { .init($0..<(end ?? $0)) },
+                                color: PersonalEventColor(red: 0.5, green: 0.25, blue: 0.75))
+    }
+
+    private static let periods: [WidgetSnapshot.Minutes?] = [530, 575, 630, 675, 770, 815, 870, 915].map { .init($0..<($0 + 45)) }
+
+    /// A day with lessons in periods 1–2 and 3–4, whose cards show the time of their rows.
+    private func eventDay(_ events: [WidgetSnapshot.Personal], day: String = "2026-12-21") -> WidgetSnapshot.Day {
+        var first = lesson("架空科目A", (8, 50), (10, 20)), second = lesson("架空科目B", (10, 30), (12, 0), period: 3)
+        first.minutes = .init(530..<620)
+        second.minutes = .init(630..<720)
+        return WidgetSnapshot.Day(day: day, lessons: [first, second], personal: events, periods: Self.periods)
+    }
+
+    private func titles(_ rows: [WidgetSnapshot.TodayRow]) -> [String] {
+        rows.map { row in
+            switch row.content {
+            case .lesson(let lesson): lesson.subject
+            case .personal(let event): event.title
+            }
+        }
+    }
+
+    func testTodayRowsMixLessonsAndTimedEventsInTheOrderOfTheirTimes() {
+        let day = eventDay([event("終日の予定"), event("早朝", 420, 480), event("授業と同時", 530, 620), event("夕方", 1020, 1080)])
+        let rows = WidgetSnapshot.todayRows(day, at: time(10, 20))
+        XCTAssertEqual(titles(rows), ["早朝", "架空科目A", "授業と同時", "架空科目B", "夕方"])
+        XCTAssertEqual(rows.map(\.ended), [true, true, true, false, false])
+        XCTAssertEqual(day.allDayEvents.map(\.title), ["終日の予定"])
+        // A day without lessons, such as a Saturday, still has its events.
+        let weekend = WidgetSnapshot.Day(day: "2026-12-26", lessons: [], personal: [event("外出", 600, 660)])
+        XCTAssertEqual(titles(WidgetSnapshot.todayRows(weekend, at: time(9, 0, day: 26))), ["外出"])
+        XCTAssertTrue(WidgetSnapshot.todayRows(.init(day: "2026-12-26", lessons: []), at: time(9, 0, day: 26)).isEmpty)
+    }
+
+    func testRowsThatDoNotFitFollowTheChosenPriority() {
+        let day = eventDay([event("早朝", 420, 480), event("昼", 725, 760), event("夕方", 1020, 1080), event("夜", 1140, 1200)])
+        func shown(_ count: Int, _ priority: PersonalEventWidgetPriority, _ hour: Int, _ minute: Int = 0) -> [String] {
+            let rows = WidgetSnapshot.todayRows(day, at: time(hour, minute))
+            return titles(WidgetSnapshot.shownRows(rows, count: count, priority: priority).map { rows[$0] })
+        }
+        // 早朝, 架空科目A, 架空科目B, 昼, 夕方, 夜.
+        XCTAssertEqual(shown(4, .earliest, 12, 30), ["早朝", "架空科目A", "架空科目B", "昼"])
+        XCTAssertEqual(shown(4, .upcoming, 12, 30), ["架空科目B", "昼", "夕方", "夜"], "What ended last fills the free row")
+        XCTAssertEqual(shown(3, .upcoming, 6), ["早朝", "架空科目A", "架空科目B"])
+        XCTAssertEqual(shown(2, .upcoming, 22), ["夕方", "夜"])
+        XCTAssertEqual(shown(4, .lessons, 12, 30), ["架空科目A", "架空科目B", "昼", "夕方"])
+        XCTAssertEqual(shown(4, .lessons, 18, 30), ["架空科目A", "架空科目B", "夕方", "夜"])
+        XCTAssertEqual(shown(1, .lessons, 18, 30), ["架空科目A"])
+        for priority in PersonalEventWidgetPriority.allCases {
+            XCTAssertEqual(shown(6, priority, 12).count, 6)
+            for count in 1...5 { XCTAssertEqual(shown(count, priority, 12, 30).count, count) }
+        }
+    }
+
+    func testTimelineAlsoChangesWhenTodaysEventsEndButNotTooOften() {
+        var value = snapshot([lesson("架空科目A", (8, 50), (10, 20))])
+        value.days[0].personal = [event("終日"), event("過ぎた", 420, 480), event("授業と同じ終わり", 540, 620), event("夕方", 1020, 1080)]
+        value.days[1].personal = [event("翌日", 1020, 1080)]
+        XCTAssertEqual(value.timelineDates(after: time(9, 0), lessons: true, events: true),
+                       [time(10, 20), time(18, 0), time(0, 0, day: 22), time(0, 0, day: 23)])
+        XCTAssertEqual(value.timelineDates(after: time(9, 0), lessons: true), [time(10, 20), time(0, 0, day: 22), time(0, 0, day: 23)])
+        value.days[0].personal = (0..<40).map { event("予定\($0)", 600 + $0, 601 + $0) }
+        let dates = value.timelineDates(after: time(9, 0), lessons: false, events: true)
+        XCTAssertEqual(dates.count, WidgetSnapshot.maximumEventEnds + 2)
+        XCTAssertTrue(dates.contains(time(10, 40)), "The last end stays")
+    }
+
+    func testWeekLayoutIsTheAppsGridMadeSmallerToFit() {
+        let height: CGFloat = 238
+        func week(_ events: [WidgetSnapshot.Personal]) -> [WidgetSnapshot.Day] {
+            [eventDay(events), eventDay([], day: "2026-12-22")]
+        }
+        func layout(_ events: [WidgetSnapshot.Personal], _ style: PersonalEventExactStyle = .frame) -> WidgetSnapshot.WeekLayout {
+            WidgetSnapshot.weekLayout(week(events), height: height, spacing: 2, style: style)
+        }
+        // Without timed events the eight rows fill the height as before.
+        let plain = layout([event("終日")])
+        XCTAssertEqual(plain.row, 28, accuracy: 0.01)
+        XCTAssertEqual(plain.origins, (0..<8).map { CGFloat($0) * 30 })
+        XCTAssertEqual(plain.height, height, accuracy: 0.01)
+        XCTAssertEqual(plain.boxes, [[], []])
+        // An event inside a lesson needs no more room.
+        let inside = layout([event("面談", 640, 660)])
+        XCTAssertEqual(inside.row, 28, accuracy: 0.01)
+        XCTAssertGreaterThan(inside.boxes[0][0].y, inside.origins[2])
+        XCTAssertLessThan(inside.boxes[0][0].bottom, inside.origins[2] + inside.row)
+        // Early and evening events open time at their places, and everything still fits.
+        let long = layout([event("早朝", 420, 480), event("昼", 725, 765), event("夕方", 1020, 1080), event("夜", 1200, 1290)])
+        XCTAssertLessThan(long.row, 28)
+        XCTAssertGreaterThan(long.row, 15)
+        XCTAssertLessThanOrEqual(long.height, height)
+        XCTAssertGreaterThan(long.height, height - 1, "The whole height is used")
+        let boxes = long.boxes[0]
+        XCTAssertLessThanOrEqual(boxes[0].bottom, long.origins[0])
+        XCTAssertGreaterThanOrEqual(boxes[1].y, long.origins[3] + long.row)
+        XCTAssertLessThanOrEqual(boxes[1].bottom, long.origins[4])
+        XCTAssertGreaterThanOrEqual(boxes[2].y, long.origins[7] + long.row)
+        XCTAssertGreaterThanOrEqual(boxes[3].y, boxes[2].bottom)
+        // Exactly a lesson: a frame as high as its card, or a box in the other style.
+        let exact = layout([event("ぴったり", 630, 720)]), card = exact.card(3, 4)
+        XCTAssertEqual(exact.boxes[0][0].style, .frame(index: 0, count: 1))
+        XCTAssertEqual(exact.boxes[0][0].y, card.y, accuracy: 0.01)
+        XCTAssertEqual(exact.boxes[0][0].height, card.height, accuracy: 0.01)
+        XCTAssertEqual(layout([event("ぴったり", 630, 720)], .filled).boxes[0][0].style, .filled(lane: 0, lanes: 1))
+    }
+
+    func testALessonOfTwoClassesIsFramedOnlyWhenBothHaveItsTime() {
+        func boxes(_ otherMinutes: Range<Int>) -> [PersonalEventGrid.Box] {
+            var day = eventDay([event("ぴったり", 630, 720)])
+            var other = day.lessons[1]
+            other.className = "架空1-2"
+            other.minutes = .init(otherMinutes)
+            day.lessons.append(other)
+            return WidgetSnapshot.weekLayout([day], height: 238, spacing: 2, style: .frame).boxes[0]
+        }
+        XCTAssertEqual(boxes(630..<720).map(\.style), [.frame(index: 0, count: 1)])
+        XCTAssertEqual(boxes(630..<700).map(\.style), [.filled(lane: 0, lanes: 1)])
+    }
+
+    func testAWeekWithoutLessonsAndManyEventsStillFits() {
+        let holiday = WidgetSnapshot.Day(day: "2026-12-21", lessons: [], note: "架空の休み",
+                                         personal: (0..<12).map { event("予定\($0)", $0 * 120, $0 * 120 + 90) }, periods: Self.periods)
+        let layout = WidgetSnapshot.weekLayout([holiday], height: 238, spacing: 2, style: .frame)
+        XCTAssertEqual(layout.boxes[0].count, 12)
+        XCTAssertLessThanOrEqual(layout.height, 238)
+        XCTAssertGreaterThan(layout.row, 1)
+    }
+
+    func testPersonalEventsLeaveTheFileAtOnceAndAnEarlierBuildCannotBringThemBack() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        var value = snapshot()
+        value.days[0] = eventDay([event("架空の面談", 600, 660), event("架空の旅行")])
+        value.personalStyle = .filled
+        value.personalPriority = .lessons
+        XCTAssertEqual(WidgetAppGroup.decode(try WidgetAppGroup.encode(value)), value)
+        let store = WidgetSnapshotPublication<Int>()
+        let token = store.invalidate()
+        let data = try XCTUnwrap(store.prepare(1, at: url, generation: token) { value })
+        XCTAssertTrue(store.publish(data, revision: 1, at: url, generation: token))
+        let late = store.invalidate()
+        func strip() -> Bool {
+            store.rewrite(at: url) { WidgetAppGroup.decode($0)?.withoutPersonalEvents().flatMap { try? WidgetAppGroup.encode($0) } }
+        }
+        XCTAssertTrue(strip())
+        XCTAssertFalse(store.publish(data, revision: 1, at: url, generation: late))
+        let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+        for word in ["架空の面談", "架空の旅行", "personal", "minutes", "periods"] { XCTAssertFalse(text.contains(word), word) }
+        XCTAssertEqual(WidgetAppGroup.decode(Data(text.utf8))?.days[0].lessons.map(\.subject), ["架空科目A", "架空科目B"])
+        XCTAssertFalse(strip(), "Nothing is left to take out")
+        // The same revision is written again after they are shown again.
+        let again = store.invalidate()
+        XCTAssertNotNil(store.prepare(1, at: url, generation: again) { value })
+        XCTAssertNil(snapshot().withoutPersonalEvents())
+    }
 }

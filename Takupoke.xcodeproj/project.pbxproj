@@ -484,6 +484,8 @@
         A10000000000000000000011 = {isa = PBXBuildFile; fileRef = B10000000000000000000001; };
         A10000000000000000000012 = {isa = PBXBuildFile; fileRef = B10000000000000000000002; };
         A10000000000000000000013 = {isa = PBXBuildFile; fileRef = B10000000000000000000004; };
+        A10000000000000000000017 = {isa = PBXBuildFile; fileRef = B25400000000000000000001; };
+        A10000000000000000000018 = {isa = PBXBuildFile; fileRef = B00000000000000000000019; };
         A10000000000000000000014 = {isa = PBXBuildFile; fileRef = B0000000000000000000015C; };
         A10000000000000000000015 = {isa = PBXBuildFile; fileRef = B10000000000000000000007; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
         C10000000000000000000001 = {isa = PBXGroup; children = (B10000000000000000000004, B10000000000000000000005, B10000000000000000000006); path = TakupokeWidget; sourceTree = "<group>"; };
@@ -500,7 +502,7 @@
             productReference = B10000000000000000000007;
             productType = "com.apple.product-type.app-extension";
         };
-        E10000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000011, A10000000000000000000012, A10000000000000000000013); runOnlyForDeploymentPostprocessing = 0; };
+        E10000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000011, A10000000000000000000012, A10000000000000000000013, A10000000000000000000017, A10000000000000000000018); runOnlyForDeploymentPostprocessing = 0; };
         E10000000000000000000002 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         E10000000000000000000003 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000014); runOnlyForDeploymentPostprocessing = 0; };
         E10000000000000000000004 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (A10000000000000000000015); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; };

@@ -1,3 +1,9 @@
-・時間割で、複数の授業にまたがる個人予定も、始まりと終わりが授業とちょうど同じなら、授業を隠さずに枠で囲みます。
+・個人予定を「今日の予定」と「今週の時間割」のウィジェットにも表示できるようになりました。「設定」→「個人予定」→「表示する場所」の「ウィジェット」をオンにすると表示します。
+・授業とちょうど同じ時刻の個人予定を、「枠と名前」と「塗りつぶし」から選べるようになりました。
+・リンク一覧などを更新した直後に、確認済みの緑のチェックが付くようにしました。
+・ウィジェットに表示するデータを、端末のバックアップから除外しました。
 
-• In the timetable, a personal event across several lessons now frames them instead of covering them, when it starts and ends exactly with the lessons.
+• Personal events can now appear in the Today’s Timetable and This Week’s Timetable widgets. Turn on “Widgets” in Settings > Personal Events.
+• Choose whether an event that matches a lesson’s times exactly frames the lesson or fills it.
+• Links and other lists now show a green check right after you update them.
+• Data shown in widgets is now excluded from device backups.

@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`c250b2dd928d56ce504e3fede86afa3914da6c539e3b8d0061bced8a2f2fec65`
+`ca672fef9697c4140502405a9607dda2059ccf8f801231bc869cd53be26a2e34`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -407,6 +407,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_bundled_parts_share_one_build_and_device_with_a_clean_install_between_them`
 - `test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran`
 - `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
+- `test_an_unanswered_permission_request_restarts_the_device_before_the_retry`
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
@@ -541,6 +542,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_incomplete_or_runner_failures_are_not_retried`
 - `test_the_ios26_voiceover_skip_is_expected`
 - `test_the_cli_reads_selectors_and_manual_suite`
+- `test_only_a_failed_case_with_an_unanswered_request_leaves_a_prompt`
 - `test_waits_until_ten_minutes_after_the_simulator_was_ready`
 - `test_too_many_cases_or_a_close_deadline_skip_the_retry`
 - `test_retried_results_verify_as_one_run`

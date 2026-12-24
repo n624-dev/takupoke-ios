@@ -23,7 +23,8 @@ trap 'exit 143' TERM
 app="$scratch_dir/WidgetRenderCheck.app"
 identifier=jp.n624.takupoke.widget-checks
 mkdir -p "$app"
-sources=(TakupokeWidget/NextLessonWidget.swift Takupoke/NextLessonWidgetText.swift Takupoke/WidgetSnapshot.swift)
+sources=(TakupokeWidget/NextLessonWidget.swift Takupoke/NextLessonWidgetText.swift Takupoke/WidgetSnapshot.swift
+    Takupoke/PersonalEvents.swift Takupoke/SchoolDate.swift)
 compiled=(tests/widget/WidgetRenderCheck.swift)
 for path in "${sources[@]}"; do
     copy="$scratch_dir/$(basename "$path")"
@@ -84,10 +85,10 @@ for language in ja en; do
     mkdir -p "$output/$language"
     cp "$data"/Documents/widgets/*.png "$output/$language/" || status=1
     rm -rf "$data/Documents/widgets"
-    # 26 sizes of the six widgets.
+    # 26 sizes of the six widgets, and 5 of the two widgets that also show personal events.
     drawn="$(grep -c '^TAKUPOKE_WIDGET_RENDER ok ' "$log" || true)"
-    if [[ "$drawn" != 26 ]] || ! grep -q '^TAKUPOKE_WIDGET_COMPLETE passed=true' "$log"; then
-        printf 'Widget drawing %s: %s of 26 sizes were drawn within the limits, or an image is missing\n' "$language" "$drawn" >&2
+    if [[ "$drawn" != 31 ]] || ! grep -q '^TAKUPOKE_WIDGET_COMPLETE passed=true' "$log"; then
+        printf 'Widget drawing %s: %s of 31 sizes were drawn within the limits, or an image is missing\n' "$language" "$drawn" >&2
         status=1
     fi
 done

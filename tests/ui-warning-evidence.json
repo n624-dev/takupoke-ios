@@ -2024,6 +2024,12 @@
         "position": "current"
       },
       {
+        "id": "personal-events-widget-settings",
+        "screen": "Personal events settings",
+        "state": "widgets-on",
+        "position": "current"
+      },
+      {
         "id": "personal-events-timetable",
         "screen": "Week timetable",
         "state": "personal-events",
@@ -2039,6 +2045,12 @@
         "id": "personal-events-frame",
         "screen": "Week timetable",
         "state": "personal-events-whole-lessons",
+        "position": "current"
+      },
+      {
+        "id": "personal-events-filled",
+        "screen": "Week timetable",
+        "state": "personal-events-whole-lessons-filled",
         "position": "current"
       },
       {
@@ -2493,9 +2505,11 @@
     "localized-settings-switched-english",
     "localized-settings-switched-japanese",
     "personal-events-settings",
+    "personal-events-widget-settings",
     "personal-events-timetable",
     "personal-events-evening",
     "personal-events-frame",
+    "personal-events-filled",
     "personal-events-layer-off",
     "personal-events-home",
     "main-home-portrait",

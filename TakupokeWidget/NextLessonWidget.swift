@@ -24,6 +24,8 @@ struct SnapshotEntry: TimelineEntry {
 struct SnapshotProvider: TimelineProvider {
     /// Whether the widget changes at each lesson's start and end, not only at midnight.
     var showsCurrentLesson = false
+    /// Whether the widget also changes when a personal event ends (#264).
+    var showsPersonalEvents = false
 
     func placeholder(in context: Context) -> SnapshotEntry {
         SnapshotEntry(date: Date(), snapshot: nil)
@@ -36,7 +38,7 @@ struct SnapshotProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
         let now = Date()
         let snapshot = WidgetSnapshotStore.load()
-        let dates = [now] + (snapshot?.timelineDates(after: now, lessons: showsCurrentLesson) ?? [])
+        let dates = [now] + (snapshot?.timelineDates(after: now, lessons: showsCurrentLesson, events: showsPersonalEvents) ?? [])
         completion(Timeline(entries: dates.map { SnapshotEntry(date: $0, snapshot: snapshot) },
                             policy: .after(WidgetSnapshot.reloadDate(after: now))))
     }
@@ -144,12 +146,13 @@ private struct LessonRowMetrics {
     static let widestTime = "00:00〜00:00"
     static var widestPeriod: String { NextLessonWidgetText.period(7, 8) }
 
-    let lesson: WidgetSnapshot.Lesson
+    /// nil in the row of a personal event.
+    let lesson: WidgetSnapshot.Lesson?
     let width: CGFloat
     let small: Bool
     let traits: UITraitCollection
 
-    init(_ lesson: WidgetSnapshot.Lesson, width: CGFloat, size: DynamicTypeSize, small: Bool) {
+    init(_ lesson: WidgetSnapshot.Lesson?, width: CGFloat, size: DynamicTypeSize, small: Bool) {
         self.lesson = lesson
         self.width = width
         self.small = small
@@ -170,8 +173,8 @@ private struct LessonRowMetrics {
         return max(measured(text, font), measured(widest, font)) + Self.spacing
     }
 
-    var period: CGFloat { leading(lesson.periodText, widest: Self.widestPeriod) }
-    var time: CGFloat { leading(lesson.timeText, widest: Self.widestTime) }
+    var period: CGFloat { leading(lesson?.periodText ?? "", widest: Self.widestPeriod) }
+    var time: CGFloat { leading(lesson?.timeText ?? "", widest: Self.widestTime) }
     func subject(_ text: String, _ style: UIFont.TextStyle = .subheadline) -> CGFloat {
         measured(text, .systemFont(ofSize: size(style), weight: .medium))
     }
@@ -181,10 +184,10 @@ private struct LessonRowMetrics {
     }
     func detail(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.caption2))) }
     var badge: CGFloat {
-        lesson.changed ? Self.badgeSpacing + measured(NextLessonWidgetText.changed, .systemFont(ofSize: size(.caption2), weight: .semibold)) : 0
+        lesson?.changed == true ? Self.badgeSpacing + measured(NextLessonWidgetText.changed, .systemFont(ofSize: size(.caption2), weight: .semibold)) : 0
     }
     /// The symbol of a change; a little more than its width.
-    var symbol: CGFloat { lesson.changed ? Self.spacing + size(.caption2) * 1.5 : 0 }
+    var symbol: CGFloat { lesson?.changed == true ? Self.spacing + size(.caption2) * 1.5 : 0 }
 }
 
 private extension View {
@@ -399,12 +402,77 @@ private struct SmallLaterLessons: View {
     }
 }
 
+private extension WidgetSnapshot.Personal {
+    /// The calendar's color, or the app's color for personal events (PersonalEventStyle.color).
+    var tint: Color { color.map { Color(.sRGB, red: $0.red, green: $0.green, blue: $0.blue) } ?? .teal }
+}
+
+/// A personal event as a row between the lessons: a dot in its calendar's color in place of the periods, then its
+/// time and name (#264).
+private struct PersonalEventRow: View {
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    let event: WidgetSnapshot.Personal
+    let ended: Bool
+
+    var body: some View {
+        let small = family == .systemMedium, beside = timeBeside
+        HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+            LeadingLabel(text: "", widest: LessonRowMetrics.widestPeriod, small: small)
+                .overlay { PersonalEventDot(event: event) }
+            if beside { LeadingLabel(text: event.timeText, widest: LessonRowMetrics.widestTime, small: small) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: event.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                if !beside { Text(event.timeText).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+        }
+        .opacity(ended ? 0.5 : 1)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// As in a lesson's row, the time moves below where too little of a name would be left beside it.
+    private var timeBeside: Bool {
+        let metrics = LessonRowMetrics(nil, width: width, size: typeSize, small: family == .systemMedium)
+        let free = width - metrics.period - metrics.time
+        return free >= min(metrics.subject(event.title), metrics.size(.subheadline) * 5)
+    }
+}
+
+private struct PersonalEventDot: View {
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 8
+    let event: WidgetSnapshot.Personal
+
+    var body: some View { Circle().fill(event.tint).frame(width: size, height: size).accessibilityHidden(true) }
+}
+
+/// The day's all-day events in one line: the first name and how many more.
+private struct AllDayLine: View {
+    let events: [WidgetSnapshot.Personal]
+
+    var body: some View {
+        if let first = events.first {
+            HStack(spacing: LessonRowMetrics.badgeSpacing) {
+                PersonalEventDot(event: first)
+                Text(verbatim: first.title).lineLimit(1)
+                if events.count > 1 { Text(NextLessonWidgetText.moreLessons(events.count - 1)).foregroundStyle(.secondary).fixedSize() }
+            }
+            .font(.caption.weight(.semibold))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(([first.timeText] + events.map(\.title)).joined(separator: " "))
+        }
+    }
+}
+
 /// As many rows as fit the height, trying the larger counts first, with the rest counted below.
 private struct FittingRows<Row: View>: View {
     @Environment(\.showsEveryRow) private var showsEveryRow
     let counts: [Int]
     let total: Int
     var spacing: CGFloat = 5
+    /// The rows to show when only so many fit; the first ones without it.
+    var shown: ((Int) -> [Int])? = nil
     @ViewBuilder let row: (Int) -> Row
 
     var body: some View {
@@ -420,7 +488,7 @@ private struct FittingRows<Row: View>: View {
 
     private func rows(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: spacing) {
-            ForEach(0..<min(count, total), id: \.self) { row($0) }
+            ForEach(shown?(count) ?? Array(0..<min(count, total)), id: \.self) { row($0) }
             MoreRows(count: total - count)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -573,7 +641,7 @@ struct NextLessonView: View {
 
 struct TodayTimetableWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "TodayTimetable", provider: SnapshotProvider(showsCurrentLesson: true)) { entry in
+        StaticConfiguration(kind: "TodayTimetable", provider: SnapshotProvider(showsCurrentLesson: true, showsPersonalEvents: true)) { entry in
             TodayTimetableView(entry: entry)
         }
         .configurationDisplayName(NextLessonWidgetText.todayName)
@@ -589,7 +657,7 @@ struct TodayTimetableView: View {
     /// Neither lessons nor a note, which take one line each.
     private var showsMessage: Bool {
         guard let day = entry.snapshot?.today(at: entry.date) else { return true }
-        return day.lessons.isEmpty && day.note == nil
+        return day.lessons.isEmpty && day.timedEvents.isEmpty && day.note == nil
     }
 
     var body: some View {
@@ -597,18 +665,25 @@ struct TodayTimetableView: View {
             WidgetHeading(text: NextLessonWidgetText.todayName)
             if let snapshot = entry.snapshot, let day = snapshot.today(at: entry.date) {
                 if let note = day.note { Text(note).font(.caption.weight(.semibold)).lineLimit(1) }
-                if day.lessons.isEmpty {
+                AllDayLine(events: day.allDayEvents)
+                let rows = WidgetSnapshot.todayRows(day, at: entry.date)
+                if rows.isEmpty {
                     if day.note == nil { WidgetMessage(text: NextLessonWidgetText.noLessons) }
                 } else {
-                    let showsClass = snapshot.showsClass(on: day)
-                    if family == .systemMedium {
-                        FittingRows(counts: [6, 5, 4, 3, 2, 1], total: day.lessons.count) { index in
-                            CompactLessonRow(lesson: day.lessons[index], showsClass: showsClass,
-                                             ended: day.lessons[index].end <= entry.date)
-                        }
-                    } else {
-                        FittingRows(counts: Array((1...8).reversed()), total: day.lessons.count) { index in
-                            LessonRow(lesson: day.lessons[index], showsClass: showsClass, ended: day.lessons[index].end <= entry.date)
+                    let showsClass = snapshot.showsClass(on: day), priority = snapshot.personalPriority ?? .earliest
+                    // Lessons alone are at most eight; events can fill what is left of the height.
+                    let most = family == .systemMedium ? 6 : min(14, max(8, rows.count))
+                    FittingRows(counts: Array((1...most).reversed()), total: rows.count,
+                                shown: { WidgetSnapshot.shownRows(rows, count: $0, priority: priority) }) { index in
+                        switch rows[index].content {
+                        case .personal(let event):
+                            PersonalEventRow(event: event, ended: rows[index].ended)
+                        case .lesson(let lesson):
+                            if family == .systemMedium {
+                                CompactLessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
+                            } else {
+                                LessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
+                            }
                         }
                     }
                 }
@@ -639,6 +714,7 @@ struct WeekTimetableWidget: Widget {
 /// periods of each lesson.
 struct WeekTimetableView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
     let entry: SnapshotEntry
 
     private let gap: CGFloat = 2
@@ -658,60 +734,135 @@ struct WeekTimetableView: View {
     }
 
     private func grid(_ week: [WidgetSnapshot.Day], size: CGSize) -> some View {
-        let periods = WidgetSnapshot.weekPeriodCount(week)
         let column = max(1, (size.width - periodWidth) / CGFloat(max(1, week.count)) - gap)
-        let row = max(1, (size.height - headerHeight) / CGFloat(periods) - gap)
+        let allDayLines = min(Self.maximumAllDayLines, week.map(\.allDayEvents.count).max() ?? 0)
+        let top = headerHeight + CGFloat(allDayLines) * Self.allDayHeight + gap
+        let layout = WidgetSnapshot.weekLayout(week, height: size.height - top, spacing: gap,
+                                               style: entry.snapshot?.personalStyle ?? .frame)
         let today = WidgetSnapshot.dayString(entry.date)
         return ZStack(alignment: .topLeading) {
-            ForEach(1...periods, id: \.self) { period in
-                Text(verbatim: "\(period)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                    .frame(width: periodWidth, height: row, alignment: .leading)
-                    .offset(y: top(period, row: row))
+            ForEach(Array(layout.origins.enumerated()), id: \.offset) { index, origin in
+                Text(verbatim: "\(index + 1)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: periodWidth, height: layout.row, alignment: .leading)
+                    .offset(y: top + origin)
                     .accessibilityHidden(true)
             }
             ForEach(Array(week.enumerated()), id: \.offset) { index, day in
-                dayColumn(day, isToday: day.day == today, periods: periods, column: column, row: row)
+                dayColumn(day, isToday: day.day == today, layout: layout, boxes: layout.boxes[index], top: top, column: column)
                     .offset(x: periodWidth + gap + CGFloat(index) * (column + gap))
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    private func top(_ period: Int, row: CGFloat) -> CGFloat { headerHeight + gap + CGFloat(period - 1) * (row + gap) }
+    private static let maximumAllDayLines = 2
+    private static let allDayHeight: CGFloat = 13
 
-    private func dayColumn(_ day: WidgetSnapshot.Day, isToday: Bool, periods: Int, column: CGFloat, row: CGFloat) -> some View {
+    private func dayColumn(_ day: WidgetSnapshot.Day, isToday: Bool, layout: WidgetSnapshot.WeekLayout,
+                           boxes: [PersonalEventGrid.Box], top: CGFloat, column: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             Text(day.shortDateText ?? day.dateText)
                 .font(.caption2.weight(isToday ? .bold : .regular)).foregroundStyle(isToday ? .primary : .secondary)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .frame(width: column, height: headerHeight)
-            if day.lessons.isEmpty {
-                if let note = day.note {
-                    Text(note).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).minimumScaleFactor(0.7)
-                        .padding(2)
-                        .frame(width: column, height: CGFloat(periods) * (row + gap) - gap)
-                        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 5))
-                        .offset(y: top(1, row: row))
-                }
+            allDayEvents(day, column: column).offset(y: headerHeight)
+            if boxes.isEmpty {
+                lessons(day, layout: layout, boxes: boxes, column: column).offset(y: top)
             } else {
-                ForEach(Array(WidgetSnapshot.weekCards(day).enumerated()), id: \.offset) { _, card in
-                    let width = (column + gap) / CGFloat(card.laneCount) - gap
-                    let count = CGFloat(card.lesson.endPeriod - card.lesson.startPeriod + 1)
-                    cardView(card, day: day, width: width, height: count * (row + gap) - gap)
-                        .offset(x: CGFloat(card.lane) * (width + gap), y: top(card.lesson.startPeriod, row: row))
+                ZStack(alignment: .topLeading) {
+                    lessons(day, layout: layout, boxes: boxes, column: column)
+                    // Nothing of a covered lesson shows through; the color alone would not hide it on a tinted Home Screen.
+                    ForEach(Array(boxes.enumerated()), id: \.offset) { _, box in
+                        if let lane = WeekEventBox.lane(box, column: column) {
+                            RoundedRectangle(cornerRadius: WeekEventBox.radius(box.height))
+                                .frame(width: lane.width, height: box.height)
+                                .offset(x: lane.x, y: box.y)
+                                .blendMode(.destinationOut)
+                        }
+                    }
+                }
+                .frame(width: column, height: layout.height, alignment: .topLeading)
+                .compositingGroup()
+                .offset(y: top)
+                ForEach(Array(boxes.enumerated()), id: \.offset) { _, box in
+                    let events = day.timedEvents
+                    WeekEventBox(box: box, events: events, dateText: day.dateText, column: column,
+                                 names: frameNames(at: box.y, day: day, boxes: boxes, layout: layout))
+                        .offset(y: top + box.y)
                 }
             }
         }
         .frame(width: column, alignment: .topLeading)
     }
 
+    /// Below the date: at most two lines, the second one with how many more there are.
+    @ViewBuilder private func allDayEvents(_ day: WidgetSnapshot.Day, column: CGFloat) -> some View {
+        let events = day.allDayEvents
+        if !events.isEmpty {
+            let named = events.count > Self.maximumAllDayLines ? Self.maximumAllDayLines - 1 : events.count
+            VStack(spacing: 1) {
+                ForEach(Array(events.prefix(named).enumerated()), id: \.offset) { _, event in
+                    Text(verbatim: event.title).font(.system(size: WeekEventBox.nameSize, weight: .semibold)).lineLimit(1)
+                        .padding(.horizontal, 2)
+                        .frame(width: column, height: Self.allDayHeight - 1)
+                        .background { WeekEventBox.fill(event, RoundedRectangle(cornerRadius: 3), scheme: scheme) }
+                        .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(event.tint, lineWidth: 0.5) }
+                }
+                if events.count > named {
+                    Text(NextLessonWidgetText.moreLessons(events.count - named)).font(.system(size: WeekEventBox.nameSize))
+                        .foregroundStyle(.secondary).lineLimit(1).frame(width: column, height: Self.allDayHeight - 1)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(([day.dateText, events[0].timeText] + events.map(\.title)).joined(separator: " "))
+        }
+    }
+
+    @ViewBuilder private func lessons(_ day: WidgetSnapshot.Day, layout: WidgetSnapshot.WeekLayout,
+                                      boxes: [PersonalEventGrid.Box], column: CGFloat) -> some View {
+        if day.lessons.isEmpty {
+            if let note = day.note {
+                Text(note).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+                    .padding(2)
+                    .frame(width: column, height: layout.height)
+                    .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 5))
+            }
+        } else {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(WidgetSnapshot.weekCards(day).enumerated()), id: \.offset) { _, card in
+                    let width = (column + gap) / CGFloat(card.laneCount) - gap
+                    let place = layout.card(card.lesson.startPeriod, card.lesson.endPeriod)
+                    cardView(card, day: day, width: width, height: place.height,
+                             names: frameNames(at: place.y, day: day, boxes: boxes, layout: layout))
+                        .offset(x: CGFloat(card.lane) * (width + gap), y: place.y)
+                }
+            }
+        }
+    }
+
+    /// The names at the top of the frames that start at `y`, for the lowest lesson that starts there.
+    private func frameNames(at y: CGFloat, day: WidgetSnapshot.Day, boxes: [PersonalEventGrid.Box],
+                            layout: WidgetSnapshot.WeekLayout) -> WeekFrameNames? {
+        let count = boxes.filter { box in
+            if case .frame = box.style { abs(box.y - y) < 0.5 } else { false }
+        }.count
+        guard count > 0 else { return nil }
+        let heights = day.lessons.map { layout.card($0.startPeriod, $0.endPeriod) }.filter { abs($0.y - y) < 0.5 }.map(\.height)
+        return WeekFrameNames(count: count, height: heights.min() ?? layout.row)
+    }
+
     /// The subject first, then the count of hidden lessons, the room and the teacher, as far as whole lines fit.
-    private func cardView(_ card: WidgetSnapshot.WeekCard, day: WidgetSnapshot.Day, width: CGFloat, height: CGFloat) -> some View {
+    private func cardView(_ card: WidgetSnapshot.WeekCard, day: WidgetSnapshot.Day, width: CGFloat, height cardHeight: CGFloat,
+                          names: WeekFrameNames?) -> some View {
         let lesson = card.lesson
         let large = family == .systemExtraLarge
+        // Below the names of the events that frame the lesson.
+        let height = cardHeight - (names?.bottom ?? 0)
         let subjectSize: CGFloat = large ? 12 : 10.5, detailSize: CGFloat = large ? 9 : 8.5
         let subjectLine = subjectSize * 1.25, detailLine = detailSize * 1.25
-        let teacher = lesson.cell?.teacher ?? "", room = lesson.cell?.room ?? lesson.room
+        // A framed lesson of one period keeps only its subject.
+        let subjectOnly = names != nil && lesson.startPeriod == lesson.endPeriod
+        let teacher = subjectOnly ? "" : lesson.cell?.teacher ?? "", room = subjectOnly ? "" : lesson.cell?.room ?? lesson.room
         let hidden = card.hidden > 0 ? NextLessonWidgetText.moreLessons(card.hidden) : ""
         // Two subject lines only when every other line still fits.
         let wanted = [hidden, teacher, room].filter { !$0.isEmpty }
@@ -720,7 +871,7 @@ struct WeekTimetableView: View {
         // In reading order: teacher, room, hidden count; the count is kept first, then the room.
         let lines = [teacher, room, hidden]
         let kept = Set([2, 1, 0].filter { !lines[$0].isEmpty }.prefix(free))
-        let label = [day.dateText, lesson.periodText, lesson.subject, teacher, room, lesson.changed ? NextLessonWidgetText.changed : "", hidden]
+        let label = [day.dateText, lesson.periodText, lesson.subject, lesson.cell?.teacher ?? "", lesson.cell?.room ?? lesson.room, lesson.changed ? NextLessonWidgetText.changed : "", hidden]
         return VStack(spacing: 0) {
             FittingSpelling(values: lesson.cell?.subjects ?? [lesson.subject])
                 .font(.system(size: subjectSize, weight: .semibold)).lineLimit(subjectLines).minimumScaleFactor(0.75)
@@ -732,6 +883,7 @@ struct WeekTimetableView: View {
         .multilineTextAlignment(.center)
         .padding(.horizontal, 2)
         .frame(width: max(1, width), height: max(1, height))
+        .padding(.top, names?.bottom ?? 0)
         .foregroundStyle(lesson.changed ? Color.orange : Color.primary)
         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 5))
         .overlay {
@@ -741,6 +893,116 @@ struct WeekTimetableView: View {
         .clipShape(RoundedRectangle(cornerRadius: 5))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label.filter { !$0.isEmpty }.joined(separator: " "))
+    }
+}
+
+/// The names inside the frames of the events from exactly a lesson's start to a lesson's end: as many as leave room
+/// for the subject, and at least one.
+private struct WeekFrameNames {
+    static let subjectHeight: CGFloat = 14
+    let count: Int
+    let shown: Int
+    let line: CGFloat
+    let step: CGFloat
+    let strip: CGFloat
+
+    init(count: Int, height: CGFloat) {
+        self.count = count
+        line = count > 2 ? 1 : 1.5
+        step = count > 2 ? 1.5 : 2
+        strip = min(11, max(1, height * 0.45))
+        shown = min(count, max(1, Int((height - Self.subjectHeight - CGFloat(count - 1) * step - line) / strip)))
+    }
+
+    /// The inner edge of the innermost frame.
+    var inset: CGFloat { CGFloat(count - 1) * step + line }
+    var bottom: CGFloat { inset + CGFloat(shown) * strip }
+}
+
+/// A timed event of the week widget, as in the app's timetable (PersonalEventBoxes) but without its time.
+private struct WeekEventBox: View {
+    @Environment(\.colorScheme) private var scheme
+    static let nameSize: CGFloat = 8.5
+    private static let cardRadius: CGFloat = 5
+
+    let box: PersonalEventGrid.Box
+    let events: [WidgetSnapshot.Personal]
+    let dateText: String
+    let column: CGFloat
+    let names: WeekFrameNames?
+
+    var body: some View {
+        if let index = Int(box.item.event.id), events.indices.contains(index) {
+            switch box.style {
+            case .filled: filled(events[index])
+            case .frame(let place, _): if let names { frame(events[index], place: place, names: names) }
+            case .outline: EmptyView()
+            }
+        }
+    }
+
+    static func radius(_ height: CGFloat) -> CGFloat { min(cardRadius, height / 2) }
+
+    /// The part of the column that a box takes beside others at the same time.
+    static func lane(_ box: PersonalEventGrid.Box, column: CGFloat) -> (x: CGFloat, width: CGFloat)? {
+        guard case .filled(let lane, let lanes) = box.style else { return nil }
+        let width = column / CGFloat(max(1, lanes))
+        return (CGFloat(lane) * width, width)
+    }
+
+    /// The mix of PersonalEventStyle.fill, but translucent, because the widget's background is not known.
+    static func fill(_ event: WidgetSnapshot.Personal, _ shape: some Shape, scheme: ColorScheme) -> some View {
+        shape.fill(event.tint.opacity(scheme == .dark ? 0.42 : 0.22))
+    }
+
+    @ViewBuilder private func filled(_ event: WidgetSnapshot.Personal) -> some View {
+        if let lane = Self.lane(box, column: column) {
+            let shape = RoundedRectangle(cornerRadius: Self.radius(box.height))
+            // A little larger where the height allows; without room for the smallest size only the color is left.
+            let size = min(10, max(Self.nameSize, box.height * 0.5)), line = size * 1.2
+            Group {
+                if box.height + 0.5 >= line {
+                    Text(verbatim: event.title).font(.system(size: size, weight: .semibold))
+                        .lineLimit(max(1, Int(box.height / line))).multilineTextAlignment(.center)
+                } else {
+                    Color.clear
+                }
+            }
+            .padding(.horizontal, 2)
+            .frame(width: lane.width, height: box.height)
+            .background { Self.fill(event, shape, scheme: scheme) }
+            .overlay { shape.strokeBorder(event.tint, lineWidth: 0.75) }
+            .clipShape(shape)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([dateText, event.timeText, event.title].joined(separator: " "))
+            .offset(x: lane.x)
+        }
+    }
+
+    private func frame(_ event: WidgetSnapshot.Personal, place: Int, names: WeekFrameNames) -> some View {
+        let inset = CGFloat(place) * names.step
+        return ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: max(0, Self.cardRadius - inset)).strokeBorder(event.tint, lineWidth: names.line)
+                .frame(width: max(0, column - inset * 2), height: max(0, box.height - inset * 2))
+                .offset(x: inset, y: inset)
+            if place < names.shown {
+                HStack(spacing: 2) {
+                    Text(verbatim: event.title).fontWeight(.semibold)
+                    // The last name also counts the events that have none.
+                    if place == names.shown - 1 && names.count > names.shown {
+                        Text(NextLessonWidgetText.moreLessons(names.count - names.shown)).fixedSize()
+                    }
+                }
+                .font(.system(size: min(Self.nameSize, names.strip / 1.2))).lineLimit(1)
+                .padding(.horizontal, 1)
+                .frame(width: max(0, column - names.inset * 2), height: names.strip)
+                .background { Self.fill(event, Rectangle(), scheme: scheme) }
+                .offset(x: names.inset, y: names.inset + CGFloat(place) * names.strip)
+            }
+        }
+        .frame(width: column, height: box.height, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([dateText, event.timeText, event.title].joined(separator: " "))
     }
 }
 

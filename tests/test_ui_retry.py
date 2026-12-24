@@ -52,6 +52,24 @@ class CandidateTests(unittest.TestCase):
             path.unlink(missing_ok=True)
 
 
+class PermissionPromptTests(unittest.TestCase):
+    REQUEST = "CI_SIMULATOR_EVENT pid=1 stage=notification-auth-request\n"
+    ANSWER = "CI_SIMULATOR_EVENT pid=1 stage=notification-auth-callback\n"
+
+    def case(self, test, body, status="failed"):
+        return f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' started.\n" + body + result(test, status)
+
+    def test_only_a_failed_case_with_an_unanswered_request_leaves_a_prompt(self):
+        for log, expected in ((self.case("testA", self.REQUEST), True),
+                              (self.case("testA", self.REQUEST + self.ANSWER), False),
+                              (self.case("testA", self.REQUEST + self.ANSWER + self.REQUEST), True),
+                              (self.case("testA", ""), False),
+                              # Another case's request does not count for the retried one.
+                              (self.case("testB", self.REQUEST, "passed") + self.case("testA", ""), False)):
+            with self.subTest(log=log):
+                self.assertEqual(ui_retry.permission_unanswered(log, ["testA"], "ApplicationChecks"), expected)
+
+
 class PlanTests(unittest.TestCase):
     def test_waits_until_ten_minutes_after_the_simulator_was_ready(self):
         self.assertEqual(ui_retry.plan(1000, 900, [30]), (500, None))
@@ -63,7 +81,12 @@ class PlanTests(unittest.TestCase):
         self.assertIsNotNone(ui_retry.plan(5000, 0, [30], deadline=5000 + margin)[1])
         self.assertIsNone(ui_retry.plan(5000, 0, [30], deadline=5000 + margin + 120 + 1)[1])
         # A fresh device boots and waits again.
-        self.assertIsNotNone(ui_retry.plan(5000, 0, [30], deadline=5000 + 1000, fresh_device=True)[1])
+        self.assertIsNotNone(ui_retry.plan(5000, 0, [30], deadline=5000 + 1000, boots=1)[1])
+        one, two = (margin + 120 + boots * (ui_retry.BOOT_SECONDS + ui_retry.RETRY_AFTER_READY_SECONDS)
+                    for boots in (1, 2))
+        self.assertIsNone(ui_retry.plan(5000, 0, [30], deadline=5000 + one, boots=1)[1])
+        self.assertIsNotNone(ui_retry.plan(5000, 0, [30], deadline=5000 + one, boots=2)[1])
+        self.assertIsNone(ui_retry.plan(5000, 0, [30], deadline=5000 + two, boots=2)[1])
 
     def test_retried_results_verify_as_one_run(self):
         log = result("testA", "failed") + result("testB", "passed") + result("testA", "passed")

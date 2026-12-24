@@ -88,6 +88,8 @@
 | 時間割ファイル | Timetable Files |
 | 変更（時間割の表示） | Changes |
 | 個人予定 | Personal Events |
+| 授業とぴったりの予定 | Events Exactly on a Lesson |
+| 枠と名前・塗りつぶし | Frame and Name・Filled Box |
 | 変更 | Changed |
 | 休講 | Cancelled |
 | 補講 | Make-up |

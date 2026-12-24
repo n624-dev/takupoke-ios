@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import textwrap
 import unittest
 from unittest.mock import patch
@@ -253,7 +254,7 @@ else: print('Synthetic Xcode version')
                              duplicate_result=False, fail_notification=False,
                              fail_notification_boot=False, fail_case=None, omit_identity=False,
                              failure_evidence=False, warm_launch=False, fail_once=None, fail_result=None,
-                             parts=None, refused=False):
+                             parts=None, refused=False, unanswered_permission=False, runner_seconds=None):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -293,6 +294,9 @@ if Path(sys.argv[0]).name == 'xcodebuild':
         once = Path(os.environ['CALLS'] + '.failed-once')
         if test == os.environ.get('FAIL_ONCE') and not once.exists():
             once.write_text('1'); status = 'failed'
+            if os.environ.get('UNANSWERED_PERMISSION'):
+                print(f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' started.")
+                print('CI_SIMULATOR_EVENT pid=1 stage=notification-auth-request')
         if test == os.environ.get('FAIL_RESULT'):
             status = 'failed'
         failed_now = failed_now or status == 'failed'
@@ -374,6 +378,10 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 environment["FAIL_ONCE"] = fail_once
             if fail_result:
                 environment["FAIL_RESULT"] = fail_result
+            if unanswered_permission:
+                environment["UNANSWERED_PERMISSION"] = "1"
+            if runner_seconds:
+                environment["TKPK_UI_RUNNER_DEADLINE"] = str(int(time.time()) + runner_seconds)
             environment["TKPK_UI_RETRY_AFTER_READY_SECONDS"] = "0"
             if warm_launch:
                 environment["TKPK_UI_WARM_LAUNCH"] = "1"
@@ -801,6 +809,24 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         self.assertIn(f"TAKUPOKE_UI_RETRY_PASSED phase=", result.stdout)
         self.assertIn(f"TAKUPOKE_UI_RETRIED {target} outcomes=passed", result.stdout)
         self.assertNotIn("TAKUPOKE_UI_FAILED_PHASES", result.stdout)
+
+    def test_an_unanswered_permission_request_restarts_the_device_before_the_retry(self):
+        target = manifest.SHARDS["A"][0]
+        device = "00000000-0000-0000-0000-000000000001"
+        # The last case has no time for a restart and keeps the plain retry.
+        for unanswered, seconds, restarted in ((True, None, True), (False, None, False), (True, 700, False)):
+            with self.subTest(unanswered=unanswered, seconds=seconds):
+                result, calls = self.run_synthetic_runner(27, "A", fail_once=target, unanswered_permission=unanswered,
+                                                          runner_seconds=seconds)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("TAKUPOKE_UI_RETRY_PASSED phase=", result.stdout)
+                boots = [i for i, call in enumerate(calls) if call == ["xcrun", "simctl", "boot", device]]
+                shutdowns = [i for i, call in enumerate(calls) if call == ["xcrun", "simctl", "shutdown", device]]
+                attempts = [i for i, call in enumerate(calls) if "test-without-building" in call]
+                self.assertEqual(len(boots), 2 if restarted else 1)
+                if restarted:
+                    self.assertTrue(attempts[-2] < shutdowns[0] < boots[1] < attempts[-1])
+                self.assertEqual(len([call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]), 1)
 
     def test_a_case_that_fails_its_retry_keeps_the_job_failed(self):
         target = manifest.SHARDS["A"][0]

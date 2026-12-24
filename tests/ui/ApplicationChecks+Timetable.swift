@@ -1533,7 +1533,9 @@ extension ApplicationChecks {
                     XCTAssertTrue(row.minX >= layout.window.minX - 1 && row.maxX <= layout.window.maxX + 1,
                                   "\(id) \(suffix) row=\(row) window=\(layout.window)")
                 }
-                captureWarningEvidence("main-\(id)-\(suffix)", anchor: app.navigationBars[title], viewport: layout.window)
+                // Sideways, the application screenshot is cut to the upright bounds and loses the right side.
+                captureWarningEvidence("main-\(id)-\(suffix)", anchor: app.navigationBars[title], viewport: layout.window,
+                                       systemScreen: orientation == .landscapeLeft)
             }
             device.orientation = .portrait
             XCTAssertNotNil(settledTabLayout(title: title, sideways: false), app.debugDescription)
@@ -1606,6 +1608,23 @@ extension ApplicationChecks {
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == %@", NSNumber(value: on)), object: calendar)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed, app.debugDescription)
         }
+        /// Chooses from a menu row, which then shows the choice.
+        func pick(_ row: String, _ choice: String) {
+            tap(row)
+            let option = app.buttons[choice].firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 10) && option.isHittable, app.debugDescription)
+            option.tap()
+            let shown = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", choice, choice),
+                object: app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch)
+            XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 10), .completed, app.debugDescription)
+        }
+        /// The file that the widgets read, written by the app's own code (FixtureWidgetSnapshot).
+        func waitForWidgets(_ pattern: String) {
+            let label = app.staticTexts["fixture-widget-snapshot"]
+            let written = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", pattern), object: label)
+            XCTAssertEqual(XCTWaiter.wait(for: [written], timeout: 20), .completed, "Widget snapshot: \(label.exists ? label.label : "no label")")
+        }
         func lessonLabels() -> [String] {
             grid.buttons.matching(NSPredicate(format: "NOT identifier BEGINSWITH %@", "personal-event"))
                 .allElementsBoundByIndex.map(\.label).sorted()
@@ -1677,6 +1696,19 @@ extension ApplicationChecks {
         XCTAssertTrue(meeting.label.contains(ui("09:00〜10:00", "09:00–10:00")), meeting.label)
         captureWarningEvidence("personal-events-home", anchor: meeting)
 
+        // #264: the widgets' file has no event before their own switch is on.
+        waitForWidgets(".*;personal=;style=none;priority=none")
+        let exactStyle = ui("授業とぴったりの予定", "Events Exactly on a Lesson")
+        let priority = ui("入りきらない日に残すもの", "Keep When Space Runs Out")
+        let priorityRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", priority)).firstMatch
+        inPersonalSettings {
+            turn("personal-events-widgets", on: true)
+            pick(priority, ui("授業を優先", "Lessons First"))
+            captureWarningEvidence("personal-events-widget-settings", anchor: visible(priorityRow, navigation: personal))
+        }
+        tab(homeTab)
+        waitForWidgets(".*;personal=架空終日,架空面談;style=frame;priority=lessons")
+
         // Changing the calendar, and then the link, removes the events from the prepared pages too.
         inPersonalSettings {
             choose(calendarA, on: false)
@@ -1730,12 +1762,25 @@ extension ApplicationChecks {
         let courses = boxes.matching(NSPredicate(format: "label == %@", "架空講習")).allElementsBoundByIndex.map(\.frame.height)
         XCTAssertGreaterThan(courses.max() ?? 0, 100, "A longer event is a box over the lessons: \(courses)")
         captureWarningEvidence("personal-events-frame", anchor: visible(framed, navigation: timetable, searchEarlierRows: true))
+        // #264: the other style draws the same events as boxes beside each other, also on a prepared page.
+        inPersonalSettings { pick(exactStyle, ui("塗りつぶし", "Filled Box")) }
+        tab(timetable)
+        XCTAssertTrue(framed.waitForExistence(timeout: 10), app.debugDescription)
+        let filled = grid.buttons.matching(identifier: framed.identifier).allElementsBoundByIndex.map(\.frame)
+        XCTAssertEqual(filled.count, 3, app.debugDescription)
+        XCTAssertEqual(Set(filled.map { $0.midY.rounded() }).count, 1, "Boxes at one time start and end together: \(filled)")
+        XCTAssertEqual(Set(filled.map { $0.minX.rounded() }).count, 3, "They share the width: \(filled)")
+        captureWarningEvidence("personal-events-filled", anchor: visible(framed, navigation: timetable, searchEarlierRows: true))
+        inPersonalSettings { pick(exactStyle, ui("枠と名前", "Frame and Name")) }
+        tab(timetable)
+        XCTAssertTrue(framed.waitForExistence(timeout: 10), app.debugDescription)
         visible(personalLayer, navigation: timetable, searchEarlierRows: true).tap()
         XCTAssertTrue(framed.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(boxes.count, 0, "An outline takes no touches from its lesson")
         captureWarningEvidence("personal-events-layer-off", anchor: visible(lines.firstMatch, navigation: timetable))
         tab(homeTab)
         XCTAssertTrue(visible(rows("架空講習").firstMatch, navigation: home).exists, app.debugDescription)
+        waitForWidgets(".*;personal=[^;]*架空講習[^;]*;style=frame;priority=lessons")
         inPersonalSettings {
             turn("personal-events-enabled", on: false)
             XCTAssertTrue(app.buttons[calendarC].waitForNonExistence(timeout: 10), app.debugDescription)
@@ -1745,6 +1790,7 @@ extension ApplicationChecks {
         XCTAssertEqual(lines.count + boxes.count, 0)
         tab(homeTab)
         XCTAssertTrue(rows("架空").firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+        waitForWidgets(".*;personal=;style=none;priority=none")
     }
 
     /// #259: a lesson after the 8th period adds its rows to the weeks that have one, and only to those.

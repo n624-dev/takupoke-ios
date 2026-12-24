@@ -14,7 +14,11 @@ enum DataUpdateState: Equatable {
         if busy { return .checking }
         if failed || confirmation?.outcome == .failed { return .failed }
         if updateAvailable { return .updateAvailable }
-        return confirmation?.outcome == .unchanged ? .confirmed : .unconfirmed
+        // A download is adopted only when it is the revision being distributed, so it is confirmed too.
+        switch confirmation?.outcome {
+        case .unchanged, .adopted: return .confirmed
+        default: return .unconfirmed
+        }
     }
 }
 
@@ -73,11 +77,12 @@ struct StatusPresentation: Equatable {
                          detail: acquired ? NSLocalizedString("前回取得したデータは保持しています。", comment: "Status shown for local files, distributed data, and their latest update.") : NSLocalizedString("データを取得できていません。", comment: "Status shown for local files, distributed data, and their latest update."))
         case .unused: return .init(title: NSLocalizedString("未取得", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral)
         case .updateAvailable: return .init(title: NSLocalizedString("更新あり", comment: "Status shown for local files, distributed data, and their latest update."), tone: .attention)
-        case .confirmed: return .init(title: NSLocalizedString("更新確認済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
-        case .unconfirmed, .updateWaiting:
+        case .confirmed:
             if confirmation?.outcome == .adopted {
-                return .init(title: NSLocalizedString("取得済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .neutral, detail: NSLocalizedString("配信版を検証して保存しました。", comment: "Status shown for local files, distributed data, and their latest update."))
+                return .init(title: NSLocalizedString("取得済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good, detail: NSLocalizedString("配信版を検証して保存しました。", comment: "Status shown for local files, distributed data, and their latest update."))
             }
+            return .init(title: NSLocalizedString("更新確認済み", comment: "Status shown for local files, distributed data, and their latest update."), tone: .good)
+        case .unconfirmed, .updateWaiting:
             return .init(title: NSLocalizedString("保存済み・更新未確認", comment: "Status shown for local files, distributed data, and their latest update."), tone: .unknown)
         }
     }

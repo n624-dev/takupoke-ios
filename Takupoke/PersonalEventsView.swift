@@ -32,7 +32,7 @@ struct PersonalEventsSettingsView: View {
                     }
                 }
             } footer: {
-                Text("端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、保存や送信はしません。")
+                Text("端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、変更や送信はしません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色を端末内に保存します。")
             }
             if model.enabled && model.access == .allowed {
                 if model.calendars.isEmpty {
@@ -50,6 +50,27 @@ struct PersonalEventsSettingsView: View {
                         .accessibilityIdentifier("personal-events-timetable")
                     Toggle("ホームの「今日の予定」", isOn: $model.showsOnHome)
                         .accessibilityIdentifier("personal-events-home")
+                    Toggle("ウィジェット", isOn: $model.showsInWidgets)
+                        .accessibilityIdentifier("personal-events-widgets")
+                    if model.showsInWidgets {
+                        Picker("入りきらない日に残すもの", selection: $model.widgetPriority) {
+                            Text("これからの分").tag(PersonalEventWidgetPriority.upcoming)
+                            Text("授業を優先").tag(PersonalEventWidgetPriority.lessons)
+                            Text("朝から順").tag(PersonalEventWidgetPriority.earliest)
+                        }
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("personal-events-widget-priority")
+                    }
+                }
+                Section {
+                    Picker("授業とぴったりの予定", selection: $model.exactStyle) {
+                        Text("枠と名前").tag(PersonalEventExactStyle.frame)
+                        Text("塗りつぶし").tag(PersonalEventExactStyle.filled)
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("personal-events-exact-style")
+                } footer: {
+                    Text("授業の始まりから終わりまでと同じ時刻の予定の表示です。時間割と「今週の時間割」ウィジェットの両方に使います。")
                 }
             }
         }
@@ -89,14 +110,14 @@ struct PersonalEventRow: View {
     /// The day's list tells the calendars apart; Home only tells personal events from lessons.
     var showsCalendar = false
 
-    static func time(_ item: PersonalEventDay.Item) -> String {
+    nonisolated static func time(_ item: PersonalEventDay.Item) -> String {
         guard let minutes = item.minutes else { return String(localized: "終日", comment: "A calendar event that covers the whole day.") }
         let start = clock(minutes.lowerBound)
         return minutes.isEmpty ? start : JapaneseDateDisplay.timeRange(start, clock(minutes.upperBound))
     }
 
     /// The end of a day is 24:00; the shared clock format covers 00:00 to 23:59.
-    private static func clock(_ minute: Int) -> String {
+    private nonisolated static func clock(_ minute: Int) -> String {
         minute >= PersonalEventDay.dayMinutes ? "24:00" : JapaneseDateDisplay.clock(hour: minute / 60, minute: minute % 60)
     }
 

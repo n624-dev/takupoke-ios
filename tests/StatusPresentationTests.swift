@@ -192,6 +192,12 @@ final class StatusPresentationTests: XCTestCase {
         XCTAssertEqual(status(nil).tone, .unknown)
         XCTAssertEqual(status(nil, busy: true).tone, .checking)
         XCTAssertEqual(status(adopted).title, "取得済み")
+        // The mark is a check right after the download, before any later check finds no change.
+        XCTAssertEqual(status(adopted).tone, .good)
+        XCTAssertEqual(status(adopted, busy: true).tone, .checking)
+        let downloaded = DataUpdateState.distributed(acquired: true, updateAvailable: false, failed: false, busy: false,
+                                                     confirmation: adopted)
+        XCTAssertEqual(StatusPresentation.dataSummary([("架空データ", downloaded)]).title, "更新確認済み")
         XCTAssertNil(adopted.lastSuccess)
         XCTAssertEqual(status(confirmed).title, "更新確認済み")
         XCTAssertEqual(status(confirmed).tone, .good)

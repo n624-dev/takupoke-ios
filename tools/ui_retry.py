@@ -61,10 +61,28 @@ def candidates(log, expected, suite, ios, simulator=None, runtime=None):
     return sorted(set(failed))
 
 
-FRESH_DEVICE_SECONDS = 180
+PERMISSION_REQUEST = "stage=notification-auth-request"
+PERMISSION_ANSWER = "stage=notification-auth-callback"
 
 
-def plan(now, ready, durations, deadline=0, after=RETRY_AFTER_READY_SECONDS, fresh_device=False):
+def permission_unanswered(log, tests, suite):
+    """Whether a failed case ended while iOS had not answered its notification permission request.
+
+    SpringBoard can still show that prompt later. Uninstalling the app does not remove it, so it
+    would cover the retried case until the Simulator restarts.
+    """
+    for test in tests:
+        name = re.escape(f"-[PickerTapChecks.{suite} {test}]")
+        for match in re.finditer(rf"Test Case '{name}' started\.(.*?)Test Case '{name}' failed", log, re.S):
+            if match[1].count(PERMISSION_REQUEST) > match[1].count(PERMISSION_ANSWER):
+                return True
+    return False
+
+
+BOOT_SECONDS = 180
+
+
+def plan(now, ready, durations, deadline=0, after=RETRY_AFTER_READY_SECONDS, boots=0):
     """Return (wait seconds, None) or (0, reason) when the deferred retry must not run."""
     if not durations:
         return 0, "no retryable case"
@@ -72,9 +90,8 @@ def plan(now, ready, durations, deadline=0, after=RETRY_AFTER_READY_SECONDS, fre
         return 0, f"{len(durations)} failed cases exceed the retry limit of {MAX_RETRY_CASES}"
     wait = max(0, int(ready + after - now))
     needed = wait + sum(max(MIN_CASE_SECONDS, seconds) for seconds in durations)
-    if fresh_device:
-        # Phases that need a device without an earlier Runner batch boot a new one and wait again.
-        needed += FRESH_DEVICE_SECONDS + after
+    # Each boot before a retry (a new device, or a restart that removes a permission prompt) waits again.
+    needed += boots * (BOOT_SECONDS + after)
     if deadline and now + needed > deadline - DEADLINE_MARGIN_SECONDS:
         return 0, f"the retry needs about {needed}s and would pass the runner deadline"
     return wait, None
@@ -95,10 +112,18 @@ def main(argv=None):
     schedule.add_argument("--deadline", type=float, action="append", default=[],
                           help="Epoch seconds; the earliest non-zero deadline applies (step and job limits)")
     schedule.add_argument("--suite", default="ApplicationChecks")
-    schedule.add_argument("--fresh-device", type=int, choices=(0, 1), default=0)
+    schedule.add_argument("--boots", type=int, choices=(0, 1, 2), default=0)
     schedule.add_argument("--log", action="append", default=[])
     schedule.add_argument("tests", nargs="*")
+    prompt = sub.add_parser("permission-unanswered")
+    prompt.add_argument("--log", required=True)
+    prompt.add_argument("--suite", default="ApplicationChecks")
+    prompt.add_argument("tests", nargs="+")
     args = parser.parse_args(argv)
+    if args.command == "permission-unanswered":
+        text = open(args.log, encoding="utf-8", errors="replace").read()
+        print("yes" if permission_unanswered(text, args.tests, args.suite) else "no")
+        return 0
     if args.command == "candidates":
         prefix = f"-only-testing:PickerTapChecks/{args.suite}/"
         expected = [item[len(prefix):] for item in args.selectors if item.startswith(prefix)]
@@ -115,7 +140,7 @@ def main(argv=None):
                 durations[test] = max(durations.get(test, 0), seconds)
     deadline = min((value for value in args.deadline if value > 0), default=0)
     wait, reason = plan(time.time(), args.ready, [durations.get(test, 0) for test in args.tests],
-                        deadline, fresh_device=bool(args.fresh_device))
+                        deadline, boots=args.boots)
     print(f"skip {reason}" if reason else f"wait {wait}")
     return 0
 

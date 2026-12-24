@@ -155,6 +155,36 @@ final class PersonalEventsTests: XCTestCase {
         XCTAssertEqual(PersonalEventGrid.outlines(days: [.init(items: [item(630, 720)], periods: [], lessons: [])], rowHeights: [], spacing: 2, scale: 1), [[]])
     }
 
+    func testFilledStyleDrawsExactEventsAsBoxesWithoutAnyOutline() {
+        let days = [PersonalEventGrid.Day(items: [item(630, 720, "予定A"), item(630, 720, "予定B"), item(770, 960)],
+                                          periods: Self.ordinary, lessons: lessons([0...1, 2...3, 4...5, 6...7]))]
+        let heights = Array(repeating: CGFloat(72), count: 8)
+        let filled = PersonalEventGrid(days: days, rowHeights: heights, spacing: 2, scale: 1, style: .filled).days[0]
+        assertBox(filled[0], 148, 146, .filled(lane: 0, lanes: 2))
+        assertBox(filled[1], 148, 146, .filled(lane: 1, lanes: 2))
+        // Also over several lessons.
+        assertBox(filled[2], 296, 294)
+        XCTAssertEqual(PersonalEventGrid.outlines(days: days, rowHeights: heights, spacing: 2, scale: 1, style: .filled), [[]])
+        XCTAssertEqual(PersonalEventGrid.outlines(days: days, rowHeights: heights, spacing: 2, scale: 1)[0].count, 3)
+    }
+
+    func testWidgetsNeedTheLinkTheirSwitchAndACalendar() throws {
+        let name = "PersonalEventsTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertFalse(PersonalEventSettings.usesWidgets(defaults))
+        defaults.set(true, forKey: PersonalEventSettings.enabledKey)
+        defaults.set(PersonalEventSettings.encode(["架空カレンダー"]), forKey: PersonalEventSettings.calendarsKey)
+        XCTAssertFalse(PersonalEventSettings.usesWidgets(defaults), "The switch starts off")
+        defaults.set(true, forKey: PersonalEventSettings.showsInWidgetsKey)
+        XCTAssertTrue(PersonalEventSettings.usesWidgets(defaults))
+        defaults.set(PersonalEventSettings.encode([]), forKey: PersonalEventSettings.calendarsKey)
+        XCTAssertFalse(PersonalEventSettings.usesWidgets(defaults))
+        defaults.set(PersonalEventSettings.encode(["架空カレンダー"]), forKey: PersonalEventSettings.calendarsKey)
+        defaults.set(false, forKey: PersonalEventSettings.enabledKey)
+        XCTAssertFalse(PersonalEventSettings.usesWidgets(defaults))
+    }
+
     func testOverlappingEventsShareTheWidthOnlyWhileTheyTouch() {
         let value = grid([[item(645, 690), item(660, 720), item(780, 820), item(820, 860)]]).days[0]
         XCTAssertEqual(value.map(\.style), [.filled(lane: 0, lanes: 2), .filled(lane: 1, lanes: 2), .filled(lane: 0, lanes: 1), .filled(lane: 0, lanes: 1)])

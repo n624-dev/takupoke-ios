@@ -368,14 +368,16 @@ enum FixtureWidgetSnapshot {
         return snapshot
     }
 
-    /// The written file's changed lessons, as the widgets decode it.
+    /// The written file's changed lessons and personal events, as the widgets decode it.
     static func summary() -> String {
         guard let snapshot = WidgetSnapshotStore.load() else { return "missing" }
         let count = builds.withLock { $0 }
         let lessons = snapshot.days.flatMap { day in
             day.lessons.filter(\.changed).map { "\(day.day) \($0.className) \($0.subject) \($0.room)" }
         }
-        return "main=\(count.main);built=\(count.background > 0);days=\(snapshot.days.count);lessons=\(lessons.joined(separator: ","));changes=\(snapshot.changes.count)"
+        return "main=\(count.main);built=\(count.background > 0);days=\(snapshot.days.count);lessons=\(lessons.joined(separator: ","));changes=\(snapshot.changes.count);"
+            + "personal=\(Set(snapshot.days.flatMap { $0.personal?.map(\.title) ?? [] }).sorted().joined(separator: ","));"
+            + "style=\(snapshot.personalStyle?.rawValue ?? "none");priority=\(snapshot.personalPriority?.rawValue ?? "none")"
     }
 }
 

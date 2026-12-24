@@ -99,9 +99,10 @@ extension TimetableView {
             })
         }
         guard shows else {
-            return plain(PersonalEventGrid.outlines(days: eventDays, rowHeights: rows, spacing: gridSpacing, scale: gridScale))
+            return plain(PersonalEventGrid.outlines(days: eventDays, rowHeights: rows, spacing: gridSpacing, scale: gridScale,
+                                                    style: personalEventsModel.exactStyle))
         }
-        let grid = PersonalEventGrid(days: eventDays, rowHeights: rows, spacing: gridSpacing, scale: gridScale)
+        let grid = PersonalEventGrid(days: eventDays, rowHeights: rows, spacing: gridSpacing, scale: gridScale, style: personalEventsModel.exactStyle)
         // The week's holiday cards need room for their titles.
         let least = !eventsOnly ? 0 : columns.map { column in
             measuredTextHeight(TimetableDisplayText.kana(column.fullDayEventTitle ?? ""), font: gridUIFont(14, weight: .semibold), width: column.width - 6) + 6

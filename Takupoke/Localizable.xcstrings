@@ -19037,19 +19037,189 @@
         }
       }
     },
-    "端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、保存や送信はしません。": {
+    "端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、変更や送信はしません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色を端末内に保存します。": {
       "comment": "Explanation below the calendar link switch.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows events from your device's calendars over the timetable. Events are only read, never saved or sent."
+            "value": "Shows events from your device's calendars over the timetable. Events are only read, never changed or sent. With Widgets on, the names, times and colors of the shown events are saved on this device."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、保存や送信はしません。"
+            "value": "端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、変更や送信はしません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色を端末内に保存します。"
+          }
+        }
+      }
+    },
+    "ウィジェット": {
+      "comment": "Switch that shows personal events in the Home Screen widgets.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィジェット"
+          }
+        }
+      }
+    },
+    "入りきらない日に残すもの": {
+      "comment": "Setting for what the today's-timetable widget keeps when not every row fits.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep When Space Runs Out"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入りきらない日に残すもの"
+          }
+        }
+      }
+    },
+    "これからの分": {
+      "comment": "Choice: lessons and events that have ended make room first.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What’s Next"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これからの分"
+          }
+        }
+      }
+    },
+    "授業を優先": {
+      "comment": "Choice: personal events take only the rows that lessons leave.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lessons First"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授業を優先"
+          }
+        }
+      }
+    },
+    "朝から順": {
+      "comment": "Choice: the first rows of the day are kept.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the Morning"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朝から順"
+          }
+        }
+      }
+    },
+    "授業とぴったりの予定": {
+      "comment": "Setting for how an event with exactly a lesson's start and end is drawn.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events Exactly on a Lesson"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授業とぴったりの予定"
+          }
+        }
+      }
+    },
+    "枠と名前": {
+      "comment": "Choice: the event frames the lesson and shows its name.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame and Name"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枠と名前"
+          }
+        }
+      }
+    },
+    "塗りつぶし": {
+      "comment": "Choice: the event covers the lesson like other events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filled Box"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "塗りつぶし"
+          }
+        }
+      }
+    },
+    "授業の始まりから終わりまでと同じ時刻の予定の表示です。時間割と「今週の時間割」ウィジェットの両方に使います。": {
+      "comment": "Explanation below the setting for events exactly on a lesson.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How an event is shown when it starts and ends exactly with a lesson. Used in both the timetable and the This Week’s Timetable widget."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授業の始まりから終わりまでと同じ時刻の予定の表示です。時間割と「今週の時間割」ウィジェットの両方に使います。"
+          }
+        }
+      }
+    },
+    "始まりと終わりが授業とちょうど同じ予定は、「設定」→「個人予定」の「授業とぴったりの予定」で、枠の代わりに塗りつぶしにもできます。「ウィジェット」をオンにすると、「今日の予定」と「今週の時間割」のウィジェットにも表示します。": {
+      "comment": "Usage help for the display of personal events and widgets.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Settings > Personal Events, “Events Exactly on a Lesson” can fill events that match a lesson’s times instead of framing it. Turn on “Widgets” to also show events in the Today’s Timetable and This Week’s Timetable widgets."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始まりと終わりが授業とちょうど同じ予定は、「設定」→「個人予定」の「授業とぴったりの予定」で、枠の代わりに塗りつぶしにもできます。「ウィジェット」をオンにすると、「今日の予定」と「今週の時間割」のウィジェットにも表示します。"
           }
         }
       }

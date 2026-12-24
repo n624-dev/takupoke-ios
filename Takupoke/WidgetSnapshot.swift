@@ -26,6 +26,8 @@ struct WidgetSnapshot: Codable, Equatable {
         /// nil when there is none, and in an older app's snapshot.
         var otherSubjects: [String]? = nil
         var otherRooms: [String]? = nil
+        /// The confirmed time as on the timetable's card, only in a snapshot with personal events (#264).
+        var minutes: Minutes? = nil
 
         var subjects: [String] { [subject] + (otherSubjects ?? []) }
         var rooms: [String] { [room] + (otherRooms ?? []) }
@@ -52,6 +54,27 @@ struct WidgetSnapshot: Codable, Equatable {
         var rooms: [String] { [room] + (otherRooms ?? []) }
     }
 
+    /// Minutes from midnight in Japan.
+    struct Minutes: Codable, Equatable {
+        var start: Int
+        var end: Int
+
+        init(_ range: Range<Int>) { (start, end) = (range.lowerBound, range.upperBound) }
+
+        var range: Range<Int> { start..<max(start, end) }
+    }
+
+    /// An event of the user's calendars on one day (#264). Its place is never written.
+    struct Personal: Codable, Equatable {
+        var title: String
+        /// 「17:00〜18:00」 or 「終日」, formatted by the app.
+        var timeText: String
+        /// nil for an all-day event.
+        var minutes: Minutes?
+        /// The calendar's color; nil when it has none.
+        var color: PersonalEventColor?
+    }
+
     struct Day: Codable, Equatable {
         var day: String
         /// The day's heading in the week widget, formatted by the app (JapaneseDateDisplay.monthDayWithWeekday).
@@ -67,6 +90,13 @@ struct WidgetSnapshot: Codable, Equatable {
         /// A weekday after the last day of the school-data period, kept only so the week widget can show
         /// the week that contains that last day; it has no lessons and no other widget uses it.
         var outsidePeriod = false
+        /// The user's calendar events, all-day ones first; nil unless they are shown in the widgets (#264).
+        var personal: [Personal]? = nil
+        /// The time of each period on this day, by which the week widget places the events.
+        var periods: [Minutes?]? = nil
+
+        var allDayEvents: [Personal] { personal?.filter { $0.minutes == nil } ?? [] }
+        var timedEvents: [Personal] { personal?.filter { $0.minutes != nil } ?? [] }
     }
 
     /// A row of the timetable changes list.
@@ -106,6 +136,9 @@ struct WidgetSnapshot: Codable, Equatable {
     /// formatted with them (JapaneseDateDisplay.locale), so after either changes the widgets ask for the
     /// app to be opened instead of mixing languages or date formats.
     var language: String? = nil
+    /// The user's choices for personal events; nil in a snapshot without them (#264).
+    var personalStyle: PersonalEventExactStyle? = nil
+    var personalPriority: PersonalEventWidgetPriority? = nil
 
     static var displayLanguage: String? {
         // Locale.region needs macOS 13; the Swift package still builds the shared code for macOS 12.
@@ -186,6 +219,53 @@ struct WidgetSnapshot: Codable, Equatable {
         return today
     }
 
+    /// A row of the today's-timetable widget.
+    struct TodayRow: Equatable {
+        enum Content: Equatable {
+            case lesson(Lesson)
+            case personal(Personal)
+        }
+
+        let content: Content
+        let ended: Bool
+    }
+
+    /// The lessons and timed events of `today(at:)` in the order of their times; a lesson comes before an event
+    /// that starts with it.
+    static func todayRows(_ day: Day, at date: Date) -> [TodayRow] {
+        let midnight = Self.date(of: day.day) ?? date
+        let lessons = day.lessons.map { (start: $0.start, order: 0, row: TodayRow(content: .lesson($0), ended: $0.end <= date)) }
+        let events = day.timedEvents.compactMap { event in
+            event.minutes.map { minutes in
+                (start: midnight.addingTimeInterval(Double(minutes.start) * 60), order: 1,
+                 row: TodayRow(content: .personal(event), ended: midnight.addingTimeInterval(Double(minutes.end) * 60) <= date))
+            }
+        }
+        // Rows at one time keep the order they have.
+        return (lessons + events).enumerated().sorted {
+            ($0.element.start, $0.element.order, $0.offset) < ($1.element.start, $1.element.order, $1.offset)
+        }.map(\.element.row)
+    }
+
+    /// The rows to show when only `count` fit, always in the order of time.
+    static func shownRows(_ rows: [TodayRow], count: Int, priority: PersonalEventWidgetPriority) -> [Int] {
+        guard count < rows.count else { return Array(rows.indices) }
+        let upcoming = rows.indices.filter { !rows[$0].ended }, ended = rows.indices.filter { rows[$0].ended }
+        switch priority {
+        case .earliest:
+            return Array(rows.indices.prefix(count))
+        case .upcoming:
+            // What ended last stays longest.
+            return (ended.suffix(max(0, count - upcoming.count)) + upcoming.prefix(count)).sorted()
+        case .lessons:
+            func isLesson(_ index: Int) -> Bool { if case .lesson = rows[index].content { true } else { false } }
+            let lessons = rows.indices.filter(isLesson).prefix(count)
+            let free = count - lessons.count
+            let events = upcoming.filter { !isLesson($0) }, past = ended.filter { !isLesson($0) }
+            return (lessons + past.suffix(max(0, free - events.count)) + events.prefix(free)).sorted()
+        }
+    }
+
     func showsClass(on day: Day) -> Bool { Set(day.lessons.map(\.className)).count > 1 }
 
     /// The week's-timetable widget: Monday to Friday of the shown week, or nil when a day is missing.
@@ -212,15 +292,83 @@ struct WidgetSnapshot: Codable, Equatable {
         max(8, week.flatMap { $0.lessons.map(\.endPeriod) }.max() ?? 0)
     }
 
+    /// The rows of the week widget and the boxes of its timed events.
+    struct WeekLayout {
+        /// The top and the height of each period's row.
+        let origins: [CGFloat]
+        let row: CGFloat
+        let height: CGFloat
+        /// The boxes of each day, whose events are named by their index in `timedEvents`.
+        let boxes: [[PersonalEventGrid.Box]]
+
+        /// The top and height of a card over some periods, with the time that opened between them.
+        func card(_ start: Int, _ end: Int) -> (y: CGFloat, height: CGFloat) {
+            let first = min(max(1, start), origins.count) - 1, last = min(max(start, end), origins.count) - 1
+            return (origins[first], origins[last] + row - origins[first])
+        }
+    }
+
+    /// The height of a period in the app's timetable, by which its other heights are made smaller here.
+    private static let appRowHeight: CGFloat = 72
+
+    /// The app's timetable, made smaller as a whole until it fits (user decision, 2026-12-24): the same boxes at
+    /// their times, and time outside the lessons that opens only for events.
+    static func weekLayout(_ week: [Day], height: CGFloat, spacing: CGFloat, style: PersonalEventExactStyle) -> WeekLayout {
+        let periods = weekPeriodCount(week)
+        let full = max(1, (height + spacing) / CGFloat(periods) - spacing)
+        guard week.contains(where: { !$0.timedEvents.isEmpty }) else {
+            return WeekLayout(origins: (0..<periods).map { CGFloat($0) * (full + spacing) }, row: full,
+                              height: CGFloat(periods) * (full + spacing) - spacing, boxes: week.map { _ in [] })
+        }
+        let days = week.map { eventDay($0, periods: periods) }
+        func grid(_ row: CGFloat) -> PersonalEventGrid {
+            PersonalEventGrid(days: days, rowHeights: Array(repeating: row, count: periods), spacing: spacing,
+                              scale: row / appRowHeight, style: style)
+        }
+        var low: CGFloat = 1, high = full, fitting = grid(low)
+        let whole = grid(full)
+        if whole.height <= height + 0.01 { (low, fitting) = (full, whole) } else {
+            for _ in 0..<12 {
+                let middle = (low + high) / 2, tried = grid(middle)
+                if tried.height <= height { (low, fitting) = (middle, tried) } else { high = middle }
+            }
+        }
+        return WeekLayout(origins: fitting.rowOrigins, row: low, height: fitting.height, boxes: fitting.days)
+    }
+
+    private static func eventDay(_ day: Day, periods: Int) -> PersonalEventGrid.Day {
+        let items = day.timedEvents.enumerated().map { index, event in
+            PersonalEventDay.Item(event: PersonalEvent(id: String(index), title: event.title, calendarTitle: "", location: nil,
+                                                       span: .timed(start: .distantPast, end: .distantPast), color: event.color),
+                                  minutes: event.minutes?.range)
+        }
+        // As on the app's card, a lesson of two classes has a time only when both have the same.
+        var lessons = [(lesson: Lesson, minutes: Range<Int>?)]()
+        for lesson in day.lessons where (1...periods).contains(lesson.startPeriod) && lesson.startPeriod <= lesson.endPeriod {
+            if let index = lessons.firstIndex(where: { sameCard($0.lesson, lesson) }) {
+                if lessons[index].minutes != lesson.minutes?.range { lessons[index].minutes = nil }
+            } else { lessons.append((lesson, lesson.minutes?.range)) }
+        }
+        return PersonalEventGrid.Day(items: items, periods: (0..<periods).map { row in
+            guard let times = day.periods, times.indices.contains(row) else { return nil }
+            return times[row]?.range
+        }, lessons: lessons.map {
+            PersonalEventGrid.Lesson(rows: ($0.lesson.startPeriod - 1)...($0.lesson.endPeriod - 1), minutes: $0.minutes)
+        })
+    }
+
+    /// Lessons that two classes share stand on one card.
+    private static func sameCard(_ first: Lesson, _ second: Lesson) -> Bool {
+        first.startPeriod == second.startPeriod && first.endPeriod == second.endPeriod && first.subject == second.subject
+            && first.room == second.room && first.cell == second.cell && first.changed == second.changed
+    }
+
     /// The cards of a day. A lesson shared by two classes is shown once; lessons at the same periods stand
     /// side by side, and the ones beyond `weekLanes` are counted on the last lane's card they overlap.
     static func weekCards(_ day: Day) -> [WeekCard] {
         var lessons = [Lesson]()
         for lesson in day.lessons.sorted(by: { ($0.startPeriod, $1.endPeriod, $0.className) < ($1.startPeriod, $0.endPeriod, $1.className) })
-        where !lessons.contains(where: {
-            $0.startPeriod == lesson.startPeriod && $0.endPeriod == lesson.endPeriod && $0.subject == lesson.subject
-                && $0.room == lesson.room && $0.cell == lesson.cell && $0.changed == lesson.changed
-        }) { lessons.append(lesson) }
+        where !lessons.contains(where: { sameCard($0, lesson) }) { lessons.append(lesson) }
         var cards = [WeekCard](), group = [(lesson: Lesson, lane: Int)](), groupEnd = 0
         func close() {
             let count = min(weekLanes, (group.map(\.lane).max() ?? 0) + 1)
@@ -296,12 +444,40 @@ struct WidgetSnapshot: Codable, Equatable {
     /// midnight in Japan and, for a widget that shows the current lesson, each lesson's start and end.
     /// WidgetKit draws the widget for every one of them at once and stops an extension that takes too much
     /// time or memory, so they do not go on to the end of the snapshot; `reloadDate` asks for the next ones.
-    func timelineDates(after date: Date, lessons: Bool) -> [Date] {
+    /// With `events`, also when a personal event of the day of `date` ends; the next day's follow after `reloadDate`.
+    func timelineDates(after date: Date, lessons: Bool, events: Bool = false) -> [Date] {
         guard covers(date) else { return [] }
         let midnights = [1, 2].compactMap { Self.day(Self.dayString(date), adding: $0).flatMap(Self.date(of:)) }
         guard let end = midnights.last else { return [] }
         let boundaries = lessons ? days.flatMap { $0.lessons.flatMap { [$0.start, $0.end] } } : []
-        return Set(boundaries.filter { date < $0 && $0 < end } + midnights).sorted()
+        return Set(boundaries.filter { date < $0 && $0 < end } + (events ? eventEnds(after: date) : []) + midnights).sorted()
+    }
+
+    /// The most entries that personal events may add to a timeline.
+    static let maximumEventEnds = 12
+
+    /// When the rest of the day's events end. Of too many, some are left out, so that an event can look current a
+    /// little longer; the last one always stays.
+    private func eventEnds(after date: Date) -> [Date] {
+        guard let day = entry(for: Self.dayString(date)), let midnight = Self.date(of: day.day) else { return [] }
+        let ends = Set(day.timedEvents.compactMap { $0.minutes.map { midnight.addingTimeInterval(Double($0.end) * 60) } })
+            .filter { date < $0 }.sorted()
+        guard ends.count > Self.maximumEventEnds else { return ends }
+        return (1...Self.maximumEventEnds).map { ends[$0 * ends.count / Self.maximumEventEnds - 1] }
+    }
+
+    /// The same snapshot as the app writes while the widgets show no personal events; nil when it has none.
+    func withoutPersonalEvents() -> WidgetSnapshot? {
+        guard personalStyle != nil || personalPriority != nil || days.contains(where: { $0.personal != nil }) else { return nil }
+        var result = self
+        result.personalStyle = nil
+        result.personalPriority = nil
+        for day in result.days.indices {
+            result.days[day].personal = nil
+            result.days[day].periods = nil
+            for lesson in result.days[day].lessons.indices { result.days[day].lessons[lesson].minutes = nil }
+        }
+        return result
     }
 
     /// The next midnight in Japan. The dates above go on for another day, in case WidgetKit comes later.
@@ -372,11 +548,52 @@ final class WidgetSnapshotPublication<Revision: Equatable & Sendable>: @unchecke
             guard token == generation else { return false }
             let changed = (try? Data(contentsOf: url)) != data
             if changed {
-                do { try data.write(to: url, options: [.atomic]) }
+                do { try Self.write(data, to: url) }
                 catch { return false }
+            }
+            do { try Self.excludeFromBackup(url) }
+            catch {
+                // Without the exclusion the file must not stay; the next snapshot tries again.
+                try? FileManager.default.removeItem(at: url)
+                published = nil
+                return true
             }
             published = (url, revision)
             return changed
+        }
+    }
+
+    /// The widgets read the file while the device is locked, so it is open after the first unlock, unlike the app's other files.
+    private static func write(_ data: Data, to url: URL) throws {
+        #if os(iOS)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: url, options: [.atomic])
+        #endif
+    }
+
+    /// Needed after every write, because an atomic one replaces the file.
+    private static func excludeFromBackup(_ url: URL) throws {
+        #if canImport(Darwin)
+        var values = URLResourceValues(), url = url
+        values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+        #endif
+    }
+
+    /// Takes something out of the file at once, and drops a build that could bring it back. `edit` returns nil when
+    /// there is nothing to take out. A file that cannot be written again is removed instead. True when it changed.
+    func rewrite(at url: URL?, _ edit: (Data) -> Data?) -> Bool {
+        lock.withLock {
+            generation = UUID()
+            published = nil
+            guard let url, let data = try? Data(contentsOf: url), let edited = edit(data) else { return false }
+            do {
+                try Self.write(edited, to: url)
+                try Self.excludeFromBackup(url)
+            }
+            catch { try? FileManager.default.removeItem(at: url) }
+            return true
         }
     }
 
