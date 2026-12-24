@@ -123,7 +123,7 @@ enum RenderCheck {
 
     private static func image(_ view: AnyView, size: CGSize, scheme: ColorScheme, type: DynamicTypeSize, padding: CGFloat = 0) -> UIImage? {
         let renderer = ImageRenderer(content: view.padding(padding).frame(width: size.width, height: size.height)
-            .background(Color(uiColor: .secondarySystemBackground)).environment(\.dynamicTypeSize, type).environment(\.colorScheme, scheme))
+            .background(Color.widgetBackground).environment(\.dynamicTypeSize, type).environment(\.colorScheme, scheme))
         renderer.proposedSize = ProposedViewSize(size)
         renderer.scale = 2
         return renderer.uiImage

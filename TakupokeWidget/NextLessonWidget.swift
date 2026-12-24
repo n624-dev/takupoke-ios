@@ -94,8 +94,16 @@ private extension View {
     /// - Parameter alignment: a Lock Screen rectangle has no heading at the top edge and stands in the middle of its height.
     func widgetFrame(_ alignment: Alignment = .topLeading) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-            .containerBackground(.fill.tertiary, for: .widget)
+            .containerBackground(Color.widgetBackground, for: .widget)
     }
+}
+
+extension Color {
+    /// White in light, the dark gray of raised surfaces (#1C1C1E) in dark: on a black wallpaper, black would hide
+    /// the widget's edge. The level is set here because which one WidgetKit draws with is not documented.
+    static let widgetBackground = Color(uiColor: UIColor { traits in
+        UIColor.systemBackground.resolvedColor(with: traits.modifyingTraits { $0.userInterfaceLevel = .elevated })
+    })
 }
 
 private extension WidgetSnapshot.Lesson {
@@ -1047,7 +1055,7 @@ private struct WeekEventBox: View {
         return (CGFloat(lane) * width, width)
     }
 
-    /// The mix of PersonalEventStyle.fill, but translucent, because the widget's background is not known.
+    /// The mix of PersonalEventStyle.fill, but translucent, because iOS replaces the widget's background on a tinted or clear Home Screen.
     static func fill(_ event: WidgetSnapshot.Personal, _ shape: some Shape, scheme: ColorScheme) -> some View {
         shape.fill(event.tint.opacity(scheme == .dark ? 0.42 : 0.22))
     }

@@ -147,7 +147,10 @@ jobs:
           test "$(xcrun --sdk iphonesimulator --show-sdk-version)" = "$TKPK_EXPECTED_IOS_SDK"
           bash tools/test-parsing.sh
   tools:
-    name: Catalogue and test-runner contracts
+    name: Catalogue, texts and syntax
+    defaults:
+      run:
+        shell: bash  # with pipefail, so a failed file list fails the step
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -158,14 +161,56 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
-      - run: python3 -B tools/test_catalog.py check
-      - run: env -u GITHUB_STEP_SUMMARY python3 -B -m unittest discover -s tests -v
+      - name: Check the catalogue and whitespace of the commits since main, or of the last commit on main
+        run: |
+          base="$(git merge-base HEAD origin/main)"
+          if [ "$base" = "$(git rev-parse HEAD)" ]; then base="$(git rev-parse HEAD^)"; fi
+          python3 -B tools/test_catalog.py check --base "$base"
+          git diff --check "$base" HEAD
+          git diff-tree --check HEAD
+      - run: python3 -B tools/check_localization.py
+      - run: python3 -B tools/check_date_formatting.py
+      - run: python3 -B tools/pdf_branch_catalog.py check
       - name: Check generated app and manual UI Swift syntax
         run: |
           python3 -B tools/timed_command.py 'Generated app UI Swift syntax' python3 -B tools/check_ui_fixture_sources.py app
           python3 -B tools/timed_command.py 'Generated manual UI Swift syntax' python3 -B tools/check_ui_fixture_sources.py manual
-      - run: bash -n tools/test-manual-ui.sh
-      - run: git diff-tree --check HEAD
+      - name: Check the syntax of the app and widget sources, which Linux cannot build
+        run: git ls-files -z 'Takupoke/*.swift' 'TakupokeWidget/*.swift' 'tests/widget/*.swift' | xargs -0 -n 1 -P 4 swiftc -frontend -parse
+      - name: Check shell syntax
+        run: git ls-files -z 'tools/*.sh' | xargs -0 -n 1 bash -n
+  python:
+    name: Python tests / ${{ matrix.part }}
+    defaults:
+      run:
+        shell: bash  # with pipefail, so a failed file list fails the step
+    strategy:
+      fail-fast: false
+      matrix:
+        # The runner tests stop each script after 15 seconds, so they get a machine of their own.
+        part: [ui-runner, others-1, others-2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Run this part of the tests
+        env:
+          PART: ${{ matrix.part }}
+          PYTHONPATH: tests:tools
+        run: |
+          others="$(basename -s .py tests/test_*.py | grep -vx test_application_ui_runner)"
+          case "$PART" in
+            ui-runner) modules=test_application_ui_runner ;;
+            others-1) modules="$(awk 'NR % 2 == 1' <<< "$others")" ;;
+            others-2) modules="$(awk 'NR % 2 == 0' <<< "$others")" ;;
+          esac
+          env -u GITHUB_STEP_SUMMARY python3 -B -m unittest -v $modules
   swift:
     name: Development portable Swift checks
     runs-on: ubuntu-24.04
