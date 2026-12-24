@@ -1,3 +1,5 @@
 ・ウィジェットの背景を、ライトでは白、ダークでは黒に近いグレーにしました。
+・「設定」→「個人予定」の「表示する場所」を、カレンダーの一覧の上に移しました。
 
 • Widgets now have a white background in light mode and a near-black background in dark mode.
+• In Settings > Personal Events, the choice of where events appear is now above the list of calendars.

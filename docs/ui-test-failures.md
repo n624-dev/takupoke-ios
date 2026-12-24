@@ -8373,4 +8373,4 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 ### 2026年12月24日 `test_application_ui_runner` の15秒の時間切れ（このサーバー）
 
 - 観測：4cef4f20 からの未コミット候補（ウィジェットの背景）、Linux。`tools/test-app-ui.sh` の `subprocess.TimeoutExpired`（15秒）が、28件の実行で12個、次に3個、残りの3件だけの実行で1個。XCTestは起動しない架空の検査。
-- 状態：原因は未確定。別の作業による混雑（load 8〜21）と見ている。`test-tools.yml` でこの28件に専用の実行マシンを割り当てた（GitHubでは未実行）。
+- 状態：原因は未確定。別の作業による混雑（load 8〜21）と見ている。`test-tools.yml` でこの28件に専用の実行マシンを割り当て、51581438066（試行1）で28件すべてが成功した。

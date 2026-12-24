@@ -1601,7 +1601,7 @@ extension ApplicationChecks {
         }
         func choose(_ identifier: String, on: Bool) {
             let calendar = app.buttons[identifier].firstMatch
-            XCTAssertTrue(calendar.waitForExistence(timeout: 10), app.debugDescription)
+            // The calendars follow the places, so the list may not hold their rows before it scrolls.
             _ = visible(calendar, navigation: personal)
             XCTAssertEqual(calendar.isSelected, !on, identifier)
             calendar.tap()
@@ -1636,9 +1636,15 @@ extension ApplicationChecks {
         XCTAssertFalse(personalLayer.exists)
         XCTAssertTrue(grid.waitForExistence(timeout: 10), app.debugDescription)
         inPersonalSettings {
-            XCTAssertFalse(app.buttons[calendarA].exists)
+            let places = app.switches["personal-events-timetable"].firstMatch
+            XCTAssertFalse(places.exists || app.buttons[calendarA].exists)
             turn("personal-events-enabled", on: true)
-            XCTAssertTrue(app.buttons[calendarA].waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(places.waitForExistence(timeout: 10), app.debugDescription)
+            // At the top of the list, the calendars are below the places or not loaded yet.
+            let first = app.buttons[calendarA].firstMatch
+            XCTAssertTrue(!first.exists || places.frame.maxY <= first.frame.minY, "The places come before the calendars")
+            _ = visible(first, navigation: personal)
+            XCTAssertTrue(!places.exists || places.frame.maxY <= first.frame.minY, "The places come before the calendars")
         }
         tab(timetable)
         XCTAssertTrue(personalLayer.waitForExistence(timeout: 10), app.debugDescription)
@@ -1783,6 +1789,7 @@ extension ApplicationChecks {
         waitForWidgets(".*;personal=[^;]*架空講習[^;]*;style=frame;priority=lessons")
         inPersonalSettings {
             turn("personal-events-enabled", on: false)
+            XCTAssertTrue(app.switches["personal-events-timetable"].firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
             XCTAssertTrue(app.buttons[calendarC].waitForNonExistence(timeout: 10), app.debugDescription)
         }
         tab(timetable)

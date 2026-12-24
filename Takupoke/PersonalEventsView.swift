@@ -35,16 +35,6 @@ struct PersonalEventsSettingsView: View {
                 Text("端末のカレンダーの予定を時間割に重ねて表示します。予定は読み取るだけで、変更や送信はしません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色を端末内に保存します。")
             }
             if model.enabled && model.access == .allowed {
-                if model.calendars.isEmpty {
-                    Section("表示するカレンダー") { Text("カレンダーがありません。").foregroundStyle(.secondary) }
-                }
-                ForEach(accounts, id: \.id) { account in
-                    Section {
-                        ForEach(account.calendars) { calendar in calendarRow(calendar) }
-                    } header: {
-                        if account.name.isEmpty { Text("表示するカレンダー") } else { Text(verbatim: account.name) }
-                    }
-                }
                 Section("表示する場所") {
                     Toggle("時間割", isOn: $model.showsInTimetable)
                         .accessibilityIdentifier("personal-events-timetable")
@@ -60,6 +50,16 @@ struct PersonalEventsSettingsView: View {
                         }
                         .pickerStyle(.menu)
                         .accessibilityIdentifier("personal-events-widget-priority")
+                    }
+                }
+                if model.calendars.isEmpty {
+                    Section("表示するカレンダー") { Text("カレンダーがありません。").foregroundStyle(.secondary) }
+                }
+                ForEach(accounts, id: \.id) { account in
+                    Section {
+                        ForEach(account.calendars) { calendar in calendarRow(calendar) }
+                    } header: {
+                        if account.name.isEmpty { Text("表示するカレンダー") } else { Text(verbatim: account.name) }
                     }
                 }
                 Section {
