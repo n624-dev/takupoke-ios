@@ -17,7 +17,7 @@
 - `testChangeReviewShowsUnusablePreviousEdit`（[iOS 27 W2](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023814)、64.269秒）と `testChangeReviewWriteFailureKeepsEditsAndCanRetry`（[errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111324406)、148.503秒）。`SimulatorIdentityTestCase.swift:152`、`fixture-ready` が出ない。
 - 失敗時のホームは「データを読み込めませんでした。」と「再試行」。アプリの記録は `application-ready` の約36秒後に `fixture-ready-timeout`。架空の資料の準備は例外なく終わっている。
 - 照合：`fixture-ready-timeout|データを読み込めませんでした|LibraryLock`。2件とも、準備で `MaterialWorker` を使うケース。保存庫は同時に1つしか開けないので、準備側がまだ手放していなかった可能性を調べた。同じ処理をLinuxで写し、高負荷で300回試したが、再現しなかった。
-- 対応：準備で使ったものを手放してから、保存庫のロックが外れるのを最大10秒待つ。次に起きたときに区別できるよう、`material-lock-…`、`material-open-failed-…` を記録に出す。準備側のロックが原因なら、この待ちで失敗を避けられ、`material-lock-held-after-seed` が残る。アプリが保存庫を開く処理はやり直さない。
+- 対応：準備で使ったものを手放してから、保存庫のロックが外れるのを最大10秒待つ。次に起きたときに区別できるよう、`material-lock-…`、`material-open-failed-…` を記録に出す。準備側のロックが原因なら、10秒以内に外れれば、この待ちで失敗を避けられ、`material-lock-held-after-seed` が残る。アプリが保存庫を開く処理はやり直さない。
 
 ## 全体CI 51789628060 で、1回目に失敗してやり直しで成功したほかのテスト（2026-12-25）
 
