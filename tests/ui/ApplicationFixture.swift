@@ -911,6 +911,10 @@ enum FixtureMaterialLock {
     /// Diagnosis only: the case has already failed.
     static func markFailedOpen() {
         guard !held else { FixtureCITrace.mark("material-open-failed-lock-held"); return }
+        // Opening creates a missing library, so record what was there first.
+        guard FileManager.default.fileExists(atPath: root.appendingPathComponent("library.sqlite").path) else {
+            FixtureCITrace.mark("material-open-failed-no-database"); return
+        }
         let opens = (try? LocalMaterialDatabase.openLibrary(root: root)) != nil
         FixtureCITrace.mark(opens ? "material-open-failed-once" : "material-open-failed-again")
     }

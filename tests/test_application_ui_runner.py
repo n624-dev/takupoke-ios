@@ -298,7 +298,7 @@ if Path(sys.argv[0]).name == 'xcodebuild':
                 # As on the real runner, only the device's log stream carries the request.
                 scratch = Path(os.environ['TMPDIR'])
                 until = time.monotonic() + 8
-                while not any('notification-auth-request' in path.read_text() for path in scratch.glob('*/simulator-events.log')):
+                while not any('notification-auth-request' in path.read_text() for path in scratch.glob('*/simulator-events.trace')):
                     if time.monotonic() > until: sys.exit('the trace did not record the request')
                     time.sleep(0.02)
         if test == os.environ.get('FAIL_RESULT'):
@@ -853,6 +853,19 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 if restarted:
                     self.assertTrue(attempts[-2] < shutdowns[0] < boots[1] < attempts[-1])
                 self.assertEqual(len([call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]), 1)
+
+    def test_an_unanswered_permission_request_in_a_later_part_also_restarts_the_device(self):
+        # The parts of a bundled job share one boot and one record of the device's events, while each
+        # part moves the previous part's logs away.
+        denial = manifest.probe_groups()["warning-notification-denial"][0]
+        device = "00000000-0000-0000-0000-000000000001"
+        result, calls = self.run_synthetic_runner(
+            27, "all", fail_once=denial, unanswered_permission=True,
+            parts="localization-27-first=localization-ipad localization-27-second=warning-notification-denial")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("TAKUPOKE_UI_PART index=2 artifact=localization-27-second probe=warning-notification-denial", result.stdout)
+        self.assertIn("TAKUPOKE_UI_RETRY_PASSED phase=", result.stdout)
+        self.assertEqual(len([call for call in calls if call == ["xcrun", "simctl", "boot", device]]), 2)
 
     def test_a_case_that_fails_its_retry_keeps_the_job_failed(self):
         target = manifest.SHARDS["A"][0]

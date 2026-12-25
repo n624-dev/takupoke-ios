@@ -350,7 +350,8 @@ PY_LANGUAGES
         esac
         stage simulator-boot-enter
         bash tools/boot-simulator-ui.sh "$simulator_id" "$runtime" "App simulator boot"
-        start_simulator_ci_trace "$simulator_id" "$scratch_dir/simulator-events.log"
+        # Not a .log: the parts of a bundled job share this boot, and each part moves its logs away.
+        start_simulator_ci_trace "$simulator_id" "$scratch_dir/simulator-events.trace"
         stage simulator-content-size-enter
         content_size="$initial_text_size"
         xcrun simctl ui "$simulator_id" content_size "$content_size"
@@ -603,7 +604,7 @@ PY_OWNED_UI
             logs+=(--log "$log_path")
             if needs_fresh_device "$phase"; then
                 fresh=1
-            elif [[ "$(python3 -B tools/ui_retry.py permission-unanswered --events "$scratch_dir/simulator-events.log")" == yes ]]; then
+            elif [[ "$(python3 -B tools/ui_retry.py permission-unanswered --events "$scratch_dir/simulator-events.trace")" == yes ]]; then
                 restart=1
             fi
         done < "$scratch_dir/deferred-retries"

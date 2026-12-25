@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`29b34c14b3f8d476e4ecb77d4fb3b2b51ac2cea52ef5cc2ef1ae390573db744b`
+`68ea80983439d2a3dec132d1cc9a9271c8ad3624ef77bf12177545a17b813f81`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -51,6 +51,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran`
 - `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
 - `test_an_unanswered_permission_request_restarts_the_device_before_the_retry`
+- `test_an_unanswered_permission_request_in_a_later_part_also_restarts_the_device`
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`

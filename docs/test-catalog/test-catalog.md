@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`d2edaf1c39e289865fcb80e9f9366f59148d694443217e7ad33b6907810fac57`
+`0bc26e8671d963676fc9c13abc5cca56eeea15cdde3e33f042d9ca8c0f7846a4`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -140,6 +140,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran`
 - `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
 - `test_an_unanswered_permission_request_restarts_the_device_before_the_retry`
+- `test_an_unanswered_permission_request_in_a_later_part_also_restarts_the_device`
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
 - `test_failed_final_notification_batch_is_not_rescued_by_passed_scenarios`
 - `test_failed_fresh_notification_device_boot_stops_and_cleans_both_devices`
