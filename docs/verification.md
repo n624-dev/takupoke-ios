@@ -12,7 +12,7 @@
 - #222：`sourceUrl` の有無・`null`・公式サイト以外のURLを区別する。
 - APIを先に本番へ反映した（[takupoke-api #105](https://github.com/n624-dev/takupoke-api/pull/105)、`edc795f9`）。本番のv1の本文は反映前と同じで、v2の曜日振替7件に `timetable` が付き、照合状態に `sourceUrl` が返り、前回の照合結果も残っていた。
 - 差分レビュー（別エージェント）の指摘を直した：照合を終えた年度で確認を繰り返し得た点、新しい行事データを受けた後に2026年度のリンクが戻り得た点、同じ年度に不要な警告が出得た点、中止の測定で終わり方を区別していなかった点、`tools/test-widget.sh` の枚数。
-- Linuxで `swift test` の959件が成功した。Pythonのテストは577件が成功し、`test_application_ui_runner` は手元で同時に動かし過ぎて9件が15秒の制限を超えたため、LinuxのCIで確認する。
+- Linuxで `swift test` の959件が成功した。Pythonのテストは577件が成功し、`test_application_ui_runner` は手元で同時に動かし過ぎて9件が15秒の制限を超えた。同じソース（`7d175fc5`）の[LinuxのCI](https://github.com/n624-dev/takupoke-ios/actions/runs/51712966364)では、この9件を含む全件が成功した。
 - 未確認：Macでの表示と測定、アプリから本番のAPIへの接続。
 
 ## 2026-12-25 0.1.674 の公開（94842a0f）
