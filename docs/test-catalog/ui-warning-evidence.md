@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`9f0ac8b5b9ba4a7dae4509038cb0381bc473b981850c842dd038622153b47b58`
+`db1121500f7bf9c38421cdada24cca79de3d113fb5d2ee1e6bac5105d61247da`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -35,6 +35,7 @@ bash tools/test-manual-ui.sh
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
 - `test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile`
 - `test_scrolled_se_lesson_is_required_in_both_small_language_groups_only`
+- `test_dark_standard_size_tabs_are_required_from_the_japanese_small_job_only`
 - `test_coverage_omits_only_screens_of_waived_tests`
 - `test_coverage_excuses_only_ios27_screens_of_tests_covered_by_ios26`
 - `test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions`
@@ -176,6 +177,7 @@ bash tools/test-manual-ui.sh
 - `test_merged_card_probe_starts_with_only_the_original_case`
 - `test_week_card_contact_uses_one_observed_enabled_button_and_requires_the_real_detail`
 - `test_both_suites_use_the_same_native_tab_contact`
+- `test_an_opened_notification_goes_to_the_window_that_ios_chose`
 - `test_retained_row_checks_the_current_visible_screen_before_and_after_relaunch`
 - `test_row_apply_uses_the_current_toolbar_and_still_requires_the_real_confirmation`
 - `test_toolbar_tap_checks_one_current_native_button`

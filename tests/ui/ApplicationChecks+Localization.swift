@@ -327,8 +327,8 @@ extension ApplicationChecks {
 
     func selectSystemAppLanguage(_ name: String) {
         let preferences = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        // Some Settings launches never build the Apps list (cells=0 for minutes, 49557103784 and
-        // 50831879341); a relaunch showed it within 0.1 s. Open it again once in a new launch.
+        // On a Simulator that became ready one or two minutes ago, Settings leaves the Apps list empty, and a
+        // relaunch did not help in six of six runs; tools/test-app-ui.sh therefore waits before these cases.
         for launch in 1...2 {
             preferences.launch()
             let apps = preferences.cells.containing(.staticText, identifier: "Apps").firstMatch

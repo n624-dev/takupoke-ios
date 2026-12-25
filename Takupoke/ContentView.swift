@@ -86,10 +86,11 @@ struct ContentView: View {
         }
         .task { await activate() }
         // Another window's scene going away or to the background hands a deferred notification back.
-        .onReceive(NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification)) { _ in openPendingCountdown() }
-        .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) { _ in openPendingCountdown() }
+        .onReceive(NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification)) { _ in openPendingScheduleUpdate(); openPendingCountdown() }
+        .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) { _ in openPendingScheduleUpdate(); openPendingCountdown() }
         .background(SceneIdentifierReader { id in
             sceneID = id
+            openPendingScheduleUpdate()
             openPendingCountdown()
         })
         .sheet(item: Binding(get: { dataReady ? openedCountdown : nil },
@@ -133,7 +134,8 @@ struct ContentView: View {
 
     private func openPendingScheduleUpdate() {
         guard dataReady, scenePhase == .active, UIApplication.shared.isProtectedDataAvailable,
-              !retentionNotice, !showingSetup, let update = notifications.openedUpdate else { return }
+              !retentionNotice, !showingSetup, let update = notifications.openedUpdate,
+              !belongsToAnotherWindow(notifications.openedUpdateSceneID) else { return }
         timetableTodayRequest = nil
         timetableUpdateRequest = update
         selectedTab = .timetable
@@ -144,15 +146,20 @@ struct ContentView: View {
     /// several iPad windows only that one shows the sheet and closing it does not close another window's
     /// sheet. Until the data is ready it stays shared, so closing a window does not lose it.
     private func openPendingCountdown() {
-        guard dataReady, scenePhase == .active, let destination = notifications.openedCountdown else { return }
-        if let target = destination.sceneID, target != sceneID,
-           UIApplication.shared.connectedScenes.contains(where: { $0.session.persistentIdentifier == target &&
-               ($0.activationState == .foregroundActive || $0.activationState == .foregroundInactive) }) {
-            // The target window takes it when its own check runs (it may still be becoming active).
-            return
-        }
+        guard dataReady, scenePhase == .active, let destination = notifications.openedCountdown,
+              !belongsToAnotherWindow(destination.sceneID) else { return }
         openedCountdown = destination
         notifications.openedCountdown = nil
+    }
+
+    /// Whether iOS opened a notification for another window that is on the screen. That window takes it when
+    /// its own check runs (it may still be becoming active).
+    private func belongsToAnotherWindow(_ target: String?) -> Bool {
+        guard let target, target != sceneID else { return false }
+        return UIApplication.shared.connectedScenes.contains {
+            $0.session.persistentIdentifier == target &&
+                ($0.activationState == .foregroundActive || $0.activationState == .foregroundInactive)
+        }
     }
 
     private var setupReadiness: AnyPublisher<Bool,Never> {

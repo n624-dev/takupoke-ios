@@ -239,6 +239,8 @@ private struct LessonRow: View {
     let lesson: WidgetSnapshot.Lesson
     let showsClass: Bool
     var ended = false
+    /// Adds the teacher where the line below the subject has room for it (#251).
+    var showsTeacher = false
 
     var body: some View {
         let layout = layout
@@ -254,7 +256,7 @@ private struct LessonRow: View {
                     // The room may take a second line at the accessibility sizes, except in the low medium size.
                     Text(layout.details).font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(typeSize.isAccessibilitySize && family != .systemMedium ? 2 : 1)
-                        .accessibilityLabel(details(lesson.room, timeBeside: layout.timeBeside))
+                        .accessibilityLabel(details(lesson.room, teacher: layout.teacher, timeBeside: layout.timeBeside))
                 }
             }
             Spacer(minLength: 0)
@@ -264,23 +266,36 @@ private struct LessonRow: View {
 
     private var small: Bool { family == .systemMedium }
 
-    private func details(_ room: String, timeBeside: Bool) -> String {
-        ((timeBeside ? [] : [lesson.timeText]) + [room] + (showsClass ? [lesson.className] : [])).filter { !$0.isEmpty }.joined(separator: "  ")
+    private func details(_ room: String, teacher: String = "", timeBeside: Bool) -> String {
+        ((timeBeside ? [] : [lesson.timeText]) + [room, teacher] + (showsClass ? [lesson.className] : [])).filter { !$0.isEmpty }.joined(separator: "  ")
     }
 
     /// The time follows the periods; it moves below only when even the shortest subject would be cut.
     /// A long room is shortened in its own line and does not move the time.
-    private var layout: (timeBeside: Bool, subject: String, details: String) {
-        // Text is enlarged only while the full names fit.
-        if isEnlarged { return (true, lesson.subject, details(lesson.room, timeBeside: true)) }
+    private var layout: (timeBeside: Bool, subject: String, details: String, teacher: String) {
         let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: small)
         let below = width - metrics.period, beside = below - metrics.time
+        /// The teacher comes last: it never adds a line, shortens another name or keeps the text from being enlarged.
+        func line(_ room: String, timeBeside: Bool) -> (details: String, teacher: String) {
+            let plain = details(room, timeBeside: timeBeside)
+            guard showsTeacher, !plain.isEmpty, let teacher = lesson.cell?.teacher, !teacher.isEmpty else { return (plain, "") }
+            let full = details(room, teacher: teacher, timeBeside: timeBeside)
+            // The row also has a gap before its trailing spacer; the rest is slack, since an enlarged row that is
+            // measured too narrow would be refused as a whole.
+            guard metrics.detail(full) + LessonRowMetrics.spacing + LessonRowMetrics.badgeSpacing <= (timeBeside ? beside : below) else { return (plain, "") }
+            return (full, teacher)
+        }
+        // Text is enlarged only while the full names fit.
+        if isEnlarged {
+            let shown = line(lesson.room, timeBeside: true)
+            return (true, lesson.subject, shown.details, shown.teacher)
+        }
         func subject(_ width: CGFloat) -> String? { lesson.subjects.first { metrics.subject($0) + metrics.badge <= width } }
         let short = subject(beside)
         let timeBeside = short != nil
-        let rooms = lesson.rooms.map { details($0, timeBeside: timeBeside) }
-        return (timeBeside, short ?? subject(below) ?? lesson.subjects.last ?? lesson.subject,
-                rooms.first { metrics.detail($0) <= (timeBeside ? beside : below) } ?? rooms.last ?? "")
+        let room = lesson.rooms.first { metrics.detail(details($0, timeBeside: timeBeside)) <= (timeBeside ? beside : below) }
+        let shown = line(room ?? lesson.rooms.last ?? "", timeBeside: timeBeside)
+        return (timeBeside, short ?? subject(below) ?? lesson.subjects.last ?? lesson.subject, shown.details, shown.teacher)
     }
 }
 
@@ -694,7 +709,7 @@ struct TodayTimetableView: View {
                             if family == .systemMedium {
                                 CompactLessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
                             } else {
-                                LessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
+                                LessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended, showsTeacher: true)
                             }
                         }
                     }

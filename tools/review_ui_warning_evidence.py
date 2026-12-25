@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import zipfile
 
-from ui_test_manifest import (DUO_WARNING_TESTS, IPAD_WARNING_TESTS, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS,
+from ui_test_manifest import (DARK_STANDARD_SIZE_TESTS, DUO_WARNING_TESTS, IPAD_WARNING_TESTS, LOCALIZATION_PROBES, MANUAL_CASES, SHARDS,
                               TIMETABLE_WARNING_TEST, WARNING_BOUNDARY_TESTS)
 from ui_warning_evidence import (CATALOG, FILE_NAME, MANIFEST_SCHEMA, MAX_BYTES, TEXT_SIZE_OVERRIDES, TEXT_SIZES, checkpoints,
                                  SMALL_TIMETABLE_LANGUAGES, SMALL_TIMETABLE_PROFILE, bounded_label, checkpoint_applies,
@@ -163,7 +163,7 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
             if len(segments) != 2 or any(part in (".", "..") or not FILE_NAME.fullmatch(part) for part in segments):
                 raise ValueError("Unexpected member in fictional screenshot artifact")
 
-        accounted = set()
+        accounted, probed = set(), set()
         for name in sorted(paths):
             if not name.endswith("/manifest.json"):
                 continue
@@ -185,8 +185,12 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
                     or manifest.get("appearance") not in ("light", "dark")
                     or manifest.get("systemTextSize") not in TEXT_SIZES):
                 raise ValueError("An evidence manifest is incomplete or belongs to another commit, attempt or environment")
-            if expected_tests is not None and manifest.get("tests") != sorted(expected_tests):
-                raise ValueError("A dedicated screenshot manifest belongs to another native probe")
+            if expected_tests is not None:
+                # An in-job retry writes its own manifest: each names some of the job's tests, no test twice.
+                tests = manifest.get("tests")
+                if not tests or not set(tests) <= set(expected_tests) or len(set(tests)) != len(tests) or probed & set(tests):
+                    raise ValueError("A dedicated screenshot manifest belongs to another native probe")
+                probed.update(tests)
             accounted.add(name)
             digest.update(name.encode("utf-8") + b"\0" + hashlib.sha256(raw).digest())
             seen = set()
@@ -233,6 +237,8 @@ def inspect_archive(path, *, commit, run_id, attempt, major, expected_device="iP
         if accounted != paths:
             raise ValueError("Screenshot artifact contains unexpected files or has no manifest")
     if expected_tests is not None:
+        if not set(expected_tests) - waived <= probed:
+            raise ValueError("A dedicated screenshot artifact lacks one of its native tests")
         required = {identifier for identifier, (test, entry) in registered.items() if test in expected_tests
                     and test not in waived and ("captureProfile" not in entry or small_timetable_artifact)}
         if {item[0] for item in images} - waived_ids != required:
@@ -275,11 +281,12 @@ def check_coverage(images, waived=frozenset(), covered=frozenset()):
     for profile, appearance, size, cases in (
         ("small-dark", "dark", "accessibility-large", WARNING_BOUNDARY_TESTS),
         ("large-light", "light", "extra-extra-extra-large", WARNING_BOUNDARY_TESTS),
-        (SMALL_TIMETABLE_PROFILE, "dark", "large", (TIMETABLE_WARNING_TEST,)),
+        (SMALL_TIMETABLE_PROFILE, "dark", "large", DARK_STANDARD_SIZE_TESTS),
     ):
         os_version, device = ARTIFACTS[profile]
-        languages = SMALL_TIMETABLE_LANGUAGES if profile == SMALL_TIMETABLE_PROFILE else ("ja",)
         for identifier, (test, _) in registered.items():
+            # The English dark job checks only the week warnings.
+            languages = SMALL_TIMETABLE_LANGUAGES if profile == SMALL_TIMETABLE_PROFILE and test == TIMETABLE_WARNING_TEST else ("ja",)
             for language in languages:
                 if test in cases and (identifier, os_version, appearance, size, device, language) not in images:
                     missing.append(f"{identifier}/{profile}/{language}")
@@ -315,7 +322,8 @@ def review_digest(commit, run_id, attempt, read=gh, waived=frozenset(), read_log
     contexts = {group: (*context, "ja", group) for group, context in ARTIFACTS.items()}
     contexts.update({group: (*context, group) for group, context in LOCALIZED_ARTIFACTS.items()})
     dedicated = {group: LOCALIZATION_PROBES[probe] for group, probe in DEDICATED_NATIVE_PROBES.items()}
-    dedicated.update({group: (TIMETABLE_WARNING_TEST,) for group in SMALL_TIMETABLE_ARTIFACTS.values()})
+    dedicated.update({SMALL_TIMETABLE_ARTIFACTS["ja"]: DARK_STANDARD_SIZE_TESTS,
+                      SMALL_TIMETABLE_ARTIFACTS["en"]: (TIMETABLE_WARNING_TEST,)})
     carried = attempt > 1 and carried_artifacts_allowed(
         [job for page in read(f"{base}/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", pages=True) for job in page["jobs"]],
         run.get("run_started_at"))

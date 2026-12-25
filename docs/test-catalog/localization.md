@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`bcf00cd3dbe48a25428a65d1daf82a81584e800f7a9f7c8442a1dd8ec73964ad`
+`d88e40df23d1d99312d6c6ed8ad1044ea29c0448d51acab631ecdf3746242bba`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -53,6 +53,7 @@ bash tools/test-manual-ui.sh
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
 - `test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile`
 - `test_scrolled_se_lesson_is_required_in_both_small_language_groups_only`
+- `test_dark_standard_size_tabs_are_required_from_the_japanese_small_job_only`
 - `test_coverage_omits_only_screens_of_waived_tests`
 - `test_coverage_excuses_only_ios27_screens_of_tests_covered_by_ios26`
 - `test_special_recovery_preview_evidence_is_required_in_both_languages_on_both_os_versions`

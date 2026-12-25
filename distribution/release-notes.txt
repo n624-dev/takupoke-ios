@@ -1,5 +1,7 @@
-・ウィジェットの背景を、ライトでは白、ダークでは黒に近いグレーにしました。
-・「設定」→「個人予定」の「表示する場所」を、カレンダーの一覧の上に移しました。
+・ウィジェット「今日の予定」の大と特大に、場所が余るときは教員名も出すようにしました。
+・iPadでウインドウを2つ並べているとき、「時間割の更新」の通知を、iPadが選んだ側のウインドウで開くようにしました。
+・ダーク表示のアプリアイコンの背景を、iOSが用意する暗い背景に変えました。
 
-• Widgets now have a white background in light mode and a near-black background in dark mode.
-• In Settings > Personal Events, the choice of where events appear is now above the list of calendars.
+• The large and extra large Today widgets now also show the teacher where there is room.
+• With two windows side by side on iPad, a timetable update notification now opens in the window that iPadOS chose.
+• The dark app icon now uses the dark background that iOS provides.

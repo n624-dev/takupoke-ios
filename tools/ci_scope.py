@@ -129,7 +129,7 @@ EVIDENCE_MATRIX = [
     {"profile": "small-dark", "ios": 26, "device": "iPhone SE (3rd generation)", "frontend": "gui",
      "appearance": "dark", "text_size": "accessibility-large", "probe": "warning-boundaries"},
     {"profile": "small-dark-timetable", "ios": 26, "device": "iPhone SE (3rd generation)", "frontend": "gui",
-     "appearance": "dark", "text_size": "large", "probe": "warning-timetable-boundary"},
+     "appearance": "dark", "text_size": "large", "probe": "warning-dark-standard-size"},
     {"profile": "large-light", "ios": 27, "device": "iPhone 16 Pro Max", "frontend": "headless",
      "appearance": "light", "text_size": "extra-extra-extra-large", "probe": "warning-boundaries"},
     {"profile": "ipad-native", "ios": 27, "device": "iPad (A16)", "frontend": "headless",

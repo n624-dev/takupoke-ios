@@ -72,9 +72,7 @@
     },
     {
       "appearance": "dark",
-      "value": {
-        "solid": "srgb:0.09412,0.09412,0.10588,1.00000"
-      }
+      "value": "system-dark"
     }
   ]
 }

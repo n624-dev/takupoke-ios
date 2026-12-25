@@ -943,8 +943,14 @@ enum SimulatorEventsYearFixture {
         self.assertIn("tab.children[0].elementType == .button && tab.children[0].label == tab.label", bars)
         self.assertIn("top ? bar.children : snapshotNodes(in: bar)", block(source, "func nativeTabControls("))
         self.assertIn("$0.elementType == .button && $0.label == title && ObservedScreenGeometry.usable($0.frame)", selection)
-        self.assertIn("return matches.count == 1 && matches[0].isSelected && ProcessInfo.processInfo.systemUptime <= deadline", selection)
-        self.assertIn("XCTWaiter.wait(for: [selected], timeout: timeout) == .completed", selection)
+        self.assertIn("return matches.count == 1 && matches[0].isSelected", selection)
+        self.assertIn("waitThenLookAgain(timeout: timeout) {", selection)
+        # After the time is up the same condition is looked at once more, never skipped.
+        again = block(source, "func waitThenLookAgain(")
+        self.assertIn("if XCTWaiter.wait(for: [reached], timeout: timeout) == .completed { return true }", again)
+        self.assertIn("let shown = condition()", again)
+        self.assertIn("return shown", again)
+        self.assertEqual(again.count("condition()"), 2)
         # #252: element taps are only for the opened iPhone Duo, after the same observation of the tab.
         self.assertIn('var usesElementTaps: Bool { name.contains("testDuo") }', source)
         self.assertEqual(source.count(".tap()"), 1)
@@ -965,6 +971,16 @@ enum SimulatorEventsYearFixture {
         self.assertIn("app.state == .runningForeground", contact)
         self.assertNotIn(".coordinate(", contact)
         self.assertNotIn(".tap()", contact)
+
+    def test_an_opened_notification_goes_to_the_window_that_ios_chose(self):
+        notifications = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text(encoding="utf-8")
+        self.assertIn("self.openedUpdateSceneID = response.targetScene?.session.persistentIdentifier", notifications)
+        content = (ROOT / "Takupoke/ContentView.swift").read_text(encoding="utf-8")
+        self.assertIn("!belongsToAnotherWindow(notifications.openedUpdateSceneID)", block(content, "func openPendingScheduleUpdate("))
+        self.assertIn("!belongsToAnotherWindow(destination.sceneID)", block(content, "func openPendingCountdown("))
+        # A window that let another one go first looks again when that one leaves the screen.
+        for name in ("didEnterBackgroundNotification", "didDisconnectNotification"):
+            self.assertIn(f"UIScene.{name})) {{ _ in openPendingScheduleUpdate(); openPendingCountdown() }}", content)
 
     def test_retained_row_checks_the_current_visible_screen_before_and_after_relaunch(self):
         source = (ROOT / "tests/ui/ApplicationChecks+Changes.swift").read_text()

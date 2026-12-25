@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`ca672fef9697c4140502405a9607dda2059ccf8f801231bc869cd53be26a2e34`
+`4143606e68b46f776ae701291e459d0919d016a738ce21be191aa29b5b37fa82`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -133,6 +133,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_merged_card_probe_starts_with_only_the_original_case`
 - `test_week_card_contact_uses_one_observed_enabled_button_and_requires_the_real_detail`
 - `test_both_suites_use_the_same_native_tab_contact`
+- `test_an_opened_notification_goes_to_the_window_that_ios_chose`
 - `test_retained_row_checks_the_current_visible_screen_before_and_after_relaunch`
 - `test_row_apply_uses_the_current_toolbar_and_still_requires_the_real_confirmation`
 - `test_toolbar_tap_checks_one_current_native_button`

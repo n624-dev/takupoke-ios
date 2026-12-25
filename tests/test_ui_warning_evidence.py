@@ -16,6 +16,7 @@ import zipfile
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import ci_scope
 import review_ui_warning_evidence as review
 import ui_test_manifest
 import ui_warning_evidence as evidence
@@ -268,13 +269,13 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                     appearance="dark", text_size="large", xcresult=xcresult, log=self.root / "native.log",
                     fallback_log=self.root / "fallback.log", tests=[test])
 
-        def collect(identifiers, *, tag, language="ja", **changes):
+        def collect(identifiers, *, tag, language="ja", owner=test, **changes):
             attachments = []
             for identifier in sorted(identifiers):
                 size = evidence.TEXT_SIZE_OVERRIDES.get(identifier)
                 name = identifier + (f"--{size}" if size else "")
                 attachments.append(self.attachment | {"suggestedHumanReadableName": f"takupoke-warning--{name}.png"})
-            self.export_fixture(attachments, test=test, profile=language, label="Observed fictional Tuesday first-period lesson")
+            self.export_fixture(attachments, test=owner, profile=language, label="Observed fictional Tuesday first-period lesson")
 
             def export(command, **kwargs):
                 destination = Path(command[command.index("--output-path") + 1])
@@ -284,7 +285,7 @@ class ScreenshotEvidenceTests(unittest.TestCase):
             output = self.root / tag
             with patch.object(evidence.subprocess, "run", side_effect=export):
                 evidence.collect(argparse.Namespace(**(args | changes), output=output, language=language))
-            return output / args["phase"]
+            return output / (args | changes)["phase"]
 
         for language, group in (("ja", "small-dark-timetable"), ("en", "localization-26-small-timetable")):
             folder = collect(base | {checkpoint}, tag=language, language=language)
@@ -300,6 +301,32 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 collect(base, tag=f"missing-{language}", language=language)
             with self.subTest(language=language), self.assertRaisesRegex(ValueError, "outside its required capture profile"):
                 review.inspect_archive(archive, artifact_group="small-dark", **requirements)
+
+        # The Japanese job runs two tests; a passed in-job retry leaves one manifest for each phase.
+        tabs = ui_test_manifest.DARK_STANDARD_SIZE_TESTS[1]
+        tab_images = {key for key, (owner, _) in evidence.checkpoints().items() if owner == tabs}
+        warnings = collect(base | {checkpoint}, tag="split-warnings")
+        retried = collect(tab_images, tag="split-tabs", owner=tabs, tests=[tabs], phase="ios-26-retry-remaining")
+        repeated = collect(tab_images, tag="split-repeat", owner=tabs, tests=[tabs], phase="ios-26-retry-again")
+
+        def inspect(*folders, expected=ui_test_manifest.DARK_STANDARD_SIZE_TESTS):
+            split = self.root / "split.zip"
+            with zipfile.ZipFile(split, "w") as bundle:
+                for folder in folders:
+                    for file in folder.iterdir():
+                        bundle.write(file, f"{folder.name}/{file.name}")
+            return review.inspect_archive(split, commit=COMMIT, run_id=123, attempt=2, major=26, profile="ja",
+                                          expected_device=args["device"], expected_tests=expected,
+                                          artifact_group="small-dark-timetable")[1]
+
+        self.assertEqual({item[0] for item in inspect(warnings, retried)}, base | {checkpoint} | tab_images)
+        for folder in (warnings, retried):
+            with self.subTest(only=folder.name), self.assertRaisesRegex(ValueError, "lacks one of its native tests"):
+                inspect(folder)
+        with self.assertRaisesRegex(ValueError, "belongs to another native probe"):
+            inspect(warnings, retried, repeated)
+        with self.assertRaisesRegex(ValueError, "belongs to another native probe"):
+            inspect(warnings, retried, expected=(test,))
 
         for index, changes in enumerate(({"device": "iPhone 16"}, {"runtime": "27.0"}, {"sdk": "27.1"},
                                          {"appearance": "light"}, {"text_size": "accessibility-large"}, {"language": "pseudo"})):
@@ -325,6 +352,27 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                 without_lesson = (ordinary | small) - {(checkpoint, 26, "dark", "large", "iPhone SE (3rd generation)", language)}
                 with self.subTest(language=language), self.assertRaisesRegex(ValueError, f"{checkpoint}/small-dark-timetable/{language}"):
                     review.check_coverage(without_lesson)
+
+    def test_dark_standard_size_tabs_are_required_from_the_japanese_small_job_only(self):
+        # #243: home, links, timetable and settings in dark at the standard text size.
+        test = "testMainTabsStayReadableInPortraitAndLandscape"
+        self.assertEqual(ui_test_manifest.DARK_STANDARD_SIZE_TESTS, (ui_test_manifest.TIMETABLE_WARNING_TEST, test))
+        job = next(entry for entry in ci_scope.EVIDENCE_MATRIX if entry["profile"] == "small-dark-timetable")
+        self.assertEqual((job["appearance"], job["text_size"]), ("dark", "large"))
+        self.assertEqual(ui_test_manifest.probe_groups()[job["probe"]], ui_test_manifest.DARK_STANDARD_SIZE_TESTS)
+        registered = {key: entry for key, entry in evidence.checkpoints().items() if entry[0] == test}
+        self.assertEqual(len(registered), 8)
+        complete = {(key, major, "light", "large", "iPhone 16", language) for key in registered
+                    for major in (26, 27) for language in ("ja", "en")}
+        dark = {(key, 26, "dark", "large", "iPhone SE (3rd generation)", "ja") for key in registered}
+        for size, major, device, appearance in (("accessibility-large", 26, "iPhone SE (3rd generation)", "dark"),
+                                                ("extra-extra-extra-large", 27, "iPhone 16 Pro Max", "light")):
+            complete |= {(key, major, appearance, size, device, "ja") for key in registered}
+        with patch.object(review, "read_json", return_value={"requiredCheckpoints": list(registered)}), \
+                patch.object(review, "checkpoints", return_value=registered):
+            review.check_coverage(complete | dark)
+            with self.assertRaisesRegex(ValueError, "main-home-portrait/small-dark-timetable/ja"):
+                review.check_coverage(complete)
 
     def test_coverage_omits_only_screens_of_waived_tests(self):
         files = "testSetupAndMaterialsCancelTheNativeFilePicker"

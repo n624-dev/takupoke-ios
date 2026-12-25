@@ -463,6 +463,9 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertIn(test, selectors)
                 prepared = "simulator-preferred-languages-complete" in result.stderr
                 self.assertEqual(prepared, probe != "localization-screens")
+                # Settings has no Apps list on a Simulator that has just started (51563732075).
+                settled = "TAKUPOKE_UI_SETTLE_WAIT seconds=0" in result.stdout
+                self.assertEqual(settled, probe != "localization-screens")
 
     def test_english_voiceover_uses_a_fresh_device_after_screen_checks(self):
         probe = "localization-screens-and-voiceover"

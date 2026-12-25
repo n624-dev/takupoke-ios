@@ -361,6 +361,11 @@ PY_LANGUAGES
         simulator_ready_epoch="$(date +%s)"
         stage simulator-ready
     }
+    # Seconds until the Simulator has been ready long enough for a retry or for the Settings app.
+    settle_seconds() {
+        python3 -B -c 'import sys, time; sys.path.insert(0, "tools"); import ui_retry
+print(max(0, int(float(sys.argv[1]) + ui_retry.RETRY_AFTER_READY_SECONDS - time.time())))' "$simulator_ready_epoch"
+    }
     create_simulator
     python3 -B tools/timed_command.py "App UI build iOS $ios_major" \
         xcodebuild "${xcode_args[@]}" build-for-testing
@@ -655,8 +660,7 @@ PY_OWNED_UI
                 boot_simulator
                 stage retry-restart-complete
             fi
-            wait="$(python3 -c 'import sys,time; print(max(0, int(float(sys.argv[1]) + float(sys.argv[2]) - time.time())))' \
-                "$simulator_ready_epoch" "$(python3 -B -c 'import sys; sys.path.insert(0, "tools"); import ui_retry; print(ui_retry.RETRY_AFTER_READY_SECONDS)')")"
+            wait="$(settle_seconds)"
             printf 'TAKUPOKE_UI_RETRY_WAIT seconds=%s round=%s\n' "$wait" "$round"
             sleep "$wait"
             local entry
@@ -691,6 +695,15 @@ PY_OWNED_UI
         # Each part may keep one failure screenshot of its own, as a standalone job would.
         simulator_ci_failure_screen_attempted=0
     fi
+    case "${TKPK_UI_PROBE_CASE:-all}" in
+        localization-settings|localization-notification-language-change)
+            # Settings leaves its Apps list empty on a Simulator that has just started: all six runs that
+            # began 71-134 s after it was ready failed, all six that began after 423 s or more passed.
+            settle_wait="$(settle_seconds)"
+            printf 'TAKUPOKE_UI_SETTLE_WAIT seconds=%s\n' "$settle_wait"
+            sleep "$settle_wait"
+            ;;
+    esac
     : > "$scratch_dir/suite.log"
     python3 -B tools/ui_test_manifest.py "${selection_args[@]}" --mode phases > "$scratch_dir/phases"
     while IFS= read -r phase; do

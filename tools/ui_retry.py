@@ -3,7 +3,8 @@
 A fresh Simulator keeps the 3-CPU runner saturated for its first minutes, and failures cluster
 right after the Simulator is ready. A failed case is therefore not retried immediately: every
 other phase runs first, and the failed cases run once more at the end of the job, no earlier than
-RETRY_AFTER_READY_SECONDS after the Simulator became ready. Jobs that pass never wait.
+RETRY_AFTER_READY_SECONDS after the Simulator became ready. Jobs that pass never wait, except
+the two iOS Settings language cases, which wait as long before their first try (tools/test-app-ui.sh).
 
 Only a phase whose every selected case reported a result, with test failures and no runner,
 Simulator or deadline failure, is retried. Each case is retried at most once and every retry is

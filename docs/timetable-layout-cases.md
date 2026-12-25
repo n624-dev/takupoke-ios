@@ -17,7 +17,7 @@
 | ケース | モデル | 画面 |
 |---|---|---|
 | 表示のON/OFF、留学生向けだけの枠、一般向けとの重複 | `testSharedDayUsesOnlyTheLanesNeededByVisibleRectangles`、`testInternationalCardsStayRightAcrossStaggeredSpanningOverlaps` | `testSharedTimetableRectanglesFollowVisibleOverlap` |
-| 複数クラス・留学生向け・時間割変更の併用 | `testHiddenInternationalCancellationPreservesOrdinaryLessonsAndClock`（1クラス） | `testSharedTimetableRectanglesFollowVisibleOverlap`（同じ週。留学生向けの重複は月曜、共通変更は金曜） |
+| 複数クラス・留学生向け・時間割変更の併用 | `testInternationalLessonsKeepTheRightSideBesideChangesOfTwoClasses`（2クラス、同じ日）、`testHiddenInternationalCancellationPreservesOrdinaryLessonsAndClock`（1クラス） | `testSharedTimetableRectanglesFollowVisibleOverlap`（同じ週。留学生向けの重複は月曜、共通変更は金曜） |
 
 ## 時間割変更
 

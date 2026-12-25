@@ -1509,8 +1509,8 @@ extension ApplicationChecks {
     }
 
     /// #243, #252: the four tabs turn with the phone and keep their rows, title and tabs in the window. Clipped
-    /// or cut text is judged from the screenshots. The same check runs on the small dark phone and on the
-    /// largest phone (warning-boundaries).
+    /// or cut text is judged from the screenshots. The same check runs on the small dark phone, at the largest
+    /// text it checks and at the standard size, and on the largest phone (warning-boundaries, warning-dark-standard-size).
     func testMainTabsStayReadableInPortraitAndLandscape() {
         let device = XCUIDevice.shared
         // Runs after a failure too, so the next check never starts sideways.

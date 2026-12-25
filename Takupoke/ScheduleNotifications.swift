@@ -44,6 +44,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     }
     @Published var openedCountdown: CountdownDestination?
     @Published var openedUpdate: ScheduleUpdateNotice?
+    /// The scene iOS opened for `openedUpdate`, as in `CountdownDestination.sceneID`.
+    private(set) var openedUpdateSceneID: String?
 
     @Published private(set) var changesEnabled = UserDefaults.standard.bool(forKey: "notifyScheduleChanges")
     @Published private(set) var specialsEnabled = UserDefaults.standard.bool(forKey: "notifySpecialSchedules")
@@ -121,6 +123,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             classRevision: request.content.userInfo["selectedClassesVersion"] as? String,
             days: request.content.userInfo["targetDays"] as? [String] ?? []) {
             await MainActor.run {
+                self.openedUpdateSceneID = response.targetScene?.session.persistentIdentifier
                 guard self.openedUpdate != update else { return }
                 self.openedUpdate = update
             }

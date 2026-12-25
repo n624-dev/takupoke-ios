@@ -188,6 +188,8 @@ SERVICE_WARNING_TESTS = (
     "testStatusShowsPublisherUpdateWaiting",
 )
 TIMETABLE_WARNING_TEST = "testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery"
+# Dark at the standard text size: the week warnings, and every tab upright and sideways (#243).
+DARK_STANDARD_SIZE_TESTS = (TIMETABLE_WARNING_TEST, "testMainTabsStayReadableInPortraitAndLandscape")
 LOCALIZED_HEADING_SCREENS = ("testNativeLocalizedTabRoutesKeepSchoolData", "testNativeLocalizedDataSettingsRoutes")
 LOCALIZED_SCREENS = LOCALIZED_HEADING_SCREENS + (
     "testNativeLocalizedSupportAndSetupRoutes", "testNativeLocalizedClassAndDepartmentSettings")
@@ -225,6 +227,7 @@ PROBE_GROUPS = {
     "warning-mapping": ("testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate",),
     "warning-boundaries": WARNING_BOUNDARY_TESTS,
     "warning-timetable-boundary": (TIMETABLE_WARNING_TEST,),
+    "warning-dark-standard-size": DARK_STANDARD_SIZE_TESTS,
     "status-settings": STATUS_SETTINGS_TESTS,
     "status-settings-overviews": tuple(test for test in STATUS_SETTINGS_TESTS if test not in (SETTINGS_TEST, STATUS_SETTINGS_SCREEN_TEST)),
     "status-settings-screen": (STATUS_SETTINGS_SCREEN_TEST,),

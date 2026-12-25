@@ -61,11 +61,19 @@ extension SimulatorIdentityTestCase {
         return XCTWaiter.wait(for: [shown], timeout: timeout) == .completed
     }
 
+    /// Waits for `condition`, then looks once more after the time is up. On an overloaded runner one screen query
+    /// can outlast the whole wait although the screen is already right (51539296693).
+    func waitThenLookAgain(timeout: TimeInterval, _ condition: @escaping () -> Bool) -> Bool {
+        let reached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        if XCTWaiter.wait(for: [reached], timeout: timeout) == .completed { return true }
+        let shown = condition()
+        print("TAKUPOKE_UI_LOOK_AGAIN shown=\(shown)")
+        return shown
+    }
+
     func waitForSelectedNativeTab(_ title: String, in app: XCUIApplication, timeout: TimeInterval) -> Bool {
-        let deadline = ProcessInfo.processInfo.systemUptime + timeout
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard ProcessInfo.processInfo.systemUptime < deadline,
-                  let root = try? app.snapshot(),
+        waitThenLookAgain(timeout: timeout) {
+            guard let root = try? app.snapshot(),
                   let nodes = self.snapshotNodes(in: root) else { return false }
             let (tabBars, top) = self.nativeTabBars(in: nodes)
             guard tabBars.count == 1, let tabBar = tabBars.first,
@@ -73,9 +81,8 @@ extension SimulatorIdentityTestCase {
             let matches = controls.filter {
                 $0.elementType == .button && $0.label == title && ObservedScreenGeometry.usable($0.frame)
             }
-            return matches.count == 1 && matches[0].isSelected && ProcessInfo.processInfo.systemUptime <= deadline
-        }, object: nil)
-        return XCTWaiter.wait(for: [selected], timeout: timeout) == .completed
+            return matches.count == 1 && matches[0].isSelected
+        }
     }
 
     func pressNativeTabIcon(_ title: String, in app: XCUIApplication, timeout: TimeInterval) -> Bool {

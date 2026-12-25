@@ -329,6 +329,77 @@ extension TimetableScheduleTests {
         XCTAssertEqual(layout(international: false).laneCount, 2)
     }
 
+    /// Two classes on one day: ordinary lessons, lessons for international students, and changes that overlap both.
+    func testInternationalLessonsKeepTheRightSideBesideChangesOfTwoClasses() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
+        let home = "1_2", department = "1_ES"
+        var normal = timetable(term: "前期")
+        normal.lessons = [(home, 1...2, "架空科目A"), (department, 2...3, "留学生向け架空科目B"),
+                          (home, 5...6, "架空科目C"), (department, 5...6, "架空科目D"),
+                          (home, 7...8, "架空科目E"), (department, 7...8, "留学生向け架空科目F")].flatMap { name, periods, subject in
+            periods.map { period in
+                PDFLesson(className: name, weekday: day.schoolWeekday, period: period,
+                          names: .init(subject: subject), sourceText: subject, page: 1)
+            }
+        }
+        func change(_ row: Int, _ name: String, _ period: String, _ before: String, _ after: String, targets: [String]) -> ScheduleChange {
+            var value = ScheduleChange(change_date: day.iso8601, class_name: name, period: period,
+                before_subject: before, after_subject: after, teacher: "", room: "",
+                note: "変更", raw_text: "架空の変更\(row)", canonical_text: name)
+            value.sourceRow = row
+            value.explicitTargets = targets
+            return value
+        }
+        let both = [home, department]
+        let changes = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: nil,
+            parsedAt: Date(timeIntervalSince1970: 0), records: [
+                change(10, home, "1,2", "架空科目A", "架空変更A", targets: [home]),
+                change(11, home, "5,6", "架空科目C", "架空共通変更", targets: both),
+                change(11, department, "5,6", "架空科目C", "架空共通変更", targets: both),
+                change(12, department, "7,8", "留学生向け架空科目F", "留学生向け架空変更F", targets: [department]),
+            ])
+        func layout(international: Bool, classes: [String] = [home, department]) -> TimetableSchedule.DayLayout {
+            TimetableSchedule.dayLayout(on: day, classes: classes, timetable: normal, changes: changes,
+                includesChanges: true, events: nil, specials: [], isInternationalStudent: international)
+        }
+        func cards(_ layout: TimetableSchedule.DayLayout) -> [String: [TimetableSchedule.DayPlacement]] {
+            Dictionary(grouping: layout.placements) { entry in
+                switch entry.card.block.content {
+                case .normal(let lesson): lesson.names.subject
+                case .change(let change): change.after_subject
+                case .special(let item): item.lesson.subject
+                }
+            }
+        }
+        let visible = layout(international: true), shown = cards(visible)
+        XCTAssertEqual(Set(shown.keys), ["架空変更A", "留学生向け架空科目B", "架空共通変更", "架空科目E", "留学生向け架空変更F"])
+        XCTAssertTrue(shown.values.allSatisfy { $0.count == 1 }, "Nothing is shown twice")
+        func card(_ name: String) throws -> TimetableSchedule.DayPlacement { try XCTUnwrap(shown[name]?.first) }
+        XCTAssertEqual(visible.laneCount, 2)
+        XCTAssertEqual(visible.emptyPeriods, [4])
+        // Each pair shares the day's width: the ordinary card or change on the left, international students on the right.
+        for (left, right) in [("架空変更A", "留学生向け架空科目B"), ("架空科目E", "留学生向け架空変更F")] {
+            XCTAssertEqual(try card(left).horizontalRange, 0..<1, left)
+            XCTAssertEqual(try card(right).horizontalRange, 1..<2, right)
+        }
+        let common = try card("架空共通変更")
+        XCTAssertEqual(common.horizontalRange, 0..<2)
+        XCTAssertEqual(common.card.classNames, both)
+        XCTAssertEqual([common.card.block.startPeriod, common.card.block.endPeriod], [5, 6])
+
+        // The other order of the classes puts the department first, so only the rule keeps its change on the right.
+        let reversed = cards(layout(international: true, classes: [department, home]))
+        XCTAssertEqual(Set(reversed.keys), Set(shown.keys))
+        for (name, entries) in reversed {
+            XCTAssertEqual(entries.map(\.horizontalRange), [try card(name).horizontalRange], name)
+        }
+
+        let hidden = layout(international: false)
+        XCTAssertEqual(Set(cards(hidden).keys), ["架空変更A", "架空共通変更", "架空科目E"])
+        XCTAssertEqual(hidden.laneCount, 1)
+        XCTAssertEqual(hidden.emptyPeriods, [3, 4])
+    }
+
     func testTwoCardsUseEqualWidthsWhereTheirFullRectanglesClearTheThirdLane() throws {
         let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
         var normal = timetable(term: "前期")

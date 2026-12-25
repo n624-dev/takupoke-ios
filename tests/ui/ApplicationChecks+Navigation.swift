@@ -23,12 +23,12 @@ extension ApplicationChecks {
             XCTFail("Native tab tap did not select its current control: " + app.debugDescription)
             return
         }
-        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+        let opened = waitThenLookAgain(timeout: 10) {
             guard let root = try? self.app.snapshot(), let nodes = self.snapshotNodes(in: root) else { return false }
             let bars = nodes.filter { $0.elementType == .navigationBar && ($0.identifier == destination || $0.label == destination) }
             return bars.count == 1 && self.usable(bars[0].frame)
-        }, object: nil)
-        guard XCTWaiter.wait(for: [opened], timeout: 10) == .completed else {
+        }
+        guard opened else {
             recoveryScreenshot("tab-navigation-unresolved-" + title)
             XCTFail("The selected tab did not open its current navigation screen: \(destination)")
             return
