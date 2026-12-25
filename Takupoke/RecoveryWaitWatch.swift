@@ -60,7 +60,8 @@ final class RecoveryWaitWatch<Kind: Hashable> {
 }
 
 enum RecoveryWaitLimits {
-    /// Provisional until measured (#211).
-    static let slowAfter = 120
+    /// Recognizing twelve pages, the most that recovery accepts, took 90 and 148 seconds on the test Macs (#211).
+    static let slowAfter = 180
+    /// Canceled recognition ended within 0.1 seconds there. The rest is for work that was not measured.
     static let endingLimit = 60
 }

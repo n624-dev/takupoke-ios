@@ -2,18 +2,20 @@
 
 - 0.1.674の実機で、「次の授業」の大に教員名が出ないと報告があった。教員名の対象は「今日の予定」だけで、その「今日の予定」でも、教室のない授業には教員名を付ける行がなく、教室の名前が長い授業では右に入らなかった。
 - 「次の授業」も対象にし、教室の右に入らない授業と教室のない授業には、教員名だけの行を足す。文字の大きさと行の数を優先する。
-- `WidgetRenderCheck` に、教室のない2つの授業（教員5人を含む）と、4つの授業の画像を足した。Macでの描画は未確認。
+- `WidgetRenderCheck` に、教室のない2つの授業（教員5人を含む）と、4つの授業の画像を足した。
+- 最初の版（`f0e964f8`）の[Macでの描画](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621/job/159876977979)は成功と判定されたが、画像を見ると、入りきらない一番大きい文字が選ばれ、行事や時間割変更のウィジェットでも中身が切れていた。0.1.674の画像では余白まではみ出したものが234枚中2枚（どちらも「次の授業」の中の一番大きい文字）、この版では294枚中88枚。
+- `EnlargedToFit` の `ViewThatFits` の候補を、繰り返しと条件で作る形から、1つずつ書く形に戻した。`WidgetRenderCheck` は余白へのはみ出しも失敗にする。直した版のMacでの描画は未確認。
 
 ## 2026-12-25 復旧の終了待ち・曜日振替の指示・元PDFのリンク（#211・#239・#222、未公開）
 
 - #211：`RecoveryWaitWatch` を追加。`tests/RecoveryWaitWatchTests.swift` で時間の数え方と表示の条件を、`tests/test_manual_input_lifecycle.py` で実際の `start`・`cancel`・`recoveryWorkerFinished` を「中止しても止まらない認識」につなぎ、同じ資料を再開できないこと、別の資料は復旧できること、遅れた結果を使わないことを確認する。画面は `testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd` で確認する。
-- 案内を出す2分と1分は仮の値。`testRecoveryOCRTimesAndCancellationAreRecorded` で、架空の画像だけのPDF（1・4・12ページ）の認識時間と、中止から終了までの時間を記録する。Macのシミュレーターの値で、実機の速さではない。
+- 案内を出す時間を決めるため、`testRecoveryOCRTimesAndCancellationAreRecorded` で、架空の画像だけのPDF（1・4・12ページ）の認識時間と、中止から終了までの時間を記録した。Macのシミュレーターの値で、実機の速さではない。測定（[51716819621](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621)）の結果、12ページで最長148秒だったため、2分の案を3分にした。中止は6回とも0.1秒以内に終わり、1分は変えない。
 - #239：`timetable` の曜日を行事名より優先する。未知の指示は応答全体を拒否する。
 - #222：`sourceUrl` の有無・`null`・公式サイト以外のURLを区別する。
 - APIを先に本番へ反映した（[takupoke-api #105](https://github.com/n624-dev/takupoke-api/pull/105)、`edc795f9`）。本番のv1の本文は反映前と同じで、v2の曜日振替7件に `timetable` が付き、照合状態に `sourceUrl` が返り、前回の照合結果も残っていた。
 - 差分レビュー（別エージェント）の指摘を直した：照合を終えた年度で確認を繰り返し得た点、新しい行事データを受けた後に2026年度のリンクが戻り得た点、同じ年度に不要な警告が出得た点、中止の測定で終わり方を区別していなかった点、`tools/test-widget.sh` の枚数。
 - Linuxで `swift test` の959件が成功した。Pythonのテストは577件が成功し、`test_application_ui_runner` は手元で同時に動かし過ぎて9件が15秒の制限を超えた。同じソース（`7d175fc5`）の[LinuxのCI](https://github.com/n624-dev/takupoke-ios/actions/runs/51712966364)では、この9件を含む全件が成功した。
-- 未確認：Macでの表示と測定、アプリから本番のAPIへの接続。
+- 未確認：直した版のMacでの表示、アプリから本番のAPIへの接続。
 
 ## 2026-12-25 0.1.674 の公開（94842a0f）
 

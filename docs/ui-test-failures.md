@@ -1,3 +1,12 @@
+## 高負荷のジョブで、テスト開始前の停止1件と、やり直しで成功3件（2026-12-25）
+
+`f0e964f8`、[実行51716819621・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621)（復旧・学校行事・ウィジェットだけ）。負荷が原因とは確定していない。
+
+- [手動の修正 iOS 27 / group-1](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621/job/159876978082)：ビルドは成功。`PickerTapChecks-Runner` が04:03:13の `Running tests...` の後、ケースを1件も始めずに `XCTWaiter(StallHandling) handleStalledWait:` で停止した（180.763秒）。1分平均負荷は598〜714。46059856436、47213442066の記録と同じ停止で、アプリの動作は未観測。
+- `testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`、[iOS 26 B](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621/job/159876978065)、`ApplicationChecks.swift:299`（「カウントダウンを設定」の画面を待つ10秒）。1分平均負荷は602〜621。同じジョブ内のやり直しで成功し、iOS 27 Bでは1回目で成功した。
+- `testChangedOriginalCannotSubmitOrReplaceLastGood`、[手動の修正 iOS 26 / group-1](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621/job/159876977960)、`ManualAssistanceChecks+Navigation.swift:463`（テスト用の選択画面に3つの操作が見えない）。1分平均負荷は285〜316。同じジョブ内のやり直しで成功した。
+- `testSchoolEventsFirstFetchFailureAndRecovery`、[iOS 26 W1](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621/job/159876978061)、`ApplicationChecks.swift:273`（起動前にシステムの画面が応答しない）。1分平均負荷は592〜861。同じジョブ内のやり直しで成功した。
+
 ## 高負荷のジョブで4件が1回目に失敗し、やり直しで成功（2026-12-25）
 
 `94842a0f`、[実行51692955583・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51692955583)。実行全体は成功。4件とも同じジョブ内のやり直しで成功し、失敗前後の1分平均負荷は300〜440だった。負荷が原因とは確定していない。

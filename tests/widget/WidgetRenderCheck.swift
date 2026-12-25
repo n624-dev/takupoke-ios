@@ -123,6 +123,11 @@ enum RenderCheck {
                         passed = false
                         continue
                     }
+                    // The medium next lesson at the largest text already cuts its last row, which is a choice of the user's text size.
+                    if home.contains(family), !(kind.name == "next" && family == .systemMedium && name == "large-text"), let value, reachesMargin(value) {
+                        print("TAKUPOKE_WIDGET_IMAGE overflow widget=\(variant)\(kind.name) family=\(family) image=\(name)")
+                        passed = false
+                    }
                 }
             }
         }
@@ -137,6 +142,24 @@ enum RenderCheck {
         renderer.proposedSize = ProposedViewSize(size)
         renderer.scale = 2
         return renderer.uiImage
+    }
+
+    /// Whether anything is drawn in the outer 15 of the 18 points around a Home Screen widget, as when its content is too large.
+    private static func reachesMargin(_ image: UIImage) -> Bool {
+        guard let source = image.cgImage else { return true }
+        let width = source.width, height = source.height, margin = 30
+        var pixels = [UInt32](repeating: 0, count: width * height)
+        let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return true }
+        return pixels.indices.contains { index in
+            let x = index % width, y = index / width
+            return (x < margin || y < margin || x >= width - margin || y >= height - margin) && pixels[index] != pixels[0]
+        }
     }
 
     /// Measured on a 402-point wide iPhone; `narrow` is the small and medium size of a 375-point wide one.

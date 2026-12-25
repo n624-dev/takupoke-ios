@@ -222,19 +222,27 @@ private struct EnlargedToFit: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            // The larger text comes first, then the added lines, so that a teacher never makes the text smaller.
-            ViewThatFits(in: axes) {
-                ForEach([DynamicTypeSize.accessibility1, .xxxLarge, .xLarge], id: \.self) { larger in
-                    if teacherLines { enlarged(content, larger).environment(\.addsTeacherLines, true) }
-                    enlarged(content, larger)
-                }
-                if teacherLines {
+            // Every choice is written out: with a loop and conditions here, the largest text was drawn even where it did not fit.
+            if teacherLines {
+                // The larger text comes first, then the added lines, so that a teacher never makes the text smaller.
+                ViewThatFits(in: axes) {
+                    enlarged(content, .accessibility1).environment(\.addsTeacherLines, true)
+                    enlarged(content, .accessibility1)
+                    enlarged(content, .xxxLarge).environment(\.addsTeacherLines, true)
+                    enlarged(content, .xxxLarge)
+                    enlarged(content, .xLarge).environment(\.addsTeacherLines, true)
+                    enlarged(content, .xLarge)
                     // At the user's own size names may be cut, so only the height decides.
                     ViewThatFits(in: .vertical) {
                         content.environment(\.addsTeacherLines, true)
                         content
                     }
-                } else {
+                }
+            } else {
+                ViewThatFits(in: axes) {
+                    enlarged(content, .accessibility1)
+                    enlarged(content, .xxxLarge)
+                    enlarged(content, .xLarge)
                     content
                 }
             }
