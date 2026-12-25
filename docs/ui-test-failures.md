@@ -1,3 +1,10 @@
+## iOS 27 の手動の修正で2件が1回目に失敗し、やり直しで成功（2026-12-25）
+
+`65c8bbc0`、[実行51729797595・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51729797595/job/159918896136)。実行全体は成功。原因は未確定。
+
+- `testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground`、`ManualAssistanceChecks+Lifecycle.swift:24`（ホームへ戻した後、アプリが背面にならない）。
+- `testSelectedHighConfidenceFieldsRetainInputsRejectFourthAndSurviveRelaunch`、`ManualAssistanceChecks+Navigation.swift:170`（画面の照会で対象が見つからない）。
+
 ## 高負荷のジョブで、テスト開始前の停止1件と、やり直しで成功3件（2026-12-25）
 
 `f0e964f8`、[実行51716819621・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51716819621)（復旧・学校行事・ウィジェットだけ）。負荷が原因とは確定していない。
