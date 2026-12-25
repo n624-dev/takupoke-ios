@@ -21,7 +21,7 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 更新: `python3 -B tools/pdf_branch_catalog.py write`。
 整合性: `python3 -B tools/pdf_branch_catalog.py check`。学校資料は読み込まない。
 
-## 対応一覧（437箇所）
+## 対応一覧（438箇所）
 
 ### 239.1のStrict判定（原条件と固定番号）
 
@@ -218,7 +218,8 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 | R399 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SpecialScheduleParser+Pages.swift#L206) |
 | R398 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SpecialScheduleParser+Pages.swift#L218) |
 | R436 | P15 | `返却の学年帯とクラス行を実罫線または行ごとの区切りから一意に対応できない` | [確認条件](../Takupoke/PDF239SpecialScheduleParser+Pages.swift#L220) |
-| R397 | P16 | `guard seenClasses.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDF239SpecialScheduleParser+Pages.swift#L226) |
+| R397 | P16 | `guard seenClasses.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDF239SpecialScheduleParser+Pages.swift#L227) |
+| R439 | P14 | `返却のクラス名のない欄の授業が、どのクラスのものか罫線から確認できない` | [確認条件](../Takupoke/PDF239SpecialScheduleParser+Pages.swift#L296) |
 
 ### 239.1のStrict時刻と数値途中の採用拒否
 

@@ -44,7 +44,7 @@ struct RecoveredExamClockEvidence: Codable, Equatable {
 }
 
 struct SpecialScheduleAnalysis: Codable, Equatable {
-    static let parserVersion = 39
+    static let parserVersion = 40
     var version = parserVersion
     let kind: SpecialScheduleKind
     let sourceDigest: String

@@ -701,6 +701,100 @@ final class SpecialScheduleTests: XCTestCase {
             analysisDigest: "fixture", analysisVersion: SpecialScheduleAnalysis.parserVersion, attemptDigest: nil, failure: nil, attemptVersion: nil))
     }
 
+    /// A class label can stand in one part of a divided cell. The lessons beside the blank part belong to the same class.
+    func testBlankPartOfADividedReturnClassCellBelongsToTheSameClass() throws {
+        let hash = String(repeating: "a", count: 64)
+        let usual = try SpecialScheduleParser.parse([returnPageWithSplitCell()], kind: .examReturn, digest: hash, name: "fictional.pdf")
+        for part in [DividedClassCell(row: 13, labelBelow: false), DividedClassCell(row: 13, labelBelow: true),
+                     DividedClassCell(row: 16, labelBelow: false)] {
+            let result = try SpecialScheduleParser.parse([returnPage(dividing: part)], kind: .examReturn, digest: hash, name: "fictional.pdf")
+            let added = result.lessons.filter { $0.subject.hasSuffix("段科目") }
+            XCTAssertEqual(added.map(\.subject), ["架空上段科目", "架空下段科目"], "\(part)")
+            XCTAssertEqual(Set(added.map(\.className)), [part.row == 13 ? "5_ES" : "AI_2"], "\(part)")
+            XCTAssertTrue(added.allSatisfy { $0.date == "2026-04-01" && $0.period == 1 }, "\(part)")
+            // Nothing else changes: no lesson moves to a neighbouring class.
+            XCTAssertEqual(result.lessons.filter { !$0.subject.hasSuffix("段科目") }.map { "\($0.className) \($0.date) \($0.period) \($0.lines)" },
+                           usual.lessons.map { "\($0.className) \($0.date) \($0.period) \($0.lines)" }, "\(part)")
+            XCTAssertEqual(result.coveredClasses.count, 17)
+            XCTAssertTrue(result.validScopes)
+        }
+    }
+
+    func testLastReturnClassCellCanHaveSeveralBlankParts() throws {
+        var page = returnPage(dividing: DividedClassCell(row: 16, labelBelow: false))
+        // The lower lesson is beside the third part.
+        page.lines.append(PDFRule(x1: 110, y1: 548, x2: 180, y2: 548))
+        let result = try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf")
+        XCTAssertEqual(result.lessons.filter { $0.subject.hasSuffix("段科目") }.map { "\($0.className) \($0.subject)" },
+                       ["AI_2 架空上段科目", "AI_2 架空下段科目"])
+    }
+
+    /// An incomplete border alone is no error: a table whose lessons are all read keeps its result.
+    func testBlankReturnClassCellWithoutALostLessonKeepsTheTable() throws {
+        var page = returnPage(dividing: DividedClassCell(row: 13, labelBelow: false, border: .incomplete))
+        page.glyphs.removeAll { $0.x >= 142 && $0.y == 475 }
+        // One lesson for this class and the next one, where the border is interrupted, and a note beside the table.
+        page.glyphs.append(PDFGlyph(text: "合", x: 470, y: 480, width: 4, height: 4))
+        page.glyphs.append(PDFGlyph(text: "注", x: 1760, y: 475, width: 4, height: 4))
+        let result = try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf")
+        XCTAssertEqual(result.lessons.filter { $0.subject.hasSuffix("段科目") }.map(\.subject), ["架空上段科目"])
+        XCTAssertEqual(result.lessons.filter { $0.subject == "合" }.map { "\($0.className) \($0.date) \($0.period)" },
+                       ["5_ES 2026-04-02 1", "5_IT 2026-04-02 1"])
+        XCTAssertEqual(result.coveredClasses.count, 17)
+    }
+
+    /// A lesson of two classes beside a blank part that is otherwise the upper class's would be read only for the lower class.
+    func testLessonAcrossTheBorderOfADividedReturnClassCellIsAmbiguous() throws {
+        var page = returnPage(dividing: DividedClassCell(row: 13, labelBelow: false, border: .incomplete))
+        page.glyphs.removeAll { $0.x >= 142 && $0.y == 475 }
+        XCTAssertNoThrow(try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf"))
+        page.lines.append(PDFRule(x1: 460, y1: 470, x2: 500, y2: 470))
+        // In the blank part, in the middle of the merged cell, and in the lower class's part.
+        for y in [480.0, 493, 505] {
+            var merged = page
+            merged.glyphs.append(PDFGlyph(text: "合", x: 470, y: y, width: 4, height: 4))
+            XCTAssertThrowsError(try SpecialScheduleParser.parse([merged], kind: .examReturn, digest: "fictional", name: "fictional.pdf"), "\(y)") {
+                XCTAssertEqual(($0 as? PDFParseError)?.branch, .b439, "\(y)")
+            }
+        }
+    }
+
+    /// Notes and their rules below the table are no part of the last class, even where the table's verticals end below it.
+    func testRulesAndNotesBelowTheReturnTableKeepTheLastClass() throws {
+        let page = returnPageWithSplitCell()
+        let usual = try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf")
+        var overhanging = page
+        for index in page.lines.indices where page.lines[index].vertical { overhanging.lines[index].y2 = 545.5 }
+        overhanging.lines.append(PDFRule(x1: 0, y1: 740, x2: 1740, y2: 740))
+        var remarks = page
+        for index in page.lines.indices where page.lines[index].vertical { remarks.lines[index].y2 = 570 }
+        remarks.lines.append(PDFRule(x1: 0, y1: 570, x2: 1740, y2: 570))
+        for x in [120.0, 230] { remarks.glyphs.append(PDFGlyph(text: "注", x: x, y: 555, width: 4, height: 4)) }
+        for (name, page) in [("overhanging", overhanging), ("remarks", remarks)] {
+            let result = try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf")
+            XCTAssertEqual(result.lessons, usual.lessons, name)
+        }
+    }
+
+    /// Lessons beside a blank class cell are never dropped in silence when the rules do not tell whose they are.
+    func testBlankReturnClassCellOfAnUnknownClassIsAmbiguous() throws {
+        let hash = String(repeating: "a", count: 64)
+        for part in [DividedClassCell(row: 13, labelBelow: false, border: .incomplete),
+                     DividedClassCell(row: 13, labelBelow: true, border: .incomplete),
+                     DividedClassCell(row: 13, labelBelow: false, border: .bothSides),
+                     DividedClassCell(row: 13, labelBelow: true, border: .bothSides),
+                     DividedClassCell(row: 16, labelBelow: false, border: .incomplete),
+                     DividedClassCell(row: 16, labelBelow: false, border: .bothSides)] {
+            let page = returnPage(dividing: part)
+            XCTAssertThrowsError(try SpecialScheduleParser.parse([page], kind: .examReturn, digest: hash, name: "fictional.pdf"), "\(part)") {
+                XCTAssertEqual(($0 as? PDFParseError)?.code, .ambiguous, "\(part)")
+                XCTAssertEqual(($0 as? PDFParseError)?.stage, .classLabel, "\(part)")
+                XCTAssertEqual(($0 as? PDFParseError)?.branch, .b439, "\(part)")
+            }
+            XCTAssertThrowsError(try RecoveryDocumentBuilder.build([page], kind: .return, hash: hash), "\(part)")
+        }
+    }
+
     func testReturnScheduleTreatsHorizontallyDividedCellAsTwoLessons() throws {
         let result = try SpecialScheduleParser.parseCertified([returnPageWithSplitCell()], kind: .examReturn,
                                                      digest: "fictional", name: "fictional.pdf")

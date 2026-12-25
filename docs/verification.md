@@ -1,3 +1,16 @@
+## 2026-12-25 返却時間割の分かれたクラス欄と、中サイズの「今日の予定」の場所（未公開）
+
+- 返却時間割：Android版の作業で、クラス名の欄が上下に分かれて片方だけに名前があると、名前のない側の授業が警告なしに抜けると分かった。0.1.677のソースに架空の表を入れて動かし、iOSでも、エラーが出ず、17クラスの範囲を確認済みとしたまま授業が1つ消えることを確かめた。
+- `returnClassRows` で、クラス名のない欄も、全時限の列を横切る罫線までは同じクラスの行として読む。所属が決まらない授業があれば R439 で止める。版を39から40に上げ、同じファイルも読み直す。
+- 検索した既存テスト：`testReturnScheduleTreatsHorizontallyDividedCellAsTwoLessons`、学年帯の2件。クラス欄が分かれる表はなかったため、`testBlankPartOfADividedReturnClassCellBelongsToTheSameClass`（上・下・最後のクラス。ほかの授業が変わらないことも比べる）と `testBlankReturnClassCellOfAnUnknownClassIsAmbiguous` を足した。
+- 差分レビュー（別エージェント）の指摘で、一番下のクラスの抜けと、抜ける授業のない表までエラーにする点を直し、`testLastReturnClassCellCanHaveSeveralBlankParts` と `testBlankReturnClassCellWithoutALostLessonKeepsTheTable` を足した。直した部分の再レビューで、表の下の別の線まで最後のクラスの欄とみなす点と、2クラスにまたがる授業が片方だけに入る点を直し、`testRulesAndNotesBelowTheReturnTableKeepTheLastClass` と `testLessonAcrossTheBorderOfADividedReturnClassCellIsAmbiguous` を足した。
+- 最初のクラスより上にクラス名のない欄がある表と、最後のクラスの下でクラス欄自体の罫線が欠けた表は対象外。実物の返却PDFではiOSの解析を試していない。
+- ウィジェット：中サイズの「今日の予定」で、時刻のある予定の場所を右端に出す（利用者の指定）。場所を保存するため、設定の説明とプライバシーポリシー（1.7）を変えた。ポリシーは追記で読みにくくなっていたので、利用者の依頼で全文を書き直し、別エージェントの校閲を受けた。旧版に抜けていたシラバスの科目データの取得・保存・削除も、コードで確かめて書いた。終日の予定の場所は表示しないので保存しない。
+- `testPlaceIsTheFirstLineOfALocationAndOptionalInAnEarlierFile` を足し、消去のテストに場所を加えた。`WidgetRenderCheck` の架空の予定2件に場所（短いものと長いもの）を付けた。
+- UIの失敗索引を `PersonalEvent|ウィジェット|個人予定` で検索した。今回と同じ表示の失敗はなかった。
+- 手元（Linux）：`swift test` のうち、返却の行の処理を最後に直した後に試験・返却の86件、その前に復旧・ウィジェットのスナップショット・個人予定が成功。Pythonは配布・UI一覧・通知設定・拒否番号・変更の確認の140件が成功。ウィジェットのソースは構文だけを確認した。全件はCIで確かめる。
+- 未確認：Macでのビルド、ウィジェットの画像、実機。
+
 ## 2026-12-25 0.1.677 の公開（65c8bbc0）
 
 - Linuxのテスト（[51729136373](https://github.com/n624-dev/takupoke-ios/actions/runs/51729136373)）と、復旧・学校行事・ウィジェットだけのMacのテスト（[51729797595](https://github.com/n624-dev/takupoke-ios/actions/runs/51729797595)、試行1）が成功。iOS 27の手動の修正の2件はジョブ内のやり直しで成功した。

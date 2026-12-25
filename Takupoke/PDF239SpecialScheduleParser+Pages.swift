@@ -219,12 +219,13 @@ extension PDF239SpecialScheduleParser {
             }
             throw PDFParseError(code: .ambiguous, page: 1, stage: .gradeLabel, branch:.b436)
         }
+        let classRows = try returnClassRows(page, grid: grid, classes: classRuns, periods: periods)
         for (classIndex, run) in classRuns.enumerated() {
             try check()
             let grade = gradeOwners[classIndex]
             let name = grade.text + "_" + run.text
             guard seenClasses.insert(name).inserted else { throw PDFParseError(code: .ambiguous, page: 1, stage: .duplicateClass, branch:.b397) }
-            let row = try grid.box(run.cx, run.cy)
+            let row = classRows[classIndex]
             var rowRegions = Set<PDFBox>()
             for (dayIndex, (_, day)) in dates.enumerated() {
                 let dayTimes = dayIndex == 0 ? times : ordinaryTimes
@@ -257,6 +258,75 @@ extension PDF239SpecialScheduleParser {
         }
         return ParsedPage(dates: dates.map { $0.1.iso8601 },
                           classes: seenClasses.sorted(), lessons: result, fullScopeProven: fullScopeProven)
+    }
+
+    /// The table row of every class. A label can stand in one part of a divided class cell: a blank part belongs to the
+    /// same class until a rule crosses every period column. Text that would be left outside every row is an error,
+    /// so that lessons never disappear.
+    private static func returnClassRows(_ page: PDFPageLayout, grid: PDF239Grid, classes: [Run],
+                                        periods: [PDFGlyph]) throws -> [PDFBox] {
+        var rows = try classes.map { try grid.box($0.cx, $0.cy) }
+        let rules = page.lines.filter(\.horizontal)
+        // By the columns, because exports interrupt a border at the thick lines between the days.
+        func crossesPeriods(_ y: Double) -> Bool {
+            let border = rules.filter { abs($0.y1 - y) <= 0.5 }
+            return periods.allSatisfy { period in border.contains { $0.x1 - 0.5 <= period.cx && period.cx <= $0.x2 + 0.5 } }
+        }
+        /// The class rows a cell reaches, and is read with. The reader skips strips lower than 2 pt.
+        func reach(_ x: Double, _ y: Double, _ top: Double, _ bottom: Double) -> (upper: Bool, lower: Bool) {
+            guard let cell = try? grid.box(x, y) else { return (false, false) }
+            return (cell.top <= top - 2, cell.bottom >= bottom + 2)
+        }
+        /// `lower` is false below the last class, where no other row can read a cell.
+        func requireNoLostText(from top: Double, to bottom: Double, beside row: PDFBox, lower hasLower: Bool = true) throws {
+            let right = PDF239SchoolParser.rightTableEdge(on: page, row: row, after: periods[periods.count - 1].cx) ?? page.width
+            let cells = periods.map { (x: $0.cx, reach: reach($0.cx, (top + bottom) / 2, top, bottom)) }
+            let someUpper = cells.contains { $0.reach.upper && !$0.reach.lower }
+            let someLower = cells.contains { $0.reach.lower && !$0.reach.upper }
+            // Where the blank part is one class's in some columns and the other's in others, a lesson of both classes
+            // would be read for only one of them. Its text can stand anywhere in the cell.
+            let divided = hasLower && someUpper && someLower && cells.contains { cell in
+                cell.reach.upper != cell.reach.lower && !((try? grid.box(cell.x, (top + bottom) / 2)).map(grid.glyphs(in:)) ?? []).isEmpty
+            }
+            let lost = divided || page.glyphs.contains { glyph in
+                guard top < glyph.cy, glyph.cy < bottom, row.right < glyph.cx, glyph.cx < right else { return false }
+                let cell = reach(glyph.cx, glyph.cy, top, bottom)
+                return !cell.upper && !(hasLower && cell.lower)
+            }
+            if lost { throw PDFParseError(code: .ambiguous, page: 1, stage: .classLabel, branch:.b439) }
+        }
+        for index in rows.indices.dropLast() {
+            let upper = rows[index].bottom, lower = rows[index + 1].top
+            // Neighbouring labels, as in a table without divided class cells.
+            guard lower - upper >= 2 else { continue }
+            let x = classes[index].cx
+            let borders = Set(rules.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 &&
+                upper - 0.5 <= $0.y1 && $0.y1 <= lower + 0.5 }.map(\.y1)).sorted().filter(crossesPeriods)
+            try requireNoLostText(from: borders.first ?? upper, to: borders.last ?? lower, beside: rows[index])
+            if let first = borders.first, let last = borders.last {
+                rows[index].bottom = first
+                rows[index + 1].top = last
+            }
+        }
+        // Below the last label, only blank parts of the same class column can follow: cells closed on all sides, because
+        // verticals can end a little below the table, and without text, which would be a row of its own.
+        let end = rows.count - 1, label = rows[end], x = classes[end].cx
+        func blankPart(below bottom: Double) -> PDFBox? {
+            guard let part = try? grid.box(x, bottom + 1), abs(part.left - label.left) <= 0.8, abs(part.right - label.right) <= 0.8,
+                  part.bottom - part.top >= 2, (try? grid.box(x, (part.top + part.bottom) / 2)) == part,
+                  (try? grid.box(x, part.bottom - 1)) == part, grid.glyphs(in: part).isEmpty else { return nil }
+            return part
+        }
+        var bottoms = [label.bottom]
+        while let part = blankPart(below: bottoms[bottoms.count - 1]), part.bottom > bottoms[bottoms.count - 1] + 1 {
+            bottoms.append(part.bottom)
+        }
+        if bottoms.count > 1 {
+            let border = bottoms.first(where: crossesPeriods)
+            try requireNoLostText(from: border ?? label.bottom, to: bottoms[bottoms.count - 1], beside: label, lower: false)
+            if let border { rows[end].bottom = border }
+        }
+        return rows
     }
 
     private static func coversTableRow(_ page: PDFPageLayout, row: PDFBox, headings: [PDFGlyph], regions: Set<PDFBox>) -> Bool {

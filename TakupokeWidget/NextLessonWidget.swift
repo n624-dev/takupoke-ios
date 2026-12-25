@@ -466,7 +466,7 @@ private extension WidgetSnapshot.Personal {
 }
 
 /// A personal event as a row between the lessons: a dot in its calendar's color in place of the periods, then its
-/// time and name (#264).
+/// time and name (#264), and in the medium size its place at the end, where a lesson has its room.
 private struct PersonalEventRow: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -484,10 +484,24 @@ private struct PersonalEventRow: View {
                 Text(verbatim: event.title).font(.subheadline.weight(.medium)).lineLimit(1)
                 if !beside { Text(event.timeText).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
             }
-            Spacer(minLength: 0)
+            .layoutPriority(1)
+            if small, beside, let place {
+                Text(verbatim: place).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                Spacer(minLength: 0)
+            }
         }
         .opacity(ended ? 0.5 : 1)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The place never shortens the name; it is left out where too little of it would be left.
+    private var place: String? {
+        guard let place = event.place else { return nil }
+        let metrics = LessonRowMetrics(nil, width: width, size: typeSize, small: true)
+        let free = width - metrics.period - metrics.time - metrics.subject(event.title) - LessonRowMetrics.spacing
+        return free >= min(metrics.detail(place), LessonRowMetrics.cutWidth) ? place : nil
     }
 
     /// As in a lesson's row, the time moves below where too little of a name would be left beside it.

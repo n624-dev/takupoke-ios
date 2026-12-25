@@ -265,4 +265,41 @@ extension SpecialScheduleTests {
         }
         return PDFPageLayout(width: 1800, height: 1000, glyphs: glyphs, lines: lines)
     }
+
+    struct DividedClassCell {
+        enum Border { case complete, incomplete, bothSides }
+        var row: Int
+        var labelBelow: Bool
+        var border = Border.complete
+    }
+
+    /// Divides the class cell of one row and its first period. The other periods stay undivided, except with `bothSides`,
+    /// where the dividing rule crosses the whole table and leaves a row of its own without a class.
+    func returnPage(dividing part: DividedClassCell) -> PDFPageLayout {
+        var page = returnPageWithSplitCell()
+        let top = 120 + Double(part.row) * 25, middle = top + 25
+        func stretch(_ y: Double) -> Double { y >= middle ? y + 25 : y }
+        for index in page.glyphs.indices {
+            let glyph = page.glyphs[index]
+            let isLabel = glyph.x >= 110 && glyph.x < 140 && glyph.y == top + 12
+            page.glyphs[index].y = isLabel && part.labelBelow ? glyph.y + 25 : stretch(glyph.y)
+        }
+        let border = part.labelBelow ? top : middle + 25
+        page.lines = page.lines.flatMap { line -> [PDFRule] in
+            var line = line
+            line.y1 = stretch(line.y1); line.y2 = stretch(line.y2)
+            guard line.horizontal, line.y1 == border, line.x1 == 0 else { return [line] }
+            // Exported borders are interrupted between the days.
+            var left = line, right = line
+            left.x2 = 458; right.x1 = part.border == .incomplete ? 500 : 462
+            return [left, right]
+        }
+        page.lines.append(PDFRule(x1: 110, y1: middle, x2: part.border == .bothSides ? 1740 : 180, y2: middle))
+        for (text, y) in [("架空上段科目", top + 5), ("架空下段科目", middle + 5)] {
+            for (index, character) in text.enumerated() {
+                page.glyphs.append(PDFGlyph(text: String(character), x: 142 + Double(index) * 3, y: y, width: 3, height: 4))
+            }
+        }
+        return page
+    }
 }

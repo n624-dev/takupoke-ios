@@ -1,9 +1,9 @@
-・PDFの復旧に時間がかかるとき、続けるか中止するかを選べるようにしました。中止した処理が終わらないときは、次にすることを案内します。
-・曜日振替の日は、行事名とは別に届く曜日の指示を使うようにしました。
-・学校行事の元PDFへのリンクは、その年度のものだけを開くようにしました。
-・ウィジェット「次の授業」の大と特大にも教員名を出し、「今日の予定」とともに、教室のない授業や教室の名前が長い授業でも、空きがあれば教員名を出すようにしました。
+・試験返却の時間割で、クラス名の欄が上下に分かれているとき、片方の授業が何の案内もなく抜けることがある不具合を直しました。どのクラスの授業か確認できないときは、抜かさずに読み取りエラーにします。読み込み済みのファイルも読み直します。
+・ウィジェット「今日の予定」の中サイズで、個人予定の場所を右端に出すようにしました。
+・場所を表示するため、「個人予定」の「ウィジェット」がオンの間は、時刻が決まっている予定の場所も端末内に保存します。オフにすると削除します。
+・プライバシーポリシーを読みやすく書き直し、予定の場所とシラバスのデータの扱いを書き加えました。
 
-• When PDF recovery takes a while, you can now choose to continue or stop. If a stopped recovery does not end, the app tells you what to do next.
-• On days that follow another weekday's timetable, the app now uses the weekday sent separately from the event name.
-• The link to the school's original event PDF now opens only the PDF for that school year.
-• The large and extra large Next Lesson widgets now also show the teacher. In these and the Today widgets, lessons with no room or a long room name show the teacher too where there is space.
+• In return-day timetables, a lesson could disappear without any notice when a class label cell was split in two. This is fixed. When the app cannot tell which class a lesson belongs to, it now reports a reading error instead of leaving the lesson out. Files you already added are read again.
+• The medium Today widget now shows the place of your personal events at the right.
+• For this, while Widgets is on under Personal Events, the places of timed events are also saved on this device. Turning it off deletes them.
+• The privacy policy is rewritten to be easier to read, and now covers the places of events and the syllabus data.

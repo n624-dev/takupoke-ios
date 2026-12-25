@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`8da25b252965692d0733f50d177f1da838a45888938b1e14fa0e0a171c383c6f`
+`b0f351d784db0e04f87383ad6a39cbfb0e3417c2cd8e89056d35d2a64d8d95d2`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -80,6 +80,12 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testUnevenReturnGradeBandsBindTheLastDepartmentAndBothAdvancedRows`
 - `testPartiallyMergedReturnGradeCannotClaimAClassAcrossItsBorder`
 - `testSameReturnPDFRetriesTheLastScopeFailureAfterGradeBandFix`
+- `testBlankPartOfADividedReturnClassCellBelongsToTheSameClass`
+- `testLastReturnClassCellCanHaveSeveralBlankParts`
+- `testBlankReturnClassCellWithoutALostLessonKeepsTheTable`
+- `testLessonAcrossTheBorderOfADividedReturnClassCellIsAmbiguous`
+- `testRulesAndNotesBelowTheReturnTableKeepTheLastClass`
+- `testBlankReturnClassCellOfAnUnknownClassIsAmbiguous`
 - `testReturnScheduleTreatsHorizontallyDividedCellAsTwoLessons`
 - `testSeventeenExamHeadingsCannotReplaceARequiredClassWithAnUnknownClass`
 - `testSpecialSinglePeriodTimesCannotOverlapOrReversePeriodOrder`
