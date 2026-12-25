@@ -2,7 +2,8 @@
 
 - 対象は公開済みの `89c0dfed`。失敗の記録は `docs/ui-test-failures.md` の先頭にある。
 - `testLessonSyllabusStaysOpenAndReturnsToTheLesson` の「開いたまま」の確認を、見失ったときに探し直す形に直した。検索語は `testLessonSyllabusStaysOpenAndReturnsToTheLesson`、`waitForNonExistence`、`does not have a process ID`。同じ書き方はこの2か所だけだった。
-- 手元（Linux）：構文、fixtureのソース、UI一覧の71件が成功。Macでは未確認。
+- `testNotificationPermissionPromptAndDenial` だけを動かすジョブは、Simulatorの準備完了から10分待って始める。`test_notification_permission_probe_waits_for_the_simulator_to_settle` を足した。
+- 手元（Linux）：構文、fixtureのソース、UI一覧の71件、UIの実行手順とやり直しの43件が成功。Macでは未確認。
 
 ## 2026-12-25 返却時間割の分かれたクラス欄と、中サイズの「今日の予定」の場所（0.1.679で公開）
 

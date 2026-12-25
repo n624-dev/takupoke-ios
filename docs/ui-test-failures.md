@@ -1,3 +1,13 @@
+## iOS 27 の `permission-ios27` が、起動直後の高負荷で2回とも失敗（2026-12-25）
+
+`89c0dfed`、[全体CI 51789628060・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023893)、`testNotificationPermissionPromptAndDenial`、iPhone 16／iOS 27.2。
+
+- 1回目：`ApplicationChecks+CountdownWarnings.swift:235`（118.099秒）。通知のスイッチを押した後、45秒待ってもOSの許可画面が出なかった。失敗時の画像は通知の設定画面で、スイッチは2つともオフ。Simulatorの準備完了から約40秒でテストの段階が始まり、1分平均負荷は580〜782、空きメモリは約65MBだった。
+- ジョブ内のやり直し：準備完了から約13分後。`ApplicationChecks.swift:289`、`does not have a process ID`（166.843秒）。アプリの記録は起動から約7秒で `fixture-ready` まで進んでいた。負荷は287〜441。
+- 照合：`testNotificationPermissionPromptAndDenial|Require the actual system prompt|SETTLE_WAIT`。許可画面が出ない失敗は 46861139154・46895096665・50637194318（iOS 26.5）・51107920414 と同じ段階。OSが許可画面を出さなかった理由は確定していない。
+- 対応：このケースだけを動かすジョブも、言語設定のケースと同じく、準備完了から10分たってから1回目を始める（`tools/test-app-ui.sh`）。45秒の期限と確認の内容は変えない。Macでは未確認。
+- `does not have a process ID` は10分以上たっても起きたので、待つだけではなくならない。テスト側の直し方は見つかっていない。
+
 ## iOS 27 Bで `testLessonSyllabusStaysOpenAndReturnsToTheLesson` が2回とも別の理由で失敗（2026-12-25）
 
 `89c0dfed`、[全体CI 51789628060・試行1、iOS 27 B](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023405)。原因は未確定。

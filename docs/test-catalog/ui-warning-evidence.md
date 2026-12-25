@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`db1121500f7bf9c38421cdada24cca79de3d113fb5d2ee1e6bac5105d61247da`
+`d0bd2b3ff7675ee73eac9e3bd18b7edfae041ab754f08ce3dc67c68636688751`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -67,6 +67,7 @@ bash tools/test-manual-ui.sh
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
 - `test_app_language_probes_prepare_only_the_owned_device_before_boot`
+- `test_notification_permission_probe_waits_for_the_simulator_to_settle`
 - `test_english_voiceover_uses_a_fresh_device_after_screen_checks`
 - `test_week_warning_se_branch_requires_the_created_device_to_match_its_profile`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`

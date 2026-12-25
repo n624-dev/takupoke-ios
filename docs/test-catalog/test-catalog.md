@@ -1,7 +1,7 @@
 # テスト一覧・対象検索・宣言整合性・CI接続
 
 対応関係・宣言名・実行方法のSHA-256：
-`a1389cecebdf7654653940053bd2caf26261b2966a8d2a53513579a4acbc530d`
+`d2edaf1c39e289865fcb80e9f9366f59148d694443217e7ad33b6907810fac57`
 
 環境：Linux Python（隔離Gitリポジトリ）
 
@@ -118,6 +118,7 @@ python3 -B -m unittest discover -s tests -p test_workflow_source_paths.py
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
 - `test_app_language_probes_prepare_only_the_owned_device_before_boot`
+- `test_notification_permission_probe_waits_for_the_simulator_to_settle`
 - `test_english_voiceover_uses_a_fresh_device_after_screen_checks`
 - `test_week_warning_se_branch_requires_the_created_device_to_match_its_profile`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`

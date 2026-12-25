@@ -467,6 +467,14 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 settled = "TAKUPOKE_UI_SETTLE_WAIT seconds=0" in result.stdout
                 self.assertEqual(settled, probe != "localization-screens")
 
+    def test_notification_permission_probe_waits_for_the_simulator_to_settle(self):
+        result, calls = self.run_synthetic_runner(27, "all", probe_case="warning-notification-denial")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        settled = result.stdout.index("TAKUPOKE_UI_SETTLE_WAIT seconds=0")
+        self.assertLess(settled, result.stdout.index("TAKUPOKE_UI_SELECTED"))
+        self.assertTrue(any(f"-only-testing:PickerTapChecks/ApplicationChecks/{manifest.NOTIFICATION_DENIAL_TEST}" in call
+                            for call in calls))
+
     def test_english_voiceover_uses_a_fresh_device_after_screen_checks(self):
         probe = "localization-screens-and-voiceover"
         result, calls = self.run_synthetic_runner(27, "all", probe_case=probe)

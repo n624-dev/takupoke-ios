@@ -1,7 +1,7 @@
 # シミュレーター失敗時の画面記録
 
 対応関係・宣言名・実行方法のSHA-256：
-`f8cdfbd2b83992c96d0c30adb8d0b9c78fa9a4f36159e5ed630b3462caf2d4a6`
+`29b34c14b3f8d476e4ecb77d4fb3b2b51ac2cea52ef5cc2ef1ae390573db744b`
 
 環境：macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査
 
@@ -29,6 +29,7 @@ python3 -B -m unittest discover -s tests -p test_simulator_failure_screenshot.py
 - `test_diagnosis_defaults_to_27_without_adding_26_matrix_rows`
 - `test_alternate_toolchain_preflight_requires_requested_sdk_and_same_runtime`
 - `test_app_language_probes_prepare_only_the_owned_device_before_boot`
+- `test_notification_permission_probe_waits_for_the_simulator_to_settle`
 - `test_english_voiceover_uses_a_fresh_device_after_screen_checks`
 - `test_week_warning_se_branch_requires_the_created_device_to_match_its_profile`
 - `test_optional_hang_observer_preserves_phase_results_and_owned_cleanup`
