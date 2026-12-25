@@ -1,3 +1,9 @@
+## 2026-12-26 全体CI 51789628060 で見つかった失敗の修正
+
+- 対象は公開済みの `89c0dfed`。失敗の記録は `docs/ui-test-failures.md` の先頭にある。
+- `testLessonSyllabusStaysOpenAndReturnsToTheLesson` の「開いたまま」の確認を、見失ったときに探し直す形に直した。検索語は `testLessonSyllabusStaysOpenAndReturnsToTheLesson`、`waitForNonExistence`、`does not have a process ID`。同じ書き方はこの2か所だけだった。
+- 手元（Linux）：構文、fixtureのソース、UI一覧の71件が成功。Macでは未確認。
+
 ## 2026-12-25 返却時間割の分かれたクラス欄と、中サイズの「今日の予定」の場所（0.1.679で公開）
 
 - 返却時間割：Android版の作業で、クラス名の欄が上下に分かれて片方だけに名前があると、名前のない側の授業が警告なしに抜けると分かった。0.1.677のソースに架空の表を入れて動かし、iOSでも、エラーが出ず、17クラスの範囲を確認済みとしたまま授業が1つ消えることを確かめた。
