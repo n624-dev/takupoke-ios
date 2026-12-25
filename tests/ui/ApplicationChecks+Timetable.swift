@@ -219,11 +219,15 @@ extension ApplicationChecks {
     }
     /// Under heavy load one query can miss an element that is still on the screen. A browser or lesson
     /// that really closed does not come back by itself, so only a lasting absence means it closed.
+    /// Every miss starts the watch again, so a success always covers the full time without a miss.
     private func staysOpen(_ element: XCUIElement, seconds: TimeInterval) -> Bool {
-        guard element.waitForNonExistence(timeout: seconds) else { return true }
-        let returned = element.waitForExistence(timeout: 10)
-        print("TAKUPOKE_STAYS_OPEN missed one query; found again=\(returned)")
-        return returned
+        for _ in 0..<3 {
+            guard element.waitForNonExistence(timeout: seconds) else { return true }
+            let returned = element.waitForExistence(timeout: 10)
+            print("TAKUPOKE_STAYS_OPEN missed one query; found again=\(returned)")
+            guard returned else { return false }
+        }
+        return false
     }
     /// #253: the browser once closed at once together with the lesson's sheet.
     func testLessonSyllabusStaysOpenAndReturnsToTheLesson() {

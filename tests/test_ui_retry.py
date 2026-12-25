@@ -53,21 +53,17 @@ class CandidateTests(unittest.TestCase):
 
 
 class PermissionPromptTests(unittest.TestCase):
-    REQUEST = "CI_SIMULATOR_EVENT pid=1 stage=notification-auth-request\n"
-    ANSWER = "CI_SIMULATOR_EVENT pid=1 stage=notification-auth-callback\n"
+    def event(self, pid, stage):
+        return f"CI_SIMULATOR_EVENT pid={pid} seq=1 time=1.0 uptime=1.0 stage=notification-auth-{stage}\n"
 
-    def case(self, test, body, status="failed"):
-        return f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' started.\n" + body + result(test, status)
-
-    def test_only_a_failed_case_with_an_unanswered_request_leaves_a_prompt(self):
-        for log, expected in ((self.case("testA", self.REQUEST), True),
-                              (self.case("testA", self.REQUEST + self.ANSWER), False),
-                              (self.case("testA", self.REQUEST + self.ANSWER + self.REQUEST), True),
-                              (self.case("testA", ""), False),
-                              # Another case's request does not count for the retried one.
-                              (self.case("testB", self.REQUEST, "passed") + self.case("testA", ""), False)):
-            with self.subTest(log=log):
-                self.assertEqual(ui_retry.permission_unanswered(log, ["testA"], "ApplicationChecks"), expected)
+    def test_only_a_process_without_an_answer_leaves_a_prompt(self):
+        request, answer = self.event(1, "request"), self.event(1, "callback")
+        for events, expected in (("", False), (request, True), (request + self.event(1, "returned"), True),
+                                 (request + answer, False), (request + answer + request, True),
+                                 # Another launch's answer does not settle this one.
+                                 (request + self.event(2, "request") + self.event(2, "callback"), True)):
+            with self.subTest(events=events):
+                self.assertEqual(ui_retry.permission_unanswered(events), expected)
 
 
 class PlanTests(unittest.TestCase):

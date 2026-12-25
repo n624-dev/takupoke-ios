@@ -2,8 +2,10 @@
 
 - 対象は公開済みの `89c0dfed`。失敗の記録は `docs/ui-test-failures.md` の先頭にある。
 - `testLessonSyllabusStaysOpenAndReturnsToTheLesson` の「開いたまま」の確認を、見失ったときに探し直す形に直した。検索語は `testLessonSyllabusStaysOpenAndReturnsToTheLesson`、`waitForNonExistence`、`does not have a process ID`。同じ書き方はこの2か所だけだった。
-- `testNotificationPermissionPromptAndDenial` だけを動かすジョブは、Simulatorの準備完了から10分待って始める。`test_notification_permission_probe_waits_for_the_simulator_to_settle` を足した。
-- 手元（Linux）：構文、fixtureのソース、UI一覧の71件、UIの実行手順とやり直しの43件が成功。Macでは未確認。
+- 通知の許可画面を使う2つのテスト（`testNotificationPermissionPromptAndDenial`、`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges`）だけを動かすジョブは、Simulatorの準備完了から10分待って始める。`test_notification_permission_probe_waits_for_the_simulator_to_settle` で両方を確かめる。診断用のワークフローの制限時間も合わせて延ばした。
+- やり直し前のSimulatorの再起動が実際のCIで動かなかった点を直した。以前のテストは、偽の `xcodebuild` が要求の記録を自分で出していたため見逃していた。実際と同じく端末のログからだけ流す形に変えた。
+- 1回目だけ失敗したテストも調べ、訂正の件数の文、カウントダウンの名前の入力、中止後の終了待ち、変更の確認の準備を直した。検索語は `requirePreview`、`typeText`、`waitForNonExistence`、`fixture-ready-timeout`。変更の確認の2件は原因が未確定で、次に区別するための記録を足した。
+- 手元（Linux）：構文、fixtureのソース、UIの実行手順・やり直し・UI一覧・Simulatorの記録・手動の修正のPythonのテスト152件（うち18件は環境によるスキップ）が成功。Macでは未確認。
 
 ## 2026-12-25 返却時間割の分かれたクラス欄と、中サイズの「今日の予定」の場所（0.1.679で公開）
 

@@ -39,7 +39,7 @@ def fixture_event(line):
     return int(match[1]), int(match[2]), event
 
 
-def forward(simulator):
+def forward(simulator, events=None):
     last_sequence = {}
     installed_observers = set()
     received = 0
@@ -100,6 +100,8 @@ def forward(simulator):
                     if message.endswith(" stage=event-observer-installed"):
                         installed_observers.add(pid)
                     print(message, flush=True)
+                    if events is not None:
+                        print(message, file=events, flush=True)
                     received += 1
     finally:
         signal_owned_group(signal.SIGTERM)
@@ -119,4 +121,10 @@ def forward(simulator):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("simulator", type=lambda value: str(uuid.UUID(value)).upper())
-    forward(parser.parse_args().simulator)
+    parser.add_argument("--events", help="Also write this device's events here, replacing an earlier device's.")
+    options = parser.parse_args()
+    if options.events is None:
+        forward(options.simulator)
+    else:
+        with open(options.events, "w", encoding="utf-8") as output:
+            forward(options.simulator, output)

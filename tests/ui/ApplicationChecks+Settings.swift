@@ -1560,7 +1560,9 @@ extension ApplicationChecks {
         // The check's own result replaces the generic cancellation line (#237). It appears when
         // the held worker returns (ApplicationFixture.beforeFileRead holds it for 30 s). Wait on the
         // row that is on screen now; the lazy list can omit the result row until it is scrolled to.
-        XCTAssertTrue(waiting.waitForNonExistence(timeout: 60), app.debugDescription)
+        // The app settles the held worker on a utility queue. At a load of 404 the row was still there
+        // after 60 s although the check's result was already shown (51789628060); it must still go away.
+        XCTAssertTrue(waiting.waitForNonExistence(timeout: 150), app.debugDescription)
         let cancelledText = ui("更新確認を中止しました。", "The update check was canceled.")
         let cancelled = visible(app.descendants(matching: .any)["file-check-result"].firstMatch, navigation: files, searchEarlierRows: true)
         XCTAssertTrue(cancelled.label.contains(cancelledText), cancelled.label)

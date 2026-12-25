@@ -146,7 +146,8 @@ jobs:
     runs-on: ${{ matrix.ios == 26 && inputs.sdk26 == '26.6' && 'macos-26' || 'xcode-27' }}
     # The mapping measurement seeds each size in a separate process before the
     # measured launches. Allow the existing longer diagnostic runner budget.
-    timeout-minutes: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
+    # The notification permission probes wait ten minutes for the Simulator to settle.
+    timeout-minutes: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'warning-notification-denial' || matrix.probe_case == 'localization-notification-background' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 45 || 30 }}
     env:
       # Diagnoses first runs only: no deferred retry (tools/ui_retry.py).
       TKPK_UI_DEFERRED_RETRY: '0'
@@ -166,7 +167,7 @@ jobs:
       TKPK_UI_LANGUAGE: ${{ matrix.probe_case == 'localization-english-headings' && 'en' || inputs.language }}
       TKPK_UI_EVIDENCE: ${{ inputs.capture_synthetic_screens && '1' || '0' }}
       TKPK_MAPPING_BASELINE: ${{ matrix.probe_case == 'mapping-performance-baseline' && '1' || '0' }}
-      TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
+      TKPK_RELAUNCH_RUNNER_SECONDS: ${{ (matrix.probe_case == 'rows' || matrix.probe_case == 'warning-notification-denial' || matrix.probe_case == 'localization-notification-background' || startsWith(matrix.probe_case, 'mapping-performance') || (matrix.ios == 26 && matrix.probe_case == 'yellow-contrast')) && 2400 || 1440 }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

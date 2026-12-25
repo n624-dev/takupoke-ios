@@ -154,7 +154,8 @@ struct SimulatorApplication: App {
         PersonalEventsModel.makeSource = { FixturePersonalEventSource() }
         URLProtocol.registerClass(FixtureNetwork.self)
         FixtureLaunchDiagnostics.record("seed-enter")
-        do { try Self.seed() } catch { fatalError("Synthetic fixture initialization failed: \(error)") }
+        do { try autoreleasepool { try Self.seed() } } catch { fatalError("Synthetic fixture initialization failed: \(error)") }
+        FixtureMaterialLock.waitUntilReleased()
         do { try SimulatorRetentionFixture.prepare() } catch { fatalError("Synthetic retention setup failed") }
         FixtureLaunchDiagnostics.record("seed-complete")
     }
@@ -427,7 +428,10 @@ struct SimulatorApplication: App {
                         }
                         try? await Task.sleep(nanoseconds: 100_000_000)
                     }
-                    if !applicationReady { FixtureLaunchDiagnostics.record("fixture-ready-timeout") }
+                    if !applicationReady {
+                        FixtureLaunchDiagnostics.record("fixture-ready-timeout")
+                        if data.materials.failed && !data.materials.ready { FixtureMaterialLock.markFailedOpen() }
+                    }
                     if ProcessInfo.processInfo.arguments.contains("--recovery-ocr-probe") {
                         do { recoveryOCRProbe = try await SimulatorRecoveryOCRFixture.check() }
                         catch { recoveryOCRProbe = "OCR検証失敗: \(error)" }
@@ -878,6 +882,38 @@ private struct FixtureCountdownReservationStatus: View {
 enum FixtureNotificationDelivery {
     // Initialized before seed/update and retained for this process only.
     static let startedAt = Date()
+}
+
+/// The seeds and the app open the same material library, and its lock lets only one owner in.
+/// Twice in 51789628060 the app could not open the library after a seed with MaterialWorker; the cause
+/// is unknown. These marks tell a lock that is still held from another failure.
+@MainActor
+enum FixtureMaterialLock {
+    private static var root: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("SchoolMaterialsSQLite", isDirectory: true)
+    }
+    private static var held: Bool {
+        let descriptor = open(root.path + ".lock", O_RDWR)
+        guard descriptor >= 0 else { return false }
+        defer { _ = close(descriptor) }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else { return true }
+        _ = flock(descriptor, LOCK_UN)
+        return false
+    }
+    static func waitUntilReleased() {
+        guard held else { return }
+        FixtureCITrace.mark("material-lock-held-after-seed")
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
+        while held && ProcessInfo.processInfo.systemUptime < deadline { Thread.sleep(forTimeInterval: 0.05) }
+        FixtureCITrace.mark(held ? "material-lock-never-released" : "material-lock-released")
+    }
+    /// Diagnosis only: the case has already failed.
+    static func markFailedOpen() {
+        guard !held else { FixtureCITrace.mark("material-open-failed-lock-held"); return }
+        let opens = (try? LocalMaterialDatabase.openLibrary(root: root)) != nil
+        FixtureCITrace.mark(opens ? "material-open-failed-once" : "material-open-failed-again")
+    }
 }
 
 // Independent of AX: fixed lifecycle labels only, never school/user content.

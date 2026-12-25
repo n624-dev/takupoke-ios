@@ -374,6 +374,10 @@ extension ApplicationChecks {
             XCTAssertTrue(input.exists && input.isHittable, app.debugDescription)
             tapForKeyboard { input.tap() }
             input.typeText(name)
+            // typeText can return before the app has applied every key; wait for the exact value.
+            let typed = expectation(for: NSPredicate(format: "value == %@", name), evaluatedWith: input)
+            XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 10), .completed,
+                           "The name field must show the complete text before saving. \(input.debugDescription)")
             let save = app.buttons["countdown-save"]
             XCTAssertTrue(save.isEnabled && save.isHittable, app.debugDescription)
             save.tap()

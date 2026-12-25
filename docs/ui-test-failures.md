@@ -1,12 +1,39 @@
-## iOS 27 の `permission-ios27` が、起動直後の高負荷で2回とも失敗（2026-12-25）
+## 通知の許可画面が、Simulatorの起動直後は4回とも出なかった（2026-12-25）
 
-`89c0dfed`、[全体CI 51789628060・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023893)、`testNotificationPermissionPromptAndDenial`、iPhone 16／iOS 27.2。
+`89c0dfed`、[全体CI 51789628060](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060)、iPhone 16／iOS 27.2。
 
-- 1回目：`ApplicationChecks+CountdownWarnings.swift:235`（118.099秒）。通知のスイッチを押した後、45秒待ってもOSの許可画面が出なかった。失敗時の画像は通知の設定画面で、スイッチは2つともオフ。Simulatorの準備完了から約40秒でテストの段階が始まり、1分平均負荷は580〜782、空きメモリは約65MBだった。
-- ジョブ内のやり直し：準備完了から約13分後。`ApplicationChecks.swift:289`、`does not have a process ID`（166.843秒）。アプリの記録は起動から約7秒で `fixture-ready` まで進んでいた。負荷は287〜441。
-- 照合：`testNotificationPermissionPromptAndDenial|Require the actual system prompt|SETTLE_WAIT`。許可画面が出ない失敗は 46861139154・46895096665・50637194318（iOS 26.5）・51107920414 と同じ段階。OSが許可画面を出さなかった理由は確定していない。
-- 対応：このケースだけを動かすジョブも、言語設定のケースと同じく、準備完了から10分たってから1回目を始める（`tools/test-app-ui.sh`）。45秒の期限と確認の内容は変えない。Macでは未確認。
-- `does not have a process ID` は10分以上たっても起きたので、待つだけではなくならない。テスト側の直し方は見つかっていない。
+- 出なかった1回目（4件すべて、準備完了から約3分以内）：`testNotificationPermissionPromptAndDenial` の [permission-ios27](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023893)（`ApplicationChecks+CountdownWarnings.swift:235`、118.099秒）と [errors-permission](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111324510)、`testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges` の [英語](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111324449)と[日本語](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111324456)（`ApplicationChecks+Notifications.swift:389`）。アプリは許可を求めたが、OSの応答がなかった。
+- 準備完了から10分以上たった3回は、許可画面が数秒で出た。成功したやり直しの時の1分平均負荷は約360〜440で、失敗した時（約410の例もある）と大きくは違わない。言えるのは「起動直後に出ない」ことまでで、負荷が原因とは言えない。
+- permission-ios27 のやり直しは、`ApplicationChecks.swift:289` の `does not have a process ID`（166.843秒）で失敗した。許可画面とは別の失敗で、10分以上たっても起きる。
+- 照合：`testNotificationPermissionPromptAndDenial|Require the actual system prompt|SETTLE_WAIT`。46861139154・46895096665・50637194318（iOS 26.5）・51107920414 と同じ段階。OSが出さなかった理由は確定していない。
+- 対応：この2つのテストだけを動かすジョブは、準備完了から10分たってから始める（`tools/test-app-ui.sh`）。45秒の期限と確認の内容は変えない。
+- あわせて見つけた不具合：応答のない許可の要求が残ったとき、やり直しの前にSimulatorを再起動する処理が、実際のCIでは一度も動いていなかった。要求の記録は `simulator_ci_trace.py` がジョブのログにだけ出していて、判定が読むテストのログには入らない。判定用のファイルにも書くようにした。この実行の47ジョブの記録に当てると、上の4件だけが該当した。
+- Macでは未確認。
+
+## 変更の確認のテスト2件で、アプリが資料の保存庫を開けなかった（2026-12-25）
+
+`89c0dfed`、[全体CI 51789628060](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060)、iOS 27.2。どちらもジョブ内のやり直しで成功。原因は未確定。
+
+- `testChangeReviewShowsUnusablePreviousEdit`（[iOS 27 W2](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023814)、64.269秒）と `testChangeReviewWriteFailureKeepsEditsAndCanRetry`（[errors-W2](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111324406)、148.503秒）。`SimulatorIdentityTestCase.swift:152`、`fixture-ready` が出ない。
+- 失敗時のホームは「データを読み込めませんでした。」と「再試行」。アプリの記録は `application-ready` の約36秒後に `fixture-ready-timeout`。架空の資料の準備は例外なく終わっている。
+- 照合：`fixture-ready-timeout|データを読み込めませんでした|LibraryLock`。2件とも、準備で `MaterialWorker` を使うケース。保存庫は同時に1つしか開けないので、準備側がまだ手放していなかった可能性を調べた。同じ処理をLinuxで写し、高負荷で300回試したが、再現しなかった。
+- 対応：準備で使ったものを手放してから、保存庫のロックが外れるのを最大10秒待つ。次に起きたときに区別できるよう、`material-lock-…`、`material-open-failed-…` を記録に出す。失敗を成功に変える処理は入れていない。
+
+## 全体CI 51789628060 で、1回目に失敗してやり直しで成功したほかのテスト（2026-12-25）
+
+テスト側を直したもの（Macでは未確認）：
+
+- `testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground`、`ManualAssistanceChecks+Cases.swift:57`（iOS [26](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111324478)・[27](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111324483)、英語）。確認する文が画面の下にあり、一覧がまだ作っていなかった。見出しの位置が449ptのとき失敗し、307・370ptのとき成功した。その文まで動かしてから確かめる。
+- `testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`、`ApplicationChecks+Navigation.swift:375`（[iOS 26 B](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023822)）。名前が途中の「Fictio」で保存された。入力した文字がすべて欄に出てから保存する。
+- `testFileOperationShowsCancellationAndSaveFailure`、`ApplicationChecks+Settings.swift:1563`（[iOS 27 W2](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023814)）。中止の結果は出ていたが、「中止しました・終了待ち」の行が60秒たっても残っていた。ほかの実行では18〜28秒で消えた。1分平均負荷は404。後片づけを低い優先度の処理で行うため遅れたとみているが、未実証。待ち時間を150秒にし、消えることの確認は残した。
+
+XCTestやSimulatorの側で止まり、テスト側の直し方が見つかっていないもの：
+
+- `does not have a process ID`：iOS 27 B、iOS 27 W1の `testDistributedFailures…`。
+- `Timed out while acquiring background assertion`：iOS 26 W1の `testAuthenticationFailure…`、`testCountdownClassOriginReadFailure`、`testCountdownEditorWarnings…`。
+- `Failed to terminate`：27 errors-W1の `testCountdownSourceFetchAndOriginWarnings`。
+- 画面の撮影や照会の時間切れ：iOS 26 W2の `testChangeReviewShowsUnusablePreviousEdit`、iOS 27 Aの `testAuxiliaryReadFailures…`、27 errors-Bの `testPersonalEvents…`、26 errors-W2、27 errors-Aの `testChangeRowsRequire…`。
+- `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration`（27 errors-A）：予約済み通知の読み取りにSimulatorが答えない。2026-12-13の記録と同じ。
 
 ## iOS 27 Bで `testLessonSyllabusStaysOpenAndReturnsToTheLesson` が2回とも別の理由で失敗（2026-12-25）
 
@@ -15,7 +42,7 @@
 - 1回目：`ApplicationChecks.swift:289`、`does not have a process ID`（212.803秒）。アプリの記録は13:36:47〜53の間に `fixture-ready` まで進んだが、XCTestの起動が戻らなかった。1分平均負荷は388〜631。U16・44700448423・48941234764と同じエラー。
 - ジョブ内のやり直し：`ApplicationChecks+Timetable.swift:239`、「The browser closed by itself on opening 2」（69.834秒）。失敗時の画面の一覧にはブラウザ、「Close」、ページの文字があり、ブラウザを閉じた記録（`browser-finish-received`）は1回目の分だけだった。ブラウザは閉じておらず、`waitForNonExistence` が確認中に文字を一時的に見つけられなかったとみている（未実証）。1分平均負荷は135。過去の0.1.638の不具合（実際に閉じた）とは違う。
 - `65c8bbc0` からの変更に、シラバスとブラウザの処理は含まれない。
-- 対応（2回目の失敗）：「開いたまま」の確認2か所（ブラウザ、授業の画面）を `staysOpen` に替えた。照会が1度見つけられなかったときは最大10秒探し直し、戻らなければ失敗にする。本当に閉じた場合は自分では戻らないので、0.1.638の不具合は引き続き検出できる。見失って戻ったときは `TAKUPOKE_STAYS_OPEN` をログに出す。Macでは未確認。
+- 対応（2回目の失敗）：「開いたまま」の確認2か所（ブラウザ、授業の画面）を `staysOpen` に替えた。照会が1度見つけられなかったときは最大10秒探し直し、戻らなければ失敗にする。戻ったら最初から見張り直し、途切れずに見えていた場合だけ成功にする（見失いは3回まで）。本当に閉じた場合は自分では戻らないので、0.1.638の不具合は引き続き検出できる。見失って戻ったときは `TAKUPOKE_STAYS_OPEN` をログに出す。Macでは未確認。
 - 1回目の失敗は `app.launch()` の中でXCTestが出したもので、テスト側の直し方は見つかっていない。起動は1回だけという決まりは変えず、ジョブ内のやり直しに任せる。
 
 ## iOS 27 の手動の修正で2件が1回目に失敗し、やり直しで成功（2026-12-25）

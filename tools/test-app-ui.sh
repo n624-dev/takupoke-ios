@@ -350,7 +350,7 @@ PY_LANGUAGES
         esac
         stage simulator-boot-enter
         bash tools/boot-simulator-ui.sh "$simulator_id" "$runtime" "App simulator boot"
-        start_simulator_ci_trace "$simulator_id"
+        start_simulator_ci_trace "$simulator_id" "$scratch_dir/simulator-events.log"
         stage simulator-content-size-enter
         content_size="$initial_text_size"
         xcrun simctl ui "$simulator_id" content_size "$content_size"
@@ -603,7 +603,7 @@ PY_OWNED_UI
             logs+=(--log "$log_path")
             if needs_fresh_device "$phase"; then
                 fresh=1
-            elif [[ "$(python3 -B tools/ui_retry.py permission-unanswered --log "$log_path" $tests)" == yes ]]; then
+            elif [[ "$(python3 -B tools/ui_retry.py permission-unanswered --events "$scratch_dir/simulator-events.log")" == yes ]]; then
                 restart=1
             fi
         done < "$scratch_dir/deferred-retries"
@@ -696,11 +696,11 @@ PY_OWNED_UI
         simulator_ci_failure_screen_attempted=0
     fi
     case "${TKPK_UI_PROBE_CASE:-all}" in
-        localization-settings|localization-notification-language-change|warning-notification-denial)
+        localization-settings|localization-notification-language-change|localization-notification-background|warning-notification-denial)
             # Settings leaves its Apps list empty on a Simulator that has just started: all six runs that
             # began 71-134 s after it was ready failed, all six that began after 423 s or more passed.
-            # The system's notification prompt has also failed to appear within 45 s of the request there
-            # (51789628060, one-minute load 580-780).
+            # The system's notification permission prompt behaves the same: in 51789628060 it never came in
+            # the four first tries within about three minutes of ready, and came in seconds after ten.
             settle_wait="$(settle_seconds)"
             printf 'TAKUPOKE_UI_SETTLE_WAIT seconds=%s\n' "$settle_wait"
             sleep "$settle_wait"

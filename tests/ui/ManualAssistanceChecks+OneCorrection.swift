@@ -148,7 +148,7 @@ extension ManualAssistanceChecks {
             captureWarningEvidence("recovery-manual-explicit-limit", anchor: .text(label: message, id: "manual-status"))
         }
         requirePreview()
-        XCTAssertTrue(recoveryList.staticTexts[ui("元のPDFを確認して入力した3項目を含みます。", "Includes 3 entries that were checked against the original.")].exists)
+        requireCorrectionNotice(ui("元のPDFを確認して入力した3項目を含みます。", "Includes 3 entries that were checked against the original."))
         XCTAssertFalse(observation.staticTexts["manual-field-ids"].exists)
         return (nextCell, nextLesson)
     }

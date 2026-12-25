@@ -278,7 +278,7 @@ else: print('Synthetic Xcode version')
                 "    if os.environ.get('TKPK_UI_SMALL_SE') == '1':\n"
                 "        output.write(json.dumps(['small-se-project']) + '\\n')\n")
             fake = "#!" + sys.executable + "\n" + '''
-import base64, json, os, plistlib, sys
+import base64, json, os, plistlib, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as output:
@@ -295,8 +295,12 @@ if Path(sys.argv[0]).name == 'xcodebuild':
         if test == os.environ.get('FAIL_ONCE') and not once.exists():
             once.write_text('1'); status = 'failed'
             if os.environ.get('UNANSWERED_PERMISSION'):
-                print(f"Test Case '-[PickerTapChecks.ApplicationChecks {test}]' started.")
-                print('CI_SIMULATOR_EVENT pid=1 stage=notification-auth-request')
+                # As on the real runner, only the device's log stream carries the request.
+                scratch = Path(os.environ['TMPDIR'])
+                until = time.monotonic() + 8
+                while not any('notification-auth-request' in path.read_text() for path in scratch.glob('*/simulator-events.log')):
+                    if time.monotonic() > until: sys.exit('the trace did not record the request')
+                    time.sleep(0.02)
         if test == os.environ.get('FAIL_RESULT'):
             status = 'failed'
         failed_now = failed_now or status == 'failed'
@@ -321,6 +325,14 @@ elif Path(sys.argv[0]).name == 'defaults': print('1' if args[1] == 'com.apple.ip
 elif Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_FRONTEND'): sys.exit(43)
 elif (Path(sys.argv[0]).name == 'open' and os.environ.get('FAIL_DEVICE_WINDOW')
       and any(arg.startswith('devices://') for arg in args)): sys.exit(44)
+elif args[:2] == ['simctl', 'spawn'] and args[3:5] == ['log', 'stream'] and os.environ.get('UNANSWERED_PERMISSION'):
+    failed, sent = (Path(os.environ['CALLS'] + suffix) for suffix in ('.failed-once', '.request-sent'))
+    while True:
+        if failed.exists() and not sent.exists():
+            sent.write_text('1')
+            print(json.dumps({'subsystem': 'jp.n624.takupoke.ci', 'category': 'simulator',
+                              'eventMessage': 'CI_SIMULATOR_EVENT pid=1 seq=1 time=1.0 uptime=1.0 stage=notification-auth-request'}), flush=True)
+        time.sleep(0.02)
 elif args[:2] == ['simctl', 'list']:
     major = os.environ['TKPK_TEST_IOS']
     runtime = 'com.apple.CoreSimulator.SimRuntime.iOS-' + major + ('-0' if major == '27' else '-5')
@@ -468,12 +480,15 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
                 self.assertEqual(settled, probe != "localization-screens")
 
     def test_notification_permission_probe_waits_for_the_simulator_to_settle(self):
-        result, calls = self.run_synthetic_runner(27, "all", probe_case="warning-notification-denial")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        settled = result.stdout.index("TAKUPOKE_UI_SETTLE_WAIT seconds=0")
-        self.assertLess(settled, result.stdout.index("TAKUPOKE_UI_SELECTED"))
-        self.assertTrue(any(f"-only-testing:PickerTapChecks/ApplicationChecks/{manifest.NOTIFICATION_DENIAL_TEST}" in call
-                            for call in calls))
+        for probe, test in (("warning-notification-denial", manifest.NOTIFICATION_DENIAL_TEST),
+                            ("localization-notification-background",
+                             "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges")):
+            with self.subTest(probe=probe):
+                result, calls = self.run_synthetic_runner(27, "all", probe_case=probe)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                settled = result.stdout.index("TAKUPOKE_UI_SETTLE_WAIT seconds=0")
+                self.assertLess(settled, result.stdout.index("TAKUPOKE_UI_SELECTED"))
+                self.assertTrue(any(f"-only-testing:PickerTapChecks/ApplicationChecks/{test}" in call for call in calls))
 
     def test_english_voiceover_uses_a_fresh_device_after_screen_checks(self):
         probe = "localization-screens-and-voiceover"

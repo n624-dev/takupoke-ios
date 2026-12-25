@@ -996,7 +996,9 @@ enum SimulatorEventsYearFixture {
         self.assertIn('assertRetainedChangeRows(stage: "after-relaunch")', after)
         workflow = (ROOT / ".github/workflows/application-relaunch-native-probe.yml").read_text()
         long_runner = (
-            "(matrix.probe_case == 'rows' || startsWith(matrix.probe_case, 'mapping-performance') || "
+            "(matrix.probe_case == 'rows' || matrix.probe_case == 'warning-notification-denial' || "
+            "matrix.probe_case == 'localization-notification-background' || "
+            "startsWith(matrix.probe_case, 'mapping-performance') || "
             "(matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))"
         )
         self.assertIn("timeout-minutes: ${{ " + long_runner + " && 45 || 30 }}", workflow)

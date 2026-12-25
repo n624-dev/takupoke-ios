@@ -30,7 +30,9 @@ capture_failed_simulator_screen() {
 }
 
 start_simulator_ci_trace() {
-    python3 -B tools/simulator_ci_trace.py "$1" &
+    # $2 also receives the events, for decisions the runner makes from them. The job log alone gets
+    # them otherwise: they never pass through a phase's own xcodebuild log.
+    python3 -B tools/simulator_ci_trace.py "$1" ${2:+--events "$2"} &
     simulator_ci_trace_pid=$!
     # Runner load and memory once a minute while the simulator runs (2026-12-15 user decision).
     python3 -B tools/runner_load_log.py 60 &

@@ -4,7 +4,7 @@ A fresh Simulator keeps the 3-CPU runner saturated for its first minutes, and fa
 right after the Simulator is ready. A failed case is therefore not retried immediately: every
 other phase runs first, and the failed cases run once more at the end of the job, no earlier than
 RETRY_AFTER_READY_SECONDS after the Simulator became ready. Jobs that pass never wait, except
-the two iOS Settings language cases and the notification permission case, which wait as long before
+the two iOS Settings language cases and the notification permission cases, which wait as long before
 their first try (tools/test-app-ui.sh).
 
 Only a phase whose every selected case reported a result, with test failures and no runner,
@@ -63,22 +63,20 @@ def candidates(log, expected, suite, ios, simulator=None, runtime=None):
     return sorted(set(failed))
 
 
-PERMISSION_REQUEST = "stage=notification-auth-request"
-PERMISSION_ANSWER = "stage=notification-auth-callback"
 
 
-def permission_unanswered(log, tests, suite):
-    """Whether a failed case ended while iOS had not answered its notification permission request.
+def permission_unanswered(events):
+    """Whether an app process of this Simulator boot ended without an answer to its notification permission request.
 
     SpringBoard can still show that prompt later. Uninstalling the app does not remove it, so it
-    would cover the retried case until the Simulator restarts.
+    would cover the retried case until the Simulator restarts. The events come from the device's own
+    log stream (tools/simulator_ci_trace.py), not from xcodebuild, so no case name is attached; the
+    process id separates the launches.
     """
-    for test in tests:
-        name = re.escape(f"-[PickerTapChecks.{suite} {test}]")
-        for match in re.finditer(rf"Test Case '{name}' started\.(.*?)Test Case '{name}' failed", log, re.S):
-            if match[1].count(PERMISSION_REQUEST) > match[1].count(PERMISSION_ANSWER):
-                return True
-    return False
+    unanswered = Counter()
+    for pid, stage in re.findall(r"^CI_SIMULATOR_EVENT pid=(\d+) .*\bstage=notification-auth-(request|callback)$", events, re.M):
+        unanswered[pid] += 1 if stage == "request" else -1
+    return any(count > 0 for count in unanswered.values())
 
 
 BOOT_SECONDS = 180
@@ -118,13 +116,12 @@ def main(argv=None):
     schedule.add_argument("--log", action="append", default=[])
     schedule.add_argument("tests", nargs="*")
     prompt = sub.add_parser("permission-unanswered")
-    prompt.add_argument("--log", required=True)
-    prompt.add_argument("--suite", default="ApplicationChecks")
-    prompt.add_argument("tests", nargs="+")
+    prompt.add_argument("--events", required=True)
     args = parser.parse_args(argv)
     if args.command == "permission-unanswered":
-        text = open(args.log, encoding="utf-8", errors="replace").read()
-        print("yes" if permission_unanswered(text, args.tests, args.suite) else "no")
+        # Without the trace nothing is known; keep the plain retry.
+        text = open(args.events, encoding="utf-8", errors="replace").read() if os.path.exists(args.events) else ""
+        print("yes" if permission_unanswered(text) else "no")
         return 0
     if args.command == "candidates":
         prefix = f"-only-testing:PickerTapChecks/{args.suite}/"

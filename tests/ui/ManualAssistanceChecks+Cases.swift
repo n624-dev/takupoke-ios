@@ -28,6 +28,14 @@ extension ManualAssistanceChecks {
         saveWarningEvidence(id, screenshot: app.screenshot(), label: observed.label)
     }
 
+    /// The line sits a few rows below the preview header; the lazy List omits it while it is below the
+    /// screen (51789628060, English), so scroll to it instead of asking whether it exists.
+    func requireCorrectionNotice(_ label: String) {
+        var observed = false
+        _ = visible(recoveryList.staticTexts[label], textTarget: (label, { _, _ in observed = true }))
+        XCTAssertTrue(observed, "The preview must say how many corrections it includes: " + app.debugDescription)
+    }
+
     func testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground() {
         launch()
         guard let key=fieldIDs(expectedCount:1)?.first else { return }
@@ -54,7 +62,7 @@ extension ManualAssistanceChecks {
             }
             XCTAssertEqual(uniqueLabel("manual-process-launch", in: observation), processBefore)
             requirePreview(revalidatedAfter: revalidations)
-            XCTAssertTrue(recoveryList.staticTexts[ui("元のPDFを確認して入力した1項目を含みます。", "Includes 1 entry that was checked against the original.")].exists)
+            requireCorrectionNotice(ui("元のPDFを確認して入力した1項目を含みます。", "Includes 1 entry that was checked against the original."))
             return true
         }) else { return }
         measuredStep("save-and-relaunch") {
@@ -99,7 +107,7 @@ extension ManualAssistanceChecks {
         }
         tapSubmit();requireReview((0..<3).map { "架空手確認\($0)" },comparable:true)
         openReviewPreview();requirePreview()
-        XCTAssertTrue(recoveryList.staticTexts[ui("元のPDFを確認して入力した3項目を含みます。", "Includes 3 entries that were checked against the original.")].exists)
+        requireCorrectionNotice(ui("元のPDFを確認して入力した3項目を含みます。", "Includes 3 entries that were checked against the original."))
         let navigation = app.navigationBars[recoveryBarTitle]
         let close = navigation.buttons[ui("閉じる", "Close")]
         XCTAssertTrue(close.waitForExistence(timeout:nativeStateTimeout),app.debugDescription)
@@ -199,7 +207,7 @@ extension ManualAssistanceChecks {
             assertSubmitEnabled(true)
             tapSubmit(); requireReview([subject, teacher], comparable:false)
             openReviewPreview(); requirePreview()
-            XCTAssertTrue(recoveryList.staticTexts[ui("元のPDFを確認して入力した2項目を含みます。", "Includes 2 entries that were checked against the original.")].exists)
+            requireCorrectionNotice(ui("元のPDFを確認して入力した2項目を含みます。", "Includes 2 entries that were checked against the original."))
             let detailsID = "recovery-preview-details-" + cell + "-" + lesson
             let restoredDetails = ui("教員: \(teacher) / 教室: \(originalRoom)", "Teacher: \(teacher) / Room: \(originalRoom)")
             let restoredRoom = visible(recoveryList.staticTexts[detailsID], knownID:detailsID)
