@@ -396,13 +396,16 @@ struct EventPublisherStatus {
 
     func presentation(year: Int, format: String, online: FunctionalStatusSnapshot.EventVersion?,
                       previous: SchoolEventsSourcePresentation?, at now: Date) -> SchoolEventsSourcePresentation? {
+        // The server compares no PDF for this year any more, so an earlier difference is not awaited.
+        if let previous, previous.comparisonEnded { return previous }
         let difference = previous?.updateWaiting == true ? previous?.lastSuccessAt : nil
         if isWaiting(year: year, format: format, earlierDifference: difference) {
             if let previous, previous.updateWaiting { return previous }
             let message = NSLocalizedString("学校の元PDFと配信データに差異があるため、配信元の更新待ちです。", comment: "Application label for public service monitoring and publisher status.")
+            let link = previous?.sourceLink ?? .unspecified
             return .init(message: message, warningMessage: message, lastSuccessfulMessage: nil,
                          lastSuccessAt: online?.sourceCheckedAt, receivedAt: nil, evidence: .differs,
-                         updateWaiting: true, officialSourceURL: SchoolEventsSourceStatus.officialSourceURL(for: year))
+                         updateWaiting: true, officialSourceURL: link.url(for: year), sourceLink: link)
         }
         let applicable = previous?.updateWaiting == true ? nil : previous
         if let online, online.sourceState == "matched", let checked = online.sourceCheckedAt, checked <= now,

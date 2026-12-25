@@ -856,6 +856,13 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
             .overlay(alignment: .topLeading) {
                 if ProcessInfo.processInfo.arguments.contains("--recovery-preview") { FixtureRecoveryProbe() }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if SimulatorRecoveryWarningFixture.ignoresCancellation {
+                    Button("fixture") { SimulatorRecoveryWarningFixture.released.withLock { $0 = true } }
+                        .font(.caption2).frame(minWidth: 60, minHeight: 44)
+                        .accessibilityIdentifier("fixture-release-recovery-work")
+                }
+            }
 """)
         if path.name == 'PDFRecoveryRecognition.swift':
             raster_marker = '            let raster = try RecoveryRasterGrid.fromRGBA(width: cg.width, height: cg.height, pixels: rgba, check: check)'

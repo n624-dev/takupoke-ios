@@ -121,6 +121,37 @@ extension ApplicationChecks {
         XCTAssertTrue(recoveryVisible(recoveryList.staticTexts[ui("採用する資料全体", "Full Document to Apply")]).exists)
     }
 
+    func testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd() {
+        tab(ui("設定", "Settings"))
+        openNormalRecoveryDetail()
+        openRecoveryWarningSheet()
+        // The fixture shortens both limits; the texts stay until the user or the work acts.
+        let slow = recoveryList.staticTexts["recovery-taking-long"]
+        XCTAssertTrue(slow.waitForExistence(timeout: 30), app.debugDescription)
+        captureWarningEvidence("recovery-taking-long", anchor: slow)
+        let goOn = recoveryList.buttons["recovery-continue"], cancel = recoveryList.buttons[ui("中止", "Stop")]
+        XCTAssertTrue(goOn.isHittable && cancel.isHittable, app.debugDescription)
+        goOn.tap()
+        XCTAssertTrue(slow.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(cancel.isHittable, "Continuing must keep the way to cancel: " + app.debugDescription)
+        cancel.tap()
+
+        let notEnding = recoveryList.descendants(matching: .any)["recovery-not-ending"].firstMatch
+        XCTAssertTrue(notEnding.waitForExistence(timeout: 30), app.debugDescription)
+        captureWarningEvidence("recovery-not-ending", anchor: notEnding)
+        let start = recoveryList.buttons[ui("端末内で復旧を開始", "Start On-Device Recovery")]
+        XCTAssertFalse(start.exists, "The same document must not start again while the canceled work runs")
+
+        app.buttons["fixture-release-recovery-work"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertFalse(notEnding.exists)
+        XCTAssertFalse(recoveryList.buttons[ui("この資料全体の結果を使用", "Use Results for This Entire Document")].exists,
+                       "A result that arrives after the cancel must not be shown")
+        start.tap()
+        let ready = recoveryList.staticTexts[ui("採用前に元のPDFと内容を確認してください。", "Check the original PDF and its contents before applying the recovery result.")]
+        XCTAssertTrue(ready.waitForExistence(timeout: 20), app.debugDescription)
+    }
+
     func testRecoveryModelAvailabilityAndReadFailureShowGuidance() {
         tab(ui("設定", "Settings"))
         tap(ui("端末内AIモデル", "On-Device AI Models"))
@@ -516,6 +547,15 @@ extension ApplicationChecks {
         _ = heading("追加モデルは品質評価後に提供します。OSの端末内AIが利用可能な端末では追加ダウンロードは不要です。")
         XCTAssertFalse(app.buttons["モデルをダウンロード"].exists, app.debugDescription)
         recoveryScreenshot("ios-recovery-models")
+    }
+    func testRecoveryOCRTimesAndCancellationAreRecorded() {
+        let result = app.staticTexts["fixture-ocr-timing"]
+        XCTAssertTrue(result.waitForExistence(timeout: 10), app.debugDescription)
+        let finished = expectation(for: NSPredicate(format: "label != %@", "計測中"), evaluatedWith: result)
+        wait(for: [finished], timeout: 420)
+        // The times depend on the Mac's load, so they are recorded and not judged.
+        print(result.label)
+        XCTAssertTrue(result.label.hasPrefix("SYNTHETIC_RECOVERY_TIMING ") && result.label.contains("cancel2.0="), result.label)
     }
     func testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster() {
         let result = app.staticTexts["fixture-ocr-result"]

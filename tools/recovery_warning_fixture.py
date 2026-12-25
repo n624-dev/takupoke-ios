@@ -39,6 +39,9 @@ def instrument_coordinator(text):
                             // Keep this isolated recognition input in flight until a real cancel.
                             try await Task.sleep(for: .seconds(60))
                             throw PDFParseError(code: .ambiguous, stage: .rasterInput)
+                        case .ignoreCancellation:
+                            // Like an SDK call that goes on after a cancel and returns late.
+                            await SimulatorRecoveryWarningFixture.workIgnoringCancellation()
                         case .cancelled: throw CancellationError()
                         case .native, .recognized: break
                         }''')
@@ -54,6 +57,9 @@ def instrument_coordinator(text):
 
 
 def instrument(filename, text):
+    if filename == 'RecoveryWaitWatch.swift':
+        text = once(text, '    static let slowAfter = ', '    static let slowAfter = SimulatorRecoveryWarningFixture.ignoresCancellation ? 3 : ')
+        return once(text, '    static let endingLimit = ', '    static let endingLimit = SimulatorRecoveryWarningFixture.ignoresCancellation ? 5 : ')
     if filename == 'PDFRecoveryCoordinator.swift':
         return instrument_coordinator(text)
     if filename == 'LocalRecoveryModelManager.swift':

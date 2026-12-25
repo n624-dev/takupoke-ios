@@ -32,6 +32,7 @@ final class ServiceStatusTests: XCTestCase {
         XCTAssertNotNil(expired.eventVersion(year: 2032, format: "v2", at: now), "Event evidence has its own validity period")
         var publisher = EventPublisherStatus()
         publisher.accept(snapshot, at: now)
+        let waitingPublisher = publisher
         let matched = String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: "source_differs", with: "matched")
         publisher.accept(try FunctionalStatusSnapshot.decode(Data(matched.utf8), service: .api), at: now)
         XCTAssertTrue(publisher.isWaiting(year: 2032, format: "v2"))
@@ -69,6 +70,17 @@ final class ServiceStatusTests: XCTestCase {
                                                 previous: earlier, at: now)
         XCTAssertFalse(try XCTUnwrap(reconciled).updateWaiting)
         XCTAssertNil(reconciled?.warningMessage)
+        // #222: the server compares no PDF for this year any more, so nothing is awaited from it.
+        let ended = SchoolEventsSourcePresentation(message: "照合なし", warningMessage: nil, lastSuccessfulMessage: nil,
+            lastSuccessAt: nil, receivedAt: nil, sourceLink: .ended)
+        let afterEnd = waitingPublisher.presentation(year: 2032, format: "v2", online: nil, previous: ended, at: now)
+        XCTAssertEqual(afterEnd?.comparisonEnded, true)
+        XCTAssertEqual(afterEnd?.updateWaiting, false)
+        let known = SchoolEventsSourcePresentation(message: "一致", warningMessage: nil, lastSuccessfulMessage: nil,
+            lastSuccessAt: nil, receivedAt: nil, sourceLink: .address("https://www.kagawa-nct.ac.jp/fictional/2032.pdf"))
+        XCTAssertEqual(waitingPublisher.presentation(year: 2032, format: "v2", online: nil, previous: known, at: now)?
+            .officialSourceURL?.lastPathComponent, "2032.pdf")
+        XCTAssertNil(waitingPublisher.presentation(year: 2032, format: "v2", online: nil, previous: nil, at: now)?.officialSourceURL)
     }
 
     private func node(_ id: String, _ type: String, _ attributes: [String: Any]) -> [String: Any] {

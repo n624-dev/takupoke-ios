@@ -7441,6 +7441,57 @@
         }
       }
     },
+    "このまま続ける": {
+      "comment": "Button in PDF recovery.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまま続ける"
+          }
+        }
+      }
+    },
+    "時間がかかっています。このまま続けるか、中止するかを選んでください。": {
+      "comment": "Text in PDF recovery.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is taking a while. Choose whether to continue or stop."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間がかかっています。このまま続けるか、中止するかを選んでください。"
+          }
+        }
+      }
+    },
+    "中止した処理がまだ終わっていません。アプリを終了してから、開き直してください。保存済みの内容は変わりません。": {
+      "comment": "Warning in PDF recovery.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The canceled recovery is still running. Quit the app, then open it again. Your saved data will not change."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中止した処理がまだ終わっていません。アプリを終了してから、開き直してください。保存済みの内容は変わりません。"
+          }
+        }
+      }
+    },
     "中止しました・終了待ち": {
       "comment": "Status shown for local files, distributed data, and their latest update.",
       "extractionState": "manual",
@@ -9295,6 +9346,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "元PDFの更新状況は未確認です。"
+          }
+        }
+      }
+    },
+    "この年度は、学校の元PDFとの照合を行っていません。保存済みの行事を表示しています。": {
+      "comment": "User-facing explanation of whether the original School Events PDF is up to date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events for this school year are not compared with the school’s original PDF. The saved events are shown."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この年度は、学校の元PDFとの照合を行っていません。保存済みの行事を表示しています。"
           }
         }
       }
@@ -12597,6 +12666,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校の元PDFを見る"
+          }
+        }
+      }
+    },
+    "この年度の元PDFへのリンクはありません。": {
+      "comment": "Shown in place of the link in school events.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no link to the original PDF for this school year."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この年度の元PDFへのリンクはありません。"
           }
         }
       }

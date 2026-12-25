@@ -201,32 +201,50 @@ private struct LessonRowMetrics {
 private extension View {
     /// Larger text while everything still fits; never smaller than the user's text size.
     /// `wraps` is for text that may take more lines, where only the height counts.
-    func enlargedToFit(_ enabled: Bool = true, wraps: Bool = false) -> some View {
-        modifier(EnlargedToFit(enabled: enabled, axes: wraps ? .vertical : [.horizontal, .vertical]))
+    /// `teacherLines` is for lists whose lessons get a line for the teacher who does not fit beside the room, where every row still fits.
+    func enlargedToFit(_ enabled: Bool = true, wraps: Bool = false, teacherLines: Bool = false) -> some View {
+        modifier(EnlargedToFit(enabled: enabled, axes: wraps ? .vertical : [.horizontal, .vertical], teacherLines: teacherLines))
     }
 }
 
 private extension EnvironmentValues {
     /// Set while a larger text size is tried, so that enlarging never hides a row.
     @Entry var showsEveryRow = false
+    /// Set while the lines for teachers alone are tried. Like enlarging, they never hide a row.
+    @Entry var addsTeacherLines = false
 }
 
 private struct EnlargedToFit: ViewModifier {
     @Environment(\.dynamicTypeSize) private var size
     let enabled: Bool
     let axes: Axis.Set
+    let teacherLines: Bool
 
     func body(content: Content) -> some View {
         if enabled {
+            // The larger text comes first, then the added lines, so that a teacher never makes the text smaller.
             ViewThatFits(in: axes) {
-                content.dynamicTypeSize(max(size, .accessibility1)).environment(\.showsEveryRow, true)
-                content.dynamicTypeSize(max(size, .xxxLarge)).environment(\.showsEveryRow, true)
-                content.dynamicTypeSize(max(size, .xLarge)).environment(\.showsEveryRow, true)
-                content
+                ForEach([DynamicTypeSize.accessibility1, .xxxLarge, .xLarge], id: \.self) { larger in
+                    if teacherLines { enlarged(content, larger).environment(\.addsTeacherLines, true) }
+                    enlarged(content, larger)
+                }
+                if teacherLines {
+                    // At the user's own size names may be cut, so only the height decides.
+                    ViewThatFits(in: .vertical) {
+                        content.environment(\.addsTeacherLines, true)
+                        content
+                    }
+                } else {
+                    content
+                }
             }
         } else {
             content
         }
+    }
+
+    private func enlarged(_ content: Content, _ larger: DynamicTypeSize) -> some View {
+        content.dynamicTypeSize(max(size, larger)).environment(\.showsEveryRow, true)
     }
 }
 
@@ -236,10 +254,12 @@ private struct LessonRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.rowWidth) private var width
     @Environment(\.showsEveryRow) private var isEnlarged
+    @Environment(\.addsTeacherLines) private var addsTeacherLines
     let lesson: WidgetSnapshot.Lesson
     let showsClass: Bool
     var ended = false
-    /// Adds the teacher where the line below the subject has room for it (#251).
+    /// Adds the teacher where the line below the subject has room for it, or in a line of its own where every
+    /// row still fits (#251).
     var showsTeacher = false
 
     var body: some View {
@@ -257,6 +277,13 @@ private struct LessonRow: View {
                     Text(layout.details).font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(typeSize.isAccessibilitySize && family != .systemMedium ? 2 : 1)
                         .accessibilityLabel(details(lesson.room, teacher: layout.teacher, timeBeside: layout.timeBeside))
+                }
+                if showsTeacher, addsTeacherLines, layout.teacher.isEmpty, let teacher = lesson.cell?.teacher, !teacher.isEmpty {
+                    // Several teachers are cut at the end of the line instead of keeping the whole list from fitting.
+                    let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: small)
+                    let free = width - metrics.period - metrics.time - LessonRowMetrics.spacing - LessonRowMetrics.badgeSpacing
+                    Text(teacher).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        .frame(idealWidth: max(0, min(metrics.detail(teacher), free)), alignment: .leading)
                 }
             }
             Spacer(minLength: 0)
@@ -491,6 +518,7 @@ private struct AllDayLine: View {
 /// As many rows as fit the height, trying the larger counts first, with the rest counted below.
 private struct FittingRows<Row: View>: View {
     @Environment(\.showsEveryRow) private var showsEveryRow
+    @Environment(\.addsTeacherLines) private var addsTeacherLines
     let counts: [Int]
     let total: Int
     var spacing: CGFloat = 5
@@ -501,7 +529,7 @@ private struct FittingRows<Row: View>: View {
     @ViewBuilder let row: (Int) -> Row
 
     var body: some View {
-        if showsEveryRow {
+        if showsEveryRow || addsTeacherLines {
             rows(counts.first ?? 0)
         } else {
             ViewThatFits(in: .vertical) {
@@ -548,7 +576,7 @@ struct NextLessonView: View {
         case .accessoryCircular: circular.widgetFrame()
         case .accessoryRectangular: rectangular.widgetFrame(.leading)
         case .systemSmall: small.measuresRowWidth().widgetFrame()
-        default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage).measuresRowWidth().widgetFrame()
+        default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage, teacherLines: !showsMessage).measuresRowWidth().widgetFrame()
         }
     }
 
@@ -644,14 +672,14 @@ struct NextLessonView: View {
                 if medium {
                     CompactLessonRow(lesson: lesson, showsClass: showsClass)
                 } else {
-                    LessonRow(lesson: lesson, showsClass: showsClass)
+                    LessonRow(lesson: lesson, showsClass: showsClass, showsTeacher: true)
                 }
                 if !later.isEmpty && medium {
                     WidgetHeading(text: NextLessonWidgetText.later)
                     FittingRows(counts: [4, 3, 2, 1], total: later.count, spacing: 3) { CompactLessonRow(lesson: later[$0], showsClass: showsClass) }
                 } else if !later.isEmpty {
                     WidgetHeading(text: NextLessonWidgetText.later)
-                    FittingRows(counts: Array((1...limit).reversed()), total: later.count) { LessonRow(lesson: later[$0], showsClass: showsClass) }
+                    FittingRows(counts: Array((1...limit).reversed()), total: later.count) { LessonRow(lesson: later[$0], showsClass: showsClass, showsTeacher: true) }
                 }
             }
         } else {
@@ -718,7 +746,7 @@ struct TodayTimetableView: View {
                 WidgetMessage(text: NextLessonWidgetText.stale)
             }
         }
-        .enlargedToFit(family != .systemMedium, wraps: showsMessage)
+        .enlargedToFit(family != .systemMedium, wraps: showsMessage, teacherLines: !showsMessage)
         .measuresRowWidth()
         .widgetFrame()
     }

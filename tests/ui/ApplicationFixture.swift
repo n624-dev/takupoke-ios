@@ -125,6 +125,7 @@ struct SimulatorApplication: App {
     @StateObject private var notificationAcceptance = FixtureNotificationAcceptance()
     @State private var recoveryOCRProbe = "OCR実行中"
     @State private var recoveryTableProbe = ""
+    @State private var recoveryTimingProbe = "計測中"
     @State private var recoveryOffProbe = "未実行"
     @State private var countdownNoticeProbe = "未照合"
     @State private var countdownProbeID = UUID()
@@ -350,6 +351,9 @@ struct SimulatorApplication: App {
                             if !recoveryTableProbe.isEmpty { Text(recoveryTableProbe).accessibilityIdentifier("fixture-native-table-capture") }
                         }.allowsHitTesting(false)
                     }
+                    if ProcessInfo.processInfo.arguments.contains("--recovery-timing-probe") {
+                        Text(recoveryTimingProbe).accessibilityIdentifier("fixture-ocr-timing").allowsHitTesting(false)
+                    }
                     if ProcessInfo.processInfo.arguments.contains("--theme-probe") {
                         Text(UserDefaults.standard.string(forKey: MainColor.storageKey) ?? "未設定")
                             .foregroundStyle(.clear)
@@ -428,6 +432,10 @@ struct SimulatorApplication: App {
                         do { recoveryOCRProbe = try await SimulatorRecoveryOCRFixture.check() }
                         catch { recoveryOCRProbe = "OCR検証失敗: \(error)" }
                         recoveryTableProbe=UserDefaults.standard.string(forKey:"fixture.nativeTableCapture") ?? "未取得"
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("--recovery-timing-probe") {
+                        do { recoveryTimingProbe = try await SimulatorRecoveryOCRFixture.measure() }
+                        catch { recoveryTimingProbe = "計測失敗: \(error)" }
                     }
                     guard ProcessInfo.processInfo.arguments.contains("--notification-probe") else { return }
                     for _ in 0..<40 {

@@ -1,7 +1,7 @@
 # PDF復旧・OCR・構造・Validator・端末内Provider
 
 対応関係・宣言名・実行方法のSHA-256：
-`6f761f124ca75ab3adbaf8afc1978b2ac677a16d008119468c92115bf967d0b7`
+`f21dab0c5410d1c739583e82b071bc2db78338e745df00f72046af02f3672658`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -47,6 +47,7 @@ bash tools/test-parsing.sh
 - [Vendor/LocalLlama/Sources/CLlamaRecovery/PrivateHeaders/llama.h](../../Vendor/LocalLlama/Sources/CLlamaRecovery/PrivateHeaders/llama.h)
 - [Vendor/LocalLlama/Sources/CLlamaRecovery/include/CLlamaRecovery.h](../../Vendor/LocalLlama/Sources/CLlamaRecovery/include/CLlamaRecovery.h)
 - [Takupoke/CancellationLinkedTask.swift](../../Takupoke/CancellationLinkedTask.swift)
+- [Takupoke/RecoveryWaitWatch.swift](../../Takupoke/RecoveryWaitWatch.swift)
 
 ## [tests/RecoveryBuilderTests+Calibration.swift](../../tests/RecoveryBuilderTests+Calibration.swift)
 
@@ -319,3 +320,8 @@ bash tools/test-parsing.sh
 - `testParentCancellationReachesAnAlreadySuspendedOwnedWorkerAndWaitsForCleanup`
 - `testSuccessAndOriginalFailureKeepTheirValues`
 - `testCancellationSignalsAnUnresponsiveWorkerWithoutReleasingItsOwnership`
+
+## [tests/RecoveryWaitWatchTests.swift](../../tests/RecoveryWaitWatchTests.swift)
+
+- `testLongRunAsksOnceAndOnlyWhileItRuns`
+- `testCanceledWorkIsReportedPerDocumentUntilItReallyEnds`

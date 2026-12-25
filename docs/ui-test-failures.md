@@ -1,3 +1,12 @@
+## 高負荷のジョブで4件が1回目に失敗し、やり直しで成功（2026-12-25）
+
+`94842a0f`、[実行51692955583・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51692955583)。実行全体は成功。4件とも同じジョブ内のやり直しで成功し、失敗前後の1分平均負荷は300〜440だった。負荷が原因とは確定していない。
+
+- `testTimetableWeekWarningsStackAboveACompactHeaderAndClearAfterSavedRecovery`、`ApplicationChecks+Timetable.swift:41`（警告の開閉後、値が変わるのを待つ10秒）。[iOS 27 W1](https://github.com/n624-dev/takupoke-ios/actions/runs/51692955583/job/159798848021)（430.940秒）と[iOS 26 errors-W1](https://github.com/n624-dev/takupoke-ios/actions/runs/51692955583/job/159799016804)（104.586秒）の2ジョブで同じ行。
+- `testCountdownNotificationRouteOpensCurrentDetailAndMissingTargetList`、[iOS 27 A](https://github.com/n624-dev/takupoke-ios/actions/runs/51692955583/job/159798847870)、`ApplicationChecks.swift:278`。通知からの2つの行き先は開いて閉じ、ホームへ戻った後の `Failed to terminate`。
+- `testChangedDataProducesOneLocalNotification`、同じジョブ、`ApplicationChecks+Notifications.swift:389`。通知の許可要求が `requesting=true` のまま終わらない。43767607953の記録と同じ状態。
+- 同じ実行の[small-dark-timetable](https://github.com/n624-dev/takupoke-ios/actions/runs/51692955583/job/159798848022)では、負荷451で画面の照会が長引いた後 `TAKUPOKE_UI_LOOK_AGAIN shown=true` が出て、`testMainTabsStayReadableInPortraitAndLandscape` は成功した。言語設定の2件は `TAKUPOKE_UI_SETTLE_WAIT seconds=573` の後、どちらも1回で成功した。
+
 ## 2026-12-16 公開前の試行5のジョブ一覧取得で HTTP 502
 
 - `6be70554` の[公開実行49808065031・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/49808065031/job/153462413892) は xcode-27（SDK 27.2 指定）のビルド前に停止。アプリのテストは未開始。対象は実行49676036761の試行5。GitHub API で `per_page=100` の 502 がローカルでも再現し、30件ずつの全ページ取得は成功した。サーバー側の原因は未確定。例外公開の照会だけ30件に減らし、全ページ取得とエラー時の停止を維持する。

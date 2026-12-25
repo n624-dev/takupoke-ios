@@ -423,7 +423,8 @@
         "Vendor/LocalLlama/Sources/CLlamaRecovery/PrivateHeaders/gguf.h",
         "Vendor/LocalLlama/Sources/CLlamaRecovery/PrivateHeaders/llama.h",
         "Vendor/LocalLlama/Sources/CLlamaRecovery/include/CLlamaRecovery.h",
-        "Takupoke/CancellationLinkedTask.swift"
+        "Takupoke/CancellationLinkedTask.swift",
+        "Takupoke/RecoveryWaitWatch.swift"
       ],
       "checks": [
         "tests/RecoveryBuilderTests+Calibration.swift",
@@ -439,7 +440,8 @@
         "tests/RecoveryRecertificationTests.swift",
         "tests/RecoveryStructureTests.swift",
         "tests/RecoveryTests.swift",
-        "tests/CancellationLinkedTaskTests.swift"
+        "tests/CancellationLinkedTaskTests.swift",
+        "tests/RecoveryWaitWatchTests.swift"
       ]
     },
     {

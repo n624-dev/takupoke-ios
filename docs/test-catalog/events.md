@@ -1,7 +1,7 @@
 # 学校行事API・年度別保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`fa68039e0cee25379b75a823eba9dd7c31684d542bd64827ffefa717a80e93f6`
+`fcfb4d93a072bac7d3a1f748be1ba3f0f84c457d497198b6fd5890e4e72e8c55`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -48,6 +48,7 @@ bash tools/test-parsing.sh
 - `testOldSavedResultWithoutResponseETagCanLoad`
 - `testNotModifiedRequiresMatchingSavedValidatorAndEmptyBody`
 - `testWeekdayTagRequiresAnExplicitWeekday`
+- `testWeekdayInstructionDecidesInsteadOfTheTitleAndAnUnknownOneRejectsTheResponse`
 - `testIdentifiedCalendarPreservesOneOccurrenceAndProjectsSplitRanges`
 - `testIdentifiedCalendarRejectsInvalidIDAndRangesButAcceptsReviewedEmptyPayload`
 
@@ -55,6 +56,8 @@ bash tools/test-parsing.sh
 
 - `testConcurrentDatesMatchFreshFormatters`
 - `testSourceStatusValidatesWireVersionYearHashesStatesAndFractionalDates`
+- `testOnlyTheYearsOwnOfficialPDFIsLinked`
+- `testEndedComparisonStopsWaitingAndOffersNoLink`
 - `testMetadataBindingRequiresYearAdoptedHashAndEventsVersionButNotPDFETag`
 - `testMetadataTTLIsTwelveHoursOrSixtySecondsWhileCheckingAndRejectsClockRollback`
 - `testPresentationSeparatesMatchedDifferenceUnknownFailureStalenessAndSnapshotMismatch`
@@ -70,6 +73,7 @@ bash tools/test-parsing.sh
 ## [tests/SchoolEventsSourceModelTests.swift](../../tests/SchoolEventsSourceModelTests.swift)
 
 - `testNewSchoolYearStopsAutomaticChecksButKeepsSavedEventsAndManualRefresh`
+- `testEndedComparisonClearsTheWaitWithoutRetriesOrLosingEvents`
 - `testCheckingAutomaticallyBecomesMatchedWithoutFetchingEventsAgain`
 - `testManualCheckingFollowsUpWithinSixtySecondsDuringEachPriorFailureBackoff`
 - `testManualCancellationDoesNotImmediatelyRestartExpiredAutomaticBodyRequest`

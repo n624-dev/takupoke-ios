@@ -1,7 +1,9 @@
-・ウィジェット「今日の予定」の大と特大に、場所が余るときは教員名も出すようにしました。
-・iPadでウインドウを2つ並べているとき、「時間割の更新」の通知を、iPadが選んだ側のウインドウで開くようにしました。
-・ダーク表示のアプリアイコンの背景を、iOSが用意する暗い背景に変えました。
+・PDFの復旧に時間がかかるとき、続けるか中止するかを選べるようにしました。中止した処理が終わらないときは、次にすることを案内します。
+・曜日振替の日は、行事名とは別に届く曜日の指示を使うようにしました。
+・学校行事の元PDFへのリンクは、その年度のものだけを開くようにしました。
+・ウィジェット「次の授業」の大と特大にも教員名を出し、「今日の予定」とともに、教室のない授業や教室の名前が長い授業でも、空きがあれば教員名を出すようにしました。
 
-• The large and extra large Today widgets now also show the teacher where there is room.
-• With two windows side by side on iPad, a timetable update notification now opens in the window that iPadOS chose.
-• The dark app icon now uses the dark background that iOS provides.
+• When PDF recovery takes a while, you can now choose to continue or stop. If a stopped recovery does not end, the app tells you what to do next.
+• On days that follow another weekday's timetable, the app now uses the weekday sent separately from the event name.
+• The link to the school's original event PDF now opens only the PDF for that school year.
+• The large and extra large Next Lesson widgets now also show the teacher. In these and the Today widgets, lessons with no room or a long room name show the teacher too where there is space.

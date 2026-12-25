@@ -157,6 +157,80 @@ enum SimulatorRecoveryOCRFixture {
         UserDefaults.standard.set(summary, forKey: "fixture.nativeTableCapture")
         print(summary)
     }
+    /// Seconds of the real OCR for image-only documents, and from a cancel until the work has
+    /// ended (#211). A Simulator on a shared Mac is not an iPhone; compare only with its own runs.
+    static func measure() async throws -> String {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "takupoke-ocr-timing-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let clock = ContinuousClock()
+        func seconds(_ duration: Duration) -> String {
+            String(format: "%.1f", Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18)
+        }
+        var values = [String]()
+        // Twelve pages is the most that recovery accepts.
+        for pages in [1, 4, 12] {
+            let url = try denseTable(root, pages: pages)
+            var layouts = "ok"
+            let time = try await clock.measure {
+                let draft = try await PDFRecoveryRecognition.acquire(url, only: nil, check: {})
+                do { _ = try draft.capturedLayouts(check: {}) } catch { layouts = "refused" }
+            }
+            values.append("pages\(pages)=\(seconds(time)):\(layouts)")
+        }
+        let url = try denseTable(root, pages: 4)
+        for delay in [0.3, 1.0, 2.0] {
+            let worker = Task.detached(priority: .userInitiated) {
+                _ = try await PDFRecoveryRecognition.acquire(url, only: nil, check: { try Task.checkCancellation() })
+            }
+            let waiter = Task { try await CancellationLinkedTask.value(of: worker) }
+            try await Task.sleep(for: .seconds(delay))
+            var outcome = "finished"
+            let time = await clock.measure {
+                waiter.cancel()
+                if case .failure(let error) = await waiter.result {
+                    let code = error as NSError
+                    outcome = error is CancellationError ? "cancelled" : "failed(\(code.domain):\(code.code))"
+                }
+            }
+            // "finished" had ended before the cancel. Vision may report a cancel with an error of its own.
+            values.append("cancel\(delay)=\(seconds(time)):\(outcome)")
+        }
+        return "SYNTHETIC_RECOVERY_TIMING " + values.joined(separator: " ")
+    }
+
+    /// Landscape A4 pages of small fictional text in a ruled 11 by 24 grid, without any text layer.
+    private static func denseTable(_ root: URL, pages: Int) throws -> URL {
+        let size = CGSize(width: 842, height: 595)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let columns = 11, rows = 24, width = 800.0 / 11, height = 552.0 / 24
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let cell = CGRect(x: 21 + Double(column) * width, y: 21 + Double(row) * height,
+                                      width: width, height: height)
+                    UIColor.black.setStroke()
+                    context.stroke(cell)
+                    ("架空科目\(row + 1)-\(column + 1)" as NSString).draw(
+                        in: cell.insetBy(dx: 3, dy: 5),
+                        withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: UIColor.black])
+                }
+            }
+        }
+        let url = root.appendingPathComponent("fictional-dense-\(pages).pdf")
+        try UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).writePDF(to: url) { context in
+            for _ in 0..<pages {
+                context.beginPage()
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+        }
+        return url
+    }
     static func check() async throws -> String {
         UserDefaults.standard.removeObject(forKey: "fixture.nativeTableCapture")
         for key in [

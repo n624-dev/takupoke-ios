@@ -1,7 +1,7 @@
 # カウントダウン・日付・通知・保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`4ed558d6e4a958fdad14e6f056e9d6f3f039b81cebc24a9e51a4b784fb8bf4af`
+`bc4b2998f8e7c5246309ee63c72e6360a7ca391f0c8448742e42be6bbffb4aa3`
 
 環境：Linux Swift／iOS 26.5・27.0シミュレータ
 
@@ -49,6 +49,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 ## [tests/SchoolEventsSourceModelTests.swift](../../tests/SchoolEventsSourceModelTests.swift)
 
 - `testNewSchoolYearStopsAutomaticChecksButKeepsSavedEventsAndManualRefresh`
+- `testEndedComparisonClearsTheWaitWithoutRetriesOrLosingEvents`
 - `testCheckingAutomaticallyBecomesMatchedWithoutFetchingEventsAgain`
 - `testManualCheckingFollowsUpWithinSixtySecondsDuringEachPriorFailureBackoff`
 - `testManualCancellationDoesNotImmediatelyRestartExpiredAutomaticBodyRequest`

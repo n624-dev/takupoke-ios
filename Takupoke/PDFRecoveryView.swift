@@ -28,8 +28,21 @@ struct PDFRecoveryView: View {
                     Text("学校の資料・OCR文字・授業情報は端末内で処理され、外部のAIへ送信されません。")
                         .font(.subheadline).foregroundStyle(.secondary)
                     if coordinator.endingRecovery.contains(kind) {
-                        Text("中止しました。端末内復旧の終了を待っています。")
-                    } else if coordinator.running { LoadingRow(verbatimTitle:coordinator.status,cancel:{ coordinator.cancel() }) }
+                        if coordinator.wait.notEnding.contains(kind) {
+                            InlineWarning("中止した処理がまだ終わっていません。アプリを終了してから、開き直してください。保存済みの内容は変わりません。")
+                                .accessibilityIdentifier("recovery-not-ending")
+                        } else {
+                            Text("中止しました。端末内復旧の終了を待っています。")
+                        }
+                    } else if coordinator.running {
+                        LoadingRow(verbatimTitle:coordinator.status,cancel:{ coordinator.cancel() })
+                        if coordinator.wait.takingLong {
+                            Text("時間がかかっています。このまま続けるか、中止するかを選んでください。")
+                                .font(.callout).accessibilityIdentifier("recovery-taking-long")
+                            Button("このまま続ける") { coordinator.continueWaiting() }
+                                .accessibilityIdentifier("recovery-continue")
+                        }
+                    }
                     else if let failure = coordinator.failure { InlineWarning(verbatim: failure) }
                     else { Text(coordinator.status) }
                 }

@@ -370,6 +370,20 @@
         "position": "current"
       }
     ],
+    "testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd": [
+      {
+        "id": "recovery-taking-long",
+        "screen": "PDF recovery",
+        "state": "taking-long",
+        "position": "current"
+      },
+      {
+        "id": "recovery-not-ending",
+        "screen": "PDF recovery",
+        "state": "not-ending",
+        "position": "current"
+      }
+    ],
     "testRecoveryWarningsShowCancellationAndRestart": [
       {
         "id": "recovery-ocr-user-cancelled",
@@ -2353,6 +2367,8 @@
     "recovery-model-unavailable",
     "recovery-ocr-cancelled",
     "recovery-ocr-failed",
+    "recovery-taking-long",
+    "recovery-not-ending",
     "recovery-ocr-user-cancelled",
     "recovery-preview-adopted",
     "recovery-parallel-preview",

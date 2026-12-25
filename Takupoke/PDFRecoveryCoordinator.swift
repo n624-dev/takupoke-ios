@@ -16,8 +16,10 @@ struct RecoveryManualReview: Identifiable {
 
 @MainActor
 final class PDFRecoveryCoordinator: ObservableObject {
-    @Published private(set) var running = false
-    @Published private(set) var endingRecovery = Set<RecoveryDocumentKind>()
+    @Published private(set) var running = false { didSet { if running != oldValue { waits.runningChanged(running) } } }
+    @Published private(set) var endingRecovery = Set<RecoveryDocumentKind>() { didSet { waits.endingChanged(endingRecovery) } }
+    @Published private(set) var wait = RecoveryWaitWatch<RecoveryDocumentKind>.State()
+    private let waits = RecoveryWaitWatch<RecoveryDocumentKind>(slowAfter: RecoveryWaitLimits.slowAfter, endingLimit: RecoveryWaitLimits.endingLimit)
     private var recoveryWorkers: [RecoveryDocumentKind: UUID] = [:]
     @Published private(set) var previewNeedsRevalidation = false
     @Published private(set) var status = ""
@@ -46,6 +48,7 @@ final class PDFRecoveryCoordinator: ObservableObject {
     private var aiTicket = LocalAIFeaturePolicy.capture()
     private var permissionObserver: NSObjectProtocol?
     init() {
+        waits.publish = { [weak self] in self?.wait = $0 }
         permissionObserver = NotificationCenter.default.addObserver(forName: LocalAIFeaturePolicy.changed, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -57,6 +60,8 @@ final class PDFRecoveryCoordinator: ObservableObject {
     deinit { if let permissionObserver { NotificationCenter.default.removeObserver(permissionObserver) } }
     private var pendingPages: RecoveryPreparedPages?
     private var previewRasters = [Int:RecoveryRasterGrid]()
+
+    func continueWaiting() { waits.continueWaiting() }
 
     func start(_ kind: RecoveryDocumentKind) {
         guard !running, recoveryWorkers[kind] == nil else { return }

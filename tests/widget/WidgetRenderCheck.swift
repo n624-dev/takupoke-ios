@@ -56,11 +56,16 @@ enum RenderCheck {
         var passed = true
         // The first text and image load fonts and the renderer, which is not a widget's own cost.
         _ = image(AnyView(Text(verbatim: "架空")), size: CGSize(width: 100, height: 100), scheme: .light, type: .large)
-        for (kind, personal) in kinds.map({ ($0, false) }) + kinds.filter(\.personal).map({ ($0, true) }) {
-            let snapshot = personal ? withPersonalEvents(plain) : plain
+        // The third round measures the most rows with a line for every teacher.
+        var rounds: [(kind: Kind, personal: Bool, roomless: Bool)] = kinds.map { ($0, false, false) }
+        rounds += kinds.filter { $0.personal }.map { ($0, true, false) }
+        rounds += kinds.filter { $0.personal && $0.lessons }.map { ($0, true, true) }
+        for (kind, personal, roomless) in rounds {
+            let events = personal ? withPersonalEvents(plain) : plain
+            let snapshot = roomless ? withoutRooms(events, lessons: 0..<4) : events
             let dates = [now] + snapshot.timelineDates(after: now, lessons: kind.lessons, events: kind.lessons)
             for family in kind.families {
-                let variant = personal ? "personal-" : ""
+                let variant = (personal ? "personal-" : "") + (roomless ? "roomless-" : "")
                 func draw(_ date: Date, of snapshot: WidgetSnapshot = snapshot, scheme: ColorScheme = .light, type: DynamicTypeSize = .large, narrow: Bool = false) -> UIImage? {
                     image(AnyView(kind.view(SnapshotEntry(date: date, snapshot: snapshot)).environment(\.renderFamily, family)),
                           size: size(family, narrow: narrow), scheme: scheme, type: type, padding: lock.contains(family) ? 0 : 18)
@@ -88,6 +93,11 @@ enum RenderCheck {
                         images[name] = draw(date(21, hour, minute))
                         images[name + "-dark"] = draw(date(21, hour, minute), scheme: .dark)
                     }
+                }
+                if kind.lessons && !personal && [.systemLarge, .systemExtraLarge].contains(family) {
+                    // Two lessons without rooms, one with several teachers, and a full day of them.
+                    images["no-rooms"] = draw(date(21, 10, 35), of: withoutRooms(snapshot, lessons: 1..<3))
+                    images["no-rooms-full"] = draw(now, of: withoutRooms(snapshot, lessons: 0..<4))
                 }
                 if home.contains(family) { images["large-text"] = draw(now, type: .accessibility2) }
                 if personal {
@@ -194,6 +204,20 @@ enum RenderCheck {
             result.days[3].lessons[last].endPeriod = 7
             result.days[3].lessons[last].minutes = .init(870..<915)
             result.days[3].personal?.append(timed("架空の発表", 870, 915, green))
+        }
+        return result
+    }
+
+    private static func withoutRooms(_ plain: WidgetSnapshot, lessons: Range<Int>) -> WidgetSnapshot {
+        var result = plain
+        for day in result.days.indices where !result.days[day].lessons.isEmpty {
+            result.days[day].lessons = result.days[day].lessons[lessons].map {
+                var lesson = $0
+                lesson.room = ""; lesson.otherRooms = nil
+                lesson.cell?.room = ""; lesson.cell?.otherRooms = nil
+                if lesson.startPeriod == 3 { lesson.cell?.teacher = "架空教員A,架空教員B,架空教員C,架空教員D,架空教員E" }
+                return lesson
+            }
         }
         return result
     }

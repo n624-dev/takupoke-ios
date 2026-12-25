@@ -507,6 +507,39 @@ final class SchoolEventsAPITests: XCTestCase {
 }
 
 extension SchoolEventsAPITests {
+    func testWeekdayInstructionDecidesInsteadOfTheTitleAndAnUnknownOneRejectsTheResponse() throws {
+        func body(_ instruction: String?, title: String = "架空振替日", tag: String = "曜日振替", version: String = "v2") -> Data {
+            let extra = instruction.map { ",\"timetable\":" + $0 } ?? ""
+            let hash = String(repeating: "a", count: 64)
+            let dates = version == "v2" ? "\"eventId\":\"fictional-1\",\"ranges\":[{\"startDate\":\"2032-10-04\",\"endDate\":\"2032-10-04\"}]"
+                : "\"startDate\":\"2032-10-04\",\"endDate\":\"2032-10-04\""
+            return Data(("{\"version\":\"\(version)\",\"schoolYear\":2032,\"sourcePdfSha256\":\"\(hash)\",\"events\":[{"
+                + dates + ",\"title\":\"\(title)\",\"tag\":\"\(tag)\"\(extra)}]}").utf8)
+        }
+        func weekday(_ data: Data) throws -> Int? {
+            let payload = try SchoolEventsPayload.decode(data, requestedYear: 2032)
+            // The saved copy is encoded again, so the instruction must survive that.
+            let saved = try SchoolEventsPayload.decode(JSONEncoder().encode(payload), requestedYear: 2032)
+            XCTAssertEqual(saved, payload)
+            XCTAssertEqual(saved.projectedEvents.map(\.classification), payload.projectedEvents.map(\.classification))
+            return payload.projectedEvents.first?.classification?.scheduleDay
+        }
+        for day in 1...5 {
+            XCTAssertEqual(try weekday(body("{\"type\":\"weekday\",\"weekday\":\(day)}")), day)
+        }
+        XCTAssertEqual(try weekday(body("{\"type\":\"weekday\",\"weekday\":4}", title: "月曜日授業")), 4)
+        XCTAssertEqual(try weekday(body(nil, title: "月曜日授業")), 1)
+        XCTAssertEqual(try weekday(body(nil, title: "月曜日授業", version: "v1")), 1)
+        // An instruction this app does not know is never replaced by the title.
+        for instruction in ["{\"type\":\"future\"}", "{\"type\":\"future\",\"weekday\":1}", "{\"type\":\"weekday\"}",
+                            "{\"type\":\"weekday\",\"weekday\":0}", "{\"type\":\"weekday\",\"weekday\":6}",
+                            "{\"type\":\"weekday\",\"weekday\":\"1\"}", "\"weekday\"", "{}"] {
+            XCTAssertThrowsError(try weekday(body(instruction, title: "月曜日授業")), instruction)
+        }
+        XCTAssertThrowsError(try weekday(body(nil)), "Neither an instruction nor a readable title")
+        XCTAssertThrowsError(try weekday(body("{\"type\":\"weekday\",\"weekday\":1}", tag: "行事")))
+    }
+
     func testIdentifiedCalendarPreservesOneOccurrenceAndProjectsSplitRanges() throws {
         let item = SchoolEventsPayload.IdentifiedEvent(eventId: "fixed-test-001", title: "架空分割試験", tag: "テスト",
             ranges: [.init(startDate: "2032-06-04", endDate: "2032-06-04"),

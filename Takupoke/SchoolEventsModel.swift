@@ -323,8 +323,10 @@ final class SchoolEventsModel: ObservableObject {
         if let followUp = state.followUpAt { return followUp }
         let cached = sourceStatuses[current.payload.schoolYear].flatMap { $0.matches(current) ? $0 : nil }
         let regular: Date
-        if let cached, cached.receivedAt <= date, !cached.response.checking, !cached.response.stale,
-           cached.response.status == .matched || cached.response.status == .source_differs {
+        // The server marks an ended comparison as stale and unknown; it is still a settled answer.
+        if let cached, cached.receivedAt <= date, cached.response.sourceLink == .ended ||
+            (!cached.response.checking && !cached.response.stale &&
+             (cached.response.status == .matched || cached.response.status == .source_differs)) {
             regular = cached.nextRegularCheck
         } else if let cached, cached.response.checking, cached.receivedAt <= date, state.source.retryAt == nil {
             regular = cached.receivedAt.addingTimeInterval(60)
@@ -547,7 +549,7 @@ final class SchoolEventsModel: ObservableObject {
             SchoolEventsSourceStatus.date(status.nextAttemptAt).map { $0 > date } != false &&
             observation.map { date.timeIntervalSince($0) >= 0 && date.timeIntervalSince($0) < 86_400 } == true
         let afterFailure = state.source.firstFailureAt
-        if eligible && (afterFailure == nil || observation.map { $0 >= afterFailure! } == true) {
+        if status.sourceLink == .ended || eligible && (afterFailure == nil || observation.map { $0 >= afterFailure! } == true) {
             state.source = SchoolEventsRetry()
             state.followUpAt = nil; state.followUpsRemaining = nil
             state.targetMismatch = false

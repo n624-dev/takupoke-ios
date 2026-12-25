@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`4143606e68b46f776ae701291e459d0919d016a738ce21be191aa29b5b37fa82`
+`3ea79adc6c0bdec5b9e6ec88524460bc6046024f18f1daa89d5a481f1740dc0c`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -201,6 +201,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 
 - `testRecoveryWarningsShowMissingSourceAndFailedOCR`
 - `testRecoveryWarningsShowCancellationAndRestart`
+- `testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd`
 - `testRecoveryModelAvailabilityAndReadFailureShowGuidance`
 - `testRecoveryModelRuntimeFailureCanRetry`
 - `testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry`
@@ -208,6 +209,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption`
 - `testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis`
 - `testRecoveryClosingKeepsFormalAndModelManagementIsAccessible`
+- `testRecoveryOCRTimesAndCancellationAreRecorded`
 - `testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster`
 
 ## [tests/ui/ApplicationChecks+Settings.swift](../../tests/ui/ApplicationChecks+Settings.swift)

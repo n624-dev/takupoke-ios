@@ -118,6 +118,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
                 "--recovery-preview", "--recovery-exam", "--fixture-input-trace",
             ],
             "testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster": ["--recovery-ocr-probe"],
+            "testRecoveryOCRTimesAndCancellationAreRecorded": ["--recovery-timing-probe"],
             "testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork": [
                 "--selection-snapshot", "--normal-only",
             ],
@@ -161,6 +162,9 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testRecoveryWarningsShowCancellationAndRestart": [
                 "--recovery-warning", "--recovery-warning-cancel", "--fixture-input-trace",
+            ],
+            "testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd": [
+                "--recovery-warning", "--recovery-warning-ignores-cancel", "--fixture-input-trace",
             ],
             "testRecoveryModelAvailabilityAndReadFailureShowGuidance": [
                 "--recovery-warning", "--recovery-warning-model", "--fixture-input-trace",

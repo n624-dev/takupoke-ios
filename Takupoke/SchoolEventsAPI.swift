@@ -26,6 +26,23 @@ struct SchoolEventsPayload: Codable, Equatable {
         let endDate: String
         let title: String
         let tag: String
+        /// Carried over from the v2 event this date range belongs to; v1 has no such field.
+        var timetable: TimetableInstruction? = nil
+
+        private enum CodingKeys: String, CodingKey { case startDate, endDate, title, tag }
+    }
+
+    /// How the timetable changes on the event's dates, separate from the event's title (#239).
+    /// Only a weekday is known. Any other instruction makes the whole response invalid, so that
+    /// the previously saved events stay in use instead of a guess.
+    struct TimetableInstruction: Codable, Equatable {
+        let type: String
+        let weekday: Int?
+
+        var replacementWeekday: Int? {
+            guard type == "weekday", let weekday, (1...5).contains(weekday) else { return nil }
+            return weekday
+        }
     }
 
     struct Range: Codable, Equatable {
@@ -38,6 +55,7 @@ struct SchoolEventsPayload: Codable, Equatable {
         let title: String
         let tag: String
         let ranges: [Range]
+        var timetable: TimetableInstruction? = nil
 
         var id: String { eventId }
     }
@@ -51,7 +69,8 @@ struct SchoolEventsPayload: Codable, Equatable {
     var format: SchoolEventsFormat? { SchoolEventsFormat(rawValue: version) }
     var events: [Event] {
         legacyEvents ?? identifiedEvents?.flatMap { event in
-            event.ranges.map { Event(startDate: $0.startDate, endDate: $0.endDate, title: event.title, tag: event.tag) }
+            event.ranges.map { Event(startDate: $0.startDate, endDate: $0.endDate, title: event.title, tag: event.tag,
+                                     timetable: event.timetable) }
         } ?? []
     }
 
@@ -120,7 +139,7 @@ struct SchoolEventsPayload: Codable, Equatable {
             var ids = Set<String>(), rangeCount = 0
             for event in identifiedEvents {
                 guard Self.validEventID(event.eventId), ids.insert(event.eventId).inserted,
-                      Self.validTitle(event.title, tag: event.tag), !event.ranges.isEmpty else { return false }
+                      Self.validContent(event.title, tag: event.tag, timetable: event.timetable), !event.ranges.isEmpty else { return false }
                 rangeCount += event.ranges.count
                 guard rangeCount <= 2_000 else { return false }
                 for (previous, next) in zip(event.ranges, event.ranges.dropFirst()) {
@@ -132,14 +151,23 @@ struct SchoolEventsPayload: Codable, Equatable {
             guard let start = SchoolDate(iso8601: event.startDate),
                   let end = SchoolDate(iso8601: event.endDate),
                   startOfYear <= start, start <= end, end <= endOfYear,
-                  Self.validTitle(event.title, tag: event.tag) else { return false }
+                  Self.validContent(event.title, tag: event.tag, timetable: event.timetable) else { return false }
             return true
         }
     }
 
-    private static func validTitle(_ title: String, tag: String) -> Bool {
-        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.count <= 200
-            && supportedTags.contains(tag) && (tag != "曜日振替" || overrideDay(title) != nil)
+    private static func validContent(_ title: String, tag: String, timetable: TimetableInstruction?) -> Bool {
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 200,
+              supportedTags.contains(tag) else { return false }
+        guard tag == "曜日振替" else { return timetable == nil }
+        return replacementWeekday(title, timetable: timetable) != nil
+    }
+
+    /// The instruction decides when there is one, even an unusable one; the title is read only
+    /// for responses without it (v1, and v2 saved before the field existed).
+    private static func replacementWeekday(_ title: String, timetable: TimetableInstruction?) -> Int? {
+        if let timetable { return timetable.replacementWeekday }
+        return overrideDay(title)
     }
 
     static func validEventID(_ id: String) -> Bool {
@@ -171,7 +199,7 @@ struct SchoolEventsPayload: Codable, Equatable {
             case "行事（授業なし）": classification = .init(type: .schoolEventNoClass)
             case "補講日": classification = .init(type: .supplementary)
             case "曜日振替": classification = .init(type: .weekdayOverride,
-                                                scheduleDay: Self.overrideDay(item.title))
+                                                scheduleDay: Self.replacementWeekday(item.title, timetable: item.timetable))
             default: classification = .init(type: .special)
             }
             return PDFSchoolEvent(date: item.startDate, scope: "全クラス", title: item.title, page: 0,

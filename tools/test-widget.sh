@@ -85,10 +85,11 @@ for language in ja en; do
     mkdir -p "$output/$language"
     cp "$data"/Documents/widgets/*.png "$output/$language/" || status=1
     rm -rf "$data/Documents/widgets"
-    # 26 sizes of the six widgets, and 5 of the two widgets that also show personal events.
+    # 26 sizes of the six widgets, 5 of the two widgets that also show personal events,
+    # and 3 of the one that then also gives every teacher a line.
     drawn="$(grep -c '^TAKUPOKE_WIDGET_RENDER ok ' "$log" || true)"
-    if [[ "$drawn" != 31 ]] || ! grep -q '^TAKUPOKE_WIDGET_COMPLETE passed=true' "$log"; then
-        printf 'Widget drawing %s: %s of 31 sizes were drawn within the limits, or an image is missing\n' "$language" "$drawn" >&2
+    if [[ "$drawn" != 34 ]] || ! grep -q '^TAKUPOKE_WIDGET_COMPLETE passed=true' "$log"; then
+        printf 'Widget drawing %s: %s of 34 sizes were drawn within the limits, or an image is missing\n' "$language" "$drawn" >&2
         status=1
     fi
 done

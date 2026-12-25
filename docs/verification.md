@@ -1,3 +1,27 @@
+## 2026-12-25 大・特大のウィジェットの教員名（#251、未公開）
+
+- 0.1.674の実機で、「次の授業」の大に教員名が出ないと報告があった。教員名の対象は「今日の予定」だけで、その「今日の予定」でも、教室のない授業には教員名を付ける行がなく、教室の名前が長い授業では右に入らなかった。
+- 「次の授業」も対象にし、教室の右に入らない授業と教室のない授業には、教員名だけの行を足す。文字の大きさと行の数を優先する。
+- `WidgetRenderCheck` に、教室のない2つの授業（教員5人を含む）と、4つの授業の画像を足した。Macでの描画は未確認。
+
+## 2026-12-25 復旧の終了待ち・曜日振替の指示・元PDFのリンク（#211・#239・#222、未公開）
+
+- #211：`RecoveryWaitWatch` を追加。`tests/RecoveryWaitWatchTests.swift` で時間の数え方と表示の条件を、`tests/test_manual_input_lifecycle.py` で実際の `start`・`cancel`・`recoveryWorkerFinished` を「中止しても止まらない認識」につなぎ、同じ資料を再開できないこと、別の資料は復旧できること、遅れた結果を使わないことを確認する。画面は `testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd` で確認する。
+- 案内を出す2分と1分は仮の値。`testRecoveryOCRTimesAndCancellationAreRecorded` で、架空の画像だけのPDF（1・4・12ページ）の認識時間と、中止から終了までの時間を記録する。Macのシミュレーターの値で、実機の速さではない。
+- #239：`timetable` の曜日を行事名より優先する。未知の指示は応答全体を拒否する。
+- #222：`sourceUrl` の有無・`null`・公式サイト以外のURLを区別する。
+- APIを先に本番へ反映した（[takupoke-api #105](https://github.com/n624-dev/takupoke-api/pull/105)、`edc795f9`）。本番のv1の本文は反映前と同じで、v2の曜日振替7件に `timetable` が付き、照合状態に `sourceUrl` が返り、前回の照合結果も残っていた。
+- 差分レビュー（別エージェント）の指摘を直した：照合を終えた年度で確認を繰り返し得た点、新しい行事データを受けた後に2026年度のリンクが戻り得た点、同じ年度に不要な警告が出得た点、中止の測定で終わり方を区別していなかった点、`tools/test-widget.sh` の枚数。
+- Linuxで `swift test` の959件が成功した。Pythonのテストは577件が成功し、`test_application_ui_runner` は手元で同時に動かし過ぎて9件が15秒の制限を超えたため、LinuxのCIで確認する。
+- 未確認：Macでの表示と測定、アプリから本番のAPIへの接続。
+
+## 2026-12-25 0.1.674 の公開（94842a0f）
+
+- Linuxのテスト（[51692309312](https://github.com/n624-dev/takupoke-ios/actions/runs/51692309312)）と、選んだMacのテスト（[51692955583](https://github.com/n624-dev/takupoke-ios/actions/runs/51692955583)、試行1）が成功。4件はジョブ内のやり直しで成功した（`docs/ui-test-failures.md`）。
+- 「今日の予定」の大・特大、小さいiPhoneのダーク、通知から開く画面、言語の切り替えの画像を目で確認し、問題はなかった。
+- 利用者の承認で、全体のテストとファイル選択の画面のテストを省いて[公開](https://github.com/n624-dev/takupoke-ios/actions/runs/51702666544)。配信元の版・サイズと、IPA内のアプリとウィジェットの版（0.1.674／674.1）が一致した。
+- 未確認：ホーム画面でのダークのアイコン、実機のiPadで2つのウインドウを並べて通知から開く動き。
+
 ## 2026-12-25 ダークのアプリアイコンの背景
 
 - `Takupoke/AppIcon.icon/icon.json` のダークの背景を、固定の1色（#18181B）から `system-dark` に変えた。iOSが用意する暗い背景を使い、色は指定しない。明るい表示と前景は変えていない。

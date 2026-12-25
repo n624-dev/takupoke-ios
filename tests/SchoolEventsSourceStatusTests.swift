@@ -58,6 +58,56 @@ final class SchoolEventsSourceStatusTests: XCTestCase {
         XCTAssertEqual(try SchoolEventsSourceStatus.decode(wire(status: "unavailable"), year: 2032).lastSuccessfulStatus, .matched)
     }
 
+    private func wire(link: Any?, differs: Bool = true, year: Int = 2032) throws -> Data {
+        let state = differs ? "source_differs" : "unknown"
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: wire(status: state, success: differs ? state : nil,
+            date: differs ? "2032-05-01T03:04:05.842Z" : nil, year: year)) as? [String: Any])
+        if let link { object["sourceUrl"] = link }
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    func testOnlyTheYearsOwnOfficialPDFIsLinked() throws {
+        func link(_ value: Any?, year: Int = 2032) throws -> SchoolEventsSourcePresentation {
+            let response = try SchoolEventsSourceStatus.decode(wire(link: value, year: year), year: year)
+            XCTAssertEqual(try SchoolEventsSourceStatus.decode(JSONEncoder().encode(response), year: year), response)
+            return .make(saved: saved(year: year), cached: .init(receivedAt: instant, response: response), error: nil, now: instant)
+        }
+        let official = "https://www.kagawa-nct.ac.jp/fictional/2032.pdf"
+        XCTAssertEqual(try link(official).officialSourceURL?.absoluteString, official)
+        XCTAssertTrue(try link(official).updateWaiting)
+        for refused in ["http://www.kagawa-nct.ac.jp/a.pdf", "https://example.invalid/a.pdf", "https://kagawa-nct.ac.jp.example.invalid/a.pdf",
+                        "https://www.kagawa-nct.ac.jp@example.invalid/a.pdf", "https://user@www.kagawa-nct.ac.jp/a.pdf",
+                        "https://www.kagawa-nct.ac.jp:8443/a.pdf", "https://www.kagawa-nct.ac.jp\\@example.invalid/a.pdf",
+                        "javascript:alert(1)", "/a.pdf", ""] {
+            let value = try link(refused)
+            XCTAssertNil(value.officialSourceURL, refused)
+            XCTAssertTrue(value.updateWaiting, "The comparison result stays usable: " + refused)
+        }
+        // Without the field only the built-in year has a link; no year borrows another year's.
+        XCTAssertNil(try link(nil).officialSourceURL)
+        XCTAssertNotNil(try link(nil, year: 2026).officialSourceURL)
+        XCTAssertThrowsError(try SchoolEventsSourceStatus.decode(wire(link: 1), year: 2032))
+    }
+
+    func testEndedComparisonStopsWaitingAndOffersNoLink() throws {
+        let differs = SavedSchoolEventsSourceStatus(receivedAt: instant,
+            response: try .decode(wire(link: "https://www.kagawa-nct.ac.jp/a.pdf", year: 2026), year: 2026))
+        let ended = SavedSchoolEventsSourceStatus(receivedAt: instant.addingTimeInterval(60),
+            response: try .decode(wire(link: NSNull(), differs: false, year: 2026), year: 2026), previous: differs)
+        XCTAssertNil(ended.previousSuccess)
+        XCTAssertTrue(ended.isValid(year: 2026))
+        let shown = SchoolEventsSourcePresentation.make(saved: saved(year: 2026), cached: ended, error: nil,
+            now: instant.addingTimeInterval(72 * 3_600), firstFailureAt: instant)
+        XCTAssertTrue(shown.comparisonEnded)
+        XCTAssertFalse(shown.updateWaiting); XCTAssertFalse(shown.warning)
+        XCTAssertNil(shown.officialSourceURL, "The built-in address may hold another year's PDF by now")
+        XCTAssertEqual(shown.evidence, .unknown)
+        XCTAssertTrue(shown.message.contains("照合を行っていません"))
+        let newer = SchoolEventsSourcePresentation.make(saved: saved(year: 2026, version: "sha256-" + String(repeating: "d", count: 64)),
+            cached: ended, error: nil, now: instant.addingTimeInterval(72 * 3_600), firstFailureAt: instant)
+        XCTAssertTrue(newer.comparisonEnded); XCTAssertNil(newer.officialSourceURL); XCTAssertNil(newer.warningMessage)
+    }
+
     func testMetadataBindingRequiresYearAdoptedHashAndEventsVersionButNotPDFETag() throws {
         let status = try SchoolEventsSourceStatus.decode(wire(), year: 2032)
         XCTAssertTrue(status.matches(saved(tag: "\"changed-etag-only\"")))

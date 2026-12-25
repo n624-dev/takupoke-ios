@@ -45,6 +45,7 @@ private final class SourceStatusScenario {
     var checking = false
     var stale = false
     var sourceDifference = false
+    var ended = false
     var successAt = "2032-05-01T03:04:05.842Z"
     var nextAttemptAt = "2032-05-02T03:04:05.842Z"
     var started: XCTestExpectation?
@@ -84,6 +85,13 @@ private final class SourceStatusScenario {
         lock.lock(); let values = held; held = []; lock.unlock()
         for value in values { reply(value) }
     }
+    /// The server's answer for a year whose comparison it has ended.
+    private static func ended(_ data: Data) -> Data {
+        var value = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+        for key in ["sourceUrl", "lastSuccessfulStatus", "lastSuccessAt", "lastAttemptAt", "nextAttemptAt"] { value[key] = NSNull() }
+        value["status"] = "unknown"; value["stale"] = true
+        return try! JSONSerialization.data(withJSONObject: value)
+    }
     private func reply(_ transport: SourceStatusTransport) {
         let url = transport.request.url!
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
@@ -102,7 +110,7 @@ private final class SourceStatusScenario {
                 "status": state, "lastSuccessfulStatus": state, "lastSuccessAt": successAt,
                 "lastAttemptAt": successAt, "nextAttemptAt": nextAttemptAt,
                 "checking": checking, "stale": stale])
-            transport.finish(status: statusHTTP, data: data)
+            transport.finish(status: statusHTTP, data: ended ? Self.ended(data) : data)
         }
     }
 }
@@ -204,6 +212,33 @@ final class SchoolEventsSourceModelTests: XCTestCase {
         XCTAssertEqual(model.saved[2032]?.payload, prior.payload)
         XCTAssertNil(model.checkSource(year: 2032))
         XCTAssertEqual(fixture.network.unexpected, 0)
+    }
+
+    func testEndedComparisonClearsTheWaitWithoutRetriesOrLosingEvents() async throws {
+        let f = try Fixture()
+        defer { f.clean() }
+        f.network.sourceDifference = true
+        await f.model.checkSource(year: 2032, force: true)?.value
+        XCTAssertTrue(try XCTUnwrap(f.model.sourcePresentation(year: 2032)).updateWaiting)
+        let events = f.model.saved[2032]?.payload
+        f.network.ended = true
+        f.now.addTimeInterval(1)
+        let succeeded = await f.model.checkSource(year: 2032, force: true)?.value
+        XCTAssertEqual(succeeded, true)
+        let shown = try XCTUnwrap(f.model.sourcePresentation(year: 2032))
+        XCTAssertTrue(shown.comparisonEnded)
+        XCTAssertFalse(shown.updateWaiting); XCTAssertFalse(shown.warning); XCTAssertNil(shown.officialSourceURL)
+        XCTAssertEqual(f.model.saved[2032]?.payload, events)
+        let store = try SchoolEventsStore(root: f.root.appendingPathComponent("SchoolEventsAPI"))
+        XCTAssertNil(try store.loadRefreshState(year: 2032)?.source.retryAt, "An ended comparison is not a failure to retry")
+        // The regular interval still applies, so a comparison that starts again is noticed.
+        f.now.addTimeInterval(11 * 3_600)
+        await f.model.checkSource(year: 2032)?.value
+        XCTAssertEqual(f.network.count(path: "/events/source-status", year: 2032), 2)
+        f.now.addTimeInterval(3_600)
+        await f.model.checkSource(year: 2032)?.value
+        XCTAssertEqual(f.network.count(path: "/events/source-status", year: 2032), 3)
+        XCTAssertEqual(f.network.unexpected, 0)
     }
 
     func testCheckingAutomaticallyBecomesMatchedWithoutFetchingEventsAgain() async throws {

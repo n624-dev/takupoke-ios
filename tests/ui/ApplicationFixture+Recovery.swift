@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 import CryptoKit
@@ -267,7 +268,7 @@ struct FixtureRecoveryProbe: View {
 @MainActor
 enum SimulatorRecoveryWarningFixture {
     enum Acquisition: Sendable {
-        case native, readFailure, waitForUserCancellation, cancelled, recognized
+        case native, readFailure, waitForUserCancellation, ignoreCancellation, cancelled, recognized
     }
 
     private static var starts = 0
@@ -280,6 +281,19 @@ enum SimulatorRecoveryWarningFixture {
     static var modelUnavailable: Bool {
         ProcessInfo.processInfo.arguments.contains("--recovery-warning-model")
     }
+
+    nonisolated static var ignoresCancellation: Bool {
+        ProcessInfo.processInfo.arguments.contains("--recovery-warning-ignores-cancel")
+    }
+
+    /// Goes on after the cancellation until the test has seen the screen for work that does not end.
+    nonisolated static func workIgnoringCancellation() async {
+        await Task.detached {
+            while !released.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(200)) }
+        }.value
+    }
+
+    nonisolated static let released = OSAllocatedUnfairLock(initialState: false)
 
     static var modelRuntimeFailure: Bool {
         ProcessInfo.processInfo.arguments.contains("--recovery-warning-model-runtime")
@@ -300,6 +314,7 @@ enum SimulatorRecoveryWarningFixture {
         guard enabled else { return .native }
         starts += 1
         if modelUnavailable || modelRuntimeFailure { return .recognized }
+        if ignoresCancellation { return starts == 1 ? .ignoreCancellation : .recognized }
         if ProcessInfo.processInfo.arguments.contains("--recovery-warning-cancel") {
             switch starts {
             case 1: return .waitForUserCancellation

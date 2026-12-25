@@ -166,6 +166,7 @@ COUNTDOWN_WARNING_TESTS = (
 RECOVERY_WARNING_TESTS = (
     "testRecoveryWarningsShowMissingSourceAndFailedOCR",
     "testRecoveryWarningsShowCancellationAndRestart",
+    "testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd",
     "testRecoveryModelAvailabilityAndReadFailureShowGuidance",
     "testRecoveryModelRuntimeFailureCanRetry",
     "testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry",
@@ -343,6 +344,7 @@ SHARDS = {
         "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption",
         "testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption",
         "testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster",
+        "testRecoveryOCRTimesAndCancellationAreRecorded",
         "testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis",
     ),
     "W1": (

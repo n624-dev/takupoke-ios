@@ -4,6 +4,7 @@ These checks exercise state transitions, not UIKit event delivery or OCR quality
 """
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -256,6 +257,144 @@ print("Verified actual background preservation and heavy-work/cancel transitions
             subprocess.run([compiler, "-swift-version", "5", "-module-cache-path", str(path / "modules"),
                             str(path / "main.swift"), "-o", str(path / "probe")], check=True)
             subprocess.run([str(path / "probe")], check=True)
+
+    def test_work_that_ignores_cancellation_blocks_a_restart_and_its_late_result_is_dropped(self):
+        compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("Swift compiler unavailable; native CI compiles the same methods")
+        coordinator = (ROOT / "Takupoke/PDFRecoveryCoordinator.swift").read_text(encoding="utf-8")
+        shared = "\n".join((ROOT / "Takupoke" / name).read_text(encoding="utf-8")
+                           for name in ("CancellationLinkedTask.swift", "RecoveryWaitWatch.swift"))
+        stored = "\n".join(line for line in coordinator.splitlines()
+                           if re.search(r"var (running|endingRecovery|wait|recoveryWorkers)\b|let waits ", line))
+        self.assertEqual(len(stored.splitlines()), 5)
+        stored = stored.replace("@Published ", "").replace("RecoveryWaitLimits.slowAfter", "2").replace(
+            "RecoveryWaitLimits.endingLimit", "2, second: { try await Task.sleep(nanoseconds: 20_000_000) }")
+        methods = "\n".join(block(coordinator, start) for start in (
+            "    func continueWaiting()", "    func start(_ kind:", "    func cancel()", "    private func recoveryWorkerFinished("))
+        source = shared + r'''
+func NSLocalizedString(_ key: String, comment: String) -> String { key }
+enum RecoveryDocumentKind: Hashable, Sendable { case timetable, exam, `return` }
+enum Special { case exam, examReturn }
+struct PDFParseError: Error { enum Code { case cancelled, limit, unreadable, ambiguous }; let code: Code }
+struct Layout: Sendable {}
+struct Raster: Sendable {}
+typealias RecoveryRasterGrid = Raster
+struct Page: Sendable { enum State: Sendable { case complete, missing }; let page: Int; let state: State; let layout: Layout? }
+struct RecoverySelectedSource: Sendable { let url = URL(fileURLWithPath: "/fictional"); let digest = "fictional"; let captured: [Page] = []; let kind: RecoveryDocumentKind }
+struct RecoveryOCRAcquisitionDraft: Sendable {}
+struct RecoveryPreparedPages: Sendable { let pages: [Layout]; let fromOCR: Set<Int>; let rasters: [Int: Raster]; let nativeCapture: RecoveryOCRAcquisitionDraft? }
+final class RecoveryReadCapture: @unchecked Sendable { let pages = [Page(page: 1, state: .missing, layout: nil)] }
+enum RecoveryConversion { static func verifyFile(_ source: RecoverySelectedSource, check: () throws -> Void) throws { try check() } }
+enum PDFKitReader {
+    enum Kind { case timetable }
+    static func readCertified(_ url: URL, kind: Kind, capture: RecoveryReadCapture, check: () throws -> Void) throws -> Int { 0 }
+    static func readCertifiedSpecial(_ url: URL, capture: RecoveryReadCapture, check: () throws -> Void) throws -> Int { 0 }
+}
+/// Stands for Vision: a call that neither notices the cancellation nor fails.
+final class Vision: @unchecked Sendable {
+    static let shared = Vision()
+    private let lock = NSLock()
+    private var open: Set<Int> = [], count = 0
+    var calls: Int { lock.withLock { count } }
+    func enter() -> Int { lock.withLock { count += 1; return count } }
+    func release(_ call: Int) { lock.withLock { _ = open.insert(call) } }
+    func released(_ call: Int) -> Bool { lock.withLock { open.contains(call) } }
+}
+enum PDFRecoveryRecognition {
+    struct Recognized { let page = 1, layout = Layout(), raster = Raster() }
+    struct Draft: Sendable {
+        let acquisition = RecoveryOCRAcquisitionDraft()
+        func capturedLayouts(check: () throws -> Void) throws -> [Recognized] { try check(); return [Recognized()] }
+    }
+    static func acquire(_ url: URL, only: Set<Int>?, expectedPDFHash: String, check: () throws -> Void) async throws -> Draft {
+        let call = Vision.shared.enter()
+        await Task.detached { while !Vision.shared.released(call) { try? await Task.sleep(nanoseconds: 2_000_000) } }.value
+        return Draft()
+    }
+}
+enum LocalAIFeaturePolicy {
+    static let enabled = true
+    static func capture() -> Int { 1 }
+    static func check(_ ticket: Int) throws {}
+}
+final class AcquisitionControl: @unchecked Sendable {
+    private let lock = NSLock(); private var cancelled = false
+    func cancel() { lock.withLock { cancelled = true } }
+    func check() throws { if lock.withLock({ cancelled }) { throw CancellationError() } }
+}
+@MainActor final class ApplicationData {
+    @MainActor final class Materials { func recoverySource() async -> RecoverySelectedSource? { .init(kind: .timetable) } }
+    @MainActor final class Specials { func recoverySource(_ kind: Special) async -> RecoverySelectedSource? { .init(kind: kind == .exam ? .exam : .return) } }
+    static let shared = ApplicationData()
+    let materials = Materials(), specialSchedules = Specials()
+}
+@MainActor final class UIApplication { static let shared = UIApplication(); enum State { case active }; let applicationState = State.active }
+enum RecoveryFailure { case sourceNeedsAnalysis, other; init(_ error: Error) { self = .other } }
+struct Preview { let source: RecoverySelectedSource }
+@MainActor final class Coordinator {
+    var previewNeedsRevalidation = false, status = "", failureReason: RecoveryFailure?, modelAction: String?
+    var task: Task<Void, Never>?, preparationControl: AcquisitionControl?, operation = UUID(), aiTicket = 1
+    var source: RecoverySelectedSource?, preview: Preview?, pendingDocument: String?, pendingPages: RecoveryPreparedPages?
+    var previewRasters = [Int: Raster](), manualInitialValues = [String: String](), manualInitialAcknowledged = Set<String>()
+    var manualDraft: String?, manualReview: String?, manualImages = [String: String](), manualContextImages = [String: String]()
+    var formal = "last good result", built = 0
+    init() { waits.publish = { [weak self] in self?.wait = $0 } }
+    func check(_ id: UUID) throws { try Task.checkCancellation(); guard operation == id else { throw CancellationError() } }
+    func resumeAfterInactivity() {}
+    func buildAndRun(_ prepared: RecoveryPreparedPages, source: RecoverySelectedSource, operation: UUID, control: AcquisitionControl) async {
+        built += 1; preview = Preview(source: source); running = false
+    }
+''' + stored + "\n" + methods + r'''
+}
+@main struct Probe {
+    @MainActor static func until(_ what: String, _ condition: @MainActor () -> Bool) async {
+        for _ in 0..<2_000 { if condition() { return }; try? await Task.sleep(nanoseconds: 5_000_000) }
+        fatalError("Timed out: " + what)
+    }
+    @MainActor static func main() async {
+        let recovery = Coordinator(), vision = Vision.shared
+        recovery.start(.exam)
+        await until("the first recognition starts") { vision.calls == 1 }
+        await until("a long run asks the user") { recovery.wait.takingLong }
+        precondition(recovery.running, "Only the user ends a long run")
+        recovery.continueWaiting()
+        precondition(recovery.running && !recovery.wait.takingLong)
+
+        recovery.cancel()
+        let hung = recovery.task
+        precondition(!recovery.running && recovery.endingRecovery == [.exam])
+        await until("work that does not end is reported") { recovery.wait.notEnding == [.exam] }
+        recovery.start(.exam)
+        precondition(!recovery.running && vision.calls == 1, "The same document must wait for the old work")
+
+        recovery.start(.return)
+        await until("another document can be recovered") { vision.calls == 2 }
+        vision.release(2)
+        await until("the other recovery finishes") { recovery.preview?.source.kind == .return && !recovery.running }
+        precondition(recovery.wait.notEnding == [.exam])
+
+        vision.release(1)
+        await hung?.value
+        precondition(recovery.built == 1 && recovery.preview?.source.kind == .return && recovery.failureReason == nil,
+                     "The late result must not replace anything")
+        precondition(recovery.endingRecovery.isEmpty && recovery.wait.notEnding.isEmpty && recovery.formal == "last good result")
+
+        recovery.start(.exam)
+        await until("the document can be recovered again") { vision.calls == 3 }
+        vision.release(3)
+        await until("the new recovery finishes") { recovery.preview?.source.kind == .exam }
+        precondition(recovery.built == 2)
+        print("Verified that hung recovery work is reported, blocks its own restart and is never adopted.")
+    }
+}
+'''
+        with tempfile.TemporaryDirectory(prefix="recovery-ignores-cancel-") as scratch:
+            path = Path(scratch)
+            (path / "probe.swift").write_text(source, encoding="utf-8")
+            subprocess.run([compiler, "-swift-version", "5", "-parse-as-library", "-module-cache-path", str(path / "modules"),
+                            str(path / "probe.swift"), "-o", str(path / "probe")], check=True)
+            subprocess.run([str(path / "probe")], check=True, timeout=120)
 
     def test_actual_preview_resume_checks_in_place_file_changes_before_adoption(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")

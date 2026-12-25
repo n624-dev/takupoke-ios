@@ -15,12 +15,34 @@ struct SchoolEventsSourceStatus: Codable, Equatable {
     let nextAttemptAt: String?
     let checking: Bool
     let stale: Bool
-    var officialSourceURL: URL? {
-        Self.officialSourceURL(for: schoolYear)
-    }
-    static func officialSourceURL(for year: Int) -> URL? {
-        guard year == 2026 else { return nil }
-        return URL(string: "https://www.kagawa-nct.ac.jp/school_affairs/event/calender.pdf")
+    var sourceLink: SourceLink = .unspecified
+
+    /// The school's PDF has the same URL every year, so only the server knows which year's
+    /// PDF it holds now (#222).
+    enum SourceLink: Equatable {
+        /// A response saved before the server sent the field, or no response at all.
+        case unspecified
+        /// The server compares no PDF for this year, for example after the school replaced it.
+        case ended
+        case address(String)
+
+        func url(for year: Int) -> URL? {
+            switch self {
+            case .unspecified:
+                return year == 2026 ? URL(string: "https://www.kagawa-nct.ac.jp/school_affairs/event/calender.pdf") : nil
+            case .ended: return nil
+            case .address(let value): return Self.officialURL(value)
+            }
+        }
+
+        /// Only HTTPS pages on the school's own site are opened.
+        private static func officialURL(_ value: String) -> URL? {
+            guard value.utf8.count <= 2_048, value.utf8.allSatisfy({ (33...126).contains($0) && $0 != 92 }),
+                  let parts = URLComponents(string: value), parts.scheme?.lowercased() == "https",
+                  parts.host?.lowercased() == "www.kagawa-nct.ac.jp",
+                  parts.user == nil, parts.password == nil, parts.port == nil || parts.port == 443 else { return nil }
+            return parts.url
+        }
     }
 
     static func isHash(_ value: String) -> Bool {
@@ -77,6 +99,52 @@ struct SchoolEventsSourceStatus: Codable, Equatable {
     func matches(_ saved: SavedSchoolEvents) -> Bool {
         schoolYear == saved.payload.schoolYear && adoptedSourcePdfSha256 == saved.payload.sourcePdfSha256 &&
             dataVersion == saved.dataVersion
+    }
+}
+
+extension SchoolEventsSourceStatus {
+    private enum CodingKeys: String, CodingKey {
+        case version, schoolYear, dataVersion, adoptedSourcePdfSha256, sourceUrl, status
+        case lastSuccessfulStatus, lastSuccessAt, lastAttemptAt, nextAttemptAt, checking, stale
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(String.self, forKey: .version)
+        schoolYear = try values.decode(Int.self, forKey: .schoolYear)
+        dataVersion = try values.decode(String.self, forKey: .dataVersion)
+        adoptedSourcePdfSha256 = try values.decode(String.self, forKey: .adoptedSourcePdfSha256)
+        status = try values.decode(Status.self, forKey: .status)
+        lastSuccessfulStatus = try values.decodeIfPresent(Status.self, forKey: .lastSuccessfulStatus)
+        lastSuccessAt = try values.decodeIfPresent(String.self, forKey: .lastSuccessAt)
+        lastAttemptAt = try values.decodeIfPresent(String.self, forKey: .lastAttemptAt)
+        nextAttemptAt = try values.decodeIfPresent(String.self, forKey: .nextAttemptAt)
+        checking = try values.decode(Bool.self, forKey: .checking)
+        stale = try values.decode(Bool.self, forKey: .stale)
+        // A missing key and null have different meanings.
+        if !values.contains(.sourceUrl) { sourceLink = .unspecified }
+        else if let value = try values.decodeIfPresent(String.self, forKey: .sourceUrl) { sourceLink = .address(value) }
+        else { sourceLink = .ended }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(version, forKey: .version)
+        try values.encode(schoolYear, forKey: .schoolYear)
+        try values.encode(dataVersion, forKey: .dataVersion)
+        try values.encode(adoptedSourcePdfSha256, forKey: .adoptedSourcePdfSha256)
+        try values.encode(status, forKey: .status)
+        try values.encodeIfPresent(lastSuccessfulStatus, forKey: .lastSuccessfulStatus)
+        try values.encodeIfPresent(lastSuccessAt, forKey: .lastSuccessAt)
+        try values.encodeIfPresent(lastAttemptAt, forKey: .lastAttemptAt)
+        try values.encodeIfPresent(nextAttemptAt, forKey: .nextAttemptAt)
+        try values.encode(checking, forKey: .checking)
+        try values.encode(stale, forKey: .stale)
+        switch sourceLink {
+        case .unspecified: break
+        case .ended: try values.encodeNil(forKey: .sourceUrl)
+        case .address(let value): try values.encode(value, forKey: .sourceUrl)
+        }
     }
 }
 
@@ -162,7 +230,8 @@ struct SavedSchoolEventsSourceStatus: Codable, Equatable {
         self.receivedAt = receivedAt; self.response = response
         self.requestedTarget = requestedTarget
         let candidate = previous?.successfulResponse
-        if let candidate, (previous?.requestedTarget?.format ?? .v1) == (requestedTarget?.format ?? .v1),
+        // A comparison that ended must not keep reporting the last difference it found.
+        if let candidate, response.sourceLink != .ended, (previous?.requestedTarget?.format ?? .v1) == (requestedTarget?.format ?? .v1),
            candidate.schoolYear == response.schoolYear,
            candidate.adoptedSourcePdfSha256 == response.adoptedSourcePdfSha256,
            candidate.dataVersion == response.dataVersion,
@@ -217,10 +286,15 @@ struct SchoolEventsSourcePresentation {
     var evidence: Evidence = .unknown
     var updateWaiting: Bool = false
     var officialSourceURL: URL? = nil
+    /// Nil until a source status for the saved events was received; an ended comparison also applies to later events of its year.
+    var sourceLink: SchoolEventsSourceStatus.SourceLink? = nil
+    var comparisonEnded: Bool { sourceLink == .ended }
 
     static func make(saved: SavedSchoolEvents, cached: SavedSchoolEventsSourceStatus?,
                      error: String?, now: Date, firstFailureAt: Date? = nil, checking: Bool = false) -> Self {
         let mismatch = cached.map { !$0.matches(saved) } ?? false
+        // New events for the same year do not bring the ended comparison or its link back.
+        let ended = cached?.response.sourceLink == .ended && cached?.response.schoolYear == saved.payload.schoolYear
         let cached = cached.flatMap { $0.matches(saved) ? $0 : nil }
         let successful = cached?.successfulResponse
         let success = SchoolEventsSourceStatus.date(successful?.lastSuccessAt).flatMap { $0 <= now ? $0 : nil }
@@ -241,10 +315,15 @@ struct SchoolEventsSourcePresentation {
             let detail = mismatch ? NSLocalizedString("APIと保存済み行事の配信版が一致しないため、更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
                 : checking ? NSLocalizedString("元PDFの更新状況を確認中です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.") : NSLocalizedString("元PDFの更新状況は未確認です。", comment: "User-facing explanation of whether the original School Events PDF is up to date.")
             return .init(message: error ?? detail,
-                         warningMessage: warning, lastSuccessfulMessage: nil, lastSuccessAt: nil, receivedAt: nil,
-                         evidence: checking && error == nil ? .checking : .unknown)
+                         warningMessage: ended ? nil : warning, lastSuccessfulMessage: nil, lastSuccessAt: nil, receivedAt: nil,
+                         evidence: checking && error == nil ? .checking : .unknown, sourceLink: ended ? .ended : nil)
         }
         let value = cached.response
+        if value.sourceLink == .ended {
+            return .init(message: error ?? NSLocalizedString("この年度は、学校の元PDFとの照合を行っていません。保存済みの行事を表示しています。", comment: "User-facing explanation of whether the original School Events PDF is up to date."),
+                         warningMessage: nil, lastSuccessfulMessage: nil, lastSuccessAt: nil,
+                         receivedAt: cached.receivedAt, sourceLink: .ended)
+        }
         let old = value.stale || !cached.isFresh(at: now) || success.map { now.timeIntervalSince($0) >= 24 * 60 * 60 } != false
         let message: String
         if let error { message = error }
@@ -270,7 +349,7 @@ struct SchoolEventsSourcePresentation {
                      lastSuccessfulMessage: success == nil ? nil : successful?.lastSuccessfulStatus.map(description),
                      lastSuccessAt: success, receivedAt: cached.receivedAt, evidence: evidence,
                      updateWaiting: successful?.lastSuccessfulStatus == .source_differs && warning != nil,
-                     officialSourceURL: cached.response.officialSourceURL)
+                     officialSourceURL: value.sourceLink.url(for: value.schoolYear), sourceLink: value.sourceLink)
     }
 
     private static func description(_ status: SchoolEventsSourceStatus.Status) -> String {

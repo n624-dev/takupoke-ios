@@ -58,9 +58,9 @@ struct SchoolEventsSettingsSection: View {
                         Text("この年度の自動確認は終了しました。必要なときは手動で更新できます。")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let source, source.updateWaiting {
+                    if let source, source.updateWaiting || source.comparisonEnded {
                         Text(source.message).font(.caption).foregroundStyle(.secondary)
-                        if let url = source.officialSourceURL { Link("学校の元PDFを見る", destination: url) }
+                        SchoolEventsSourceLink(source: source)
                     }
                     NavigationLink("詳細を見る") {
                         SchoolEventsResultView(model: model, year: year, original: saved)
@@ -110,6 +110,21 @@ struct SchoolEventsSettingsSection: View {
     }
 }
 
+/// The year's own PDF on the school's site, or a line that says there is none. Another year's
+/// PDF is never offered in its place (#222).
+private struct SchoolEventsSourceLink: View {
+    let source: SchoolEventsSourcePresentation
+
+    var body: some View {
+        if let url = source.officialSourceURL {
+            Link("学校の元PDFを見る", destination: url)
+        } else {
+            Text("この年度の元PDFへのリンクはありません。").font(.caption).foregroundStyle(.secondary)
+                .accessibilityIdentifier("events-no-source-link")
+        }
+    }
+}
+
 /// The School Events row of the status screen: dates, the source PDF comparison, the
 /// publisher review and the saved version, with the reason for the current state (#257).
 struct SchoolEventsStatusDetailView: View {
@@ -125,9 +140,7 @@ struct SchoolEventsStatusDetailView: View {
                 StatusRow(title: String(localized: "学校行事"), status: evidence.eventsStatus,
                           subtitle: evidence.year.map { JapaneseDateDisplay.schoolYear($0) })
                     .accessibilityIdentifier("status-events-detail")
-                if let source, source.updateWaiting, let url = source.officialSourceURL {
-                    Link("学校の元PDFを見る", destination: url)
-                }
+                if let source, source.updateWaiting || source.comparisonEnded { SchoolEventsSourceLink(source: source) }
             }
             if let saved {
                 Section("日時") {

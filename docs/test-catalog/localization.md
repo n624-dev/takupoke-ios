@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`d88e40df23d1d99312d6c6ed8ad1044ea29c0448d51acab631ecdf3746242bba`
+`02ea863ea17dda56f9ed8de34a2950dfa466fcfc9a6cc44ab03c622329267668`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -101,6 +101,7 @@ bash tools/test-manual-ui.sh
 
 - `testRecoveryWarningsShowMissingSourceAndFailedOCR`
 - `testRecoveryWarningsShowCancellationAndRestart`
+- `testRecoveryOffersToContinueAndReportsWorkThatDoesNotEnd`
 - `testRecoveryModelAvailabilityAndReadFailureShowGuidance`
 - `testRecoveryModelRuntimeFailureCanRetry`
 - `testRecoveryAdoptionWriteFailureKeepsPreviewAndCanRetry`
@@ -108,6 +109,7 @@ bash tools/test-manual-ui.sh
 - `testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption`
 - `testParallelRecoveryKeepsBothLessonsInPreviewAndFormalAnalysis`
 - `testRecoveryClosingKeepsFormalAndModelManagementIsAccessible`
+- `testRecoveryOCRTimesAndCancellationAreRecorded`
 - `testRecoveryImageOnlyPDFUsesNativeOCRAndTopLeftRaster`
 
 ## [tests/ui/ApplicationChecks+ServiceWarnings.swift](../../tests/ui/ApplicationChecks+ServiceWarnings.swift)

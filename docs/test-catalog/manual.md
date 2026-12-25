@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`5ab011083a547a0380051abee0dcf32686fdb9f5ad2bade552ac2b93765d4e89`
+`0585aa14f97857d48aa0530b2ef641b4fe4177dfbc2eca72b155d6497a952c5d`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -82,6 +82,7 @@ bash tools/test-manual-ui.sh
 
 - `test_actual_activation_does_not_resume_source_checks_after_backgrounding_during_awaits`
 - `test_actual_background_methods_preserve_idle_draft_and_cancel_heavy_work`
+- `test_work_that_ignores_cancellation_blocks_a_restart_and_its_late_result_is_dropped`
 - `test_actual_preview_resume_checks_in_place_file_changes_before_adoption`
 - `test_actual_field_callbacks_reject_replaced_missing_and_reviewed_drafts`
 - `test_retention_route_keeps_explicit_draft_cancellation`
