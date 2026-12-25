@@ -1,3 +1,11 @@
+## iOS 27 Bで `testLessonSyllabusStaysOpenAndReturnsToTheLesson` が2回とも別の理由で失敗（2026-12-25）
+
+`89c0dfed`、[全体CI 51789628060・試行1、iOS 27 B](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023405)。原因は未確定。
+
+- 1回目：`ApplicationChecks.swift:289`、`does not have a process ID`（212.803秒）。アプリの記録は13:36:47〜53の間に `fixture-ready` まで進んだが、XCTestの起動が戻らなかった。1分平均負荷は388〜631。U16・44700448423・48941234764と同じエラー。
+- ジョブ内のやり直し：`ApplicationChecks+Timetable.swift:239`、「The browser closed by itself on opening 2」（69.834秒）。失敗時の画面の一覧にはブラウザ、「Close」、ページの文字があり、ブラウザを閉じた記録（`browser-finish-received`）は1回目の分だけだった。ブラウザは閉じておらず、`waitForNonExistence` が確認中に文字を一時的に見つけられなかったとみている（未実証）。1分平均負荷は135。過去の0.1.638の不具合（実際に閉じた）とは違う。
+- `65c8bbc0` からの変更に、シラバスとブラウザの処理は含まれない。
+
 ## iOS 27 の手動の修正で2件が1回目に失敗し、やり直しで成功（2026-12-25）
 
 `65c8bbc0`、[実行51729797595・試行1](https://github.com/n624-dev/takupoke-ios/actions/runs/51729797595/job/159918896136)。実行全体は成功。原因は未確定。
