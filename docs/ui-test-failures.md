@@ -8,6 +8,7 @@
 - 照合：`testNotificationPermissionPromptAndDenial|Require the actual system prompt|SETTLE_WAIT`。46861139154・46895096665・50637194318（iOS 26.5）・51107920414 と同じ段階。OSが出さなかった理由は確定していない。
 - 対応：この2つのテストだけを動かすジョブは、準備完了から10分たってから始める（`tools/test-app-ui.sh`）。45秒の期限と確認の内容は変えない。
 - あわせて見つけた不具合：応答のない許可の要求が残ったとき、やり直しの前にSimulatorを再起動する処理が、実際のCIでは一度も動いていなかった。要求の記録は `simulator_ci_trace.py` がジョブのログにだけ出していて、判定が読むテストのログには入らない。判定用のファイルにも書くようにした。判定の条件だけを47ジョブのログに当てると、上の4件だけが該当した。ファイルを通した動きは、偽のコマンドを使うテストだけで確かめた。
+- 試行2（同じソース）の [permission-ios27](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160239621149) も、1回目は同じ箇所で失敗し、421秒待った後のやり直しで成功した。
 - Macでは未確認。
 
 ## 変更の確認のテスト2件で、アプリが資料の保存庫を開けなかった（2026-12-25）
@@ -33,6 +34,7 @@ XCTestやSimulatorの側で止まり、テスト側の直し方が見つかっ�
 - `Timed out while acquiring background assertion`：iOS 26 W1の `testAuthenticationFailure…`、`testCountdownClassOriginReadFailure`、`testCountdownEditorWarnings…`。
 - `Failed to terminate`：27 errors-W1の `testCountdownSourceFetchAndOriginWarnings`。
 - 画面の撮影や照会の時間切れ：iOS 26 W2の `testChangeReviewShowsUnusablePreviousEdit`、iOS 27 Aの `testAuxiliaryReadFailures…`、27 errors-Bの `testPersonalEvents…`、26 errors-W2、27 errors-Aの `testChangeRowsRequire…`。
+- 照会の時間切れは、試行2の[iOS 27 B](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160239620634)でも1件（`testCountdownReminderDayUsesSingleLineAndPersistsInBothEditors`、`ApplicationChecks+Navigation.swift:184`、436.378秒、ジョブ内のやり直しで成功）。`testAuxiliaryReadFailures…`、`testPersonalEvents…` と同じ形で、直前まで1秒以内だった照会が、画面の操作の直後から約4分返らない。1分平均負荷は396〜664。アプリが止まったのか、XCTestやSimulatorが止まったのかは区別できていない。XCTestは停止時の記録（spindump）を残していたが、やり直しで成功すると読まずに捨てていた。成功したときもジョブのログに出すようにした（`tools/ui_warning_evidence.py`）。次に起きたら `TAKUPOKE_SPINDUMP` で検索する。
 - `testCountdownCorruptStorageAllowsConfirmedRecoveryAndNewRegistration`（27 errors-A）：予約済み通知の読み取りにSimulatorが答えない。2026-12-13の記録と同じ。
 
 ## iOS 27 Bで `testLessonSyllabusStaysOpenAndReturnsToTheLesson` が2回とも別の理由で失敗（2026-12-25）

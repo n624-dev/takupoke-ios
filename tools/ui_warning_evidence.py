@@ -263,8 +263,9 @@ def collect(args):
                             raise
                         print("XCTest attachment export timed out; retrying once in a fresh directory.", flush=True)
                         continue
-                    if args.result == "failed" and (export_dir / "manifest.json").is_file():
+                    if (export_dir / "manifest.json").is_file():
                         # A launch or idle timeout attaches a spindump; show why before the files are removed.
+                        # A phase whose failed case passed its retry arrives here as passed and has one too.
                         try:
                             print_spindumps(export_dir, read_json(export_dir / "manifest.json"))
                         except Exception as error:  # Diagnostics never change the evidence result.

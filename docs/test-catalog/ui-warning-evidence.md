@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`ab6a60b63bd947826bcaa2141c9e91075fb1b72f4e474211bb27bfac77f6c258`
+`1ef1f4e5aa58b2aae813851c45981a51693408a429c66642525c090a7b6c7860`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -59,7 +59,7 @@ bash tools/test-manual-ui.sh
 - `test_large_blocks_and_reports_are_bounded`
 - `test_export_prints_only_named_spindump_text_attachments`
 - `test_failed_evidence_collection_prints_spindump_and_keeps_its_result`
-- `test_passed_collection_never_reads_spindumps`
+- `test_passed_collection_prints_the_spindump_of_a_case_that_needed_its_retry`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 

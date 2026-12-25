@@ -119,22 +119,32 @@ class SpindumpExcerptTests(unittest.TestCase):
         self.assertIn(module.PREFIX + "begin ApplicationChecks/testFictional()", output.getvalue())
         self.assertIn("FictionalApp.launch", output.getvalue())
 
-    def test_passed_collection_never_reads_spindumps(self):
-        with patch.object(evidence, "print_spindumps") as printer, \
-                patch.object(evidence.subprocess, "run"), tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "owned.xcresult").mkdir()
-            args = argparse.Namespace(commit="a" * 40, run_id=1, attempt=1, phase="ios-26-remaining",
-                                      result="passed", device="iPhone 16", runtime="26.5", build="23F77",
-                                      sdk="27.2", appearance="light", text_size="large",
-                                      xcresult=root / "owned.xcresult", log=root / "n.log",
-                                      fallback_log=root / "f.log", output=root / "out", tests=["testFictional"],
-                                      language="ja")
-            try:
-                evidence.collect(args)
-            except ValueError:
-                pass
-        printer.assert_not_called()
+    def test_passed_collection_prints_the_spindump_of_a_case_that_needed_its_retry(self):
+        # 51789628060: three query timeouts passed their retry, and the only record of where the app was
+        # stopped was removed unread. A phase without a spindump prints nothing.
+        for name, printed in (("Spindump_0.txt", True), ("Screen Recording.mp4", False)):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "owned.xcresult").mkdir()
+
+                def export(command, *, check, timeout):
+                    destination = Path(command[command.index("--output-path") + 1])
+                    (destination / "dump.txt").write_text(SPINDUMP, encoding="utf-8")
+                    (destination / "manifest.json").write_text(json.dumps([{
+                        "testIdentifier": "ApplicationChecks/testFictional()", "attachments": [
+                            {"suggestedHumanReadableName": name, "exportedFileName": "dump.txt"}]}]))
+
+                args = argparse.Namespace(commit="a" * 40, run_id=1, attempt=1, phase="ios-26-remaining",
+                                          result="passed", device="iPhone 16", runtime="26.5", build="23F77",
+                                          sdk="27.2", appearance="light", text_size="large",
+                                          xcresult=root / "owned.xcresult", log=root / "n.log",
+                                          fallback_log=root / "f.log", output=root / "out",
+                                          tests=["testFictional"], language="ja")
+                output = io.StringIO()
+                with patch.object(evidence.subprocess, "run", side_effect=export), redirect_stdout(output):
+                    evidence.collect(args)
+                self.assertEqual(module.PREFIX in output.getvalue(), printed)
+                self.assertEqual("FictionalApp.launch" in output.getvalue(), printed)
 
 
 if __name__ == "__main__":
