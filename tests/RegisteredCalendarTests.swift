@@ -70,53 +70,63 @@ final class RegisteredCalendarTests: XCTestCase {
         try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }.joined()
     }
 
-    /// The same address written in another way is no title either, and other addresses stay whole.
-    func testOnlyTheSecretPartsOfTheAddressAreTakenOut() async throws {
-        for (registered, title, kept) in [
-            ("https://calendar.example.invalid/?token=fictional-secret", "https://calendar.example.invalid?token=fictional-secret", false),
-            ("https://calendar.example.invalid/?t=short", "https://calendar.example.invalid:443?t=short", false),
-            ("https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "fictional@group.example", false),
-            ("https://calendar.example.invalid/ical/fictional@group.example/basic.ics", "https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", false),
-            ("https://calendar.example.invalid/feed?token=fictional-secret-123456", "https://calendar.example.invalid/feed?token=fictional%2Dsecret%2D123456", false),
-            ("https://calendar.example.invalid/feed?t=short", "参加はhttps://calendar.example.invalid/feed?t=shortから", false),
-            ("https://school.example.invalid/calendar", "https://calendar.example.invalid/rooms/A", true),
-            ("https://school.example.invalid/calendar", "https://other.school.example.invalid/calendar/rooms/A", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/rooms/A", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar.pdf", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar.", false),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar%202032.pdf", true),
-            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "架空予定 (https://calendar.example.invalid/share/9Z3k7F2qPox/)", false),
-            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "https://calendar.example.invalid/share/9Z3k7F2qPox/、架空", false),
-            ("https://calendar.example.invalid/ical/fictional%40group.example/feed?token=team:fictional-secret-123456", "Room:https://calendar.example.invalid/ical/fictional%40group.example/feed?token=team:fictional-secret-123456", false),
-            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "https://calendar.example.invalid/feed?token=team:fictional-secret-123456", false),
-            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "calendar.example.invalid/feed?token=team:fictional-secret-123456", false),
-            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "team:fictional-secret-123456", false),
-            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox", false),
-            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活の予定", false),
-            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox部活calendar.example.invalid/部活/9Z3k7F2qPox", false),
-            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活", false),
-            ("https://calendar.example.invalid/feed?name=%E9%83%A8%E6%B4%BB&t=short", "https://calendar.example.invalid/feed?name=部活&t=short部活https://calendar.example.invalid/feed?name=部活&t=short部活https://calendar.example.invalid/feed?name=部活&t=short", false),
-            ("https://calendar.example.invalid/%E3%83%97%E3%83%AD/9Z3k7F2qPox", "https://calendar.example.invalid/フ\u{309A}ロ/9Z3k7F2qPox", false),
-            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/rooms/A", true),
-            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活と架空学校行事", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/%5B2032%5Drooms.pdf", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar%5B1%5D.pdf", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/%E3%80%902032%E3%80%91.pdf", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/[A]", false),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料.pdf", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料（1）.pdf", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料/A", true),
-            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/から。", false),
-            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "https://calendar.example.invalid/share/9Z3k7F2qPox/またはhttps://school.example.invalid/A", false),
-            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部%E6%B4%BB/9Z3k7F2qPox", false),
-            ("https://calendar.example.invalid/feed?name=%E9%83%A8%E6%B4%BB&t=short", "https://calendar.example.invalid/feed?name=部活&t=short", false),
-            ("https://calendar.example.invalid/feed?name=%E5%AD%A6%E6%A0%A1", "架空学校行事", true)
-        ] {
+    /// However the address is written, only the name of its site stays. Addresses of other sites stay whole unless they hold it.
+    func testAddressesOfTheCalendarsSiteAreShortenedToItsName() async throws {
+        for (registered, title, short) in [
+            ("https://calendar.example.invalid/?token=fictional-secret", "https://calendar.example.invalid?token=fictional-secret", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/?t=short", "https://calendar.example.invalid:443?t=short", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "fictional@group.example", "（タイトルなし）"),
+            ("https://calendar.example.invalid/ical/fictional@group.example/basic.ics", "https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?token=fictional-secret-123456", "https://calendar.example.invalid/feed?token=fictional%2Dsecret%2D123456", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?t=short", "参加はhttps://calendar.example.invalid/feed?t=shortから", "参加はcalendar.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://calendar.example.invalid/rooms/A", nil),
+            ("https://school.example.invalid/calendar", "https://other.school.example.invalid/calendar/rooms/A", nil),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/rooms/A", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar.pdf", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar.", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar%202032.pdf", "school.example.invalid"),
+            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "架空予定 (https://calendar.example.invalid/share/9Z3k7F2qPox/)", "架空予定 (calendar.example.invalid"),
+            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "https://calendar.example.invalid/share/9Z3k7F2qPox/、架空", "calendar.example.invalid、架空"),
+            ("https://calendar.example.invalid/ical/fictional%40group.example/feed?token=team:fictional-secret-123456", "Room:https://calendar.example.invalid/ical/fictional%40group.example/feed?token=team:fictional-secret-123456", "Room:calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "calendar.example.invalid/feed?token=team:fictional-secret-123456", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "team:fictional-secret-123456", "（タイトルなし）"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活の予定", "部活calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox部活calendar.example.invalid/部活/9Z3k7F2qPox", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活", "calendar.example.invalid calendar.example.invalid calendar.example.invalid calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?name=%E9%83%A8%E6%B4%BB&t=short", "https://calendar.example.invalid/feed?name=部活&t=short部活https://calendar.example.invalid/feed?name=部活&t=short部活https://calendar.example.invalid/feed?name=部活&t=short", "calendar.example.invalid calendar.example.invalid calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E3%83%97%E3%83%AD/9Z3k7F2qPox", "https://calendar.example.invalid/フ\u{309A}ロ/9Z3k7F2qPox", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/rooms/A", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活と架空学校行事", nil),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/%5B2032%5Drooms.pdf", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar%5B1%5D.pdf", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/%E3%80%902032%E3%80%91.pdf", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/[A]", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料.pdf", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料（1）.pdf", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料/A", "school.example.invalid"),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/から。", "school.example.invalid。"),
+            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "https://calendar.example.invalid/share/9Z3k7F2qPox/またはhttps://school.example.invalid/A", "calendar.example.invalid https://school.example.invalid/A"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部%E6%B4%BB/9Z3k7F2qPox", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?name=%E9%83%A8%E6%B4%BB&t=short", "https://calendar.example.invalid/feed?name=部活&t=short", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?name=%E5%AD%A6%E6%A0%A1", "架空学校行事", nil),
+            ("https://calendar.example.invalid/feed?t=short", "https://go.example.invalid/open?u=https://calendar.example.invalid/feed?t=short", "go.example.invalid"),
+            ("https://calendar.example.invalid/feed?t=short", "https://go.example.invalid/open?u=https%3A%2F%2Fcalendar.example.invalid%2Ffeed%3Ft%3Dshort", "go.example.invalid"),
+            ("https://calendar.example.invalid/feed?t=short", "架空室 https://go.example.invalid/open?rate=100%&u=https%253A%252F%252Fcalendar.example.invalid%252Ffeed%253Ft%253Dshort", "架空室 go.example.invalid"),
+            ("https://calendar.example.invalid/feed?t=short", "https%3A%2F%2Fcalendar.example.invalid%2Ffeed%3Ft%3Dshort", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/feed?t=short", "架空練習\\nhttps://calendar.example.invalid/feed?t=short\\n架空室", "架空練習 calendar.example.invalid 架空室"),
+            ("https://calendar.example.invalid/feed?t=short", "https://meeting.example.invalid/j/123?pwd=abc%2Fd", nil),
+            ("https://calendar.example.invalid/feed?t=short", "calendar.example.invalid の予定", nil),
+            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "https://calendar.example.invalid/share/9Z3k7F2qPox/は4/1まで", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/%E9%83%A8活/9Z3k7F2qPox", "calendar.example.invalid"),
+            ("https://calendar.example.invalid/%E9%83%A8%E3%80%81A/9Z3k7F2qPox", "https://calendar.example.invalid/部、A/9Z3k7F2qPox", "calendar.example.invalid")
+        ] as [(String, String, String?)] {
             let library = library(Secrets(), Feed(Self.calendar(title)))
             _ = await library.open()
             let state = try await library.add(.address(try XCTUnwrap(URL(string: registered))), name: "")
             let shown = try await titles(library).joined()
-            XCTAssertEqual(shown.contains(title), kept, registered)
+            XCTAssertEqual(shown, [short ?? title], registered)
             for secret in ["9Z3k7F2qPox", "fictional-secret", "fictional%2Dsecret", "t=short", "fictional@group", "fictional%40group"] {
                 XCTAssertFalse(shown.contains { $0.contains(secret) }, registered)
                 XCTAssertFalse(try savedText().contains(secret), registered)
@@ -143,7 +153,7 @@ final class RegisteredCalendarTests: XCTestCase {
                     .sources.flatMap { $0.map(\.title) }
             }
             let first = try await shown(1), second = try await shown(2)
-            XCTAssertEqual(first, ["Room:"])
+            XCTAssertEqual(first, ["Room:calendar.example.invalid"])
             XCTAssertEqual(second, ["架空面談"])
             XCTAssertFalse(try savedText().contains("fictional@group"))
             try FileManager.default.removeItem(at: root)

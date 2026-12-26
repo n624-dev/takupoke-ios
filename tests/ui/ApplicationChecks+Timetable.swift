@@ -1716,7 +1716,15 @@ extension ApplicationChecks {
         tab(homeTab)
         let meeting = visible(rows("架空面談").firstMatch, navigation: home)
         XCTAssertTrue(meeting.label.contains(ui("09:00〜10:00", "09:00–10:00")), meeting.label)
+        // The place can hold the address of a meeting, so only the day's own page shows it.
+        XCTAssertFalse(meeting.label.contains("架空会議室"), meeting.label)
         captureWarningEvidence("personal-events-home", anchor: meeting)
+        meeting.tap()
+        screen(personal)
+        let placed = rows("架空面談").matching(NSPredicate(format: "label CONTAINS %@", "架空会議室")).firstMatch
+        XCTAssertTrue(placed.waitForExistence(timeout: 10), app.debugDescription)
+        app.navigationBars[personal].buttons[ui("閉じる", "Close")].tap()
+        XCTAssertTrue(app.navigationBars[personal].waitForNonExistence(timeout: 10), app.debugDescription)
 
         // #264: the widgets' file has no event before their own switch is on.
         waitForWidgets(".*;personal=;style=none;priority=none")

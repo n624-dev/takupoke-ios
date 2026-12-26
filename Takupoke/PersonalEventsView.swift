@@ -33,7 +33,7 @@ struct PersonalEventsSettingsView: View {
                     }
                 }
             } footer: {
-                Text("端末のカレンダーの予定を時間割に重ねて表示します。予定を変更したり、送信したりすることはありません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色と、時刻が決まっている予定の場所を端末内に保存します。")
+                Text("端末のカレンダーの予定を時間割に重ねて表示します。予定を変更したり、送信したりすることはありません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色を端末内に保存します。")
             }
             if linked || model.showsRegistered {
                 Section("表示する場所") {
@@ -117,8 +117,8 @@ struct PersonalEventsSettingsView: View {
 
 struct PersonalEventRow: View {
     let item: PersonalEventDay.Item
-    /// The day's list tells the calendars apart; Home only tells personal events from lessons.
-    var showsCalendar = false
+    /// The day's list also shows the place and tells the calendars apart; Home only tells personal events from lessons.
+    var showsDetail = false
 
     nonisolated static func time(_ item: PersonalEventDay.Item) -> String {
         guard let minutes = item.minutes else { return String(localized: "終日", comment: "A calendar event that covers the whole day.") }
@@ -133,7 +133,7 @@ struct PersonalEventRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if showsCalendar {
+            if showsDetail {
                 Image(systemName: "circle.fill").font(.caption2).foregroundStyle(PersonalEventStyle.color(item.event.color)).accessibilityHidden(true)
             } else {
                 Image(systemName: PersonalEventStyle.symbol).foregroundStyle(PersonalEventStyle.color).accessibilityHidden(true)
@@ -141,10 +141,10 @@ struct PersonalEventRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.event.title)
                 Text(verbatim: Self.time(item)).font(.subheadline).foregroundStyle(.secondary)
-                if let location = item.event.location {
+                if showsDetail, let location = item.event.location {
                     Text(verbatim: location).font(.caption).foregroundStyle(.secondary)
                 }
-                if showsCalendar && !item.event.calendarTitle.isEmpty {
+                if showsDetail && !item.event.calendarTitle.isEmpty {
                     Text(verbatim: item.event.calendarTitle).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -171,7 +171,7 @@ struct PersonalEventDayView: View {
         List {
             Section(JapaneseDateDisplay.monthDayWithWeekday(day)) {
                 if items.isEmpty { Text("個人予定はありません。").foregroundStyle(.secondary) }
-                ForEach(items, id: \.self) { PersonalEventRow(item: $0, showsCalendar: true) }
+                ForEach(items, id: \.self) { PersonalEventRow(item: $0, showsDetail: true) }
             }
             RegisteredCalendarNotes(model: model.registered, complete: model.registeredComplete)
         }

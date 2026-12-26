@@ -84,14 +84,6 @@ struct WidgetSnapshot: Codable, Equatable {
         var minutes: Minutes?
         /// The calendar's color; nil when it has none.
         var color: PersonalEventColor?
-        /// The place of a timed event, for the medium Today widget; nil when it has none.
-        var place: String? = nil
-
-        /// The first line of a timed event's location: the name of the place, which an address can follow.
-        /// An all-day event never shows its place, so it is not saved.
-        static func place(_ item: PersonalEventDay.Item) -> String? {
-            item.minutes == nil ? nil : item.event.location?.split(whereSeparator: \.isNewline).lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
-        }
     }
 
     struct Day: Codable, Equatable {

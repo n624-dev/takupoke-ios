@@ -194,16 +194,16 @@ enum RenderCheck {
         let purple = PersonalEventColor(red: 0.6, green: 0.3, blue: 0.8), green = PersonalEventColor(red: 0.2, green: 0.65, blue: 0.3)
         let red = PersonalEventColor(red: 0.85, green: 0.2, blue: 0.2)
         func clock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
-        func timed(_ title: String, _ start: Int, _ end: Int, _ color: PersonalEventColor?, place: String? = nil) -> WidgetSnapshot.Personal {
-            .init(title: title, timeText: "\(clock(start))〜\(clock(end))", minutes: .init(start..<end), color: color, place: place)
+        func timed(_ title: String, _ start: Int, _ end: Int, _ color: PersonalEventColor?) -> WidgetSnapshot.Personal {
+            .init(title: title, timeText: "\(clock(start))〜\(clock(end))", minutes: .init(start..<end), color: color)
         }
         func allDay(_ title: String, _ color: PersonalEventColor?) -> WidgetSnapshot.Personal {
             .init(title: title, timeText: "終日", minutes: nil, color: color)
         }
         let events: [[WidgetSnapshot.Personal]] = [
             [allDay("架空の準備期間", purple), allDay("架空旅行", green), timed("架空の朝練習", 450, 510, green), timed("架空面談", 630, 720, purple),
-             timed("架空通院", 990, 1050, red, place: "架空医院"),
-             timed("架空の長い名前の夜の予定", 1200, 1290, green, place: "架空の長い名前の市民ホール 大会議室")],
+             timed("架空通院", 990, 1050, red),
+             timed("架空の長い名前の夜の予定", 1200, 1290, green)],
             [timed("架空講習", 530, 620, purple), timed("架空説明会", 530, 620, red), timed("架空見学", 530, 620, green), timed("架空の昼休み", 725, 765, nil)],
             [allDay("架空の準備期間", purple), allDay("架空旅行", green), allDay("架空の当番", red), timed("架空の実習", 530, 720, red)],
             [timed("架空の会議", 640, 700, purple), timed("架空の相談", 670, 760, green), timed("架空連絡", 1080, 1085, red)],

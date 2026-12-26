@@ -1,3 +1,10 @@
+## 2026-12-27 個人予定の場所は詳細だけに出す
+
+- LinuxのCI（51975589242、`855b364e`）は成功（Swift 1,055件、Python 610件）。下の変更はその後のもの。
+- 個人予定の場所（利用者の決定、2026-12-27）：会議のURLなどが入ることがあるため、中サイズの「今日の予定」とホームには出さず、その日の「個人予定」の画面だけに出す。ホームの予定を押すとその画面が開く。ウィジェット用のファイルにも場所を書かない。前の版が書いた場所は、次に書き出すときに消える（`testThePlaceInAnEarlierFileIsNotWrittenAgain`）。画面は `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer` で確かめる（MacのCI。未実行）。
+- カレンダーの共有URL（利用者の決定、2026-12-27）：題名・場所・カレンダー名では、登録したカレンダーと同じサイトのURLをサイト名だけにする。別のサイトのURLの中に入っているときは、何重にエンコードされていても、外側のURLをそのサイト名だけにする。ほかのサイトのURLはそのまま残す。同じサイトの普通のリンクを見分ける条件はなくした。`testAddressesOfTheCalendarsSiteAreShortenedToItsName`（元の `testOnlyTheSecretPartsOfTheAddressAreTakenOut`。同じサイトのリンクを残す例は、この決定に合わせて期待値を変えた）。
+- `e3e56fd8` のレビューで残っていた3件（登録用のURLのすぐ後の「は4/1まで」、`%E9%83%A8活` のような混ざった書き方、`【2032】架空資料.pdf` のリンク）は、この変更で対象の処理がなくなった。
+
 ## 2026-12-27 e3e56fd8 のレビュー後の修正
 
 - LinuxのCI（51973798234、`e3e56fd8`）は成功（Swift 1,055件、Python 610件）。

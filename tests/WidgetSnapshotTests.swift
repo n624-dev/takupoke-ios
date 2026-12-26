@@ -433,21 +433,15 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertGreaterThan(layout.row, 1)
     }
 
-    func testPlaceIsTheFirstLineOfALocationAndOptionalInAnEarlierFile() throws {
-        for (location, place) in [(nil, nil), ("", nil), (" \n ", nil), ("架空ホール", "架空ホール"),
-                                  ("\n 架空ホール \n架空市1-2-3", "架空ホール"), ("架空ホール\r\n架空市", "架空ホール")] as [(String?, String?)] {
-            func item(_ minutes: Range<Int>?) -> PersonalEventDay.Item {
-                .init(event: PersonalEvent(id: "1", title: "架空の面談", calendarTitle: "", location: location,
-                                           span: .timed(start: Date(timeIntervalSince1970: 0), end: Date(timeIntervalSince1970: 60))), minutes: minutes)
-            }
-            XCTAssertEqual(WidgetSnapshot.Personal.place(item(600..<660)), place, location ?? "nil")
-            XCTAssertNil(WidgetSnapshot.Personal.place(item(nil)), "An all-day event")
-        }
+    func testThePlaceInAnEarlierFileIsNotWrittenAgain() throws {
         var value = snapshot()
         value.days[0].personal = [event("架空の面談", 600, 660)]
-        let data = try WidgetAppGroup.encode(value)
-        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("place"))
-        XCTAssertEqual(WidgetAppGroup.decode(data), value)
+        let title = "\"title\":\"架空の面談\""
+        let earlier = String(decoding: try WidgetAppGroup.encode(value), as: UTF8.self).replacingOccurrences(of: title, with: "\"place\":\"架空ホール\"," + title)
+        XCTAssertTrue(earlier.contains("架空ホール"))
+        let read = try XCTUnwrap(WidgetAppGroup.decode(Data(earlier.utf8)))
+        XCTAssertEqual(read, value)
+        XCTAssertFalse(String(decoding: try WidgetAppGroup.encode(read), as: UTF8.self).contains("架空ホール"))
     }
 
     func testPersonalEventsLeaveTheFileAtOnceAndAnEarlierBuildCannotBringThemBack() throws {
@@ -455,7 +449,6 @@ final class WidgetSnapshotTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         var value = snapshot()
         value.days[0] = eventDay([event("架空の面談", 600, 660), event("架空の旅行")])
-        value.days[0].personal?[0].place = "架空ホール"
         value.personalStyle = .filled
         value.personalPriority = .lessons
         XCTAssertEqual(WidgetAppGroup.decode(try WidgetAppGroup.encode(value)), value)
@@ -470,7 +463,7 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(strip())
         XCTAssertFalse(store.publish(data, revision: 1, at: url, generation: late))
         let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
-        for word in ["架空の面談", "架空の旅行", "架空ホール", "personal", "minutes", "periods"] { XCTAssertFalse(text.contains(word), word) }
+        for word in ["架空の面談", "架空の旅行", "personal", "minutes", "periods"] { XCTAssertFalse(text.contains(word), word) }
         XCTAssertEqual(WidgetAppGroup.decode(Data(text.utf8))?.days[0].lessons.map(\.subject), ["架空科目A", "架空科目B"])
         XCTAssertFalse(strip(), "Nothing is left to take out")
         // The same revision is written again after they are shown again.

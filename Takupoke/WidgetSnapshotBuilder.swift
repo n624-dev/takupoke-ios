@@ -189,8 +189,7 @@ struct WidgetSnapshotBuilder {
             guard let items = dates[index].flatMap({ personal.days[$0] }), !items.isEmpty else { continue }
             days[index].personal = items.map {
                 WidgetSnapshot.Personal(title: $0.event.title, timeText: PersonalEventRow.time($0),
-                                        minutes: $0.minutes.map(WidgetSnapshot.Minutes.init), color: $0.event.color,
-                                        place: WidgetSnapshot.Personal.place($0))
+                                        minutes: $0.minutes.map(WidgetSnapshot.Minutes.init), color: $0.event.color)
             }
         }
         // Monday to Friday, which the week widget shows.

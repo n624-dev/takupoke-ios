@@ -43,6 +43,7 @@ struct HomeTodayView: View {
     @Binding var selectedLesson: LessonSelection?
     @Binding var selectedSpecial: SpecialSelection?
     @Binding var selectedChange: ChangeSelection?
+    @Binding var selectedPersonalDay: PersonalEventDaySelection?
     let openTimetable: () -> Void
 
     private var day: SchoolDate { TimetableDaySchedule.schoolDay(at: now) }
@@ -183,7 +184,13 @@ struct HomeTodayView: View {
             let items = personalEvents.items(on: day)
             if !items.isEmpty {
                 Text("個人予定").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                ForEach(items, id: \.self) { PersonalEventRow(item: $0) }
+                ForEach(items, id: \.self) { item in
+                    Button { selectedPersonalDay = PersonalEventDaySelection(day: day) } label: {
+                        PersonalEventRow(item: item).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("personal-event-row")
+                }
             }
         }
     }

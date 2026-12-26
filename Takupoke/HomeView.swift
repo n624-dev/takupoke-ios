@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var selectedLesson: LessonSelection?
     @State private var selectedSpecial: SpecialSelection?
     @State private var selectedChange: ChangeSelection?
+    @State private var selectedPersonalDay: PersonalEventDaySelection?
 
     private var presentation: TimetablePresentation {
         TimetablePresentation(schedule: TimetableDaySchedule(
@@ -31,6 +32,7 @@ struct HomeView: View {
                 HomeTodayView(materials: materials, specialSchedules: specialSchedules,
                               schoolEvents: schoolEvents, selectedLesson: $selectedLesson,
                               selectedSpecial: $selectedSpecial, selectedChange: $selectedChange,
+                              selectedPersonalDay: $selectedPersonalDay,
                               openTimetable: openTimetable)
                 CountdownHomeSection(events: schoolEvents)
                 HomeLinkSections(actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }
@@ -47,6 +49,9 @@ struct HomeView: View {
             }
             .sheet(item: $selectedChange) { selection in
                 NavigationStack { presentation.changeDetail(selection) }
+            }
+            .sheet(item: $selectedPersonalDay) { selection in
+                NavigationStack { PersonalEventDayView(day: selection.day) }
             }
             .fullScreenCover(item: $safariPage) { page in
                 SafariLinkView(url: page.url) { safariPage = nil }.ignoresSafeArea()

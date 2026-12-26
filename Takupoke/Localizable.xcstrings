@@ -19259,19 +19259,19 @@
         }
       }
     },
-    "端末のカレンダーの予定を時間割に重ねて表示します。予定を変更したり、送信したりすることはありません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色と、時刻が決まっている予定の場所を端末内に保存します。": {
+    "端末のカレンダーの予定を時間割に重ねて表示します。予定を変更したり、送信したりすることはありません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色を端末内に保存します。": {
       "comment": "Explanation below the calendar link switch.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows events from your device's calendars over the timetable. Events are never changed or sent. With Widgets on, the names, times and colors of the shown events, and the places of timed events, are saved on this device."
+            "value": "Shows events from your device's calendars over the timetable. Events are never changed or sent. With Widgets on, the names, times and colors of the shown events are saved on this device."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末のカレンダーの予定を時間割に重ねて表示します。予定を変更したり、送信したりすることはありません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色と、時刻が決まっている予定の場所を端末内に保存します。"
+            "value": "端末のカレンダーの予定を時間割に重ねて表示します。予定を変更したり、送信したりすることはありません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色を端末内に保存します。"
           }
         }
       }

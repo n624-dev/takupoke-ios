@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`d9231a07b2a437f4f9467bcda705132e6a421c911b0c9eb68b6247877775d7a4`
+`528f7e14e97347a385086319c1ed277e504fd448f195b19540f94a6f56d2b77e`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -84,7 +84,7 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - `testWeekLayoutIsTheAppsGridMadeSmallerToFit`
 - `testALessonOfTwoClassesIsFramedOnlyWhenBothHaveItsTime`
 - `testAWeekWithoutLessonsAndManyEventsStillFits`
-- `testPlaceIsTheFirstLineOfALocationAndOptionalInAnEarlierFile`
+- `testThePlaceInAnEarlierFileIsNotWrittenAgain`
 - `testPersonalEventsLeaveTheFileAtOnceAndAnEarlierBuildCannotBringThemBack`
 - `testLateRemovalsDoNotTouchANewerFile`
 - `testABreakInsideALessonIsNotTheLesson`

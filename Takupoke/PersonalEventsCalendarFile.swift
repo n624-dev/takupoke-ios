@@ -612,151 +612,138 @@ struct CalendarFile: Sendable {
     }
 }
 
-/// The address of a registered calendar, which gives access to it. It is found in the texts of the calendar by what it leads
-/// to, however it is written, and other addresses stay whole.
+/// The address of a registered calendar, which gives access to it and belongs in the Keychain only. In the texts of the
+/// calendar, every address of its site is shortened to the name of the site, and so is one of another site that holds one.
 struct OwnCalendarAddress: Sendable {
-    private let whole: String
-    /// Parts of the address which nobody writes by chance, such as a key.
-    private let keys: [String]
     private let host: String
-    /// The parts of the address beyond ASCII, which a text can show as they are read, such as the name of a folder.
-    private let words: [[UInt8]]
-    private let wordCount: Int
+    /// Parts of the address which nobody writes by chance, such as a key. They are taken out without an address as well.
+    private let keys: [String]
+    /// An address ends at a Japanese comma or full stop, unless the calendar's own one has them.
+    private let endsAtMarks: Bool
+
+    private static let scheme = "[A-Za-z][A-Za-z0-9+.-]*://"
+    private static let marks = "、。"
 
     init?(_ url: URL) {
         guard let host = url.host, url.path.count > 1 || url.query != nil, let separator = url.absoluteString.range(of: "://") else { return nil }
         let tail = url.absoluteString[separator.upperBound...].drop { $0 != "/" && $0 != "?" }
-        self.host = Self.canonical(host)
-        let found = (tail.removingPercentEncoding ?? String(tail)).unicodeScalars.split { $0.isASCII }.map { String(String.UnicodeScalarView($0)) }
-        wordCount = found.count
-        words = Set(found.flatMap { [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping, $0] }.map { Array($0.utf8) })
-            .sorted { $0.count > $1.count }
-        whole = Self.canonical(host + (url.port.map { ":\($0)" } ?? "") + tail)
-        keys = tail.split { "/?&=#".contains($0) }.map { Self.canonical(String($0)) }.filter { key in
+        self.host = host.lowercased()
+        endsAtMarks = !Self.read(String(tail)).contains(where: Self.marks.contains)
+        keys = tail.split { "/?&=#".contains($0) }.map { Self.read(String($0)) }.filter { key in
             key.count >= 16 && key.utf8.allSatisfy { $0 < 128 } && (key.count >= 24 || key.contains { $0.isNumber || $0 == "@" })
         }
     }
 
-    private static func canonical(_ text: String) -> String {
-        var text = (text.removingPercentEncoding ?? text).replacingOccurrences(of: "\\", with: "").lowercased().precomposedStringWithCanonicalMapping
-        for port in [":443", ":80"] { for next in ["/", "?"] { text = text.replacingOccurrences(of: port + next, with: next) } }
-        text = text.replacingOccurrences(of: "/?", with: "?")
-        while text.hasSuffix("/") { text.removeLast() }
-        return text
+    /// The text as it is meant, however often it was encoded for another address. A percent sign of its own stays.
+    private static func read(_ text: String) -> String {
+        var bytes = Array(text.utf8)
+        func digit(_ index: Int) -> UInt8? { index < bytes.count ? Character(Unicode.Scalar(bytes[index])).hexDigitValue.map(UInt8.init) : nil }
+        for _ in 0..<8 where bytes.contains(UInt8(ascii: "%")) {
+            var decoded: [UInt8] = [], index = 0
+            while index < bytes.count {
+                if bytes[index] == UInt8(ascii: "%"), let high = digit(index + 1), let low = digit(index + 2) {
+                    decoded.append(high << 4 | low)
+                    index += 3
+                } else {
+                    decoded.append(bytes[index])
+                    index += 1
+                }
+            }
+            if decoded.count == bytes.count { break }
+            bytes = decoded
+        }
+        return String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: "\\", with: "").lowercased().precomposedStringWithCanonicalMapping
     }
 
-    /// Takes the address out of the text of one line. The other lines hold times, zones and rules.
+    /// Shortens the addresses in one line. The other lines hold times, zones and rules.
     func removed(from line: [UInt8]) -> [UInt8] {
         guard let first = line.firstIndex(where: { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: ";") }),
               case let name = String(decoding: line[..<first], as: UTF8.self).trimmingCharacters(in: .whitespaces).uppercased(),
               ["SUMMARY", "LOCATION", "UID", "NAME", "X-WR-CALNAME"].contains(name)
         else { return line }
-        // The value starts at the first colon outside quotes.
-        var quoted = false, value = first
-        while value < line.count, quoted || line[value] != UInt8(ascii: ":") {
-            if line[value] == UInt8(ascii: "\"") { quoted.toggle() }
-            value += 1
+        // The value starts at the first colon outside quotes. The app uses no parameter of these lines, which can hold an address too.
+        var quoted = false, colon = first
+        while colon < line.count, quoted || line[colon] != UInt8(ascii: ":") {
+            if line[colon] == UInt8(ascii: "\"") { quoted.toggle() }
+            colon += 1
         }
-        var result = Array(line[...first]), run: [UInt8] = [], cuts: [Int] = [], isBehindHost = false, index = first + 1
-        /// True when the address ended before the end of the run: what follows it is read again.
-        func end() -> Bool {
-            // The address can also end before a word which is one of its own.
-            let length = cuts.isEmpty ? run.count : ([run.count] + cuts.reversed()).first { holds(Array(run[..<$0])) } ?? run.count
-            result += cleared(Array(run[..<length]), marks: name == "UID" && index > value)
-            let rest = run.count - length
-            index -= rest
-            run.removeAll(keepingCapacity: true)
-            cuts.removeAll(keepingCapacity: true)
-            isBehindHost = false
-            return rest > 0
-        }
-        while true {
-            if index >= line.count {
-                if end() { continue }
-                return result
-            }
-            let byte = line[index], next = index + 1 < line.count ? line[index + 1] : 0
-            if byte == UInt8(ascii: "\\"), next == UInt8(ascii: "n") || next == UInt8(ascii: "N") {
-                if end() { continue }
-                result += [byte, next]
-                index += 2
-                continue
-            }
-            // The name of a folder or file, and a word of the address, go on with an address, but only behind its host.
-            if byte >= 127, index != value, !run.isEmpty {
-                let name = run.last == UInt8(ascii: "/") ? Self.nameLength(line[index...]) : nil
-                let word = cuts.count <= wordCount ? words.first { line[index...].starts(with: $0) } : nil
-                if name != nil || word != nil, !isBehindHost { isBehindHost = Self.canonical(String(decoding: run, as: UTF8.self)).contains(host) }
-                if isBehindHost, let length = name ?? word?.count {
-                    if name == nil { cuts.append(run.count) }
-                    run += line[index..<(index + length)]
-                    index += length
-                    continue
-                }
-            }
-            if index == value || byte <= 32 || byte >= 127 || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
-                if end() { continue }
-                result.append(byte)
-            } else { run.append(byte) }
-            index += 1
-        }
+        guard colon < line.count else { return line }
+        let value = String(decoding: line[(colon + 1)...], as: UTF8.self)
+        var kept = shortened(value)
+        // Events with the same identifier must keep the same one, and others their own, but it must not tell the address.
+        if name == "UID", kept != value { kept = SHA256.hash(data: Data(value.trimmingCharacters(in: .whitespaces).utf8)).hexadecimal }
+        return Array((name + ":" + kept).utf8)
     }
 
-    /// The bytes of a name behind a slash which is no word of a sentence: a file type or another part of the path follows it.
-    private static func nameLength(_ rest: ArraySlice<UInt8>) -> Int? {
-        let text = String(decoding: rest.prefix(1024).prefix { $0 > 32 && ![UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains($0) }, as: UTF8.self)
-        var length = 0, brackets = false
-        for index in text.indices {
-            let character = text[index], next = text[index...].dropFirst().first
-            if character == "." { return next.map { $0.isASCII && $0.isLetter } == true ? length : nil }
-            if character == "/" { return !brackets && next.map { $0.isLetter || $0.isNumber || $0 == "%" } == true ? length : nil }
-            if "（）［］【】〔〕()".contains(character) { brackets = true }
-            else if !character.isLetter && !character.isNumber && !"-_%~+@・".contains(character) { return nil }
-            length += character.utf8.count
+    private func shortened(_ value: String) -> String {
+        var result = "", word = String.UnicodeScalarView(), escaped = false
+        func end() {
+            result += shortened(word: String(word))
+            word.removeAll()
         }
-        return nil
+        for scalar in value.unicodeScalars {
+            if escaped, scalar == "n" || scalar == "N" {
+                word.removeLast()
+                end()
+                result += "\\n"
+            } else if scalar.properties.isWhitespace || scalar.properties.generalCategory == .control || "\"<>".unicodeScalars.contains(scalar)
+                        || (endsAtMarks && Self.marks.unicodeScalars.contains(scalar)) {
+                end()
+                result.unicodeScalars.append(scalar)
+            } else { word.append(scalar) }
+            escaped = scalar == "\\" && !escaped
+        }
+        end()
+        return result
     }
 
-    /// The run without the address. Plain words joined before it by a colon stay, and everything after it goes: an address can
-    /// itself have colons, and what follows one can be a part of the secret. Two events with the same identifier must keep
-    /// the same one, and others their own, so `marks` leaves a mark there that does not tell the address.
-    private func cleared(_ run: [UInt8], marks: Bool) -> [UInt8] {
-        guard holds(run) else { return run }
-        var start = 0
-        for _ in 0..<8 {
-            guard let colon = run[start...].firstIndex(of: UInt8(ascii: ":")),
-                  run[start..<colon].allSatisfy({ byte in Character(Unicode.Scalar(byte)).isLetter || (48...57).contains(byte) || byte == UInt8(ascii: "-") || byte == UInt8(ascii: "_") }),
-                  colon + 1 < run.count, run[colon + 1] != UInt8(ascii: "/"), holds(Array(run[(colon + 1)...])) else { break }
-            start = colon + 1
+    /// A word without spaces, in which Japanese text can stand directly before an address.
+    private func shortened(word: String) -> String {
+        guard word.utf8.count >= min(host.utf8.count, keys.map(\.utf8.count).min() ?? .max) else { return word }
+        var result = word
+        if leadsToSite(word) {
+            var starts = [word.startIndex], rest = word.startIndex..<word.endIndex
+            while let found = word.range(of: Self.scheme, options: .regularExpression, range: rest) {
+                if found.lowerBound > word.startIndex, !word.unicodeScalars[word.unicodeScalars.index(before: found.lowerBound)].isASCII { starts.append(found.lowerBound) }
+                rest = found.upperBound..<word.endIndex
+            }
+            result = zip(starts, starts.dropFirst() + [word.endIndex]).map { start, end in
+                let part = String(word[start..<end]), short = shortened(part: part)
+                return short == part || end == word.endIndex ? short : short + " "
+            }.joined()
         }
-        return Array(run[..<start]) + (marks ? Array(SHA256.hash(data: Data(run[start...])).hexadecimal.utf8) : [])
+        guard case let text = Self.read(result), keys.contains(where: text.contains) else { return result }
+        var kept = String.UnicodeScalarView(), run = String.UnicodeScalarView()
+        func end() {
+            let text = Self.read(String(run))
+            if !keys.contains(where: text.contains) { kept.append(contentsOf: run) }
+            run.removeAll()
+        }
+        for scalar in result.unicodeScalars {
+            if scalar.isASCII { run.append(scalar) } else { end(); kept.append(scalar) }
+        }
+        end()
+        return String(kept)
     }
 
-    private func holds(_ run: [UInt8]) -> Bool {
-        guard run.count >= min(whole.utf8.count, keys.map(\.utf8.count).min() ?? .max) else { return false }
-        let text = Self.canonical(String(decoding: run, as: UTF8.self))
-        if keys.contains(where: text.contains) { return true }
-        func isPart(_ character: Character) -> Bool { character.isLetter || character.isNumber || character == "-" || character == "_" }
-        // A space can only have been written as %20 here. It goes on with the name of a file, except in an address inside another one.
-        let written = String(decoding: run, as: UTF8.self).lowercased(), isNested = written.contains("%2f")
-        // A written bracket can follow the address in a sentence. An encoded one belongs to the name of a file.
-        func opensName(_ character: Character) -> Bool {
-            guard !isNested, character.unicodeScalars.first?.properties.generalCategory == .openPunctuation else { return false }
-            return character.utf8.allSatisfy { written.contains("%" + String($0, radix: 16)) }
-        }
-        var rest = text.startIndex..<text.endIndex
-        while let found = text.range(of: whole, range: rest) {
-            // The end of a longer host name, or a longer path, leads somewhere else.
-            let before = found.lowerBound == text.startIndex ? nil : text[text.index(before: found.lowerBound)]
-            let after = found.upperBound == text.endIndex ? nil : text[found.upperBound]
-            // A dot or a slash can also end the address in a sentence, or goes on with another file.
-            let goesOn = (after == "." || after == "/" || (after == " " && !isNested)) &&
-                text[found.upperBound...].dropFirst().first.map { isPart($0) || "%~@+$(".contains($0) || opensName($0) } == true
-                || after.map(opensName) == true
-            // A word directly before a host is no part of it.
-            if before.map({ ($0.isASCII && isPart($0)) || $0 == "." }) != true, after.map(isPart) != true, !goesOn { return true }
-            rest = text.index(after: found.lowerBound)..<text.endIndex
-        }
-        return false
+    /// The text up to the first address, and the name of its site in place of the rest.
+    private func shortened(part: String) -> String {
+        guard leadsToSite(part) else { return part }
+        var start = part.unicodeScalars.firstIndex(where: \.isASCII) ?? part.startIndex, name = host
+        if let scheme = part.range(of: Self.scheme, options: .regularExpression) {
+            start = scheme.lowerBound
+            let site = part[scheme.upperBound...].prefix { !"/?#\\".contains($0) }.split(separator: "@").last?.prefix { $0 != ":" } ?? ""
+            if !site.isEmpty, site.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") }) { name = String(site) }
+        } else if let bare = part.range(of: sitePattern, options: [.regularExpression, .caseInsensitive]) { start = bare.lowerBound }
+        guard !leadsToSite(String(part[..<start])) else { return host }
+        return String(part[..<start]) + name
+    }
+
+    /// The name of the site alone is no address, and the end of a longer name is another site.
+    private var sitePattern: String { "(?<![A-Za-z0-9.-])" + NSRegularExpression.escapedPattern(for: host) + "\\]?\\.?(:[0-9]*)?[/?#]" }
+
+    private func leadsToSite(_ text: String) -> Bool {
+        let text = Self.read(text)
+        return text.contains(host) && text.range(of: sitePattern, options: .regularExpression) != nil
     }
 }
