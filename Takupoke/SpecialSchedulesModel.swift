@@ -69,6 +69,7 @@ final class SpecialSchedulesModel: ObservableObject {
     }
     /// Saved files still have to be read again when the running operation ends.
     var waitsToRenew = false
+    private var renewsAfterLoading = false
     private var pendingSelections = PendingFileSelections<SpecialScheduleKind, ScopedMaterialSelection>()
     /// The selection the running operation reads. The pipeline has no status of it at first.
     private var takenSelection: (operation: UUID?, kind: SpecialScheduleKind)?
@@ -180,7 +181,11 @@ final class SpecialSchedulesModel: ObservableObject {
         // A background launch can have opened the saved files already.
         guard !ready else { renewStoredAnalyses(); return }
         guard !busy else { return }
-        perform(success: nil, completion: { [weak self] _ in self?.renewStoredAnalyses() }) { store, _, _ in _ = store }
+        renewsAfterLoading = true
+        perform(success: nil, completion: { [weak self] _ in
+            // Work that was stopped meanwhile waits for the next time the app is opened.
+            if self?.renewsAfterLoading == true { self?.renewStoredAnalyses() }
+        }) { store, _, _ in _ = store }
     }
 
     /// After an app update the saved copies are read again before the originals are, so a countdown and its
@@ -316,6 +321,7 @@ final class SpecialSchedulesModel: ObservableObject {
         let hadPendingChecks = !pendingManualChecks.isEmpty
         // Saved files that wait to be read again wait for the next time the app is opened.
         waitsToRenew = false
+        renewsAfterLoading = false
         pendingManualChecks.removeAll()
         guard busy || hadPendingChecks || ["exam", "examReturn"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
         defer {

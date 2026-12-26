@@ -69,6 +69,7 @@ final class MaterialsModel: ObservableObject {
     private var queue: DispatchQueue { worker.ownerQueue }
     /// Saved files still have to be read again when the running operation ends.
     var waitsToRenew = false
+    private var renewsAfterLoading = false
     private var retired = false
     /// Whether the user has left the app since the automatic checks last ran.
     var leftApp = true
@@ -191,8 +192,13 @@ final class MaterialsModel: ObservableObject {
     func loadIfNeeded() {
         // A background launch can have opened the saved files already.
         guard !ready else { renewStoredFiles(); return }
+        guard !busy else { return }
         let year = automaticChangeSchoolYear
-        perform(success: nil, completion: { [weak self] _ in self?.renewStoredFiles() }) { worker, control in
+        renewsAfterLoading = true
+        perform(success: nil, completion: { [weak self] _ in
+            // Work that was stopped meanwhile waits for the next time the app is opened.
+            if self?.renewsAfterLoading == true { self?.renewStoredFiles() }
+        }) { worker, control in
             try worker.open()
             try worker.recoverStoredChanges(defaultYear: year, control: control)
         }
@@ -510,6 +516,7 @@ final class MaterialsModel: ObservableObject {
         let hadPendingChecks = !pendingManualChecks.isEmpty
         // Saved files that wait to be read again wait for the next time the app is opened.
         waitsToRenew = false
+        renewsAfterLoading = false
         pendingManualChecks.removeAll()
         guard busy || hadPendingChecks || ["timetable", "changes"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
         defer {

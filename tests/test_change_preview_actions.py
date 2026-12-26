@@ -596,6 +596,8 @@ final class MaterialWorker {
     var library: MaterialLibrary? = MaterialLibrary(), changePreview: ChangePreview?
     var timetableReadReport: String?, timetableFailure: PDFParseError?
     func clearPreview() { changePreview = nil }
+    func open() throws {}
+    func recoverStoredChanges(defaultYear: Int?, control: AcquisitionControl) throws {}
     func pdfURL(for kind: MaterialKind) -> URL? { nil }
 }
 @MainActor final class MaterialsModel {
@@ -603,7 +605,9 @@ final class MaterialWorker {
     var pendingPipelineRequest: FilePipeline.Request?, lastOperationUsedPipeline = false
     var pipelineMonitorIDs: [FileRefreshDiagnostics.Source: UUID] = [:]
     var cancellationRequested = false, lastOperationWasCancelled = false
-    var waitsToRenew = false
+    var waitsToRenew = false, renewsAfterLoading = false, renewals = 0
+    let automaticChangeSchoolYear: Int? = 2032
+    func renewStoredFiles() { renewals += 1 }
     var fileRefreshQueue = FileRefreshQueue()
     var pendingManualRefresh = Set<MaterialKind>()
     var pendingManualChecks = Set<MaterialKind>()
@@ -625,6 +629,7 @@ final class MaterialWorker {
     func runPendingSelection() {}
     func runPendingFileRefresh() {}
 METHOD
+LOAD
 APPLY_PIPELINE_RESULT
 CANCEL_OPERATION
 }
@@ -675,11 +680,22 @@ enum FileCheckCancellation { static let userInitiatedKey = "userInitiated" }
             precondition(model.fileRefreshQueue.pending.isEmpty && !model.fileRefreshQueue.suspended)
         }
         precondition(model.fileMonitor.discarded == 8)
+        for stopped in [false, true] {
+            model.ready = false
+            model.renewals = 0
+            model.loadIfNeeded()
+            if stopped { model.cancelCurrentOperation() }
+            while model.busy { try? await Task.sleep(nanoseconds: 5_000_000) }
+            precondition(model.renewals == (stopped ? 0 : 1), "saved files are read again after loading, unless it was stopped")
+            model.loadIfNeeded()
+            precondition(model.renewals == (stopped ? 1 : 2), "opening the app again reads them")
+        }
     }
 }
 '''.replace("METHOD", method) \
            .replace("APPLY_PIPELINE_RESULT", block(source, "private func applyPipelineResult(")) \
            .replace("CANCEL_OPERATION", block(source, "func cancelCurrentOperation(")) \
+           .replace("LOAD\n", block(source, "func loadIfNeeded()") + "\n") \
            .replace("PENDING_SELECTIONS", block((ROOT / "Takupoke/SelectedFileSource.swift").read_text(), "struct PendingFileSelections")) \
            .replace("CANCELLATION", block((ROOT / "Takupoke/StatusPresentation.swift").read_text(), "enum FileOperationOutcome")) \
            .replace("REFRESH_QUEUE", block((ROOT / "Takupoke/SelectedFileSource.swift").read_text(), "struct FileRefreshQueue"))

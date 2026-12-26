@@ -342,14 +342,16 @@ extension PDFParsingTests {
         let once = try PDFSchoolParser.parse([uneven], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
         XCTAssertEqual(Set(once.filter { $0.names.subject == "架空科目U" }.map(\.className)), ["1_ZZ"])
         XCTAssertEqual(Set(once.filter { $0.names.subject == "架空科目V" }.map(\.className)), ["2_YY"])
-        // Eight periods of the first class have the lower edge of the header band 2.5 points lower.
-        var page = timetable()
-        page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
-        page.lines += (0..<20).map { h($0 < 4 ? 102.5 : 100, 100 + Double($0) * 40, 140 + Double($0) * 40) }
-        page.lines += (0...20).map { v(100 + Double($0) * 40, 80, 100) }
-        page.glyphs += text("架空時限", x: 104, y: 90)
-        let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
-        XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names))
+        // Some periods of the first class have the lower edge of the header band 2.5 points lower.
+        for lower in [4, 6, 8, 9, 12] {
+            var page = timetable()
+            page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+            page.lines += (0..<20).map { h($0 < lower ? 102.5 : 100, 100 + Double($0) * 40, 140 + Double($0) * 40) }
+            page.lines += (0...20).map { v(100 + Double($0) * 40, 80, 100) }
+            page.glyphs += text("架空時限", x: 104, y: 90)
+            let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+            XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names), "\(lower)")
+        }
     }
 
     /// A lesson of two classes can take only a part of a divided cell in one of them.

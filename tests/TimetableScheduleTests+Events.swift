@@ -167,6 +167,12 @@ extension TimetableScheduleTests {
             ], notices: [])
         let plan = TimetableSchedule.dayPlan(on: day, events: events)
         XCTAssertEqual(TimetableSchedule.fullDayEventTitle(plan: plan, layouts: [[]]), "架空補講日A")
+        XCTAssertTrue(plan.expectsMakeUpLessons)
+        let closed = TimetableSchedule.dayPlan(on: day, visible: events.events + [
+            PDFSchoolEvent(date: day.iso8601, scope: "全クラス", title: "架空休業日D", page: 0,
+                classification: .init(type: .noClass), apiTag: "授業なし")])
+        XCTAssertFalse(closed.expectsMakeUpLessons)
+        XCTAssertFalse(TimetableSchedule.dayPlan(on: day, visible: []).expectsMakeUpLessons)
         XCTAssertEqual(plan.headerEvents(hasFullDayCard: true).map(\.title), ["架空行事B"])
         XCTAssertEqual(plan.headerEvents(hasFullDayCard: false).map(\.title), ["架空補講日A", "架空行事B"])
         XCTAssertEqual(TimetableSchedule.events(on: day, analysis: events).count, 3)

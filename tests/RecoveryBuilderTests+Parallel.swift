@@ -49,6 +49,22 @@ extension PDFParsingTests {
         XCTAssertEqual(run.state, .awaitingConfirmation)
         XCTAssertEqual(run.result?.metadata.provider, "rule")
     }
+    /// A lesson above a line that divides the first period's cell above the class name is no note outside the table.
+    func testLayoutRecoveryKeepsTheLessonAboveADivisionOverTheClassName() throws {
+        for top in [100.0, 160] {
+            var page = recoveryTimetablePage()
+            page.glyphs.removeAll { $0.x >= 100 && $0.x < 140 && $0.cy > top && $0.cy < top + 60 }
+            for (line, y) in [("架空科目S", 6.0), ("架空教員S", 13), ("架空室S", 20), ("架空科目T", 33), ("架空教員T", 42), ("架空室T", 51)] {
+                page.glyphs += text(line, x: 104, y: top + y)
+            }
+            page.lines.append(h(top + 25, 100, 140))
+            let doc = try RecoveryDocumentBuilder.build([page], kind: .timetable, hash: String(repeating: "b", count: 64))
+            let cell = try XCTUnwrap(doc.cells.first { $0.box.x == 100 && $0.box.y == top })
+            let texts = doc.sources.filter { cell.sourceIds.contains($0.id) }.map(\.text).joined()
+            XCTAssertTrue(texts.contains("架空科目S") && texts.contains("架空科目T"), "\(top) \(texts)")
+            XCTAssertEqual(cell.box.height, 60)
+        }
+    }
     private func recoveryTimetableReplacingParallelFields(_ fields: [String]) -> PDFPageLayout {
         var page = recoveryTimetablePage()
         page.glyphs.removeAll { $0.x >= 100 && $0.x < 140 && $0.cy > 160 && $0.cy < 220 }

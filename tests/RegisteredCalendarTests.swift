@@ -82,6 +82,11 @@ final class RegisteredCalendarTests: XCTestCase {
             ("https://school.example.invalid/calendar", "https://calendar.example.invalid/rooms/A", true),
             ("https://school.example.invalid/calendar", "https://other.school.example.invalid/calendar/rooms/A", true),
             ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/rooms/A", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar.pdf", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar.", false),
+            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "https://calendar.example.invalid/feed?token=team:fictional-secret-123456", false),
+            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "calendar.example.invalid/feed?token=team:fictional-secret-123456", false),
+            ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "team:fictional-secret-123456", false),
             ("https://calendar.example.invalid/feed?name=%E5%AD%A6%E6%A0%A1", "架空学校行事", true)
         ] {
             let library = library(Secrets(), Feed(Self.calendar(title)))
@@ -95,6 +100,28 @@ final class RegisteredCalendarTests: XCTestCase {
             }
             _ = try await library.remove(XCTUnwrap(state.calendars.first?.id))
         }
+    }
+
+    /// Words before the address stay, and an identifier which holds it still tells which events belong together.
+    func testTheAddressInAnIdentifierKeepsItsEventsTogether() async throws {
+        let own = "https://calendar.example.invalid/ical/fictional%40group.example/basic.ics"
+        func event(_ id: String, _ more: String) -> String {
+            "BEGIN:VEVENT\nUID:lesson-\(id)-fictional@group.example\nDTSTART:2032040\(more)\nEND:VEVENT\n"
+        }
+        let text = "BEGIN:VCALENDAR\n" + event("42", "1T090000\nDTEND:20320401T100000\nSUMMARY:Room:\(own)\nRRULE:FREQ=DAILY;COUNT=2")
+            + event("42", "2T090000\nRECURRENCE-ID:20320402T090000\nSTATUS:CANCELLED\nSEQUENCE:1")
+            + event("43", "2T110000\nDTEND:20320402T120000\nSUMMARY:架空面談") + "END:VCALENDAR\n"
+        let library = library(Secrets(), Feed(text))
+        _ = await library.open()
+        _ = try await library.add(.address(try XCTUnwrap(URL(string: own))), name: "")
+        func shown(_ day: Int) async throws -> [String] {
+            try await library.events(from: SchoolDate(year: 2032, month: 4, day: day)!, to: SchoolDate(year: 2032, month: 4, day: day + 1)!)
+                .sources.flatMap { $0.map(\.title) }
+        }
+        let first = try await shown(1), second = try await shown(2)
+        XCTAssertEqual(first, ["Room:"])
+        XCTAssertEqual(second, ["架空面談"])
+        XCTAssertFalse(try savedText().contains("fictional@group"))
     }
 
     func testAnAddressIsRegisteredReadAgainAndRemoved() async throws {

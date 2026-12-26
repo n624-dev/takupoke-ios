@@ -231,7 +231,7 @@ enum RecoveryDocumentBuilder {
                 let rows = PDFGrid.rows(page.glyphs.filter { classBox.left < $0.cx && $0.cx < classBox.right && $0.cy > first.bottom && $0.cy < bottom })
                 var gradeSources = [PDFBox:String]()
                 let grades = headings(page.glyphs.filter { $0.cx < classBox.left && $0.cy > headerY && $0.cy < bottom }).filter { PDFSchoolParser.key($0.text).range(of:"^(?:[1-5]|AI)$",options:.regularExpression) != nil }.sorted { $0.box.y < $1.box.y }
-                for row in rows {
+                for (rowIndex,row) in rows.enumerated() {
                     let y = row.map(\.cy).reduce(0,+)/Double(row.count)
                     let gradeBox: PDFBox, gradeGlyphs: [PDFGlyph]
                     let physical: PDFBox?
@@ -264,7 +264,11 @@ enum RecoveryDocumentBuilder {
                     else { gradeId = try add(gradeGlyphs); gradeSources[evidenceBox] = gradeId }
                     let labelId = try add(row)
                     var classRow = try grid.box((classBox.left+classBox.right)/2,y,check:check)
-                    classRow.top = max(classRow.top,try grid.box(periodRow[0].cx,y,check:check).top)
+                    let firstPeriodTop = try grid.box(periodRow[0].cx,y,check:check).top
+                    // As in the normal reading: a line inside the first period's cell does not cut the row.
+                    classRow.top = kind == .return && rowIndex == 0 ? max(classRow.top,firstPeriodTop)
+                        : PDFTimetableRowTop.top(of:classRow,first:rowIndex == 0,labelY:y,columns:periodRow.map(\.cx),firstPeriodTop:firstPeriodTop,
+                                                 headingBottom:first.bottom,lines:page.lines)
                     let combined = RecoveryBox(x: gradeBox.left,y: gradeBox.top,width: classBox.right-gradeBox.left,height: gradeBox.bottom-gradeBox.top)
                     vertical.append(AxisItem(value:cls,ids:[gradeId,labelId],region:region(combined,axis:.left),position:y,row:classRow))
                     doc.classEvidence[cls,default:[]] += [gradeId,labelId]

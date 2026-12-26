@@ -1,3 +1,15 @@
+## 2026-12-26 d1494899 のレビュー後の修正
+
+- LinuxのCI（51961385315、`d1494899`）は成功（Swift 1,046件、Python 610件）。
+- カレンダーのファイル：登録用のURLの中に `:` があっても取り除く。前に付いた言葉は残す。`calendar.pdf` のように、登録用のURLに文字が続く別のURLは変えない。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`。
+  予定の識別子（UID）から取り除いた所には、元の文字が分からない印を残す。同じ予定の取り消しが効かなくなっていた。`testTheAddressInAnIdentifierKeepsItsEventsTogether`。どれも公開していない不具合。
+- 一番上のクラス：見出しの帯の下の線が2.5ポイントずれている時限が多いと、見出しを授業として読んでいた（公開していない不具合）。同じ線とみなす幅を2ポイントから3ポイントにした。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- アプリを開いたときの最初の読み込みを中止したら、保存済みの資料の読み直しも始めない。`test_actual_dispatch_retains_review_after_failure_and_closes_only_after_success`。試験・返却も同じ直し方で、こちらは画面だけ。
+- 復旧の読み取り：1限の枠の中に区切り線がある表で、行が途中から始まり、上の授業が欠けていた（公開版にもあった。Windows版・Android版の知らせで見つけた）。`testLayoutRecoveryKeepsTheLessonAboveADivisionOverTheClassName`。
+- 補講がまだ載っていない補講日に、ホームで「授業はありません。」と出ていた（公開版にもあった。Android版の知らせで見つけた）。「補講の登録はありません。」にした。`testWeekdaySupplementaryCardAndHeaderAvoidDuplicateTitles`。
+- 残したもの：採用済みの復旧結果は読み直さないので、以前に欠けたまま採用した結果は、復旧をやり直すまで直らない。
+- コードを読んだ範囲でiOSでは起きないもの：元の試験PDFがなくなった状態で解析の版が上がると通知の予約が消えること（保存した写しを読み直す）、全日休みの週に個人予定を出すと終了すること。
+
 ## 2026-12-26 0456653b のレビュー後の修正
 
 - LinuxのCI（51960853319、`5f99aa70`）は失敗。新しい型の名前がアプリの別の型と重なり、Swiftのテストをコンパイルできなかった。Pythonの610件は成功。`OwnCalendarAddress` に変えた。

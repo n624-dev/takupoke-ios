@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 
 /// #265: an iCalendar file (RFC 5545) as calendar services publish it. Events which cannot be read are counted,
 /// not guessed. The rules are those of the Windows app, and both use the same comparison data.
@@ -629,31 +634,58 @@ struct OwnCalendarAddress: Sendable {
     /// Takes the address out of the text of one line. The other lines hold times, zones and rules.
     func removed(from line: [UInt8]) -> [UInt8] {
         guard let first = line.firstIndex(where: { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: ";") }),
-              ["SUMMARY", "LOCATION", "UID", "NAME", "X-WR-CALNAME"].contains(String(decoding: line[..<first], as: UTF8.self).trimmingCharacters(in: .whitespaces).uppercased())
+              case let name = String(decoding: line[..<first], as: UTF8.self).trimmingCharacters(in: .whitespaces).uppercased(),
+              ["SUMMARY", "LOCATION", "UID", "NAME", "X-WR-CALNAME"].contains(name)
         else { return line }
         var result = Array(line[...first]), run: [UInt8] = []
         func end() {
-            if !holds(run) { result += run }
+            result += cleared(run, marks: name == "UID")
             run.removeAll(keepingCapacity: true)
         }
         var index = first + 1
         while index < line.count {
             let byte = line[index], next = index + 1 < line.count ? line[index + 1] : 0
-            // A colon inside an address comes before a slash or a port.
-            let isColon = byte == UInt8(ascii: ":") && next != UInt8(ascii: "/") && !(UInt8(ascii: "0")...UInt8(ascii: "9")).contains(next)
             if byte == UInt8(ascii: "\\"), next == UInt8(ascii: "n") || next == UInt8(ascii: "N") {
                 end()
                 result += [byte, next]
                 index += 2
                 continue
             }
-            if byte <= 32 || byte >= 127 || isColon || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
+            if byte <= 32 || byte >= 127 || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
                 end()
                 result.append(byte)
             } else { run.append(byte) }
             index += 1
         }
         end()
+        return result
+    }
+
+    /// The run without the address. Words joined to it by a colon stay. Two events with the same identifier must keep the
+    /// same one, and others their own, so `marks` leaves a mark there that does not tell the address.
+    private func cleared(_ run: [UInt8], marks: Bool) -> [UInt8] {
+        guard holds(run) else { return run }
+        let colon = UInt8(ascii: ":")
+        var parts: [ArraySlice<UInt8>] = [], start = 0
+        for index in run.indices.dropLast() where run[index] == colon {
+            // The colon of an address before its slashes or its port divides no words.
+            let next = run[index + 1]
+            if next == UInt8(ascii: "/") || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(next) { continue }
+            parts.append(run[start..<index])
+            start = index + 1
+        }
+        parts.append(run[start...])
+        func joined(_ range: Range<Int>) -> [UInt8] { Array(parts[range].joined(separator: [colon])) }
+        func mark(_ removed: [UInt8]) -> [UInt8] { marks ? Array(SHA256.hash(data: Data(removed)).hexadecimal.utf8) : [] }
+        guard parts.count <= 32 else { return mark(run) }
+        // An address can itself have colons, so the fewest parts which still hold it are taken out.
+        var first = 0, last = parts.count
+        while first + 1 < last, holds(joined(first + 1..<last)) { first += 1 }
+        while first + 1 < last, holds(joined(first..<last - 1)) { last -= 1 }
+        var result: [UInt8] = []
+        if first > 0 { result += cleared(joined(0..<first), marks: marks) + [colon] }
+        result += mark(joined(first..<last))
+        if last < parts.count { result += [colon] + cleared(joined(last..<parts.count), marks: marks) }
         return result
     }
 
@@ -667,7 +699,9 @@ struct OwnCalendarAddress: Sendable {
             // The end of a longer host name, or a longer path, leads somewhere else.
             let before = found.lowerBound == text.startIndex ? nil : text[text.index(before: found.lowerBound)]
             let after = found.upperBound == text.endIndex ? nil : text[found.upperBound]
-            if before.map({ isPart($0) || $0 == "." }) != true, after.map({ isPart($0) || $0 == "/" }) != true { return true }
+            // A dot ends a sentence, or goes on with the ending of another file.
+            let goesOn = after == "." && text[found.upperBound...].dropFirst().first.map(isPart) == true
+            if before.map({ isPart($0) || $0 == "." }) != true, after.map({ isPart($0) || $0 == "/" }) != true, !goesOn { return true }
             rest = text.index(after: found.lowerBound)..<text.endIndex
         }
         return false

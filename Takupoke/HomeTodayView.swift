@@ -253,7 +253,9 @@ struct HomeTodayView: View {
         }
         if sharedChanges.isEmpty && blocks.isEmpty && missing.isEmpty && pending.isEmpty && schedule.changes != nil && eventsAvailable {
             // The event title is already shown once above all classes.
-            Text("授業はありません。")
+            Group {
+                if schedule.expectsMakeUpLessons(on: day) { Text("補講の登録はありません。") } else { Text("授業はありません。") }
+            }
                 .font(.subheadline).foregroundStyle(.secondary)
         }
         ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in

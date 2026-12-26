@@ -10,6 +10,7 @@
 ・試験・試験返却のPDFで、罫線が途中で途切れていると、2つの授業が1つになったり、表を読めなかったりすることがある不具合を直しました。
 ・アプリの更新で時間割の読み取り方が変わったとき、保存済みのファイルを自動で読み直すようにしました。
 ・ウィジェットで、休み時間を「授業中」としたり、資料がない日や確認が済んでいない日に「授業はありません。」と出したりすることがある不具合を直しました。
+・補講がまだ登録されていない補講日に、ホームで「授業はありません。」と出る不具合を直し、「補講の登録はありません。」と出すようにしました。
 ・授業変更の確認画面で、反映している間の入力や、見出しを選び直す前の入力が消えることがある不具合を直しました。
 ・同じ時限で変更の取り消しが続いたとき、2回目の通知が届かないことがある不具合を直しました。
 ・時限ごとに元の記載が違う授業の詳細で、一部の記載が出ない不具合と、シラバスの候補に同じ科目名が並んで見分けられない不具合を直しました。
@@ -27,6 +28,7 @@
 • In exam and exam return PDFs, interrupted table lines could merge two lessons into one or keep the table from being read. This is fixed.
 • When an app update improves how timetables are read, your saved files are now read again automatically.
 • Widgets could show a break as a lesson in progress, or say that there are no lessons on a day with missing files or unconfirmed changes. This is fixed.
+• On a make-up lesson day with nothing registered yet, Home said "No lessons." It now says that no make-up lessons are registered.
 • In the timetable change review, what you entered while changes were being applied, or before choosing the same heading row again, could be lost. This is fixed.
 • When changes in the same period were withdrawn one after another, the second notification could be missing. This is fixed.
 • Lesson details could leave out part of the original text when it differed between periods, and syllabus choices with the same name could not be told apart. Both are fixed.

@@ -19174,6 +19174,23 @@
         }
       }
     },
+    "補講の登録はありません。": {
+      "comment": "Text in today’s timetable on Home, on a day for make-up lessons.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No make-up lessons are registered."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "補講の登録はありません。"
+          }
+        }
+      }
+    },
     "（タイトルなし）": {
       "comment": "Shown for a calendar event without a title.",
       "localizations": {

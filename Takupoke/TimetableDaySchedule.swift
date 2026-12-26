@@ -434,6 +434,8 @@ extension TimetableDaySchedule {
     }
 
     /// Missing input must not be presented as a confirmed day without lessons.
+    func expectsMakeUpLessons(on day: SchoolDate) -> Bool { sourceIndex.plan(on: day).expectsMakeUpLessons }
+
     func missingMessages(on day: SchoolDate, className: String) -> [String] {
         let warning = sourceIndex.plan(on: day).weekdayOverrideConflict ? [DayIssue.weekdayOverride.message] : []
         return warning + missingDocuments(on: day, className: className).map(\.message)

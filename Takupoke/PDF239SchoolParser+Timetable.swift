@@ -161,7 +161,7 @@ enum PDFTimetableRowTop {
         let levels = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
         // The parts of one line can differ slightly between the periods; the rows start at the highest part.
         let shared = Set(inner.map(\.y1)).sorted(by: >).map { y in
-            levels.map { $0.filter { y - 2 <= $0 && $0 <= y }.max() }
+            levels.map { $0.filter { y - 3 <= $0 && $0 <= y }.max() }
         }
         func count(_ line: [Double?]) -> Int { line.compactMap { $0 }.count }
         let withFirst = shared.filter { $0.first.flatMap { $0 } != nil && count($0) * 2 >= columns.count }

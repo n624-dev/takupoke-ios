@@ -11,6 +11,8 @@ extension TimetableSchedule {
         let apiTestReturn: Bool
         let weekendEventLabels: [String]
         var weekdayOverrideConflict = false
+        /// A day for make-up lessons without any registered lesson is not a day without lessons.
+        var expectsMakeUpLessons: Bool { isSupplementary && !isNoClass }
         var weekdayOverrideWarning: String? { weekdayOverrideConflict ? "曜日振替を確定できません" : nil }
 
         var fullDayLabels: [String] {

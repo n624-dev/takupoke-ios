@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`600ff94425dc55159742687a07af58c39ed3885e83b8a96c0e0f2cb6837b4978`
+`d72108b6aeabbacf6fffb81ae93f30a1fc73fd86c4b2c49f08673fb2a84e1ea6`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -110,6 +110,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 ## [tests/RegisteredCalendarTests.swift](../../tests/RegisteredCalendarTests.swift)
 
 - `testOnlyTheSecretPartsOfTheAddressAreTakenOut`
+- `testTheAddressInAnIdentifierKeepsItsEventsTogether`
 - `testAnAddressIsRegisteredReadAgainAndRemoved`
 - `testRemovalDeletesTheAddressAlsoWhenTheContentStaysForNow`
 - `testRemovalDeletesTheAddressAlsoWhenAFileCannotBeDeleted`

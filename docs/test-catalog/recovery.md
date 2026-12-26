@@ -1,7 +1,7 @@
 # PDF復旧・OCR・構造・Validator・端末内Provider
 
 対応関係・宣言名・実行方法のSHA-256：
-`f21dab0c5410d1c739583e82b071bc2db78338e745df00f72046af02f3672658`
+`861027ef6ccf1ada91cf99f077fdb811664060cc8b888e7083c85049039e1e6e`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -75,6 +75,7 @@ bash tools/test-parsing.sh
 ## [tests/RecoveryBuilderTests+Parallel.swift](../../tests/RecoveryBuilderTests+Parallel.swift)
 
 - `testLayoutRecoveryPreservesParallelLessonsAndAllSlots`
+- `testLayoutRecoveryKeepsTheLessonAboveADivisionOverTheClassName`
 - `testLayoutRecoveryCannotBypassUnalignedParallelEvidenceRefusal`
 - `testLayoutRecoveryKeepsACompoundSingleRoleLiteralThroughRulesAndValidator`
 - `testInlineRoleScopesCannotCollapseMatchedOrMismatchedMultipleBodyRoles`
