@@ -211,6 +211,8 @@ final class RegisteredCalendarsModel: ObservableObject {
             let snapshot = await library.open()
             // The files are not readable before the first unlock, which is not a failure.
             if snapshot.isOpen || UIApplication.shared.isProtectedDataAvailable { apply(snapshot) }
+            // Also when a later attempt, such as for the timetable, was the first to succeed.
+            startClock()
         }
         opening = task
         await task.value

@@ -64,7 +64,7 @@ extension PDF239SchoolParser {
                     var content = box
                     if classIndex == 0 { content.top = max(box.top, area.top) }
                     guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(
-                        content, of: area, above: tops.agreed, below: bottoms.agreed) else { continue }
+                        content, of: area, above: classIndex > 0 || tops.agreed, below: classIndex < classRows.count - 1 || bottoms.agreed) else { continue }
                     var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
                     let lines: [String]
                     do { lines = try grid.timetableText(content) }
@@ -165,7 +165,7 @@ enum PDFTimetableRowTop {
 
     /// The class line can lie some points off the line which separates the lessons of two classes.
     /// A period with a line on the class line keeps it, and the others follow the line which most of them share.
-    /// `agreed` is false when most periods share no line, or a nearer line and a longer one contradict each other: the owner of a lesson beside it is then unknown.
+    /// `agreed` is false when most periods share no line, or a nearer line and a longer one contradict each other. The class line then decides: a cell beside it belongs to the class it overlaps most.
     static func boundary(near y: Double, labelY: Double, columns: [Double], lines: [PDFRule], betweenClasses: Bool = true) -> (edges: [Double], agreed: Bool) {
         let unchanged = Array(repeating: y, count: columns.count)
         // The lines on the other side can be as far away as the class name on this side.

@@ -76,7 +76,7 @@ struct CalendarFile: Sendable {
         let length: Length
         let cancelled: Bool
         let sequence: Int
-        let replaces: Moment?
+        var replaces: Moment?
         /// Whether it also replaces every later one, in a way that is not known.
         let replacesLater: Bool
         let rule: CalendarRecurrence?
@@ -177,11 +177,13 @@ struct CalendarFile: Sendable {
                 continue
             }
             var seen = Set<Int>()
-            let all = starts.map { (Moment(local: $0, isDate: entry.start.isDate, zone: entry.start.zone), entry.length) } + entry.extra
-            // Another start can have its own length.
+            // Another start can have its own length, which also counts when the rule gives the same start.
+            let all = entry.extra + starts.map { (Moment(local: $0, isDate: entry.start.isDate, zone: entry.start.zone), entry.length) }
+            var found: [(start: Moment, length: Length)] = []
             for (start, length) in all where start.local <= latest && start.local.adding(seconds: length.longest).seconds >= from - 2 * 86_400 {
-                if seen.insert(start.isDate ? start.local.seconds : start.instant).inserted, !skipped(start) { add(entry, start, length) }
+                if seen.insert(start.isDate ? start.local.seconds : start.instant).inserted, !skipped(start) { found.append((start, length)) }
             }
+            for (start, length) in found.sorted(by: { $0.start.local < $1.start.local }) { add(entry, start, length) }
         }
         return (result, complete)
     }
@@ -208,10 +210,10 @@ struct CalendarFile: Sendable {
             return found
         }
         struct Change: Hashable { let uid: String; let start: Int }
-        var masters: [String: Entry] = [:], changed: [Change: Entry] = [:], order: [String] = [], changedOrder: [Change] = []
+        var masters: [String: Entry] = [:], changes: [Entry] = [], order: [String] = []
         for (index, component) in calendar.children.enumerated() where component.name == "VEVENT" {
             if index % 256 == 0 { try check() }
-            guard entries.count + masters.count + changed.count < Self.maximumEvents else { throw Failure.tooManyEvents }
+            guard entries.count + masters.count + changes.count < Self.maximumEvents else { throw Failure.tooManyEvents }
             let entry: Entry
             do { entry = try event(component, zone: zone, fallback: "#\(index)") } catch is Broken {
                 // One that replaces another start still ends that one: it was cancelled, or moved to an unknown time.
@@ -221,10 +223,8 @@ struct CalendarFile: Sendable {
                 entry = withdrawn
             }
             // A file can hold more than one version of the same event.
-            if let replaced = entry.replaces {
-                let key = Change(uid: entry.uid, start: replaced.isDate ? replaced.local.seconds : replaced.instant)
-                if let other = changed[key] { if other.sequence <= entry.sequence { changed[key] = entry } }
-                else { changed[key] = entry; changedOrder.append(key) }
+            if entry.replaces != nil {
+                changes.append(entry)
             } else if let other = masters[entry.uid] {
                 if other.sequence <= entry.sequence { masters[entry.uid] = entry }
             } else {
@@ -232,9 +232,22 @@ struct CalendarFile: Sendable {
                 order.append(entry.uid)
             }
         }
+        // The repetition can follow its changes in the file, and tells how their starts are compared.
+        var changed: [Change: Entry] = [:], changedOrder: [Change] = []
+        for var change in changes {
+            guard var replaced = change.replaces else { continue }
+            if let master = masters[change.uid] {
+                // Cancelling the whole repetition also ends what was moved before.
+                if master.cancelled && master.sequence >= change.sequence { continue }
+                if master.start.isDate { replaced = replaced.wholeDay(in: master.start.zone) }
+            }
+            change.replaces = replaced
+            let key = Change(uid: change.uid, start: replaced.isDate ? replaced.local.seconds : replaced.instant)
+            if let other = changed[key] { if other.sequence <= change.sequence { changed[key] = change } }
+            else { changed[key] = change; changedOrder.append(key) }
+        }
         for key in changedOrder {
-            guard let change = changed[key], var moved = change.replaces else { continue }
-            if let master = masters[key.uid], master.start.isDate { moved = moved.wholeDay(in: master.start.zone) }
+            guard let change = changed[key], let moved = change.replaces else { continue }
             masters[key.uid]?.replaced.append(moved)
             if change.replacesLater, masters[key.uid]?.known.map({ moved.instant < $0.instant }) ?? true { masters[key.uid]?.known = moved }
         }

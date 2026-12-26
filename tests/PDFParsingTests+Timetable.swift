@@ -182,13 +182,23 @@ extension PDFParsingTests {
         mixed.glyphs += text("架空X・架空Y", x: 104, y: 178)
         let separate = try PDFSchoolParser.parse([mixed], kind: .timetable, digest: "fictional", name: "fictional.pdf")
         XCTAssertEqual(Set(separate.lessons.filter { $0.names.subject == "架空科目Q" }.map(\.className)), ["1_ZZ"])
-        // A nearer line of fewer periods and a longer one contradict each other: the class line decides, as before.
+        // A nearer line of fewer periods and a longer one contradict each other: the class line decides, and no lesson belongs to both classes.
         var two = timetable()
         two.lines.removeAll { $0.horizontal && $0.y1 == 160 }
         two.lines += [h(160, 10, 100), h(163, 100, 580), h(169, 100, 860)]
         two.glyphs += text("架空科目V", x: 184, y: 166)
         XCTAssertEqual(Set(try PDFSchoolParser.parse([two], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
             .filter { $0.names.subject == "架空科目V" }.map(\.className)), ["2_YY"])
+        XCTAssertEqual(Set(try PDFSchoolParser.parse([two], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+            .filter { $0.names.subject == "架空科目Q" }.map(\.className)), ["1_ZZ"])
+        // Every period has its line at another height, so none is shared.
+        var uneven = timetable()
+        uneven.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+        uneven.lines += [h(160, 10, 100)] + (0..<20).map { h(158 + Double($0 * 7 % 20) * 0.35, 100 + Double($0) * 40, 140 + Double($0) * 40) }
+        uneven.glyphs += text("架空科目U", x: 184, y: 130) + text("架空科目V", x: 184, y: 190)
+        let once = try PDFSchoolParser.parse([uneven], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+        XCTAssertEqual(Set(once.filter { $0.names.subject == "架空科目U" }.map(\.className)), ["1_ZZ"])
+        XCTAssertEqual(Set(once.filter { $0.names.subject == "架空科目V" }.map(\.className)), ["2_YY"])
         // Eight periods of the first class have the lower edge of the header band 2.5 points lower.
         var page = timetable()
         page.lines.removeAll { $0.horizontal && $0.y1 == 100 }

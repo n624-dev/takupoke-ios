@@ -168,10 +168,25 @@ final class PersonalCalendarFileTests: XCTestCase {
         }
     }
 
+    func testACancelledRepetitionEndsItsEarlierChanges() throws {
+        let master = "UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=3\nSTATUS:CANCELLED\nSEQUENCE:"
+        let change = "UID:a\nRECURRENCE-ID:20320402T090000\nDTSTART:20320402T100000\nSEQUENCE:2"
+        XCTAssertEqual(try events(calendar(master + "3", change)).events.map(text), [])
+        XCTAssertEqual(try events(calendar(change, master + "3")).events.map(text), [])
+        XCTAssertEqual(try events(calendar(master + "1", change)).events.map(text), ["04-02 10:00/04-02 10:00"])
+        // One start of a whole-day repetition, named in two ways.
+        let days = try calendar("UID:a\nDTSTART;VALUE=DATE:20320401\nRRULE:FREQ=DAILY;COUNT=3", "UID:a\nRECURRENCE-ID:20320401T150000Z\nDTSTART:20320402T100000",
+                                "UID:a\nSEQUENCE:1\nRECURRENCE-ID;VALUE=DATE:20320402\nSTATUS:CANCELLED")
+        XCTAssertEqual(try events(days).events.map(text), ["04-01/04-01", "04-03/04-03"])
+    }
+
     func testAnotherStartKeepsItsOwnLength() throws {
         let file = try calendar("UID:a\nDTSTART:20320401T090000\nDURATION:PT1H\nRDATE;VALUE=PERIOD:20320405T090000/20320416T090000")
         XCTAssertEqual(try events(file, "2032-04-12", "2032-04-19").events.map(text), ["04-05 09:00/04-16 09:00"])
         XCTAssertTrue(try events(file, "2032-04-17", "2032-04-19").events.isEmpty)
+        let same = try calendar("UID:a\nDTSTART:20320401T090000\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=PERIOD:20320402T090000/20320416T110000")
+        XCTAssertEqual(try events(same, "2032-03-29", "2032-04-05").events.map(text), ["04-01 09:00/04-01 10:00", "04-02 09:00/04-16 11:00"])
+        XCTAssertEqual(try events(same, "2032-04-05", "2032-04-12").events.map(text), ["04-02 09:00/04-16 11:00"])
     }
 
     func testOnlyTheUsedLinesAreKeptAndWithoutTheAddress() throws {

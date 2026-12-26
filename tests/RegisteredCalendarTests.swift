@@ -150,16 +150,22 @@ final class RegisteredCalendarTests: XCTestCase {
         let secrets = Secrets(), library = library(secrets, Feed(Self.calendar("架空練習")))
         _ = await library.open()
         let added = try await library.add(.address(address), name: "")
-        let locked = root.appendingPathComponent(UUID().uuidString + ".calendar/locked")
-        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
-        try Data("x".utf8).write(to: locked.appendingPathComponent("file"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+        // Several, because the folder lists its files in any order.
+        let locked = (0..<12).map { _ in root.appendingPathComponent(UUID().uuidString + ".calendar/locked") }
+        func allow(_ permissions: Int) throws {
+            for folder in locked { try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: folder.path) }
+        }
+        for folder in locked {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: folder.appendingPathComponent("file"))
+        }
+        try allow(0o500)
+        defer { try? allow(0o700) }
         var state = try await library.remove(try XCTUnwrap(added.calendars.first?.id))
         XCTAssertTrue(state.cleanupFailed)
         XCTAssertTrue(secrets.ids.isEmpty)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".calendar") }.count, 1)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".calendar") }.count, locked.count)
+        try allow(0o700)
         state = await library.open()
         XCTAssertFalse(state.cleanupFailed)
     }
