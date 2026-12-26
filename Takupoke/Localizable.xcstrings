@@ -19,6 +19,40 @@
         }
       }
     },
+    "%1$@（科目コード%2$@・%3$@）": {
+      "comment": "A syllabus subject that shares its name and code with another one. The arguments are its name, code and school year.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (code %2$@, %3$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（科目コード%2$@・%3$@）"
+          }
+        }
+      }
+    },
+    "%1$@（科目コード%2$@）": {
+      "comment": "A syllabus subject that shares its name with another one. The arguments are its name and subject code.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (code %2$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（科目コード%2$@）"
+          }
+        }
+      }
+    },
     "%@ %@": {
       "comment": "A workbook review field label and its displayed value.",
       "extractionState": "manual",
@@ -3586,6 +3620,23 @@
         }
       }
     },
+    "このカウントダウンは別の画面で変更されました。編集を開き直してください。": {
+      "comment": "Saving a countdown edit was refused because the same countdown was changed or deleted in another window",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This countdown was changed on another screen. Open the editor again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このカウントダウンは別の画面で変更されました。編集を開き直してください。"
+          }
+        }
+      }
+    },
     "このクラスの通常時間割がありません。": {
       "comment": "This class is missing from the saved Regular Timetable.",
       "localizations": {
@@ -3856,6 +3907,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "この日に適用できる通常時間割がありません。"
+          }
+        }
+      }
+    },
+    "この画面で操作する": {
+      "comment": "Button that takes the PDF recovery over from another window.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use This Screen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画面で操作する"
           }
         }
       }
@@ -4595,6 +4663,23 @@
         }
       }
     },
+    "アプリを開いたため中断": {
+      "comment": "Background update run result: the user opened the app during the run.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped because the app was opened"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを開いたため中断"
+          }
+        }
+      }
+    },
     "アプリを開いていない間も更新を確認します。実行時期はiOSが決めます。ロック中で保存データを読めない場合は、次の確認へ持ち越します。": {
       "comment": "Text in Help.",
       "localizations": {
@@ -4680,6 +4765,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "今週の時間割"
+          }
+        }
+      }
+    },
+    "別のウインドウで復旧を操作しています。この画面で操作すると、別のウインドウの復旧は中止されます。": {
+      "comment": "Shown instead of the PDF recovery screen while another window of the app holds the recovery.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another window is showing this recovery. Using this screen cancels the recovery in the other window."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のウインドウで復旧を操作しています。この画面で操作すると、別のウインドウの復旧は中止されます。"
           }
         }
       }
@@ -17017,6 +17119,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "未確認です。"
+          }
+        }
+      }
+    },
+    "未確認の情報があります。アプリで確認してください。": {
+      "comment": "Widget message on a day without lessons when a document is missing or a change is not confirmed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some information is unconfirmed. Check the app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確認の情報があります。アプリで確認してください。"
           }
         }
       }

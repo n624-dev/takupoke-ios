@@ -263,10 +263,11 @@ struct HomeTodayView: View {
                 switch block.content {
                 case .normal(let lesson):
                     selectedLesson = LessonSelection(lesson: lesson, date: day,
-                        startPeriod: block.startPeriod, endPeriod: block.endPeriod)
+                        startPeriod: block.startPeriod, endPeriod: block.endPeriod, originals: block.originals)
                 case .special(let item):
                     selectedSpecial = SpecialSelection(item: item, startPeriod: block.startPeriod,
-                        endPeriod: block.endPeriod, timeRange: schedule.cardTime(block, on: day, className: className))
+                        endPeriod: block.endPeriod, timeRange: schedule.cardTime(block, on: day, className: className),
+                        originals: block.originals)
                 case .change(let change): selectedChange = presentation.changeSelection(for: change, classes: classes)
                 }
             }

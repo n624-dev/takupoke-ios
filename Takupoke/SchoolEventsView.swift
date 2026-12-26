@@ -84,7 +84,7 @@ struct SchoolEventsSettingsSection: View {
             if model.busy {
                 LoadingRow(title: "学校行事を取得中⋯", cancel: { model.cancel() })
             }
-            if let message = model.message {
+            if model.resultConcerns(year: year), let message = model.message {
                 if model.lastOperationWasCancelled {
                     StatusLabel(value: .init(title: message, tone: .neutral))
                         .font(.callout)

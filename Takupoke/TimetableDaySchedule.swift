@@ -101,6 +101,19 @@ struct TimetableDaySchedule {
         }
         return times.first
     }
+    /// The time of a period in one day's column, by which personal events find their place. A period without lessons follows
+    /// the day's own clock too; another day of the week can have a different one. `own` and `week` are the common times of the
+    /// lessons on this day and in this week.
+    func columnTime(_ period: Int, on day: SchoolDate, own: String?, week: String?, classes: [String]) -> String? {
+        if let own { return own }
+        let clocks = Set(classes.map { className in
+            slotTime(sourceIndex.slot(on: day, period: period, className: className, includesChanges: includesChanges),
+                     on: day, className: className, period: period)
+        })
+        if clocks.count == 1, let clock = clocks.first, let clock { return clock }
+        return customTimes?.time(on: day, period: period) ?? week ?? TimetableSchedule.normalPeriodTime(period)
+    }
+
     func slotTime(_ slot: TimetableSchedule.Slot, on day: SchoolDate,
                           className: String, period: Int,
                           visibleSpecialLessons: [TimetableSchedule.SpecialItem]? = nil) -> String? {

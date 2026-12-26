@@ -111,7 +111,15 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
         willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        if notification.request.identifier.hasPrefix(CountdownNotice.prefix) {
+            Task { @MainActor in
+                // While the app stays open nothing else updates the reservations. The system lists this
+                // notice as delivered only after this method returns.
+                try? await Task.sleep(for: .seconds(1))
+                _ = ApplicationData.shared.countdown.onChange?()
+            }
+        }
+        return [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

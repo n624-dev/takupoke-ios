@@ -14,8 +14,9 @@ struct WidgetSnapshotBuilder {
     let changeClasses: [String]
     let international: Bool
     let events: [SchoolEventsPayload.Event]
-    /// Every countdown card; each day keeps the ones Home shows on it (CountdownCard.home).
-    let countdowns: [CountdownCard]
+    let eventYears: SchoolEventsCoverage
+    /// The countdowns from which each day keeps the ones Home shows on it.
+    let countdowns: CountdownDayCards
     /// The day the current school-data period ends; later days are left out, so nothing of this period
     /// is shown after the half-year switch (docs/private-data-lifecycle.md).
     let lastDay: SchoolDate?
@@ -28,7 +29,7 @@ struct WidgetSnapshotBuilder {
         let payloads: [Int: SchoolEventsPayload]
         let mapping: String?
         let times: TimetableTimes?
-        let countdowns: [CountdownCard]
+        let countdowns: CountdownDayCards
         let classes, changeClasses: [String]
         let international: Bool
         let schoolYear: String?
@@ -55,6 +56,7 @@ struct WidgetSnapshotBuilder {
             return WidgetSnapshotBuilder(schedule: schedule, rules: rules, classes: revision.classes,
                 changeClasses: revision.changeClasses, international: revision.international,
                 events: revision.payloads.keys.sorted().flatMap { revision.payloads[$0]?.events ?? [] },
+                eventYears: SchoolEventsCoverage(savedYears: Set(revision.payloads.keys)),
                 countdowns: revision.countdowns, lastDay: lastDay, personal: revision.personal)
                 .build(today: revision.today, language: revision.language)
         }
@@ -97,7 +99,7 @@ struct WidgetSnapshotBuilder {
         let revision = Revision(materials: materials.scheduleGeneration, specials: specials.scheduleGeneration,
             events: schoolEvents.scheduleGeneration, payloads: schoolEvents.saved.mapValues(\.payload),
             mapping: data.mappings.current?.revision, times: data.times.current?.data,
-            countdowns: data.countdown.cards, classes: classes, changeClasses: changeClasses,
+            countdowns: data.countdown.dayCards, classes: classes, changeClasses: changeClasses,
             international: defaults.bool(forKey: "timetableInternationalStudent"),
             schoolYear: defaults.string(forKey: ChangeNormalizer.schoolYearSettingKey),
             today: TimetableDaySchedule.schoolDay(at: now), period: .current(at: now),
@@ -142,13 +144,13 @@ struct WidgetSnapshotBuilder {
         var days = [WidgetSnapshot.Day]()
         var current: SchoolDate? = first
         var countdowns = [WidgetSnapshot.Countdown]()
-        var countdownIndexes = [UUID: Int]()
+        var countdownIndexes = [CountdownNoticeTarget: Int]()
         while let day = current, let last = today.addingDays(13), day <= last, lastDay.map({ day <= $0 }) ?? true {
             var entry = self.day(day)
-            entry.countdowns = CountdownCard.home(self.countdowns, today: day).compactMap { card in
-                if let index = countdownIndexes[card.id] { return index }
+            entry.countdowns = self.countdowns.home(on: day).compactMap { card in
+                if let index = countdownIndexes[card.noticeTarget] { return index }
                 guard let dates = card.dates else { return nil }
-                countdownIndexes[card.id] = countdowns.count
+                countdownIndexes[card.noticeTarget] = countdowns.count
                 countdowns.append(WidgetSnapshot.Countdown(title: card.title, start: dates.start.iso8601, end: dates.end.iso8601,
                     dateText: JapaneseDateDisplay.nearPeriod(iso8601: dates.start.iso8601, dates.end.iso8601, today: today)))
                 return countdowns.count - 1
@@ -175,6 +177,8 @@ struct WidgetSnapshotBuilder {
             .map { WidgetSnapshot.Event(start: $0.startDate, end: $0.endDate,
                                         dateText: JapaneseDateDisplay.nearPeriod(iso8601: $0.startDate, $0.endDate, today: today), title: $0.title) }
         return WidgetSnapshot(days: days, changes: changes(today: today), events: Array(events), countdowns: countdowns,
+                              writtenOn: todayText, lacksChanges: schedule.changes == nil ? true : nil,
+                              lacksEvents: eventYears.contains(day: today) ? nil : true,
                               language: language, personalStyle: personal?.style, personalPriority: personal?.priority)
     }
 
@@ -200,8 +204,8 @@ struct WidgetSnapshotBuilder {
                 guard let day = dates[index] else { continue }
                 // As in the timetable (TimetableView.gridRows): the day's own clock where it differs from the week's.
                 days[index].periods = zip(periods, common).map { period, common in
-                    TimetableDaySchedule.minuteRange(commonPeriodTime(period, days: [day])
-                        ?? schedule.customTimes?.time(on: day, period: period) ?? common ?? TimetableSchedule.normalPeriodTime(period))
+                    TimetableDaySchedule.minuteRange(schedule.columnTime(period, on: day, own: commonPeriodTime(period, days: [day]),
+                                                                         week: common, classes: classes))
                         .map(WidgetSnapshot.Minutes.init)
                 }
             }
@@ -235,10 +239,12 @@ struct WidgetSnapshotBuilder {
             for block in blocks {
                 if let shared = TimetableSchedule.ExpandedBlock(block), !seen.insert(shared).inserted { continue }
                 let ranges = schedule.activityMinuteRanges(block, on: day, className: className)
-                if let first = ranges.map(\.lowerBound).min(), let last = ranges.map(\.upperBound).max(),
-                   let lesson = lesson(block, on: day, className: className,
-                                       start: midnight.addingTimeInterval(Double(first) * 60),
-                                       end: midnight.addingTimeInterval(Double(last) * 60)) {
+                func date(_ minute: Int) -> Date { midnight.addingTimeInterval(Double(minute) * 60) }
+                let parts = Self.parts(ranges).map { WidgetSnapshot.Lesson.Part(start: date($0.lowerBound), end: date($0.upperBound)) }
+                // A lesson whose time is not known can be at any time, so it stays until the day ends.
+                let end = parts.last?.end ?? date(24 * 60)
+                if var lesson = lesson(block, on: day, className: className, start: parts.first?.start ?? end, end: end) {
+                    if parts.count > 1 { lesson.parts = parts }
                     lessons.append(lesson)
                 }
             }
@@ -246,7 +252,25 @@ struct WidgetSnapshotBuilder {
         let note = lessons.isEmpty
             ? TimetableSchedule.fullDayEventTitle(plan: TimetableSchedule.dayPlan(on: day, events: schedule.events), hasCards: hasBlocks)
             : nil
-        return WidgetSnapshot.Day(day: day.iso8601, dateText: JapaneseDateDisplay.monthDayWithWeekday(day), lessons: lessons, note: note)
+        return WidgetSnapshot.Day(day: day.iso8601, dateText: JapaneseDateDisplay.monthDayWithWeekday(day), lessons: lessons, note: note,
+                                  unconfirmed: lessons.isEmpty && isUnconfirmed(day) ? true : nil)
+    }
+
+    /// Whether Home shows a warning instead of 「授業はありません。」 for a selected class (HomeTodayView.classRows). At a weekend
+    /// a document that was never read is no warning of its own.
+    private func isUnconfirmed(_ day: SchoolDate) -> Bool {
+        if classes.contains(where: { !schedule.missingMessages(on: day, className: $0).isEmpty }) { return true }
+        if schedule.changes?.pendingTargets(for: classes, dates: day...day).isEmpty == false { return true }
+        return day.schoolWeekday <= 5 && (schedule.changes == nil || !eventYears.contains(day: day))
+    }
+
+    /// The times of a lesson in order, joined where they touch or overlap.
+    static func parts(_ ranges: [Range<Int>]) -> [Range<Int>] {
+        ranges.sorted { ($0.lowerBound, $0.upperBound) < ($1.lowerBound, $1.upperBound) }.reduce(into: []) { result, range in
+            if let last = result.last, range.lowerBound <= last.upperBound {
+                result[result.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
+            } else { result.append(range) }
+        }
     }
 
     /// A lesson with the same names as the Home row; canceled lessons are left out.
@@ -391,18 +415,31 @@ extension WidgetSnapshotStore {
     }
 
     /// Personal events leave the file as soon as they are no longer shown, without a new build (#264).
+    /// The file is read and written away from the main thread.
     static func removePersonalEvents() {
-        let removed = publication.rewrite(at: url) { data in
-            WidgetAppGroup.decode(data)?.withoutPersonalEvents().flatMap { try? WidgetAppGroup.encode($0) }
+        let request = publication.beginRewrite()
+        Task.detached(priority: .userInitiated) {
+            let removed = publication.rewrite(request, at: url) { data in
+                WidgetAppGroup.decode(data)?.withoutPersonalEvents().flatMap { try? WidgetAppGroup.encode($0) }
+            }
+            if removed { reload() }
         }
-        if removed { reload() }
     }
 
     /// Retention cannot advance until removal has succeeded, even if a build is in flight.
-    @discardableResult
-    static func remove() -> Bool {
-        let result = publication.remove(at: url)
-        if result.changed { reload() }
-        return result.success
+    static func remove() async -> Bool {
+        await Task.detached(priority: .userInitiated) {
+            let result = publication.remove(at: url)
+            if result.changed { reload() }
+            return result.success
+        }.value
+    }
+
+    /// Without a class there is nothing to show, unless one is chosen meanwhile.
+    static func removeWithoutClass() -> Task<Void, Never> {
+        let token = publication.invalidate()
+        return Task.detached(priority: .utility) {
+            if publication.remove(at: url, generation: token).changed { reload() }
+        }
     }
 }

@@ -174,6 +174,10 @@ enum PDFTimetableRowTop {
         let all = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
         let own = all.map { $0.contains { abs($0 - y) <= 1 } }, owners = own.filter { $0 }.count
         if owners == columns.count { return unchanged }
+        // Below the last class no other class can own a lesson: every period ends at its own lowest line.
+        if !betweenClasses && y > labelY {
+            return zip(all, own).map { lines, own in (own ? nil : lines.filter { abs($0 - y) <= 10 }.max()) ?? y }
+        }
         // The periods without the class line look for their own. The parts of one line can differ slightly between them.
         func shared(within reach: Double) -> [(parts: [Double?], count: Int, distance: Double)] {
             let levels = zip(all, own).map { lines, own in own ? [] : lines.filter { abs($0 - y) <= reach } }

@@ -132,10 +132,20 @@ enum SyllabusLookup {
         }
         func candidates(_ subjects: [SyllabusData.Subject]) -> [SyllabusDestination.Candidate] {
             var seen = Set<String>()
-            return subjects.compactMap { subject in
+            let found = subjects.compactMap { subject -> (subject: SyllabusData.Subject, url: URL)? in
                 guard let url = subjectURL(school: school, departmentID: departmentID, subject: subject),
                       seen.insert(url.absoluteString).inserted else { return nil }
-                return .init(name: subject.name, url: url)
+                return (subject, url)
+            }
+            // Subjects with the same name differ only in their code, or in the year their page belongs to.
+            return found.map { item in
+                let same = found.filter { $0.subject.name == item.subject.name }
+                guard same.count > 1 else { return .init(name: item.subject.name, url: item.url) }
+                let code = item.subject.subjectCode
+                let name = same.filter { $0.subject.subjectCode == code }.count > 1
+                    ? String.localizedStringWithFormat(NSLocalizedString("%1$@（科目コード%2$@・%3$@）", comment: "A syllabus subject that shares its name and code with another one. The arguments are its name, code and school year."), item.subject.name, code, JapaneseDateDisplay.schoolYear(item.subject.linkYear))
+                    : String.localizedStringWithFormat(NSLocalizedString("%1$@（科目コード%2$@）", comment: "A syllabus subject that shares its name with another one. The arguments are its name and subject code."), item.subject.name, code)
+                return .init(name: name, url: item.url)
             }
         }
         let name = MappingRules.comparable(subject)

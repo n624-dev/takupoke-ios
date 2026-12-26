@@ -370,6 +370,7 @@ struct PDFParseError: Error, LocalizedError, Codable, Equatable {
         case b439 = "R439"
         case b440 = "R440"
         case b441 = "R441"
+        case b442 = "R442"
         case b271 = "R271"
     }
     var branch: Branch? = nil

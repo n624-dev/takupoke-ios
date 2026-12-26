@@ -394,6 +394,14 @@ extension ParsingTests {
             XCTAssertEqual(reopened.layout.headerRow, 3)
             XCTAssertFalse(reopened.requiresLayoutConfirmation)
             XCTAssertEqual(reopened.edits[4]?.values[3], "1")
+            // An earlier version could note a new file as reviewed before its heading row was confirmed.
+            var state = library.state
+            let index = try XCTUnwrap(state.records.firstIndex { $0.kind == .changes })
+            state.records[index].source.personalChanges?.layoutConfirmed = nil
+            try library.persist(state)
+            XCTAssertTrue(try library.changeEditor(year: 2032).requiresLayoutConfirmation)
+            state.records[index].source.personalChanges?.layoutConfirmed = true
+            try library.persist(state)
             // Another file is not confirmed yet: its heading row is found again.
             let url = try XCTUnwrap(library.localURL(for: .changes))
             var next = try XLSXReader.editableWorkbook(url, layout: view.layout, check: {})
@@ -515,6 +523,24 @@ extension ParsingTests {
             // The last change of a period wins.
             XCTAssertEqual(next.scheduleRecords.map(\.after_subject), ["架空科目A", "架空科目B"], "step \(step)")
             current = next
+        }
+    }
+
+    func testAnEarlierParsersAnswerForTheSameFileIsNotKept() throws {
+        let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        func version(_ row: [String], _ digest: String) throws -> ChangeAnalysis {
+            .init(sourceDigest: digest, sourceName: "架空資料.xlsx", defaultYear: 2032, parsedAt: Date(),
+                  resolution: try ChangeNormalizer.resolve([headers, row], defaultYear: 2032))
+        }
+        let pending = ["3", "全", "2032/6/4", "1", "架空科目X"]
+        for (digest, older, edited, kept) in [("same", true, false, false), ("same", false, false, true),
+                                              ("same", true, true, true), ("other", true, false, true)] {
+            var previous = try version(["3", "IT", "2032/6/4", "1", "架空科目A"], digest)
+            if older { previous.version = ChangeAnalysis.parserVersion - 1 }
+            if edited { previous.records = previous.records.map { var row = $0; row.personallyEdited = true; return row } }
+            var next = try version(pending, "same")
+            try next.retainLastKnown(from: previous, check: {})
+            XCTAssertEqual(next.scheduleRecords.map(\.after_subject), kept ? ["架空科目A"] : [], "\(digest) \(older) \(edited)")
         }
     }
 

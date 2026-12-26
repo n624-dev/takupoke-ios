@@ -40,22 +40,22 @@ final class AccountDataModel: ObservableObject {
                     try Task.checkCancellation()
                     if let revision = mappingRevision {
                         do { try await mappings.download(token: token, revision: revision, network: network) }
-                        catch { if !Task.isCancelled { mappings.report(error) } }
+                        catch { reject(token, after: error); if !Task.isCancelled { mappings.report(error) } }
                     }
                     try Task.checkCancellation()
                     if let revision = linkRevision {
                         do { try await links.download(token: token, revision: revision, network: network) }
-                        catch { if !Task.isCancelled { links.report(error) } }
+                        catch { reject(token, after: error); if !Task.isCancelled { links.report(error) } }
                     }
                     try Task.checkCancellation()
                     if let revision = timesRevision {
                         do { try await times.download(token: token, revision: revision, network: network) }
-                        catch { if !Task.isCancelled { times.report(error) } }
+                        catch { reject(token, after: error); if !Task.isCancelled { times.report(error) } }
                     }
                     try Task.checkCancellation()
                     if let revision = syllabusRevision {
                         do { try await syllabus.download(token: token, revision: revision, network: network) }
-                        catch { if !Task.isCancelled { syllabus.report(error) } }
+                        catch { reject(token, after: error); if !Task.isCancelled { syllabus.report(error) } }
                     }
                 } catch {
                     if !Task.isCancelled, !(error is CancellationError) {
@@ -69,6 +69,14 @@ final class AccountDataModel: ObservableObject {
         }
         task = operation
         await operation.value
+    }
+
+    /// The server can refuse a token before its expiry; keeping it would fail every retry in the same way.
+    private func reject(_ token: String, after error: Error) {
+        switch error {
+        case MappingError.authentication, TimetableTimesError.authentication, SyllabusError.authentication: oidc.discard(token)
+        default: break
+        }
     }
 
     func stopForRetention() async {

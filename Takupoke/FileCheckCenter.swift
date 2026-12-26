@@ -165,8 +165,11 @@ final class FileCheckCenter: ObservableObject {
     }
 
     private func refresh() {
-        let statuses = FilePipeline.shared.observation.statuses
-        let active = FilePipeline.shared.activeSources
+        let observation = FilePipeline.shared.observation
+        let statuses = observation.statuses
+        let active = observation.activeSources
+        // A reading that does not come back from the file provider keeps its file active for as long as the app runs.
+        let held = active.filter { statuses[$0]?.isHeldByWorker == true }
         let idle = materials?.busy != true && specials?.busy != true
         let pending = Set((materials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []) +
                           (specials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []))
@@ -175,11 +178,11 @@ final class FileCheckCenter: ObservableObject {
         func advanced(_ run: FileCheckRun) -> FileCheckRun {
             var run = run
             run.adopt(operations: operations)
-            run.update(statuses: statuses, cancelled: cancelled.contains(run.id))
+            run.update(statuses: statuses, ended: observation.requested, cancelled: cancelled.contains(run.id))
             // A file that never reached the pipeline while everything is idle has no answer to
             // wait for. A queue that stays idle without moving does not keep the run open forever.
-            let stalled = !run.isFinished && idle && active.isDisjoint(with: run.sources)
-            if stalled && pending.isDisjoint(with: run.sources) {
+            let stalled = !run.isFinished && idle && active.subtracting(held).isDisjoint(with: run.sources)
+            if stalled && pending.isDisjoint(with: run.sources) && held.isDisjoint(with: run.sources) {
                 run.finishRemaining()
             } else {
                 // Counted from the last time a file of this run finished, so a model that is

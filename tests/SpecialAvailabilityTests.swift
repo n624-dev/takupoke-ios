@@ -107,6 +107,24 @@ final class SpecialAvailabilityTests: XCTestCase {
         }
     }
 
+    func testOnlyResultsOfAnEarlierParserAreReadAgain() {
+        let version = SpecialScheduleAnalysis.parserVersion
+        func needsRenewal(saved: Int, attempted: Int?, selected: String = "same") -> Bool {
+            var analysis = SpecialScheduleAnalysis(kind: .exam, sourceDigest: "same", sourceName: "fictional.pdf", parsedAt: Date(), schoolYear: 2032,
+                coveredDates: ["2032-04-05"], coveredClasses: ["1_ZZ"], periodTimes: [:], lessons: [])
+            analysis.version = saved
+            var source = SpecialScheduleSource(kind: .exam, originalName: "fictional.pdf", storedName: "fictional.pdf", byteCount: 1, digest: selected, acquiredAt: Date())
+            source.attemptParserVersion = attempted
+            return source.needsRenewal(of: .init(kind: .exam, originalName: "fictional.pdf", storedName: "fictional.pdf", byteCount: 1,
+                                                 digest: "same", acquiredAt: Date(), analysis: analysis))
+        }
+        XCTAssertFalse(needsRenewal(saved: version, attempted: version))
+        XCTAssertTrue(needsRenewal(saved: version - 1, attempted: version - 1))
+        XCTAssertTrue(needsRenewal(saved: version - 1, attempted: nil))
+        XCTAssertFalse(needsRenewal(saved: version - 1, attempted: version), "the current parser already failed on this file")
+        XCTAssertTrue(needsRenewal(saved: version - 1, attempted: version, selected: "next"), "the file in use differs from the selected one")
+    }
+
     func testPreviousPendingOnlyChangeNoticeDoesNotClaimConfirmedEmptyResult() throws {
         let resolution = try ChangeNormalizer.resolve([
             ["学 年", "学科・クラス", "月日", "時限", "変更内容", "変更後"],

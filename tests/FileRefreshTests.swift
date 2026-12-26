@@ -213,6 +213,21 @@ final class FileRefreshTests: XCTestCase {
         }
     }
 
+    func testAnAutomaticCheckKeepsTheEndedManualResultReadable() throws {
+        let pipeline = FilePipeline()
+        func run(_ reason: FilePipeline.Reason, _ id: UUID) throws {
+            try pipeline.run(source: .timetable, reason: reason, period: .current(), cancelled: {}, work: { _ in 1 }, cleanup: {},
+                requestID: id, commit: { _, ticket in try ticket.beginCommit(period: .current()); ticket.didCommit() })
+        }
+        let manual = UUID(), automatic = UUID()
+        try run(.manual, manual)
+        try run(.automatic, automatic)
+        let observation = pipeline.observation
+        XCTAssertEqual(observation.completed[.timetable]?.requestID, automatic)
+        XCTAssertEqual(observation.requested[.timetable]?.map(\.requestID), [manual])
+        XCTAssertNil(observation.restricting(to: [.changes]).requested[.timetable])
+    }
+
     func testPipelinePublishesOneLogicalResultAfterBothSourcesFinish() throws {
         var limits = FilePipeline.Limits()
         limits.retryDelay = 0

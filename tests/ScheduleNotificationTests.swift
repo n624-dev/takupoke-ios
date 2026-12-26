@@ -664,7 +664,8 @@ final class ScheduleNotificationTests: XCTestCase {
             .init(date:row.date,className:row.className,period:row.period,expectedFingerprints:fingerprints)
         }
         let changed = target(inside,["changed-content","unchanged-content"])
-        let cancellation = target(removed,[])
+        var cancellation = target(removed,[])
+        cancellation.removedFingerprints = ["removed"]
         let stillPending = target(pending,["retry-content"])
         let prior = [target(past,["past"]),stillPending,target(inside,["old-content","unchanged-content"]),target(other,["other"])]
         let baseline = ScheduleNotificationSnapshot(changes:before,pending:["changes":try ScheduleNotificationSnapshot.notice(prior)])
@@ -682,6 +683,16 @@ final class ScheduleNotificationTests: XCTestCase {
         baseline.changes = []
         XCTAssertEqual(baseline.pendingChangeTargets(in:[],today:today,classes:["3_XY"]).count,1)
         XCTAssertTrue(baseline.validTargets(targets,in:[change("restored")],today:today,classes:["3_XY"]).isEmpty)
+    }
+
+    func testWithdrawalsOfDifferentChangesInOneSlotAreDifferentNotices() throws {
+        func withdrawal(_ content: String) throws -> ScheduleNotificationSnapshot.Pending {
+            let targets = ScheduleNotificationSnapshot(changes: [change(content)]).changeTargets(comparedWith: [], today: today, classes: ["3_XY"])
+            XCTAssertEqual(targets.map(\.expectedFingerprints), [[]])
+            return try ScheduleNotificationSnapshot.notice(targets)
+        }
+        XCTAssertNotEqual(try withdrawal("first").fingerprint, try withdrawal("second").fingerprint)
+        XCTAssertEqual(try withdrawal("first").fingerprint, try withdrawal("first").fingerprint, "a retry stays the same notice")
     }
 
     func testPersistedPendingSurvivesPartialStartupAndOnlyConfirmedAbsenceClearsIt() throws {

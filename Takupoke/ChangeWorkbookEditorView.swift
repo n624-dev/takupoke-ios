@@ -44,6 +44,8 @@ struct ChangeWorkbookEditorView: View {
     @State private var headerNumber: String
     @State private var verificationTask: Task<Void, Never>?
     @State private var verifiedInput: VerificationInput?
+    /// Set from applying or reloading until that operation ends; what is entered meanwhile would be lost.
+    @State private var submitted = false
     @Environment(\.dismiss) private var dismiss
 
     private struct VerificationInput: Equatable {
@@ -62,6 +64,8 @@ struct ChangeWorkbookEditorView: View {
     private var canApply: Bool {
         viable && verifiedInput == verificationInput && !view.requiresLayoutConfirmation
     }
+
+    private var locked: Bool { submitted && model.busy }
 
     init(model: MaterialsModel, mappings: MappingModel, preview: ChangePreview, initial: ChangeWorkbookReview) {
         self.model = model
@@ -104,13 +108,16 @@ struct ChangeWorkbookEditorView: View {
                     }
                     DisclosureGroup("シート・見出しの設定", isExpanded: layoutExpanded) {
                         if view.sheets.count > 1 {
-                            Picker("対象シート", selection: Binding(get: { view.table.sheet }, set: { model.openChangeEditor(sheet: $0) })) {
+                            Picker("対象シート", selection: Binding(get: { view.table.sheet }, set: { sheet in
+                                if sheet != view.table.sheet { reload(sheet: sheet) }
+                            })) {
                                 ForEach(view.sheets, id: \.self) { Text($0).tag($0) }
                             }
                         } else { LabeledContent("シート", value: view.table.sheet) }
                         TextField("見出しの行番号", text: $headerNumber).keyboardType(.numberPad)
                         Button("指定した行を見出しにする") {
-                            if let number = Int(headerNumber) { model.openChangeEditor(sheet: view.table.sheet, headerRow: number) }
+                            // Reading the same heading again would only discard the corrections.
+                            if let number = Int(headerNumber), number != view.layout.headerRow { reload(sheet: view.table.sheet, headerRow: number) }
                         }
                         ForEach(view.table.headers.indices, id: \.self) { column in
                             let original = view.layout.original.indices.contains(column) ? view.layout.original[column] : ""
@@ -126,6 +133,7 @@ struct ChangeWorkbookEditorView: View {
                             }
                         }
                     }
+                    .disabled(locked)
                 }
                 if !pending.isEmpty {
                     Section("確認が必要な行（\(pending.count)行）") {
@@ -142,11 +150,13 @@ struct ChangeWorkbookEditorView: View {
                         let grouped = Set(groups.filter { $0.carryover != nil }.flatMap(\.rows))
                         ForEach(view.conflicts.subtracting(grouped).sorted(), id: \.self) { row in rowLink(row) }
                     }
+                    .disabled(locked)
                 }
                 if let suggestions {
                     Section("日付から補完できる項目") {
                         NavigationLink("空欄の曜日（\(suggestions.rows.count)行）", value: suggestions)
                     }
+                    .disabled(locked)
                 }
                 Section {
                     if !editedRows.isEmpty {
@@ -156,6 +166,7 @@ struct ChangeWorkbookEditorView: View {
                     NavigationLink("すべての行", value: Page.all)
                     NavigationLink("時間割のプレビュー", value: Page.preview).disabled(view.requiresLayoutConfirmation)
                 }
+                .disabled(locked)
                 if !view.previous.isEmpty {
                     Section("更新前の個人修正") {
                         ForEach(view.previous.indices, id: \.self) { index in
@@ -174,6 +185,7 @@ struct ChangeWorkbookEditorView: View {
                             }
                         }
                     }
+                    .disabled(locked)
                 }
             }
             .navigationDestination(for: Page.self) { page in
@@ -216,6 +228,7 @@ struct ChangeWorkbookEditorView: View {
                     guard canApply else { verify(); return }
                     view.layout.headers = view.table.headers
                     error = model.savePersonalChanges(preview, view: view, edits: edits)
+                    submitted = error == nil && model.busy
                 }
                 Button("キャンセル", role: .cancel) {}
             } message: {
@@ -226,6 +239,7 @@ struct ChangeWorkbookEditorView: View {
                        "除外する行：\(ChangeReviewGroup.rangeLabel(skipped))")
             }
             .onChange(of: view.table.headers) { _, _ in verify() }
+            .onChange(of: model.busy) { _, busy in if !busy { submitted = false } }
             .onAppear { verify() }
         }
         .interactiveDismissDisabled(model.busy)
@@ -241,9 +255,12 @@ struct ChangeWorkbookEditorView: View {
 
     private func activeRows(in group: ChangeIssueGroup) -> Set<Int> {
         if let saved = group.saved {
-            return Set(savedGroups.first { $0.saved == saved && $0.column == group.column }?.rows ?? [])
+            // Read from the corrections themselves: a verification can still be running for the latest one.
+            return Set(ChangeIssueGroup.savedGroups(edits).first { $0.saved == saved && $0.column == group.column }?.rows ?? [])
                 .intersection(group.rows).subtracting(view.conflicts)
         }
+        // The other groups come from the verification, so they wait for that of the latest input.
+        guard verifiedInput == verificationInput else { return [] }
         let live = group.optional ? (suggestions.map { [$0] } ?? []) : groups
         let matching = Set(live.filter {
             $0.code == group.code && $0.column == group.column && $0.printed == group.printed
@@ -251,6 +268,11 @@ struct ChangeWorkbookEditorView: View {
         }.flatMap(\.rows))
             .intersection(group.rows)
         return group.carryover == nil ? matching.subtracting(view.conflicts) : matching.intersection(view.conflicts)
+    }
+
+    private func reload(sheet: String, headerRow: Int? = nil) {
+        model.openChangeEditor(sheet: sheet, headerRow: headerRow)
+        submitted = model.busy
     }
 
     private func verify() {

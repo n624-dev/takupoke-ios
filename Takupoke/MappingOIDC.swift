@@ -154,6 +154,11 @@ final class MappingOIDC: NSObject, ASWebAuthenticationPresentationContextProvidi
         guard activeAuthorization == id else { throw CancellationError() }
     }
 
+    /// Signs in again on the next request instead of reusing a token the server refused.
+    func discard(_ token: String) {
+        if cachedToken?.value == token { cachedToken = nil }
+    }
+
     func cancel() {
         activeAuthorization = nil
         cachedToken = nil

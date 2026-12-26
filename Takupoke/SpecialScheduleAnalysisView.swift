@@ -11,6 +11,7 @@ struct SpecialScheduleAnalysisView: View {
     @State private var sourceOpenFailed = false
     @State private var confirmingRemoval = false
     @State private var showingRecovery = false
+    @State private var recoveryScreen = UUID()
     @State private var copiedReport: String?
     @State private var positionsLesson: SpecialScheduleLesson?
     @State private var positionsCopied = false
@@ -171,7 +172,7 @@ struct SpecialScheduleAnalysisView: View {
         .navigationTitle(kind.title)
         .toolbar { ToolbarItem(placement: .primaryAction) { parseButton } }
         .onChange(of: model.busy) { busy in if busy { copiedReport = nil } }
-        .sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.cancel() }) { PDFRecoveryView(kind:kind == .exam ? .exam : .return) }
+        .sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.close(recoveryScreen) }) { PDFRecoveryView(kind:kind == .exam ? .exam : .return,screen:recoveryScreen) }
         .sheet(item: $sourceLease) { lease in SavedPDFView(url: lease.url, title: kind.title) }
         .alert("保存したPDFを開けませんでした", isPresented: $sourceOpenFailed) {
             Button("閉じる", role: .cancel) {}
@@ -197,11 +198,11 @@ struct SpecialScheduleAnalysisView: View {
         if #available(iOS 26.0, *) {
             Button("解析する", systemImage: "doc.text.magnifyingglass") { model.analyzePDF(kind) }
                 .buttonStyle(.glassProminent)
-                .disabled(model.busy || source == nil)
+                .disabled(model.busy || model.waitsForEarlierOperation(kind) || source == nil)
         } else {
             Button("解析する") { model.analyzePDF(kind) }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.busy || source == nil)
+                .disabled(model.busy || model.waitsForEarlierOperation(kind) || source == nil)
         }
     }
 

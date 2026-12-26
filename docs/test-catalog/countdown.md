@@ -1,7 +1,7 @@
 # カウントダウン・日付・通知・保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`bc4b2998f8e7c5246309ee63c72e6360a7ca391f0c8448742e42be6bbffb4aa3`
+`f4ee419f3d19ad9bfb10017a319b0e0d9c08091743e267c4e7315295fae5c25d`
 
 環境：Linux Swift／iOS 26.5・27.0シミュレータ
 
@@ -24,6 +24,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 - `testHomeFilteringAndProgressDoNotDependOnReservation`
 - `testNoticeIndexRequiresCurrentEvidenceEvenForTheSameTarget`
 - `testNotificationDeadlineAndSourcePauseApplyOnlyToTheirOwnTargets`
+- `testCountdownsOfLaterDaysGoOnToTheNextExam`
 - `testAutomaticClassExamReservesEveryDayWithoutReplacingTodaysCard`
 - `testSchoolAutomaticPlansLaterPeriodsAndHonorsFixedAndUnconfirmedEvents`
 - `testStartupHoldsOnlyExistingAutomaticClassReservationsForTheSameSelection`
@@ -45,6 +46,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 - `testClassExamHoldsAfterFailedFirstChangeAcquisitionAcrossReopen`
 - `testClassExamUsesAcceptedSlotsVisibilityAndAppliedChanges`
 - `testClassExamSubjectsAndCommonClockUseTheConfirmedSharedLessonProjection`
+- `testAnEditorSavesOnlyOverTheSettingItWasOpenedWith`
 
 ## [tests/SchoolEventsSourceModelTests.swift](../../tests/SchoolEventsSourceModelTests.swift)
 

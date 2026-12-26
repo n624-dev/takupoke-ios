@@ -299,7 +299,9 @@ private struct CountdownDetail: View {
                         }
                     }
                 }
-                if events.failed, let message = events.message { InlineWarning(verbatim: message) }
+                if events.failed, card.reference.map({ events.resultConcerns(year: $0.year) }) != false, let message = events.message {
+                    InlineWarning(verbatim: message)
+                }
             } else {
                 Text("この予定は削除または変更されました。").foregroundStyle(.secondary)
             }
@@ -337,7 +339,7 @@ private struct CountdownEventPicker: View {
                     Button("この年度の学校行事を取得") { events.fetch(year: selectedYear) }
                         .disabled(events.busy)
                     if events.busy { ProgressView("学校行事を取得中") }
-                    if events.failed, let message = events.message { InlineWarning(verbatim: message) }
+                    if events.failed, events.resultConcerns(year: selectedYear), let message = events.message { InlineWarning(verbatim: message) }
                 }
             }
             let listed = model.publicEvents.filter { $0.reference.year == selectedYear &&
@@ -393,8 +395,11 @@ private struct CountdownEditor: View {
     @State private var hasEnd: Bool
     @State private var preferences: CountdownPreferences
     @State private var reminderDays = CountdownReminderDayEdits()
+    /// What this editor was opened with; nil for a new countdown.
+    @State private var opened: CountdownRegistration?
 
     init(registration: CountdownRegistration? = nil) {
+        _opened = State(initialValue: registration)
         id = registration?.id ?? UUID()
         oldNotifications = registration?.preferences.notifications ?? false
         _preferences = State(initialValue: registration?.preferences ?? CountdownPreferences())
@@ -421,6 +426,7 @@ private struct CountdownEditor: View {
         self.init(registration: .init(id: replacing?.id ?? UUID(),
             target: .school(event.reference, lastSaved: event.dates, alias: alias),
             preferences: replacing?.preferences ?? CountdownPreferences()))
+        _opened = State(initialValue: replacing)
     }
 
     private var draft: CountdownRegistration {
@@ -478,7 +484,7 @@ private struct CountdownEditor: View {
             ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("保存") {
-                    guard canSave, model.save(draft) else { return }
+                    guard canSave, model.accepts(editOf: opened), model.save(draft) else { return }
                     if preferences.notifications && !oldNotifications {
                         Task { await model.notificationPermission(); _ = model.onChange?() }
                     }
@@ -495,6 +501,8 @@ private struct CountdownAutomaticEditor: View {
     @EnvironmentObject private var model: CountdownModel
     @Environment(\.dismiss) private var dismiss
     @State var automatic: CountdownAutomatic
+    /// What this editor was opened with.
+    @State private var opened: CountdownAutomatic
     @State private var reminderDays = CountdownReminderDayEdits()
     @State private var originEdit: CountdownOriginEdit?
     @State private var changedTarget = false
@@ -506,6 +514,7 @@ private struct CountdownAutomaticEditor: View {
 
     init(automatic: CountdownAutomatic) {
         _automatic = State(initialValue: automatic)
+        _opened = State(initialValue: automatic)
         oldNotifications = automatic.enabled && automatic.preferences.notifications
     }
 
@@ -623,7 +632,7 @@ private struct CountdownAutomaticEditor: View {
             ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("保存") {
-                    guard canSave, model.save(automatic, originEdit: originEdit) else { return }
+                    guard canSave, model.accepts(editOf: opened), model.save(automatic, originEdit: originEdit) else { return }
                     if automatic.enabled && automatic.preferences.notifications && !oldNotifications {
                         Task { await model.notificationPermission(); _ = model.onChange?() }
                     }

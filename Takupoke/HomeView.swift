@@ -77,10 +77,11 @@ private struct HomeNotices: View {
     private var updateNotice: String? {
         let linksUpdated = links.saved != nil && links.updateAvailable
         let mappingsUpdated = mappings.current != nil && mappings.updateAvailable
+        let timesUpdated = times.current != nil && times.updateAvailable
         let syllabusUpdated = syllabus.current != nil && syllabus.updateAvailable
         let updated: [(Bool, String)] = [
             (linksUpdated, String(localized: "一覧")), (mappingsUpdated, String(localized: "名称データ")),
-            (times.updateAvailable, String(localized: "授業時刻")), (syllabusUpdated, String(localized: "シラバス")),
+            (timesUpdated, String(localized: "授業時刻")), (syllabusUpdated, String(localized: "シラバス")),
         ]
         return StatusPresentation.updateNotice(updated.filter(\.0).map(\.1))
     }

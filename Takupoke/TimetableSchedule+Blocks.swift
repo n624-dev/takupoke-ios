@@ -14,6 +14,30 @@ extension TimetableSchedule {
         var continuation: [Content] = []
         var span: Int { endPeriod - startPeriod + 1 }
 
+        struct Original: Equatable {
+            let startPeriod: Int
+            var endPeriod: Int
+            let text: String
+        }
+
+        /// The cells of the merged periods as printed. Neighbouring periods with the same text are one entry;
+        /// a note that stands in only one of them keeps its period.
+        var originals: [Original] {
+            var result = [Original]()
+            for (offset, item) in ([content] + continuation).enumerated() {
+                let text: String
+                switch item {
+                case .normal(let lesson): text = lesson.sourceText
+                case .special(let item): text = item.lesson.lines.joined(separator: "\n")
+                case .change: continue
+                }
+                let period = startPeriod + offset
+                if result.last?.text == text { result[result.count - 1].endPeriod = period }
+                else { result.append(.init(startPeriod: period, endPeriod: period, text: text)) }
+            }
+            return result
+        }
+
         func overlaps(_ other: Self) -> Bool {
             startPeriod <= other.endPeriod && other.startPeriod <= endPeriod
         }

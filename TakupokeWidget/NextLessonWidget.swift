@@ -611,6 +611,7 @@ struct NextLessonView: View {
         case .lessons: ""
         case .finished: NextLessonWidgetText.finished
         case .noLessons(let note): note ?? NextLessonWidgetText.noLessons
+        case .unconfirmed(let note): [note, NextLessonWidgetText.unconfirmed].compactMap { $0 }.joined(separator: "\n")
         case .stale: NextLessonWidgetText.stale
         }
     }
@@ -622,6 +623,9 @@ struct NextLessonView: View {
     @ViewBuilder private var inline: some View {
         if case .lessons(let lessons, _, _) = today, let lesson = lessons.first {
             Text("\(lesson.periodText) \(lesson.subject)")
+        } else if case .unconfirmed = today {
+            // One line has no room for the event's title too.
+            Text(NextLessonWidgetText.unconfirmed)
         } else {
             Text(message)
         }
@@ -733,7 +737,7 @@ struct TodayTimetableView: View {
     /// Neither lessons nor a note, which take one line each.
     private var showsMessage: Bool {
         guard let day = entry.snapshot?.today(at: entry.date) else { return true }
-        return day.lessons.isEmpty && day.timedEvents.isEmpty && day.note == nil
+        return day.lessons.isEmpty && day.timedEvents.isEmpty && (day.note == nil || day.unconfirmed == true)
     }
 
     var body: some View {
@@ -744,8 +748,11 @@ struct TodayTimetableView: View {
                 AllDayLine(events: day.allDayEvents)
                 let rows = WidgetSnapshot.todayRows(day, at: entry.date)
                 if rows.isEmpty {
-                    if day.note == nil { WidgetMessage(text: NextLessonWidgetText.noLessons) }
+                    if day.unconfirmed == true {
+                        WidgetMessage(text: NextLessonWidgetText.unconfirmed)
+                    } else if day.note == nil { WidgetMessage(text: NextLessonWidgetText.noLessons) }
                 } else {
+                    if day.unconfirmed == true { Text(NextLessonWidgetText.unconfirmed).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                     let showsClass = snapshot.showsClass(on: day), priority = snapshot.personalPriority ?? .earliest
                     // Lessons alone are at most eight; events can fill what is left of the height.
                     let most = family == .systemMedium ? 6 : min(14, max(8, rows.count))
@@ -980,7 +987,8 @@ struct WeekTimetableView: View {
     @ViewBuilder private func lessons(_ day: WidgetSnapshot.Day, layout: WidgetSnapshot.WeekLayout,
                                       boxes: [PersonalEventGrid.Box], column: CGFloat) -> some View {
         if day.lessons.isEmpty {
-            if let note = day.note {
+            let note = [day.note, day.unconfirmed == true ? NextLessonWidgetText.unconfirmedDay : nil].compactMap { $0 }.joined(separator: "\n")
+            if !note.isEmpty {
                 Text(note).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).minimumScaleFactor(0.7)
                     .padding(2)
                     .frame(width: column, height: layout.height)
@@ -1216,7 +1224,7 @@ struct TimetableChangesView: View {
             WidgetHeading(text: NextLessonWidgetText.changesName)
             if let changes = entry.snapshot?.upcomingChanges(at: entry.date) {
                 if changes.isEmpty {
-                    WidgetMessage(text: NextLessonWidgetText.noChanges)
+                    WidgetMessage(text: entry.snapshot?.lacksChanges == true ? NextLessonWidgetText.lacksChanges : NextLessonWidgetText.noChanges)
                 } else {
                     if family == .systemMedium {
                         FittingRows(counts: [3, 2, 1], total: changes.count) { index in
@@ -1269,7 +1277,7 @@ struct SchoolEventsView: View {
             WidgetHeading(text: NextLessonWidgetText.eventsName)
             if let events = entry.snapshot?.upcomingEvents(at: entry.date) {
                 if events.isEmpty {
-                    WidgetMessage(text: NextLessonWidgetText.noEvents)
+                    WidgetMessage(text: entry.snapshot?.lacksEvents == true ? NextLessonWidgetText.lacksEvents : NextLessonWidgetText.noEvents)
                 } else {
                     if family == .systemMedium {
                         FittingRows(counts: [5, 4, 3, 2, 1], total: events.count) { index in

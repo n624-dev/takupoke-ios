@@ -42,6 +42,7 @@ struct PDFAnalysisView: View {
     @State private var sourceLease: SavedPDFLease?
     @State private var sourceOpenFailed = false
     @State private var showingRecovery = false
+    @State private var recoveryScreen = UUID()
     @State private var copiedDiagnostic: String?
     @State private var fileRequest: FileSelectionRequest?
     private var analysis: PDFAnalysis? { model.state.pdfAnalyses?[kind.rawValue] }
@@ -227,7 +228,7 @@ struct PDFAnalysisView: View {
             } }
         }
         .onChange(of: model.busy) { busy in if busy { copiedDiagnostic = nil } }
-        .sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.cancel() }) { PDFRecoveryView(kind:.timetable) }
+        .sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.close(recoveryScreen) }) { PDFRecoveryView(kind:.timetable,screen:recoveryScreen) }
         .sheet(item: $sourceLease) { lease in SavedPDFView(url: lease.url, title: kind.title) }
         .alert("保存したPDFを開けませんでした", isPresented: $sourceOpenFailed) {
             Button("閉じる", role: .cancel) {}
@@ -247,11 +248,11 @@ struct PDFAnalysisView: View {
         if #available(iOS 26.0, *) {
             Button("解析する", systemImage: "doc.text.magnifyingglass") { model.analyzePDF(kind) }
                 .buttonStyle(.glassProminent)
-                .disabled(model.busy || !model.ready || model.state.record(for: kind) == nil)
+                .disabled(model.busy || model.waitsForEarlierOperation(kind) || !model.ready || model.state.record(for: kind) == nil)
         } else {
             Button("解析する") { model.analyzePDF(kind) }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.busy || !model.ready || model.state.record(for: kind) == nil)
+                .disabled(model.busy || model.waitsForEarlierOperation(kind) || !model.ready || model.state.record(for: kind) == nil)
         }
     }
 

@@ -99,7 +99,7 @@ extension MaterialLibrary {
         let layout = personal?.layout
         var view: ChangeWorkbookReview
         do { view = try XLSXReader.editableWorkbook(url, layout: layout, sheet: sheet, headerRow: headerRow,
-            confirmedDigest: personal?.reviewedDigest == record.digest, check: check) }
+            confirmedDigest: personal?.reviewedDigest == record.digest && personal?.layoutConfirmed == true, check: check) }
         catch let failure as ChangeParseError where failure.code == .missingSheet && layout != nil && sheet == nil {
             view = try XLSXReader.editableWorkbook(url, layout: nil, check: check)
             view.requiresLayoutConfirmation = true
@@ -146,7 +146,8 @@ extension MaterialLibrary {
             throw ChangeParseError(code: .staleConfirmation)
         }
         let rows = try view.table.savedEdits(sourceIdentity: expectedIdentity, digest: expectedDigest, defaultYear: year, edits: edits, check: check)
-        let personal = PersonalChangeSettings(year: year, layout: view.layout, rows: rows, history: view.previous, reviewedDigest: record.digest)
+        let personal = PersonalChangeSettings(year: year, layout: view.layout, rows: rows, history: view.previous,
+                                              reviewedDigest: record.digest, layoutConfirmed: true)
         var analysis = ChangeAnalysis(sourceDigest: record.digest, sourceName: record.originalName,
                                       defaultYear: year, parsedAt: Date(), resolution: resolution)
         analysis.sourceModifiedAt = record.sourceModifiedAt
@@ -252,6 +253,7 @@ extension MaterialLibrary {
         updated.rows = rows
         updated.history = view.previous
         updated.reviewedDigest = record.digest
+        updated.layoutConfirmed = true
         updated.ambiguousRows = view.conflicts.sorted()
         updated.ambiguousOriginals = view.conflicts.sorted().map(view.table.original(at:))
         updated.ambiguousLayout = view.conflicts.isEmpty ? nil : view.layout

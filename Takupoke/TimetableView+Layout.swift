@@ -86,13 +86,13 @@ extension TimetableView {
         }
         let shows = personalEventsModel.showsInTimetable
         guard columns.contains(where: { $0.personalItems.contains { $0.minutes != nil } }), shows || !eventsOnly else { return plain() }
-        let rows = eventsOnly ? [] : heights
+        let rows = eventsOnly ? [] : heights, schedule = daySchedule
         let common = rows.indices.map { commonPeriodTime($0 + 1, days: days) }
         let eventDays = columns.map { column in
             // Boxes follow the day's own clock where it differs from the week's.
             PersonalEventGrid.Day(items: column.personalItems, periods: rows.indices.map { row in
-                TimetableDaySchedule.minuteRange(commonPeriodTime(row + 1, days: [column.day])
-                    ?? daySchedule.customTimes?.time(on: column.day, period: row + 1) ?? common[row] ?? TimetableSchedule.normalPeriodTime(row + 1))
+                TimetableDaySchedule.minuteRange(schedule.columnTime(row + 1, on: column.day, own: commonPeriodTime(row + 1, days: [column.day]),
+                                                                     week: common[row], classes: selectedClasses))
             }, lessons: column.layout.placements.map {
                 PersonalEventGrid.Lesson(rows: ($0.card.block.startPeriod - 1)...($0.card.block.endPeriod - 1),
                                          minutes: TimetableDaySchedule.minuteRange(cardTime($0.card, on: column.day)))

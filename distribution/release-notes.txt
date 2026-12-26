@@ -7,6 +7,13 @@
 ・「時間割ファイル」の更新確認が終わったり中止されたりした後も、「ファイルを取得中」などの表示が残ることがある不具合を直しました。
 ・自動確認を一時停止していても、アプリを開いていない間にファイルの更新を確認することがある不具合を直しました。
 ・日付の見出しや更新日時の列が2つある授業変更のExcelを、正しく読み込めないことがある不具合を直しました。
+・試験・試験返却のPDFで、罫線が途中で途切れていると、2つの授業が1つになったり、表を読めなかったりすることがある不具合を直しました。
+・アプリの更新で時間割の読み取り方が変わったとき、保存済みのファイルを自動で読み直すようにしました。
+・ウィジェットで、休み時間を「授業中」としたり、資料がない日や確認が済んでいない日に「授業はありません。」と出したりすることがある不具合を直しました。
+・授業変更の確認画面で、反映している間の入力や、見出しを選び直す前の入力が消えることがある不具合を直しました。
+・同じ時限で変更の取り消しが続いたとき、2回目の通知が届かないことがある不具合を直しました。
+・時限ごとに元の記載が違う授業の詳細で、一部の記載が出ない不具合と、シラバスの候補に同じ科目名が並んで見分けられない不具合を直しました。
+・2つのウインドウで同じカウントダウンやPDFの復旧を開いたとき、互いの内容を上書きしたり止めたりすることがある不具合を直しました。
 
 • You can now add a calendar’s sharing URL or an .ics file in Settings → Personal Events, and see its events on your timetable without linking the calendars on your device.
 • An automatic update check could close the timetable change review while you were editing, losing what you had entered. This is fixed.
@@ -17,3 +24,10 @@
 • On Timetable Files, a status such as "Downloading File…" could stay on screen after an update check had finished or been canceled. This is fixed.
 • While automatic checks were paused, the app could still check your files in the background. This is fixed.
 • Timetable change workbooks with two date headings or two update-time columns could be read incorrectly or not at all. This is fixed.
+• In exam and exam return PDFs, interrupted table lines could merge two lessons into one or keep the table from being read. This is fixed.
+• When an app update improves how timetables are read, your saved files are now read again automatically.
+• Widgets could show a break as a lesson in progress, or say that there are no lessons on a day with missing files or unconfirmed changes. This is fixed.
+• In the timetable change review, what you entered while changes were being applied, or before choosing the same heading row again, could be lost. This is fixed.
+• When changes in the same period were withdrawn one after another, the second notification could be missing. This is fixed.
+• Lesson details could leave out part of the original text when it differed between periods, and syllabus choices with the same name could not be told apart. Both are fixed.
+• Opening the same countdown or PDF recovery in two windows could overwrite or stop the other one. This is fixed.

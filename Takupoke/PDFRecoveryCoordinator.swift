@@ -16,6 +16,8 @@ struct RecoveryManualReview: Identifiable {
 
 @MainActor
 final class PDFRecoveryCoordinator: ObservableObject {
+    /// The one recovery screen which shows and controls this shared operation. Another window can hold a second one.
+    @Published private(set) var screen: UUID?
     @Published private(set) var running = false { didSet { if running != oldValue { waits.runningChanged(running) } } }
     @Published private(set) var endingRecovery = Set<RecoveryDocumentKind>() { didSet { waits.endingChanged(endingRecovery) } }
     @Published private(set) var wait = RecoveryWaitWatch<RecoveryDocumentKind>.State()
@@ -60,6 +62,19 @@ final class PDFRecoveryCoordinator: ObservableObject {
     deinit { if let permissionObserver { NotificationCenter.default.removeObserver(permissionObserver) } }
     private var pendingPages: RecoveryPreparedPages?
     private var previewRasters = [Int:RecoveryRasterGrid]()
+
+    func open(_ screen: UUID) { if self.screen == nil { self.screen = screen } }
+    func takeOver(_ screen: UUID) {
+        guard self.screen != screen else { return }
+        cancel()
+        self.screen = screen
+    }
+    /// Closing a screen which does not hold the operation leaves that of the other window running.
+    func close(_ screen: UUID) {
+        guard self.screen == screen else { return }
+        cancel()
+        self.screen = nil
+    }
 
     func continueWaiting() { waits.continueWaiting() }
 

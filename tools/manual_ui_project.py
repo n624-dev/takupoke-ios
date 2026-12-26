@@ -260,8 +260,8 @@ def instrument_manual_sources(app):
         path.write_text(once(path.read_text(encoding="utf-8"), anchor,
                              f'.accessibilityIdentifier("{identifier}")' + anchor), encoding="utf-8")
     path = app / "PDFAnalysisView.swift"
-    sheet_dismiss = '.sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.cancel() })'
-    sheet_observation = '.sheet(isPresented:$showingRecovery,onDismiss:{\n            FixtureCITrace.mark("manual-sheet-dismissed")\n            ApplicationData.shared.recovery.cancel()\n        })'
+    sheet_dismiss = '.sheet(isPresented:$showingRecovery,onDismiss:{ ApplicationData.shared.recovery.close(recoveryScreen) })'
+    sheet_observation = '.sheet(isPresented:$showingRecovery,onDismiss:{\n            FixtureCITrace.mark("manual-sheet-dismissed")\n            ApplicationData.shared.recovery.close(recoveryScreen)\n        })'
     path.write_text(once(path.read_text(encoding="utf-8"), sheet_dismiss, sheet_observation), encoding="utf-8")
     path = app / "PDFRecoveryCoordinator.swift"; path.write_text(coordinator(path.read_text(encoding="utf-8")), encoding="utf-8")
     path = app / "PDFRecoveryView.swift"; path.write_text(view(path.read_text(encoding="utf-8")), encoding="utf-8")

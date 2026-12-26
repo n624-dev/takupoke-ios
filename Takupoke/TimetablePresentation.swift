@@ -65,6 +65,7 @@ struct LessonSelection: Identifiable {
     let startPeriod: Int
     let endPeriod: Int
     var classNames: [String] = []
+    var originals: [TimetableSchedule.GridBlock.Original] = []
 }
 
 struct ChangeSelection: Identifiable {
@@ -84,4 +85,5 @@ struct SpecialSelection: Identifiable {
     let endPeriod: Int
     let timeRange: String?
     var classNames: [String] = []
+    var originals: [TimetableSchedule.GridBlock.Original] = []
 }

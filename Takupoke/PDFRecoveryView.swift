@@ -3,6 +3,7 @@ import SwiftUI
 struct PDFRecoveryView: View {
     @AppStorage(LocalAIFeaturePolicy.storageKey) private var useAiFeatures = false
     let kind: RecoveryDocumentKind
+    let screen: UUID
     @ObservedObject private var coordinator = ApplicationData.shared.recovery
     @ObservedObject private var models = LocalRecoveryModelManager.shared
     @Environment(\.dismiss) private var dismiss
@@ -21,7 +22,12 @@ struct PDFRecoveryView: View {
         case .return: return String(localized: "試験返却時間割の復旧")
         }
     }
+    private var elsewhere: Bool { coordinator.screen.map { $0 != screen } ?? false }
     var body: some View {
+        if elsewhere { openElsewhere }
+        else { recovery.onAppear { coordinator.open(screen) } }
+    }
+    private var recovery: some View {
         NavigationStack {
             List {
                 Section {
@@ -196,7 +202,7 @@ struct PDFRecoveryView: View {
             }
             .navigationTitle(title)
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("閉じる") { coordinator.cancel(); dismiss() } }
+                ToolbarItem(placement:.cancellationAction) { Button("閉じる") { coordinator.close(screen); dismiss() } }
                 if editingManualField != nil {
                     ToolbarItem(placement:.confirmationAction) {
                         Button("完了") { editingManualField = nil }
@@ -290,6 +296,18 @@ struct PDFRecoveryView: View {
         Section {
             Button("この資料全体の結果を使用",systemImage:"checkmark.circle") { coordinator.adopt() }
                 .buttonStyle(.glassProminent).disabled(!useAiFeatures || coordinator.running || coordinator.previewNeedsRevalidation)
+        }
+    }
+    private var openElsewhere: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("別のウインドウで復旧を操作しています。この画面で操作すると、別のウインドウの復旧は中止されます。")
+                    Button("この画面で操作する") { coordinator.takeOver(screen) }.accessibilityIdentifier("recovery-take-over")
+                }
+            }
+            .navigationTitle(Text(verbatim: title))
+            .toolbar { ToolbarItem(placement:.cancellationAction) { Button("閉じる") { dismiss() } } }
         }
     }
     private var modelSection: some View { RecoveryModelControls(models:models) }

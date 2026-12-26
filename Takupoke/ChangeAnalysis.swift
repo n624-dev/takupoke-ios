@@ -512,6 +512,9 @@ extension ChangeAnalysis {
             copy.records = try edition.records.compactMap { record in
                 try check()
                 guard coverage.includes(record) else { return nil }
+                // The current parser read the same file and left this row open. An earlier parser's answer for it
+                // can be the mistake that was corrected since. The user's own corrections do not depend on the parser.
+                if edition.sourceDigest == sourceDigest, edition.parserVersion < version, record.personallyEdited != true { return nil }
                 let identity = Identity.from(record)
                 let matchesRow = edition.sourceDigest == sourceDigest && record.sourceRow.map {
                     excludedRows.contains($0) || (record.personallyEdited == true && undoneTargetRows.contains($0))

@@ -2429,6 +2429,7 @@ struct Card { let isPrivate: Bool }
     var applyingPlan: NoticePlan?
     var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var cards = [Card(isPrivate:true),Card(isPrivate:false)]
+    var dayCards = (automatic:[Card(isPrivate:true),Card(isPrivate:false)],fixed:[Card]())
     var notificationCards: [Int:Card]? = [0:Card(isPrivate:true),1:Card(isPrivate:false)]
 EXPIRY_STATE
     var revision = UUID()
@@ -2461,7 +2462,7 @@ RETENTION_INVALIDATE
         cancelled.cancel()
         let first = await cancelled.value
         precondition(!first && h.worker == nil && h.request == nil)
-        precondition(h.cards.map(\.isPrivate) == [false] && h.notificationCards?.keys.sorted() == [1])
+        precondition(h.cards.map(\.isPrivate) == [false] && h.dayCards.automatic.map(\.isPrivate) == [false] && h.notificationCards?.keys.sorted() == [1])
         precondition(h.loadedClassProgress == nil && h.legacyProgressTarget == nil && h.automaticProgress == nil)
         precondition(center.removed.isEmpty && center.removedDelivered.isEmpty)
         center.pending?(center.all.map(UNNotificationRequest.init))
@@ -2626,6 +2627,7 @@ RESET_UPDATES
     var applyingPlan: NoticePlan?
     var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var cards = [Card(isPrivate:true),Card(isPrivate:false)]
+    var dayCards = (automatic:[Card(isPrivate:true),Card(isPrivate:false)],fixed:[Card]())
     var notificationCards: [Int:Card]? = [0:Card(isPrivate:true),1:Card(isPrivate:false)]
 EXPIRY_STATE
     var revision = UUID(), request: NoticePlan? = .init(revision: UUID())
@@ -2729,7 +2731,7 @@ RETENTION_INVALIDATE
     static var ends: [String] = []
     static func recordExecutionEnd(_ result: String) { ends.append(result) }
 }
-extension String { static let completed = "completed", cancelled = "cancelled", skipped = "skipped" }
+extension String { static let completed = "completed", cancelled = "cancelled", interrupted = "interrupted", skipped = "skipped" }
 @MainActor final class Material {
     let state = 0, records = 0, sources = 0, current = 0, ready = true
     let busy = false
@@ -2809,6 +2811,7 @@ WORKERS
     var prepareCalls = 0
 
     func prepare() async -> Bool { prepareCalls += 1; return true }
+    func activatePublicData() async {}
     func setFileMonitoring(_ enabled: Bool) { precondition(enabled == (UIApplication.shared.applicationState == .active)) }
     func checkRevisionsInBackground() async {}
     func checkNotificationsWhenActive() {}
@@ -2958,6 +2961,8 @@ ACTIVATION
         await foreground.value
         await background.value
         precondition(overlap.finished && overlap.backgroundRefresh == nil && overlap.countdown.applied.isEmpty)
+        // Opening the app is not the end of the time iOS gave the run.
+        precondition(BackgroundRefresh.ends.last == .interrupted)
         overlap.countdown.release(); overlap.notifications.release()
         await countdownWorker?.value; await updateWorker?.value
         precondition(overlap.countdown.worker == nil && overlap.notifications.reconcileTask == nil)

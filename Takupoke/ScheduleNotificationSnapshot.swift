@@ -155,11 +155,14 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         var priorDeliveryPeriod: String? = nil
         var visibilityEvidence: VisibilityEvidence? = nil
         var earlierNoticeRevisions: [String]? = nil
+        /// The rows a withdrawal removed. Without them every withdrawal in one slot would be the same notice.
+        var removedFingerprints: [String]? = nil
         var key: String { [date,className,period].joined(separator: "|") }
         fileprivate var slot: Slot { .init(date:date,className:className,period:period) }
         fileprivate var deliveryTarget: Self {
             var identity = slot.target(fingerprints: priorDeliveryFingerprints ?? expectedFingerprints)
             if let priorDeliveryPeriod { identity.period = priorDeliveryPeriod }
+            identity.removedFingerprints = removedFingerprints
             return identity
         }
 
@@ -673,6 +676,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
             // A replacement in one slot is one update. For withdrawals use the
             // saved row identities, since the new workbook no longer contains them.
             let rows = added[slot] ?? removed[slot] ?? []
+            if added[slot] == nil { target.removedFingerprints = rows.map(\.fingerprint).sorted() }
             let ids = rows.compactMap(\.expansionID)
             if !ids.isEmpty {
                 let individual = ids.count < rows.count ? ["slot/" + target.key] : []

@@ -12,6 +12,8 @@ final class CountdownModel: ObservableObject {
 
     @Published private(set) var library = CountdownLibrary()
     @Published private(set) var cards: [CountdownCard] = []
+    /// For the widgets, which go on to the next exam while the app is not opened.
+    @Published private(set) var dayCards = CountdownDayCards()
     @Published private(set) var day = SchoolDate.today()
     @Published private(set) var feedback: StatusPresentation?
     @Published private(set) var storageState = StorageState.unloaded
@@ -163,6 +165,22 @@ final class CountdownModel: ObservableObject {
         let root = try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,
                                                appropriateFor:nil,create:true)
         return CountdownStore(root:root)
+    }
+
+    /// False when what an editor was opened with was changed or deleted in another window meanwhile.
+    func accepts(editOf opened: CountdownRegistration?) -> Bool {
+        guard let opened else { return true }
+        return accept(opened.isSameSetting(as: library.registrations.first { $0.id == opened.id }))
+    }
+
+    func accepts(editOf opened: CountdownAutomatic) -> Bool { accept(opened.isSameSetting(as: library.automatic)) }
+
+    private func accept(_ unchanged: Bool) -> Bool {
+        if !unchanged {
+            feedback = .init(title: NSLocalizedString("このカウントダウンは別の画面で変更されました。編集を開き直してください。",
+                comment: "Saving a countdown edit was refused because the same countdown was changed or deleted in another window"), tone: .attention)
+        }
+        return unchanged
     }
 
     @discardableResult
@@ -384,6 +402,8 @@ final class CountdownModel: ObservableObject {
         if let displayed = automaticCards.displayed { resolved.append(displayed) }
         let sorted = CountdownCard.sorted(resolved, today: today)
         if cards != sorted { cards = sorted }
+        let days = CountdownDayCards(fixed: fixed, automatic: automaticCards.ordered)
+        if dayCards != days { dayCards = days }
         planNotifications(for: fixed + automaticCards.notificationTargets, at: now,
                           loadingClassScope: loadingClassScope,
                           acceptsLegacyClassNotice: loadingClassScope == initialScope)
@@ -512,8 +532,10 @@ final class CountdownModel: ObservableObject {
             return [placeholder(automatic, source == nil ? .noDocument : source?.failure != nil ? .analysisFailed : .notAnalysed)]
         }
         guard SchoolDataPeriod.current(at: record.acquiredAt) == period else { return [placeholder(automatic, .expired)] }
-        guard record.digest == record.analysis.sourceDigest, record.analysis.version == SpecialScheduleAnalysis.parserVersion
-        else { return [placeholder(automatic, .analysisFailed)] }
+        guard record.digest == record.analysis.sourceDigest, record.analysis.version == SpecialScheduleAnalysis.parserVersion else {
+            // While the saved copy is read again after an app update, the reservations stay.
+            return [placeholder(automatic, specials.busy && source?.needsRenewal(of: record) == true ? .loading : .analysisFailed)]
+        }
         let examAvailability: CountdownAvailability = specials.availability.state(for: .exam) == .current ? .available : .previousResult
         let availability = inputIssue ?? examAvailability
         let schedule = TimetableDaySchedule(timetable: materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue],
@@ -553,6 +575,7 @@ final class CountdownModel: ObservableObject {
         if legacyProgressTarget?.isPrivate == true { legacyProgressTarget = nil }
         if automaticProgress?.key.isPrivate == true { automaticProgress = nil }
         cards.removeAll { $0.isPrivate }
+        dayCards.automatic.removeAll { $0.isPrivate }
         notificationCards = notificationCards?.filter { !$0.value.isPrivate }
         // Invalidate the old plan without cancelling an in-flight add. It may
         // be a personal or public reminder that must survive private expiry.

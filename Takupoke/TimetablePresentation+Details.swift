@@ -14,15 +14,30 @@ extension TimetablePresentation {
                 LabeledContent("科目", value: TimetableDisplayText.continuous(names.detailSubject))
                 LabeledContent("教員", value: names.detailTeacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(names.detailTeacher))
                 LabeledContent("教室", value: names.detailRoom.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(names.detailRoom))
-                if selection.classNames.count > 1 {
-                    DisclosureGroup("元のセルの記載") {
-                        Text(TimetableDisplayText.kana(lesson.sourceText)).textSelection(.enabled)
-                    }
+                if selection.classNames.count > 1 || selection.originals.count > 1 {
+                    originalCells(selection.originals, otherwise: lesson.sourceText)
                 }
             }
         }
         .navigationTitle("授業詳細")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Periods merged into one lesson can carry different notes, so each distinct cell names its periods.
+    private func originalCells(_ originals: [TimetableSchedule.GridBlock.Original], otherwise text: String) -> some View {
+        DisclosureGroup("元のセルの記載") {
+            if originals.count > 1 {
+                ForEach(originals, id: \.startPeriod) { original in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(TimetableDisplayText.periodLabel(original.startPeriod, original.endPeriod))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text(TimetableDisplayText.kana(original.text)).textSelection(.enabled)
+                    }
+                }
+            } else {
+                Text(TimetableDisplayText.kana(text)).textSelection(.enabled)
+            }
+        }
     }
 
     func specialDetail(_ selection: SpecialSelection) -> some View {
@@ -38,9 +53,7 @@ extension TimetablePresentation {
                 LabeledContent("科目", value: TimetableDisplayText.continuous(lesson.subject))
                 LabeledContent("教員", value: lesson.teacher.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(lesson.teacher))
                 LabeledContent("教室", value: lesson.room.isEmpty ? String(localized: "記載なし") : TimetableDisplayText.continuous(lesson.room))
-                DisclosureGroup("元のセルの記載") {
-                    Text(TimetableDisplayText.kana(lesson.lines.joined(separator: "\n"))).textSelection(.enabled)
-                }
+                originalCells(selection.originals, otherwise: lesson.lines.joined(separator: "\n"))
             }
         }
         .navigationTitle("授業詳細")

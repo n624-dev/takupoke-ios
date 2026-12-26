@@ -46,9 +46,12 @@ extension MaterialsModel {
     }
 
     func runPendingFileRefresh() {
-        let requested = fileRefreshQueue.take(ready: ready, busy: busy, blocked: Set(FilePipeline.shared.activeSources.map(\.rawValue)).union(fileMonitor.blockedSources))
-        guard !requested.isEmpty else { return }
         let year = automaticChangeSchoolYear
+        var blocked = Set(FilePipeline.shared.activeSources.map(\.rawValue)).union(fileMonitor.blockedSources)
+        // Without a school year the changes cannot be read. The request waits for it instead of being used up.
+        if year == nil { blocked.insert(MaterialKind.changes.rawValue) }
+        let requested = fileRefreshQueue.take(ready: ready, busy: busy, blocked: blocked)
+        guard !requested.isEmpty else { return }
         perform(success: NSLocalizedString("保存済みファイルの変更を確認しました。", comment: "Status or recovery instruction for timetable file analysis."), preserveChangePreview: true) { worker, control in
             try Self.refreshSelectedFiles(worker, requested: requested, year: year, control: control)
         }

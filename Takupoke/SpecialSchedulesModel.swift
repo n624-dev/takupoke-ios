@@ -168,8 +168,20 @@ final class SpecialSchedulesModel: ObservableObject {
 
     func loadIfNeeded() {
         guard !ready, !busy else { return }
-        perform(success: nil) { store, _, _ in _ = store }
+        perform(success: nil, completion: { [weak self] _ in self?.renewStoredAnalyses() }) { store, _, _ in _ = store }
     }
+
+    /// After an app update the saved copies are read again before the originals are, so a countdown and its
+    /// reminders do not depend on whether the original can be opened.
+    private func renewStoredAnalyses() {
+        guard ready, !busy, SpecialScheduleKind.allCases.contains(where: { kind in
+            records[kind].map { sources[kind]?.needsRenewal(of: $0) == true } == true
+        }) else { return }
+        perform(success: nil) { store, control, _ in try Self.renewStoredAnalyses(store, control: control) }
+    }
+
+    /// A stopped or retried reading still holds the file. Another operation on it is refused until that ends.
+    func waitsForEarlierOperation(_ kind: SpecialScheduleKind) -> Bool { FilePipeline.shared.isRecovering(kind.rawValue) }
 
     func importPDF(_ selection: ScopedMaterialSelection, kind: SpecialScheduleKind) {
         guard !retired else { return }

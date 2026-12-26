@@ -84,6 +84,9 @@ struct PersonalChangeSettings: Codable, Equatable {
     var ambiguousRows: [Int]? = nil
     var ambiguousOriginals: [ChangeEdits.Original]? = nil
     var ambiguousLayout: ChangeColumnLayout? = nil
+    /// Saved since the heading row is known to belong to `reviewedDigest`. Earlier versions could record a new
+    /// file as reviewed before its heading row was confirmed.
+    var layoutConfirmed: Bool? = nil
 }
 
 struct MaterialSource: Codable {

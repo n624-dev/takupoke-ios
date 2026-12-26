@@ -184,4 +184,37 @@ final class FileCheckRunTests: XCTestCase {
         let redownload = status(.access, startedAfter: 3, finished: false)
         XCTAssertEqual(run.sourcesToStop(statuses: [.changes: redownload], running: [first.requestID], active: [.changes]), [])
     }
+
+    func testAnAutomaticCheckRightAfterwardsDoesNotTakeTheAnswerAway() {
+        var run = FileCheckRun(sources: [.timetable], startedAt: start)
+        let own = status(.unchanged)
+        run.adopt(operations: [.timetable: (own.requestID, own.startedAt)])
+        let automatic = status(.access, reason: .automatic, startedAfter: 7, finished: false)
+        run.update(statuses: [.timetable: automatic])
+        XCTAssertEqual(run.outcome(.timetable), .pending)
+        run.update(statuses: [.timetable: automatic], ended: [.timetable: [status(.failed, startedAfter: -20), own]])
+        XCTAssertEqual(run.outcome(.timetable), .unchanged)
+        XCTAssertEqual(run.finishedAt, own.requestFinishedAt)
+    }
+
+    func testTheCancellationMadeByASelectionIsReportedAsTheSelection() {
+        var run = FileCheckRun(sources: [.timetable], startedAt: start)
+        let own = status(.cancelled)
+        run.adopt(operations: [.timetable: (own.requestID, own.startedAt)])
+        run.update(statuses: [.timetable: status(.succeeded, reason: .selection, startedAfter: 3)], ended: [.timetable: [own]])
+        XCTAssertEqual(run.outcome(.timetable), .replaced)
+    }
+
+    func testACancelledRunDoesNotWaitForAReadingThatHangs() {
+        var held = status(.cancelled)
+        held.waitingForWorker = true
+        held.requestFinishedAt = nil
+        XCTAssertTrue(held.isHeldByWorker)
+        var run = FileCheckRun(sources: [.timetable], startedAt: start)
+        run.updateOwn(statuses: [.timetable: held])
+        XCTAssertEqual(run.outcome(.timetable), .waitingForPrevious)
+        run.updateOwn(statuses: [.timetable: held], cancelled: true)
+        XCTAssertEqual(run.outcome(.timetable), .cancelled)
+        XCTAssertTrue(run.isFinished)
+    }
 }

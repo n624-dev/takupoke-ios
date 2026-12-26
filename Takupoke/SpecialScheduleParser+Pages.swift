@@ -27,6 +27,7 @@ extension SpecialScheduleParser {
                                   index/6 != column && box.left+0.5 < g.cx && g.cx < box.right-0.5
                               }) else { throw PDFParseError(code:.ambiguous,page:pageNumber,stage:.gridCell,branch:.b433) }
                         guard seen.insert(box).inserted else { continue }
+                        try PDF239SpecialScheduleParser.requireUndividedPeriods(box,on:page,periods:periods,pageNumber:pageNumber)
                         result += try lessons(in: page, box: box, date: day, className: name,
                                               period: period, periodXs: periodXs,
                                               times: times, pageNumber: pageNumber,referenceBoxes:referenceBoxes,using:grid,check:check)
@@ -103,6 +104,7 @@ extension SpecialScheduleParser {
                     for i in 0..<(edges.count - 1) where edges[i + 1] - edges[i] >= 2 {
                         let box = try grid.box(x, (edges[i] + edges[i + 1]) / 2,check:check)
                         guard seen.insert(box).inserted else { continue }
+                        try PDF239SpecialScheduleParser.requireUndividedPeriods(box,on:page,periods:periods,pageNumber:1)
                         result += try lessons(in: page, box: box, date: day, className: name,
                                               period: period, periodXs: periodXs,
                                               times: dayTimes, pageNumber: 1,referenceBoxes:referenceBoxes,using:grid,check:check)

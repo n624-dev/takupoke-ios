@@ -332,6 +332,19 @@ struct CountdownRegistration: Codable, Equatable, Identifiable {
     }
 }
 
+extension CountdownRegistration {
+    /// Whether an editor opened with `self` may still replace `current`. The saved dates of a school event follow
+    /// its source by themselves, so only what a person sets is compared.
+    func isSameSetting(as current: Self?) -> Bool {
+        guard let current, id == current.id, preferences == current.preferences else { return false }
+        switch (target, current.target) {
+        case (.personal(let old), .personal(let new)): return old == new
+        case (.school(let old, _, let oldAlias), .school(let new, _, let newAlias)): return old == new && oldAlias == newAlias
+        default: return false
+        }
+    }
+}
+
 enum CountdownExamMode: String, Codable, CaseIterable, Identifiable {
     case school, selectedClass
     var id: String { rawValue }
@@ -353,6 +366,13 @@ struct CountdownAutomatic: Codable, Equatable, Identifiable {
     var valid: Bool {
         preferences.valid && unlinkedProgressStart?.isValidCalendarDay != false &&
             CountdownCustomProgress.valid(customOrigins ?? [], isPrivate: false)
+    }
+}
+
+extension CountdownAutomatic {
+    /// The progress start dates are saved apart from the rest and never replaced as a whole.
+    func isSameSetting(as current: Self) -> Bool {
+        enabled == current.enabled && mode == current.mode && preferences == current.preferences
     }
 }
 
@@ -502,6 +522,7 @@ struct CountdownCard: Identifiable, Equatable {
 }
 
 struct CountdownAutomaticCards {
+    let ordered: [CountdownCard]
     let displayed: CountdownCard?
     let notificationTargets: [CountdownCard]
 
@@ -509,8 +530,22 @@ struct CountdownAutomaticCards {
         func isAutomatic(_ card: CountdownCard) -> Bool {
             card.reference.map(fixedReferences.contains) != true
         }
+        self.ordered = ordered
         displayed = ordered.first.flatMap { isAutomatic($0) ? $0 : nil }
         notificationTargets = ordered.filter(isAutomatic)
+    }
+}
+
+/// The countdowns of Home on any day while the app is not opened: when one exam is over, the automatic countdown goes on to the next.
+struct CountdownDayCards: Equatable {
+    var fixed: [CountdownCard] = []
+    /// Every target of the automatic countdown.
+    var automatic: [CountdownCard] = []
+
+    func home(on day: SchoolDate) -> [CountdownCard] {
+        let coming = CountdownCard.sorted(automatic.filter { !$0.isFinished(on: day) }, today: day)
+        let current = CountdownAutomaticCards(coming, fixedReferences: Set(fixed.compactMap(\.reference))).displayed
+        return CountdownCard.home(fixed + (current.map { [$0] } ?? []), today: day)
     }
 }
 

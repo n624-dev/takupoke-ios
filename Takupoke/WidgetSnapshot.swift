@@ -28,6 +28,17 @@ struct WidgetSnapshot: Codable, Equatable {
         var otherRooms: [String]? = nil
         /// The confirmed time as on the timetable's card, only in a snapshot with personal events (#264).
         var minutes: Minutes? = nil
+        /// The parts without the breaks between the periods; nil for a lesson without a break, and in an older app's snapshot.
+        var parts: [Part]? = nil
+
+        struct Part: Codable, Equatable {
+            var start: Date
+            var end: Date
+        }
+
+        var activeParts: [Part] { parts ?? [Part(start: start, end: end)] }
+        /// The part that runs at `date`, or else the next one; nil when the lesson has ended.
+        func part(at date: Date) -> Part? { activeParts.first { $0.end > date } }
 
         var subjects: [String] { [subject] + (otherSubjects ?? []) }
         var rooms: [String] { [room] + (otherRooms ?? []) }
@@ -93,6 +104,9 @@ struct WidgetSnapshot: Codable, Equatable {
         var lessons: [Lesson]
         /// A full-day event title (for example a day without classes), shown when there are no lessons.
         var note: String?
+        /// Whether something the app warns about on Home could still bring lessons on this day without any: a document
+        /// that is missing or does not cover it, or a change which was not confirmed.
+        var unconfirmed: Bool? = nil
         /// Indexes into `countdowns` of the ones Home shows on this day, in Home's order (CountdownCard.home).
         var countdowns: [Int] = []
         /// A weekday after the last day of the school-data period, kept only so the week widget can show
@@ -140,6 +154,11 @@ struct WidgetSnapshot: Codable, Equatable {
     /// School events that had not ended on the day the snapshot was written, by start date.
     var events: [Event] = []
     var countdowns: [Countdown] = []
+    /// The day the snapshot was written: the changes and events before it are left out (nil in an older app's snapshot).
+    var writtenOn: String? = nil
+    /// Whether the app has no changes or no school events to show, so that an empty list does not mean that there are none.
+    var lacksChanges: Bool? = nil
+    var lacksEvents: Bool? = nil
     /// The app's language and region when the snapshot was written. Dates, periods and summaries are
     /// formatted with them (JapaneseDateDisplay.locale), so after either changes the widgets ask for the
     /// app to be opened instead of mixing languages or date formats.
@@ -206,6 +225,8 @@ struct WidgetSnapshot: Codable, Equatable {
         case finished
         /// The day has no lessons; `note` is its full-day event title, if any.
         case noLessons(note: String?)
+        /// The app shows no lessons either, but warns that this is not certain (`Day.unconfirmed`).
+        case unconfirmed(note: String?)
         /// The snapshot does not cover the day; the app has to be opened to refresh it.
         case stale
     }
@@ -213,11 +234,14 @@ struct WidgetSnapshot: Codable, Equatable {
     /// The next-lesson widget: the current or next lesson of the day and the ones after it.
     func upcoming(at date: Date) -> Today {
         guard let today = entry(for: Self.dayString(date)) else { return .stale }
-        if today.lessons.isEmpty { return .noLessons(note: today.note) }
-        let ordered = today.lessons.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
-        let remaining = ordered.filter { $0.end > date }
+        if today.lessons.isEmpty {
+            return today.unconfirmed == true ? .unconfirmed(note: today.note) : .noLessons(note: today.note)
+        }
+        // In a break the lesson goes on later, like the next one; a lesson of another class can run meanwhile.
+        let remaining = today.lessons.compactMap { lesson in lesson.part(at: date).map { (lesson: lesson, part: $0) } }
+            .sorted { ($0.part.start, $0.lesson.start, $0.lesson.end) < ($1.part.start, $1.lesson.start, $1.lesson.end) }
         guard let next = remaining.first else { return .finished }
-        return .lessons(remaining, inProgress: next.start <= date, showsClass: Set(today.lessons.map(\.className)).count > 1)
+        return .lessons(remaining.map(\.lesson), inProgress: next.part.start <= date, showsClass: Set(today.lessons.map(\.className)).count > 1)
     }
 
     /// The today's-timetable widget: every lesson of the day in order, or nil when the day is not covered.
@@ -278,8 +302,8 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The week's-timetable widget: Monday to Friday of the shown week, or nil when a day is missing.
     func week(at date: Date) -> [Day]? {
-        guard let monday = Self.displayWeekStart(of: Self.dayString(date)) else { return nil }
-        guard readable else { return nil }
+        // After the last day of the school-data period nothing of it is shown, not even its last week.
+        guard covers(date), let monday = Self.displayWeekStart(of: Self.dayString(date)) else { return nil }
         let days = (0..<5).compactMap { offset in Self.day(monday, adding: offset).flatMap { day in self.days.first { $0.day == day } } }
         return days.count == 5 ? days : nil
     }
@@ -399,16 +423,21 @@ struct WidgetSnapshot: Codable, Equatable {
         return cards
     }
 
+    /// The lists begin on the day they were written. When the device's clock was set back, they can lack something.
+    private func listsCover(_ date: Date) -> Bool {
+        version == Self.currentVersion && covers(date) && writtenOn.map { $0 <= Self.dayString(date) } != false
+    }
+
     /// The changes widget: changes on or after the day of `date`.
     func upcomingChanges(at date: Date) -> [Change]? {
-        guard version == Self.currentVersion, covers(date) else { return nil }
+        guard listsCover(date) else { return nil }
         let today = Self.dayString(date)
         return changes.filter { $0.day >= today }
     }
 
     /// The school events widget: events that have not ended by the day of `date`.
     func upcomingEvents(at date: Date) -> [Event]? {
-        guard version == Self.currentVersion, covers(date) else { return nil }
+        guard listsCover(date) else { return nil }
         let today = Self.dayString(date)
         return events.filter { $0.end >= today }
     }
@@ -457,7 +486,7 @@ struct WidgetSnapshot: Codable, Equatable {
         guard covers(date) else { return [] }
         let midnights = [1, 2].compactMap { Self.day(Self.dayString(date), adding: $0).flatMap(Self.date(of:)) }
         guard let end = midnights.last else { return [] }
-        let boundaries = lessons ? days.flatMap { $0.lessons.flatMap { [$0.start, $0.end] } } : []
+        let boundaries = lessons ? days.flatMap { $0.lessons.flatMap { $0.activeParts.flatMap { [$0.start, $0.end] } } } : []
         return Set(boundaries.filter { date < $0 && $0 < end } + (events ? eventEnds(after: date) : []) + midnights).sorted()
     }
 
@@ -530,6 +559,8 @@ final class WidgetSnapshotPublication<Revision: Equatable & Sendable>: @unchecke
     private let lock = NSLock()
     private var generation = UUID()
     private var published: (URL, Revision)?
+    /// A rewrite that was asked for and that no newer file has replaced yet.
+    private var rewriting: UUID?
 
     @discardableResult
     func invalidate(forgetRevision: Bool = false) -> UUID {
@@ -567,6 +598,7 @@ final class WidgetSnapshotPublication<Revision: Equatable & Sendable>: @unchecke
                 return true
             }
             published = (url, revision)
+            rewriting = nil
             return changed
         }
     }
@@ -589,12 +621,23 @@ final class WidgetSnapshotPublication<Revision: Equatable & Sendable>: @unchecke
         #endif
     }
 
-    /// Takes something out of the file at once, and drops a build that could bring it back. `edit` returns nil when
-    /// there is nothing to take out. A file that cannot be written again is removed instead. True when it changed.
-    func rewrite(at url: URL?, _ edit: (Data) -> Data?) -> Bool {
+    /// Drops every build that could bring back what `rewrite` is going to take out of the file.
+    func beginRewrite() -> UUID {
         lock.withLock {
+            let request = UUID()
             generation = UUID()
             published = nil
+            rewriting = request
+            return request
+        }
+    }
+
+    /// Takes something out of the file, unless a newer build has replaced it since `beginRewrite`. `edit` returns nil when
+    /// there is nothing to take out. A file that cannot be written again is removed instead. True when it changed.
+    func rewrite(_ request: UUID, at url: URL?, _ edit: (Data) -> Data?) -> Bool {
+        lock.withLock {
+            guard rewriting == request else { return false }
+            rewriting = nil
             guard let url, let data = try? Data(contentsOf: url), let edited = edit(data) else { return false }
             do {
                 try Self.write(edited, to: url)
@@ -605,9 +648,12 @@ final class WidgetSnapshotPublication<Revision: Equatable & Sendable>: @unchecke
         }
     }
 
-    func remove(at url: URL?) -> (success: Bool, changed: Bool) {
+    /// With `token`, only while nothing newer has been asked for.
+    func remove(at url: URL?, generation token: UUID? = nil) -> (success: Bool, changed: Bool) {
         lock.withLock {
+            guard token == nil || token == generation else { return (false, false) }
             generation = UUID()
+            rewriting = nil
             published = nil
             guard let url else { return (true, false) }
             do {

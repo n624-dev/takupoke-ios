@@ -559,6 +559,19 @@ final class SpecialScheduleStore {
         try saveAnalysis(analysis, replacing: nil)
     }
 
+    /// Replaces the result in use with a new reading of the same file. The file selected after it is left as it is.
+    func renewRecord(_ analysis: SpecialScheduleAnalysis) throws {
+        guard let old = records[analysis.kind], old.analysis.recovery == nil, analysis.sourceDigest == old.digest,
+              analysis.version == SpecialScheduleAnalysis.parserVersion, Self.valid(analysis) else { throw StoreError.invalidState }
+        var record = old
+        record.analysis = analysis
+        let payload = try JSONEncoder().encode(record)
+        try queue.write { db in
+            try db.execute(sql: "UPDATE specialSchedule SET payload = ? WHERE kind = ?", arguments: [payload, analysis.kind.rawValue])
+        }
+        records[analysis.kind] = record
+    }
+
     static func writeAcquisitionAttempt(_ attempt: AcquisitionAttempt?, kind: SpecialScheduleKind, db: Database) throws {
         if let attempt {
             try db.execute(sql: "INSERT INTO specialAcquisitionAttempt (kind, payload) VALUES (?, ?) ON CONFLICT(kind) DO UPDATE SET payload = excluded.payload",

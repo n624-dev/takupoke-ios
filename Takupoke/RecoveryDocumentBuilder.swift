@@ -86,10 +86,13 @@ enum RecoveryDocumentBuilder {
         var requests = [RecoveryStructureRequest]()
         var agreedConsecutiveTimes: [String: String]?
         var explicitSpanKeys = Set<String>()
-        for (pageIndex, page) in pages.enumerated() {
+        for (pageIndex, drawn) in pages.enumerated() {
             try check()
-            try page.requireVisibleBounds(check:check)
-            let number = pageIndex + 1, grid = PDFGrid(page: page)
+            try drawn.requireVisibleBounds(check:check)
+            let number = pageIndex + 1
+            // The same borders as in the strict exam and return tables.
+            let page = kind == .timetable || fromOCR.contains(number) ? drawn : try drawn.joiningInterruptedRules(check:check)
+            let grid = PDFGrid(page: page)
             if kind == .exam { try PDF239SpecialScheduleParser.validateDeclaredExamPages(page,count:pages.count,pageNumber:number) }
             let glyphIndex = try RecoveryGlyphIndex(page.glyphs,check:check)
             var used: Set<Int> = []

@@ -15,6 +15,14 @@ enum NextLessonWidgetText {
     static var unconfirmedTime: String { String(localized: "時刻未確認") }
     static var finished: String { String(localized: "今日の授業は終わりました。", comment: "Widget message after the last lesson of the day.") }
     static var noLessons: String { String(localized: "授業はありません。") }
+    static var unconfirmed: String {
+        String(localized: "未確認の情報があります。アプリで確認してください。",
+               comment: "Widget message on a day without lessons when a document is missing or a change is not confirmed.")
+    }
+    /// In the narrow column of a day in the week widget.
+    static var unconfirmedDay: String {
+        String(localized: "未確認", comment: "Mark in a narrow day column of the week widget when it is not certain that the day has no lessons.")
+    }
     static var stale: String {
         String(localized: "アプリを開くと今日の予定を表示します。", comment: "Widget message when it has no data for today yet.")
     }
@@ -40,6 +48,8 @@ enum NextLessonWidgetText {
     static var noChanges: String {
         String(localized: "今日以降の時間割変更はありません。", comment: "Timetable-changes widget message when there is no change from today on.")
     }
+    static var lacksChanges: String { String(localized: "時間割変更の解析結果がありません。") }
+    static var lacksEvents: String { String(localized: "学校行事は未取得です。") }
     static var eventsName: String { String(localized: "学校行事") }
     static var eventsDescription: String {
         String(localized: "これからの学校行事を表示します。", comment: "Description of the school-events widget in the widget gallery.")

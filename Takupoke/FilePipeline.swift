@@ -49,6 +49,9 @@ final class FilePipeline: @unchecked Sendable {
         var parsedAt: Date?
         var acquisitionProblem: AcquisitionProblem?
 
+        /// The attempt ended, but its reading has not come back from the file provider yet.
+        var isHeldByWorker: Bool { waitingForWorker && finishedAt != nil && requestFinishedAt == nil }
+
         var canRetryMonitorRegistration: Bool {
             guard acquiredThisAttempt, requestFinishedAt != nil else { return false }
             // A committed provider acquisition is usable for monitoring even
@@ -60,10 +63,14 @@ final class FilePipeline: @unchecked Sendable {
         let statuses: [FileRefreshDiagnostics.Source: Status]
         let activeSources: Set<FileRefreshDiagnostics.Source>
         let completed: [FileRefreshDiagnostics.Source: Status]
+        /// The last ended checks and selections the user asked for, oldest first. An automatic check that
+        /// starts right after one of them does not take its answer away.
+        var requested: [FileRefreshDiagnostics.Source: [Status]] = [:]
 
         func restricting(to sources: Set<FileRefreshDiagnostics.Source>) -> Observation {
             Observation(statuses: statuses.filter { sources.contains($0.key) }, activeSources: activeSources.intersection(sources),
-                        completed: completed.filter { sources.contains($0.key) })
+                        completed: completed.filter { sources.contains($0.key) },
+                        requested: requested.filter { sources.contains($0.key) })
         }
 
         func result(for id: UUID, sources: Set<FileRefreshDiagnostics.Source>) -> RequestResult? {
@@ -199,6 +206,8 @@ final class FilePipeline: @unchecked Sendable {
     private var active: [FileRefreshDiagnostics.Source: Ticket] = [:]
     private var states: [FileRefreshDiagnostics.Source: Status] = [:]
     private var completions: [FileRefreshDiagnostics.Source: Status] = [:]
+    private var requestedCompletions: [FileRefreshDiagnostics.Source: [Status]] = [:]
+    private static let requestedLimit = 8
     private var backoffs: [FileRefreshDiagnostics.Source: (id: UUID, started: TimeInterval, timer: DispatchSourceTimer, cleanup: () -> Void)] = [:]
     private let now: @Sendable () -> TimeInterval
     let limits: Limits
@@ -214,7 +223,7 @@ final class FilePipeline: @unchecked Sendable {
     var observation: Observation {
         lock.lock()
         let expired = expireBackoffsLocked()
-        let result = Observation(statuses: states, activeSources: Set(active.keys), completed: completions)
+        let result = Observation(statuses: states, activeSources: Set(active.keys), completed: completions, requested: requestedCompletions)
         lock.unlock()
         if expired { publishChange() }
         return result
@@ -258,6 +267,7 @@ final class FilePipeline: @unchecked Sendable {
         }
         let removedStatus = states.removeValue(forKey: source) != nil
         let removedCompletion = completions.removeValue(forKey: source) != nil
+        requestedCompletions.removeValue(forKey: source)
         lock.unlock()
         if removedStatus || removedCompletion { publishChange() }
     }
@@ -267,6 +277,7 @@ final class FilePipeline: @unchecked Sendable {
         for source in sources {
             let removedStatus = states.removeValue(forKey: source) != nil
             let removedCompletion = completions.removeValue(forKey: source) != nil
+            requestedCompletions.removeValue(forKey: source)
             changed = changed || removedStatus || removedCompletion
         }
         lock.unlock()
@@ -482,6 +493,8 @@ final class FilePipeline: @unchecked Sendable {
         states[source]?.requestFinishedAt = date
         states[source]?.requestResult = result
         completions[source] = states[source]
+        guard let status = states[source], status.reason == .manual || status.reason == .selection else { return }
+        requestedCompletions[source] = Array(((requestedCompletions[source] ?? []) + [status]).suffix(Self.requestedLimit))
     }
 
     private func publishChange() { NotificationCenter.default.post(name: .filePipelineChanged, object: self) }

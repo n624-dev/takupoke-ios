@@ -25,25 +25,25 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 
 | 対象 | 宣言数 | 検証する環境 |
 |---|---:|---|
-| [時間割変更・曜日・行除外・原文保持](test-catalog/xlsx.md) | 108 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
-| [原本取得・更新・保存・File Provider](test-catalog/material.md) | 79 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
+| [時間割変更・曜日・行除外・原文保持](test-catalog/xlsx.md) | 109 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [原本取得・更新・保存・File Provider](test-catalog/material.md) | 80 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [ローカルDB・移行・半期削除](test-catalog/database.md) | 47 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [日本時間・学校年度・日付表示](test-catalog/date.md) | 19 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [リンク・検索・設定保持](test-catalog/links.md) | 32 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [名称対応・パッケージ・認証取得](test-catalog/mapping.md) | 78 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [学校行事API・年度別保存](test-catalog/events.md) | 67 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
-| [カウントダウン・日付・通知・保存](test-catalog/countdown.md) | 63 | Linux Swift／iOS 26.5・27.0シミュレータ |
-| [時間割・今日の予定・授業時刻・授業名・シラバス](test-catalog/timetable.md) | 199 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
-| [試験・返却PDF](test-catalog/special.md) | 96 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
+| [カウントダウン・日付・通知・保存](test-catalog/countdown.md) | 65 | Linux Swift／iOS 26.5・27.0シミュレータ |
+| [時間割・今日の予定・授業時刻・授業名・シラバス](test-catalog/timetable.md) | 201 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [試験・返却PDF](test-catalog/special.md) | 100 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [Strict PDF・文字・位置・罫線](test-catalog/pdf.md) | 132 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 232 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [確認訂正・画像比較・入力変更・実操作](test-catalog/manual.md) | 148 | Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認 |
-| [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 56 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
-| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 370 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
+| [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 57 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
+| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 371 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 33 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 54 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |
 | [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 192 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
-| [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 214 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
+| [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 218 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
 | [独立した架空PDF・原文契約・固定期待値](test-catalog/fixtures.md) | 13 | Linux契約検査。PDF描画・OCRはApple限定 |
 | [テスト一覧・対象検索・宣言整合性・CI接続](test-catalog/test-catalog.md) | 122 | Linux Python（隔離Gitリポジトリ） |
 | [Windows OCR候補のApple原画素比較（認識器の研究）](test-catalog/ocr-transfer-screen.md) | 9 | Apple macOS26／配布SDK27。iPhone・文書全体・採用合格は対象外 |
@@ -55,5 +55,5 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [全17クラス・5日・全時限の原PDF2x固定比較](test-catalog/ocr-full-scope-source2x.md) | 9 | Apple SDK26。既使用の独立架空6資料、現行2048 V6の失敗とは別条件 |
 | [従来型Vision・原画素4倍反復の認識器探索](test-catalog/ocr-legacy-line-screen.md) | 5 | Linux比較器／Mac SDK26 Native Vision（研究専用） |
 | [原教室コード・英語専用VisionとEnglishV1の独立比較](test-catalog/ocr-code-english-screen.md) | 14 | Linux契約検査／Mac SDK26 Native Vision（研究専用） |
-| [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 116 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
+| [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 119 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
 | [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 113 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |

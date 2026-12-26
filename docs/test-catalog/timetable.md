@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`6bea25488ddae0c2baaaececcded563bdf88487c08ad5d85c22ebb8603a32d2d`
+`44d9247c367182efe9506b09264cb0d83c68db0a665591b85cad94ad8f45fe66`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -149,6 +149,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testExamAndReturnUseTheSameRectangleRulesAndKeepTheirClockSources`
 - `testDayLayoutKeepsPreviousEditionDistinctAndMarksOnlyPendingPeriods`
 - `testChangesAfterTheEighthPeriodAddRowsOnlyWhereNeeded`
+- `testMergedPeriodsKeepEachPrintedText`
 
 ## [tests/TimetableScheduleTests+Changes.swift](../../tests/TimetableScheduleTests+Changes.swift)
 
@@ -220,6 +221,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 
 - `testExactSubjectUsesCodeParameterAndLinkYear`
 - `testGradeSelectsAmongSameNamedSubjects`
+- `testCandidatesWithTheSameNameShowWhatDiffers`
 - `testElectivesListEveryOptionOrTheNamedOnes`
 - `testUnknownSubjectsOpenTheSubjectListAndMissingDataGuidesToTheDownload`
 - `testNoDepartmentGuidesToSettings`

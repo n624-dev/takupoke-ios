@@ -5,6 +5,49 @@ import Foundation
 /// Geometry is in displayed page coordinates: top-left origin, after page rotation.
 /// This core has no network access and never opens another document.
 
+extension PDFPageLayout {
+    /// Exports interrupt a border at crossing or thick lines. Parts of one border at most this far apart are one border.
+    static let borderInterruption = 3.0
+
+    /// The page with one more rule along every border that is only interrupted, so that a gap at the middle of a cell
+    /// or below a heading does not open the cell. The drawn rules stay as they are.
+    func joiningInterruptedRules(check: () throws -> Void = {}) rethrows -> PDFPageLayout {
+        struct Part { let at: Double, from: Double, to: Double }
+        func joined(_ parts: [Part]) throws -> [Part] {
+            var result: [Part] = [], start = 0
+            let sorted = parts.sorted { $0.at < $1.at }
+            while start < sorted.count {
+                try check()
+                var end = start + 1
+                while end < sorted.count, sorted[end].at - sorted[start].at <= 0.5 { end += 1 }
+                var from = 0.0, to = 0.0, interrupted = false, begun = false
+                func close() { if begun, interrupted { result.append(Part(at: sorted[start].at, from: from, to: to)) } }
+                for part in sorted[start..<end].sorted(by: { $0.from < $1.from }) {
+                    if begun, part.from - to <= Self.borderInterruption {
+                        if part.from > to { interrupted = true }
+                        to = max(to, part.to)
+                    } else {
+                        close()
+                        (from, to, interrupted, begun) = (part.from, part.to, false, true)
+                    }
+                }
+                close()
+                start = end
+            }
+            return result
+        }
+        let across = try joined(lines.filter { $0.horizontal && !$0.vertical }.map {
+            Part(at: $0.y1, from: min($0.x1, $0.x2), to: max($0.x1, $0.x2)) })
+        let down = try joined(lines.filter { $0.vertical && !$0.horizontal }.map {
+            Part(at: $0.x1, from: min($0.y1, $0.y2), to: max($0.y1, $0.y2)) })
+        guard !across.isEmpty || !down.isEmpty else { return self }
+        var page = self
+        page.lines += across.map { PDFRule(x1: $0.from, y1: $0.at, x2: $0.to, y2: $0.at) }
+        page.lines += down.map { PDFRule(x1: $0.at, y1: $0.from, x2: $0.at, y2: $0.to) }
+        return page
+    }
+}
+
 struct PDF239Grid {
     let page: PDFPageLayout
     func column(_ x: Double, _ y: Double) throws -> PDFBox {

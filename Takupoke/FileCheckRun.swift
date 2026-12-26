@@ -52,6 +52,7 @@ struct FileCheckRun: Equatable, Sendable {
     /// started later (#237).
     /// A file can have several when a later check starts while an earlier one still retries.
     private(set) var requests: [Source: [UUID]] = [:]
+    private var answeredAt: [Source: Date] = [:]
 
     init(id: UUID = UUID(), sources: [Source], deferred: Set<Source> = [], startedAt: Date = Date()) {
         self.id = id
@@ -77,20 +78,33 @@ struct FileCheckRun: Equatable, Sendable {
 
     /// Reads the manual statuses that belong to this run. A status that started before the run
     /// (an older operation) is not this run's answer, however it ended.
-    mutating func update(statuses: [Source: FilePipeline.Status], cancelled: Bool = false, at date: Date = Date()) {
+    /// `ended` holds the requests that already ended, so another operation that started on the
+    /// file since then does not hide this run's answer.
+    mutating func update(statuses: [Source: FilePipeline.Status], ended: [Source: [FilePipeline.Status]] = [:],
+                         cancelled: Bool = false, at date: Date = Date()) {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
-            guard let status = statuses[source], status.startedAt >= startedAt,
-                  status.reason == .selection || (status.reason == .manual && requests[source]?.contains(status.requestID) == true) else {
+            guard let status = answer(source, current: statuses[source], ended: ended[source] ?? []) else {
                 if cancelled { outcomes[source] = .cancelled }
                 continue
             }
+            if let finished = status.requestFinishedAt { answeredAt[source] = finished }
             // A new selection replaces the file this run was asked to check (#237 ch.8).
             outcomes[source] = status.reason == .selection ? .replaced : Self.outcome(of: status)
+            // The reading that was stopped can hang in the file provider. The user does not wait for it.
+            if cancelled, status.isHeldByWorker { outcomes[source] = .cancelled }
         }
         if sources.allSatisfy({ outcomes[$0]?.isFinished == true }) {
-            finishedAt = sources.compactMap { statuses[$0]?.requestFinishedAt }.max().map { max($0, startedAt) } ?? date
+            finishedAt = answeredAt.values.max().map { max($0, startedAt) } ?? date
         }
+    }
+
+    private func answer(_ source: Source, current: FilePipeline.Status?, ended: [FilePipeline.Status]) -> FilePipeline.Status? {
+        let recent = (ended + [current].compactMap { $0 }).filter { $0.startedAt >= startedAt }
+        let selection = recent.last { $0.reason == .selection }
+        guard let own = recent.last(where: { $0.reason == .manual && requests[source]?.contains($0.requestID) == true }) else { return selection }
+        // Selecting a file stops its check first, so that cancellation is part of the selection.
+        return own.stage == .cancelled ? selection ?? own : own
     }
 
     /// The user stopped the operations of these files. Files that never started have no

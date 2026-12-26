@@ -33,8 +33,39 @@ extension PDF239SpecialScheduleParser {
         for rule in page.lines.filter({ $0.vertical && abs($0.x1-first.right)<0.8 }).sorted(by:{ $0.y1 < $1.y1 }) {
             if rule.y1 <= bottom+0.8 && rule.y2 > bottom { bottom=rule.y2 }
         }
-        return abs(first.top-top) <= 1 && abs(last.bottom-bottom) <= 1 &&
+        return (abs(first.top-top) <= 1 || blankBand(page,from:top,above:first,periods:periods)) && abs(last.bottom-bottom) <= 1 &&
             zip(rows,rows.dropFirst()).allSatisfy { abs($0.bottom-$1.top) <= 1 }
+    }
+
+    /// A band without any text between the heading and the first day. It is only a gap, not a day whose label was lost:
+    /// either no column divides it, or it is far too low for a day.
+    private static func blankBand(_ page: PDFPageLayout, from top: Double, above first: PDFBox, periods: [PDFGlyph]) -> Bool {
+        guard top < first.top, let last=periods.last else { return false }
+        let border=page.lines.filter { $0.horizontal && abs($0.y1-first.top) <= 0.8 }
+        guard periods.allSatisfy({ period in border.contains { $0.x1-0.8 <= period.cx && period.cx <= $0.x2+0.8 } }),
+              !page.glyphs.contains(where: { top < $0.cy && $0.cy < first.top }) else { return false }
+        let divided=page.lines.contains { $0.vertical && first.right-0.8 <= $0.x1 && $0.x1 < last.cx &&
+            min($0.y2,first.top)-max($0.y1,top) > 1 }
+        return !divided || (first.top-top)*3 <= first.bottom-first.top
+    }
+
+    /// A line between two periods which covers at least half of a cell but not its middle does not tell
+    /// whether the cell is one lesson of both periods. Merging them would certify a lesson nobody wrote.
+    static func requireUndividedPeriods(_ box: PDFBox, on page: PDFPageLayout, periods: [PDFGlyph], pageNumber: Int) throws {
+        let inside=periods.map(\.cx).filter { box.left < $0 && $0 < box.right }
+        guard let first=inside.min(), let last=inside.max(), first < last else { return }
+        let rules=page.lines.filter { $0.vertical && first < $0.x1 && $0.x1 < last && $0.y1 < box.bottom && $0.y2 > box.top }
+        for rule in rules {
+            var covered=0.0, end=box.top
+            for part in rules.filter({ abs($0.x1-rule.x1) <= 0.5 }).sorted(by:{ $0.y1 < $1.y1 }) {
+                let bottom=min(part.y2,box.bottom)
+                covered += max(0,bottom-max(part.y1,end))
+                end=max(end,bottom)
+            }
+            guard covered*2 < box.bottom-box.top else {
+                throw PDFParseError(code:.ambiguous,page:pageNumber,stage:.gridCell,branch:.b442)
+            }
+        }
     }
 
     static func examStructure(_ page: PDFPageLayout, schoolYear: Int, pageNumber: Int) throws
@@ -119,6 +150,7 @@ extension PDF239SpecialScheduleParser {
                                   index/6 != column && box.left+0.5 < g.cx && g.cx < box.right-0.5
                               }) else { throw PDFParseError(code:.ambiguous,page:pageNumber,stage:.gridCell,branch:.b432) }
                         guard seen.insert(box).inserted else { continue }
+                        try requireUndividedPeriods(box,on:page,periods:periods,pageNumber:pageNumber)
                         result += try lessons(in: page, box: box, date: day, className: name,
                                               period: period, periodXs: periodXs,
                                               times: times, pageNumber: pageNumber)
@@ -239,6 +271,7 @@ extension PDF239SpecialScheduleParser {
                     for i in 0..<(edges.count - 1) where edges[i + 1] - edges[i] >= 2 {
                         let box = try grid.box(x, (edges[i] + edges[i + 1]) / 2)
                         guard seen.insert(box).inserted else { continue }
+                        try requireUndividedPeriods(box,on:page,periods:periods,pageNumber:1)
                         let target = geometry.flatMap {
                             $0.className == name && $0.date == day.iso8601 && $0.period == period ? $0 : nil
                         }

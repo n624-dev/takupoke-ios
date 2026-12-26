@@ -1,7 +1,7 @@
 # 原本取得・更新・保存・File Provider
 
 対応関係・宣言名・実行方法のSHA-256：
-`a0a6c32e44c1ce1be5359024331424d2da1750ff8d8004fb9fe183c756e8d2ef`
+`7efe7a1359f50082baeb14117f038b06dfdff4f5de9434e8500bcf369b17c6d3`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -51,6 +51,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py
 - `testTransportShapedFailuresAfterAcquisitionNeverStartANewAttempt`
 - `testStaleReferenceRequiresTheReadAndSavedOriginalDigestsToMatch`
 - `testRetryAcquiringTheOriginalButFailingToParseAllowsMonitorRecovery`
+- `testAnAutomaticCheckKeepsTheEndedManualResultReadable`
 - `testPipelinePublishesOneLogicalResultAfterBothSourcesFinish`
 - `testFirstRegularAcquisitionFailurePersistsWithoutAnOriginal`
 - `testIsolatedLibraryRejectsChangedSourceAndKeepsOtherFiles`

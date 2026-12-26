@@ -101,7 +101,7 @@ struct ChangeAnalysisView: View {
                                        disabled: model.busy || !model.ready || !validYear || model.state.record(for: .changes) == nil)
                 if model.state.record(for: .changes) != nil {
                     Button("内容を確認・修正") { model.openChangeEditor() }
-                        .disabled(model.busy || !model.ready || !validYear)
+                        .disabled(model.busy || model.waitsForEarlierOperation(.changes) || !model.ready || !validYear)
                 }
                 Button("同じファイルを再取得") { model.refresh(.changes) }
                     .disabled(model.busy || !model.ready || !validYear || model.state.record(for: .changes) == nil)
@@ -189,7 +189,7 @@ struct ChangeAnalysisView: View {
                 ChangeWorkbookEditorView(model: model, mappings: mappings, preview: preview, initial: editor).id(editor.id)
             }
         }
-        .onChange(of: year) { _, _ in model.dismissPreview() }
+        .onChange(of: year) { _, _ in model.dismissPreview(); model.changeSchoolYearEdited() }
         .background(
             MaterialDocumentPicker(item: $fileRequest, requestID: fileRequest?.id,
                 type: { $0.type }, instruction: { $0.instruction },
@@ -204,11 +204,11 @@ struct ChangeAnalysisView: View {
                 model.analyzeChanges(defaultYear: defaultYear)
             }
             .buttonStyle(.glassProminent)
-            .disabled(model.busy || !model.ready || !validYear || model.state.record(for: .changes) == nil)
+            .disabled(model.busy || model.waitsForEarlierOperation(.changes) || !model.ready || !validYear || model.state.record(for: .changes) == nil)
         } else {
             Button("解析する") { model.analyzeChanges(defaultYear: defaultYear) }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.busy || !model.ready || !validYear || model.state.record(for: .changes) == nil)
+                .disabled(model.busy || model.waitsForEarlierOperation(.changes) || !model.ready || !validYear || model.state.record(for: .changes) == nil)
         }
     }
 }

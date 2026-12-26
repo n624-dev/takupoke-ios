@@ -42,7 +42,7 @@ struct AppStatusEvidence {
         if let source, source.updateWaiting {
             return .init(title: NSLocalizedString("更新待ち", comment: "Status dashboard label describing local data or service availability."), tone: .attention, detail: source.warningMessage, updateState: .updateWaiting)
         }
-        return .schoolEvents(ready: events.ready, failed: events.failed,
+        return .schoolEvents(ready: events.ready, failed: events.failed && events.resultConcerns(year: year),
             checking: events.busy || events.isChecking(year: year),
             cacheFailed: events.failedCacheYears.contains(year), acquired: events.saved[year] != nil,
             source: source)
@@ -506,6 +506,7 @@ struct BackgroundRefreshDetailView: View {
         return switch record.lastExecutionResult {
         case .completed: NSLocalizedString("完了", comment: "Background update run result.")
         case .cancelled: NSLocalizedString("時間切れで中断", comment: "Background update run result: iOS ended the run's time first.")
+        case .interrupted: NSLocalizedString("アプリを開いたため中断", comment: "Background update run result: the user opened the app during the run.")
         case .skipped: NSLocalizedString("実行できる状態でないため省略", comment: "Background update run result: the saved data was locked or could not be prepared.")
         case nil: NSLocalizedString("実行中または終了を記録できませんでした", comment: "Background update run result: no end was recorded.")
         }
@@ -679,11 +680,12 @@ final class StatusCheckCenter: ObservableObject {
         // The files can also be stopped from the Timetable Files screen or a file's details.
         let filesCancelled = FileCheckCenter.shared.wasCancelledByUser(files)
         if !cancelled && distributedChecked {
+            // Data that was never acquired has nothing to update; its own row says so.
             let distributed: [(String, Bool, Bool)] = [
-                (String(localized: "リンク一覧"), models.links.updateAvailable, models.links.failed),
-                (String(localized: "名称データ"), models.mappings.updateAvailable, models.mappings.failed),
-                (String(localized: "授業時刻"), models.times.updateAvailable, models.times.failed),
-                (String(localized: "シラバス"), models.syllabus.updateAvailable, models.syllabus.failed),
+                (String(localized: "リンク一覧"), models.links.saved != nil && models.links.updateAvailable, models.links.failed),
+                (String(localized: "名称データ"), models.mappings.current != nil && models.mappings.updateAvailable, models.mappings.failed),
+                (String(localized: "授業時刻"), models.times.current != nil && models.times.updateAvailable, models.times.failed),
+                (String(localized: "シラバス"), models.syllabus.current != nil && models.syllabus.updateAvailable, models.syllabus.failed),
             ]
             let separator = NSLocalizedString("、", comment: "Separator between file type names.")
             let updates = distributed.filter { $0.1 }.map(\.0), failures = distributed.filter { $0.2 }.map(\.0)
@@ -717,7 +719,7 @@ final class StatusCheckCenter: ObservableObject {
     }
 
     private static func eventsResult(models: Models, year: Int) -> (text: String, attention: Bool)? {
-        if models.events.failed {
+        if models.events.failed && models.events.resultConcerns(year: year) {
             return (NSLocalizedString("学校行事を確認できませんでした。", comment: "Result of the status check: the School Events check failed."), true)
         }
         let source = models.services.eventsPresentation(models.events, year: year)

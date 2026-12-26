@@ -1,3 +1,27 @@
+## 2026-12-26 Android版の失敗と以前の指摘を確かめて直したもの
+
+Android版で起きた失敗と、以前のソース調査で挙がった指摘を、1件ずつiOSのソースと小さな検査で確かめ、起こるものだけを直した。実際の資料や端末で起きた記録はない。「画面だけ」と書いたものは、Appleの環境だけのコードで、専用の自動テストがない。
+
+- 試験・返却のPDF：途切れた罫線、半分だけの時限の区切り（R442）、見出しと最初の日の間の空き。決まりは `docs/pdf-specification.md`、検査は `SpecialScheduleTests.swift`。
+- 通常時間割：最後のクラスより下に出た区切り線で、授業がとなりのクラスに入らないようにした。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 解析の版が上がったとき、保存済みの通常時間割と試験・返却も、アプリを開いたときに手元の写しから読み直す。`testOnlyResultsOfAnEarlierParserAreReadAgain`、`testPreviousVersionAnalysisStillProvidesSelectedSource`。同じファイルで確認待ちになった行に、古い版の結果を残さない。`testAnEarlierParsersAnswerForTheSameFileIsNotKept`。
+- 授業変更の見出し：以前の版が確認前のファイルを確認済みと記録していることがあるため、確認の記録を別に持つ。`testConfirmedHeadingRowStaysChosenWhenItsTextIsRepeated`。
+- 授業変更の編集画面（画面だけ）：確認の計算が終わる前の古いまとまりに操作しない。反映中と開き直している間は入力を止める。同じシート・見出し行を選び直しても、入力を捨てない。
+- 更新確認の結果：直後に自動確認が始まっても、手動の確認の結果を失わない。ファイルの読み込みが止まらないときも、中止した確認は終わる。`FileCheckRunTests`、`testAnAutomaticCheckKeepsTheEndedManualResultReadable`。
+- 学校年度の入力：打っている途中の年度で確認画面を閉じたり、待っている選択を捨てたりしない（画面だけ）。
+- カウントダウン：編集中に別のウインドウで変更・削除された設定を、古い内容で上書きしない。`testAnEditorSavesOnlyOverTheSettingItWasOpenedWith`。アプリを開いている間に通知が届いたら、続きを予約する（画面だけ）。
+- 通知：同じ時限で別の変更が取り消されたら、別の通知として送る。`testWithdrawalsOfDifferentChangesInOneSlotAreDifferentNotices`。
+- ウィジェットと「今日の予定」：休み時間、時刻の分からない授業、未確認の日、未取得の変更と行事、保存期間の後、端末の時計を戻したとき、日ごとのカウントダウンと時刻。`WidgetSnapshotTests` と `CountdownTests`。個人予定の消去は、画面の処理の外で行う。
+- 授業の詳細で、まとめた時限ごとに違う元の記載を出す。`testMergedPeriodsKeepEachPrintedText`。シラバスの候補に同じ名前があるときは、科目コードと年度で見分ける。`testCandidatesWithTheSameNameShowWhatDiffers`。
+- 試験・返却の通知から、表示しているクラスに関係のない日へ移らない（画面だけ）。
+- 状況：アプリを開いて止まった背景更新を「時間切れ」としない（`test_notification_settings_lifecycle.py`）。一度も取得していないデータに「更新があります」と出さない。学校行事の失敗は、確認した年度だけに出す（あとの2つは画面だけ）。
+- 認証：サーバーが断った認証は使い回さず、次の操作で認証し直す（画面だけ）。
+- 保存データを開けないときも、公開されている学校行事は読み込む（画面だけ）。
+- PDFの復旧：2つのウインドウで開いたときは、片方だけが操作する（画面だけ）。
+- 直さなかったもの：通知センターが受け付けた直後にアプリが終わると、同じ通知がもう一度届くことがある。直すと送り漏れが起こり得るため、今の動作を残す。
+- テスト一覧を `CountdownModel`、`SchoolEventsModel`、`PDFRecoveryView`、`WidgetSnapshot`、`ChangeWorkbookEditorView` で、失敗索引を `別の画面`、`カウントダウンを設定`、`recovery-`、`change-group`、`events-check-result` で検索した。
+- 手元（Linux）：構文とソースの検査と、カウントダウン・シラバス・通知・試験の状態・更新確認・時間割の135件が成功。画面とデータベースはCIで確かめる。
+
 ## 2026-12-26 個人予定にURL・ファイルのカレンダーを追加（#265）
 
 - 利用者の決定：アプリを開いている間は15分ごとに読み直す。名前と日時がちょうど同じ予定は、端末のカレンダーと合わせて1つにまとめる。登録の数に上限を付けない。ファイルは元のファイルを読み直す。表示の決まりは docs/timetable-tab.md「URL・ファイルのカレンダー」。

@@ -21,11 +21,11 @@ extension TimetableView {
             case .normal(let lesson):
                 selectedLesson = LessonSelection(lesson: lesson, date: day,
                                                  startPeriod: block.startPeriod, endPeriod: block.endPeriod,
-                                                 classNames: card.classNames)
+                                                 classNames: card.classNames, originals: block.originals)
             case .special(let item):
                 selectedSpecial = SpecialSelection(item: item, startPeriod: block.startPeriod,
                                                    endPeriod: block.endPeriod, timeRange: time,
-                                                   classNames: card.classNames)
+                                                   classNames: card.classNames, originals: block.originals)
             case .change(let change):
                 var selection = changeSelection(for: change)
                 selection.additionalAffiliations = card.blocks.dropFirst().compactMap { member in

@@ -158,6 +158,68 @@ final class SpecialScheduleTests: XCTestCase {
         }
     }
 
+    /// A low empty band between the period numbers and the first day belongs to no day and hides no lesson.
+    func testBlankBandBelowTheExamHeadingIsNotAMissingDay() throws {
+        let original=flexibleExamPage(["2-CN","3-IT"],days:[1,2,3])
+        let usual=try SpecialScheduleParser.parse([original],kind:.exam,digest:"fictional",name:"fictional.pdf")
+        for divided in [true,false] {
+            var page=original
+            page.lines=page.lines.map { rule in
+                guard rule.vertical, divided || rule.x1 == 0 || rule.x1 == 570 else { return rule }
+                return PDFRule(x1:rule.x1,y1:160,x2:rule.x2,y2:rule.y2)
+            }
+            page.lines.append(PDFRule(x1:0,y1:160,x2:570,y2:160))
+            let result=try SpecialScheduleParser.parse([page],kind:.exam,digest:"fictional",name:"fictional.pdf")
+            XCTAssertEqual(result.lessons,usual.lessons,"\(divided)")
+            XCTAssertEqual(result.coveredDates,usual.coveredDates,"\(divided)")
+            XCTAssertEqual(try SpecialScheduleParser.parseCertified([page],kind:.exam,digest:"fictional",name:"fictional.pdf").lessons,
+                           usual.lessons,"\(divided)")
+            // Any text in the band can be a day or a lesson which would be lost.
+            page.glyphs.append(PDFGlyph(text:"架",x:200,y:163,width:3,height:3))
+            XCTAssertThrowsError(try SpecialScheduleParser.parse([page],kind:.exam,digest:"fictional",name:"fictional.pdf"),"\(divided)")
+        }
+    }
+
+    /// An export can leave a small gap in the border between two periods, also exactly at the middle of a cell.
+    func testInterruptedBorderBetweenExamPeriodsDoesNotMergeThem() throws {
+        let original=flexibleExamPage(["2-CN"],days:[1,2])
+        let usual=try SpecialScheduleParser.parse([original],kind:.exam,digest:"fictional",name:"fictional.pdf")
+        func page(gap: Double) -> PDFPageLayout {
+            var page=original
+            page.lines=page.lines.flatMap { rule -> [PDFRule] in
+                guard rule.vertical, rule.x1 == 130 else { return [rule] }
+                return [PDFRule(x1:130,y1:170,x2:130,y2:192.5-gap/2),PDFRule(x1:130,y1:192.5+gap/2,x2:130,y2:260)]
+            }
+            return page
+        }
+        for gap in [0.5,2,3] {
+            let result=try SpecialScheduleParser.parse([page(gap:gap)],kind:.exam,digest:"fictional",name:"fictional.pdf")
+            XCTAssertEqual(result.lessons,usual.lessons,"\(gap)")
+            XCTAssertEqual(result.strictComparisonCoverage,usual.strictComparisonCoverage,"\(gap)")
+            XCTAssertEqual(try SpecialScheduleParser.parseCertified([page(gap:gap)],kind:.exam,digest:"fictional",name:"fictional.pdf").lessons,
+                           usual.lessons,"\(gap)")
+        }
+        // A larger gap does not tell whether the lesson takes one period or two.
+        for parse in [SpecialScheduleParser.parse,SpecialScheduleParser.parseCertified] {
+            XCTAssertThrowsError(try parse([page(gap:12)],.exam,"fictional","fictional.pdf",{})) {
+                XCTAssertEqual(($0 as? PDFParseError)?.branch,.b442)
+            }
+        }
+    }
+
+    /// The rule below the period words of the return table can be drawn in parts, one for every day.
+    func testInterruptedRuleBelowTheReturnHeadingsKeepsThemOutOfTheLessons() throws {
+        let usual=try SpecialScheduleParser.parse([returnPageWithMergedClassHeader()],kind:.examReturn,digest:"fictional",name:"fictional.pdf")
+        var page=returnPageWithMergedClassHeader()
+        page.lines=page.lines.flatMap { rule -> [PDFRule] in
+            guard rule.horizontal, rule.y1 == 120, rule.x1 == 140 else { return [rule] }
+            return (0..<5).map { PDFRule(x1:140+Double($0)*320,y1:120,x2:$0 == 4 ? 1740 : 458+Double($0)*320,y2:120) }
+        }
+        let result=try SpecialScheduleParser.parse([page],kind:.examReturn,digest:"fictional",name:"fictional.pdf")
+        XCTAssertEqual(result.lessons,usual.lessons)
+        XCTAssertFalse(result.lessons.contains { $0.lines.contains { $0.contains("ｺﾏ") || $0.contains("コマ") } })
+    }
+
     func testDeclaredExamPageCountMustMatchTheSelectedDocument() throws {
         let page=flexibleExamPage(["2-CN"],days:[1,2],declaredPages:1)
         XCTAssertNoThrow(try SpecialScheduleParser.parse([page],kind:.exam,digest:"fictional",name:"fictional.pdf"))

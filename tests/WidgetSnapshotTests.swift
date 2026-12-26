@@ -465,7 +465,7 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(store.publish(data, revision: 1, at: url, generation: token))
         let late = store.invalidate()
         func strip() -> Bool {
-            store.rewrite(at: url) { WidgetAppGroup.decode($0)?.withoutPersonalEvents().flatMap { try? WidgetAppGroup.encode($0) } }
+            store.rewrite(store.beginRewrite(), at: url) { WidgetAppGroup.decode($0)?.withoutPersonalEvents().flatMap { try? WidgetAppGroup.encode($0) } }
         }
         XCTAssertTrue(strip())
         XCTAssertFalse(store.publish(data, revision: 1, at: url, generation: late))
@@ -477,5 +477,69 @@ final class WidgetSnapshotTests: XCTestCase {
         let again = store.invalidate()
         XCTAssertNotNil(store.prepare(1, at: url, generation: again) { value })
         XCTAssertNil(snapshot().withoutPersonalEvents())
+    }
+
+    /// The file is changed in the background: a newer file is left alone, and a removal without a class gives way to a choice.
+    func testLateRemovalsDoNotTouchANewerFile() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = WidgetSnapshotPublication<Int>()
+        func publish(_ revision: Int) throws {
+            let token = store.invalidate()
+            XCTAssertTrue(store.publish(try WidgetAppGroup.encode(snapshot(count: revision)), revision: revision, at: url, generation: token))
+        }
+        try publish(1)
+        let removal = store.beginRewrite()
+        try publish(2)
+        XCTAssertFalse(store.rewrite(removal, at: url) { _ in XCTFail("The file is newer"); return nil })
+        XCTAssertEqual(WidgetAppGroup.decode(try Data(contentsOf: url))?.days.count, 2)
+        // A build that only starts does not keep the removal from being done.
+        let next = store.beginRewrite()
+        store.invalidate()
+        XCTAssertTrue(store.rewrite(next, at: url) { $0 + Data(" ".utf8) })
+        XCTAssertFalse(store.rewrite(next, at: url) { $0 })
+        let withoutClass = store.invalidate()
+        try publish(3)
+        XCTAssertFalse(store.remove(at: url, generation: withoutClass).changed)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertTrue(store.remove(at: url, generation: store.invalidate()).changed)
+    }
+
+    /// A lesson over lunch is not going on during lunch; another class's lesson can be.
+    func testABreakInsideALessonIsNotTheLesson() {
+        var long = lesson("架空科目A", (10, 30), (14, 30), period: 3)
+        long.parts = [.init(start: time(10, 30), end: time(12, 0)), .init(start: time(13, 0), end: time(14, 30))]
+        let other = lesson("架空科目B", (12, 10), (12, 50), className: "架空2-1")
+        let alone = snapshot([long]), both = snapshot([long, other])
+        XCTAssertEqual(alone.upcoming(at: time(11, 0)), .lessons([long], inProgress: true, showsClass: false))
+        XCTAssertEqual(alone.upcoming(at: time(12, 0)), .lessons([long], inProgress: false, showsClass: false))
+        XCTAssertEqual(alone.upcoming(at: time(13, 0)), .lessons([long], inProgress: true, showsClass: false))
+        XCTAssertEqual(alone.upcoming(at: time(14, 30)), .finished)
+        XCTAssertEqual(both.upcoming(at: time(12, 20)), .lessons([other, long], inProgress: true, showsClass: true))
+        XCTAssertEqual(Array(alone.timelineDates(after: time(9, 0), lessons: true).prefix(4)), [time(10, 30), time(12, 0), time(13, 0), time(14, 30)])
+    }
+
+    /// Nothing of a period is shown after its last day, also not the last week in the week widget.
+    func testTheLastWeekEndsWithItsPeriod() {
+        var snapshot = snapshot([lesson("架空科目A", (8, 50), (10, 20))], count: 5)
+        snapshot.days[3].outsidePeriod = true
+        snapshot.days[4].outsidePeriod = true
+        XCTAssertNotNil(snapshot.week(at: time(9, 0, day: 23)))
+        XCTAssertNil(snapshot.week(at: time(0, 0, day: 24)))
+        XCTAssertNil(snapshot.week(at: time(9, 0, day: 26)))
+    }
+
+    /// Empty lists and days are only certain when the app had the documents, and only from the day they were written.
+    func testMissingDocumentsAndEarlierDaysAreNotEmptyLists() {
+        var snapshot = snapshot()
+        snapshot.writtenOn = "2026-12-22"
+        XCTAssertNil(snapshot.upcomingChanges(at: time(9, 0)))
+        XCTAssertNil(snapshot.upcomingEvents(at: time(9, 0)))
+        XCTAssertEqual(snapshot.upcomingChanges(at: time(9, 0, day: 22)), [])
+        XCTAssertEqual(snapshot.upcomingEvents(at: time(9, 0, day: 23)), [])
+        snapshot.days[1].unconfirmed = true
+        snapshot.days[1].note = "架空の月曜授業日"
+        XCTAssertEqual(snapshot.upcoming(at: time(9, 0)), .noLessons(note: nil))
+        XCTAssertEqual(snapshot.upcoming(at: time(9, 0, day: 22)), .unconfirmed(note: "架空の月曜授業日"))
     }
 }

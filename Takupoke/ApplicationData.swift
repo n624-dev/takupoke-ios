@@ -164,7 +164,7 @@ final class ApplicationData: ObservableObject {
                 else { return false }
                 return current.revision == input.revision
             }
-        case .noClass: WidgetSnapshotStore.remove()
+        case .noClass: return WidgetSnapshotStore.removeWithoutClass()
         case .notReady: break
         }
         return nil
@@ -248,7 +248,7 @@ final class ApplicationData: ObservableObject {
                 // (it also ends on the last day of its period, WidgetSnapshotBuilder.lastDay). Like the other
                 // school data, the switch is not recorded until it is gone; the next activation retries.
                 // A damaged record keeps its own reason, so its recovery stays available.
-                guard WidgetSnapshotStore.remove() else {
+                guard await WidgetSnapshotStore.remove() else {
                     throw invalid ? SchoolDataRetention.Failure.invalidMarker : SchoolDataRetention.Failure.cleanup
                 }
                 guard await stopPrivateWork(resetNotifications: true) else {
@@ -333,7 +333,11 @@ final class ApplicationData: ObservableObject {
         backgroundRefresh?.cancel()
         if let task = backgroundRefresh { _ = await task.value }
         let opening = !readyForCurrentPeriod
-        guard await prepare(), UIApplication.shared.applicationState != .background,
+        guard await prepare() else {
+            await activatePublicData()
+            return
+        }
+        guard UIApplication.shared.applicationState != .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         mappings.resumeAfterRetention()
         times.resumeAfterRetention()
@@ -374,6 +378,19 @@ final class ApplicationData: ObservableObject {
             _ = await (linkCheck, timeCheck, syllabusCheck)
         }
         checkNotificationsWhenActive()
+    }
+
+    /// School Events are public and stay usable while the saved school data cannot be opened.
+    private func activatePublicData() async {
+        guard retentionFailure, UIApplication.shared.applicationState != .background,
+              UIApplication.shared.isProtectedDataAvailable else { return }
+        schoolEvents.beginLoading()
+        await schoolEvents.waitForLoad()
+        guard retentionFailure, UIApplication.shared.applicationState != .background,
+              UIApplication.shared.isProtectedDataAvailable else { return }
+        schoolEvents.setSourceChecksActive(true)
+        schoolEvents.refreshAtStartup()
+        updatePublicCountdown()
     }
 
     func setFileMonitoring(_ foreground: Bool) {
@@ -438,7 +455,9 @@ final class ApplicationData: ObservableObject {
         } onCancel: { task.cancel() }
         backgroundRefresh = nil
         // A run whose data could not be prepared checked nothing (#261).
-        BackgroundRefresh.recordExecutionEnd(!ran ? .skipped : task.isCancelled || Task.isCancelled ? .cancelled : .completed)
+        // The expired time cancels this task as well; activate() cancels only the inner one.
+        BackgroundRefresh.recordExecutionEnd(!ran ? .skipped : Task.isCancelled ? .cancelled
+            : task.isCancelled ? .interrupted : .completed)
     }
 
     private func checkRevisionsInBackground() async {

@@ -44,7 +44,10 @@ extension TimetableView {
             let record = specialSchedules.records[update.kind == .exam ? .exam : .examReturn]
             currentRevision = record?.digest
             upcoming = Set((record?.analysis.lessons ?? []).compactMap { lesson in
-                guard selected.contains(lesson.className) else { return nil }
+                // A week whose lessons are all hidden shows nothing of this notice.
+                guard selected.contains(lesson.className), TimetableSchedule.shouldDisplay(
+                        .init(kind: update.kind == .exam ? .exam : .examReturn, lesson: lesson, timeRange: nil),
+                        isInternationalStudent: isInternationalStudent, matchedByRule: isMappedInternational) else { return nil }
                 return SchoolDate(iso8601: lesson.date)
             })
         }

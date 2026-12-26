@@ -36,7 +36,8 @@ enum PDF239SpecialScheduleParser {
         var dedicatedTimeDate: String?
         var coveredClasses: Set<String> = []
         var periodTimes: Times?
-        for (index, page) in pages.enumerated() {
+        for (index, drawn) in pages.enumerated() {
+            var page = drawn
             try check()
             guard page.width > 0, page.height > 0, page.width <= 5000, page.height <= 5000,
                   page.glyphs.count <= 100000, page.lines.count <= 100000,
@@ -44,6 +45,7 @@ enum PDF239SpecialScheduleParser {
                       $0.text.utf8.count <= 64 }) else {
                 throw PDFParseError(code: .limit, page: index + 1, branch:.b395)
             }
+            page = try page.joiningInterruptedRules(check: check)
             let header = PDF239SchoolParser.key(PDF239Grid.rows(page.glyphs.filter { $0.cy < page.height / 4 })
                 .map { $0.map(\.text).joined() }.joined())
             guard let range = header.range(of: "令和[0-9]{1,2}年度", options: .regularExpression),

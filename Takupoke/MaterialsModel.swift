@@ -74,6 +74,7 @@ final class MaterialsModel: ObservableObject {
     private var control: AcquisitionControl?
     private var backgroundRefreshID: UUID?
     var pendingManualRefresh = Set<MaterialKind>()
+    private var schoolYearResume: Task<Void, Never>?
     var pendingManualChecks = Set<MaterialKind>()
     /// The operation each manual update check last started per file, so a check knows which
     /// pipeline requests are its own (#237). A re-download or selection is not recorded here.
@@ -180,9 +181,23 @@ final class MaterialsModel: ObservableObject {
     func loadIfNeeded() {
         guard !ready else { return }
         let year = automaticChangeSchoolYear
-        perform(success: nil) { worker, control in
+        perform(success: nil, completion: { [weak self] _ in self?.renewStoredTimetable() }) { worker, control in
             try worker.open()
             try worker.recoverStoredChanges(defaultYear: year, control: control)
+        }
+    }
+
+    /// An app update can read the timetable differently. The saved copy is read again on the device, so that the
+    /// result is also renewed while the original cannot be opened. The previous result stays on screen meanwhile.
+    private func renewStoredTimetable() {
+        let record = state.record(for: .timetable), saved = state.pdfAnalyses?[MaterialKind.timetable.rawValue]
+        guard ready, !busy, let record, let saved, saved.recovery == nil, saved.sourceDigest == record.digest,
+              saved.version != PDFAnalysis.parserVersion,
+              state.pdfParseAttempts?[MaterialKind.timetable.rawValue]?.parserVersion != PDFAnalysis.parserVersion else { return }
+        perform(success: nil, preserveChangePreview: true) { worker, control in
+            try worker.pipeline(.timetable, reason: .automatic, control: control) { worker, control in
+                try worker.analyzePDF(kind: .timetable, control: control)
+            }
         }
     }
 
@@ -194,11 +209,10 @@ final class MaterialsModel: ObservableObject {
     }
 
     private func runPendingSelection() {
-        while !retired, let selected = pendingSelections.take(busy: busy, blocked: { kind in
-            FilePipeline.shared.isRecovering(kind.rawValue) || fileMonitor.isRegistering(kind.rawValue)
+        if !retired, let selected = pendingSelections.take(busy: busy, blocked: { kind in
+            FilePipeline.shared.isRecovering(kind.rawValue) || fileMonitor.isRegistering(kind.rawValue) || !acceptsChangeYear(kind)
         }) {
             let (kind, url) = selected
-            guard acceptsChangeYear(kind) else { continue }
             let year = automaticChangeSchoolYear
             perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を取得して解析しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title)) { worker, control in
                 try worker.pipeline(kind, reason: .selection, control: control) { worker, control in
@@ -208,7 +222,7 @@ final class MaterialsModel: ObservableObject {
             }
             return
         }
-        if !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) }) {
+        if !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) && acceptsChangeYear($0) }) {
             pendingManualRefresh.remove(kind); refresh(kind)
         } else if !busy, let kind = pendingManualChecks.first(where: { !fileMonitor.isRegistering($0.rawValue) }) {
             pendingManualChecks.remove(kind); checkForUpdates(kind)
@@ -220,7 +234,7 @@ final class MaterialsModel: ObservableObject {
         if busy || FilePipeline.shared.isRecovering(kind.rawValue) || fileMonitor.isRegistering(kind.rawValue) {
             pendingManualRefresh.insert(kind); return
         }
-        guard acceptsChangeYear(kind) else { return }
+        guard acceptsChangeYear(kind) else { pendingManualRefresh.insert(kind); return }
         let year = automaticChangeSchoolYear
         perform(success: String.localizedStringWithFormat(NSLocalizedString("%@を再取得して解析しました。", comment: "Completed file action. The argument is the title of the timetable file type."), kind.title)) { worker, control in
             try worker.pipeline(kind, reason: .manual, control: control) { worker, control in
@@ -248,6 +262,18 @@ final class MaterialsModel: ObservableObject {
               context.identity == (record.source.selectionID ?? record.storedName),
               context.digest == record.digest, context.year == automaticChangeSchoolYear else { return nil }
         return message
+    }
+
+    /// Files that wait until the school year is entered are read once the user stops typing.
+    /// An empty field is valid too, so each keystroke must not start a reading that locks the field.
+    func changeSchoolYearEdited() {
+        schoolYearResume?.cancel()
+        schoolYearResume = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: 1_500_000_000) } catch { return }
+            guard let self, self.automaticChangeSchoolYear != nil else { return }
+            self.runPendingSelection()
+            self.runPendingFileRefresh()
+        }
     }
 
     private func acceptsChangeYear(_ kind: MaterialKind) -> Bool {
@@ -292,6 +318,9 @@ final class MaterialsModel: ObservableObject {
         }
     }
 
+    /// A stopped or retried reading still holds the file. Another operation on it is refused until that ends.
+    func waitsForEarlierOperation(_ kind: MaterialKind) -> Bool { FilePipeline.shared.isRecovering(kind.rawValue) }
+
     func openChangeEditor(sheet: String? = nil, headerRow: Int? = nil) {
         guard let year = automaticChangeSchoolYear else { return }
         perform(success: nil, preserveChangePreview: true, changeYear: year) { worker, control in
@@ -303,6 +332,7 @@ final class MaterialsModel: ObservableObject {
                 sourceIdentity: record.source.selectionID ?? record.storedName, sourceDigest: record.digest)
             preview.editor = view
             worker.changePreview = preview
+            control.pipelineTicket?.unchanged()  // Only the saved copy is opened.
             }
         }
     }
@@ -332,7 +362,7 @@ final class MaterialsModel: ObservableObject {
 
     func changePreviewActionFailure(_ preview: ChangePreview) -> String? {
         if retired { return NSLocalizedString("資料の画面を開き直してください。", comment: "Status or recovery instruction for timetable file analysis.") }
-        if busy { return NSLocalizedString("処理が終わってから、もう一度確定してください。", comment: "Status or recovery instruction for timetable file analysis.") }
+        if busy || waitsForEarlierOperation(.changes) { return NSLocalizedString("処理が終わってから、もう一度確定してください。", comment: "Status or recovery instruction for timetable file analysis.") }
         guard let record = state.record(for: .changes),
               preview.sourceDigest == record.digest,
               preview.sourceIdentity == (record.source.selectionID ?? record.storedName),

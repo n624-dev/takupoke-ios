@@ -81,6 +81,7 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
   if backgroundDuringPrepare { UIApplication.shared.applicationState = .background; schoolEvents.setSourceChecksActive(false) }
   return true
  }
+ func activatePublicData() async {}
  func setFileMonitoring(_ active:Bool) { schoolEvents.setSourceChecksActive(active) }
  var notificationChecks=0, widgetSnapshots=0
  func checkNotificationsWhenActive() { notificationChecks += 1 }

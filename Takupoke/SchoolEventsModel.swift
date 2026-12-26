@@ -22,6 +22,8 @@ final class SchoolEventsModel: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var failed = false
     @Published private(set) var message: String?
+    /// The year that `failed` and `message` answer for; nil when the saved events themselves could not be read.
+    private var resultYear: Int?
     @Published private(set) var failedCacheYears: Set<Int> = []
     @Published private(set) var sourceStatuses: [Int: SavedSchoolEventsSourceStatus] = [:]
     @Published private(set) var sourceErrors: [Int: String] = [:]
@@ -163,10 +165,12 @@ final class SchoolEventsModel: ObservableObject {
                 self.saved = snapshot.available.saved
                 self.ready = true
                 self.failed = false
+                self.resultYear = nil
                 self.message = nil
                 self.scheduleWakeup()
             case .failure:
                 self.failed = true
+                self.resultYear = nil
                 self.message = NSLocalizedString("保存済みの学校行事を読み取れません。端末内の結果は削除していません。", comment: "Status of downloading or checking updates to School Events.")
             }
         }
@@ -225,6 +229,9 @@ final class SchoolEventsModel: ObservableObject {
         start(year: year, demand: force ? .forcedSource : .source)?.task
     }
 
+    /// Whether `failed` and `message` say something about this year.
+    func resultConcerns(year: Int?) -> Bool { resultYear == nil || resultYear == year }
+
     /// The returned task ends when this manual check has its answer (#237).
     @discardableResult
     func fetch(year: Int) -> Task<Void, Never>? {
@@ -232,6 +239,7 @@ final class SchoolEventsModel: ObservableObject {
         guard ready, manualYear == nil, (1900...9998).contains(year) else { return nil }
         failed = false
         manualCancelled = false
+        resultYear = year
         message = nil
         guard let request = start(year: year, demand: .manual) else {
             failedBodyYears.insert(year)

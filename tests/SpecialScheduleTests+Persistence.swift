@@ -521,6 +521,14 @@ extension SpecialScheduleTests {
         XCTAssertEqual(reopened.sources[.exam]?.originalName, "fictional.pdf")
         XCTAssertEqual(reopened.selectedURL(for: .exam), reopened.savedURL(for: .exam))
         XCTAssertEqual(reopened.records[.exam]?.analysis.version, 4)
+
+        // Reading the same file again replaces only the result.
+        XCTAssertThrowsError(try reopened.renewRecord(oldAnalysis))
+        try reopened.renewRecord(analysis)
+        let renewed = try SpecialScheduleStore(root: root)
+        XCTAssertEqual(renewed.records[.exam]?.analysis, analysis)
+        XCTAssertEqual(renewed.records[.exam]?.storedName, current.storedName)
+        XCTAssertEqual(renewed.sources[.exam]?.storedName, reopened.sources[.exam]?.storedName)
     }
     func testReturnClockDateAndLegacyRawTimesSurviveSqliteReopen() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`4d6173ff0c545df3f735be586653fd8e78956a6164aaede38f9031a26f3f2c1a`
+`1001b5807f985dc59390d1725959cf23ba5cc6903291e3049d7c65b662469f5a`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -45,6 +45,7 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 - `testFailedChangeSendCannotSurviveClassSwitchTargetExpiryOrChangedContent`
 - `testIndexedChangesRetainAllContentsAndMergeOnlyEligiblePendingSlots`
 - `testFailedRemovalNoticeRemainsRelevantOnlyWhileSlotIsAbsent`
+- `testWithdrawalsOfDifferentChangesInOneSlotAreDifferentNotices`
 - `testPersistedPendingSurvivesPartialStartupAndOnlyConfirmedAbsenceClearsIt`
 - `testHexadecimalMatchesTheFormattedDigest`
 - `testPreparedChangesHoldTheAcceptedRowsAndMatchOnlyTheSameResult`

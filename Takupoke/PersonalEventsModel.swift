@@ -153,6 +153,8 @@ final class PersonalEventsModel: ObservableObject {
     /// The calendars behind `days`.
     private var readCalendars: Set<String> = []
     private var loading: Task<Void, Never>?
+    /// The weeks which remain after `loading`.
+    private var loadingWeeks: Set<SchoolDate> = []
     /// Set until a refresh has read the calendars, also when paging replaces that refresh.
     private var calendarsOutdated = true
     /// The current attempt to turn the link on; an older request must not finish a newer one.
@@ -322,8 +324,13 @@ final class PersonalEventsModel: ObservableObject {
 
     private func load(again: Bool) {
         let needed = shown.values.reduce(into: showsInWidgets ? widgetWeeks : []) { $0.formUnion($1) }
-        if !again && needed.isSubset(of: loadedWeeks) { return }
+        if !again && needed.isSubset(of: loadedWeeks) {
+            // Back in the weeks at hand: reading the ones that were left meanwhile would drop these.
+            if !needed.isSubset(of: loadingWeeks) { loading?.cancel() }
+            return
+        }
         loading?.cancel()
+        loadingWeeks = needed
         guard available else {
             // Every publication redraws the timetable, also while paging without personal events.
             if !calendars.isEmpty { calendars = [] }

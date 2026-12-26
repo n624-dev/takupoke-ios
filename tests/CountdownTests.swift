@@ -121,6 +121,22 @@ final class CountdownTests: XCTestCase {
         XCTAssertTrue(CountdownNotice.planned(for: [personal], at: target.start.dateInJapan(hour: 20)!).isEmpty)
     }
 
+    /// The widgets go on to the next exam day while the app is not opened, as Home does.
+    func testCountdownsOfLaterDaysGoOnToTheNextExam() throws {
+        func card(_ id: UUID, _ date: String, reference: CountdownEventReference? = nil) -> CountdownCard {
+            CountdownCard(id: id, title: "架空試験", dates: dates("架空試験", date), preferences: CountdownPreferences(),
+                          availability: .available, reference: reference, evidence: "fictional-\(date)")
+        }
+        let exams = ["2032-06-07", "2032-06-08", "2032-06-10"].map { card(CountdownAutomatic.identity, $0) }
+        let own = card(UUID(), "2032-06-09")
+        let cards = CountdownDayCards(fixed: [own], automatic: exams)
+        XCTAssertEqual(cards.home(on: day("2032-06-07")), [exams[0], own])
+        XCTAssertEqual(cards.home(on: day("2032-06-08")), [exams[1], own])
+        XCTAssertEqual(cards.home(on: day("2032-06-09")), [own, exams[2]])
+        XCTAssertEqual(cards.home(on: day("2032-06-10")), [exams[2]])
+        XCTAssertEqual(cards.home(on: day("2032-06-11")), [])
+    }
+
     func testAutomaticClassExamReservesEveryDayWithoutReplacingTodaysCard() throws {
         let expiry = try XCTUnwrap(day("2032-10-01").dateInJapan())
         let reminders = [
@@ -711,5 +727,31 @@ extension CountdownTests {
                                previousTime)
             }
         }
+    }
+
+    func testAnEditorSavesOnlyOverTheSettingItWasOpenedWith() throws {
+        let day = try XCTUnwrap(SchoolDate(iso8601: "2026-06-01")), later = try XCTUnwrap(SchoolDate(iso8601: "2026-06-08"))
+        func dates(_ day: SchoolDate) -> CountdownDates { .init(title: "架空予定", ranges: [.init(start: day, end: day)]) }
+        let id = UUID()
+        let personal = CountdownRegistration(id: id, target: .personal(dates(day)))
+        XCTAssertTrue(personal.isSameSetting(as: personal))
+        XCTAssertFalse(personal.isSameSetting(as: nil), "deleted in another window")
+        XCTAssertFalse(personal.isSameSetting(as: .init(id: id, target: .personal(dates(later)))))
+        var notified = personal
+        notified.preferences.notifications.toggle()
+        XCTAssertFalse(personal.isSameSetting(as: notified))
+        // The dates of a school event follow its source without anyone editing the countdown.
+        let reference = CountdownEventReference(year: 2026, eventID: "a")
+        let school = CountdownRegistration(id: id, target: .school(reference, lastSaved: dates(day), alias: nil))
+        XCTAssertTrue(school.isSameSetting(as: .init(id: id, target: .school(reference, lastSaved: dates(later), alias: nil))))
+        XCTAssertFalse(school.isSameSetting(as: .init(id: id, target: .school(reference, lastSaved: dates(day), alias: "架空の別名"))))
+        XCTAssertFalse(school.isSameSetting(as: personal))
+        let automatic = CountdownAutomatic()
+        var origin = automatic
+        origin.unlinkedProgressStart = day
+        XCTAssertTrue(automatic.isSameSetting(as: origin))
+        var enabled = automatic
+        enabled.enabled.toggle()
+        XCTAssertFalse(automatic.isSameSetting(as: enabled))
     }
 }

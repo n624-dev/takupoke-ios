@@ -24,6 +24,13 @@ struct SpecialScheduleSource: Codable {
     var attemptParserVersion: Int? = nil
     var acquisitionFailure: String? = nil
     var grant: SourceGrant?
+
+    /// The saved result is from an earlier parser, and that file or the one selected after it was not read with
+    /// the current parser yet. Accepted text-recognition results have their own check.
+    func needsRenewal(of record: SpecialScheduleRecord) -> Bool {
+        record.analysis.version != SpecialScheduleAnalysis.parserVersion && record.analysis.recovery == nil &&
+            (attemptParserVersion != SpecialScheduleAnalysis.parserVersion || digest != record.digest)
+    }
 }
 
 /// Shared by Home and the week view. Missing analysis is distinct from a

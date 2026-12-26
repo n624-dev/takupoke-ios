@@ -33,7 +33,8 @@ enum SpecialScheduleParser {
         var dedicatedTimeDate: String?
         var coveredClasses: Set<String> = []
         var periodTimes: Times?
-        for (index, page) in pages.enumerated() {
+        for (index, drawn) in pages.enumerated() {
+            var page = drawn
             try check()
             guard page.width > 0, page.height > 0, page.width <= 5000, page.height <= 5000,
                   page.glyphs.count <= 100000, page.lines.count <= 100000,
@@ -43,6 +44,7 @@ enum SpecialScheduleParser {
             }
             do { try page.requireVisibleBounds(check:check) }
             catch var error as PDFParseError { error.page = index+1; throw error }
+            page = try page.joiningInterruptedRules(check: check)
             let rawHeader = PDFGrid.rows(page.glyphs.filter { $0.cy < page.height / 4 })
                 .map { $0.map(\.text).joined() }.joined()
             let header = PDFSchoolParser.key(rawHeader)

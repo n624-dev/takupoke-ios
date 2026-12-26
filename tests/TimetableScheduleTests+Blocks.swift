@@ -697,4 +697,18 @@ extension TimetableScheduleTests {
         XCTAssertEqual(TimetableSchedule.normalPeriodTime(8), "15:15〜16:00")
         XCTAssertNil(TimetableSchedule.normalPeriodTime(9), "no standard time is made up for the 9th period")
     }
+
+    func testMergedPeriodsKeepEachPrintedText() {
+        func content(_ text: String, _ period: Int) -> TimetableSchedule.GridBlock.Content {
+            .normal(PDFLesson(className: "3_IT", weekday: 1, period: period, names: .init(subject: "架空科目A"), sourceText: text, page: 1))
+        }
+        func block(_ texts: [String]) -> TimetableSchedule.GridBlock {
+            var value = TimetableSchedule.GridBlock(startPeriod: 2, endPeriod: 1 + texts.count, content: content(texts[0], 2))
+            value.continuation = texts.indices.dropFirst().map { content(texts[$0], 2 + $0) }
+            return value
+        }
+        XCTAssertEqual(block(["架空科目A", "架空科目A"]).originals, [.init(startPeriod: 2, endPeriod: 3, text: "架空科目A")])
+        XCTAssertEqual(block(["架空科目A", "架空科目A", "架空科目A 架空の注記"]).originals,
+                       [.init(startPeriod: 2, endPeriod: 3, text: "架空科目A"), .init(startPeriod: 4, endPeriod: 4, text: "架空科目A 架空の注記")])
+    }
 }

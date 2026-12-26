@@ -10,6 +10,46 @@ extension SpecialSchedulesModel {
         }
     }
 
+    /// Reads the selected copy with the current parser. When that copy cannot be read, the file of the
+    /// result still in use is read, so the previous result stays usable.
+    nonisolated static func renewStoredAnalyses(_ store: SpecialScheduleStore, control: AcquisitionControl) throws {
+        for kind in SpecialScheduleKind.allCases {
+            try control.check()
+            guard let record = store.records[kind], let source = store.sources[kind], source.needsRenewal(of: record) else { continue }
+            do {
+                try Self.pipeline(store, kind: kind, reason: .automatic, control: control) { store, control in
+                    control.pipelineTicket?.enter(.parsing)
+                    let check: () throws -> Void = {
+                        do { try control.check() } catch { throw PDFParseError(code: .cancelled) }
+                    }
+                    func read(_ url: URL, digest: String, name: String) throws -> SpecialScheduleAnalysis {
+                        try SpecialScheduleParser.parse(PDFKitReader.readSpecial(url, check: check), kind: kind,
+                                                        digest: digest, name: name, check: check)
+                    }
+                    var failure: Error?
+                    if source.attemptParserVersion != SpecialScheduleAnalysis.parserVersion, let url = store.selectedURL(for: kind) {
+                        do {
+                            let analysis = try read(url, digest: source.digest, name: source.originalName)
+                            try store.acceptParsedAnalysis(analysis, selectedURL: url, check: check)
+                            control.pipelineTicket?.parsed()
+                            return
+                        } catch { failure = error }
+                        try check()
+                    }
+                    if source.storedName != record.storedName, let url = store.savedURL(for: kind),
+                       try MaterialFileReader.copy(url, to: nil, isWorkbook: false, check: check).digest == record.digest {
+                        try store.renewRecord(read(url, digest: record.digest, name: record.analysis.sourceName))
+                    }
+                    if let failure { throw failure }
+                    control.pipelineTicket?.unchanged()
+                }
+            } catch {
+                // The reason is kept with the file; the check of the original that follows reports its own result.
+                try control.check()
+            }
+        }
+    }
+
     nonisolated static func refreshSelectedFiles(_ store: SpecialScheduleStore, requested: Set<String>,
                                                  control: AcquisitionControl, force: Bool = false, reason: FilePipeline.Reason = .automatic) throws {
             var failure: Error?

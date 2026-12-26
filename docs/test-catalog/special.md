@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`a0c5e04bca4b76b202e54449db10c4390662303ea29e5d51ffa984a5a9058585`
+`6f442ebfd2ae8a40b89b3ddca6c1d92f7546e10a1a4371a37a21ae7cbe89e697`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -54,6 +54,9 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testPrintedExamWeekdayMustAgreeInStrictCertifiedAndRecovery`
 - `testSegmentedCellTopBordersDefineTheCompleteExamBody`
 - `testBlankRuledExamEdgeRowsCannotDisappearFromScope`
+- `testBlankBandBelowTheExamHeadingIsNotAMissingDay`
+- `testInterruptedBorderBetweenExamPeriodsDoesNotMergeThem`
+- `testInterruptedRuleBelowTheReturnHeadingsKeepsThemOutOfTheLessons`
 - `testDeclaredExamPageCountMustMatchTheSelectedDocument`
 - `testExamUsesHeadersForPageOrderColumnsDaysAndScope`
 - `testExamRejectsDuplicateScopeAndMissingHeadersWithoutDiscardingBody`
@@ -123,6 +126,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testFirstAcquisitionFailureWithNoSelectionIsDistinctFromCancellation`
 - `testLoadingFailureAndUnselectedAreDistinctForBothKinds`
 - `testFirstFailedAnalysisAndPreviousSuccessUseDifferentWarnings`
+- `testOnlyResultsOfAnEarlierParserAreReadAgain`
 - `testPreviousPendingOnlyChangeNoticeDoesNotClaimConfirmedEmptyResult`
 
 ## [tests/test_change_preview_actions.py](../../tests/test_change_preview_actions.py)

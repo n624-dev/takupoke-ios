@@ -42,6 +42,18 @@ final class SyllabusTests: XCTestCase {
         XCTAssertEqual(destination("架空体育", className: "5_IT", syllabus), destination("架空体育", className: "unknown", syllabus))
     }
 
+    func testCandidatesWithTheSameNameShowWhatDiffers() {
+        func names(_ subjects: [SyllabusData.Subject]) -> [String] {
+            if case .candidates(let candidates) = destination("架空体育", className: "unknown", data(subjects)) { return candidates.map(\.name) }
+            return []
+        }
+        XCTAssertEqual(names([subject("9101", "架空体育", grades: [2]), subject("9102", "架空体育", grades: [3])]),
+                       ["架空体育（科目コード9101）", "架空体育（科目コード9102）"])
+        let years = names([subject("9101", "架空体育", grades: [2], year: 2030), subject("9101", "架空体育", grades: [3], year: 2031)])
+        XCTAssertEqual(Set(years).count, 2)
+        XCTAssertTrue(years.allSatisfy { $0.contains("9101") })
+    }
+
     func testElectivesListEveryOptionOrTheNamedOnes() {
         let options = [subject("9201", "架空芸術（音楽）", grades: [1]), subject("9202", "架空芸術（美術）", grades: [1]),
                        subject("9203", "架空芸術（書道）", grades: [1]), subject("9204", "架空芸術論", grades: [1])]
