@@ -92,7 +92,7 @@ final class PersonalCalendarFileTests: XCTestCase {
         let untitled = try XCTUnwrap(events(calendar("DTSTART;VALUE=DATE:20320401\nSUMMARY:  \nLOCATION:")).events.first)
         XCTAssertEqual(untitled.title, "（タイトルなし）")
         XCTAssertNil(untitled.location)
-        XCTAssertEqual(try events(calendar("DTSTART:20320401T090000\nSUMMARY:" + String(repeating: "架", count: 5000))).events.first?.title.count, 200)
+        XCTAssertEqual(try events(calendar("DTSTART:20320401T090000\nSUMMARY:" + String(repeating: "架", count: 5000))).events.first?.title.count, 4_000)
     }
 
     func testDatesAndLengths() throws {
@@ -248,14 +248,14 @@ final class PersonalCalendarFileTests: XCTestCase {
         var kept = Data()
         let token = String(repeating: "a", count: 600)
         let source = "BEGIN:VCALENDAR\r\nX-WR-CALNAME:https://calendar.example.invalid/sec\r\n ret.ics\r\nSOURCE;VALUE=URI:https://calendar.example.invalid/secret.ics\r\n"
-            + "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20320401T090000\r\nSUMMARY:架空\r\n 面談\r\n"
+            + "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20320401T090000\r\nSUMMARY:架空\r\n 面談 https://meeting.example.invalid/j/1?pwd=\(token)\r\n"
             + "LOCATION;ALTREP=\"https://calendar.example.invalid/secret.ics\":架空室 https://meeting.example.invalid/j/1?pwd=\(token)&room=42\r\nDESCRIPTION:架空説明\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
         let file = try CalendarFile(Data(source.utf8), without: OwnCalendarAddress(XCTUnwrap(URL(string: "https://calendar.example.invalid/secret.ics"))), kept: { kept = $0 })
         XCTAssertEqual(file.name, "calendar.example.invalid")
         let text = String(decoding: kept, as: UTF8.self)
         XCTAssertFalse(text.contains("secret") || text.contains("架空説明"), text)
         XCTAssertEqual(try events(CalendarFile(kept)).events, try events(file).events)
-        XCTAssertEqual(try events(file).events.map(\.title), ["架空面談"])
+        XCTAssertEqual(try events(file).events.map(\.title), ["架空面談 https://meeting.example.invalid/j/1?pwd=\(token)"])
         XCTAssertEqual(try events(file).events.map(\.location), ["架空室 https://meeting.example.invalid/j/1?pwd=\(token)&room=42"])
     }
 

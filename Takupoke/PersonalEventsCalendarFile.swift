@@ -27,9 +27,8 @@ struct CalendarFile: Sendable {
     static let maximumEvents = 30_000
     /// The most events one reading of some weeks returns.
     static let maximumListed = 3_000
-    private static let maximumTitle = 200
-    /// A place can hold the address of a meeting, which is only of use as a whole.
-    private static let maximumLocation = 4_000
+    /// Of a title or a place. Both can hold the address of a meeting, which is only of use as a whole.
+    private static let maximumText = 4_000
     private static let maximumZoneChanges = 20_000
 
     private struct Broken: Error {}
@@ -354,9 +353,9 @@ struct CalendarFile: Sendable {
                 incomplete = true
             }
         }
-        let title = Self.line(component.first("SUMMARY")?.value, maximum: Self.maximumTitle), name = Self.unescaped(component.first("SUMMARY")?.value)
+        let title = Self.line(component.first("SUMMARY")?.value, maximum: Self.maximumText), name = Self.unescaped(component.first("SUMMARY")?.value)
         let mark = component.first("SUMMARY")?.parameters[OwnCalendarAddress.markParameter].map { OwnCalendarAddress.markPrefix + $0 }
-        let location = Self.line(component.first("LOCATION")?.value, maximum: Self.maximumLocation)
+        let location = Self.line(component.first("LOCATION")?.value, maximum: Self.maximumText)
         var entry = Entry(uid: uid.isEmpty ? fallback : uid,
                           title: title.isEmpty ? NSLocalizedString("（タイトルなし）", comment: "Shown for a calendar event without a title.") : title,
                           name: mark ?? (title.isEmpty ? "" : name == title ? nil : name), location: location.isEmpty ? nil : location, start: start, length: length,
@@ -621,7 +620,7 @@ struct OwnCalendarAddress: Sendable {
     private let host: String
     /// Parts of the address which nobody writes by chance, such as a key. They are taken out without an address as well.
     private let keys: [String]
-    /// An address ends at a Japanese comma or full stop, unless the calendar's own one has them.
+    /// An address ends at a comma or a Japanese full stop, unless the calendar's own one has them.
     private let endsAtMarks: Bool
 
     /// In place of the whole name of an event, so that the same event of another calendar is still found.
@@ -629,7 +628,7 @@ struct OwnCalendarAddress: Sendable {
     static func mark(_ name: String) -> String { markPrefix + SHA256.hash(data: Data(name.precomposedStringWithCanonicalMapping.utf8)).hexadecimal }
 
     private static let scheme = "[A-Za-z][A-Za-z0-9+.-]*://"
-    private static let marks = "、。"
+    private static let marks = ",、。"
 
     init?(_ url: URL) {
         guard let host = url.host, url.path.count > 1 || url.query != nil, let separator = url.absoluteString.range(of: "://") else { return nil }
@@ -712,7 +711,7 @@ struct OwnCalendarAddress: Sendable {
         if leadsToSite(word) {
             var starts = [word.startIndex], rest = word.startIndex..<word.endIndex
             while let found = word.range(of: Self.scheme, options: .regularExpression, range: rest) {
-                // Behind one of these it is a part of the address before it; behind a comma or Japanese text it is the next one.
+                // Behind one of these it is a part of the address before it; behind other text it is the next one.
                 if found.lowerBound > word.startIndex, !"=/?&#:%".unicodeScalars.contains(word.unicodeScalars[word.unicodeScalars.index(before: found.lowerBound)]) { starts.append(found.lowerBound) }
                 rest = found.upperBound..<word.endIndex
             }
