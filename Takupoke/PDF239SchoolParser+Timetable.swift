@@ -44,16 +44,16 @@ extension PDF239SchoolParser {
             let bottoms = PDFTimetableRowTop.boundary(near: row.bottom, labelY: y, columns: header.map(\.cx), lines: page.lines,
                                                       betweenClasses: classIndex < classRows.count - 1)
             // The row reaches as far as its furthest period; each period keeps its own edges below.
-            row.top = tops.edges.min() ?? row.top
-            row.bottom = bottoms.edges.max() ?? row.bottom
+            row.top = tops.min() ?? row.top
+            row.bottom = bottoms.max() ?? row.bottom
             row.top = PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
                                              firstPeriodTop: try grid.box(header[0].cx, y).top, lines: page.lines)
             var rowRegions = Set<PDFBox>()
             for (column, h) in header.enumerated() {
                 try check()
                 var area = row
-                if classIndex > 0 { area.top = max(row.top, tops.edges[column]) }
-                area.bottom = bottoms.edges[column]
+                if classIndex > 0 { area.top = max(row.top, tops[column]) }
+                area.bottom = bottoms[column]
                 let cuts = Set(page.lines.filter { $0.horizontal && $0.x1 - 0.5 <= h.cx && h.cx <= $0.x2 + 0.5 &&
                     area.top + 1 < $0.y1 && $0.y1 < area.bottom - 1 }.map { ($0.y1 * 100).rounded() / 100 }).sorted()
                 let edges = [area.top] + cuts + [area.bottom]
@@ -64,7 +64,7 @@ extension PDF239SchoolParser {
                     var content = box
                     if classIndex == 0 { content.top = max(box.top, area.top) }
                     guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(
-                        content, of: area, above: classIndex > 0 || tops.agreed, below: classIndex < classRows.count - 1 || bottoms.agreed) else { continue }
+                        content, of: area, above: classIndex > 0, below: classIndex < classRows.count - 1) else { continue }
                     var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
                     let lines: [String]
                     do { lines = try grid.timetableText(content) }
@@ -143,39 +143,37 @@ extension PDF239SchoolParser {
 
 enum PDFTimetableRowTop {
     /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
-    /// period header. That header ends at the lowest line above the class name which at least half of
-    /// the periods share; a line which fewer periods have divides their lessons. When the first period
-    /// has no such line, three quarters must share it.
+    /// period header. That header ends at the lowest line above the class name which three quarters of
+    /// the periods share, or without one at the lowest line which the first period shares with half of them.
+    /// Any other line divides the lessons of its periods.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
                     lines: [PDFRule]) -> Double {
         // The two edges of one line can differ slightly between the class column and the lessons.
         let own = firstPeriodTop - row.top <= 1 ? max(row.top, firstPeriodTop) : row.top
         guard first else { return own }
-        let needed = own < firstPeriodTop ? columns.count * 2 : columns.count * 3
         let inner = lines.filter { $0.horizontal && $0.y1 > row.top + 1 && $0.y1 < labelY - 0.5 }
         guard inner.count <= 1000 else { return firstPeriodTop }
         let levels = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
-        for y in Set(inner.map(\.y1)).sorted(by: >) {
-            // The parts of one line can differ slightly between the periods; the rows start at the highest part.
-            let parts = levels.compactMap { $0.filter { y - 1 <= $0 && $0 <= y }.max() }
-            if parts.count * 4 >= needed, let top = parts.min() { return top }
+        // The parts of one line can differ slightly between the periods; the rows start at the highest part.
+        let shared = Set(inner.map(\.y1)).sorted(by: >).map { y in
+            levels.map { $0.filter { y - 1 <= $0 && $0 <= y }.max() }
         }
-        return own
+        let header = shared.first { $0.compactMap { $0 }.count * 4 >= columns.count * 3 } ??
+            shared.first { $0.first.flatMap { $0 } != nil && $0.compactMap { $0 }.count * 2 >= columns.count }
+        return header?.compactMap { $0 }.min() ?? own
     }
 
     /// The class line can lie some points off the line which separates the lessons of two classes.
     /// A period with a line on the class line keeps it, and the others follow the line which most of them share.
-    /// `agreed` is false when most periods share no line, or a nearer line and a longer one contradict each other. The class line then decides: a cell beside it belongs to the class it overlaps most.
-    static func boundary(near y: Double, labelY: Double, columns: [Double], lines: [PDFRule], betweenClasses: Bool = true) -> (edges: [Double], agreed: Bool) {
+    /// When most periods share no line, or a nearer line and a longer one contradict each other, the class line decides: a cell beside it belongs to the class it overlaps most.
+    static func boundary(near y: Double, labelY: Double, columns: [Double], lines: [PDFRule], betweenClasses: Bool = true) -> [Double] {
         let unchanged = Array(repeating: y, count: columns.count)
         // The lines on the other side can be as far away as the class name on this side.
         let inner = lines.filter { $0.horizontal && abs($0.y1 - y) < abs(labelY - y) - 0.5 }
-        guard inner.count <= 1000 else { return (unchanged, false) }
+        guard inner.count <= 1000 else { return unchanged }
         let all = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
         let own = all.map { $0.contains { abs($0 - y) <= 1 } }, owners = own.filter { $0 }.count
-        // Most periods end on the class line: without a clear other line so do the rest.
-        let undecided = (unchanged, owners * 2 > columns.count)
-        if owners == columns.count { return undecided }
+        if owners == columns.count { return unchanged }
         // The periods without the class line look for their own. The parts of one line can differ slightly between them.
         func shared(within reach: Double) -> [(parts: [Double?], count: Int, distance: Double)] {
             let levels = zip(all, own).map { lines, own in own ? [] : lines.filter { abs($0 - y) <= reach } }
@@ -192,12 +190,12 @@ enum PDFTimetableRowTop {
             candidates = far.filter { $0.distance <= nearest + 1 }
         }
         guard let best = candidates.max(by: { ($0.count, -$0.distance) < ($1.count, -$1.distance) }),
-              let level = best.parts.compactMap({ $0 }).min() else { return undecided }
+              let level = best.parts.compactMap({ $0 }).min() else { return unchanged }
         // The line which most periods share must also be the nearest one; otherwise either could be the boundary.
         guard !candidates.contains(where: { other in
             other.distance <= best.distance + 0.01 && abs((other.parts.compactMap { $0 }.min() ?? level) - level) > 1
-        }) else { return undecided }
-        return (columns.indices.map { own[$0] ? y : best.parts[$0] ?? level }, true)
+        }) else { return unchanged }
+        return columns.indices.map { own[$0] ? y : best.parts[$0] ?? level }
     }
 
     /// Single periods can still have a line some points off. The strip between them is a

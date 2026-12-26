@@ -180,8 +180,10 @@ struct CalendarFile: Sendable {
             // Another start can have its own length, which also counts when the rule gives the same start.
             let all = entry.extra + starts.map { (Moment(local: $0, isDate: entry.start.isDate, zone: entry.start.zone), entry.length) }
             var found: [(start: Moment, length: Length)] = []
-            for (start, length) in all where start.local <= latest && start.local.adding(seconds: length.longest).seconds >= from - 2 * 86_400 {
-                if seen.insert(start.isDate ? start.local.seconds : start.instant).inserted, !skipped(start) { found.append((start, length)) }
+            for (start, length) in all where start.local <= latest {
+                guard seen.insert(start.isDate ? start.local.seconds : start.instant).inserted,
+                      start.local.adding(seconds: length.longest).seconds >= from - 2 * 86_400, !skipped(start) else { continue }
+                found.append((start, length))
             }
             for (start, length) in found.sorted(by: { $0.start.local < $1.start.local }) { add(entry, start, length) }
         }
@@ -209,7 +211,7 @@ struct CalendarFile: Sendable {
             guard let found else { throw Broken() }
             return found
         }
-        struct Change: Hashable { let uid: String; let start: Int }
+        struct Change: Hashable { let uid: String; let day: Int }
         var masters: [String: Entry] = [:], changes: [Entry] = [], order: [String] = []
         for (index, component) in calendar.children.enumerated() where component.name == "VEVENT" {
             if index % 256 == 0 { try check() }
@@ -217,6 +219,7 @@ struct CalendarFile: Sendable {
             let entry: Entry
             do { entry = try event(component, zone: zone, fallback: "#\(index)") } catch is Broken {
                 // One that replaces another start still ends that one: it was cancelled, or moved to an unknown time.
+                // A cancellation of the whole event can also leave out its start.
                 let withdrawn = withdrawal(component, zone: zone)
                 if withdrawn == nil || !Self.isCancelled(component) { unreadable += 1 }
                 guard let withdrawn else { continue }
@@ -233,7 +236,7 @@ struct CalendarFile: Sendable {
             }
         }
         // The repetition can follow its changes in the file, and tells how their starts are compared.
-        var changed: [Change: Entry] = [:], changedOrder: [Change] = []
+        var latest: [Entry?] = [], sameDay: [Change: [Int]] = [:]
         for var change in changes {
             guard var replaced = change.replaces else { continue }
             if let master = masters[change.uid] {
@@ -242,26 +245,37 @@ struct CalendarFile: Sendable {
                 if master.start.isDate { replaced = replaced.wholeDay(in: master.start.zone) }
             }
             change.replaces = replaced
-            let key = Change(uid: change.uid, start: replaced.isDate ? replaced.local.seconds : replaced.instant)
-            if let other = changed[key] { if other.sequence <= change.sequence { changed[key] = change } }
-            else { changed[key] = change; changedOrder.append(key) }
+            let key = Change(uid: change.uid, day: replaced.wholeDay(in: masters[change.uid]?.start.zone ?? .japan).local.day.number)
+            // A start can be named by its day only, also for an event with a time.
+            let same = (sameDay[key] ?? []).filter { index in
+                latest[index]?.replaces.map { $0.isDate || replaced.isDate || $0.instant == replaced.instant } ?? false
+            }
+            if same.contains(where: { latest[$0].map { $0.sequence > change.sequence } ?? false }) { continue }
+            for index in same { latest[index] = nil }
+            sameDay[key, default: []].append(latest.count)
+            latest.append(change)
         }
-        for key in changedOrder {
-            guard let change = changed[key], let moved = change.replaces else { continue }
-            masters[key.uid]?.replaced.append(moved)
-            if change.replacesLater, masters[key.uid]?.known.map({ moved.instant < $0.instant }) ?? true { masters[key.uid]?.known = moved }
+        for change in latest {
+            guard let change, let moved = change.replaces else { continue }
+            masters[change.uid]?.replaced.append(moved)
+            if change.replacesLater, masters[change.uid]?.known.map({ moved.instant < $0.instant }) ?? true { masters[change.uid]?.known = moved }
         }
-        entries += order.compactMap { masters[$0] } + changedOrder.compactMap { changed[$0] }
+        entries += order.compactMap { masters[$0] } + latest.compactMap { $0 }
     }
 
     private static func isCancelled(_ component: Component) -> Bool {
         component.first("STATUS")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "CANCELLED"
     }
 
-    /// Takes the start that an unreadable event replaces out of its repetition.
+    /// Takes the start that an unreadable event replaces out of its repetition, or ends a cancelled event without a readable start.
     private func withdrawal(_ component: Component, zone: (String) throws -> CalendarZone) -> Entry? {
-        guard let property = component.first("RECURRENCE-ID"), let replaced = try? Self.time(property, zone: zone),
-              let uid = component.first("UID")?.value.trimmingCharacters(in: .whitespaces), !uid.isEmpty else { return nil }
+        guard let uid = component.first("UID")?.value.trimmingCharacters(in: .whitespaces), !uid.isEmpty else { return nil }
+        guard let property = component.first("RECURRENCE-ID") else {
+            guard Self.isCancelled(component) else { return nil }
+            return Entry(uid: uid, title: "", name: nil, location: nil, start: Moment(local: CalendarLocalTime(seconds: 0), isDate: false, zone: .japan),
+                         length: Length(), cancelled: true, sequence: Self.sequence(component), replaces: nil, replacesLater: false, rule: nil, end: nil)
+        }
+        guard let replaced = try? Self.time(property, zone: zone) else { return nil }
         return Entry(uid: uid, title: "", name: nil, location: nil, start: replaced, length: Length(), cancelled: true,
                      sequence: Self.sequence(component), replaces: replaced,
                      replacesLater: property.parameters["RANGE"]?.uppercased() == "THISANDFUTURE", rule: nil, end: nil)

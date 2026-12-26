@@ -174,6 +174,15 @@ final class PersonalCalendarFileTests: XCTestCase {
         XCTAssertEqual(try events(calendar(master + "3", change)).events.map(text), [])
         XCTAssertEqual(try events(calendar(change, master + "3")).events.map(text), [])
         XCTAssertEqual(try events(calendar(master + "1", change)).events.map(text), ["04-02 10:00/04-02 10:00"])
+        // The cancellation can leave out the start.
+        let repetition = "UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=3"
+        XCTAssertEqual(try events(calendar(repetition, change, "UID:a\nSTATUS:CANCELLED\nSEQUENCE:3")).events.map(text), [])
+        // A cancellation can name the start of an event with a time by its day.
+        let cancelled = "UID:a\nSEQUENCE:3\nRECURRENCE-ID;VALUE=DATE:20320402\nSTATUS:CANCELLED"
+        for parts in [[repetition, change, cancelled], [cancelled, change, repetition]] {
+            let days = try events(calendar(parts[0], parts[1], parts[2])).events.map(text)
+            XCTAssertEqual(days, ["04-01 09:00/04-01 09:00", "04-03 09:00/04-03 09:00"])
+        }
         // One start of a whole-day repetition, named in two ways.
         let days = try calendar("UID:a\nDTSTART;VALUE=DATE:20320401\nRRULE:FREQ=DAILY;COUNT=3", "UID:a\nRECURRENCE-ID:20320401T150000Z\nDTSTART:20320402T100000",
                                 "UID:a\nSEQUENCE:1\nRECURRENCE-ID;VALUE=DATE:20320402\nSTATUS:CANCELLED")
@@ -187,6 +196,10 @@ final class PersonalCalendarFileTests: XCTestCase {
         let same = try calendar("UID:a\nDTSTART:20320401T090000\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=PERIOD:20320402T090000/20320416T110000")
         XCTAssertEqual(try events(same, "2032-03-29", "2032-04-05").events.map(text), ["04-01 09:00/04-01 10:00", "04-02 09:00/04-16 11:00"])
         XCTAssertEqual(try events(same, "2032-04-05", "2032-04-12").events.map(text), ["04-02 09:00/04-16 11:00"])
+        // Also when the shorter one ends before the days asked for.
+        let shorter = try calendar("UID:a\nDTSTART:20320325T090000\nDURATION:P5D\nRRULE:FREQ=WEEKLY;COUNT=2\nRDATE;VALUE=PERIOD:20320401T090000/PT1H")
+        XCTAssertEqual(try events(shorter, "2032-03-29", "2032-04-05").events.map(text), ["03-25 09:00/03-30 09:00", "04-01 09:00/04-01 10:00"])
+        XCTAssertTrue(try events(shorter, "2032-04-05", "2032-04-12").events.isEmpty)
     }
 
     func testOnlyTheUsedLinesAreKeptAndWithoutTheAddress() throws {
