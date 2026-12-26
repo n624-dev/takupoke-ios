@@ -1,9 +1,3 @@
-・試験返却の時間割で、クラス名の欄が上下に分かれているとき、片方の授業が何の案内もなく抜けることがある不具合を直しました。どのクラスの授業か確認できないときは、抜かさずに読み取りエラーにします。読み込み済みのファイルも読み直します。
-・ウィジェット「今日の予定」の中サイズで、個人予定の場所を右端に出すようにしました。
-・場所を表示するため、「個人予定」の「ウィジェット」がオンの間は、時刻が決まっている予定の場所も端末内に保存します。オフにすると削除します。
-・プライバシーポリシーを読みやすく書き直し、予定の場所とシラバスのデータの扱いを書き加えました。
+・「時間割ファイル」の更新確認が終わったり中止されたりした後も、「ファイルを取得中」などの表示が残ることがある不具合を直しました。
 
-• In return-day timetables, a lesson could disappear without any notice when a class label cell was split in two. This is fixed. When the app cannot tell which class a lesson belongs to, it now reports a reading error instead of leaving the lesson out. Files you already added are read again.
-• The medium Today widget now shows the place of your personal events at the right.
-• For this, while Widgets is on under Personal Events, the places of timed events are also saved on this device. Turning it off deletes them.
-• The privacy policy is rewritten to be easier to read, and now covers the places of events and the syllabus data.
+• On Timetable Files, a status such as "Downloading File…" could stay on screen after an update check had finished or been canceled. This is fixed.

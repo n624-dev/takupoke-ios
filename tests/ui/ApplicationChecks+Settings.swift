@@ -1556,6 +1556,11 @@ extension ApplicationChecks {
         captureWarningEvidence("files-work-in-progress", anchor: cancel)
         cancel.tap()
         let waiting = requireWarning(ui("中止しました・終了待ち", "Canceled · Waiting for Completion"), screen: files)
+        // The row above the button follows the work too. It kept its first status, such as "downloading",
+        // for the rest of the visit (seen in the images of 51789628060).
+        let active = app.descendants(matching: .any)["file-check-active-timetable"].firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(active.label.contains(ui("中止しました・終了待ち", "Canceled · Waiting for Completion")), active.label)
         captureWarningEvidence("files-cancellation-awaiting-termination", anchor: waiting)
         // The check's own result replaces the generic cancellation line (#237). It appears when
         // the held worker returns (ApplicationFixture.beforeFileRead holds it for 30 s). Wait on the
@@ -1566,6 +1571,9 @@ extension ApplicationChecks {
         let cancelledText = ui("更新確認を中止しました。", "The update check was canceled.")
         let cancelled = visible(app.descendants(matching: .any)["file-check-result"].firstMatch, navigation: files, searchEarlierRows: true)
         XCTAssertTrue(cancelled.label.contains(cancelledText), cancelled.label)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH %@", "file-check-active-")).firstMatch.exists,
+            "A finished check must leave no active file row above its result")
         captureWarningEvidence("files-cancellation-completed", anchor: cancelled)
         let normal = visible(app.buttons[ui("通常時間割の詳細を見る", "View Regular Timetable Details")], navigation: files)
         XCTAssertTrue(normal.isEnabled && normal.isHittable, app.debugDescription)

@@ -86,6 +86,21 @@ struct FileRefreshControls: View {
             (specials.ready && !specials.sources.isEmpty)
     }
 
+    private struct ActiveFile: Identifiable {
+        let source: FileRefreshDiagnostics.Source
+        let status: FilePipeline.Status
+        var id: String { source.rawValue }
+    }
+    /// The rows take their status as data. Read inside the row closure instead, the list had no changed
+    /// input and kept the first status on screen after the work had ended.
+    private var activeFiles: [ActiveFile] {
+        let observation = FilePipeline.shared.observation
+        return [FileRefreshDiagnostics.Source.timetable, .changes, .exam, .examReturn].compactMap { source in
+            guard observation.activeSources.contains(source), let status = observation.statuses[source] else { return nil }
+            return ActiveFile(source: source, status: status)
+        }
+    }
+
     private var summary: StatusPresentation {
         var values = [MaterialKind.timetable, .changes].map { materials.fileStatus($0) } +
             SpecialScheduleKind.allCases.map { specials.fileStatus($0) }
@@ -103,10 +118,9 @@ struct FileRefreshControls: View {
                   status: .automaticFileChecks(materialsPaused: materials.fileRefreshQueue.suspended,
                                                specialsPaused: specials.fileRefreshQueue.suspended))
             .accessibilityIdentifier("files-automatic-checks")
-        ForEach([FileRefreshDiagnostics.Source.timetable, .changes, .exam, .examReturn], id: \.rawValue) { source in
-            if let status = FilePipeline.shared.snapshot[source], FilePipeline.shared.isRecovering(source) {
-                StatusRow(title: source.title, status: status.presentation)
-            }
+        ForEach(activeFiles) { file in
+            StatusRow(title: file.source.title, status: file.status.presentation)
+                .accessibilityIdentifier("file-check-active-\(file.source.rawValue)")
         }
         Button("選択したファイルの更新を確認", systemImage: "arrow.clockwise") {
             center.checkSelectedFiles(materials: materials, specials: specials)
