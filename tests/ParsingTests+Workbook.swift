@@ -510,7 +510,8 @@ extension ParsingTests {
         let header = ["学 年", "学科・クラス", "月日", "変更後", "更新日時", "最終更新日時"]
         try temporary { root in
             for (broken, cell) in [("E", "t=\"e\"><v>#VALUE!</v>"), ("F", "t=\"e\"><v>#VALUE!</v>"), ("D", "t=\"e\"><v>#VALUE!</v>"),
-                                   ("E", "t=\"n\"><v>46343</v>"), ("F", "t=\"n\"><v>46343</v>")] {
+                                   ("E", "t=\"n\"><v>46343</v>"), ("F", "t=\"n\"><v>46343</v>"),
+                                   ("E", "t=\"inlineStr\"><is><t>-</t></is>"), ("F", "t=\"inlineStr\"><is><t>-</t></is>")] {
                 let url = root.appendingPathComponent("fictional-update-\(UUID().uuidString).xlsx")
                 var files = workbook([header, ["2", "ES", "2026/11/17", "架空科目A", "2026/11/10 09:00", "2026/11/10 09:00"]])
                 let value = broken == "D" ? "架空科目A" : "2026/11/10 09:00"

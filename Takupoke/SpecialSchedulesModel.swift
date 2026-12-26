@@ -70,8 +70,14 @@ final class SpecialSchedulesModel: ObservableObject {
     /// Saved files still have to be read again when the running operation ends.
     var waitsToRenew = false
     private var pendingSelections = PendingFileSelections<SpecialScheduleKind, ScopedMaterialSelection>()
-    /// Files the user selected whose reading has not begun.
-    var queuedSelections: Set<String> { Set(pendingSelections.kinds.map(\.rawValue)) }
+    /// The selection the running operation reads. The pipeline has no status of it at first.
+    private var takenSelection: (operation: UUID?, kind: SpecialScheduleKind)?
+    /// Files the user selected whose reading has not begun or not ended.
+    var queuedSelections: Set<String> {
+        var kinds = pendingSelections.kinds
+        if busy, let takenSelection, takenSelection.operation == currentOperationID { kinds.append(takenSelection.kind) }
+        return Set(kinds.map(\.rawValue))
+    }
     @Published var fileRefreshQueue = FileRefreshQueue()
     private var pipelineEvents: AnyCancellable?
     private var pipelineObservation: FilePipeline.Observation?
@@ -217,6 +223,7 @@ final class SpecialSchedulesModel: ObservableObject {
             return
         }
         analyze(kind: selected.kind, selection: selected.selection)
+        takenSelection = (currentOperationID, selected.kind)
     }
 
     func analyzePDF(_ kind: SpecialScheduleKind) {

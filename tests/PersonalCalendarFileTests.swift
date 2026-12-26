@@ -190,6 +190,17 @@ final class PersonalCalendarFileTests: XCTestCase {
         XCTAssertEqual(try events(days).events.map(text), ["04-01/04-01", "04-03/04-03"])
     }
 
+    func testAMessageThatCancelsShowsNoEvent() throws {
+        for event in ["UID:a\r\nRECURRENCE-ID:20320408T000000Z\r\nDTSTART:20320408T000000Z", "UID:a\r\nSTATUS:CONFIRMED\r\nDTSTART:20320408T000000Z"] {
+            for (method, count) in [("CANCEL", 0), ("REQUEST", 1)] {
+                let text = "BEGIN:VCALENDAR\r\nMETHOD:\(method)\r\nBEGIN:VEVENT\r\n\(event)\r\nSUMMARY:架空面談\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+                var saved = Data()
+                XCTAssertEqual(try events(CalendarFile(Data(text.utf8)) { saved = $0 }).events.count, count, method)
+                XCTAssertEqual(try events(CalendarFile(saved)).events.count, count, "\(method) saved")
+            }
+        }
+    }
+
     func testAnotherStartKeepsItsOwnLength() throws {
         let file = try calendar("UID:a\nDTSTART:20320401T090000\nDURATION:PT1H\nRDATE;VALUE=PERIOD:20320405T090000/20320416T090000")
         XCTAssertEqual(try events(file, "2032-04-12", "2032-04-19").events.map(text), ["04-05 09:00/04-16 09:00"])
@@ -240,7 +251,7 @@ final class PersonalCalendarFileTests: XCTestCase {
 
     func testOtherContentIsRejected() throws {
         func failure(_ data: Data) -> CalendarFile.Failure? {
-            do { _ = try CalendarFile(data); return nil } catch { return error as? CalendarFile.Failure }
+            do { _ = try CalendarFile(data, kept: { _ in }); return nil } catch { return error as? CalendarFile.Failure }
         }
         for text in ["", "<html>サインイン</html>", "BEGIN:VCARD\r\nEND:VCARD\r\n", "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nEND:VCALENDAR\r\n"] {
             XCTAssertEqual(failure(Data(text.utf8)), .notCalendar, text)
@@ -250,6 +261,11 @@ final class PersonalCalendarFileTests: XCTestCase {
         XCTAssertEqual(failure(Data("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:broken\nEND:VEVENT\nEND:VCALENDAR\n".utf8)), .unreadable)
         XCTAssertNil(failure(Data("BEGIN:VCALENDAR\nEND:VCALENDAR\n".utf8)), "A calendar without events is one")
         XCTAssertEqual(failure(Data(count: CalendarFile.maximumBytes + 1)), .tooLarge)
+        // Saved with longer line ends it would not be readable again.
+        let start = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nDTSTART:20320401T090000\nSUMMARY:", end = "\nEND:VEVENT\nEND:VCALENDAR\n"
+        let full = Data((start + String(repeating: "a", count: CalendarFile.maximumBytes - start.utf8.count - end.utf8.count) + end).utf8)
+        XCTAssertEqual(full.count, CalendarFile.maximumBytes)
+        XCTAssertEqual(failure(full), .tooLarge)
         XCTAssertThrowsError(try calendar((0...CalendarFile.maximumEvents).map { "UID:\($0)\nDTSTART:20320401T090000" })) {
             XCTAssertEqual($0 as? CalendarFile.Failure, .tooManyEvents)
         }

@@ -221,7 +221,7 @@ enum ChangeNormalizer {
             })
         }
 
-        /// `unreadable` columns hold an error, a formula or a plain number. Such an update time says nothing beside a readable one.
+        /// `unreadable` columns hold an error, a formula, a plain number or a text which is no time. Such an update time says nothing beside a readable one.
         func resolve(columns: [Int], cells: [String], row: Int, unreadable: (Int) -> Bool = { _ in false },
                      timestamp: (Int) -> ChangeTimestamp?) throws -> Int? {
             var filled = columns.filter { !ChangeNormalizer.text(cells[$0]).isEmpty }
@@ -707,8 +707,8 @@ extension ChangeEditTable {
     func unreadableUpdate(row: Int, column: Int, edit: ChangeRowEdit) -> Bool {
         guard edit.values[column] == nil else { return false }
         guard let code = cellIssues[row]?[column] else {
-            // A number without a date format gives no time either.
-            return numericCells[row]?.contains(column) == true && timestamp(row: row, column: column, edit: edit) == nil
+            // A number without a date format, or a text such as 「-」, gives no time either.
+            return timestamp(row: row, column: column, edit: edit) == nil
         }
         return Self.unreadableUpdateCodes.contains(code)
     }

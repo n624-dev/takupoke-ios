@@ -95,8 +95,14 @@ final class MaterialsModel: ObservableObject {
         for source in sources { checkOperations[source] = (id, now) }
     }
     private var pendingSelections = PendingFileSelections<MaterialKind, ScopedMaterialSelection>()
-    /// Files the user selected whose reading has not begun.
-    var queuedSelections: Set<String> { Set(pendingSelections.kinds.map(\.rawValue)) }
+    /// The selection the running operation reads. The pipeline has no status of it at first.
+    private var takenSelection: (operation: UUID?, kind: MaterialKind)?
+    /// Files the user selected whose reading has not begun or not ended.
+    var queuedSelections: Set<String> {
+        var kinds = pendingSelections.kinds
+        if busy, let takenSelection, takenSelection.operation == currentOperationID { kinds.append(takenSelection.kind) }
+        return Set(kinds.map(\.rawValue))
+    }
     @Published var fileRefreshQueue = FileRefreshQueue()
     private var pipelineEvents: AnyCancellable?
     private var pipelineObservation: FilePipeline.Observation?
@@ -255,6 +261,7 @@ final class MaterialsModel: ObservableObject {
                     try Self.analyzeAfterAcquisition(kind, year: year, worker: worker, control: control)
                 }
             }
+            takenSelection = (currentOperationID, kind)
             return
         }
         // A check whose run has its answer by now, from a selection that just ended for example, is not started.

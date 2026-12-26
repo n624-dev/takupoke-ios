@@ -120,6 +120,8 @@ struct CalendarFile: Sendable {
         color = calendars.lazy.compactMap { Self.color($0.first("X-APPLE-CALENDAR-COLOR")?.value) }.first
         for calendar in calendars { try read(calendar, check: check) }
         guard unreadable == 0 || !entries.allSatisfy(\.cancelled) else { throw Failure.unreadable }
+        // Line ends can make it longer. What is saved has to be readable again.
+        guard used.count <= Self.maximumBytes else { throw Failure.tooLarge }
         kept?(used)
     }
 
@@ -193,6 +195,13 @@ struct CalendarFile: Sendable {
     // MARK: Events
 
     private mutating func read(_ calendar: Component, check: () throws -> Void) throws {
+        // The message that cancels an invitation names the events without saying it in each of them.
+        if calendar.first("METHOD")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "CANCEL" {
+            for event in calendar.children where event.name == "VEVENT" {
+                event.properties.removeAll { $0.name == "STATUS" }
+                event.properties.append(Property(name: "STATUS", parameters: [:], value: "CANCELLED"))
+            }
+        }
         var described: [String: Component] = [:]
         for zone in calendar.children where zone.name == "VTIMEZONE" {
             described[zone.first("TZID")?.value.trimmingCharacters(in: .whitespaces) ?? ""] = zone
@@ -473,7 +482,7 @@ struct CalendarFile: Sendable {
     // MARK: Lines
 
     private static let kept: [String: Set<String>] = [
-        "VCALENDAR": ["X-WR-CALNAME", "NAME", "X-APPLE-CALENDAR-COLOR"],
+        "VCALENDAR": ["METHOD", "X-WR-CALNAME", "NAME", "X-APPLE-CALENDAR-COLOR"],
         "VEVENT": ["DTSTART", "DTEND", "DURATION", "UID", "SUMMARY", "LOCATION", "STATUS", "SEQUENCE", "RRULE", "EXRULE", "RDATE", "EXDATE",
                    "RECURRENCE-ID", "X-MICROSOFT-CDO-ALLDAYEVENT"],
         "VTIMEZONE": ["TZID"],

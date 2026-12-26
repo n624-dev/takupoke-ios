@@ -1,3 +1,12 @@
+## 2026-12-26 9e12cbb6 のレビュー後の修正
+
+- LinuxのCI（51951201154、`9e12cbb6`）は成功（Swift 1,039件、Python 610件）。
+- 一番下のクラス：縦線が、クラス欄の下の線の少し下で切れていても、授業を残す。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 更新確認：選び直したファイルの読み込みが始まる直前に、中止と決めない（モデル側は画面だけ）。
+- 授業変更：2つの更新日時の列の片方が「-」のような文字でも、読める方を使う。`testUnreadableSecondUpdateTimeDoesNotStopTheReading`。公開版にもあった。
+- カレンダーのファイル：予定の取り消しを知らせるファイル（`METHOD:CANCEL`）を予定として表示しない。`testAMessageThatCancelsShowsNoEvent`。
+  保存すると上限を超えるファイルは、登録の時点で断る。`testOtherContentIsRejected`。
+
 ## 2026-12-26 562b4354 のレビュー後の修正
 
 - LinuxのCI（51949428287、`562b4354`）は成功（Swift 1,039件、Python 610件）。

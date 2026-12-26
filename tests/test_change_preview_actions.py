@@ -891,6 +891,8 @@ QUEUE
     var dispatches = 0
     var checks: [MaterialKind] = []
     func checkForUpdates(_ kind: MaterialKind) { checks.append(kind) }
+    var takenSelection: (operation: UUID?, kind: MaterialKind)?
+    var currentOperationID: UUID? { nil }
     func drainAfterCompletion() { runPendingSelection() }
     func perform(success: String?, changeYear: Int? = nil, operation: (MaterialWorker, AcquisitionControl) throws -> Void) {
         dispatches += 1; try! operation(worker, AcquisitionControl())
