@@ -126,7 +126,7 @@ final class RegisteredCalendarTests: XCTestCase {
             _ = await library.open()
             let state = try await library.add(.address(try XCTUnwrap(URL(string: registered))), name: "")
             let shown = try await titles(library).joined()
-            XCTAssertEqual(shown, [short ?? title], registered)
+            XCTAssertEqual(Array(shown), [short ?? title], registered)
             for secret in ["9Z3k7F2qPox", "fictional-secret", "fictional%2Dsecret", "t=short", "fictional@group", "fictional%40group"] {
                 XCTAssertFalse(shown.contains { $0.contains(secret) }, registered)
                 XCTAssertFalse(try savedText().contains(secret), registered)
