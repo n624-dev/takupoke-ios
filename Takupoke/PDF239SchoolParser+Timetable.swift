@@ -148,8 +148,8 @@ extension PDF239SchoolParser {
 enum PDFTimetableRowTop {
     /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
     /// period header, and only when it begins at the period heading. That header ends at the lowest line in the upper half
-    /// between the top of the cell and the class name which half of the periods share, or three quarters without the first
-    /// one. Without such a line it ends at the lowest line above the name which the first period shares with half of them.
+    /// between the top of the cell and the class name which the first period shares with half of the periods, or without
+    /// one which three quarters of them share, or else at the lowest line above the name which the first shares with half.
     /// Any other line divides the lessons of its periods.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
                     headingBottom: Double, lines: [PDFRule]) -> Double {
@@ -163,14 +163,10 @@ enum PDFTimetableRowTop {
         let shared = Set(inner.map(\.y1)).sorted(by: >).map { y in
             levels.map { $0.filter { y - 2 <= $0 && $0 <= y }.max() }
         }
-        func isHeader(_ line: [Double?]) -> Bool {
-            let count = line.compactMap { $0 }.count
-            if line.first.flatMap({ $0 }) != nil { return count * 2 >= columns.count }
-            return count * 4 >= columns.count * 3
-        }
-        let header = shared.first { line in
-            isHeader(line) && line.compactMap { $0 }.allSatisfy { $0 - row.top <= (labelY - row.top) * 0.5 + 0.1 }
-        } ?? shared.first { isHeader($0) && $0.first.flatMap { $0 } != nil }
+        func count(_ line: [Double?]) -> Int { line.compactMap { $0 }.count }
+        let withFirst = shared.filter { $0.first.flatMap { $0 } != nil && count($0) * 2 >= columns.count }
+        func upper(_ line: [Double?]) -> Bool { line.compactMap { $0 }.allSatisfy { $0 - row.top <= (labelY - row.top) * 0.5 + 0.1 } }
+        let header = withFirst.first(where: upper) ?? shared.first { count($0) * 4 >= columns.count * 3 && upper($0) } ?? withFirst.first
         return header?.compactMap { $0 }.min() ?? own
     }
 

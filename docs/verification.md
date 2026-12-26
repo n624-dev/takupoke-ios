@@ -1,3 +1,13 @@
+## 2026-12-26 0456653b のレビュー後の修正
+
+- LinuxのCI（51958774457、`0456653b`）は成功（Swift 1,044件、Python 610件）。最初の試行では、変えていない `test_links_model_lifecycle` のコンパイルが60秒の制限で打ち切られた。同じコードで失敗した組だけを動かし直して成功した。
+- 一番上のクラス：低い見出しの帯のすぐ下で多くの授業が分かれている表で、上の授業が消えていた。月曜1限にある線を先に使う。`testShortUpperLessonsUnderALowHeaderBandAreKept`。
+- カレンダーのファイル：登録用のURLは、題名・場所などの文の中だけで、同じ宛先を指すものを書き方によらず取り除く。別のURL、普通の言葉、日時の時差の名前は変えない。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`、`testTheAddressLeavesZonesAndTheLimitCountsAllCalendars`。
+  予定の数の上限は、ファイルの中の全部のカレンダーを合わせて数える。
+- 保存済みの資料の読み直しを中止したら、待っていた次の読み直しも始めない。`test_actual_dispatch_retains_review_after_failure_and_closes_only_after_success`。試験・返却も同じ直し方で、こちらは画面だけ。
+- 残したもの：登録したカレンダーの削除で、キーチェーンの後始末が終わるまで、別のウインドウに予定が残って見えることがある。後始末が終わると消える。
+- Windows版で見つかった画面の失敗（時間割が古い位置へ戻る、離れた画面へ戻される、検索語が残る、4月・10月の週の範囲、空き時限の時刻）は、コードを読んだ範囲ではiOSで起きない。
+
 ## 2026-12-26 ec585047 のレビュー後の修正
 
 - LinuxのCI（51956065821、`ec585047`）は成功（Swift 1,043件、Python 610件）。

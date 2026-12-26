@@ -253,28 +253,11 @@ actor RegisteredCalendarLibrary {
         RegisteredCalendar.color(calendar.color) ?? file.color ?? RegisteredCalendar.color(RegisteredCalendar.colors[0].key)
     }
 
-    /// The texts which give access to the calendar: its address in the ways a service writes it, and the long parts of the
-    /// address, which are no words of other addresses.
-    private nonisolated static func secrets(of address: URL) -> [String] {
-        guard address.path.count > 1 || address.query != nil, let separator = address.absoluteString.range(of: "://") else { return [] }
-        let text = String(address.absoluteString[separator.upperBound...]), tail = String(text.drop { $0 != "/" && $0 != "?" })
-        let host = String(text.prefix(text.count - tail.count)), name = address.host ?? host
-        var tails = [tail]
-        if tail.hasPrefix("/?") { tails.append(String(tail.dropFirst())) } else if tail.hasPrefix("?") { tails.append("/" + tail) }
-        let whole = [host, name + ":443", name].flatMap { host in tails.map { host + $0 } }
-        let parts = tail.components(separatedBy: CharacterSet(charactersIn: "/?&=#")).filter { $0.count >= 16 }
-        let texts = whole + parts + (whole + parts).compactMap(\.removingPercentEncoding)
-        // Also as iCalendar text writes them. The longest come first, because the others are parts of them.
-        return Set(texts.flatMap { [$0, $0.replacingOccurrences(of: ",", with: "\\,").replacingOccurrences(of: ";", with: "\\;")] })
-            .sorted { ($0.count, $0) > ($1.count, $1) }
-    }
-
     /// Outside the actor, so that the events of other calendars stay available meanwhile.
     /// Also returns the lines that the app uses, without the calendar's own address: that belongs in the Keychain only.
     private nonisolated static func parse(_ data: Data, from address: URL? = nil) async throws -> (file: CalendarFile, content: Data) {
-        let secrets = address.map(Self.secrets(of:)) ?? []
         var content = Data()
-        let file = try CalendarFile(data, without: secrets, kept: { content = $0 }) { try Task.checkCancellation() }
+        let file = try CalendarFile(data, without: address.flatMap(CalendarAddress.init), kept: { content = $0 }) { try Task.checkCancellation() }
         return (file, content)
     }
 }

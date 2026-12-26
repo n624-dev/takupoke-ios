@@ -314,6 +314,8 @@ final class SpecialSchedulesModel: ObservableObject {
         // Manual checks that wait for registration or for this model are stopped too, and
         // their runs report the cancellation instead of a failure (#237).
         let hadPendingChecks = !pendingManualChecks.isEmpty
+        // Saved files that wait to be read again wait for the next time the app is opened.
+        waitsToRenew = false
         pendingManualChecks.removeAll()
         guard busy || hadPendingChecks || ["exam", "examReturn"].contains(where: { FilePipeline.shared.isRecovering($0) }) else { return }
         defer {

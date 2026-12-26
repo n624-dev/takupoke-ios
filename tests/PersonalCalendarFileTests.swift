@@ -190,6 +190,20 @@ final class PersonalCalendarFileTests: XCTestCase {
         XCTAssertEqual(try events(days).events.map(text), ["04-01/04-01", "04-03/04-03"])
     }
 
+    /// The address does not touch the times, and the limit counts the events of all calendars in the file.
+    func testTheAddressLeavesZonesAndTheLimitCountsAllCalendars() throws {
+        let zone = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:架空面談\r\nDTSTART;TZID=America/New_York:20320401T090000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        let address = try XCTUnwrap(CalendarAddress(XCTUnwrap(URL(string: "https://calendar.example.invalid/feed?tz=America%2FNew_York"))))
+        XCTAssertEqual(try events(CalendarFile(Data(zone.utf8), without: address)).events.map(text), ["04-01 22:00/04-01 22:00"])
+        func block(_ events: [String]) -> String {
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + events.map { "BEGIN:VEVENT\r\n" + $0 + "\r\nEND:VEVENT\r\n" }.joined() + "END:VCALENDAR\r\n"
+        }
+        let broken = block(["UID:broken\r\nDTSTART:broken"]), full = block((0..<CalendarFile.maximumEvents).map { "UID:\($0)\r\nDTSTART:20320401T090000" })
+        for file in [broken + full, full + broken] {
+            XCTAssertThrowsError(try CalendarFile(Data(file.utf8))) { XCTAssertEqual($0 as? CalendarFile.Failure, .tooManyEvents) }
+        }
+    }
+
     func testAMessageThatCancelsShowsNoEvent() throws {
         for event in ["UID:a\r\nRECURRENCE-ID:20320408T000000Z\r\nDTSTART:20320408T000000Z", "UID:a\r\nSTATUS:CONFIRMED\r\nDTSTART:20320408T000000Z"] {
             for (method, count) in [("CANCEL", 0), ("REQUEST", 1)] {
@@ -227,7 +241,7 @@ final class PersonalCalendarFileTests: XCTestCase {
         var kept = Data()
         let source = "BEGIN:VCALENDAR\r\nX-WR-CALNAME:https://calendar.example.invalid/sec\r\n ret.ics\r\nSOURCE;VALUE=URI:https://calendar.example.invalid/secret.ics\r\n"
             + "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20320401T090000\r\nSUMMARY:架空\r\n 面談\r\nDESCRIPTION:架空説明\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-        let file = try CalendarFile(Data(source.utf8), without: ["calendar.example.invalid/secret.ics"], kept: { kept = $0 })
+        let file = try CalendarFile(Data(source.utf8), without: CalendarAddress(XCTUnwrap(URL(string: "https://calendar.example.invalid/secret.ics"))), kept: { kept = $0 })
         XCTAssertNil(file.name)
         let text = String(decoding: kept, as: UTF8.self)
         XCTAssertFalse(text.contains("secret") || text.contains("架空説明"), text)

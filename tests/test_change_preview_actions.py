@@ -603,6 +603,7 @@ final class MaterialWorker {
     var pendingPipelineRequest: FilePipeline.Request?, lastOperationUsedPipeline = false
     var pipelineMonitorIDs: [FileRefreshDiagnostics.Source: UUID] = [:]
     var cancellationRequested = false, lastOperationWasCancelled = false
+    var waitsToRenew = false
     var fileRefreshQueue = FileRefreshQueue()
     var pendingManualRefresh = Set<MaterialKind>()
     var pendingManualChecks = Set<MaterialKind>()
@@ -662,7 +663,9 @@ enum FileCheckCancellation { static let userInitiatedKey = "userInitiated" }
             let cancelled: Bool = await withCheckedContinuation { continuation in
                 model.perform(success: "saved", completion: { continuation.resume(returning: $0) },
                     preserveChangePreview: true, dismissChangePreviewOnSuccess: true) { _, _ in throw error }
+                model.waitsToRenew = true
                 model.cancelCurrentOperation()
+                precondition(!model.waitsToRenew, "a stopped reading does not start again")
                 precondition(model.busy && model.cancellationRequested && model.control?.cancelled == true)
                 precondition(model.pendingSelections.take(busy: false) == nil && !model.fileRefreshQueue.suspended)
             }

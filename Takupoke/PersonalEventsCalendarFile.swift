@@ -109,15 +109,17 @@ struct CalendarFile: Sendable {
     private(set) var unreadable = 0
     var count: Int { entries.count }
 
-    /// `kept` receives the lines which the app uses, so that nothing else has to be saved. `secrets` are taken out of them:
-    /// a calendar can name its own address.
-    init(_ data: Data, without secrets: [String] = [], kept: ((Data) -> Void)? = nil, check: () throws -> Void = {}) throws {
+    /// `kept` receives the lines which the app uses, so that nothing else has to be saved. `address` is taken out of them:
+    /// a calendar can name its own address, which gives access to it.
+    init(_ data: Data, without address: CalendarAddress? = nil, kept: ((Data) -> Void)? = nil, check: () throws -> Void = {}) throws {
         guard data.count <= Self.maximumBytes else { throw Failure.tooLarge }
         var used = Data()
-        let calendars = try Self.components(data, without: secrets, check: check) { if kept != nil { used.append(contentsOf: $0 + [13, 10]) } }
+        let calendars = try Self.components(data, without: address, check: check) { if kept != nil { used.append(contentsOf: $0 + [13, 10]) } }
         // An address is no name.
         name = calendars.lazy.map { Self.line(($0.first("X-WR-CALNAME") ?? $0.first("NAME"))?.value, maximum: 60) }.first { !$0.isEmpty && !$0.contains("://") }
         color = calendars.lazy.compactMap { Self.color($0.first("X-APPLE-CALENDAR-COLOR")?.value) }.first
+        // Unreadable ones count too, so the order of the events does not matter.
+        guard calendars.reduce(0, { $0 + $1.children.filter { $0.name == "VEVENT" }.count }) <= Self.maximumEvents else { throw Failure.tooManyEvents }
         for calendar in calendars { try read(calendar, check: check) }
         guard unreadable == 0 || !entries.allSatisfy(\.cancelled) else { throw Failure.unreadable }
         // Line ends can make it longer. What is saved has to be readable again.
@@ -222,8 +224,6 @@ struct CalendarFile: Sendable {
         }
         struct Change: Hashable { let uid: String; let day: Int }
         var masters: [String: Entry] = [:], changes: [Entry] = [], order: [String] = []
-        // Unreadable ones count too, so the order of the events does not matter.
-        guard entries.count + calendar.children.filter({ $0.name == "VEVENT" }).count <= Self.maximumEvents else { throw Failure.tooManyEvents }
         for (index, component) in calendar.children.enumerated() where component.name == "VEVENT" {
             if index % 256 == 0 { try check() }
             let entry: Entry
@@ -492,21 +492,17 @@ struct CalendarFile: Sendable {
         "DAYLIGHT": ["DTSTART", "TZOFFSETFROM", "TZOFFSETTO", "RRULE", "RDATE"]
     ]
 
-    private static func components(_ data: Data, without secrets: [String], check: () throws -> Void, used: ([UInt8]) -> Void) throws -> [Component] {
+    private static func components(_ data: Data, without address: CalendarAddress?, check: () throws -> Void, used: ([UInt8]) -> Void) throws -> [Component] {
         // A long line can be folded inside one character, so lines are joined before the text is decoded.
         let bytes = [UInt8](data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data)
         var calendars: [Component] = [], open: [Component] = [], line: [UInt8] = [], lines = 0
-        // Most lines, such as the times, are too short to hold one.
-        let shortest = secrets.map(\.utf8.count).min() ?? .max
         func finish() throws {
             defer { line.removeAll(keepingCapacity: true) }
             lines += 1
             if lines % 4096 == 0 { try check() }
             guard line.contains(where: { $0 != 32 && $0 != 9 }) else { return }
             guard String(bytes: line, encoding: .utf8) != nil else { throw Failure.encoding }
-            if line.count > shortest, isUsed(line, in: open.last?.name), let text = String(bytes: line, encoding: .utf8), secrets.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
-                line = Array(secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "", options: .caseInsensitive) }.utf8)
-            }
+            if let address, isUsed(line, in: open.last?.name) { line = address.removed(from: line) }
             guard let property = property(line, in: open.last?.name) else {
                 if open.isEmpty { throw Failure.notCalendar }
                 return
@@ -603,5 +599,77 @@ struct CalendarFile: Sendable {
         let text = (text ?? "").trimmingCharacters(in: .whitespaces)
         guard text.count == 7 || text.count == 9, text.hasPrefix("#"), let rgb = UInt32(text.dropFirst().prefix(6), radix: 16) else { return nil }
         return PersonalEventColor(red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+}
+
+/// The address of a registered calendar, which gives access to it. It is found in the texts of the calendar by what it leads
+/// to, however it is written, and other addresses stay whole.
+struct CalendarAddress: Sendable {
+    private let whole: String
+    /// Parts of the address which nobody writes by chance, such as a key.
+    private let keys: [String]
+
+    init?(_ url: URL) {
+        guard let host = url.host, url.path.count > 1 || url.query != nil, let separator = url.absoluteString.range(of: "://") else { return nil }
+        let tail = url.absoluteString[separator.upperBound...].drop { $0 != "/" && $0 != "?" }
+        whole = Self.canonical(host + (url.port.map { ":\($0)" } ?? "") + tail)
+        keys = tail.split { "/?&=#".contains($0) }.map { Self.canonical(String($0)) }.filter { key in
+            key.count >= 16 && key.utf8.allSatisfy { $0 < 128 } && (key.count >= 24 || key.contains { $0.isNumber || $0 == "@" })
+        }
+    }
+
+    private static func canonical(_ text: String) -> String {
+        var text = (text.removingPercentEncoding ?? text).replacingOccurrences(of: "\\", with: "").lowercased()
+        for port in [":443", ":80"] { for next in ["/", "?"] { text = text.replacingOccurrences(of: port + next, with: next) } }
+        text = text.replacingOccurrences(of: "/?", with: "?")
+        while text.hasSuffix("/") { text.removeLast() }
+        return text
+    }
+
+    /// Takes the address out of the text of one line. The other lines hold times, zones and rules.
+    func removed(from line: [UInt8]) -> [UInt8] {
+        guard let first = line.firstIndex(where: { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: ";") }),
+              ["SUMMARY", "LOCATION", "UID", "NAME", "X-WR-CALNAME"].contains(String(decoding: line[..<first], as: UTF8.self).trimmingCharacters(in: .whitespaces).uppercased())
+        else { return line }
+        var result = Array(line[...first]), run: [UInt8] = []
+        func end() {
+            if !holds(run) { result += run }
+            run.removeAll(keepingCapacity: true)
+        }
+        var index = first + 1
+        while index < line.count {
+            let byte = line[index], next = index + 1 < line.count ? line[index + 1] : 0
+            // A colon inside an address comes before a slash or a port.
+            let isColon = byte == UInt8(ascii: ":") && next != UInt8(ascii: "/") && !(UInt8(ascii: "0")...UInt8(ascii: "9")).contains(next)
+            if byte == UInt8(ascii: "\\"), next == UInt8(ascii: "n") || next == UInt8(ascii: "N") {
+                end()
+                result += [byte, next]
+                index += 2
+                continue
+            }
+            if byte <= 32 || byte >= 127 || isColon || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
+                end()
+                result.append(byte)
+            } else { run.append(byte) }
+            index += 1
+        }
+        end()
+        return result
+    }
+
+    private func holds(_ run: [UInt8]) -> Bool {
+        guard run.count >= min(whole.utf8.count, keys.map(\.utf8.count).min() ?? .max) else { return false }
+        let text = Self.canonical(String(decoding: run, as: UTF8.self))
+        if keys.contains(where: text.contains) { return true }
+        func isPart(_ character: Character) -> Bool { character.isLetter || character.isNumber || character == "-" || character == "_" }
+        var rest = text.startIndex..<text.endIndex
+        while let found = text.range(of: whole, range: rest) {
+            // The end of a longer host name, or a longer path, leads somewhere else.
+            let before = found.lowerBound == text.startIndex ? nil : text[text.index(before: found.lowerBound)]
+            let after = found.upperBound == text.endIndex ? nil : text[found.upperBound]
+            if before.map({ isPart($0) || $0 == "." }) != true, after.map({ isPart($0) || $0 == "/" }) != true { return true }
+            rest = text.index(after: found.lowerBound)..<text.endIndex
+        }
+        return false
     }
 }

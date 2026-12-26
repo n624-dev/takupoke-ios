@@ -76,14 +76,23 @@ final class RegisteredCalendarTests: XCTestCase {
             ("https://calendar.example.invalid/?token=fictional-secret", "https://calendar.example.invalid?token=fictional-secret", false),
             ("https://calendar.example.invalid/?t=short", "https://calendar.example.invalid:443?t=short", false),
             ("https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "fictional@group.example", false),
-            ("https://school.example.invalid/calendar", "https://calendar.example.invalid/rooms/A", true)
+            ("https://calendar.example.invalid/ical/fictional@group.example/basic.ics", "https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", false),
+            ("https://calendar.example.invalid/feed?token=fictional-secret-123456", "https://calendar.example.invalid/feed?token=fictional%2Dsecret%2D123456", false),
+            ("https://calendar.example.invalid/feed?t=short", "参加はhttps://calendar.example.invalid/feed?t=shortから", false),
+            ("https://school.example.invalid/calendar", "https://calendar.example.invalid/rooms/A", true),
+            ("https://school.example.invalid/calendar", "https://other.school.example.invalid/calendar/rooms/A", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/rooms/A", true),
+            ("https://calendar.example.invalid/feed?name=%E5%AD%A6%E6%A0%A1", "架空学校行事", true)
         ] {
             let library = library(Secrets(), Feed(Self.calendar(title)))
             _ = await library.open()
             let state = try await library.add(.address(try XCTUnwrap(URL(string: registered))), name: "")
             let shown = try await titles(library).joined()
             XCTAssertEqual(shown.contains(title), kept, registered)
-            for secret in ["fictional-secret", "t=short", "fictional@group"] { XCTAssertFalse(shown.contains { $0.contains(secret) }, registered) }
+            for secret in ["fictional-secret", "fictional%2Dsecret", "t=short", "fictional@group", "fictional%40group"] {
+                XCTAssertFalse(shown.contains { $0.contains(secret) }, registered)
+                XCTAssertFalse(try savedText().contains(secret), registered)
+            }
             _ = try await library.remove(XCTUnwrap(state.calendars.first?.id))
         }
     }

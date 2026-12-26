@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`2c95e16864cea9d362e0ef9ee179ff9fe28bad78c21f948dfc31a2f6753fe1dc`
+`600ff94425dc55159742687a07af58c39ed3885e83b8a96c0e0f2cb6837b4978`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -73,6 +73,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testExceptionsOfWholeDaysFollowTheCalendarsZone`
 - `testAnUnreadableChangeStillEndsTheStartItReplaces`
 - `testACancelledRepetitionEndsItsEarlierChanges`
+- `testTheAddressLeavesZonesAndTheLimitCountsAllCalendars`
 - `testAMessageThatCancelsShowsNoEvent`
 - `testACancellationFromOneStartOnIsComplete`
 - `testAnotherStartKeepsItsOwnLength`

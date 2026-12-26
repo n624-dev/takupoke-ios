@@ -154,6 +154,18 @@ extension PDFParsingTests {
         }
     }
 
+    /// Under a low header band the divider can be nearer to the top than to the class name.
+    func testShortUpperLessonsUnderALowHeaderBandAreKept() throws {
+        var page = timetable()
+        page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+        page.lines += (0...20).map { v(100 + Double($0) * 40, 80, 100) } + [h(90, 100, 900), h(104, 260, 900)]
+        page.glyphs += text("架空時限", x: 144, y: 85)
+        for i in 0..<16 { page.glyphs += text("架空科目U", x: 264 + Double(i) * 40, y: 97) + text("架空科目V", x: 264 + Double(i) * 40, y: 140) }
+        let lessons = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "1_ZZ" }
+        for subject in ["架空科目U", "架空科目V"] { XCTAssertEqual(lessons.filter { $0.names.subject == subject }.count, 32, subject) }
+        XCTAssertFalse(lessons.contains { $0.sourceText.contains("時限") })
+    }
+
     /// A lesson line off the class line does not give a class the lessons of its neighbour.
     func testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons() throws {
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
