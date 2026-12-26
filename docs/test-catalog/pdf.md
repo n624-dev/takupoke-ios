@@ -1,7 +1,7 @@
 # Strict PDF・文字・位置・罫線
 
 対応関係・宣言名・実行方法のSHA-256：
-`6f69b707225eac548e213768ef33a70170833004384e59f3a8698f7d6e651280`
+`1ae8e131ee829b7c281c3dd92bc7a19555736437da9ee5c1f214d1ac0ff3d36e`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -98,6 +98,7 @@ python3 -B tools/pdf_branch_catalog.py check
 - `testStrictTimetableMayParseWithoutProvingAnUnsampledStripIsEmpty`
 - `testLessonAboveADivisionOverTheClassNameIsKept`
 - `testUnevenHeaderBandOfTheFirstClassIsNotALesson`
+- `testDividedLessonUnderAGapOfTheHeaderBandIsKept`
 - `testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`
 - `testRulesOutsideTheClippedAreaAreNotVisible`
 - `testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract`

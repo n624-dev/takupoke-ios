@@ -109,6 +109,17 @@ extension PDFParsingTests {
         }
     }
 
+    /// The upper lesson of a divided cell is kept where the header band has no lower line.
+    func testDividedLessonUnderAGapOfTheHeaderBandIsKept() throws {
+        var page = timetable()
+        page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+        page.lines += [h(100, 100, 140), h(100, 180, 900), h(118, 140, 180)]
+        page.glyphs += text("架空時限", x: 144, y: 90) + text("架空科目U", x: 144, y: 109) + text("架空科目V", x: 144, y: 139)
+        let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+        XCTAssertEqual(result.lessons.filter { $0.className == "1_ZZ" && $0.period == 3 && $0.weekday == 1 }.map(\.names.subject), ["架空科目U", "架空科目V"])
+        XCTAssertFalse(result.lessons.contains { $0.sourceText.contains("時限") })
+    }
+
     /// A lesson line off the class line does not give a class the lessons of its neighbour.
     func testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons() throws {
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
@@ -121,6 +132,16 @@ extension PDFParsingTests {
             XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names), "offset \(offset)")
             // The certified reader refuses a table whose lines disagree.
             XCTAssertThrowsError(try parse([page], kind: .timetable))
+        }
+        // A short lesson beside the boundary belongs to the class above it.
+        for divider in [152.0, 154] {
+            var page = timetable()
+            page.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+            page.lines += [h(160, 10, 100), h(168, 100, 1100), h(divider, 180, 220)]
+            page.glyphs += text("架空科目U", x: 184, y: 120) + text("架空科目V", x: 184, y: (divider + 168) / 2)
+            let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+            XCTAssertEqual(result.lessons.filter { $0.names.subject == "架空科目V" }.map(\.className), ["1_ZZ", "1_ZZ"], "divider \(divider)")
+            XCTAssertEqual(result.lessons.filter { !["架空科目U", "架空科目V"].contains($0.names.subject) }.map(\.names), complete.lessons.map(\.names))
         }
         // Eight periods of the first class have the lower edge of the header band 2.5 points lower.
         var page = timetable()

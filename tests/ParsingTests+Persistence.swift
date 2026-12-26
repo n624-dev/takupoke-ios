@@ -291,10 +291,31 @@ extension ParsingTests {
             try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
                 byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
             let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            try library.reanalyzeChanges(defaultYear: 2032)
+            XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["3"])
             for (edit, periods) in [([3: "1"], ["1"]), ([:], ["3"]), ([1: "全"], ["3"])] as [([Int: String], [String])] {
                 try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: identity,
                     expectedDigest: "fictional", edits: edit.isEmpty ? [:] : [3: .init(values: edit)], manual: true, check: {})
                 XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), periods)
+            }
+        }
+    }
+
+    func testExcludingARowKeepsAnotherRowWhoseValueDiffersOnlyInSpacing() throws {
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学　年", "学科・クラス", "月日", "時限", "変更後"]
+            let file = library.newStagingURL()
+            try write(workbook([headers, ["3", "全", "2032/6/4", "1〜3", "架空科目X"], ["3", "IT", "2032/6/4", "3", "架空科目A B"],
+                                ["3", "IT", "2032/6/4", "3", "架空科目AB"]]), to: file)
+            try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
+            let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            try library.reanalyzeChanges(defaultYear: 2032)
+            for edits in [[3: ChangeRowEdit(excluded: true)], [3: ChangeRowEdit(excluded: true), 4: ChangeRowEdit(values: [1: "全"])]] {
+                try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: identity,
+                    expectedDigest: "fictional", edits: edits, manual: true, check: {})
+                XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.after_subject), ["架空科目AB"])
             }
         }
     }

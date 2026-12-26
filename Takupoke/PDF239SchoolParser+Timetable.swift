@@ -40,6 +40,10 @@ extension PDF239SchoolParser {
             }
             let name = ChangeNormalizer.canonicalClassName(grade + "_" + label)
             guard classes.insert(name).inserted else { throw PDFParseError(code: .ambiguous, page: 1, stage: .duplicateClass, branch:.b376) }
+            for edge in [\PDFBox.top, \.bottom] {
+                let shared = PDFTimetableRowTop.boundary(near: row[keyPath: edge], columns: header.map(\.cx), lines: page.lines)
+                if (edge == \.top) == (shared < y), abs(shared - y) > 0.5 { row[keyPath: edge] = shared }
+            }
             row.top = PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
                                              firstPeriodTop: try grid.box(header[0].cx, y).top, lines: page.lines)
             var rowRegions = Set<PDFBox>()
@@ -51,12 +55,12 @@ extension PDF239SchoolParser {
                 var seen: Set<PDFBox> = []
                 for i in 0..<(edges.count - 1) where edges[i + 1] - edges[i] >= 2 {
                     let box = try grid.box(h.cx, (edges[i] + edges[i + 1]) / 2)
-                    guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(box, of: row) else { continue }
-                    var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
-                    let lines: [String]
                     // Above the first row is only the header band, even in a cell without its lower line.
                     var content = box
                     if classIndex == 0 { content.top = max(box.top, row.top) }
+                    guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(content, of: row) else { continue }
+                    var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
+                    let lines: [String]
                     do { lines = try grid.timetableText(content) }
                     catch var error as PDFParseError {
                         error.cell = cell
@@ -153,7 +157,21 @@ enum PDFTimetableRowTop {
         return own
     }
 
-    /// A line of the lessons can lie some points off the class line. The strip between them is a
+    /// The class line can lie some points off the line which separates the lessons of two classes.
+    /// The lessons follow their own line when most periods share it and few have one at the class line.
+    static func boundary(near y: Double, columns: [Double], lines: [PDFRule]) -> Double {
+        let near = lines.filter { $0.horizontal && abs($0.y1 - y) <= 10 }
+        guard near.count <= 1000 else { return y }
+        let levels = columns.map { x in near.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
+        guard levels.filter({ $0.contains { abs($0 - y) <= 1 } }).count * 2 < columns.count else { return y }
+        for level in Set(near.map(\.y1)).sorted(by: { abs($0 - y) < abs($1 - y) }) {
+            let parts = levels.compactMap { $0.filter { abs($0 - level) <= 0.5 }.min() }
+            if parts.count * 4 >= columns.count * 3, let top = parts.min() { return top }
+        }
+        return y
+    }
+
+    /// Single periods can still have a line some points off. The strip between them is a
     /// part of the neighbouring row's cell, not a lesson of this row.
     /// A cell which covers most of both rows is a lesson the classes share.
     static func belongsToNeighbour(_ cell: PDFBox, of row: PDFBox) -> Bool {

@@ -3,7 +3,12 @@ import SwiftUI
 extension ChangeEditTable {
     /// A heading can be left empty; the column still needs a name. A new layout already holds that name in Japanese.
     func heading(_ column: Int) -> String {
-        headers[column].isEmpty ? String(localized: "列\(column + 1)") : Self.shown(headers[column], column: column)
+        Self.label(headers[column], column: column)
+    }
+
+    static func label(_ heading: String?, column: Int) -> String {
+        guard let heading, !heading.isEmpty else { return String(localized: "列\(column + 1)") }
+        return shown(heading, column: column)
     }
 
     /// Generated names stay Japanese in saved layouts, so only their display is translated.
@@ -159,7 +164,7 @@ struct ChangeWorkbookEditorView: View {
                                 if entry.edit.excluded { Text("除外") }
                                 if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                                 ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                    LabeledContent(entry.valueLabels?[column].map { ChangeEditTable.shown($0, column: column) } ?? String(localized: "列\(column + 1)"),
+                                    LabeledContent(ChangeEditTable.label(entry.valueLabels?[column], column: column),
                                                    value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
                                                                              displayLocale: JapaneseDateDisplay.locale))
                                 }
@@ -336,7 +341,7 @@ struct ChangeWorkbookEditorView: View {
                             if entry.edit.excluded { Text("除外") }
                             if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                             ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                let title = entry.valueLabels?[column].map { ChangeEditTable.shown($0, column: column) } ?? String(localized: "列\(column + 1)")
+                                let title = ChangeEditTable.label(entry.valueLabels?[column], column: column)
                                 LabeledContent(title, value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
                                                                               displayLocale: JapaneseDateDisplay.locale))
                             }

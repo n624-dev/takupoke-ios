@@ -1,7 +1,7 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`2ffd22ae25df6bf05d0871d55c8424c6ebb8fe003c0b56bc13a1427a5be6b0f1`
+`d4a348d61123714293430d753a920afde1b42de279aa994d642a719403299b5b`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -76,6 +76,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test
 - `testWithdrawnOrReplacedPeriodCorrectionDoesNotStayWhileAnotherRowIsPending`
 - `testWithdrawnCorrectionsOfIdenticalRowsDoNotStayAfterTheFileChanged`
 - `testCorrectionMadeAgainAfterItsWithdrawalIsKeptWhileItsRowIsPending`
+- `testExcludingARowKeepsAnotherRowWhoseValueDiffersOnlyInSpacing`
 - `testCorrectionEndsWhenItsColumnGetsAnotherHeading`
 - `testEmptiedOptionalHeadingKeepsSavedCorrectionsOnTheNextAnalysis`
 - `testRepeatedAnalysisOfAPendingFileKeepsTheNewestRetainedChange`

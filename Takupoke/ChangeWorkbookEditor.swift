@@ -166,9 +166,9 @@ extension MaterialLibrary {
                 where ["学 年", "学科・クラス", "月日"].contains(heading) { columns[column] = heading }
             return columns
         }
-        let placed = placements(view.table.headers)
+        let placed = placements(view.table.headers), opened = placements(view.openedHeaders ?? view.table.headers)
         let undo = manual ? Set(view.edits.compactMap { row, prior in
-            placements(view.openedHeaders ?? view.table.headers).contains { column, meaning in
+            opened.contains { column, meaning in
                 prior.values[column] != nil && (placed[column] != meaning || edits[row]?.values[column] != prior.values[column])
             } ? row : nil
         }) : []
