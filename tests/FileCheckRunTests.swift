@@ -235,6 +235,35 @@ final class FileCheckRunTests: XCTestCase {
         }
     }
 
+    func testAQueuedCheckWaitsForTheEndOfASelection() {
+        let checked = status(.unchanged, startedAfter: 8)
+        let choosing = status(.acquiring, reason: .selection, startedAfter: 2, finished: false)
+        // The selection fails before it takes the file, so the check answers.
+        var run = FileCheckRun(sources: [.timetable], deferred: [.timetable], startedAt: start)
+        run.update(statuses: [.timetable: choosing])
+        XCTAssertFalse(run.isFinished)
+        let failed = status(.failed, reason: .selection, startedAfter: 2, request: choosing.requestID)
+        run.update(statuses: [.timetable: failed], ended: [.timetable: [failed]])
+        XCTAssertFalse(run.isFinished)
+        run.adopt(operations: [.timetable: (checked.requestID, checked.startedAt)])
+        run.update(statuses: [.timetable: checked], ended: [.timetable: [failed, checked]])
+        XCTAssertEqual(run.outcome(.timetable), .unchanged)
+        // The user stops both before the check began.
+        var stopped = FileCheckRun(sources: [.timetable], deferred: [.timetable], startedAt: start)
+        stopped.update(statuses: [.timetable: status(.cancelled, reason: .selection, startedAfter: 2, finished: false)])
+        XCTAssertFalse(stopped.isFinished)
+        stopped.cancel([.timetable])
+        XCTAssertEqual(stopped.outcome(.timetable), .cancelled)
+        // The new file was taken but cannot be read. The check after it finds that file unchanged.
+        var unread = status(.failed, reason: .selection, startedAfter: 2)
+        unread.acquiredThisAttempt = true
+        unread.acquiredAt = start.addingTimeInterval(3)
+        var replaced = FileCheckRun(sources: [.timetable], startedAt: start)
+        replaced.adopt(operations: [.timetable: (checked.requestID, checked.startedAt)])
+        replaced.update(statuses: [.timetable: checked], ended: [.timetable: [unread, checked]])
+        XCTAssertEqual(replaced.outcome(.timetable), .replaced)
+    }
+
     func testACancelledRunDoesNotWaitForAReadingThatHangs() {
         var held = status(.cancelled)
         held.waitingForWorker = true

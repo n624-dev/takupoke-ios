@@ -219,7 +219,7 @@ extension PDFParsingTests {
         }
         // Two periods can share the cell below the line, and its borders can be drawn a little beside the ones above.
         // A box between the outer borders and a band over all periods are not a part of the table.
-        for (shift, middle, below) in [(0.0, true, "cell"), (0.6, false, "cell"), (0.6, true, "cell"), (0, true, "gap"), (0, true, "parts"), (0, true, "lines"), (0, true, "band"), (0, true, "near band")] {
+        for (shift, middle, below) in [(0.0, true, "cell"), (0.6, false, "cell"), (0.6, true, "cell"), (0, true, "gap"), (0, true, "parts"), (0, true, "lines"), (0, true, "band"), (0, true, "near band"), (0, true, "overrun")] {
             var merged = timetable()
             merged.lines.removeAll { $0.horizontal && $0.y1 == 280 }
             merged.lines += [h(280, 10, 180), h(274, 180, 220), h(280, 220, 900)]
@@ -232,6 +232,10 @@ extension PDFParsingTests {
                 merged.lines.removeAll { $0.horizontal && $0.y1 == 280 }
                 merged.lines += [h(280, 10, 100), h(274, 100, 900), h(288, 100, 900), v(100, 280, 288), v(900, 280, 288)]
             case "lines": merged.lines += [h(292, 180, 220), v(100, 280, 304), v(900, 280, 304)]
+            case "overrun":
+                // One border of the table ends a little below the class line.
+                merged.lines.removeAll { $0.vertical && $0.x1 == 180 && $0.y1 == 100 }
+                merged.lines += [v(180, 100, 280.6), h(292, 100, 900), v(100, 280, 292), v(900, 280, 292)]
             default: merged.lines += [h(292, 100, 900), v(100, 280, 292), v(900, 280, 292)]
             }
             merged.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 283)
@@ -239,16 +243,28 @@ extension PDFParsingTests {
                 .filter { $0.names.subject == "架空科目V" }.map(\.className), ["cell", "gap", "parts"].contains(below) ? ["AI_3", "AI_3"] : [], "\(shift) \(middle) \(below)")
         }
         // The same in a low row, whose lesson ends as far below as half of the row.
-        for bottom in [294.0, 295, 300] {
+        for (top, bottom) in [(250.0, 294.0), (250, 295), (250, 300), (256, 300)] {
             var short = timetable()
             short.lines.removeAll { ($0.horizontal && [220, 280].contains($0.y1)) || ($0.vertical && $0.y1 == 100) }
-            short.lines += [h(250, 10, 900), h(280, 10, 180), h(274, 180, 220), h(280, 220, 900), h(bottom, 180, 220)]
+            short.lines += [h(top, 10, 900), h(280, 10, 180), h(274, 180, 220), h(280, 220, 900), h(bottom, 180, 220)]
             short.lines += (0...20).map { v(100 + Double($0) * 40, 100, 2...3 ~= $0 ? bottom : 280) }
             short.glyphs.removeAll { $0.cy > 224 }
-            short.glyphs += text("AI", x: 30, y: 265) + text("3", x: 70, y: 265) + text("架空科目V", x: 184, y: 284)
+            short.glyphs += text("AI", x: 30, y: top + 15) + text("3", x: 70, y: top + 15) + text("架空科目V", x: 184, y: 284)
             XCTAssertEqual(try PDFSchoolParser.parse([short], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
-                .filter { $0.names.subject == "架空科目V" }.map(\.className), ["AI_3", "AI_3"], "\(bottom)")
+                .filter { $0.names.subject == "架空科目V" }.map(\.className), ["AI_3", "AI_3"], "\(top) \(bottom)")
         }
+        // The cell below the line in many forms.
+        for divider in [272.0, 276] { for bottom in [284.0, 292, 300] { for merged in [false, true] { for shift in [0.0, 0.8] { for gap in [0.0, 1] { for split in [false, true] {
+            var page = timetable()
+            page.lines.removeAll { $0.horizontal && $0.y1 == 280 }
+            page.lines += [h(280, 10, 180), h(divider, 180, 220), h(280, 220, 900)]
+            page.lines += split ? [h(bottom, 180, 200), h(bottom + 0.5, 200.5, 220)] : [h(bottom, 180, 220)]
+            if merged { page.lines.append(v(200, 220, divider)) }
+            page.lines += [v(180 + shift, 280 + gap, bottom), v(220 - shift, 280 + gap, bottom)]
+            page.glyphs += text("架空科目V", x: 184, y: (divider + bottom) / 2)
+            XCTAssertEqual(try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+                .filter { $0.names.subject == "架空科目V" }.map(\.className), ["AI_3", "AI_3"], "\(divider) \(bottom) \(merged) \(shift) \(gap) \(split)")
+        } } } } } }
         // The line inside its cell can be as high as the lower line of the other periods.
         for (other, inner) in [(274.0, 274.0), (274, 273.4)] {
             for bottom in [280.0, 286, 292] {
@@ -333,6 +349,14 @@ extension PDFParsingTests {
             .filter { $0.names.subject == "架空科目W" }
         XCTAssertEqual(both.map(\.className).sorted(), ["1_ZZ", "1_ZZ", "2_YY", "2_YY"])
         XCTAssertEqual(Set(both.filter { $0.className == "1_ZZ" }.map(\.period)).count, 2)
+        // In a low row the furthest part can be more than 10 points off.
+        var low = timetable()
+        low.lines.removeAll { $0.horizontal && [160, 220].contains($0.y1) }
+        low.lines += [h(160, 10, 180), h(160, 260, 900), h(170.5, 180, 200), h(169.5, 200, 260), h(196)]
+        low.glyphs.removeAll { $0.cy > 162 && $0.cy < 220 }
+        low.glyphs += text("2", x: 30, y: 178) + text("YY", x: 70, y: 178) + text("架空科目W", x: 184, y: 135)
+        XCTAssertEqual(try PDFSchoolParser.parse([low], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+            .filter { $0.names.subject == "架空科目W" }.map(\.className).sorted(), ["1_ZZ", "1_ZZ", "2_YY", "2_YY"])
     }
 
     /// Periods whose line lies on the class line keep it although most periods share another one.

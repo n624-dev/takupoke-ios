@@ -1,3 +1,10 @@
+## 2026-12-26 67c85fc2 のレビュー後の修正
+
+- LinuxのCI（51945503924、`67c85fc2`）は成功（Swift 1,038件、Python 610件）。
+- 一番下のクラス：表の縦線がクラス欄の下の線をわずかに越えているだけのとき、全時限を覆う枠を授業として読まない。低い行でも30ポイント下まで続きを探す。形を組み合わせた96通りの表もテストに入れた。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 合同授業：低い行で、区切り線の一部だけが10ポイントより離れているときも、両方のクラスに残す。`testLessonSharedWithAPartOfTheNeighbouringRowStaysInBothClasses`。
+- 順番を待っている更新確認は、ファイルの選び直しが終わるまで待つ。選び直しが新しいファイルを取れなければ、確認の結果を伝える。取れたが読み取れなかったときは、選び直したと伝える。`testAQueuedCheckWaitsForTheEndOfASelection`。
+
 ## 2026-12-26 93d8ef93 のレビュー後の修正
 
 - LinuxのCI（51941786868、`93d8ef93`）は成功（Swift 1,037件、Python 610件）。
