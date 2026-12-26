@@ -15,6 +15,14 @@ struct SelectedFileSource: Equatable {
 
 /// Main-thread scheduling: notifications during a read wait for that read to end.
 struct FileRefreshQueue {
+    /// The user's pause, saved so that a run in the background keeps it after iOS ended the app (#270).
+    /// The app's own pause while school data is replaced is never saved.
+    static let pausedByUserKey = "automaticFileChecksPausedByUser"
+    static func pausedByUser(in defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: pausedByUserKey) }
+    static func setPausedByUser(_ value: Bool, in defaults: UserDefaults = .standard) {
+        if value { defaults.set(true, forKey: pausedByUserKey) } else { defaults.removeObject(forKey: pausedByUserKey) }
+    }
+
     private(set) var foreground = false
     private(set) var pending: Set<String> = []
     private(set) var suspended = false

@@ -35,6 +35,8 @@ extension SpecialSchedulesModel {
 
     func setFileMonitoring(_ foreground: Bool) {
         observePipeline(foreground)
+        // Opening the app ends the user's pause.
+        if foreground && !fileRefreshQueue.foreground { FileRefreshQueue.setPausedByUser(false) }
         fileRefreshQueue.setForeground(foreground)
         fileMonitor.setForeground(foreground)
     }

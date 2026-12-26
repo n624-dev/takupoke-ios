@@ -21,25 +21,25 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 更新: `python3 -B tools/pdf_branch_catalog.py write`。
 整合性: `python3 -B tools/pdf_branch_catalog.py check`。学校資料は読み込まない。
 
-## 対応一覧（438箇所）
+## 対応一覧（440箇所）
 
 ### 239.1のStrict判定（原条件と固定番号）
 
 | 詳細番号 | 生成時分類 | 拒否条件／コード抜粋 | 実装 |
 |---|---|---|---|
-| R272 | P01 | `guard CGPDFScannerPopNumber(scanner, &value), value.isFinite else { throw PDF239TextFailure.unsupported(.b272) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L25) |
-| R273 | P01 | `guard CGPDFScannerPopName(scanner, &pointer), let pointer = pointer else { throw PDF239TextFailure.unsupported(.b273) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L32) |
-| R274 | P01 | `guard CGPDFScannerPopString(scanner, &value), let value = value else { throw PDF239TextFailure.unsupported(.b274) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L37) |
-| R284 | 分類なし／呼出元 | `guard length <= 200_000 else { throw` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L42) |
-| R275 | P01 | `guard let bytes = CGPDFStringGetBytePtr(value) else { throw PDF239TextFailure.unsupported(.b275) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L44) |
-| R276 | P01 | `CGPDFArrayGetCount(array) <= 100_000 else { throw PDF239TextFailure.unsupported(.b276) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L50) |
-| R277 | P01 | `else { throw PDF239TextFailure.unsupported(.b277) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L56) |
-| R278 | P01 | `guard !CGPDFDictionaryGetObject(dict, key, &object) else { throw PDF239TextFailure.unsupported(.b278) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L64) |
-| R279 | P01 | `throw PDF239TextFailure.unsupported(.b279)` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L67) |
-| R280 | P01 | `guard let table = CGPDFOperatorTableCreate() else { throw PDF239TextFailure.unsupported(.b280) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L71) |
-| R281 | P01 | `guard CGPDFScannerPopString(scanner, &text), let text = text else { throw PDF239TextFailure.unsupported(.b281) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L127) |
-| R282 | P01 | `CGPDFOperatorTableSetCallback(table, op) { _, p in PDF239DrawnTextReader.run(p) { _ in throw PDF239TextFailure.unsupported(.b282) } }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L137) |
-| R283 | P01 | `guard succeeded else { throw PDF239TextFailure.unsupported(.b283) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L145) |
+| R272 | P01 | `guard CGPDFScannerPopNumber(scanner, &value), value.isFinite else { throw PDF239TextFailure.unsupported(.b272) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L26) |
+| R273 | P01 | `guard CGPDFScannerPopName(scanner, &pointer), let pointer = pointer else { throw PDF239TextFailure.unsupported(.b273) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L33) |
+| R274 | P01 | `guard CGPDFScannerPopString(scanner, &value), let value = value else { throw PDF239TextFailure.unsupported(.b274) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L38) |
+| R284 | 分類なし／呼出元 | `guard length <= 200_000 else { throw` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L43) |
+| R275 | P01 | `guard let bytes = CGPDFStringGetBytePtr(value) else { throw PDF239TextFailure.unsupported(.b275) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L45) |
+| R276 | P01 | `CGPDFArrayGetCount(array) <= 100_000 else { throw PDF239TextFailure.unsupported(.b276) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L51) |
+| R277 | P01 | `else { throw PDF239TextFailure.unsupported(.b277) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L57) |
+| R278 | P01 | `guard !CGPDFDictionaryGetObject(dict, key, &object) else { throw PDF239TextFailure.unsupported(.b278) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L65) |
+| R279 | P01 | `throw PDF239TextFailure.unsupported(.b279)` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L68) |
+| R280 | P01 | `guard let table = CGPDFOperatorTableCreate() else { throw PDF239TextFailure.unsupported(.b280) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L72) |
+| R281 | P01 | `guard CGPDFScannerPopString(scanner, &text), let text = text else { throw PDF239TextFailure.unsupported(.b281) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L128) |
+| R282 | P01 | `CGPDFOperatorTableSetCallback(table, op) { _, p in PDF239DrawnTextReader.run(p) { _ in throw PDF239TextFailure.unsupported(.b282) } }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L138) |
+| R283 | P01 | `guard succeeded else { throw PDF239TextFailure.unsupported(.b283) }` | [確認条件](../Takupoke/PDF239DrawnTextReader.swift#L146) |
 
 ### 239.1のStrict判定（原条件と固定番号）
 
@@ -51,20 +51,21 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 | R304 | 分類なし／呼出元 | `guard fonts.count < 128 else { throw` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L29) |
 | R288 | P01 | `throw PDF239TextFailure.unsupported(.b288)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L33) |
 | R289 | P01 | `guard let data = CGPDFStreamCopyData(mapStream, &format), format == .raw else { throw PDF239TextFailure.unsupported(.b289) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L36) |
-| R290 | P01 | `throw PDF239TextFailure.unsupported(.b290)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L47) |
-| R291 | P01 | `throw PDF239TextFailure.unsupported(.b291)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L52) |
-| R292 | P01 | `throw PDF239TextFailure.unsupported(.b292)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L57) |
-| R303 | 分類なし／呼出元 | `guard count <= 200_000 else { throw` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L64) |
-| R293 | P01 | `throw PDF239TextFailure.unsupported(.b293)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L69) |
-| R294 | P01 | `throw PDF239TextFailure.unsupported(.b294)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L75) |
-| R295 | P01 | `guard i < count else { throw PDF239TextFailure.unsupported(.b295) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L83) |
-| R296 | P01 | `guard length > 0, length <= 65536 - start else { throw PDF239TextFailure.unsupported(.b296) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L86) |
-| R297 | P01 | `guard CGPDFArrayGetNumber(list, offset, &value) else { throw PDF239TextFailure.unsupported(.b297) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L89) |
-| R298 | P01 | `guard end >= start, i < count, CGPDFArrayGetNumber(array, i, &value) else { throw PDF239TextFailure.unsupported(.b298) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L96) |
-| R299 | P01 | `guard !CGPDFDictionaryGetObject(metrics, "W", &object) else { throw PDF239TextFailure.unsupported(.b299) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L103) |
-| R300 | P01 | `CGPDFArrayGetCount(array) == Int(last - first + 1) else { throw PDF239TextFailure.unsupported(.b300) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L109) |
-| R301 | P01 | `guard CGPDFArrayGetNumber(array, index, &value) else { throw PDF239TextFailure.unsupported(.b301) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L112) |
-| R302 | P01 | `guard mapping.values.keys.allSatisfy({ widths[$0] != nil }) else { throw PDF239TextFailure.unsupported(.b302) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L115) |
+| R440 | 分類なし／呼出元 | `guard tableEntries.reserve(entries) else { throw` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L39) |
+| R290 | P01 | `throw PDF239TextFailure.unsupported(.b290)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L51) |
+| R291 | P01 | `throw PDF239TextFailure.unsupported(.b291)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L56) |
+| R292 | P01 | `throw PDF239TextFailure.unsupported(.b292)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L61) |
+| R303 | 分類なし／呼出元 | `guard count <= 200_000 else { throw` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L68) |
+| R293 | P01 | `throw PDF239TextFailure.unsupported(.b293)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L73) |
+| R294 | P01 | `throw PDF239TextFailure.unsupported(.b294)` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L79) |
+| R295 | P01 | `guard i < count else { throw PDF239TextFailure.unsupported(.b295) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L88) |
+| R296 | P01 | `guard length > 0, length <= 65536 - start else { throw PDF239TextFailure.unsupported(.b296) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L91) |
+| R297 | P01 | `guard CGPDFArrayGetNumber(list, offset, &value) else { throw PDF239TextFailure.unsupported(.b297) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L94) |
+| R298 | P01 | `guard end >= start, i < count, CGPDFArrayGetNumber(array, i, &value) else { throw PDF239TextFailure.unsupported(.b298) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L101) |
+| R299 | P01 | `guard !CGPDFDictionaryGetObject(metrics, "W", &object) else { throw PDF239TextFailure.unsupported(.b299) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L108) |
+| R300 | P01 | `CGPDFArrayGetCount(array) == Int(last - first + 1) else { throw PDF239TextFailure.unsupported(.b300) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L114) |
+| R301 | P01 | `guard CGPDFArrayGetNumber(array, index, &value) else { throw PDF239TextFailure.unsupported(.b301) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L117) |
+| R302 | P01 | `guard mapping.values.keys.allSatisfy({ widths[$0] != nil }) else { throw PDF239TextFailure.unsupported(.b302) }` | [確認条件](../Takupoke/PDF239DrawnTextReader+Fonts.swift#L120) |
 
 ### 239.1のStrict判定（原条件と固定番号）
 
@@ -165,12 +166,12 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 | R378 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L33) |
 | R377 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L39) |
 | R376 | P16 | `guard classes.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L42) |
-| R375 | 分類なし／呼出元 | `guard lines.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L74) |
-| R374 | P17 | `guard lines.count <= 3, !lines[0].isEmpty else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L75) |
-| R373 | P18 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L80) |
-| R372 | P19 | `if parallel && parts[0].contains(where: { $0.isEmpty }) { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L82) |
-| R371 | 分類なし／呼出元 | `if output.count > maximumRecords { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L90) |
-| R370 | 分類なし／呼出元 | `guard !classes.isEmpty, !output.isEmpty else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L103) |
+| R375 | 分類なし／呼出元 | `guard lines.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L79) |
+| R374 | P17 | `guard lines.count <= 3, !lines[0].isEmpty else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L80) |
+| R373 | P18 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L85) |
+| R372 | P19 | `if parallel && parts[0].contains(where: { $0.isEmpty }) { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L87) |
+| R371 | 分類なし／呼出元 | `if output.count > maximumRecords { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L95) |
+| R370 | 分類なし／呼出元 | `guard !classes.isEmpty, !output.isEmpty else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L108) |
 
 ### 239.1のStrict判定（原条件と固定番号）
 
@@ -314,45 +315,46 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 | R038 | P01 | `guard !CGPDFDictionaryGetObject(dict, "ToUnicode", &object) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L38) |
 | R039 | P01 | `guard let mapStream = mapStream else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L42) |
 | R040 | P01 | `guard let data = CGPDFStreamCopyData(mapStream, &format), format == .raw else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L44) |
-| R041 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L55) |
-| R042 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L60) |
-| R043 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L65) |
-| R044 | 分類なし／呼出元 | `guard count <= 200_000 else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L72) |
-| R045 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L77) |
-| R046 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L83) |
-| R047 | P01 | `guard i < count else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L91) |
-| R048 | P01 | `guard length > 0, length <= 65536 - start else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L94) |
-| R049 | P01 | `guard CGPDFArrayGetNumber(list, offset, &value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L97) |
-| R050 | P01 | `guard end >= start, i < count, CGPDFArrayGetNumber(array, i, &value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L104) |
-| R051 | P01 | `guard !CGPDFDictionaryGetObject(metrics, "W", &object) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L111) |
-| R052 | P01 | `CGPDFArrayGetCount(array) == Int(last - first + 1) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L117) |
-| R053 | P01 | `guard CGPDFArrayGetNumber(array, index, &value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L120) |
-| R054 | P01 | `guard mapping.values.keys.allSatisfy({ widths[$0] != nil }) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L123) |
+| R441 | 分類なし／呼出元 | `guard tableEntries.reserve(entries) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L47) |
+| R041 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L59) |
+| R042 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L64) |
+| R043 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L69) |
+| R044 | 分類なし／呼出元 | `guard count <= 200_000 else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L76) |
+| R045 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L81) |
+| R046 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L87) |
+| R047 | P01 | `guard i < count else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L96) |
+| R048 | P01 | `guard length > 0, length <= 65536 - start else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L99) |
+| R049 | P01 | `guard CGPDFArrayGetNumber(list, offset, &value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L102) |
+| R050 | P01 | `guard end >= start, i < count, CGPDFArrayGetNumber(array, i, &value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L109) |
+| R051 | P01 | `guard !CGPDFDictionaryGetObject(metrics, "W", &object) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L116) |
+| R052 | P01 | `CGPDFArrayGetCount(array) == Int(last - first + 1) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L122) |
+| R053 | P01 | `guard CGPDFArrayGetNumber(array, index, &value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L125) |
+| R054 | P01 | `guard mapping.values.keys.allSatisfy({ widths[$0] != nil }) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader+Fonts.swift#L128) |
 
 ### PDF文字描画命令・描画状態
 
 | 詳細番号 | 生成時分類 | 拒否条件／コード抜粋 | 実装 |
 |---|---|---|---|
-| R055 | P01 | `guard CGPDFScannerPopNumber(scanner, &value), value.isFinite else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L32) |
-| R056 | P01 | `guard CGPDFScannerPopName(scanner, &pointer), let pointer = pointer else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L39) |
-| R057 | P01 | `guard CGPDFScannerPopString(scanner, &value), let value = value else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L44) |
-| R058 | 分類なし／呼出元 | `guard length <= 200_000 else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L49) |
-| R059 | P01 | `guard let bytes = CGPDFStringGetBytePtr(value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L51) |
-| R060 | P01 | `CGPDFArrayGetCount(array) <= 100_000 else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L57) |
-| R061 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L63) |
-| R062 | P01 | `guard !CGPDFDictionaryGetObject(dict, key, &object) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L72) |
-| R063 | P01 | `} else if CGPDFDictionaryGetObject(dict,"LW",&widthObject) { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L77) |
-| R064 | P01 | `else if CGPDFDictionaryGetObject(dict, key, &object) { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L81) |
-| R065 | P01 | `CGPDFArrayGetNumber(dash,1,&phase) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L88) |
-| R066 | P01 | `guard PDFPaintColors.hasNormalBlendMode(dict) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L91) |
-| R067 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L93) |
-| R068 | P01 | `guard let table = CGPDFOperatorTableCreate() else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L110) |
-| R069 | P01 | `guard CGPDFScannerPopString(scanner, &text), let text = text else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L166) |
-| R070 | P01 | `guard CGPDFScannerPopArray(scanner,&pattern), let pattern else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L186) |
-| R071 | P01 | `guard s.engine.glyphs.isEmpty &#124;&#124; s.deferFillValidation else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L200) |
-| R072 | P24 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L229) |
-| R073 | P01 | `CGPDFOperatorTableSetCallback(table, op) { _, p in PDFDrawnTextReader.run(p) { _ in throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L240) |
-| R074 | P01 | `guard succeeded else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L250) |
+| R055 | P01 | `guard CGPDFScannerPopNumber(scanner, &value), value.isFinite else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L33) |
+| R056 | P01 | `guard CGPDFScannerPopName(scanner, &pointer), let pointer = pointer else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L40) |
+| R057 | P01 | `guard CGPDFScannerPopString(scanner, &value), let value = value else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L45) |
+| R058 | 分類なし／呼出元 | `guard length <= 200_000 else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L50) |
+| R059 | P01 | `guard let bytes = CGPDFStringGetBytePtr(value) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L52) |
+| R060 | P01 | `CGPDFArrayGetCount(array) <= 100_000 else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L58) |
+| R061 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L64) |
+| R062 | P01 | `guard !CGPDFDictionaryGetObject(dict, key, &object) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L73) |
+| R063 | P01 | `} else if CGPDFDictionaryGetObject(dict,"LW",&widthObject) { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L78) |
+| R064 | P01 | `else if CGPDFDictionaryGetObject(dict, key, &object) { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L82) |
+| R065 | P01 | `CGPDFArrayGetNumber(dash,1,&phase) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L89) |
+| R066 | P01 | `guard PDFPaintColors.hasNormalBlendMode(dict) else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L92) |
+| R067 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L94) |
+| R068 | P01 | `guard let table = CGPDFOperatorTableCreate() else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L111) |
+| R069 | P01 | `guard CGPDFScannerPopString(scanner, &text), let text = text else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L167) |
+| R070 | P01 | `guard CGPDFScannerPopArray(scanner,&pattern), let pattern else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L187) |
+| R071 | P01 | `guard s.engine.glyphs.isEmpty &#124;&#124; s.deferFillValidation else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L201) |
+| R072 | P24 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L230) |
+| R073 | P01 | `CGPDFOperatorTableSetCallback(table, op) { _, p in PDFDrawnTextReader.run(p) { _ in throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L241) |
+| R074 | P01 | `guard succeeded else { throw` | [確認条件](../Takupoke/PDFDrawnTextReader.swift#L251) |
 
 ### セルの境界・原文の行・授業欄の対応
 
@@ -549,27 +551,27 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 
 | 詳細番号 | 生成時分類 | 拒否条件／コード抜粋 | 実装 |
 |---|---|---|---|
-| R216 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L18) |
-| R217 | P01 | `box.left < box.right, box.top < box.bottom else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L24) |
-| R218 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L31) |
-| R219 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L43) |
-| R220 | P01 | `!tokens.contains("beginnotdefchar") else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L55) |
-| R221 | P01 | `guard value.first == "<", value.last == ">" else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L66) |
-| R222 | P01 | `guard !body.isEmpty, body.count % 2 == 0, body.count <= 128 else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L68) |
-| R223 | P01 | `guard let b = UInt8(body[cursor..<end], radix: 16) else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L72) |
-| R224 | P01 | `guard let count = byteCount, b.count == count else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L79) |
-| R225 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L87) |
-| R226 | P01 | `guard i < tokens.count else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L95) |
-| R227 | P01 | `guard try next() == "0" else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L101) |
-| R228 | P01 | `guard i >= 2, let count = Int(tokens[i - 2]), (1...65536).contains(count) else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L104) |
-| R229 | P01 | `byteCount == nil &#124;&#124; byteCount == low.count else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L109) |
-| R230 | P01 | `guard l <= h else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L112) |
-| R231 | P01 | `guard !covered[code] else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L115) |
-| R232 | P01 | `guard high >= low, high - low < 65536 else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L123) |
-| R233 | P01 | `guard try next() == "]" else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L127) |
-| R234 | P01 | `guard !carry else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L137) |
-| R235 | P01 | `guard try next() == ending else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L144) |
-| R236 | P01 | `guard let bytes = byteCount, !values.isEmpty else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L146) |
+| R216 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L31) |
+| R217 | P01 | `box.left < box.right, box.top < box.bottom else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L37) |
+| R218 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L44) |
+| R219 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L56) |
+| R220 | P01 | `!tokens.contains("beginnotdefchar") else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L68) |
+| R221 | P01 | `guard value.first == "<", value.last == ">" else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L79) |
+| R222 | P01 | `guard !body.isEmpty, body.count % 2 == 0, body.count <= 128 else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L81) |
+| R223 | P01 | `guard let b = UInt8(body[cursor..<end], radix: 16) else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L85) |
+| R224 | P01 | `guard let count = byteCount, b.count == count else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L92) |
+| R225 | P01 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L100) |
+| R226 | P01 | `guard i < tokens.count else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L108) |
+| R227 | P01 | `guard try next() == "0" else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L114) |
+| R228 | P01 | `guard i >= 2, let count = Int(tokens[i - 2]), (1...65536).contains(count) else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L117) |
+| R229 | P01 | `byteCount == nil &#124;&#124; byteCount == low.count else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L122) |
+| R230 | P01 | `guard l <= h else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L125) |
+| R231 | P01 | `guard !covered[code] else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L128) |
+| R232 | P01 | `guard high >= low, high - low < 65536 else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L136) |
+| R233 | P01 | `guard try next() == "]" else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L140) |
+| R234 | P01 | `guard !carry else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L150) |
+| R235 | P01 | `guard try next() == ending else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L157) |
+| R236 | P01 | `guard let bytes = byteCount, !values.isEmpty else { throw` | [確認条件](../Takupoke/PDFUnicodeMap.swift#L159) |
 
 ### 試験・返却のページ構成・日付・クラス
 

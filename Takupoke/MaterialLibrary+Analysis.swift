@@ -61,7 +61,9 @@ extension MaterialLibrary {
         var accepted = analysis
         accepted.sourceModifiedAt = state.record(for: .changes)?.sourceModifiedAt
         accepted.sourceSelectionIdentity = state.record(for: .changes).map { $0.source.selectionID ?? $0.storedName }
-        try accepted.retainLastKnown(from: state.changeAnalysis, excludedRows: Set(analysis.rowSkipConsent?.rows ?? []), check: check)
+        let layout = state.record(for: .changes)?.source.personalChanges?.layout
+        try accepted.retainLastKnown(from: state.changeAnalysis, excludedRows: Set(analysis.rowSkipConsent?.rows ?? []),
+                                     headings: Set((layout?.original ?? []).map(ChangeNormalizer.headingKey)), check: check)
         next.changeAnalysis = accepted
         next.changeParseAttempt = ChangeParseAttempt(date: analysis.parsedAt, sourceDigest: analysis.sourceDigest,
                                                      defaultYear: analysis.defaultYear, failure: nil, parserVersion: ChangeAnalysis.parserVersion)

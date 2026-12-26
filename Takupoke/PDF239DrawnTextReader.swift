@@ -10,6 +10,7 @@ final class PDF239DrawnTextReader {
     let engine: PDF239TextGeometry
     private var failure: Error?
     var fonts: [String: PDF239TextFont] = [:]
+    var tableEntries = PDFFontTableBudget()
     init(check: @escaping () throws -> Void) { engine = PDF239TextGeometry(check: check) }
 
     private static func run(_ info: UnsafeMutableRawPointer?, _ action: (PDF239DrawnTextReader) throws -> Void) {

@@ -13,6 +13,16 @@ import AppKit
 #endif
 
 final class PDFTextGeometryTests: XCTestCase {
+    func testFontTablesOfAPageShareOneLimit() {
+        var budget = PDFFontTableBudget()
+        for _ in 0..<8 { XCTAssertTrue(budget.reserve(65_536)) }
+        XCTAssertEqual(budget.used, PDFFontTableBudget.maximum)
+        XCTAssertTrue(budget.reserve(0))
+        XCTAssertFalse(budget.reserve(1))
+        XCTAssertFalse(budget.reserve(-1))
+        XCTAssertEqual(budget.used, PDFFontTableBudget.maximum)
+    }
+
     func testCompoundFillOverlapRequiresAreaButKeepsExistingInclusiveTextCollision() throws {
         let a = PDFBox(left:10,top:10,right:11,bottom:40)
         for (box,overlap) in [(a,true),(PDFBox(left:10,top:20,right:11,bottom:50),true),
@@ -586,7 +596,7 @@ extension PDFTextGeometryTests {
     func syntheticPDF(content: String, unicode: Bool = true, graphicsState: String = "",
                       simpleFont: Bool = false, crop: String = "", unusedFont: Bool = false,
                       unusedFontEntry: String = "", colorSpaces: String = "",
-                      additionalObjects: [Data] = [], extraGraphicsStates: String = "") -> Data {
+                      additionalObjects: [Data] = [], additionalFonts: String = "", extraGraphicsStates: String = "") -> Data {
         func stream(_ s: String) -> String { "<< /Length \(s.utf8.count) >>\nstream\n\(s)\nendstream" }
         let extraStates = extraGraphicsStates.isEmpty ? "" : " " + extraGraphicsStates
         let simpleMap = """
@@ -608,7 +618,7 @@ extension PDFTextGeometryTests {
         var objects = [
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] \(crop) /Resources << /Font << /F1 4 0 R \(unusedFont ? "/FU 9 0 R" : "") >> /ColorSpace << \(colorSpaces) >> /ExtGState << /Visibility << \(graphicsState) >>\(extraStates) >> >> /Contents 8 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] \(crop) /Resources << /Font << /F1 4 0 R \(unusedFont ? "/FU 9 0 R" : "")\(additionalFonts) >> /ColorSpace << \(colorSpaces) >> /ExtGState << /Visibility << \(graphicsState) >>\(extraStates) >> >> /Contents 8 0 R >>",
             simpleFont ? "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /FirstChar 65 /LastChar 67 /Widths [667 667 667] /FontDescriptor 6 0 R \(unicode ? "/ToUnicode 7 0 R" : "") >>" : "<< /Type /Font /Subtype /Type0 /BaseFont /Synthetic /Encoding /Identity-H /DescendantFonts [5 0 R] \(unicode ? "/ToUnicode 7 0 R" : "") >>",
             "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Synthetic /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 6 0 R /DW 1000 /W [1 [500] 2 3 600] /CIDToGIDMap /Identity >>",
             "<< /Type /FontDescriptor /FontName /\(simpleFont ? "Helvetica" : "Synthetic") /Flags \(simpleFont ? 32:4) /FontBBox [0 -200 1000 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>",
@@ -641,6 +651,33 @@ extension PDFTextGeometryTests {
             if let clip { context.clip(to:clip) }
             context.drawPDFPage(page)
             return buffer.enumerated().reduce(0) { $0 + ($1.offset % width >= minimumX*scale && $1.element != 255 ? 1:0) }
+        }
+    }
+    func testNativeReadersLimitTheFontTablesOfAPage() throws {
+        // Each font repeats one range of 65,536 widths; eight of them and the character maps exceed the limit.
+        for count in [7, 8] {
+            var objects = [Data](), names = ""
+            for i in 0..<count {
+                objects.append(Data("<< /Type /Font /Subtype /Type0 /BaseFont /Synthetic /Encoding /Identity-H /DescendantFonts [\(10 + i * 2) 0 R] /ToUnicode 7 0 R >>".utf8))
+                objects.append(Data("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Synthetic /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 6 0 R /DW 1000 /W [0 65535 600] /CIDToGIDMap /Identity >>".utf8))
+                names += " /W\(i) \(9 + i * 2) 0 R"
+            }
+            let content = "BT 1 0 0 1 20 200 Tm " + (0..<count).map { "/W\($0) 12 Tf <0001> Tj" }.joined(separator: " ") + " ET"
+            let data = syntheticPDF(content: content, additionalObjects: objects, additionalFonts: names)
+            let provider = try XCTUnwrap(CGDataProvider(data: data as CFData)), document = try XCTUnwrap(CGPDFDocument(provider)), page = try XCTUnwrap(document.page(at: 1))
+            let text = String(repeating: "A", count: count)
+            if count == 7 {
+                XCTAssertEqual(try PDF239DrawnTextReader(check: {}).read(page, expectedText: text).map(\.text).joined(), text)
+                continue
+            }
+            XCTAssertThrowsError(try PDF239DrawnTextReader(check: {}).read(page, expectedText: text)) {
+                XCTAssertEqual(($0 as? PDFParseError)?.code, .limit)
+                XCTAssertEqual(($0 as? PDFParseError)?.branch, .b440)
+            }
+            XCTAssertThrowsError(try PDFDrawnTextReader(check: {}).read(page, expectedText: text)) {
+                XCTAssertEqual(($0 as? PDFParseError)?.code, .limit)
+                XCTAssertEqual(($0 as? PDFParseError)?.branch, .b441)
+            }
         }
     }
     func testNativeNearAxisMiterAndNonSimilarStrokeCannotCertifyPaintBounds() throws {

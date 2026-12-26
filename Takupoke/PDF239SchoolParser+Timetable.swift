@@ -40,25 +40,30 @@ extension PDF239SchoolParser {
             }
             let name = ChangeNormalizer.canonicalClassName(grade + "_" + label)
             guard classes.insert(name).inserted else { throw PDFParseError(code: .ambiguous, page: 1, stage: .duplicateClass, branch:.b376) }
-            for edge in [\PDFBox.top, \.bottom] {
-                let shared = PDFTimetableRowTop.boundary(near: row[keyPath: edge], columns: header.map(\.cx), lines: page.lines)
-                if (edge == \.top) == (shared < y), abs(shared - y) > 0.5 { row[keyPath: edge] = shared }
-            }
+            let tops = PDFTimetableRowTop.boundary(near: row.top, labelY: y, columns: header.map(\.cx), lines: page.lines)
+            let bottoms = PDFTimetableRowTop.boundary(near: row.bottom, labelY: y, columns: header.map(\.cx), lines: page.lines)
+            // The row reaches as far as its furthest period; each period keeps its own edges below.
+            row.top = tops.edges.min() ?? row.top
+            row.bottom = bottoms.edges.max() ?? row.bottom
             row.top = PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
                                              firstPeriodTop: try grid.box(header[0].cx, y).top, lines: page.lines)
             var rowRegions = Set<PDFBox>()
             for (column, h) in header.enumerated() {
                 try check()
+                var area = row
+                if classIndex > 0 { area.top = max(row.top, tops.edges[column]) }
+                area.bottom = bottoms.edges[column]
                 let cuts = Set(page.lines.filter { $0.horizontal && $0.x1 - 0.5 <= h.cx && h.cx <= $0.x2 + 0.5 &&
-                    row.top + 1 < $0.y1 && $0.y1 < row.bottom - 1 }.map { ($0.y1 * 100).rounded() / 100 }).sorted()
-                let edges = [row.top] + cuts + [row.bottom]
+                    area.top + 1 < $0.y1 && $0.y1 < area.bottom - 1 }.map { ($0.y1 * 100).rounded() / 100 }).sorted()
+                let edges = [area.top] + cuts + [area.bottom]
                 var seen: Set<PDFBox> = []
                 for i in 0..<(edges.count - 1) where edges[i + 1] - edges[i] >= 2 {
                     let box = try grid.box(h.cx, (edges[i] + edges[i + 1]) / 2)
                     // Above the first row is only the header band, even in a cell without its lower line.
                     var content = box
-                    if classIndex == 0 { content.top = max(box.top, row.top) }
-                    guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(content, of: row) else { continue }
+                    if classIndex == 0 { content.top = max(box.top, area.top) }
+                    guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(
+                        content, of: area, above: tops.agreed, below: bottoms.agreed) else { continue }
                     var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
                     let lines: [String]
                     do { lines = try grid.timetableText(content) }
@@ -158,25 +163,38 @@ enum PDFTimetableRowTop {
     }
 
     /// The class line can lie some points off the line which separates the lessons of two classes.
-    /// The lessons follow their own line when most periods share it and few have one at the class line.
-    static func boundary(near y: Double, columns: [Double], lines: [PDFRule]) -> Double {
-        let near = lines.filter { $0.horizontal && abs($0.y1 - y) <= 10 }
-        guard near.count <= 1000 else { return y }
+    /// A period follows the line which most periods share, unless only the class line itself reaches it.
+    /// `agreed` is false when most periods share no line: the owner of a lesson beside it is then unknown.
+    static func boundary(near y: Double, labelY: Double, columns: [Double], lines: [PDFRule]) -> (edges: [Double], agreed: Bool) {
+        let unchanged = Array(repeating: y, count: columns.count)
+        let near = lines.filter { $0.horizontal && abs($0.y1 - y) <= 10 && ($0.y1 < labelY) == (y < labelY) && abs($0.y1 - labelY) > 0.5 }
+        guard near.count <= 1000 else { return (unchanged, false) }
         let levels = columns.map { x in near.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
-        guard levels.filter({ $0.contains { abs($0 - y) <= 1 } }).count * 2 < columns.count else { return y }
-        for level in Set(near.map(\.y1)).sorted(by: { abs($0 - y) < abs($1 - y) }) {
-            let parts = levels.compactMap { $0.filter { abs($0 - level) <= 0.5 }.min() }
-            if parts.count * 4 >= columns.count * 3, let top = parts.min() { return top }
-        }
-        return y
+        let own = levels.map { $0.contains { abs($0 - y) <= 1 } }
+        if own.filter({ $0 }).count * 2 >= columns.count { return (unchanged, true) }
+        // The parts of one line can differ slightly between the periods.
+        func parts(from level: Double) -> [Double?] { levels.map { $0.filter { level <= $0 && $0 <= level + 1 }.min() } }
+        let candidates = Set(near.map(\.y1)).sorted().map { level -> (parts: [Double?], count: Int, distance: Double) in
+            let parts = parts(from: level), found = parts.compactMap { $0 }
+            return (parts, found.count, found.map { abs($0 - y) }.min() ?? .infinity)
+        }.filter { $0.count * 2 > columns.count }
+        guard let best = candidates.max(by: { ($0.count, -$0.distance) < ($1.count, -$1.distance) }),
+              let level = best.parts.compactMap({ $0 }).min() else { return (unchanged, false) }
+        // Two different lines which fit equally well do not decide the boundary.
+        guard !candidates.contains(where: { other in
+            other.count == best.count && abs(other.distance - best.distance) <= 0.01 &&
+                abs((other.parts.compactMap { $0 }.min() ?? level) - level) > 1
+        }) else { return (unchanged, false) }
+        return (columns.indices.map { best.parts[$0] ?? (own[$0] ? y : level) }, true)
     }
 
     /// Single periods can still have a line some points off. The strip between them is a
     /// part of the neighbouring row's cell, not a lesson of this row.
     /// A cell which covers most of both rows is a lesson the classes share.
-    static func belongsToNeighbour(_ cell: PDFBox, of row: PDFBox) -> Bool {
+    static func belongsToNeighbour(_ cell: PDFBox, of row: PDFBox, above: Bool, below: Bool) -> Bool {
         let shared = min(cell.bottom, row.bottom) - max(cell.top, row.top)
-        return shared * 2 < min(cell.bottom - cell.top, row.bottom - row.top) && (cell.top < row.top - 1 || cell.bottom > row.bottom + 1)
+        return shared * 2 < min(cell.bottom - cell.top, row.bottom - row.top) &&
+            ((above && cell.top < row.top - 1) || (below && cell.bottom > row.bottom + 1))
     }
 }
 

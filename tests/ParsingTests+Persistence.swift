@@ -320,6 +320,56 @@ extension ParsingTests {
         }
     }
 
+    func testExcludingARowKeepsAnotherRowWhoseValueLooksLikeAColumn() throws {
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学　年", "学科・クラス", "月日", "時限", "変更後", "備考"]
+            let file = library.newStagingURL()
+            try write(workbook([headers, ["3", "全", "2032/6/4", "1〜3", "架空科目X", ""],
+                                ["3", "IT", "2032/6/4", "3", "架空科目A", "集合 | A 10:00"],
+                                ["3", "IT", "2032/6/4", "3", "架空科目A", "集合 | A10:00"]]), to: file)
+            try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
+            let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            try library.reanalyzeChanges(defaultYear: 2032)
+            for edits in [[3: ChangeRowEdit(excluded: true)], [3: ChangeRowEdit(excluded: true), 4: ChangeRowEdit(values: [1: "全"])]] {
+                try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: identity,
+                    expectedDigest: "fictional", edits: edits, manual: true, check: {})
+                XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.note), ["集合 | A10:00"])
+            }
+        }
+        let headings: Set<String> = [ChangeNormalizer.headingKey("学　年"), ChangeNormalizer.headingKey("備考")]
+        XCTAssertEqual(ChangeNormalizer.originalKey("学　年:3 | 備考:A 10:00 | B 10:00", headings: headings),
+                       ChangeNormalizer.originalKey("学 年:3 | 備 考:A 10:00 | B 10:00", headings: headings))
+        XCTAssertNotEqual(ChangeNormalizer.originalKey("備考:A | B 10:00", headings: headings),
+                          ChangeNormalizer.originalKey("備考:A | B10:00", headings: headings))
+    }
+
+    /// The same heading row can stand twice in a sheet. The confirmed one stays chosen in the same file (#267).
+    func testConfirmedHeadingRowStaysChosenWhenItsTextIsRepeated() throws {
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            let file = library.newStagingURL()
+            try write(workbook([headers, ["3", "IT", "2032/6/4", "3", "架空科目A"], headers, ["3", "IT", "2032/6/5", "2", "架空科目B"]]), to: file)
+            try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
+            let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            var view = try library.changeEditor(year: 2032, headerRow: 3)
+            XCTAssertEqual(view.layout.headerRow, 3)
+            view.requiresLayoutConfirmation = false
+            try library.saveChangeEditor(view, year: 2032, expectedIdentity: identity, expectedDigest: "fictional",
+                edits: [4: .init(values: [3: "1"])], manual: true, check: {})
+            let reopened = try library.changeEditor(year: 2032)
+            XCTAssertEqual(reopened.layout.headerRow, 3)
+            XCTAssertFalse(reopened.requiresLayoutConfirmation)
+            XCTAssertEqual(reopened.edits[4]?.values[3], "1")
+            // Another file is not confirmed yet: its heading row is found again.
+            let url = try XCTUnwrap(library.localURL(for: .changes))
+            XCTAssertEqual(try XLSXReader.editableWorkbook(url, layout: view.layout, check: {}).layout.headerRow, 1)
+        }
+    }
+
     func testCorrectionEndsWhenItsColumnGetsAnotherHeading() throws {
         for grade in ["学 年", "学　年"] { try temporary { root in
             let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))

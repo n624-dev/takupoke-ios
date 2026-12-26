@@ -141,6 +141,7 @@ struct FileRefreshControls: View {
         }
         if paused {
             Button("自動確認を再開", systemImage: "play") {
+                FileRefreshQueue.setPausedByUser(false)
                 materials.resumeAutomaticChecks(); specials.resumeAutomaticChecks()
             }
             .disabled(busy)
@@ -157,10 +158,12 @@ struct FileRefreshMenu: View {
         Menu("ファイルの操作", systemImage: "ellipsis.circle") {
             if materials.fileRefreshQueue.suspended || specials.fileRefreshQueue.suspended {
                 Button("自動確認を再開", systemImage: "play") {
+                    FileRefreshQueue.setPausedByUser(false)
                     materials.resumeAutomaticChecks(); specials.resumeAutomaticChecks()
                 }.disabled(materials.busy || specials.busy)
             } else {
                 Button("自動確認を一時停止", systemImage: "pause") {
+                    FileRefreshQueue.setPausedByUser(true)
                     materials.pauseAutomaticChecks(); specials.pauseAutomaticChecks()
                 }
             }

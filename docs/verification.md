@@ -13,7 +13,7 @@
 
 ## 2026-12-26 Android版の作業で見つかった6件の修正
 
-- Android版の調査で見つかり、iOSのソースでも起こり得ると読み取れた不具合を直した。実際の資料や端末で起きた記録はない。残りの5件は #266〜#270 に登録した。
+- Android版の調査で見つかり、iOSのソースでも起こり得ると読み取れた不具合を直した。実際の資料や端末で起きた記録はない。残りの5件（#266〜#270）は下の節で直した。
 - 通常時間割：最初の時限のセルがクラス名より上の線で分かれていると、上の授業が抜けた。`testLessonAboveADivisionOverTheClassNameIsKept`（最初のクラスの見出し帯の有無と、後のクラス。2つの解析器）と `testUnevenHeaderBandOfTheFirstClassIsNotALesson`（見出し帯の下の線がずれている表と、途切れている表）、`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`（授業の線とクラス欄の線がずれた表）、`testDividedLessonUnderAGapOfTheHeaderBandIsKept`（見出し帯の線が途切れた列で、授業が分かれている表）。
 - 試験・返却のPDF：切り抜きで見えない罫線も表の線として読んでいた。`testRulesOutsideTheClippedAreaAreNotVisible`（範囲の計算）と `testNativeSpecialReaderIgnoresRulesHiddenByAClip`（PDFの描画命令から。Macだけで動く）。
 - 授業変更の訂正：別の行が未確認のまま、時限や月日の訂正を取り消すか別の値に変えると、前の訂正の結果が残った。`testWithdrawnOrReplacedPeriodCorrectionDoesNotStayWhileAnotherRowIsPending`（同じファイルと、行が動いた更新後のファイル）、`testWithdrawnCorrectionsOfIdenticalRowsDoNotStayAfterTheFileChanged`（内容が同じ行。まとめて、または1つずつ取り消す）、`testCorrectionEndsWhenItsColumnGetsAnotherHeading`（時限の列を変えたとき）、`testCorrectionMadeAgainAfterItsWithdrawalIsKeptWhileItsRowIsPending`（取り消した後に同じ行を直し直したとき）、`testExcludingARowKeepsAnotherRowWhoseValueDiffersOnlyInSpacing`（空白だけが違う行）。内容が同じ2行の片方だけが数値のセルで、更新後にもう片方が消えた場合は、保存した結果にセルの種類が残っていないため、前の結果が残ることがある。
@@ -23,6 +23,16 @@
 - 解析の版は通常時間割を35、試験・返却を41に上げ、保存済みの同じファイルも読み直す。
 - 失敗索引を `ChangeReview`、`確認画面`、`罫線` で検索し、同じ現象の記録はなかった。
 - 手元（Linux）：Swiftのテストのうち、時間割・変更・試験・復旧・保存に関係する976件が成功。その後の最後の修正では、新しいテストを含む18件だけを動かして成功し、残りはCIで確かめる。最初に足した4つのテスト（授業の抜け、訂正の取り消し、空の見出し、前の版の順）は、直す前のコードに戻すと失敗することも確かめた。切り抜きのPDFのテストと画面のソースはLinuxでは構文だけを確認した。Macでは未確認。
+
+## 2026-12-26 #266〜#270の修正
+
+- #266：1904年基準の日付の補正を、読み取りと同じ「月日」の列にかける。`test1904DatesAreCorrectedInTheColumnWhichIsRead`。
+- #267：同じ内容の見出し行が2つあっても、確認済みの同じファイルでは選んだ行を使う。`testConfirmedHeadingRowStaysChosenWhenItsTextIsRepeated`。
+- #268：更新日時と認識した列は、すべてエラー値や数式を許す。読める列があればその日時を使う。ほかの列のエラー値は読み込みを止める。`testUnreadableSecondUpdateTimeDoesNotStopTheReading`。
+- #269：手元のLinuxで、65,536件の表を128個作ると、文字幅で約260MB、文字の対応で約390MB使った。1ページのフォント全体で合計524,288件までとし、超えたら R440／R441 で断る。`testFontTablesOfAPageShareOneLimit` と `testNativeReadersLimitTheFontTablesOfAPage`（Macだけで動く）。
+- #270：利用者による自動確認の一時停止を端末に保存し、裏で読む前に確かめる。画面で再開したときと、アプリを開いたときに消す。保存期間の切り替えによる停止は保存せず、切り替えが済んだら解除する。`testTheUsersPauseIsSavedApartFromTheAppsOwnPause` と `test_paused_files_do_not_start_background_work_before_foreground_return`。
+- 失敗索引を `一時停止` と `月日` で検索し、同じ現象の記録はなかった。
+- 手元では構文とソースの検査だけを行った。テストはCIで確かめる。
 
 ## 2026-12-25 返却時間割の分かれたクラス欄と、中サイズの「今日の予定」の場所（0.1.679で公開）
 

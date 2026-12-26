@@ -43,6 +43,10 @@ extension PDFDrawnTextReader {
         var format = CGPDFDataFormat.raw
         guard let data = CGPDFStreamCopyData(mapStream, &format), format == .raw else { throw PDFTextFailure.unsupported(.b040) }
         let mapping = try PDFUnicodeMap.read(data as Data,check:engine.check)
+        func reserve(_ entries: Int) throws {
+            guard tableEntries.reserve(entries) else { throw PDFParseError(code: .limit, branch:.b441) }
+        }
+        try reserve(mapping.values.count)
         var metrics = dict
         let composite = named(dict, "Subtype") == "Type0"
         if composite {
@@ -82,6 +86,7 @@ extension PDFDrawnTextReader {
                     guard (0...65535).contains(cid), value.isFinite, value >= 0, widths[cid] == nil else {
                         throw PDFTextFailure.unsupported(.b046)
                     }
+                    try reserve(1)
                     widths[cid] = value
                 }
                 while i < count {

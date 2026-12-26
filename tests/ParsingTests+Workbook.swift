@@ -504,4 +504,48 @@ extension ParsingTests {
             }
         }
     }
+
+    /// #268: every update-time column may hold an error; other columns still stop the reading.
+    func testUnreadableSecondUpdateTimeDoesNotStopTheReading() throws {
+        let header = ["学 年", "学科・クラス", "月日", "変更後", "更新日時", "最終更新日時"]
+        try temporary { root in
+            for broken in ["E", "F", "D"] {
+                let url = root.appendingPathComponent("fictional-update-\(broken).xlsx")
+                var files = workbook([header, ["2", "ES", "2026/11/17", "架空科目A", "2026/11/10 9:00", "2026/11/10 9:00"]])
+                let value = broken == "D" ? "架空科目A" : "2026/11/10 9:00"
+                mutate(&files, "xl/worksheets/sheet1.xml",
+                       "<c r=\"\(broken)2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">\(value)</t></is></c>",
+                       "<c r=\"\(broken)2\" t=\"e\"><v>#VALUE!</v></c>")
+                try write(files, to: url)
+                if broken == "D" {
+                    XCTAssertThrowsError(try XLSXReader.readForPreview(url, defaultYear: 2026))
+                    continue
+                }
+                let preview = try XLSXReader.readForPreview(url, defaultYear: 2026)
+                let table = try XCTUnwrap(preview.workbook)
+                let strict = try ChangeNormalizer.parse(preview.acceptedRows(defaultYear: 2026), defaultYear: 2026, sourceRows: table.rows, workbook: table)
+                let edited = try XLSXReader.editableWorkbook(url, layout: nil, check: {}).table.records(edits: [:], defaultYear: 2026)
+                for records in [strict, edited] {
+                    XCTAssertEqual(records.map(\.after_subject), ["架空科目A"], broken)
+                    // The readable column gives the time.
+                    XCTAssertEqual(records.first?.updated, ChangeTimestamp.parse("2026/11/10 9:00"), broken)
+                }
+            }
+        }
+    }
+
+    /// #266: a heading with a space in 「月 日」 is another column, also for the 1904 dates.
+    func test1904DatesAreCorrectedInTheColumnWhichIsRead() throws {
+        try temporary { root in
+            let url = root.appendingPathComponent("fictional-1904.xlsx")
+            var files = workbook([["学 年", "学科・クラス", "月 日", "月日", "変更後"], ["2", "ES", "", "0", "架空科目A"]])
+            mutate(&files, "xl/workbook.xml", "<sheets>", "<workbookPr date1904=\"1\"/><sheets>")
+            mutate(&files, "xl/worksheets/sheet1.xml",
+                   "<c r=\"D2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">0</t></is></c>", "<c r=\"D2\"><v>46706</v></c>")
+            try write(files, to: url)
+            let records = try ChangeNormalizer.parse(XLSXReader.read(url, defaultYear: 2032), defaultYear: 2032)
+            // 46706 days after 1904-01-01.
+            XCTAssertEqual(records.map(\.change_date), ["2031-11-16"])
+        }
+    }
 }

@@ -1,7 +1,7 @@
 # 原本取得・更新・保存・File Provider
 
 対応関係・宣言名・実行方法のSHA-256：
-`8ee725b4f306cc6abd8ee53c080375bf2fdb4b57bb301270f8390bce3a287789`
+`a0a6c32e44c1ce1be5359024331424d2da1750ff8d8004fb9fe183c756e8d2ef`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -78,6 +78,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py
 - `testUserSelectionsWaitAndPreserveOrderAcrossAllFourKinds`
 - `testPendingSelectionKeepsLeaseUntilCancellationOrRetentionClear`
 - `testCancellationDropsPendingAndLateCallbacksUntilForegroundReturn`
+- `testTheUsersPauseIsSavedApartFromTheAppsOwnPause`
 - `testRefreshDiagnosticIsBoundedAndSafeUnderConcurrentEvents`
 - `testBusyOrLoadingDefersAndCoalescesNotifications`
 - `testBackgroundDropsPendingAndLateNotifications`

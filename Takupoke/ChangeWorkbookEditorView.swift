@@ -12,12 +12,14 @@ extension ChangeEditTable {
     }
 
     /// Generated names stay Japanese in saved layouts, so only their display is translated.
+    private static func generated(_ column: Int) -> String { ChangeNormalizer.generatedHeading(column) }
+
     static func shown(_ heading: String, column: Int) -> String {
-        heading == "列\(column + 1)" ? String(localized: "列\(column + 1)") : heading
+        heading == generated(column) ? label(nil, column: column) : heading
     }
 
     static func saved(_ heading: String, column: Int) -> String {
-        heading == String(localized: "列\(column + 1)") ? "列\(column + 1)" : heading
+        heading == label(nil, column: column) ? generated(column) : heading
     }
 }
 

@@ -771,6 +771,20 @@ final class FileRefreshTests: XCTestCase {
         XCTAssertEqual(queue.take(ready: true, busy: false), ["changes"])
     }
 
+    func testTheUsersPauseIsSavedApartFromTheAppsOwnPause() throws {
+        let name = "fictional-pause-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertFalse(FileRefreshQueue.pausedByUser(in: defaults))
+        FileRefreshQueue.setPausedByUser(true, in: defaults)
+        XCTAssertTrue(FileRefreshQueue.pausedByUser(in: try XCTUnwrap(UserDefaults(suiteName: name))))
+        FileRefreshQueue.setPausedByUser(false, in: defaults)
+        XCTAssertFalse(FileRefreshQueue.pausedByUser(in: defaults))
+        var queue = FileRefreshQueue()
+        queue.suspend()
+        XCTAssertFalse(FileRefreshQueue.pausedByUser(in: defaults), "The app's own pause is not saved")
+    }
+
     func testRefreshDiagnosticIsBoundedAndSafeUnderConcurrentEvents() throws {
         let diagnostic = FileRefreshDiagnostics(limit: 64)
         DispatchQueue.concurrentPerform(iterations: 1_000) { _ in

@@ -397,7 +397,11 @@ final class MaterialsModel: ObservableObject {
         fileMonitor.update([])
     }
 
-    func resumeAfterRetention() { retired = false }
+    func resumeAfterRetention() {
+        guard retired else { return }
+        retired = false
+        if !FileRefreshQueue.pausedByUser() { resumeAutomaticChecks() }
+    }
 
     func pauseAutomaticChecks() {
         fileRefreshQueue.suspend()
@@ -445,7 +449,7 @@ final class MaterialsModel: ObservableObject {
     }
 
     func refreshInBackground() async -> Bool {
-        guard !fileRefreshQueue.suspended, !busy, !retired, !Task.isCancelled else { return false }
+        guard !FileRefreshQueue.pausedByUser(), !fileRefreshQueue.suspended, !busy, !retired, !Task.isCancelled else { return false }
         let blocked = fileMonitor.blockedSources
         let id = UUID()
         backgroundRefreshID = id

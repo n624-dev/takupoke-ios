@@ -89,13 +89,20 @@ enum ChangeNormalizer {
             return "\(title):\(value)"
         }.joined(separator: " | ")
     }
+    static func generatedHeading(_ column: Int) -> String { "列\(column + 1)" }
     /// Compares original rows across the import and the editor, which keep the spacing of headings differently.
-    /// The values stay as they are: rows which differ only in the spacing of a value are different rows.
-    static func originalKey(_ original: String) -> String {
+    /// Only text before a colon which is one of `headings` is a heading. The values stay as they are:
+    /// rows which differ only in the spacing of a value are different rows.
+    static func originalKey(_ original: String, headings: Set<String>) -> String {
         original.components(separatedBy: " | ").map { part in
             guard let end = part.firstIndex(of: ":") else { return part }
-            return text(String(part[..<end])).components(separatedBy: .whitespacesAndNewlines).joined() + part[end...]
+            let heading = headingKey(String(part[..<end]))
+            return headings.contains(heading) ? heading + part[end...] : part
         }.joined(separator: " | ")
+    }
+    static let knownHeadings = Set((["学 年", "学科・クラス", "月日", "曜日", "曜"] + OptionalColumn.allCases.flatMap(\.aliases)).map(headingKey))
+    static func headingKey(_ heading: String) -> String {
+        text(heading).components(separatedBy: .whitespacesAndNewlines).joined()
     }
     static func token(_ value: String) -> String {
         text(value).replacingOccurrences(of: " ", with: "").uppercased()
@@ -187,9 +194,14 @@ enum ChangeNormalizer {
             })
         }
 
-        func resolve(columns: [Int], cells: [String], row: Int,
+        /// `unreadable` columns hold an error or a formula. Such an update time says nothing beside a readable one.
+        func resolve(columns: [Int], cells: [String], row: Int, unreadable: (Int) -> Bool = { _ in false },
                      timestamp: (Int) -> ChangeTimestamp?) throws -> Int? {
-            let filled = columns.filter { !ChangeNormalizer.text(cells[$0]).isEmpty }
+            var filled = columns.filter { !ChangeNormalizer.text(cells[$0]).isEmpty }
+            if self == .updated {
+                let readable = filled.filter { !unreadable($0) }
+                filled = readable.isEmpty ? Array(filled.prefix(1)) : readable
+            }
             guard let first = filled.first else { return nil }
             func comparableValue(at column: Int) -> String {
                 let value = ChangeNormalizer.number(cells[column])
@@ -270,8 +282,9 @@ enum ChangeNormalizer {
             }
             var columns: [OptionalColumn: Int] = [:]
             for field in OptionalColumn.allCases {
-                columns[field] = try field.resolve(columns: candidateColumns[field, default: []], cells: item.cells,
-                                                   row: item.row, timestamp: timestamp)
+                columns[field] = try field.resolve(columns: candidateColumns[field, default: []], cells: item.cells, row: item.row,
+                                                   unreadable: { workbook?.unreadableUpdate(row: item.row, column: $0, edit: edit) == true },
+                                                   timestamp: timestamp)
             }
             func value(_ field: OptionalColumn) -> String {
                 columns[field].map { item.cells[$0] } ?? ""
@@ -493,7 +506,7 @@ extension ChangeEditTable {
                 // The printed weekday/date relationship is recomputed below after any date edit.
                 if code == .weekdayMismatch || code == .weekdayOnly { continue }
                 if headers.indices.contains(column), ChangeNormalizer.OptionalColumn.updated.aliases.contains(ChangeNormalizer.token(headers[column])),
-                   [.date, .cellType, .formula, .formulaCache].contains(code) { continue }
+                   Self.unreadableUpdateCodes.contains(code) { continue }
                 let matchingCachedWeekday = code == .formula && normalizedDate.map {
                     v.indices.contains(column) && ChangeNormalizer.weekdayMatches(v[column], normalizedDate: $0)
                 } == true
@@ -527,6 +540,7 @@ extension ChangeEditTable {
             for field in ChangeNormalizer.OptionalColumn.allCases where aliases[field, default: []].count > 1 {
                 do {
                     _ = try field.resolve(columns: aliases[field, default: []], cells: v, row: number,
+                                          unreadable: { unreadableUpdate(row: number, column: $0, edit: edit) },
                                           timestamp: { timestamp(row: number, column: $0, edit: edit) })
                 } catch let conflict as ChangeParseError {
                     issues[number, default: []].append(conflict)
@@ -659,6 +673,13 @@ extension ChangeEditTable {
     func displayDate(_ values: [String], row: Int, edit: ChangeRowEdit, year: Int, displayLocale: Locale? = nil) -> String? {
         guard let date = normalizedDate(values, row: row, edit: edit, defaultYear: year) else { return nil }
         return ChangeNormalizer.readableDate(date, defaultYear: year, displayLocale: displayLocale)
+    }
+
+    /// An update time is only shown, so these cells do not stop the reading of the row.
+    static let unreadableUpdateCodes: Set<ChangeParseError.Code> = [.date, .cellType, .formula, .formulaCache]
+    func unreadableUpdate(row: Int, column: Int, edit: ChangeRowEdit) -> Bool {
+        guard edit.values[column] == nil, let code = cellIssues[row]?[column] else { return false }
+        return Self.unreadableUpdateCodes.contains(code)
     }
 
     func timestamp(row: Int, column: Int, edit: ChangeRowEdit) -> ChangeTimestamp? {

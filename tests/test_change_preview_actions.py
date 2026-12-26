@@ -150,6 +150,16 @@ SPECIALS
         let resumedSpecial = await specials.refreshInBackground()
         precondition(resumedMaterial && resumedSpecial)
         precondition(materials.dispatches == 1 && specials.dispatches == 1)
+        // The pause was saved before iOS ended the app: a new process has no pause in memory.
+        FileRefreshQueue.setPausedByUser(true)
+        let newMaterials = MaterialsModel(), newSpecials = SpecialSchedulesModel()
+        let pausedMaterial = await newMaterials.refreshInBackground()
+        let pausedSpecial = await newSpecials.refreshInBackground()
+        precondition(!pausedMaterial && !pausedSpecial && newMaterials.dispatches == 0 && newSpecials.dispatches == 0)
+        FileRefreshQueue.setPausedByUser(false)
+        let allowedMaterial = await newMaterials.refreshInBackground()
+        let allowedSpecial = await newSpecials.refreshInBackground()
+        precondition(allowedMaterial && allowedSpecial)
     }
 }
 '''.replace("QUEUE", queue).replace("MATERIALS", materials).replace("SPECIALS", specials)

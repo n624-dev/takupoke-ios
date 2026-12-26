@@ -1,5 +1,18 @@
 import Foundation
 
+/// All fonts of a page share one limit for their expanded width and character tables (#269).
+/// 128 fonts with full tables of 65,536 entries each would need several hundred megabytes.
+struct PDFFontTableBudget {
+    static let maximum = 524_288
+    private(set) var used = 0
+
+    mutating func reserve(_ entries: Int) -> Bool {
+        guard entries >= 0, entries <= Self.maximum - used else { return false }
+        used += entries
+        return true
+    }
+}
+
 struct PDFTextFont {
     let unicode: [Int: String]
     let codeBytes: Int

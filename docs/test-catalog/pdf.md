@@ -1,7 +1,7 @@
 # Strict PDF・文字・位置・罫線
 
 対応関係・宣言名・実行方法のSHA-256：
-`1ae8e131ee829b7c281c3dd92bc7a19555736437da9ee5c1f214d1ac0ff3d36e`
+`c68684ef5ea455f28d1be667e9652eb2823e6bbde2e4012549152b96160be571`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -100,6 +100,7 @@ python3 -B tools/pdf_branch_catalog.py check
 - `testUnevenHeaderBandOfTheFirstClassIsNotALesson`
 - `testDividedLessonUnderAGapOfTheHeaderBandIsKept`
 - `testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`
+- `testEachPeriodKeepsItsOwnBoundary`
 - `testRulesOutsideTheClippedAreaAreNotVisible`
 - `testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract`
 - `testStrict239RestoresTrailingEmptyFieldsWithoutRoleCalibration`
@@ -122,6 +123,7 @@ python3 -B tools/pdf_branch_catalog.py check
 
 ## [tests/PDFTextGeometryTests.swift](../../tests/PDFTextGeometryTests.swift)
 
+- `testFontTablesOfAPageShareOneLimit`
 - `testCompoundFillOverlapRequiresAreaButKeepsExistingInclusiveTextCollision`
 - `testCollisionIndexMatchesInclusiveBruteForceAcrossWidthsPadsAndBoundaryContacts`
 - `testCollisionIndexKeepsDenseDisjointTableSearchInsideOneOriginalPaintBudget`
@@ -152,6 +154,7 @@ python3 -B tools/pdf_branch_catalog.py check
 - `testCoverageRejectsDroppedDuplicatedOrChangedText`
 - `testUnsafeTextStateAndCancellationFailClosed`
 - `testNativeExplicitFontAndUnicodeResourcesDecodeIndependently`
+- `testNativeReadersLimitTheFontTablesOfAPage`
 - `testNativeNearAxisMiterAndNonSimilarStrokeCannotCertifyPaintBounds`
 - `testNativeCrossedOrRetracedThinFillIsNotARectangularBorder`
 - `testNativeCompoundFillCannotTurnCancelledSubpathsIntoTableRules`

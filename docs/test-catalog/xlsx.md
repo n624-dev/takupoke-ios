@@ -1,7 +1,7 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`d4a348d61123714293430d753a920afde1b42de279aa994d642a719403299b5b`
+`03bd0f0cdac48280de2cc117c08c8db62e279b6d6524ce5345a67ef32a24a5f9`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -77,6 +77,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test
 - `testWithdrawnCorrectionsOfIdenticalRowsDoNotStayAfterTheFileChanged`
 - `testCorrectionMadeAgainAfterItsWithdrawalIsKeptWhileItsRowIsPending`
 - `testExcludingARowKeepsAnotherRowWhoseValueDiffersOnlyInSpacing`
+- `testExcludingARowKeepsAnotherRowWhoseValueLooksLikeAColumn`
+- `testConfirmedHeadingRowStaysChosenWhenItsTextIsRepeated`
 - `testCorrectionEndsWhenItsColumnGetsAnotherHeading`
 - `testEmptiedOptionalHeadingKeepsSavedCorrectionsOnTheNextAnalysis`
 - `testRepeatedAnalysisOfAPendingFileKeepsTheNewestRetainedChange`
@@ -142,6 +144,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test
 - `testWorkbookChangeKindsRemainIndependentOfRemarksAndPersist`
 - `testOoxmlEscapesDecodeOnceAcrossSharedInlineAndRichStrings`
 - `testUnconfirmedTimestampKeepsOriginalAndDoesNotBlockLessonInEitherReadPath`
+- `testUnreadableSecondUpdateTimeDoesNotStopTheReading`
+- `test1904DatesAreCorrectedInTheColumnWhichIsRead`
 
 ## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)
 

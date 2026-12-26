@@ -55,7 +55,9 @@ extension XLSXReader {
             let old = layout.flatMap { $0.sheet == name ? $0 : nil }
             let matches = old.map { previous in rows.indices.filter { physicalHeader($0) == previous.original } } ?? []
             if let requestedRow, !(1...rows.count).contains(requestedRow) { throw ChangeParseError(code: .headers) }
-            let position = requestedRow.map { $0 - 1 } ?? (matches.count == 1 ? matches[0] : likely ?? rows.indices.first(where: { meaningfulWidth($0) > 0 }) ?? 0)
+            // The confirmed heading row stays in the same file even when another row repeats its text.
+            let confirmedRow = confirmedDigest ? old.flatMap { matches.contains($0.headerRow - 1) ? $0.headerRow - 1 : nil } : nil
+            let position = requestedRow.map { $0 - 1 } ?? confirmedRow ?? (matches.count == 1 ? matches[0] : likely ?? rows.indices.first(where: { meaningfulWidth($0) > 0 }) ?? 0)
             let original = physicalHeader(position)
             let width = (position..<rows.count).map(meaningfulWidth).max() ?? original.count
             let headerSources = sources[position + 1, default: [:]]
@@ -73,7 +75,7 @@ extension XLSXReader {
                 headers.append(contentsOf: missing.prefix(ChangeNormalizer.maximumColumns - headers.count))
             }
             // A confirmed layout keeps the headings the user emptied; other names would no longer match its saved edits.
-            if !reuse { for i in headers.indices where headers[i].isEmpty { headers[i] = "列\(i + 1)" } }
+            if !reuse { for i in headers.indices where headers[i].isEmpty { headers[i] = ChangeNormalizer.generatedHeading(i) } }
             let proposed = ChangeColumnLayout(sheet: name, headerRow: position + 1, original: original, headers: headers,
                 physicalWidth: reuse ? oldWidth : width, headerSources: headerSources.isEmpty ? nil : headerSources)
             let table = ChangeEditTable(sheet: name, headers: headers, rows: rows, headerRow: position + 1,
@@ -178,6 +180,8 @@ extension MaterialLibrary {
         var originals = [String: Int]()
         var settled = [String: Int]()
         var excludedOriginals = Set<String>()
+        let headings = Set((view.table.originalHeaders ?? view.table.headers).map(ChangeNormalizer.headingKey))
+            .union(ChangeNormalizer.knownHeadings)
         if !resolution.unresolved.isEmpty, state.changeAnalysis != nil {
             let pending = Set(resolution.unresolved.map(\.sourceRow)), accepted = Set(resolution.records.compactMap(\.sourceRow))
             let headers = view.table.originalHeaders ?? view.table.headers
@@ -185,7 +189,7 @@ extension MaterialLibrary {
             for row in view.table.rowIDs {
                 try check()
                 let text = ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers)
-                groups[ChangeNormalizer.originalKey(text), default: []].append(row)
+                groups[ChangeNormalizer.originalKey(text, headings: headings), default: []].append(row)
             }
             for (text, rows) in groups where !text.isEmpty {
                 if rows.allSatisfy({ !pending.contains($0) && (accepted.contains($0) || exclusions.contains($0)) }) {
@@ -205,11 +209,12 @@ extension MaterialLibrary {
             for row in exclusions where counts[view.table.original(at: row)] == 1 {
                 try check()
                 excludedOriginals.insert(ChangeNormalizer.originalKey(
-                    ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers)))
+                    ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers), headings: headings))
             }
         }
         try analysis.retainLastKnown(from: state.changeAnalysis, undoneTargetRows: undo,
-                                     undoneOriginals: originals, settledOriginals: settled, excludedRows: exclusions, excludedOriginals: excludedOriginals, check: check)
+                                     undoneOriginals: originals, settledOriginals: settled, excludedRows: exclusions, excludedOriginals: excludedOriginals,
+                                     headings: headings, check: check)
         if resolution.isEmpty {
             let originalRows = view.table.rowIDs
             guard let rows, rows.entries.count == originalRows.count,

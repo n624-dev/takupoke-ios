@@ -22,13 +22,14 @@ extension XLSXReader {
         }
         let header = try ChangeNormalizer.headerIndex(headerRows) + 1
         let headers = rows[header - 1].map(ChangeNormalizer.token)
-        let dateColumn = headers.firstIndex(of: "月日")!
-        let updated = ChangeNormalizer.OptionalColumn.updated.index(in: headers)
+        // The same column as the normalizer uses; a heading such as 「月 日」 is another column.
+        let dateColumn = rows[header - 1].firstIndex { ChangeNormalizer.text($0) == "月日" }!
+        let updated = Set(ChangeNormalizer.OptionalColumn.columns(in: headers)[.updated] ?? [])
         var workbook = ChangeEditTable(sheet: "時間割変更", headers: rows[header - 1], rows: content.rows, headerRow: header,
                                        cellIssues: content.issues, uses1904: uses1904, numericCells: content.numericCells,
                                        dateCells: content.dateCells, formattedDates: content.formattedDates)
         for (number, issues) in content.issues {
-            for (column, issue) in issues where number <= header || column != updated {
+            for (column, issue) in issues where number <= header || !updated.contains(column) {
                 // Metadata outside the table may contain formulas. Only their
                 // dependencies that reach the header or data affect acceptance.
                 if number < header && issue == .formula { continue }
@@ -51,7 +52,7 @@ extension XLSXReader {
                 rows[formula.row - 1][formula.column] = ""
                 continue
             }
-            if formula.row > header, formula.column == updated {
+            if formula.row > header, updated.contains(formula.column) {
                 workbook.cellIssues[formula.row, default: [:]][formula.column] = .formula
                 continue
             }

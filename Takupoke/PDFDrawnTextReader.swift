@@ -8,6 +8,7 @@ final class PDFDrawnTextReader {
     let engine: PDFTextGeometry
     private var failure: Error?
     var fonts: [String: PDFTextFont] = [:]
+    var tableEntries = PDFFontTableBudget()
     var selectedFontKeys: Set<String> = []
     private var clipPath = PDFRectangularClipPath()
     private var markedContent = PDFMarkedContent()

@@ -461,11 +461,13 @@ extension ChangeAnalysis {
         unresolvedTargets = resolution.unresolved.isEmpty ? nil : resolution.unresolved
     }
 
+    /// `headings` are the `ChangeNormalizer.headingKey` values of this file.
     /// The originals are `ChangeNormalizer.originalKey` values, with the number of their rows in this file.
     mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
                                  undoneOriginals: [String: Int] = [:], settledOriginals: [String: Int] = [:],
                                  excludedRows: Set<Int> = [],
                                  excludedOriginals: Set<String> = [],
+                                 headings: Set<String> = [],
                                  check: () throws -> Void) throws {
         guard isPartial, let previous else { return }
         let coverage = PendingChangeCoverage(pendingTargets)
@@ -484,10 +486,11 @@ extension ChangeAnalysis {
         let currentFingerprints = Set(currentIdentities.map(\.fingerprint))
         // A correction that was withdrawn and made again is no longer withdrawn.
         undone.subtract(currentFingerprints)
+        let headings = headings.union(ChangeNormalizer.knownHeadings)
         var keys = [String: String]()
         func key(_ record: ScheduleChange) -> String {
             if let known = keys[record.raw_text] { return known }
-            let key = ChangeNormalizer.originalKey(record.raw_text)
+            let key = ChangeNormalizer.originalKey(record.raw_text, headings: headings)
             keys[record.raw_text] = key
             return key
         }
@@ -521,7 +524,8 @@ extension ChangeAnalysis {
                 let withdrawnOriginal = covered(undoneOriginals)
                 let samePersonalOriginal = withdrawnOriginal && record.personallyEdited == true && personalSourceIdentity != nil &&
                     edition.personalSourceIdentity == personalSourceIdentity
-                let sameExcludedOriginal = uniqueOriginal && sourceSelectionIdentity != nil &&
+                // Within one file the row number already tells which row was excluded.
+                let sameExcludedOriginal = edition.sourceDigest != sourceDigest && uniqueOriginal && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
                     excludedOriginals.contains(original)
                 let sameSettledOriginal = covered(settledOriginals) && sourceSelectionIdentity != nil &&
