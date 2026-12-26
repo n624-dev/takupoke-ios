@@ -70,7 +70,9 @@ extension SpecialSchedulesModel {
                 FileRefreshDiagnostics.shared.record(.refreshStarted, source: diagnosticSource)
                 let record = store.records[kind]
                 let saved = record.flatMap { RecoveryConversion.trustsAcquisitionCache($0.analysis,hash:source.digest) ? $0:nil }
-                let needsClockValidation = kind == .exam && source.failure == nil && saved?.digest == source.digest
+                // As in needsAnalysis, a stopped reading or one that could not be saved says nothing about the file.
+                let isUndecided = source.failure.map { $0.code == .cancelled || $0.code == .storage } ?? true
+                let needsClockValidation = kind == .exam && isUndecided && saved?.digest == source.digest
                     && saved?.analysis.consecutiveTimes == nil && saved?.analysis.recoveredExamClockEvidence == nil
                 let needsAnalysis = PDFParseAttempt.needsAnalysis(digest: source.digest, parserVersion: SpecialScheduleAnalysis.parserVersion,
                     analysisDigest: saved?.digest, analysisVersion: saved?.analysis.version, attemptDigest: source.digest,

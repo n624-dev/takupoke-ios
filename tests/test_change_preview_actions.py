@@ -183,7 +183,7 @@ SPECIALS
         program = r'''import Foundation
 enum MaterialError: Error { case cancelled, unavailable, accessExpired, providerReadFailed, bookmarkStale }
 enum SpecialScheduleKind: String, CaseIterable { case exam, examReturn }
-struct PDFParseError: Error { enum Code { case cancelled }; let code: Code }
+struct PDFParseError: Error { enum Code { case cancelled, storage, unsupported }; let code: Code }
 struct ChangeParseError: Error { enum Code { case cancelled }; let code: Code }
 CANCELLATION
 final class NSFileCoordinator { func cancel() {} }
@@ -218,13 +218,15 @@ enum MaterialFileReader {
 struct Source {
     let digest = "saved", originalName = "fictional.pdf"
     let grant: Grant?
-    let failure: PDFParseError? = nil
+    static var savedFailure: PDFParseError?
+    let failure = Source.savedFailure
     let attemptParserVersion: Int? = SpecialScheduleAnalysis.parserVersion
 }
 struct SpecialScheduleAnalysis {
     static let parserVersion = 1
     let version = SpecialScheduleAnalysis.parserVersion
-    let consecutiveTimes: [String: String]? = [:]
+    static var savedTimes: [String: String]? = [:]
+    let consecutiveTimes = SpecialScheduleAnalysis.savedTimes
     let recoveredExamClockEvidence: Bool? = nil
 }
 struct Saved { let digest = "saved", analysis = SpecialScheduleAnalysis() }
@@ -379,6 +381,17 @@ for saved in ["saved", "different-actual-saved"] {
     catch { check(false, "unexpected stale reference error") }
     check(store.renewed == (saved == "saved" ? [.exam] : []), "only the matching source may renew its grant")
     check(store.confirmed.contains(.examReturn) && store.selected.isEmpty, "unrelated source must still be confirmed")
+}
+// The clocks of a kept result are still missing: only an answer about the file itself ends the attempts.
+MaterialFileReader.saved = "saved"
+PDFKitReader.beforeCheck = {}
+SpecialScheduleAnalysis.savedTimes = nil
+for (code, reads) in [(nil, 1), (.storage, 1), (.cancelled, 1), (.unsupported, 0)] as [(PDFParseError.Code?, Int)] {
+    Source.savedFailure = code.map { PDFParseError(code: $0) }
+    let store = SpecialScheduleStore()
+    do { try SpecialSchedulesModel.refreshSelectedFiles(store, requested: ["exam", "examReturn"], control: AcquisitionControl()) }
+    catch { check(false, "checking the clocks must complete") }
+    check(store.analyses == reads, "unexpected check of the clocks after \(String(describing: code))")
 }
 if !failures.isEmpty { print(failures.joined(separator: "\n")); exit(1) }
 '''.replace("METHOD", block(refresh, "nonisolated static func refreshSelectedFiles(")) \
