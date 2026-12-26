@@ -152,7 +152,7 @@ enum PDFTimetableRowTop {
     /// one. Without such a line it ends at the lowest line above the name which the first period shares with half of them.
     /// Any other line divides the lessons of its periods.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
-                    headingBottom: Double = .infinity, lines: [PDFRule]) -> Double {
+                    headingBottom: Double, lines: [PDFRule]) -> Double {
         // The two edges of one line can differ slightly between the class column and the lessons.
         let own = firstPeriodTop - row.top <= 1 ? max(row.top, firstPeriodTop) : row.top
         guard first, row.top <= headingBottom + 3 else { return own }

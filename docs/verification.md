@@ -6,6 +6,7 @@
 - カレンダーのファイル：登録用のURLは、別の書き方（ポート番号、`/` の有無、`%` の表記）でも取り除き、長い部分はそれだけでも取り除く。関係のないURLは壊さない。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`。
   予定の数の上限は、読めない予定も数え、並び順で結果が変わらないようにした。`testOtherContentIsRejected`。
 - LinuxのCI（51957681667、`ad5f339c`）は失敗。足したテストの変数名が重なり、Swiftのテストをコンパイルできなかった。Pythonの610件は成功。名前を直した。
+  次のCI（51958122153、`d52700a2`）はSwiftの1,044件中1件が失敗し、Pythonの610件は成功。照合用の読み取り（`parseCertified`）に見出しの下端を渡し忘れ、帯のない表で上の授業が消えていた。省略できない引数にして渡した。`testLessonAboveADivisionOverTheClassNameIsKept`。
 
 ## 2026-12-26 6c8a82d5 のレビュー後の修正
 

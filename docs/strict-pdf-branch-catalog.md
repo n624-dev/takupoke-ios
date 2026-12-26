@@ -481,16 +481,16 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 |---|---|---|---|
 | R158 | P05 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L10) |
 | R159 | P06 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L16) |
-| R160 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L34) |
-| R161 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L40) |
-| R162 | P16 | `guard classes.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L43) |
-| R163 | 分類なし／呼出元 | `guard lines.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L66) |
-| R164 | P17 | `guard lines.count <= 3, !lines[0].isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L67) |
-| R165 | P17 | `guard !lines.contains(where:RecoveryRole.hasLabelPrefix) else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L68) |
-| R166 | P18 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L73) |
-| R167 | P19 | `if parallel && parts[0].contains(where: { $0.isEmpty }) { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L75) |
-| R168 | 分類なし／呼出元 | `if output.count > maximumRecords { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L83) |
-| R169 | 分類なし／呼出元 | `guard !classes.isEmpty, !output.isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L87) |
+| R160 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L35) |
+| R161 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L41) |
+| R162 | P16 | `guard classes.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L44) |
+| R163 | 分類なし／呼出元 | `guard lines.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L67) |
+| R164 | P17 | `guard lines.count <= 3, !lines[0].isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L68) |
+| R165 | P17 | `guard !lines.contains(where:RecoveryRole.hasLabelPrefix) else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L69) |
+| R166 | P18 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L74) |
+| R167 | P19 | `if parallel && parts[0].contains(where: { $0.isEmpty }) { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L76) |
+| R168 | 分類なし／呼出元 | `if output.count > maximumRecords { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L84) |
+| R169 | 分類なし／呼出元 | `guard !classes.isEmpty, !output.isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L88) |
 
 ### 文書全体・年度・資料名・ページ数
 
