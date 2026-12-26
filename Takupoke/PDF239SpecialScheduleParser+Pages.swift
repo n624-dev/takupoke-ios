@@ -219,6 +219,8 @@ extension PDF239SpecialScheduleParser {
         guard let specialDay = dates.first?.1, let ordinaryStart = dates.dropFirst().first?.1,
               let ordinaryEnd = dates.last?.1,
               ordinaryStart.month == ordinaryEnd.month,
+              // The columns can be in another order, but the note must speak of every one of them.
+              dates.dropFirst().allSatisfy({ ordinaryStart <= $0.1 && $0.1 <= ordinaryEnd }),
               note.contains("\(specialDay.month)月\(specialDay.day)日の時間割は以下のとおり"),
               note.contains("\(ordinaryStart.month)月\(ordinaryStart.day)日~\(ordinaryEnd.day)日は通常の授業日どおりの授業時間") else {
             throw PDFParseError(code: .unsupported, page: 1, stage: .periodHeading, branch:.b400)

@@ -1,3 +1,16 @@
+## 2026-12-27 850767cc のレビュー後の修正
+
+- LinuxのCI（51963463912、`850767cc`）は成功（Swift 1,048件、Python 610件）。
+- カレンダーのファイル（どれも公開していない不具合）：
+  - 登録用のURLの中の `:` より後や、`/` で終わるURLのすぐ後に `)` が付くとき、URLの一部が残っていた。URLから後は、区切りまですべて取り除く。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`。
+  - UIDに引数が付いていても、同じ予定の印がそろう。`testTheAddressInAnIdentifierKeepsItsEventsTogether`。
+  - 「この回から後」を取り消した後に、その最初の回だけが変わっても、後の回は取り消したままにする。`testACancellationFromOneStartOnIsComplete`。Windows版の知らせで見つけた。
+  - 読み込みの途中で非表示にしたカレンダーは、その結果を保存しない。`testACalendarHiddenWhileItIsReadKeepsWhatItHad`。Windows版の知らせで見つけた。
+- 通常時間割：行を3等分した表で、半分を超える時限が同じ線を持つと、2クラスの合同授業が片方から消えていた（公開していない不具合）。クラスの境目の線を持つ時限があるときは、行の高さの約3割以上離れた線を境目とみなさない。`testSharedLessonsOfEqualPartsStayWhenMostPeriodsHaveTheirLine`。
+- 通常時間割：表の一番下の線と、すぐ下の注記の枠の線が同じ所で途切れていると、注記が授業に混ざっていた（公開版にもあった）。`testANoteBelowAnInterruptedTableLineIsNoPartOfTheLastLesson`。
+- 試験返却：「通常の授業時間」と書かれた期間に入らない日の列があるとき、時刻を推測せずエラーにする（公開版は通常の時刻を付けていた。Android版の知らせで見つけた）。`testAReturnDayOutsideTheNotedDaysIsRefused`。
+- コードを読んだ範囲でiOSでは起きないもの：表の下の欄を最後のクラスの授業として読むこと、日付の寄せ方で返却のPDFを拒否すること、応答しない読み取りを待つ更新確認が終わらないこと、休憩中の授業がウィジェットで先に出ること、通信の上限を超えて読み続けること。
+
 ## 2026-12-26 d1494899 のレビュー後の修正
 
 - LinuxのCI（51961385315、`d1494899`）は成功（Swift 1,046件、Python 610件）。

@@ -193,8 +193,8 @@ actor RegisteredCalendarLibrary {
             // Only what the app uses is saved and compared.
             let changed = previous?.content != saved.content
             try Task.checkCancellation()
-            // The calendar can have been removed while it was read.
-            guard let index = state.calendars.firstIndex(where: { $0.id == id }) else { return state }
+            // The calendar can have been removed or hidden while it was read.
+            guard let index = state.calendars.firstIndex(where: { $0.id == id && $0.shown }) else { return state }
             do { try store.save(saved, of: id) } catch { throw CalendarSourceFailure.storage }
             if let renewed {
                 var calendars = state.calendars
@@ -207,7 +207,7 @@ actor RegisteredCalendarLibrary {
         } catch is CancellationError {
             return state
         } catch {
-            guard state.calendars.contains(where: { $0.id == id }) else { return state }
+            guard state.calendars.contains(where: { $0.id == id && $0.shown }) else { return state }
             state.statuses[id, default: Status()].failure = (error as? LocalizedError)?.errorDescription ?? CalendarSourceFailure.service.errorDescription
         }
         state.revision += 1

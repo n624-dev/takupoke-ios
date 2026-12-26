@@ -83,7 +83,7 @@ struct CalendarFile: Sendable {
         let sequence: Int
         var replaces: Moment?
         /// Whether it also replaces every later one, in a way that is not known.
-        let replacesLater: Bool
+        var replacesLater: Bool
         let rule: CalendarRecurrence?
         /// The last start of the repetition, when it has an end.
         let end: End?
@@ -265,7 +265,12 @@ struct CalendarFile: Sendable {
             let same = (sameDay[key] ?? []).filter { index in
                 latest[index]?.replaces.map { $0.isDate || replaced.isDate || $0.instant == replaced.instant } ?? false
             }
-            if same.contains(where: { latest[$0].map { $0.sequence > change.sequence } ?? false }) { continue }
+            // Another version of this one start does not bring back the later ones.
+            if same.contains(where: { latest[$0].map { $0.sequence > change.sequence } ?? false }) {
+                if change.replacesLater { for index in same { latest[index]?.replacesLater = true } }
+                continue
+            }
+            if same.contains(where: { latest[$0]?.replacesLater == true }) { change.replacesLater = true }
             for index in same { latest[index] = nil }
             sameDay[key, default: []].append(latest.count)
             latest.append(change)
@@ -637,12 +642,17 @@ struct OwnCalendarAddress: Sendable {
               case let name = String(decoding: line[..<first], as: UTF8.self).trimmingCharacters(in: .whitespaces).uppercased(),
               ["SUMMARY", "LOCATION", "UID", "NAME", "X-WR-CALNAME"].contains(name)
         else { return line }
-        var result = Array(line[...first]), run: [UInt8] = []
+        // The value starts at the first colon outside quotes.
+        var quoted = false, value = first
+        while value < line.count, quoted || line[value] != UInt8(ascii: ":") {
+            if line[value] == UInt8(ascii: "\"") { quoted.toggle() }
+            value += 1
+        }
+        var result = Array(line[...first]), run: [UInt8] = [], index = first + 1
         func end() {
-            result += cleared(run, marks: name == "UID")
+            result += cleared(run, marks: name == "UID" && index > value)
             run.removeAll(keepingCapacity: true)
         }
-        var index = first + 1
         while index < line.count {
             let byte = line[index], next = index + 1 < line.count ? line[index + 1] : 0
             if byte == UInt8(ascii: "\\"), next == UInt8(ascii: "n") || next == UInt8(ascii: "N") {
@@ -651,7 +661,7 @@ struct OwnCalendarAddress: Sendable {
                 index += 2
                 continue
             }
-            if byte <= 32 || byte >= 127 || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
+            if index == value || byte <= 32 || byte >= 127 || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
                 end()
                 result.append(byte)
             } else { run.append(byte) }
@@ -661,32 +671,19 @@ struct OwnCalendarAddress: Sendable {
         return result
     }
 
-    /// The run without the address. Words joined to it by a colon stay. Two events with the same identifier must keep the
-    /// same one, and others their own, so `marks` leaves a mark there that does not tell the address.
+    /// The run without the address. Plain words joined before it by a colon stay, and everything after it goes: an address can
+    /// itself have colons, and what follows one can be a part of the secret. Two events with the same identifier must keep
+    /// the same one, and others their own, so `marks` leaves a mark there that does not tell the address.
     private func cleared(_ run: [UInt8], marks: Bool) -> [UInt8] {
         guard holds(run) else { return run }
-        let colon = UInt8(ascii: ":")
-        var parts: [ArraySlice<UInt8>] = [], start = 0
-        for index in run.indices.dropLast() where run[index] == colon {
-            // The colon of an address before its slashes or its port divides no words.
-            let next = run[index + 1]
-            if next == UInt8(ascii: "/") || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(next) { continue }
-            parts.append(run[start..<index])
-            start = index + 1
+        var start = 0
+        for _ in 0..<8 {
+            guard let colon = run[start...].firstIndex(of: UInt8(ascii: ":")),
+                  run[start..<colon].allSatisfy({ byte in Character(Unicode.Scalar(byte)).isLetter || (48...57).contains(byte) || byte == UInt8(ascii: "-") || byte == UInt8(ascii: "_") }),
+                  colon + 1 < run.count, run[colon + 1] != UInt8(ascii: "/"), holds(Array(run[(colon + 1)...])) else { break }
+            start = colon + 1
         }
-        parts.append(run[start...])
-        func joined(_ range: Range<Int>) -> [UInt8] { Array(parts[range].joined(separator: [colon])) }
-        func mark(_ removed: [UInt8]) -> [UInt8] { marks ? Array(SHA256.hash(data: Data(removed)).hexadecimal.utf8) : [] }
-        guard parts.count <= 32 else { return mark(run) }
-        // An address can itself have colons, so the fewest parts which still hold it are taken out.
-        var first = 0, last = parts.count
-        while first + 1 < last, holds(joined(first + 1..<last)) { first += 1 }
-        while first + 1 < last, holds(joined(first..<last - 1)) { last -= 1 }
-        var result: [UInt8] = []
-        if first > 0 { result += cleared(joined(0..<first), marks: marks) + [colon] }
-        result += mark(joined(first..<last))
-        if last < parts.count { result += [colon] + cleared(joined(last..<parts.count), marks: marks) }
-        return result
+        return Array(run[..<start]) + (marks ? Array(SHA256.hash(data: Data(run[start...])).hexadecimal.utf8) : [])
     }
 
     private func holds(_ run: [UInt8]) -> Bool {
@@ -694,14 +691,17 @@ struct OwnCalendarAddress: Sendable {
         let text = Self.canonical(String(decoding: run, as: UTF8.self))
         if keys.contains(where: text.contains) { return true }
         func isPart(_ character: Character) -> Bool { character.isLetter || character.isNumber || character == "-" || character == "_" }
+        // A space can only have been written as %20 here. It goes on with the name of a file, except in an address inside another one.
+        let isNested = String(decoding: run, as: UTF8.self).lowercased().contains("%2f")
         var rest = text.startIndex..<text.endIndex
         while let found = text.range(of: whole, range: rest) {
             // The end of a longer host name, or a longer path, leads somewhere else.
             let before = found.lowerBound == text.startIndex ? nil : text[text.index(before: found.lowerBound)]
             let after = found.upperBound == text.endIndex ? nil : text[found.upperBound]
-            // A dot ends a sentence, or goes on with the ending of another file.
-            let goesOn = after == "." && text[found.upperBound...].dropFirst().first.map(isPart) == true
-            if before.map({ isPart($0) || $0 == "." }) != true, after.map({ isPart($0) || $0 == "/" }) != true, !goesOn { return true }
+            // A dot or a slash can also end the address in a sentence, or goes on with another file.
+            let goesOn = (after == "." || after == "/" || (after == " " && !isNested)) &&
+                text[found.upperBound...].dropFirst().first.map { isPart($0) || "%~@+$(".contains($0) } == true
+            if before.map({ isPart($0) || $0 == "." }) != true, after.map(isPart) != true, !goesOn { return true }
             rest = text.index(after: found.lowerBound)..<text.endIndex
         }
         return false

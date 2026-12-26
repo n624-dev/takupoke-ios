@@ -727,6 +727,17 @@ final class SpecialScheduleTests: XCTestCase {
             }
         }
     }
+    /// A day which the note about the usual times does not name has unknown times.
+    func testAReturnDayOutsideTheNotedDaysIsRefused() throws {
+        for (days, valid) in [([1, 2, 3, 6, 5], false), ([3, 4, 2, 5, 6], false), ([1, 2, 4, 3, 5], true)] {
+            let page = returnPageWithSplitCell(dateDays: days)
+            func parse() throws -> SpecialScheduleAnalysis {
+                try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf")
+            }
+            if valid { XCTAssertEqual(try parse().coveredDates.count, 5) } else { XCTAssertThrowsError(try parse(), "\(days)") }
+        }
+    }
+
     func testUnevenReturnGradeBandsBindTheLastDepartmentAndBothAdvancedRows() throws {
         let page = returnPageWithUnevenGradeBands()
         for result in [

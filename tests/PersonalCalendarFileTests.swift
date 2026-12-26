@@ -222,6 +222,13 @@ final class PersonalCalendarFileTests: XCTestCase {
         XCTAssertEqual(file.unreadable, 0)
         XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00"])
         XCTAssertEqual(try events(calendar(cancelled)).events.map(text), [])
+        // The first of them can be moved afterwards; the later ones stay cancelled, in whatever order the file has them.
+        let master = "UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=4"
+        let moved = "UID:a\nSEQUENCE:3\nRECURRENCE-ID:20320402T090000\nDTSTART:20320402T150000"
+        for parts in [[master, cancelled, moved], [moved, cancelled, master]] {
+            let file = try CalendarFile(Data(("BEGIN:VCALENDAR\n" + parts.map { "BEGIN:VEVENT\n\($0)\nEND:VEVENT\n" }.joined() + "END:VCALENDAR\n").utf8))
+            XCTAssertEqual(try events(file).events.map { String(text($0).prefix(11)) }.sorted(), ["04-01 09:00", "04-02 15:00"])
+        }
     }
 
     func testAnotherStartKeepsItsOwnLength() throws {

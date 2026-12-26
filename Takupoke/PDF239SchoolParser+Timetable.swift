@@ -47,6 +47,7 @@ extension PDF239SchoolParser {
             let tops = PDFTimetableRowTop.boundary(near: row.top, labelY: y, height: height, columns: header.map(\.cx), lines: page.lines, betweenClasses: classIndex > 0)
             let bottoms = PDFTimetableRowTop.boundary(near: row.bottom, labelY: y, height: height, columns: header.map(\.cx), lines: page.lines,
                                                       betweenClasses: classIndex < classRows.count - 1)
+            let classBottom = row.bottom
             // The row reaches as far as its furthest period; each period keeps its own edges below.
             row.top = tops.min() ?? row.top
             row.bottom = bottoms.max() ?? row.bottom
@@ -67,6 +68,8 @@ extension PDF239SchoolParser {
                     // Above the first row is only the header band, even in a cell without its lower line.
                     var content = box
                     if classIndex == 0 { content.top = max(box.top, area.top) }
+                    if classIndex == classRows.count - 1, box.top < classBottom - 2, classBottom < box.bottom,
+                       PDFTimetableRowTop.isInterrupted(at: classBottom, x: h.cx, lines: page.lines) { content.bottom = classBottom }
                     guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(
                         content, of: area, above: classIndex > 0, below: classIndex < classRows.count - 1) else { continue }
                     var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
@@ -170,6 +173,12 @@ enum PDFTimetableRowTop {
         return header?.compactMap { $0 }.min() ?? own
     }
 
+    /// A short gap in the lower line of the table does not open the last lesson to a note below it.
+    static func isInterrupted(at y: Double, x: Double, lines: [PDFRule]) -> Bool {
+        let line = lines.filter { $0.horizontal && abs($0.y1 - y) <= 1 }
+        return line.contains { $0.x1 < x && x - 3 <= $0.x2 } && line.contains { $0.x2 > x && $0.x1 <= x + 3 }
+    }
+
     /// The class line can lie some points off the line which separates the lessons of two classes.
     /// A period with a line on the class line keeps it, and the others follow the line which most of them share.
     /// When most periods share no line, or a nearer line and a longer one contradict each other, the class line decides: a cell beside it belongs to the class it overlaps most.
@@ -226,8 +235,9 @@ enum PDFTimetableRowTop {
                 return (parts, found.count, found.map { abs($0 - y) }.min() ?? .infinity, furthest ?? .infinity)
             }.filter { level in
                 // Further off most of all periods must have the line: such a line of a few periods divides their lesson.
+                // Where some periods have the class line, a line that far off always divides lessons, also in equal parts.
                 level.count * 2 > columns.count - owners && (level.count + owners) * 2 > columns.count &&
-                    (level.count * 2 > columns.count || level.furthest < part)
+                    (owners == 0 && level.count * 2 > columns.count || level.furthest < part)
             }
         }
         var candidates = shared(within: 10)

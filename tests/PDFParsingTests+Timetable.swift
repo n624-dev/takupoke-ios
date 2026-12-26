@@ -403,6 +403,32 @@ extension PDFParsingTests {
             .filter { $0.names.subject == "架空科目W" }.map(\.className).sorted(), ["1_ZZ", "1_ZZ", "2_YY", "2_YY"])
     }
 
+    /// Shared lessons in rows of three equal parts can have the same line in most periods.
+    func testSharedLessonsOfEqualPartsStayWhenMostPeriodsHaveTheirLine() throws {
+        for right in [580.0, 620, 660, 740] {
+            var page = timetable()
+            page.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+            page.lines += [h(160, 10, 140), h(160, right, 900), h(120, 140, 180), h(140, 140, 180), h(180, 180, right), h(200, 180, right)]
+            page.glyphs += text("架空科目A", x: 184, y: 140) + text("架空科目B", x: 144, y: 180)
+            let lessons = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+            for subject in ["架空科目A", "架空科目B"] {
+                XCTAssertEqual(Set(lessons.filter { $0.names.subject == subject }.map(\.className)), ["1_ZZ", "2_YY"], "\(right) \(subject)")
+            }
+        }
+    }
+
+    /// The lower line of the table and the upper line of a note below it can be interrupted at the same place.
+    func testANoteBelowAnInterruptedTableLineIsNoPartOfTheLastLesson() throws {
+        var page = timetable()
+        page.lines.removeAll { ($0.horizontal && $0.y1 == 280) || ($0.vertical && $0.y1 == 100 && $0.x1 > 100 && $0.x1 < 900) }
+        page.lines += (0..<19).map { v(140 + Double($0) * 40, 100, 220) }
+        page.lines += [h(280, 10, 188.75), h(280, 191.25, 900), h(284, 100, 188.75), h(284, 191.25, 900), h(300, 100, 900), v(100, 280, 300), v(900, 280, 300)]
+        page.glyphs += text("架空注記", x: 480, y: 292)
+        let last = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "AI_3" }
+        XCTAssertEqual(last.count, 40)
+        XCTAssertTrue(last.allSatisfy { $0.names == TimetableLessonNames(subject: "架空科目Z", teacher: "", room: "") })
+    }
+
     /// Periods whose line lies on the class line keep it although most periods share another one.
     func testEachPeriodKeepsItsOwnBoundary() {
         let columns = (0..<40).map { Double($0) * 10 + 5 }

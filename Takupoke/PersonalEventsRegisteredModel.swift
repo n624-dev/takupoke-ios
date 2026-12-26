@@ -250,8 +250,8 @@ final class RegisteredCalendarsModel: ObservableObject {
     private func update(_ id: UUID, at date: Date) async {
         let snapshot = await library.update(id)
         updating.remove(id)
-        // A reading that was stopped is due again.
-        if !Task.isCancelled { attempts[id] = date }
+        // A reading that was stopped, or whose calendar was hidden meanwhile, is due again.
+        if !Task.isCancelled, snapshot.calendars.contains(where: { $0.id == id && $0.shown }) { attempts[id] = date }
         apply(snapshot)
     }
 
