@@ -95,6 +95,8 @@ final class MaterialsModel: ObservableObject {
         for source in sources { checkOperations[source] = (id, now) }
     }
     private var pendingSelections = PendingFileSelections<MaterialKind, ScopedMaterialSelection>()
+    /// Files the user selected whose reading has not begun.
+    var queuedSelections: Set<String> { Set(pendingSelections.kinds.map(\.rawValue)) }
     @Published var fileRefreshQueue = FileRefreshQueue()
     private var pipelineEvents: AnyCancellable?
     private var pipelineObservation: FilePipeline.Observation?
@@ -255,6 +257,8 @@ final class MaterialsModel: ObservableObject {
             }
             return
         }
+        // A check whose run has its answer by now, from a selection that just ended for example, is not started.
+        if !pendingManualChecks.isEmpty { FileCheckCenter.shared.settle() }
         if !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) &&
             !($0 == .changes && schoolYearIsBeingEdited) && acceptsChangeYear($0) }) {
             pendingManualRefresh.remove(kind); refresh(kind)

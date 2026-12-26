@@ -274,6 +274,16 @@ final class FileCheckRunTests: XCTestCase {
         followed.adopt(operations: [.timetable: (after.requestID, after.startedAt)])
         followed.update(statuses: [.timetable: after], ended: [.timetable: [own, ended, after]])
         XCTAssertEqual(followed.outcome(.timetable), .cancelled)
+        // The selection waits for another file of the same batch.
+        var queued = FileCheckRun(sources: [.timetable, .changes], startedAt: start)
+        let other = status(.acquiring, finished: false)
+        queued.adopt(operations: [.timetable: (own.requestID, own.startedAt), .changes: (other.requestID, other.startedAt)])
+        queued.update(statuses: [.timetable: own, .changes: other], selecting: [.timetable])
+        XCTAssertFalse(queued.outcome(.timetable).isFinished)
+        let chosen = status(.succeeded, reason: .selection, startedAfter: 9)
+        queued.update(statuses: [.timetable: chosen, .changes: status(.unchanged, request: other.requestID)], ended: [.timetable: [own, chosen]])
+        XCTAssertEqual(queued.outcome(.timetable), .replaced)
+        XCTAssertEqual(queued.outcome(.changes), .unchanged)
         // A selection that ran out of time is tried again.
         var timedOut = status(.timedOut, reason: .selection, startedAfter: 6.1, finished: false, request: second.requestID)
         timedOut.waitingForWorker = true

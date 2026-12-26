@@ -349,7 +349,7 @@ struct CalendarFile: Sendable {
                 let excluded = try Self.time($0, zone: zone)
                 return start.isDate ? excluded.wholeDay(in: start.zone) : excluded
             }
-            for property in hasUnknownExceptions ? [] : values("RDATE") {
+            for property in hasUnknownExceptions || (rule == nil && !rules.isEmpty) ? [] : values("RDATE") {
                 let parts = property.value.components(separatedBy: "/")
                 func time(_ text: String) throws -> Moment { try Self.time(Property(name: "RDATE", parameters: property.parameters, value: text), zone: zone) }
                 var begins = try time(parts[0])

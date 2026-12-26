@@ -1,3 +1,11 @@
+## 2026-12-26 562b4354 のレビュー後の修正
+
+- LinuxのCI（51949428287、`562b4354`）は成功（Swift 1,039件、Python 610件）。
+- 一番下のクラス：下の線が太い縦線の内側で終わっていても、授業を残す。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 更新確認：同じ画面更新の間に別の確認が続いても、先の確認の結果を取り違えない（画面だけ）。選び直しがほかのファイルの終わりを待つ間は、中止と決めない（`testAQueuedCheckWaitsForTheEndOfASelection`）。
+  選び直した直後に、要らなくなった順番待ちの確認で読み直さない（画面だけ）。この3つは公開版にもあった。
+- カレンダーのファイル：読めない繰り返しでは、追加の日付（RDATE）も出さず、最初の1回だけを出す。`PersonalCalendarFileTests`。
+
 ## 2026-12-26 83a6c9f0 のレビュー後の修正
 
 - LinuxのCI（51947989042、`83a6c9f0`）は成功（Swift 1,039件、Python 610件）。

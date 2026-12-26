@@ -88,12 +88,13 @@ struct FileCheckRun: Equatable, Sendable {
     /// (an older operation) is not this run's answer, however it ended.
     /// `ended` holds the requests that already ended, so another operation that started on the
     /// file since then does not hide this run's answer.
+    /// `selecting` holds the files whose selection waits for another file and has no status yet.
     mutating func update(statuses: [Source: FilePipeline.Status], ended: [Source: [FilePipeline.Status]] = [:],
-                         cancelled: Bool = false, at date: Date = Date()) {
+                         cancelled: Bool = false, selecting: Set<Source> = [], at date: Date = Date()) {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
             if cancelled { stopped.insert(source) }
-            guard let status = answer(source, current: statuses[source], ended: ended[source] ?? []) else {
+            guard let status = answer(source, current: statuses[source], ended: ended[source] ?? [], selecting: selecting.contains(source)) else {
                 // A stopped reading without a status (its school year was closed, for example) has nothing left to report.
                 if stopped.contains(source) { outcomes[source] = .cancelled }
                 continue
@@ -109,7 +110,7 @@ struct FileCheckRun: Equatable, Sendable {
         }
     }
 
-    private func answer(_ source: Source, current: FilePipeline.Status?, ended: [FilePipeline.Status]) -> FilePipeline.Status? {
+    private func answer(_ source: Source, current: FilePipeline.Status?, ended: [FilePipeline.Status], selecting: Bool) -> FilePipeline.Status? {
         let recent = (ended + [current].compactMap { $0 }).filter { $0.startedAt >= startedAt }
         let selection = recent.last { $0.reason == .selection }
         // The first selection that took another file, even one that could not be read. A selection that still runs, failed
@@ -123,6 +124,7 @@ struct FileCheckRun: Equatable, Sendable {
         // Selecting a file stops its check first, so that cancellation is part of the selection.
         guard own.stage == .cancelled else { return own }
         if let selected { return selected }
+        if selecting { return nil }
         // Whether the selection takes another file is known when it ends. One that was stopped while it hangs is not waited for.
         if let selection, selection.requestFinishedAt == nil, !(selection.stage == .cancelled && selection.isHeldByWorker) { return nil }
         return own

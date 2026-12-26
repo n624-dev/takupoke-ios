@@ -878,6 +878,7 @@ final class MaterialWorker {
     func analyzePDF(kind: MaterialKind, control: AcquisitionControl) throws { pdfs.append(kind) }
 }
 QUEUE
+@MainActor final class FileCheckCenter { static let shared = FileCheckCenter(); func settle() {} }
 @MainActor final class MaterialsModel {
     var retired = false, busy = false, failed = false, message: String?
     var automaticChangeSchoolYear: Int? = nil

@@ -70,6 +70,8 @@ final class SpecialSchedulesModel: ObservableObject {
     /// Saved files still have to be read again when the running operation ends.
     var waitsToRenew = false
     private var pendingSelections = PendingFileSelections<SpecialScheduleKind, ScopedMaterialSelection>()
+    /// Files the user selected whose reading has not begun.
+    var queuedSelections: Set<String> { Set(pendingSelections.kinds.map(\.rawValue)) }
     @Published var fileRefreshQueue = FileRefreshQueue()
     private var pipelineEvents: AnyCancellable?
     private var pipelineObservation: FilePipeline.Observation?
@@ -205,6 +207,8 @@ final class SpecialSchedulesModel: ObservableObject {
         guard !retired, let selected = pendingSelections.take(busy: busy, blocked: { kind in
             FilePipeline.shared.isRecovering(kind.rawValue) || fileMonitor.isRegistering(kind.rawValue)
         }) else {
+            // A check whose run has its answer by now, from a selection that just ended for example, is not started.
+            if !pendingManualChecks.isEmpty { FileCheckCenter.shared.settle() }
             if !retired, !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) }) {
                 pendingManualRefresh.remove(kind); refresh(kind)
             } else if !retired, !busy, let kind = pendingManualChecks.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) }) {

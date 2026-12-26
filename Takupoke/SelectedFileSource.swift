@@ -100,6 +100,7 @@ struct FileContentChangeGate {
 /// The model drains these before starting another automatic refresh.
 struct PendingFileSelections<Kind, Selection> {
     private var items: [(kind: Kind, selection: Selection)] = []
+    var kinds: [Kind] { items.map(\.kind) }
 
     mutating func append(_ selection: Selection, kind: Kind) {
         items.append((kind, selection))

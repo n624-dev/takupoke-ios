@@ -124,7 +124,8 @@ final class PersonalCalendarFileTests: XCTestCase {
 
     func testAnUnreadableRepetitionKeepsOnlyTheCertainStart() throws {
         for line in ["RRULE:FREQ=HOURLY", "RRULE:FREQ=DAILY;BYHOUR=9,15", "RRULE:FREQ=DAILY;COUNT=2;UNTIL=20320501", "RRULE:FREQ=WEEKLY;BYDAY=2MO",
-                     "RRULE:INTERVAL=2", "RRULE:FREQ=DAILY;UNTIL=soon", "RRULE:FREQ=DAILY\nRRULE:FREQ=WEEKLY", "EXRULE:FREQ=DAILY"] {
+                     "RRULE:INTERVAL=2", "RRULE:FREQ=DAILY;UNTIL=soon", "RRULE:FREQ=DAILY\nRRULE:FREQ=WEEKLY", "EXRULE:FREQ=DAILY",
+                     "RRULE:FREQ=HOURLY;COUNT=3\nRDATE:20320408T090000"] {
             let file = try calendar("UID:a\nDTSTART:20320401T090000\n" + line)
             XCTAssertEqual(file.unreadable, 1, line)
             XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00"], line)

@@ -200,7 +200,8 @@ enum PDFTimetableRowTop {
                 // borders go on to both sides of it. Some periods can share the cell; a band over all of them is not a lesson.
                 let goesOn = spans.contains { span in
                     guard span.left - 0.8 <= x && x <= span.right + 0.8 else { return false }
-                    let beside = borders.filter { span.left - 1 <= $0 && $0 <= span.right + 1 }
+                    // The line can end at the inner side of thick borders.
+                    let beside = borders.filter { span.left - 3 <= $0 && $0 <= span.right + 3 }
                     guard let left = beside.filter({ $0 < x }).max(), let right = beside.filter({ $0 > x }).min() else { return span.y - y <= 10 }
                     return columns.contains { $0 < left || right < $0 }
                 }

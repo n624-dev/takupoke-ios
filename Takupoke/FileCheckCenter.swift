@@ -41,6 +41,8 @@ final class FileCheckCenter: ObservableObject {
     @discardableResult
     func checkSelectedFiles(materials: MaterialsModel, specials: SpecialSchedulesModel, scope: Scope = .selectedFiles) -> UUID? {
         attach(materials, specials)
+        // The models only know the last check of each file, so the open runs take theirs before a new one starts.
+        refresh(finishing: false)
         let started = Date()
         let regular = materials.checkForUpdates()
         let special = specials.checkForUpdates()
@@ -68,6 +70,8 @@ final class FileCheckCenter: ObservableObject {
     /// 「このファイルの更新を確認」.
     func check(_ source: Source, materials: MaterialsModel? = nil, specials: SpecialSchedulesModel? = nil) {
         attach(materials, specials)
+        // The models only know the last check of each file, so the open runs take theirs before a new one starts.
+        refresh(finishing: false)
         let started = Date()
         let result: (requested: Set<Source>, deferred: Set<Source>)?
         switch source {
@@ -179,17 +183,18 @@ final class FileCheckCenter: ObservableObject {
         let idle = materials?.busy != true && specials?.busy != true
         let pending = Set((materials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []) +
                           (specials?.pendingManualChecks.compactMap { Source(rawValue: $0.rawValue) } ?? []))
+        let selecting = Set((materials?.queuedSelections ?? []).union(specials?.queuedSelections ?? []).compactMap(Source.init(rawValue:)))
         let operations = (materials?.checkOperations ?? [:]).merging(specials?.checkOperations ?? [:]) { $1 }
         let now = Date()
         func advanced(_ run: FileCheckRun) -> FileCheckRun {
             var run = run
             run.adopt(operations: operations)
-            run.update(statuses: statuses, ended: observation.requested, cancelled: cancelled.contains(run.id))
+            run.update(statuses: statuses, ended: observation.requested, cancelled: cancelled.contains(run.id), selecting: selecting)
             guard finishing else { return run }
             // A file that never reached the pipeline while everything is idle has no answer to
             // wait for. A queue that stays idle without moving does not keep the run open forever.
             let stalled = !run.isFinished && idle && active.subtracting(held).isDisjoint(with: run.sources)
-            if stalled && pending.isDisjoint(with: run.sources) && held.isDisjoint(with: run.sources) {
+            if stalled && pending.union(selecting).isDisjoint(with: run.sources) && held.isDisjoint(with: run.sources) {
                 run.finishRemaining()
             } else {
                 // Counted from the last time a file of this run finished, so a model that is
@@ -217,12 +222,22 @@ final class FileCheckCenter: ObservableObject {
             let next = advanced(run)
             if next != run { singleFiles[source] = next }
         }
-        guard finishing else { return }
-        // A queued check whose run ended meanwhile, stopped or given up, would read the file for nobody.
-        for source in pending where !allRuns.contains(where: { $0.needsQueuedCheck(source) }) {
-            if let kind = MaterialKind(rawValue: source.rawValue) { materials?.pendingManualChecks.remove(kind) }
-            if let kind = SpecialScheduleKind(rawValue: source.rawValue) { specials?.pendingManualChecks.remove(kind) }
+        if finishing { dropUnneededChecks() }
+    }
+
+    /// Reads the answers there are now, before a model starts a check that waited.
+    func settle() {
+        refresh(finishing: false)
+        dropUnneededChecks()
+    }
+
+    /// A queued check whose run ended meanwhile, answered, stopped or given up, would read the file for nobody.
+    private func dropUnneededChecks() {
+        func needed(_ rawValue: String) -> Bool {
+            Source(rawValue: rawValue).map { source in allRuns.contains { $0.needsQueuedCheck(source) } } ?? false
         }
+        if let materials { materials.pendingManualChecks = materials.pendingManualChecks.filter { needed($0.rawValue) } }
+        if let specials { specials.pendingManualChecks = specials.pendingManualChecks.filter { needed($0.rawValue) } }
     }
 }
 
