@@ -41,6 +41,8 @@ actor RegisteredCalendarLibrary {
     enum Original: Sendable {
         case address(URL)
         case file(name: String, content: Data, bookmark: Data)
+
+        var address: URL? { if case .address(let url) = self { return url } else { return nil } }
     }
 
     private let store: RegisteredCalendarStore
@@ -59,7 +61,13 @@ actor RegisteredCalendarLibrary {
     }
 
     func open() async -> Snapshot {
-        guard !state.isOpen else { return state }
+        if state.isOpen {
+            if state.cleanupFailed {
+                cleanUp()
+                if !state.cleanupFailed { state.revision += 1 }
+            }
+            return state
+        }
         let calendars: [RegisteredCalendar]
         do { calendars = try store.load() } catch {
             if !state.failed { state.failed = true; state.revision += 1 }
@@ -67,7 +75,7 @@ actor RegisteredCalendarLibrary {
         }
         var read: [UUID: (CalendarFile, Date)] = [:]
         for calendar in calendars {
-            guard let saved = store.content(of: calendar.id), let file = try? await Self.parse(saved.content) else { continue }
+            guard let saved = store.content(of: calendar.id), let file = try? await Self.parse(saved.content).file else { continue }
             read[calendar.id] = (file, saved.fetchedAt)
         }
         // Another call can have opened it while the contents were parsed.
@@ -108,12 +116,13 @@ actor RegisteredCalendarLibrary {
     /// Reads the calendar first and registers it only when that works.
     func add(_ original: Original, name: String) async throws -> Snapshot {
         try requireNew(original)
-        let content: SavedCalendar
+        var content: SavedCalendar
         switch original {
         case .address(let url): content = try await feed.download(url, saved: nil)
         case .file(_, let data, _): content = SavedCalendar(fetchedAt: now(), content: data)
         }
-        let file = try await Self.parse(content.content)
+        let file: CalendarFile
+        (file, content.content) = try await Self.parse(content.content, from: original.address)
         try Task.checkCancellation()
         // The same calendar can have been added while this one was read.
         try requireNew(original)
@@ -166,7 +175,7 @@ actor RegisteredCalendarLibrary {
         do {
             // Without readable events there is nothing that an unchanged answer could keep.
             let previous = files[id] == nil ? nil : store.content(of: id)
-            let saved: SavedCalendar, renewed: Data?
+            var saved: SavedCalendar, renewed: Data?, source: URL?
             if let bookmark = calendar.bookmark {
                 let read = try await feed.read(bookmark: bookmark)
                 (saved, renewed) = (SavedCalendar(fetchedAt: now(), content: read.content), read.renewed)
@@ -174,23 +183,25 @@ actor RegisteredCalendarLibrary {
                 let address: String?
                 do { address = try secrets.address(for: id) } catch { throw CalendarSourceFailure.addressUnavailable }
                 guard let address, let url = try? CalendarAddress.read(address) else { throw CalendarSourceFailure.addressLost }
-                (saved, renewed) = (try await feed.download(url, saved: previous), nil)
+                source = url
+                saved = try await feed.download(url, saved: previous)
             }
-            let changed = previous?.content != saved.content
             let file: CalendarFile
-            if !changed, let kept = files[id] { file = kept } else { file = try await Self.parse(saved.content) }
+            if previous?.content == saved.content, let kept = files[id] { file = kept } else {
+                (file, saved.content) = try await Self.parse(saved.content, from: source)
+            }
+            // Only what the app uses is saved and compared.
+            let changed = previous?.content != saved.content
             try Task.checkCancellation()
             // The calendar can have been removed while it was read.
             guard let index = state.calendars.firstIndex(where: { $0.id == id }) else { return state }
-            do {
-                try store.save(saved, of: id)
-                if let renewed {
-                    var calendars = state.calendars
-                    calendars[index].bookmark = renewed
-                    try store.save(calendars)
-                    state.calendars = calendars
-                }
-            } catch { throw CalendarSourceFailure.storage }
+            do { try store.save(saved, of: id) } catch { throw CalendarSourceFailure.storage }
+            if let renewed {
+                var calendars = state.calendars
+                calendars[index].bookmark = renewed
+                // The old bookmark still finds the file, and the next reading renews it again.
+                if (try? store.save(calendars)) != nil { state.calendars = calendars }
+            }
             keep(file, of: id, at: saved.fetchedAt)
             if changed { state.contentRevision += 1 }
         } catch is CancellationError {
@@ -216,11 +227,10 @@ actor RegisteredCalendarLibrary {
 
     /// Also deletes what an earlier attempt or an earlier installation of the app has left.
     private func cleanUp() {
-        do {
-            try store.keepOnly(Set(state.calendars.map(\.id)))
-            try secrets.keepOnly(Set(state.calendars.filter { !$0.isFile }.map(\.id)))
-            state.cleanupFailed = false
-        } catch { state.cleanupFailed = true }
+        // One that fails does not keep the other from being deleted.
+        let contents = Result { try store.keepOnly(Set(state.calendars.map(\.id))) }
+        let addresses = Result { try secrets.keepOnly(Set(state.calendars.filter { !$0.isFile }.map(\.id))) }
+        if case .success = contents, case .success = addresses { state.cleanupFailed = false } else { state.cleanupFailed = true }
     }
 
     private func requireNew(_ original: Original) throws {
@@ -244,7 +254,14 @@ actor RegisteredCalendarLibrary {
     }
 
     /// Outside the actor, so that the events of other calendars stay available meanwhile.
-    private nonisolated static func parse(_ data: Data) async throws -> CalendarFile {
-        try CalendarFile(data) { try Task.checkCancellation() }
+    /// Also returns the lines that the app uses, without the calendar's own address: that belongs in the Keychain only.
+    private nonisolated static func parse(_ data: Data, from address: URL? = nil) async throws -> (file: CalendarFile, content: Data) {
+        var secret: String?
+        if let address, address.path.count > 1 || address.query != nil, let separator = address.absoluteString.range(of: "://") {
+            secret = String(address.absoluteString[separator.upperBound...])
+        }
+        var content = Data()
+        let file = try CalendarFile(data, without: secret, kept: { content = $0 }) { try Task.checkCancellation() }
+        return (file, content)
     }
 }

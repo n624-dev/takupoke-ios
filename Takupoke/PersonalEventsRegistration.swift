@@ -208,13 +208,13 @@ extension PersonalEvent {
         for events in sources {
             let earlier = known
             for event in events {
-                let key = Key(title: event.title, span: event.span)
+                let key = Key(title: event.name ?? event.title, span: event.span)
                 if let index = earlier[key] {
                     // The other source can know the place.
                     let kept = result[index]
                     if kept.location == nil, let location = event.location {
                         result[index] = PersonalEvent(id: kept.id, title: kept.title, calendarTitle: kept.calendarTitle,
-                                                      location: location, span: kept.span, color: kept.color)
+                                                      location: location, span: kept.span, color: kept.color, name: kept.name)
                     }
                     continue
                 }

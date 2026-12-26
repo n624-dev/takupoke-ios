@@ -164,8 +164,8 @@ enum PDFTimetableRowTop {
     }
 
     /// The class line can lie some points off the line which separates the lessons of two classes.
-    /// A period follows the line which most periods share, unless only the class line itself reaches it.
-    /// `agreed` is false when most periods share no line: the owner of a lesson beside it is then unknown.
+    /// A period with a line on the class line keeps it, and the others follow the line which most of them share.
+    /// `agreed` is false when most periods share no line, or a nearer line and a longer one contradict each other: the owner of a lesson beside it is then unknown.
     static func boundary(near y: Double, labelY: Double, columns: [Double], lines: [PDFRule], betweenClasses: Bool = true) -> (edges: [Double], agreed: Bool) {
         let unchanged = Array(repeating: y, count: columns.count)
         // The lines on the other side can be as far away as the class name on this side.
@@ -173,7 +173,9 @@ enum PDFTimetableRowTop {
         guard inner.count <= 1000 else { return (unchanged, false) }
         let all = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
         let own = all.map { $0.contains { abs($0 - y) <= 1 } }, owners = own.filter { $0 }.count
-        if owners * 2 > columns.count { return (unchanged, true) }
+        // Most periods end on the class line: without a clear other line so do the rest.
+        let undecided = (unchanged, owners * 2 > columns.count)
+        if owners == columns.count { return undecided }
         // The periods without the class line look for their own. The parts of one line can differ slightly between them.
         func shared(within reach: Double) -> [(parts: [Double?], count: Int, distance: Double)] {
             let levels = zip(all, own).map { lines, own in own ? [] : lines.filter { abs($0 - y) <= reach } }
@@ -190,12 +192,11 @@ enum PDFTimetableRowTop {
             candidates = far.filter { $0.distance <= nearest + 1 }
         }
         guard let best = candidates.max(by: { ($0.count, -$0.distance) < ($1.count, -$1.distance) }),
-              let level = best.parts.compactMap({ $0 }).min() else { return (unchanged, false) }
-        // Two different lines which fit equally well do not decide the boundary.
+              let level = best.parts.compactMap({ $0 }).min() else { return undecided }
+        // The line which most periods share must also be the nearest one; otherwise either could be the boundary.
         guard !candidates.contains(where: { other in
-            other.count == best.count && abs(other.distance - best.distance) <= 0.01 &&
-                abs((other.parts.compactMap { $0 }.min() ?? level) - level) > 1
-        }) else { return (unchanged, false) }
+            other.distance <= best.distance + 0.01 && abs((other.parts.compactMap { $0 }.min() ?? level) - level) > 1
+        }) else { return undecided }
         return (columns.indices.map { own[$0] ? y : best.parts[$0] ?? level }, true)
     }
 

@@ -16,6 +16,8 @@ struct PersonalEvent: Identifiable, Hashable {
     let span: Span
     /// The calendar's own color; nil when it has none.
     var color: PersonalEventColor? = nil
+    /// The title as the calendar holds it, when `title` shows it differently.
+    var name: String? = nil
 }
 
 /// A calendar's color as sRGB components, so that events can leave the calendar store's actor.
@@ -368,6 +370,8 @@ enum PersonalEventSettings {
     static let calendarsKey = "personalEventsCalendars"
     /// Whether a calendar registered in the app is shown (#265); the registrations themselves are in a protected file.
     static let showsRegisteredKey = "personalEventsRegistered"
+    /// Something of a removed calendar is still on the device.
+    static let cleanupKey = "personalEventsCleanup"
     static let showsInTimetableKey = "personalEventsInTimetable"
     static let showsOnHomeKey = "personalEventsOnHome"
     static let showsInWidgetsKey = "personalEventsInWidgets"

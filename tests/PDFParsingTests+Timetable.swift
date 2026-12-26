@@ -167,6 +167,20 @@ extension PDFParsingTests {
         halves.glyphs += text("架空科目U", x: 184, y: 120) + text("架空科目V", x: 184, y: 161)
         XCTAssertEqual(try PDFSchoolParser.parse([halves], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
             .filter { $0.names.subject == "架空科目V" }.map(\.className), ["1_ZZ", "1_ZZ"])
+        // Also when more than half of the periods have it on the class line.
+        var most = timetable()
+        most.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+        most.lines += [h(160, 10, 100), h(168, 100, 420), h(160, 420, 900), h(154, 180, 220)]
+        most.glyphs += text("架空科目U", x: 184, y: 120) + text("架空科目V", x: 184, y: 161)
+        XCTAssertEqual(try PDFSchoolParser.parse([most], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+            .filter { $0.names.subject == "架空科目V" }.map(\.className), ["1_ZZ", "1_ZZ"])
+        // A nearer line of fewer periods and a longer one contradict each other: the class line decides, as before.
+        var two = timetable()
+        two.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+        two.lines += [h(160, 10, 100), h(163, 100, 580), h(169, 100, 860)]
+        two.glyphs += text("架空科目V", x: 184, y: 166)
+        XCTAssertEqual(Set(try PDFSchoolParser.parse([two], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+            .filter { $0.names.subject == "架空科目V" }.map(\.className)), ["2_YY"])
         // Eight periods of the first class have the lower edge of the header band 2.5 points lower.
         var page = timetable()
         page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
@@ -187,12 +201,18 @@ extension PDFParsingTests {
         let halves = PDFTimetableRowTop.boundary(near: 160, labelY: 190, columns: columns, lines: [h(160, 0, 200), h(168, 200, 400)])
         XCTAssertTrue(halves.agreed)
         XCTAssertEqual(halves.edges, Array(repeating: 160, count: 20) + Array(repeating: 168, count: 20))
+        let most = PDFTimetableRowTop.boundary(near: 160, labelY: 190, columns: columns, lines: [h(160, 0, 240), h(168, 240, 400)])
+        XCTAssertEqual(most.edges, Array(repeating: 160, count: 24) + Array(repeating: 168, count: 16))
+        // Without a line of their own, the remaining periods end on the class line of the others.
+        let few = PDFTimetableRowTop.boundary(near: 160, labelY: 190, columns: columns, lines: [h(160, 0, 360)])
+        XCTAssertTrue(few.agreed)
+        XCTAssertEqual(few.edges, Array(repeating: 160, count: 40))
         // A line which only 28 of the 40 periods have is still the one most periods share.
         let partial = PDFTimetableRowTop.boundary(near: 160, labelY: 130, columns: columns, lines: [h(168, 0, 280)])
         XCTAssertTrue(partial.agreed)
         XCTAssertEqual(partial.edges, Array(repeating: 168, count: 40))
         // Two lines at the same distance, or lines of few periods, do not decide.
-        for lines in [[h(156, 0, 400), h(164, 0, 400)], [h(164, 0, 200)], []] {
+        for lines in [[h(156, 0, 400), h(164, 0, 400)], [h(163, 0, 240), h(169, 0, 380)], [h(164, 0, 200)], []] {
             let undecided = PDFTimetableRowTop.boundary(near: 160, labelY: 190, columns: columns, lines: lines)
             XCTAssertFalse(undecided.agreed)
             XCTAssertEqual(undecided.edges, Array(repeating: 160, count: 40))

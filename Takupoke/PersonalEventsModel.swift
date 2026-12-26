@@ -87,7 +87,7 @@ actor EventKitPersonalEventSource: PersonalEventSource {
         return PersonalEvent(id: "\(value.calendarItemIdentifier)|\(start.timeIntervalSinceReferenceDate)",
                              title: title.isEmpty ? String(localized: "（タイトルなし）", comment: "Shown for a calendar event without a title.") : title,
                              calendarTitle: value.calendar?.title ?? "", location: location.isEmpty ? nil : location, span: span,
-                             color: color(value.calendar))
+                             color: color(value.calendar), name: title.isEmpty ? "" : nil)
     }
 }
 
@@ -253,9 +253,11 @@ final class PersonalEventsModel: ObservableObject {
 
     func hide(_ screen: UUID) { shown[screen] = nil }
 
-    /// Reads the registered calendars whose last reading is 15 minutes ago. Nothing is opened without one.
+    /// Reads the registered calendars whose last reading is 15 minutes ago, and finishes a removal. Nothing is opened otherwise.
     func refreshRegistered() async {
-        if showsRegistered { await registered.activate() }
+        guard showsRegistered || defaults.bool(forKey: PersonalEventSettings.cleanupKey) else { return }
+        await registered.activate()
+        if registered.state.isOpen { defaults.set(registered.state.cleanupFailed, forKey: PersonalEventSettings.cleanupKey) }
     }
 
     private func registeredChanged(removed: Bool) {
@@ -263,6 +265,7 @@ final class PersonalEventsModel: ObservableObject {
             showsRegistered = registered.showsAny
             defaults.set(showsRegistered, forKey: PersonalEventSettings.showsRegisteredKey)
         }
+        defaults.set(registered.state.cleanupFailed, forKey: PersonalEventSettings.cleanupKey)
         if removed {
             clearEvents()  // As for a calendar of the device.
             removeWidgetEvents()
@@ -367,15 +370,18 @@ final class PersonalEventsModel: ObservableObject {
             for week in needed.subtracting(weeks).sorted() where !ids.isEmpty || usesRegistered {
                 guard let start = week.dateInJapan(), let end = week.addingDays(7)?.dateInJapan() else { continue }
                 // All-day events use the device's zone; a day on each side covers every offset.
-                var events = ids.isEmpty ? [] : await source.events(in: ids, from: start.addingTimeInterval(-86_400), to: end.addingTimeInterval(86_400))
+                let events = ids.isEmpty ? [] : await source.events(in: ids, from: start.addingTimeInterval(-86_400), to: end.addingTimeInterval(86_400))
                 guard !Task.isCancelled else { return }
+                var sources = [events]
                 if usesRegistered, let next = week.addingDays(7) {
                     // Nil before the device is unlocked; the week is then read at the next activation.
                     guard let found = await registered.events(from: week, to: next), !Task.isCancelled else { return }
-                    events = PersonalEvent.merged([events] + found.sources)
+                    sources += found.sources
                     if !found.complete { complete = false }
                 }
-                for day in (0..<7).compactMap({ week.addingDays($0) }) { result[day] = PersonalEventDay.items(events, on: day) }
+                let days = await Self.items(of: sources, in: week)
+                guard !Task.isCancelled else { return }
+                result.merge(days) { $1 }
                 weeks.insert(week)
             }
             // The permission can be removed while the weeks load.
@@ -400,6 +406,12 @@ final class PersonalEventsModel: ObservableObject {
             if days != result { days = result }
             if changesWidgets && waitingSnapshots == 0 { updateWidgets() }
         }
+    }
+
+    /// Away from the main thread, because a calendar can hold thousands of events.
+    private nonisolated static func items(of sources: [[PersonalEvent]], in week: SchoolDate) async -> [SchoolDate: [PersonalEventDay.Item]] {
+        let events = sources.count == 1 ? sources[0] : PersonalEvent.merged(sources)
+        return (0..<7).compactMap { week.addingDays($0) }.reduce(into: [:]) { $0[$1] = PersonalEventDay.items(events, on: $1) }
     }
 
     private func loseAccess() {

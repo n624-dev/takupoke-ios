@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Security
 import UIKit
@@ -204,7 +205,7 @@ final class RegisteredCalendarsModel: ObservableObject {
     var failures: [RegisteredCalendar] { state.calendars.filter { $0.shown && state.statuses[$0.id]?.failure != nil } }
 
     func open() async {
-        guard !state.isOpen else { return }
+        guard !state.isOpen || state.cleanupFailed else { return }
         if let opening { return await opening.value }
         let task = Task {
             let snapshot = await library.open()
@@ -280,6 +281,7 @@ final class RegisteredCalendarsModel: ObservableObject {
 
     func show(_ id: UUID, _ shown: Bool) async {
         await change(removes: !shown) { try await self.library.edit(id, shown: shown) }
+        startClock()  // Does nothing while no calendar is shown.
         if shown { await refresh(force: false) }
     }
 

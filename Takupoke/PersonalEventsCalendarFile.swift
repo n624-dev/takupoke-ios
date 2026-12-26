@@ -4,7 +4,7 @@ import Foundation
 /// not guessed. The rules are those of the Windows app, and both use the same comparison data.
 struct CalendarFile: Sendable {
     enum Failure: LocalizedError, Equatable {
-        case tooLarge, tooManyEvents, encoding, notCalendar, cutOff
+        case tooLarge, tooManyEvents, encoding, notCalendar, cutOff, unreadable
 
         var errorDescription: String? {
             switch self {
@@ -12,6 +12,7 @@ struct CalendarFile: Sendable {
             case .tooManyEvents: return NSLocalizedString("カレンダーの予定が多すぎます（上限は3万件）。", comment: "Error for a calendar file or shared address.")
             case .encoding: return NSLocalizedString("カレンダーの文字コードを確認できません。UTF-8の.ics形式で書き出してください。", comment: "Error for a calendar file or shared address.")
             case .notCalendar: return NSLocalizedString("カレンダー（.ics形式）として読み取れません。", comment: "Error for a calendar file or shared address.")
+            case .unreadable: return NSLocalizedString("カレンダーの予定を1件も読み取れません。", comment: "Error for a calendar file or shared address whose events all have an unknown format.")
             case .cutOff: return NSLocalizedString("カレンダーが途中で切れています。", comment: "Error for a calendar file or shared address.")
             }
         }
@@ -63,18 +64,24 @@ struct CalendarFile: Sendable {
     private struct Entry: Sendable {
         let uid: String
         let title: String
+        /// The title as the calendar writes it, when it is shown differently.
+        let name: String?
         let location: String?
         let start: Moment
         let length: Length
         let cancelled: Bool
         let sequence: Int
         let replaces: Moment?
+        /// Whether it also replaces every later one, in a way that is not known.
+        let replacesLater: Bool
         let rule: CalendarRecurrence?
         /// The last start of the repetition, when it has an end.
         let end: End?
         var extra: [(start: Moment, length: Length)] = []
         var excluded: [Moment] = []
         var replaced: [Moment] = []
+        /// The repetition is only known before this start.
+        var known: Moment?
 
         enum End: Sendable {
             case day(CalendarDay)
@@ -97,12 +104,18 @@ struct CalendarFile: Sendable {
     private(set) var unreadable = 0
     var count: Int { entries.count }
 
-    init(_ data: Data, check: () throws -> Void = {}) throws {
+    /// `kept` receives the lines which the app uses, so that nothing else has to be saved. `secret` is taken out of them:
+    /// a calendar can name its own address.
+    init(_ data: Data, without secret: String? = nil, kept: ((Data) -> Void)? = nil, check: () throws -> Void = {}) throws {
         guard data.count <= Self.maximumBytes else { throw Failure.tooLarge }
-        let calendars = try Self.components(data, check: check)
-        name = calendars.lazy.map { Self.line(($0.first("X-WR-CALNAME") ?? $0.first("NAME"))?.value, maximum: 60) }.first { !$0.isEmpty }
+        var used = Data()
+        let calendars = try Self.components(data, without: secret, check: check) { if kept != nil { used.append(contentsOf: $0 + [13, 10]) } }
+        // An address is no name.
+        name = calendars.lazy.map { Self.line(($0.first("X-WR-CALNAME") ?? $0.first("NAME"))?.value, maximum: 60) }.first { !$0.isEmpty && !$0.contains("://") }
         color = calendars.lazy.compactMap { Self.color($0.first("X-APPLE-CALENDAR-COLOR")?.value) }.first
         for calendar in calendars { try read(calendar, check: check) }
+        guard !entries.isEmpty || unreadable == 0 else { throw Failure.unreadable }
+        kept?(used)
     }
 
     /// The events which touch the days from `first` to the one before `end`. `complete` is false when some are missing.
@@ -128,7 +141,7 @@ struct CalendarFile: Sendable {
             }
             guard result.count < Self.maximumListed else { complete = false; return }
             result.append(PersonalEvent(id: "\(calendar)|\(entry.uid)|\(key)", title: entry.title, calendarTitle: title,
-                                        location: entry.location, span: span, color: color))
+                                        location: entry.location, span: span, color: color, name: entry.name))
         }
         let deadline = ProcessInfo.processInfo.systemUptime + 5
         for (index, entry) in entries.enumerated() {
@@ -139,7 +152,8 @@ struct CalendarFile: Sendable {
             }
             if entry.cancelled { continue }
             func skipped(_ start: Moment) -> Bool {
-                entry.excluded.contains { $0.isSame(as: start) } || entry.replaced.contains { $0.isSame(as: start) }
+                if let known = entry.known, known.isDate || start.isDate ? start.local.day >= known.local.day : start.instant >= known.instant { return true }
+                return entry.excluded.contains { $0.isSame(as: start) } || entry.replaced.contains { $0.isSame(as: start) }
             }
             if entry.rule == nil && entry.extra.isEmpty {
                 if !skipped(entry.start) { add(entry, entry.start, entry.length) }
@@ -159,7 +173,8 @@ struct CalendarFile: Sendable {
             }
             var seen = Set<Int>()
             let all = starts.map { (Moment(local: $0, isDate: entry.start.isDate, zone: entry.start.zone), entry.length) } + entry.extra
-            for (start, length) in all where start.local >= earliest && start.local <= latest {
+            // Another start can have its own length.
+            for (start, length) in all where start.local <= latest && start.local.adding(seconds: length.longest).seconds >= from - 2 * 86_400 {
                 if seen.insert(start.isDate ? start.local.seconds : start.instant).inserted, !skipped(start) { add(entry, start, length) }
             }
         }
@@ -179,6 +194,7 @@ struct CalendarFile: Sendable {
                 guard let found else { throw Broken() }
                 return found
             }
+            // As in the Windows app, a known place comes first: services often describe it only roughly, such as with today's rules.
             let found = try CalendarZone.known(id) ?? described[id].flatMap { component in
                 do { return try Self.described(component, check: check) } catch is Broken { return nil } catch is CalendarRecurrence.Failure { return nil }
             }
@@ -205,7 +221,11 @@ struct CalendarFile: Sendable {
                 order.append(entry.uid)
             }
         }
-        for key in changedOrder { if let moved = changed[key]?.replaces { masters[key.uid]?.replaced.append(moved) } }
+        for key in changedOrder {
+            guard let change = changed[key], let moved = change.replaces else { continue }
+            masters[key.uid]?.replaced.append(moved)
+            if change.replacesLater, masters[key.uid]?.known.map({ moved.instant < $0.instant }) ?? true { masters[key.uid]?.known = moved }
+        }
         entries += order.compactMap { masters[$0] } + changedOrder.compactMap { changed[$0] }
     }
 
@@ -232,11 +252,13 @@ struct CalendarFile: Sendable {
 
         let uid = component.first("UID")?.value.trimmingCharacters(in: .whitespaces) ?? ""
         var rule: CalendarRecurrence?, end: Entry.End?
-        var incomplete = component.first("EXRULE") != nil
+        // Which starts a rule of exceptions removes is not read, so only the first one is shown.
+        let hasUnknownExceptions = component.first("EXRULE") != nil
+        var incomplete = hasUnknownExceptions
         let rules = component.all("RRULE")
         let replaces = try component.first("RECURRENCE-ID").map { try Self.time($0, zone: zone) }
         if component.first("RECURRENCE-ID")?.parameters["RANGE"] != nil { incomplete = true }
-        if replaces == nil && !rules.isEmpty {
+        if replaces == nil && !rules.isEmpty && !hasUnknownExceptions {
             do {
                 guard rules.count == 1 else { throw Broken() }
                 let parsed = try CalendarRecurrence(rules[0].value, start: start.local)
@@ -252,14 +274,15 @@ struct CalendarFile: Sendable {
                 incomplete = true
             }
         }
-        let title = Self.line(component.first("SUMMARY")?.value, maximum: Self.maximumTitle)
+        let title = Self.line(component.first("SUMMARY")?.value, maximum: Self.maximumTitle), name = Self.unescaped(component.first("SUMMARY")?.value)
         let location = Self.line(component.first("LOCATION")?.value, maximum: Self.maximumTitle)
         var entry = Entry(uid: uid.isEmpty ? fallback : uid,
                           title: title.isEmpty ? NSLocalizedString("（タイトルなし）", comment: "Shown for a calendar event without a title.") : title,
-                          location: location.isEmpty ? nil : location, start: start, length: length,
+                          name: title.isEmpty ? "" : name == title ? nil : name, location: location.isEmpty ? nil : location, start: start, length: length,
                           cancelled: component.first("STATUS")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "CANCELLED",
                           sequence: component.first("SEQUENCE").flatMap { Int($0.value.trimmingCharacters(in: .whitespaces)) } ?? 0,
-                          replaces: replaces, rule: rule, end: end)
+                          replaces: replaces,
+                          replacesLater: component.first("RECURRENCE-ID")?.parameters["RANGE"]?.uppercased() == "THISANDFUTURE", rule: rule, end: end)
         if replaces == nil {
             func values(_ name: String) -> [Property] {
                 component.all(name).flatMap { property in
@@ -267,7 +290,7 @@ struct CalendarFile: Sendable {
                 }
             }
             entry.excluded = try values("EXDATE").map { try Self.time($0, zone: zone) }
-            for property in values("RDATE") {
+            for property in hasUnknownExceptions ? [] : values("RDATE") {
                 let parts = property.value.components(separatedBy: "/")
                 func time(_ text: String) throws -> Moment { try Self.time(Property(name: "RDATE", parameters: property.parameters, value: text), zone: zone) }
                 let begins = try time(parts[0])
@@ -397,7 +420,7 @@ struct CalendarFile: Sendable {
         "DAYLIGHT": ["DTSTART", "TZOFFSETFROM", "TZOFFSETTO", "RRULE", "RDATE"]
     ]
 
-    private static func components(_ data: Data, check: () throws -> Void) throws -> [Component] {
+    private static func components(_ data: Data, without secret: String?, check: () throws -> Void, used: ([UInt8]) -> Void) throws -> [Component] {
         // A long line can be folded inside one character, so lines are joined before the text is decoded.
         let bytes = [UInt8](data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data)
         var calendars: [Component] = [], open: [Component] = [], line: [UInt8] = [], lines = 0
@@ -407,6 +430,9 @@ struct CalendarFile: Sendable {
             if lines % 4096 == 0 { try check() }
             guard line.contains(where: { $0 != 32 && $0 != 9 }) else { return }
             guard String(bytes: line, encoding: .utf8) != nil else { throw Failure.encoding }
+            if let secret, isUsed(line, in: open.last?.name), let text = String(bytes: line, encoding: .utf8), text.contains(secret) {
+                line = Array(text.replacingOccurrences(of: secret, with: "").utf8)
+            }
             guard let property = property(line, in: open.last?.name) else {
                 if open.isEmpty { throw Failure.notCalendar }
                 return
@@ -417,11 +443,13 @@ struct CalendarFile: Sendable {
                 guard open.isEmpty ? component.name == "VCALENDAR" : open.count < 8 else { throw Failure.notCalendar }
                 if let parent = open.last { parent.children.append(component) } else { calendars.append(component) }
                 open.append(component)
+                used(line)
             case "END":
                 guard open.popLast()?.name == property.value.trimmingCharacters(in: .whitespaces).uppercased() else { throw Failure.notCalendar }
+                used(line)
             default:
                 guard let component = open.last else { throw Failure.notCalendar }
-                if kept[component.name]?.contains(property.name) == true { component.properties.append(property) }
+                if kept[component.name]?.contains(property.name) == true { component.properties.append(property); used(line) }
             }
         }
         var index = 0
@@ -436,6 +464,11 @@ struct CalendarFile: Sendable {
         guard !calendars.isEmpty else { throw Failure.notCalendar }
         guard open.isEmpty else { throw Failure.cutOff }
         return calendars
+    }
+
+    private static func isUsed(_ line: [UInt8], in component: String?) -> Bool {
+        guard let component, let names = kept[component], let end = line.firstIndex(where: { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: ";") }) else { return false }
+        return names.contains(String(decoding: line[..<end], as: UTF8.self).trimmingCharacters(in: .whitespaces).uppercased())
     }
 
     /// Values which the app does not use are not decoded.
@@ -459,6 +492,16 @@ struct CalendarFile: Sendable {
         }
         guard index < line.count else { return nil }
         return Property(name: name, parameters: parameters, value: String(decoding: line[(index + 1)...], as: UTF8.self))
+    }
+
+    /// The text as other calendars hold it, to find the same event there.
+    private static func unescaped(_ value: String?) -> String {
+        var text = String.UnicodeScalarView(), escaped = false
+        for scalar in (value ?? "").unicodeScalars {
+            if escaped { text.append(scalar == "n" || scalar == "N" ? "\n" : scalar); escaped = false }
+            else if scalar == "\\" { escaped = true } else { text.append(scalar) }
+        }
+        return String(text).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// One line of display text without escapes or control characters.

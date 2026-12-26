@@ -26552,6 +26552,24 @@
           }
         }
       }
+    },
+    "カレンダーの予定を1件も読み取れません。": {
+      "comment": "Error for a calendar file or shared address whose events all have an unknown format.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of the calendar’s events could be read."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの予定を1件も読み取れません。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

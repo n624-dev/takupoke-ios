@@ -351,6 +351,30 @@ extension ParsingTests {
         }
     }
 
+    /// In a new version of the file, the note of a row changes to one which only looks the same as a heading.
+    func testExcludingAChangedRowKeepsTheEarlierRowWithAnotherNote() throws {
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後", "備考", "教室"]
+            func acquire(_ note: String, digest: String) throws {
+                let file = library.newStagingURL()
+                try write(workbook([headers, ["3", "全", "2032/6/4", "1", "架空科目X", "", ""], ["3", "IT", "2032/6/4", "1", "架空科目A", note, ""]]), to: file)
+                try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                    byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                try library.reanalyzeChanges(defaultYear: 2032)
+            }
+            for (note, kept) in [("集合 | 教 室:架空室A", ["集合 | 教室:架空室A"]), ("集合 | 教室:架空室A", [])] {
+                try acquire("集合 | 教室:架空室A", digest: "fictional-before-\(kept.count)")
+                XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.note), ["集合 | 教室:架空室A"])
+                try acquire(note, digest: "fictional-after-\(kept.count)")
+                let record = try XCTUnwrap(library.state.record(for: .changes))
+                try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: try XCTUnwrap(record.source.selectionID),
+                    expectedDigest: record.digest, edits: [3: ChangeRowEdit(excluded: true)], manual: true, check: {})
+                XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.note), kept)
+            }
+        }
+    }
+
     /// The same heading row can stand twice in a sheet. The confirmed one stays chosen in the same file (#267).
     func testConfirmedHeadingRowStaysChosenWhenItsTextIsRepeated() throws {
         try temporary { root in

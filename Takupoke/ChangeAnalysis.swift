@@ -462,12 +462,13 @@ extension ChangeAnalysis {
     }
 
     /// `headings` are the `ChangeNormalizer.headingKey` values of this file.
-    /// The originals are `ChangeNormalizer.originalKey` values, with the number of their rows in this file
-    /// or the cells of the excluded ones, whose columns belong to `originalHeaders`.
+    /// The originals are found by `ChangeNormalizer.originalKey`. Different rows can share a key, so their cells,
+    /// whose columns belong to `originalHeaders`, decide.
     mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
-                                 undoneOriginals: [String: Int] = [:], settledOriginals: [String: Int] = [:],
+                                 undoneOriginals: [String: [ChangeNormalizer.OriginalRows]] = [:],
+                                 settledOriginals: [String: [ChangeNormalizer.OriginalRows]] = [:],
                                  excludedRows: Set<Int> = [],
-                                 excludedOriginals: [String: [[String]]] = [:], originalHeaders: [String] = [],
+                                 excludedOriginals: [String: [ChangeNormalizer.OriginalRows]] = [:], originalHeaders: [String] = [],
                                  headings: Set<String> = [],
                                  check: () throws -> Void) throws {
         guard isPartial, let previous else { return }
@@ -506,7 +507,7 @@ extension ChangeAnalysis {
             var originalRows = [String: Set<Int>]()
             for record in edition.records {
                 try check()
-                if let row = record.sourceRow { originalRows[key(record), default: []].insert(row) }
+                if let row = record.sourceRow { originalRows[record.raw_text, default: []].insert(row) }
             }
             copy.records = try edition.records.compactMap { record in
                 try check()
@@ -516,11 +517,14 @@ extension ChangeAnalysis {
                     excludedRows.contains($0) || (record.personallyEdited == true && undoneTargetRows.contains($0))
                 } == true
                 let original = key(record)
-                let uniqueOriginal = originalRows[original]?.count == 1
+                let uniqueOriginal = originalRows[record.raw_text]?.count == 1
                 // Every identical row was withdrawn or has a new result, so it does not matter which one this came from.
-                func covered(_ counts: [String: Int]) -> Bool {
-                    guard let count = counts[original], let rows = originalRows[original]?.count else { return false }
-                    return rows <= count
+                func same(in originals: [String: [ChangeNormalizer.OriginalRows]]) -> ChangeNormalizer.OriginalRows? {
+                    originals[original]?.first { ChangeNormalizer.isOriginal(record.raw_text, cells: $0.cells, headers: originalHeaders) }
+                }
+                func covered(_ originals: [String: [ChangeNormalizer.OriginalRows]]) -> Bool {
+                    guard let rows = originalRows[record.raw_text]?.count, let current = same(in: originals) else { return false }
+                    return rows <= current.count
                 }
                 let withdrawnOriginal = covered(undoneOriginals)
                 let samePersonalOriginal = withdrawnOriginal && record.personallyEdited == true && personalSourceIdentity != nil &&
@@ -528,7 +532,7 @@ extension ChangeAnalysis {
                 // Within one file the row number already tells which row was excluded.
                 let sameExcludedOriginal = edition.sourceDigest != sourceDigest && uniqueOriginal && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
-                    excludedOriginals[original]?.contains { ChangeNormalizer.isOriginal(record.raw_text, cells: $0, headers: originalHeaders) } == true
+                    same(in: excludedOriginals) != nil
                 let sameSettledOriginal = covered(settledOriginals) && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity
                 if matchesRow || samePersonalOriginal || sameExcludedOriginal || sameSettledOriginal {

@@ -100,6 +100,11 @@ enum ChangeNormalizer {
             return headings.contains(heading) ? heading + part[end...] : part
         }.joined(separator: " | ")
     }
+    /// The rows of the current file which have the same cells.
+    struct OriginalRows {
+        let cells: [String]
+        var count: Int
+    }
     /// Whether an original row has exactly these values. Its headings may be spaced differently. The key alone cannot
     /// tell a heading from a value which looks like one.
     static func isOriginal(_ original: String, cells: [String], headers: [String]) -> Bool {

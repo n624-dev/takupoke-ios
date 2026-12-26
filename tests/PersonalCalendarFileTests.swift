@@ -131,6 +131,34 @@ final class PersonalCalendarFileTests: XCTestCase {
         }
     }
 
+    /// What an unreadable exception removes or moves is not shown at its old time.
+    func testUnknownExceptionsEndWhatIsCertain() throws {
+        var file = try calendar("UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=3\nRDATE:20320410T090000\nEXRULE:FREQ=DAILY;COUNT=2")
+        XCTAssertEqual(file.unreadable, 1)
+        XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00"])
+        file = try calendar("UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=5", "UID:a\nRECURRENCE-ID;RANGE=THISANDFUTURE:20320403T090000\nDTSTART:20320403T130000")
+        XCTAssertEqual(file.unreadable, 1)
+        XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00", "04-02 09:00/04-02 09:00", "04-03 13:00/04-03 13:00"])
+    }
+
+    func testAnotherStartKeepsItsOwnLength() throws {
+        let file = try calendar("UID:a\nDTSTART:20320401T090000\nDURATION:PT1H\nRDATE;VALUE=PERIOD:20320405T090000/20320416T090000")
+        XCTAssertEqual(try events(file, "2032-04-12", "2032-04-19").events.map(text), ["04-05 09:00/04-16 09:00"])
+        XCTAssertTrue(try events(file, "2032-04-17", "2032-04-19").events.isEmpty)
+    }
+
+    func testOnlyTheUsedLinesAreKeptAndWithoutTheAddress() throws {
+        var kept = Data()
+        let source = "BEGIN:VCALENDAR\r\nX-WR-CALNAME:https://calendar.example.invalid/sec\r\n ret.ics\r\nSOURCE;VALUE=URI:https://calendar.example.invalid/secret.ics\r\n"
+            + "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20320401T090000\r\nSUMMARY:架空\r\n 面談\r\nDESCRIPTION:架空説明\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        let file = try CalendarFile(Data(source.utf8), without: "calendar.example.invalid/secret.ics", kept: { kept = $0 })
+        XCTAssertNil(file.name)
+        let text = String(decoding: kept, as: UTF8.self)
+        XCTAssertFalse(text.contains("secret") || text.contains("架空説明"), text)
+        XCTAssertEqual(try events(CalendarFile(kept)).events, try events(file).events)
+        XCTAssertEqual(try events(file).events.map(\.title), ["架空面談"])
+    }
+
     func testTheStartBelongsToTheEventAndDaysNameExceptions() throws {
         let file = try calendar("UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20320419\nEXDATE;VALUE=DATE:20320412",
                                 "UID:b\nDTSTART:20320401T100000\nRDATE:20320401T100000,20320403T100000")
@@ -163,6 +191,8 @@ final class PersonalCalendarFileTests: XCTestCase {
         }
         XCTAssertEqual(failure(Data("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20320401T090000\r\n".utf8)), .cutOff)
         XCTAssertEqual(failure(Data("BEGIN:VCALENDAR\nSUMMARY:".utf8) + Data([0x97, 0x5C, 0x92, 0xE8]) + Data("\nEND:VCALENDAR\n".utf8)), .encoding)
+        XCTAssertEqual(failure(Data("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:broken\nEND:VEVENT\nEND:VCALENDAR\n".utf8)), .unreadable)
+        XCTAssertNil(failure(Data("BEGIN:VCALENDAR\nEND:VCALENDAR\n".utf8)), "A calendar without events is one")
         XCTAssertEqual(failure(Data(count: CalendarFile.maximumBytes + 1)), .tooLarge)
         XCTAssertThrowsError(try calendar((0...CalendarFile.maximumEvents).map { "UID:\($0)\nDTSTART:20320401T090000" })) {
             XCTAssertEqual($0 as? CalendarFile.Failure, .tooManyEvents)

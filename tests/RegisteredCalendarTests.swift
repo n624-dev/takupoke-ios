@@ -17,7 +17,12 @@ final class RegisteredCalendarTests: XCTestCase {
                 values[id] = address
             }
         }
-        func keepOnly(_ ids: Set<UUID>) throws { lock.withLock { values = values.filter { ids.contains($0.key) } } }
+        func keepOnly(_ ids: Set<UUID>) throws {
+            try lock.withLock {
+                if refuses { throw CocoaError(.fileWriteUnknown) }
+                values = values.filter { ids.contains($0.key) }
+            }
+        }
     }
 
     private actor Feed: CalendarFeed {
@@ -44,7 +49,7 @@ final class RegisteredCalendarTests: XCTestCase {
     }
 
     private static func calendar(_ title: String, name: String = "架空部活") -> String {
-        "BEGIN:VCALENDAR\nX-WR-CALNAME:\(name)\nBEGIN:VEVENT\nUID:a\nSUMMARY:\(title)\nDTSTART:20320401T090000\nDTEND:20320401T100000\nEND:VEVENT\nEND:VCALENDAR\n"
+        "BEGIN:VCALENDAR\nX-WR-CALNAME:\(name)\nSOURCE;VALUE=URI:https://calendar.example.invalid/fictional-secret/basic.ics\nBEGIN:VEVENT\nUID:a\nSUMMARY:\(title)\nDTSTART:20320401T090000\nDTEND:20320401T100000\nEND:VEVENT\nEND:VCALENDAR\n"
     }
 
     private let address = URL(string: "https://calendar.example.invalid/fictional-secret/basic.ics")!
@@ -90,7 +95,7 @@ final class RegisteredCalendarTests: XCTestCase {
         XCTAssertNotNil(state.statuses[id]?.updatedAt)
         shown = try await titles(library)
         XCTAssertEqual(shown, [["架空練習"]])
-        for text in ["<html>", "BEGIN:VCALENDAR\nBEGIN:VEVENT\n"] {
+        for text in ["<html>", "BEGIN:VCALENDAR\nBEGIN:VEVENT\n", "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:broken\nEND:VEVENT\nEND:VCALENDAR\n"] {
             await feed.answer(text)
             state = await library.update(id)
             XCTAssertNotNil(state.statuses[id]?.failure)
@@ -117,6 +122,27 @@ final class RegisteredCalendarTests: XCTestCase {
         state = try await library.remove(id)
         XCTAssertTrue(state.calendars.isEmpty && state.statuses.isEmpty && !state.cleanupFailed)
         XCTAssertFalse(try savedText().contains("架空試合"))
+    }
+
+    func testRemovalDeletesTheAddressAlsoWhenTheContentStaysForNow() async throws {
+        let secrets = Secrets(), feed = Feed(Self.calendar("架空練習"))
+        var library = library(secrets, feed)
+        _ = await library.open()
+        let added = try await library.add(.address(address), name: "")
+        let id = try XCTUnwrap(added.calendars.first?.id)
+        XCTAssertEqual(secrets.ids, [id])
+        secrets.refuse(true)
+        var state = try await library.remove(id)
+        XCTAssertTrue(state.cleanupFailed && state.calendars.isEmpty)
+        XCTAssertEqual(secrets.ids, [id])
+        XCTAssertFalse(try savedText().contains("架空練習"), "One failure does not keep the rest")
+        // It is tried again in the same process and after a restart.
+        library = self.library(secrets, feed)
+        state = await library.open()
+        XCTAssertTrue(state.cleanupFailed)
+        secrets.refuse(false)
+        state = await library.open()
+        XCTAssertFalse(state.cleanupFailed)
         XCTAssertTrue(secrets.ids.isEmpty)
     }
 
@@ -149,6 +175,7 @@ final class RegisteredCalendarTests: XCTestCase {
         let state = await update.value
         XCTAssertTrue(state.calendars.isEmpty && state.statuses.isEmpty)
         XCTAssertFalse(try savedText().contains("架空練習"))
+        XCTAssertTrue(secrets.ids.isEmpty)
     }
 
     func testFilesNamesColorsAndHiddenCalendars() async throws {
@@ -234,6 +261,10 @@ final class RegisteredCalendarTests: XCTestCase {
         XCTAssertEqual(merged.map(\.id), ["a", "b", "d", "e"])
         XCTAssertEqual(merged.map(\.location), ["架空室", nil, nil, nil])
         XCTAssertEqual(PersonalEvent.merged([[], []]), [])
+        // Names which only look the same are different ones.
+        var spaced = event("g")
+        spaced.name = "架空  面談"
+        XCTAssertEqual(PersonalEvent.merged([[event("a")], [spaced]]).count, 2)
     }
 }
 

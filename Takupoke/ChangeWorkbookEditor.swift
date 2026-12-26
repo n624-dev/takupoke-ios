@@ -177,9 +177,9 @@ extension MaterialLibrary {
         let exclusions = Set(edits.compactMap { row, edit in edit.excluded ? row : nil })
         // Rows with the same text cannot be told apart in another version of the file. Their earlier results
         // end together, once none of the rows still waits for the result it had.
-        var originals = [String: Int]()
-        var settled = [String: Int]()
-        var excludedOriginals = [String: [[String]]]()
+        var originals = [String: [ChangeNormalizer.OriginalRows]]()
+        var settled = [String: [ChangeNormalizer.OriginalRows]]()
+        var excludedOriginals = [String: [ChangeNormalizer.OriginalRows]]()
         let headings = Set((view.table.originalHeaders ?? view.table.headers).map(ChangeNormalizer.headingKey))
             .union(ChangeNormalizer.knownHeadings)
         if !resolution.unresolved.isEmpty, state.changeAnalysis != nil {
@@ -189,13 +189,15 @@ extension MaterialLibrary {
             for row in view.table.rowIDs {
                 try check()
                 let text = ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers)
-                groups[ChangeNormalizer.originalKey(text, headings: headings), default: []].append(row)
+                groups[text, default: []].append(row)
             }
             for (text, rows) in groups where !text.isEmpty {
+                let key = ChangeNormalizer.originalKey(text, headings: headings)
+                let same = ChangeNormalizer.OriginalRows(cells: view.table.rows[rows[0] - 1], count: rows.count)
                 if rows.allSatisfy({ !pending.contains($0) && (accepted.contains($0) || exclusions.contains($0)) }) {
-                    settled[text] = rows.count
+                    settled[key, default: []].append(same)
                 } else if rows.allSatisfy({ undo.contains($0) || (accepted.contains($0) && !pending.contains($0)) || exclusions.contains($0) }) {
-                    originals[text] = rows.count
+                    originals[key, default: []].append(same)
                 }
             }
         }
@@ -210,7 +212,7 @@ extension MaterialLibrary {
                 try check()
                 let cells = view.table.rows[row - 1]
                 excludedOriginals[ChangeNormalizer.originalKey(ChangeNormalizer.originalText(cells: cells, headers: headers), headings: headings),
-                                  default: []].append(cells)
+                                  default: []].append(.init(cells: cells, count: 1))
             }
         }
         try analysis.retainLastKnown(from: state.changeAnalysis, undoneTargetRows: undo,
