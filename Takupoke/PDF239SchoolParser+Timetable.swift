@@ -147,29 +147,29 @@ extension PDF239SchoolParser {
 
 enum PDFTimetableRowTop {
     /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
-    /// period header. That header ends at a line above the class name which the first period shares with half of the
-    /// periods. Three quarters are enough without the first one, but only when the class cell begins at the period
-    /// heading. A line clearly nearer to the top than to the class name comes first; without the first period it is needed.
+    /// period header, and only when it begins at the period heading. That header ends at the lowest line in the upper half
+    /// between the top of the cell and the class name which half of the periods share, or three quarters without the first
+    /// one. Without such a line it ends at the lowest line above the name which the first period shares with half of them.
     /// Any other line divides the lessons of its periods.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
                     headingBottom: Double = .infinity, lines: [PDFRule]) -> Double {
         // The two edges of one line can differ slightly between the class column and the lessons.
         let own = firstPeriodTop - row.top <= 1 ? max(row.top, firstPeriodTop) : row.top
-        guard first else { return own }
+        guard first, row.top <= headingBottom + 3 else { return own }
         let inner = lines.filter { $0.horizontal && $0.y1 > row.top + 1 && $0.y1 < labelY - 0.5 }
         guard inner.count <= 1000 else { return firstPeriodTop }
         let levels = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
         // The parts of one line can differ slightly between the periods; the rows start at the highest part.
         let shared = Set(inner.map(\.y1)).sorted(by: >).map { y in
-            levels.map { $0.filter { y - 1 <= $0 && $0 <= y }.max() }
+            levels.map { $0.filter { y - 2 <= $0 && $0 <= y }.max() }
         }
         func isHeader(_ line: [Double?]) -> Bool {
             let count = line.compactMap { $0 }.count
             if line.first.flatMap({ $0 }) != nil { return count * 2 >= columns.count }
-            return count * 4 >= columns.count * 3 && row.top <= headingBottom + 1
+            return count * 4 >= columns.count * 3
         }
         let header = shared.first { line in
-            isHeader(line) && line.compactMap { $0 }.allSatisfy { $0 - row.top <= (labelY - row.top) * 0.6 }
+            isHeader(line) && line.compactMap { $0 }.allSatisfy { $0 - row.top <= (labelY - row.top) * 0.5 + 0.1 }
         } ?? shared.first { isHeader($0) && $0.first.flatMap { $0 } != nil }
         return header?.compactMap { $0 }.min() ?? own
     }

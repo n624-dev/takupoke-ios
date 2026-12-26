@@ -1,3 +1,11 @@
+## 2026-12-26 ec585047 のレビュー後の修正
+
+- LinuxのCI（51956065821、`ec585047`）は成功（Swift 1,043件、Python 610件）。
+- 一番上のクラス：見出しの帯があるとみなすのを、クラス欄が時限の見出しのすぐ下から始まるときだけにした。帯のない表では、全時限を分ける線があっても上の授業を残す。帯の下の線が少しずれて一部欠けていても、見出しを授業として読まない。
+  `testLessonsDividedOnMostDaysKeepTheirUpperParts`、`testLessonAboveADivisionOverTheClassNameIsKept`、`testUnevenHeaderBandOfTheFirstClassIsNotALesson`。
+- カレンダーのファイル：登録用のURLは、別の書き方（ポート番号、`/` の有無、`%` の表記）でも取り除き、長い部分はそれだけでも取り除く。関係のないURLは壊さない。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`。
+  予定の数の上限は、読めない予定も数え、並び順で結果が変わらないようにした。`testOtherContentIsRejected`。
+
 ## 2026-12-26 6c8a82d5 のレビュー後の修正
 
 - LinuxのCI（51954576789、`6c8a82d5`）は成功（Swift 1,042件、Python 610件）。

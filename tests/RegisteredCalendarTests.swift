@@ -70,6 +70,24 @@ final class RegisteredCalendarTests: XCTestCase {
         try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }.joined()
     }
 
+    /// The same address written in another way is no title either, and other addresses stay whole.
+    func testOnlyTheSecretPartsOfTheAddressAreTakenOut() async throws {
+        for (registered, title, kept) in [
+            ("https://calendar.example.invalid/?token=fictional-secret", "https://calendar.example.invalid?token=fictional-secret", false),
+            ("https://calendar.example.invalid/?t=short", "https://calendar.example.invalid:443?t=short", false),
+            ("https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "fictional@group.example", false),
+            ("https://school.example.invalid/calendar", "https://calendar.example.invalid/rooms/A", true)
+        ] {
+            let library = library(Secrets(), Feed(Self.calendar(title)))
+            _ = await library.open()
+            let state = try await library.add(.address(try XCTUnwrap(URL(string: registered))), name: "")
+            let shown = try await titles(library).joined()
+            XCTAssertEqual(shown.contains(title), kept, registered)
+            for secret in ["fictional-secret", "t=short", "fictional@group"] { XCTAssertFalse(shown.contains { $0.contains(secret) }, registered) }
+            _ = try await library.remove(XCTUnwrap(state.calendars.first?.id))
+        }
+    }
+
     func testAnAddressIsRegisteredReadAgainAndRemoved() async throws {
         let secrets = Secrets(), feed = Feed(Self.calendar("架空練習"))
         var library = library(secrets, feed)

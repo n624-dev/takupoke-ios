@@ -222,9 +222,10 @@ struct CalendarFile: Sendable {
         }
         struct Change: Hashable { let uid: String; let day: Int }
         var masters: [String: Entry] = [:], changes: [Entry] = [], order: [String] = []
+        // Unreadable ones count too, so the order of the events does not matter.
+        guard entries.count + calendar.children.filter({ $0.name == "VEVENT" }).count <= Self.maximumEvents else { throw Failure.tooManyEvents }
         for (index, component) in calendar.children.enumerated() where component.name == "VEVENT" {
             if index % 256 == 0 { try check() }
-            guard entries.count + masters.count + changes.count < Self.maximumEvents else { throw Failure.tooManyEvents }
             let entry: Entry
             do { entry = try event(component, zone: zone, fallback: "#\(index)") } catch is Broken {
                 // One that replaces another start still ends that one: it was cancelled, or moved to an unknown time.
@@ -495,13 +496,15 @@ struct CalendarFile: Sendable {
         // A long line can be folded inside one character, so lines are joined before the text is decoded.
         let bytes = [UInt8](data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data)
         var calendars: [Component] = [], open: [Component] = [], line: [UInt8] = [], lines = 0
+        // Most lines, such as the times, are too short to hold one.
+        let shortest = secrets.map(\.utf8.count).min() ?? .max
         func finish() throws {
             defer { line.removeAll(keepingCapacity: true) }
             lines += 1
             if lines % 4096 == 0 { try check() }
             guard line.contains(where: { $0 != 32 && $0 != 9 }) else { return }
             guard String(bytes: line, encoding: .utf8) != nil else { throw Failure.encoding }
-            if !secrets.isEmpty, isUsed(line, in: open.last?.name), let text = String(bytes: line, encoding: .utf8), secrets.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
+            if line.count > shortest, isUsed(line, in: open.last?.name), let text = String(bytes: line, encoding: .utf8), secrets.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
                 line = Array(secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "", options: .caseInsensitive) }.utf8)
             }
             guard let property = property(line, in: open.last?.name) else {

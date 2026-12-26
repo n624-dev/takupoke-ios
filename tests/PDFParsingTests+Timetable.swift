@@ -61,14 +61,14 @@ extension PDFParsingTests {
             { try self.parse([$0], kind: .timetable) }
         ]
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
-        // The first class with and without the supplementary period header, and a later class.
-        for (name, top, band) in [("1_ZZ", 100.0, false), ("1_ZZ", 100, true), ("2_YY", 160, false)] {
+        // The first class with and without the supplementary period header, and a later class. The line can divide all periods.
+        for (name, top, band, right) in [("1_ZZ", 100.0, false, 140.0), ("1_ZZ", 100, true, 140), ("2_YY", 160, false, 140), ("1_ZZ", 100, false, 900), ("1_ZZ", 100, true, 900)] {
             var page = timetable()
             page.glyphs.removeAll { $0.x >= 100 && $0.x < 140 && $0.cy > top && $0.cy < top + 60 }
             for (line, y) in [("架空科目S", 6.0), ("架空教員S", 13), ("架空室S", 20), ("架空科目T", 33), ("架空教員T", 42), ("架空室T", 51)] {
                 page.glyphs += text(line, x: 104, y: top + y)
             }
-            page.lines.append(h(top + 25, 100, 140))
+            page.lines.append(h(top + 25, 100, right))
             if band {
                 page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
                 // Each period draws its own part of the band's lower line.
@@ -93,7 +93,7 @@ extension PDFParsingTests {
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
         // Each part of the lower line covers two periods. The band's text stands over the second part.
         for (offset, gaps, divided) in [(0.6, [Int](), false), (0.6, [], true), (0, [16, 17, 18, 19], false), (0, [16, 17, 18, 19], true),
-                                        (0, [0], false), (0, [0], true), (0, [1], false), (0, [1], true)] {
+                                        (0, [0], false), (0, [0], true), (0, [1], false), (0, [1], true), (1.25, [2], true)] {
             var page = timetable()
             page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
             for i in 0..<20 where !gaps.contains(i) {
@@ -136,7 +136,7 @@ extension PDFParsingTests {
     func testLessonsDividedOnMostDaysKeepTheirUpperParts() throws {
         for band in [false, true] {
             for left in [140.0, 180, 220, 260, 300] {
-                for height in [112.0, 124] {
+                for height in [110.0, 112, 124] {
                     var page = timetable()
                     if band {
                         page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
