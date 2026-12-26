@@ -43,7 +43,7 @@ extension PDF239SchoolParser {
             // Without the header band, which the first class cell can also span.
             let firstPeriodTop = try grid.box(header[0].cx, y).top
             let height = row.bottom - PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
-                                                             firstPeriodTop: firstPeriodTop, lines: page.lines)
+                                                             firstPeriodTop: firstPeriodTop, headingBottom: first.bottom, lines: page.lines)
             let tops = PDFTimetableRowTop.boundary(near: row.top, labelY: y, height: height, columns: header.map(\.cx), lines: page.lines, betweenClasses: classIndex > 0)
             let bottoms = PDFTimetableRowTop.boundary(near: row.bottom, labelY: y, height: height, columns: header.map(\.cx), lines: page.lines,
                                                       betweenClasses: classIndex < classRows.count - 1)
@@ -51,7 +51,7 @@ extension PDF239SchoolParser {
             row.top = tops.min() ?? row.top
             row.bottom = bottoms.max() ?? row.bottom
             row.top = PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
-                                             firstPeriodTop: firstPeriodTop, lines: page.lines)
+                                             firstPeriodTop: firstPeriodTop, headingBottom: first.bottom, lines: page.lines)
             var rowRegions = Set<PDFBox>()
             for (column, h) in header.enumerated() {
                 try check()
@@ -147,11 +147,12 @@ extension PDF239SchoolParser {
 
 enum PDFTimetableRowTop {
     /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
-    /// period header. That header ends at the lowest line above the class name which three quarters of
-    /// the periods share, or without one at the lowest line which the first period shares with half of them.
+    /// period header. That header ends at a line above the class name which the first period shares with half of the
+    /// periods. Three quarters are enough without the first one, but only when the class cell begins at the period
+    /// heading. A line clearly nearer to the top than to the class name comes first; without the first period it is needed.
     /// Any other line divides the lessons of its periods.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
-                    lines: [PDFRule]) -> Double {
+                    headingBottom: Double = .infinity, lines: [PDFRule]) -> Double {
         // The two edges of one line can differ slightly between the class column and the lessons.
         let own = firstPeriodTop - row.top <= 1 ? max(row.top, firstPeriodTop) : row.top
         guard first else { return own }
@@ -162,8 +163,14 @@ enum PDFTimetableRowTop {
         let shared = Set(inner.map(\.y1)).sorted(by: >).map { y in
             levels.map { $0.filter { y - 1 <= $0 && $0 <= y }.max() }
         }
-        let header = shared.first { $0.compactMap { $0 }.count * 4 >= columns.count * 3 } ??
-            shared.first { $0.first.flatMap { $0 } != nil && $0.compactMap { $0 }.count * 2 >= columns.count }
+        func isHeader(_ line: [Double?]) -> Bool {
+            let count = line.compactMap { $0 }.count
+            if line.first.flatMap({ $0 }) != nil { return count * 2 >= columns.count }
+            return count * 4 >= columns.count * 3 && row.top <= headingBottom + 1
+        }
+        let header = shared.first { line in
+            isHeader(line) && line.compactMap { $0 }.allSatisfy { $0 - row.top <= (labelY - row.top) * 0.6 }
+        } ?? shared.first { isHeader($0) && $0.first.flatMap { $0 } != nil }
         return header?.compactMap { $0 }.min() ?? own
     }
 

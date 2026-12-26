@@ -259,8 +259,12 @@ actor RegisteredCalendarLibrary {
         var secrets: [String] = []
         if let address, address.path.count > 1 || address.query != nil, let separator = address.absoluteString.range(of: "://") {
             let secret = String(address.absoluteString[separator.upperBound...])
+            // The part after the host is the secret one. The host can be written in another way, such as with its port.
+            let path = String(secret.drop { $0 != "/" && $0 != "?" })
             // Also as iCalendar text writes it.
-            secrets = [secret, secret.replacingOccurrences(of: ",", with: "\\,").replacingOccurrences(of: ";", with: "\\;")]
+            secrets = ([secret] + (path.count >= 8 ? [path] : [])).flatMap {
+                [$0, $0.replacingOccurrences(of: ",", with: "\\,").replacingOccurrences(of: ";", with: "\\;")]
+            }
         }
         var content = Data()
         let file = try CalendarFile(data, without: secrets, kept: { content = $0 }) { try Task.checkCancellation() }

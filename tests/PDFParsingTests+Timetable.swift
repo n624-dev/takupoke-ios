@@ -132,6 +132,28 @@ extension PDFParsingTests {
         }
     }
 
+    /// Most periods can be divided at one height while the first ones are not. That line is no header band.
+    func testLessonsDividedOnMostDaysKeepTheirUpperParts() throws {
+        for band in [false, true] {
+            for left in [140.0, 180, 220, 260, 300] {
+                for height in [112.0, 124] {
+                    var page = timetable()
+                    if band {
+                        page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+                        page.lines.append(h(100, 100, 900))
+                    }
+                    page.lines.append(h(height, left, 900))
+                    page.glyphs += text("架空科目U", x: 304, y: height - 6) + text("架空科目V", x: 304, y: 140)
+                    let lessons = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+                        .filter { $0.className == "1_ZZ" }
+                    let message = "\(band) \(left) \(height)"
+                    XCTAssertEqual(lessons.filter { $0.names.subject == "架空科目Q" && $0.names.teacher == "架空教員Q" }.count, 2, message)
+                    for subject in ["架空科目U", "架空科目V"] { XCTAssertEqual(lessons.filter { $0.names.subject == subject }.count, 2, "\(subject) \(message)") }
+                }
+            }
+        }
+    }
+
     /// A lesson line off the class line does not give a class the lessons of its neighbour.
     func testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons() throws {
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")

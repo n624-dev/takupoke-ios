@@ -1,3 +1,9 @@
+## 2026-12-26 6c8a82d5 のレビュー後の修正
+
+- LinuxのCI（51954576789、`6c8a82d5`）は成功（Swift 1,042件、Python 610件）。
+- 一番上のクラス：多くの曜日の授業が同じ高さで上下に分かれ、月曜1限だけ分かれていないとき、区切り線を見出しの帯の下端と取り違え、上の授業が消えていた（公開していない不具合）。`testLessonsDividedOnMostDaysKeepTheirUpperParts`。
+- カレンダーのファイル：予定の中に書かれた登録用のURLは、ポート番号が付いていても、秘密の部分を取り除く。`testAnAddressIsRegisteredReadAgainAndRemoved`。
+
 ## 2026-12-26 e5cd6420 のレビュー後の修正
 
 - LinuxのCI（51953027511、`e5cd6420`）は成功（Swift 1,040件、Python 610件）。
