@@ -216,5 +216,13 @@ final class FileCheckRunTests: XCTestCase {
         run.updateOwn(statuses: [.timetable: held], cancelled: true)
         XCTAssertEqual(run.outcome(.timetable), .cancelled)
         XCTAssertTrue(run.isFinished)
+        // The same when the file's own screen stopped the operation instead of this run.
+        var stopped = FileCheckRun(sources: [.timetable], startedAt: start)
+        stopped.updateOwn(statuses: [.timetable: status(.access, finished: false)])
+        stopped.cancel([.timetable])
+        XCTAssertFalse(stopped.isFinished)
+        stopped.updateOwn(statuses: [.timetable: held])
+        XCTAssertEqual(stopped.outcome(.timetable), .cancelled)
+        XCTAssertTrue(stopped.isFinished)
     }
 }

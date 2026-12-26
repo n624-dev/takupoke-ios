@@ -1,3 +1,19 @@
+## 2026-12-26 392c9341 のレビューとLinuxのCIの後の修正
+
+- LinuxのCI（51926836940、`392c9341`）は失敗。Swiftの1,035件とテスト一覧は成功し、Pythonの5件が失敗した。4件は、変えた関数が使う名前が代わりのコードになかっただけ。
+  残る1件は、年度が無効な間に選んだ授業変更を捨てずに待たせるようにした変更に、期待値が合っていなかった。待たせた選択が、年度が有効になってから順に読まれることも確かめる形にした。
+- 合同授業（この版の修正で入り、公開していない不具合）：2つに分かれた行の3分の1ほどを使う合同授業が、片方のクラスから消えた。`testLessonSharedWithAPartOfTheNeighbouringRowStaysInBothClasses`。Android版の作業から知らされ、架空の表で再現した。
+- 一番下のクラスで、クラス欄の下の線より10ポイント以上下で終わる授業が抜けた（同上）。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。表の下にある別の線や枠は読まない。
+- 返却時間割の見出しの下の線が、すき間なく並んだ部分に分かれていると、見出しを授業として読んだ。`testInterruptedRuleBelowTheReturnHeadingsKeepsThemOutOfTheLessons`。
+- 保存済みの資料の読み直し：背景更新でアプリが起動したときも読み直す（画面だけ）。前の資料を読み直せなかったときは、その版では1回だけにする。`testOnlyResultsOfAnEarlierParserAreReadAgain`。
+- 学校年度の入力を待っている選択は、保存期間の切り替えで捨てる（画面だけ）。入力の途中では、ほかの処理が終わっても読み始めない。`test_invalid_year_blocks_change_acquisition_without_stalling_other_queued_materials`。
+- ファイルの詳細画面から中止したときも、止まらない読み込みを待たずに確認を終える。`testACancelledRunDoesNotWaitForAReadingThatHangs`。
+- カウントダウンの起点日も、編集中に別のウインドウで変わっていたら上書きしない。`test_countdown_only_withdraws_disabled_owners_after_saving`。
+- 土日の補講日と曜日振替の日は、授業変更が未取得なら、ウィジェットでも「授業はありません。」と断定しない（画面だけ）。
+- 個人のカウントダウンに、関係のない学校行事の失敗を出さない（画面だけ）。取り消しの通知の識別は、対象の並び順によらない。`testWithdrawalsOfDifferentChangesInOneSlotAreDifferentNotices`。
+- クラスの境目の決め方を変えたため、架空の表4,500枚（授業192,087件）を `392c9341` と読み比べた。所属の誤りはどちらも87件、二重表示と抜けはどちらも0件。この表には合同授業がない。
+- 手元（Linux）：構文とソースの検査と、関係するSwiftのテスト、Pythonのテストが成功。画面とデータベースはCIで確かめる。
+
 ## 2026-12-26 Android版の失敗と以前の指摘を確かめて直したもの
 
 Android版で起きた失敗と、以前のソース調査で挙がった指摘を、1件ずつiOSのソースと小さな検査で確かめ、起こるものだけを直した。実際の資料や端末で起きた記録はない。「画面だけ」と書いたものは、Appleの環境だけのコードで、専用の自動テストがない。

@@ -8,6 +8,8 @@ struct SpecialScheduleRecord: Codable {
     let digest: String
     let acquiredAt: Date
     var analysis: SpecialScheduleAnalysis
+    /// The parser which last failed to read this file again while another file was selected.
+    var failedRenewalVersion: Int? = nil
 }
 
 struct SpecialScheduleSource: Codable {
@@ -28,8 +30,9 @@ struct SpecialScheduleSource: Codable {
     /// The saved result is from an earlier parser, and that file or the one selected after it was not read with
     /// the current parser yet. Accepted text-recognition results have their own check.
     func needsRenewal(of record: SpecialScheduleRecord) -> Bool {
-        record.analysis.version != SpecialScheduleAnalysis.parserVersion && record.analysis.recovery == nil &&
-            (attemptParserVersion != SpecialScheduleAnalysis.parserVersion || digest != record.digest)
+        let current = SpecialScheduleAnalysis.parserVersion
+        return record.analysis.version != current && record.analysis.recovery == nil &&
+            (attemptParserVersion != current || (digest != record.digest && record.failedRenewalVersion != current))
     }
 }
 

@@ -53,6 +53,8 @@ struct FileCheckRun: Equatable, Sendable {
     /// A file can have several when a later check starts while an earlier one still retries.
     private(set) var requests: [Source: [UUID]] = [:]
     private var answeredAt: [Source: Date] = [:]
+    /// Files whose operation was stopped from another screen while this run was reading them.
+    private var stopped: Set<Source> = []
 
     init(id: UUID = UUID(), sources: [Source], deferred: Set<Source> = [], startedAt: Date = Date()) {
         self.id = id
@@ -92,7 +94,7 @@ struct FileCheckRun: Equatable, Sendable {
             // A new selection replaces the file this run was asked to check (#237 ch.8).
             outcomes[source] = status.reason == .selection ? .replaced : Self.outcome(of: status)
             // The reading that was stopped can hang in the file provider. The user does not wait for it.
-            if cancelled, status.isHeldByWorker { outcomes[source] = .cancelled }
+            if cancelled || stopped.contains(source), status.isHeldByWorker { outcomes[source] = .cancelled }
         }
         if sources.allSatisfy({ outcomes[$0]?.isFinished == true }) {
             finishedAt = answeredAt.values.max().map { max($0, startedAt) } ?? date
@@ -114,6 +116,7 @@ struct FileCheckRun: Equatable, Sendable {
         for source in sources where cancelledSources.contains(source) {
             switch outcomes[source] {
             case .pending?, .waitingForPrevious?: outcomes[source] = .cancelled
+            case .running?: stopped.insert(source)
             default: break
             }
         }

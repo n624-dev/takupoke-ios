@@ -394,7 +394,10 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
         if lhs.key != rhs.key { return lhs.key < rhs.key }
         let left = lhs.deliveryTarget, right = rhs.deliveryTarget
         if left.key != right.key { return left.key < right.key }
-        return left.expectedFingerprints.lexicographicallyPrecedes(right.expectedFingerprints)
+        if left.expectedFingerprints != right.expectedFingerprints {
+            return left.expectedFingerprints.lexicographicallyPrecedes(right.expectedFingerprints)
+        }
+        return (left.removedFingerprints ?? []).lexicographicallyPrecedes(right.removedFingerprints ?? [])
     }
 
     func undeliveredTargets(_ targets: [ChangeTarget], acceptedRevisions: Set<String>) -> [ChangeTarget] {

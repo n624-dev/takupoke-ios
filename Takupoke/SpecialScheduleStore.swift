@@ -565,11 +565,23 @@ final class SpecialScheduleStore {
               analysis.version == SpecialScheduleAnalysis.parserVersion, Self.valid(analysis) else { throw StoreError.invalidState }
         var record = old
         record.analysis = analysis
+        record.failedRenewalVersion = nil
+        try update(record)
+    }
+
+    /// The result in use stays, and its file is not read again at every launch.
+    func recordFailedRenewal(_ kind: SpecialScheduleKind) throws {
+        guard var record = records[kind] else { return }
+        record.failedRenewalVersion = SpecialScheduleAnalysis.parserVersion
+        try update(record)
+    }
+
+    private func update(_ record: SpecialScheduleRecord) throws {
         let payload = try JSONEncoder().encode(record)
         try queue.write { db in
-            try db.execute(sql: "UPDATE specialSchedule SET payload = ? WHERE kind = ?", arguments: [payload, analysis.kind.rawValue])
+            try db.execute(sql: "UPDATE specialSchedule SET payload = ? WHERE kind = ?", arguments: [payload, record.kind.rawValue])
         }
-        records[analysis.kind] = record
+        records[record.kind] = record
     }
 
     static func writeAcquisitionAttempt(_ attempt: AcquisitionAttempt?, kind: SpecialScheduleKind, db: Database) throws {

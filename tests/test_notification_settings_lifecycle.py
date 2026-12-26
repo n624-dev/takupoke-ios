@@ -582,7 +582,7 @@ METHODS
         model = (ROOT / "Takupoke/CountdownModel.swift").read_text(encoding="utf-8")
         planning = (ROOT / "Takupoke/Countdown.swift").read_text(encoding="utf-8")
         methods = "\n".join(block(model, name) for name in (
-            "private struct NoticePlan", "func save(_ registration:", "func save(_ automatic:", "func delete(_ id:", "private func commit(",
+            "private struct NoticePlan", "private func accept(", "func save(_ registration:", "func save(_ automatic:", "func delete(_ id:", "private func commit(",
             "private func removeDisabledNotices(", "private func notificationEnabled(", "private func removeNotices("))
         program = r'''import Foundation
 struct StatusPresentation: Equatable {
@@ -604,7 +604,11 @@ enum CountdownExamProgressKey: Codable, Hashable {
     var valid: Bool { true }
 }
 @MainActor final class ApplicationData { static let shared = ApplicationData(); var loadedPeriod: Int? = 1 }
-struct CountdownExamProgress { let key: CountdownExamProgressKey; let goal: SchoolDate }
+struct CountdownExamProgress {
+    struct Origin { var customDate: SchoolDate? }
+    let key: CountdownExamProgressKey; let goal: SchoolDate
+    var origin = Origin()
+}
 struct CountdownClassProgress { var entries: [CountdownCustomProgress] = [] }
 PROGRESS
 struct CountdownRegistration {
@@ -730,7 +734,7 @@ METHODS
         let firstExam = CountdownExamProgressKey.school("fictional-first")
         originEdit.automaticProgress = .init(key: firstExam, goal: goal)
         originEdit.previewReady = false
-        let change = CountdownOriginEdit.change(firstExam, date: origin, useUnlinked: false)
+        let change = CountdownOriginEdit.change(firstExam, date: origin, replacing: nil, useUnlinked: false)
         precondition(!originEdit.save(originEdit.library.automatic, originEdit: change))
         originEdit.previewReady = true
         var draft = originEdit.library.automatic
@@ -738,6 +742,10 @@ METHODS
         precondition(originEdit.save(draft, originEdit: change))
         precondition(originEdit.library.automatic.mode == "changed-mode")
         precondition(originEdit.library.automatic.customOrigins?.first?.date == origin)
+        // Another window set a date after this edit began.
+        originEdit.automaticProgress?.origin.customDate = origin
+        precondition(!originEdit.save(draft, originEdit: .change(firstExam, date: SchoolDate(day: 12), replacing: nil, useUnlinked: false)))
+        precondition(originEdit.library.automatic.customOrigins?.first?.date == origin && originEdit.store!.saves == 1)
         originEdit.automaticProgress = .init(key: .school("fictional-next"), goal: goal)
         precondition(!originEdit.save(originEdit.library.automatic, originEdit: change))
         precondition(originEdit.library.automatic.customOrigins?.first?.key == firstExam && originEdit.store!.saves == 1)
@@ -950,6 +958,8 @@ struct Settings {
     var notificationStatuses = [CountdownNoticeTarget:String]()
     var cards = [FixtureCard]()
     var notificationCards: [CountdownNoticeTarget:FixtureCard]?
+    struct DayCards { var automatic: [FixtureCard] = [] }
+    var dayCards = DayCards()
 EXPIRY_STATE
     let center = Center()
     let notificationWriter: NotificationWriteOwner

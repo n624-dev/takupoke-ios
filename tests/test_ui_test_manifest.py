@@ -130,6 +130,7 @@ struct EditorModel {
 }
 private struct CountdownAutomaticEditor {
     @State var automatic: CountdownAutomatic
+    @State private var opened: CountdownAutomatic
     private let oldNotifications: Bool
 INITIALIZER
 }

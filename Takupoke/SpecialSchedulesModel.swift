@@ -167,7 +167,9 @@ final class SpecialSchedulesModel: ObservableObject {
     }
 
     func loadIfNeeded() {
-        guard !ready, !busy else { return }
+        // A background launch can have opened the saved files already.
+        guard !ready else { renewStoredAnalyses(); return }
+        guard !busy else { return }
         perform(success: nil, completion: { [weak self] _ in self?.renewStoredAnalyses() }) { store, _, _ in _ = store }
     }
 
@@ -240,6 +242,9 @@ final class SpecialSchedulesModel: ObservableObject {
         setFileMonitoring(false)
         pauseAutomaticChecks()
         cancelCurrentOperation(userInitiated: false)
+        // Requests that wait while nothing runs belong to the ended period too.
+        pendingSelections.clear()
+        pendingManualRefresh.removeAll()
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
                 DispatchQueue.main.async { continuation.resume() }
@@ -328,6 +333,7 @@ final class SpecialSchedulesModel: ObservableObject {
                     continuation.resume(returning: $0)
                 }) { store, control, _ in
                     try control.check()
+                    try Self.renewStoredAnalyses(store, control: control)
                     let requested = Set(SpecialScheduleKind.allCases.compactMap { kind in
                         store.sources[kind]?.grant == nil ? nil : kind.rawValue
                     }).subtracting(blocked)

@@ -121,6 +121,8 @@ struct Monitor { var blockedSources = Set<String>() }
         dispatches += 1; completion(true)
     }
     nonisolated static func refreshSelectedFiles(_ worker: Worker, requested: Set<String>, year: Int?, control: Control, reason: FilePipeline.Reason = .automatic) throws {}
+    nonisolated static func needsTimetableRenewal(_ state: State) -> Bool { false }
+    nonisolated static func renewStoredTimetable(_ worker: Worker, control: Control) throws {}
 MATERIALS
 }
 @MainActor final class SpecialSchedulesModel {
@@ -132,6 +134,7 @@ MATERIALS
         dispatches += 1; completion(true)
     }
     nonisolated static func refreshSelectedFiles(_ store: Store, requested: Set<String>, control: Control, reason: FilePipeline.Reason = .automatic) throws {}
+    nonisolated static func renewStoredAnalyses(_ store: Store, control: Control) throws {}
 SPECIALS
 }
 @main struct Probe {
@@ -731,6 +734,8 @@ final class MaterialsModel {
     var automaticChangeSchoolYear: Int? = 2032
     var state = State(), changePreview: ChangePreview? = ChangePreview(), dispatches = 0
     func dismissPreview() { changePreview = nil }
+    var held = false
+    func waitsForEarlierOperation(_ kind: MaterialKind) -> Bool { held }
     // The probe tests admission, not acquisition or persistence.
     func perform(success: String?, preserveChangePreview: Bool = false, dismissChangePreviewOnSuccess: Bool = false, changeYear: Int? = nil, operation: (Worker, Control) throws -> Void) { dispatches += 1 }
 METHODS
@@ -747,6 +752,7 @@ METHODS
         }
         model.busy = true; rejected(); model.busy = false
         model.retired = true; rejected(); model.retired = false
+        model.held = true; rejected(); model.held = false
         model.automaticChangeSchoolYear = 2033; rejected()
         model.automaticChangeSchoolYear = nil; rejected()
         model.automaticChangeSchoolYear = 2032
@@ -875,6 +881,7 @@ QUEUE
 @MainActor final class MaterialsModel {
     var retired = false, busy = false, failed = false, message: String?
     var automaticChangeSchoolYear: Int? = nil
+    var schoolYearIsBeingEdited = false
     var pendingManualRefresh = Set<MaterialKind>()
     var pendingManualChecks = Set<MaterialKind>()
     var pendingSelections = PendingFileSelections<MaterialKind, ScopedMaterialSelection>()
@@ -904,7 +911,18 @@ METHODS
         model.drainAfterCompletion()
         model.refresh(.timetable)
         precondition(model.worker.reads == [.timetable, .timetable])
+        precondition(model.worker.years.isEmpty && model.dispatches == 2)
+        // Everything asked for without a valid year is read once the year is valid: each selection, then the refresh.
         model.automaticChangeSchoolYear = 2032
+        model.schoolYearIsBeingEdited = true
+        for _ in 0..<5 { model.drainAfterCompletion() }
+        precondition(model.worker.years.isEmpty && model.dispatches == 2)
+        model.schoolYearIsBeingEdited = false
+        for _ in 0..<5 { model.drainAfterCompletion() }
+        precondition(model.worker.reads == [.timetable, .timetable, .changes, .changes, .changes, .changes])
+        precondition(model.worker.years == [2032, 2032, 2032, 2032] && model.dispatches == 6)
+        precondition(model.pendingManualRefresh.isEmpty)
+        model.worker.years = []; model.dispatches = 2
         model.refresh(.changes); model.analyzeChanges(defaultYear: nil)
         precondition(model.worker.years == [2032, 2032])
         precondition(model.dispatches == 4)

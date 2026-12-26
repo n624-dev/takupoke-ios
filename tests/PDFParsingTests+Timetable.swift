@@ -204,6 +204,16 @@ extension PDFParsingTests {
         last.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 279)
         XCTAssertEqual(Set(try PDFSchoolParser.parse([last], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
             .filter { $0.names.subject == "架空科目V" }.map(\.className)), ["AI_3"])
+        // Also when it ends further down, but a line or a box below the table is not a part of it.
+        for (bottom, enclosed) in [(292.0, true), (300, true), (292, false)] {
+            var low = timetable()
+            low.lines.removeAll { $0.horizontal && $0.y1 == 280 }
+            low.lines += [h(280, 10, 180), h(274, 180, 220), h(280, 220, 900), h(bottom, 180, 220)]
+            low.lines += [180.0, 220].map { v($0, enclosed ? 280 : 284, bottom) }
+            low.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 288)
+            XCTAssertEqual(try PDFSchoolParser.parse([low], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+                .filter { $0.names.subject == "架空科目V" }.map(\.className), enclosed ? ["AI_3", "AI_3"] : [], "\(bottom) \(enclosed)")
+        }
         // A nearer line of fewer periods and a longer one contradict each other: the class line decides, and no lesson belongs to both classes.
         var two = timetable()
         two.lines.removeAll { $0.horizontal && $0.y1 == 160 }
@@ -233,6 +243,23 @@ extension PDFParsingTests {
         page.glyphs += text("架空時限", x: 104, y: 90)
         let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
         XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names))
+    }
+
+    /// A lesson of two classes can take only a part of a divided cell in one of them.
+    func testLessonSharedWithAPartOfTheNeighbouringRowStaysInBothClasses() throws {
+        // The class line is at 160 and the rows are 60 points high.
+        for (top, bottom, owners) in [(140.0, 220.0, ["1_ZZ", "2_YY"]), (130, 220, ["1_ZZ", "2_YY"]), (100, 180, ["1_ZZ", "2_YY"]),
+                                      (140, 190, ["1_ZZ", "2_YY"]), (130, 180, ["1_ZZ", "2_YY"]),
+                                      (150, 220, ["2_YY"]), (100, 170, ["1_ZZ"]), (154, 170, ["2_YY"])] {
+            var page = timetable()
+            page.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+            page.lines += [h(160, 10, 180), h(160, 220, 900)]
+            if top > 100 { page.lines.append(h(top, 180, 220)) }
+            if bottom < 220 { page.lines.append(h(bottom, 180, 220)) }
+            page.glyphs += text("架空科目W", x: 184, y: (top + bottom) / 2)
+            let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+            XCTAssertEqual(Set(result.lessons.filter { $0.names.subject == "架空科目W" }.map(\.className)), Set(owners), "\(top)-\(bottom)")
+        }
     }
 
     /// Periods whose line lies on the class line keep it although most periods share another one.

@@ -202,13 +202,14 @@ final class CountdownModel: ObservableObject {
         switch originEdit {
         case nil: break
         case .discardUnlinked: next.automatic.unlinkedProgressStart = nil
-        case .change(let key, let date, let useUnlinked):
+        case .change(let key, let date, let replaced, let useUnlinked):
             let app = ApplicationData.shared
             guard let current = previewAutomatic(automatic, using: app, at: Date()).progress, current.key == key else {
                 feedback = .init(title: NSLocalizedString("対象の試験が変わりました。起点日を選び直してください。",
                     comment: "The target exam changed while a countdown progress date was being edited"), tone: .attention)
                 return false
             }
+            guard accept(current.origin.customDate == replaced) else { return false }
             guard date.map({ $0.isValidCalendarDay && $0 < current.goal }) != false else {
                 feedback = .init(title: NSLocalizedString("進捗の起点日は、目標日より前に設定してください。",
                     comment: "Validation of the countdown progress start date"), tone: .attention)

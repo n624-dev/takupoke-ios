@@ -109,20 +109,22 @@ final class SpecialAvailabilityTests: XCTestCase {
 
     func testOnlyResultsOfAnEarlierParserAreReadAgain() {
         let version = SpecialScheduleAnalysis.parserVersion
-        func needsRenewal(saved: Int, attempted: Int?, selected: String = "same") -> Bool {
+        func needsRenewal(saved: Int, attempted: Int?, selected: String = "same", failed: Int? = nil) -> Bool {
             var analysis = SpecialScheduleAnalysis(kind: .exam, sourceDigest: "same", sourceName: "fictional.pdf", parsedAt: Date(), schoolYear: 2032,
                 coveredDates: ["2032-04-05"], coveredClasses: ["1_ZZ"], periodTimes: [:], lessons: [])
             analysis.version = saved
             var source = SpecialScheduleSource(kind: .exam, originalName: "fictional.pdf", storedName: "fictional.pdf", byteCount: 1, digest: selected, acquiredAt: Date())
             source.attemptParserVersion = attempted
             return source.needsRenewal(of: .init(kind: .exam, originalName: "fictional.pdf", storedName: "fictional.pdf", byteCount: 1,
-                                                 digest: "same", acquiredAt: Date(), analysis: analysis))
+                                                 digest: "same", acquiredAt: Date(), analysis: analysis, failedRenewalVersion: failed))
         }
         XCTAssertFalse(needsRenewal(saved: version, attempted: version))
         XCTAssertTrue(needsRenewal(saved: version - 1, attempted: version - 1))
         XCTAssertTrue(needsRenewal(saved: version - 1, attempted: nil))
         XCTAssertFalse(needsRenewal(saved: version - 1, attempted: version), "the current parser already failed on this file")
         XCTAssertTrue(needsRenewal(saved: version - 1, attempted: version, selected: "next"), "the file in use differs from the selected one")
+        XCTAssertFalse(needsRenewal(saved: version - 1, attempted: version, selected: "next", failed: version), "a file that cannot be read is not read at every launch")
+        XCTAssertTrue(needsRenewal(saved: version - 1, attempted: version, selected: "next", failed: version - 1))
     }
 
     func testPreviousPendingOnlyChangeNoticeDoesNotClaimConfirmedEmptyResult() throws {

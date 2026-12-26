@@ -257,11 +257,13 @@ struct WidgetSnapshotBuilder {
     }
 
     /// Whether Home shows a warning instead of 「授業はありません。」 for a selected class (HomeTodayView.classRows). At a weekend
-    /// a document that was never read is no warning of its own.
+    /// without lessons in the school events a document that was never read is no warning of its own.
     private func isUnconfirmed(_ day: SchoolDate) -> Bool {
         if classes.contains(where: { !schedule.missingMessages(on: day, className: $0).isEmpty }) { return true }
         if schedule.changes?.pendingTargets(for: classes, dates: day...day).isEmpty == false { return true }
-        return day.schoolWeekday <= 5 && (schedule.changes == nil || !eventYears.contains(day: day))
+        let plan = TimetableSchedule.dayPlan(on: day, events: schedule.events)
+        let canHaveLessons = day.schoolWeekday <= 5 || plan.isSupplementary || plan.weekdayOverride != nil
+        return canHaveLessons && (schedule.changes == nil || !eventYears.contains(day: day))
     }
 
     /// The times of a lesson in order, joined where they touch or overlap.

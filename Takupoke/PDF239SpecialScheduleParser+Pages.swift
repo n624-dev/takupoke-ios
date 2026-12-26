@@ -379,10 +379,14 @@ extension PDF239SpecialScheduleParser {
         let grid = PDF239Grid(page:page)
         guard let firstColumn = try? grid.column(periods[0].cx,firstClass.cy),
               let lastColumn = try? grid.column(periods.last!.cx,firstClass.cy) else { return (classCell.top,[]) }
-        let separators = Set(page.lines.filter { $0.horizontal &&
-            $0.x1 - 0.8 <= firstColumn.left && lastColumn.right <= $0.x2 + 0.8 &&
-            classCell.top + 0.3 < $0.y1 && $0.y1 < firstClass.box.top
-        }.map(\.y1)).sorted()
+        let rules = page.lines.filter { $0.horizontal && classCell.top + 0.3 < $0.y1 && $0.y1 < firstClass.box.top }
+        // The rule can be drawn in parts which only touch, one for every cell or day.
+        let separators = Set(rules.map(\.y1)).sorted().filter { y in
+            let end = rules.filter { abs($0.y1 - y) <= 0.5 }.sorted { $0.x1 < $1.x1 }.reduce(firstColumn.left) { end, rule in
+                rule.x1 - 0.8 <= end ? max(end, rule.x2) : end
+            }
+            return lastColumn.right <= end + 0.8
+        }
         for bottom in separators {
             try check()
             let glyphs = grid.glyphs(in:PDFBox(left:firstColumn.left,top:classCell.top,

@@ -299,7 +299,7 @@ private struct CountdownDetail: View {
                         }
                     }
                 }
-                if events.failed, card.reference.map({ events.resultConcerns(year: $0.year) }) != false, let message = events.message {
+                if events.failed, card.reference.map({ events.resultConcerns(year: $0.year) }) ?? (card.id == model.library.automatic.id), let message = events.message {
                     InlineWarning(verbatim: message)
                 }
             } else {
@@ -531,19 +531,19 @@ private struct CountdownAutomaticEditor: View {
     private var context: CountdownExamProgress? { preview.progress }
 
     private var canSaveOrigin: Bool {
-        guard case .change(let key, let day, _) = originEdit else { return true }
+        guard case .change(let key, let day, _, _) = originEdit else { return true }
         guard let context, context.key == key, !(key.isPrivate && preview.classProgressUnavailable) else { return false }
         return day.map { $0 < context.goal } != false
     }
 
     @ViewBuilder private var originFields: some View {
-        if case .change(let key, let date, let usesUnlinked) = originEdit {
+        if case .change(let key, let date, let replaced, let usesUnlinked) = originEdit {
             if let context, context.key == key {
                 if let date {
                     LabeledContent("進捗の起点日", value: String(localized: "カスタム"))
                     DatePicker("この試験に適用する日", selection: Binding(
                         get: { date.dateInJapan() ?? Date() },
-                        set: { originEdit = .change(key, date: TimetableDaySchedule.schoolDay(at: $0), useUnlinked: usesUnlinked) }
+                        set: { originEdit = .change(key, date: TimetableDaySchedule.schoolDay(at: $0), replacing: replaced, useUnlinked: usesUnlinked) }
                     ), displayedComponents: .date)
                     if date >= context.goal { InlineWarning("進捗の起点日は、目標日より前に設定してください。") }
                 } else {
@@ -564,11 +564,11 @@ private struct CountdownAutomaticEditor: View {
                 let actionTitle: LocalizedStringKey = context.origin.date == nil ? "起点日を設定" : "この試験だけ起点日を変更"
                 Button(actionTitle) {
                     let suggested = context.origin.date ?? min(model.day, context.goal.addingDays(-1) ?? model.day)
-                    originEdit = .change(context.key, date: suggested, useUnlinked: false)
+                    originEdit = .change(context.key, date: suggested, replacing: context.origin.customDate, useUnlinked: false)
                 }
                 if case .custom = context.origin {
                     Button("試験発表から自動に戻す") {
-                        originEdit = .change(context.key, date: nil, useUnlinked: false)
+                        originEdit = .change(context.key, date: nil, replacing: context.origin.customDate, useUnlinked: false)
                     }
                 }
             }
@@ -580,7 +580,7 @@ private struct CountdownAutomaticEditor: View {
             LabeledContent("以前の起点日（未紐付け）", value: JapaneseDateDisplay.full(legacy))
             if let context, !(context.key.isPrivate && preview.classProgressUnavailable) {
                 Button("以前の起点日をこの試験に適用") {
-                    originEdit = .change(context.key, date: legacy, useUnlinked: true)
+                    originEdit = .change(context.key, date: legacy, replacing: context.origin.customDate, useUnlinked: true)
                 }
             }
             Button("以前の起点日を解除して自動に戻す") { originEdit = .discardUnlinked }
@@ -617,7 +617,7 @@ private struct CountdownAutomaticEditor: View {
             }
         }
         .onChange(of: context?.key) { _, key in
-            if case .change(let previous, _, _) = originEdit, previous != key {
+            if case .change(let previous, _, _, _) = originEdit, previous != key {
                 originEdit = nil
                 changedTarget = true
             }

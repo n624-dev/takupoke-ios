@@ -210,14 +210,17 @@ final class SpecialScheduleTests: XCTestCase {
     /// The rule below the period words of the return table can be drawn in parts, one for every day.
     func testInterruptedRuleBelowTheReturnHeadingsKeepsThemOutOfTheLessons() throws {
         let usual=try SpecialScheduleParser.parse([returnPageWithMergedClassHeader()],kind:.examReturn,digest:"fictional",name:"fictional.pdf")
-        var page=returnPageWithMergedClassHeader()
-        page.lines=page.lines.flatMap { rule -> [PDFRule] in
-            guard rule.horizontal, rule.y1 == 120, rule.x1 == 140 else { return [rule] }
-            return (0..<5).map { PDFRule(x1:140+Double($0)*320,y1:120,x2:$0 == 4 ? 1740 : 458+Double($0)*320,y2:120) }
+        // With small gaps, and with parts which only touch or overlap.
+        for end in [458.0,460,461] {
+            var page=returnPageWithMergedClassHeader()
+            page.lines=page.lines.flatMap { rule -> [PDFRule] in
+                guard rule.horizontal, rule.y1 == 120, rule.x1 == 140 else { return [rule] }
+                return (0..<5).map { PDFRule(x1:140+Double($0)*320,y1:120,x2:$0 == 4 ? 1740 : end+Double($0)*320,y2:120) }
+            }
+            let result=try SpecialScheduleParser.parse([page],kind:.examReturn,digest:"fictional",name:"fictional.pdf")
+            XCTAssertEqual(result.lessons,usual.lessons,"\(end)")
+            XCTAssertFalse(result.lessons.contains { $0.lines.contains { $0.contains("ｺﾏ") || $0.contains("コマ") } },"\(end)")
         }
-        let result=try SpecialScheduleParser.parse([page],kind:.examReturn,digest:"fictional",name:"fictional.pdf")
-        XCTAssertEqual(result.lessons,usual.lessons)
-        XCTAssertFalse(result.lessons.contains { $0.lines.contains { $0.contains("ｺﾏ") || $0.contains("コマ") } })
     }
 
     func testDeclaredExamPageCountMustMatchTheSelectedDocument() throws {

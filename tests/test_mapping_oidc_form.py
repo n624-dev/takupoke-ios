@@ -125,7 +125,7 @@ final class Transport: URLProtocol, @unchecked Sendable {
         errors = errors[errors.index("enum MappingError:"):errors.index("struct MappingRule:")]
         program = r'''import Foundation
 
-struct MappingAccessTokenCache {}
+struct MappingAccessTokenCache { let value: String }
 struct ASWebAuthenticationSessionError: Error {
     enum Code { case canceledLogin }
     let code: Code

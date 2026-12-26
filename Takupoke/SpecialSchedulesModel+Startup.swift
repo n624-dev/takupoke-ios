@@ -36,9 +36,18 @@ extension SpecialSchedulesModel {
                         } catch { failure = error }
                         try check()
                     }
-                    if source.storedName != record.storedName, let url = store.savedURL(for: kind),
-                       try MaterialFileReader.copy(url, to: nil, isWorkbook: false, check: check).digest == record.digest {
-                        try store.renewRecord(read(url, digest: record.digest, name: record.analysis.sourceName))
+                    if source.storedName != record.storedName, record.failedRenewalVersion != SpecialScheduleAnalysis.parserVersion {
+                        do {
+                            guard let url = store.savedURL(for: kind),
+                                  try MaterialFileReader.copy(url, to: nil, isWorkbook: false, check: check).digest == record.digest else {
+                                throw PDFParseError(code: .unreadable)
+                            }
+                            try store.renewRecord(read(url, digest: record.digest, name: record.analysis.sourceName))
+                        } catch {
+                            try check()
+                            // Only a file which cannot be read is given up; another error can be gone at the next launch.
+                            if error is PDFParseError { try store.recordFailedRenewal(kind) }
+                        }
                     }
                     if let failure { throw failure }
                     control.pipelineTicket?.unchanged()

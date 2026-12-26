@@ -176,7 +176,16 @@ enum PDFTimetableRowTop {
         if owners == columns.count { return unchanged }
         // Below the last class no other class can own a lesson: every period ends at its own lowest line.
         if !betweenClasses && y > labelY {
-            return zip(all, own).map { lines, own in (own ? nil : lines.filter { abs($0 - y) <= 10 }.max()) ?? y }
+            let sides = inner.isEmpty ? [] : lines.filter(\.vertical)
+            return columns.indices.map { index in
+                guard !own[index] else { return y }
+                let x = columns[index], edge = all[index].filter { abs($0 - y) <= 10 }.max() ?? y
+                // Further down only a cell which the table's own verticals still enclose is a lesson, not a line below the table.
+                return all[index].filter { $0 > max(edge, y) }.sorted().reduce(edge) { bottom, next in
+                    let beside = sides.filter { $0.y1 <= max(bottom, y) + 1 && $0.y2 >= next - 1 && $0.y2 > y + 1 }.map(\.x1)
+                    return beside.contains { $0 < x } && beside.contains { $0 > x } ? next : bottom
+                }
+            }
         }
         // The periods without the class line look for their own. The parts of one line can differ slightly between them.
         func shared(within reach: Double) -> [(parts: [Double?], count: Int, distance: Double)] {
@@ -188,8 +197,9 @@ enum PDFTimetableRowTop {
         }
         var candidates = shared(within: 10)
         if betweenClasses && candidates.isEmpty {
-            // The nearest shared line ends the cells of these periods, however far it is.
-            let far = shared(within: .infinity)
+            // The nearest shared line ends the cells of these periods, however far it is. Beyond 30% of the row (the class
+            // name is at its middle) most of all periods must have it: such a line of a few periods divides their lesson.
+            let far = shared(within: .infinity).filter { $0.count * 2 > columns.count || $0.distance <= abs(labelY - y) * 0.6 }
             let nearest = far.map(\.distance).min() ?? 0
             candidates = far.filter { $0.distance <= nearest + 1 }
         }
@@ -204,10 +214,11 @@ enum PDFTimetableRowTop {
 
     /// Single periods can still have a line some points off. The strip between them is a
     /// part of the neighbouring row's cell, not a lesson of this row.
-    /// A cell which covers most of both rows is a lesson the classes share.
+    /// A cell which covers most of both rows is a lesson the classes share. So is one which takes 30% of this row:
+    /// a line is not drawn that far off, but a divided cell can share only one of its parts.
     static func belongsToNeighbour(_ cell: PDFBox, of row: PDFBox, above: Bool, below: Bool) -> Bool {
         let shared = min(cell.bottom, row.bottom) - max(cell.top, row.top)
-        return shared * 2 < min(cell.bottom - cell.top, row.bottom - row.top) &&
+        return shared * 2 < min(cell.bottom - cell.top, row.bottom - row.top) && shared * 10 < (row.bottom - row.top) * 3 &&
             ((above && cell.top < row.top - 1) || (below && cell.bottom > row.bottom + 1))
     }
 }

@@ -693,6 +693,10 @@ final class ScheduleNotificationTests: XCTestCase {
         }
         XCTAssertNotEqual(try withdrawal("first").fingerprint, try withdrawal("second").fingerprint)
         XCTAssertEqual(try withdrawal("first").fingerprint, try withdrawal("first").fingerprint, "a retry stays the same notice")
+        // One notice can hold both of them. It stays the same in any order.
+        let both = try (withdrawal("first").changeTargets ?? []) + (withdrawal("second").changeTargets ?? [])
+        XCTAssertEqual(both.count, 2)
+        XCTAssertEqual(try ScheduleNotificationSnapshot.notice(both).fingerprint, try ScheduleNotificationSnapshot.notice(both.reversed()).fingerprint)
     }
 
     func testPersistedPendingSurvivesPartialStartupAndOnlyConfirmedAbsenceClearsIt() throws {

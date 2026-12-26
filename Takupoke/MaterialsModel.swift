@@ -179,7 +179,8 @@ final class MaterialsModel: ObservableObject {
     }
 
     func loadIfNeeded() {
-        guard !ready else { return }
+        // A background launch can have opened the saved files already.
+        guard !ready else { renewStoredTimetable(); return }
         let year = automaticChangeSchoolYear
         perform(success: nil, completion: { [weak self] _ in self?.renewStoredTimetable() }) { worker, control in
             try worker.open()
@@ -190,14 +191,20 @@ final class MaterialsModel: ObservableObject {
     /// An app update can read the timetable differently. The saved copy is read again on the device, so that the
     /// result is also renewed while the original cannot be opened. The previous result stays on screen meanwhile.
     private func renewStoredTimetable() {
-        let record = state.record(for: .timetable), saved = state.pdfAnalyses?[MaterialKind.timetable.rawValue]
-        guard ready, !busy, let record, let saved, saved.recovery == nil, saved.sourceDigest == record.digest,
-              saved.version != PDFAnalysis.parserVersion,
-              state.pdfParseAttempts?[MaterialKind.timetable.rawValue]?.parserVersion != PDFAnalysis.parserVersion else { return }
-        perform(success: nil, preserveChangePreview: true) { worker, control in
-            try worker.pipeline(.timetable, reason: .automatic, control: control) { worker, control in
-                try worker.analyzePDF(kind: .timetable, control: control)
-            }
+        guard ready, !busy, Self.needsTimetableRenewal(state) else { return }
+        perform(success: nil, preserveChangePreview: true) { try Self.renewStoredTimetable($0, control: $1) }
+    }
+
+    nonisolated private static func needsTimetableRenewal(_ state: MaterialLibraryState) -> Bool {
+        guard let record = state.record(for: .timetable), let saved = state.pdfAnalyses?[MaterialKind.timetable.rawValue],
+              saved.recovery == nil, saved.sourceDigest == record.digest else { return false }
+        return saved.version != PDFAnalysis.parserVersion &&
+            state.pdfParseAttempts?[MaterialKind.timetable.rawValue]?.parserVersion != PDFAnalysis.parserVersion
+    }
+
+    nonisolated private static func renewStoredTimetable(_ worker: MaterialWorker, control: AcquisitionControl) throws {
+        try worker.pipeline(.timetable, reason: .automatic, control: control) { worker, control in
+            try worker.analyzePDF(kind: .timetable, control: control)
         }
     }
 
@@ -210,7 +217,8 @@ final class MaterialsModel: ObservableObject {
 
     private func runPendingSelection() {
         if !retired, let selected = pendingSelections.take(busy: busy, blocked: { kind in
-            FilePipeline.shared.isRecovering(kind.rawValue) || fileMonitor.isRegistering(kind.rawValue) || !acceptsChangeYear(kind)
+            FilePipeline.shared.isRecovering(kind.rawValue) || fileMonitor.isRegistering(kind.rawValue) ||
+                (kind == .changes && schoolYearIsBeingEdited) || !acceptsChangeYear(kind)
         }) {
             let (kind, url) = selected
             let year = automaticChangeSchoolYear
@@ -222,7 +230,8 @@ final class MaterialsModel: ObservableObject {
             }
             return
         }
-        if !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) && acceptsChangeYear($0) }) {
+        if !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) &&
+            !($0 == .changes && schoolYearIsBeingEdited) && acceptsChangeYear($0) }) {
             pendingManualRefresh.remove(kind); refresh(kind)
         } else if !busy, let kind = pendingManualChecks.first(where: { !fileMonitor.isRegistering($0.rawValue) }) {
             pendingManualChecks.remove(kind); checkForUpdates(kind)
@@ -270,11 +279,16 @@ final class MaterialsModel: ObservableObject {
         schoolYearResume?.cancel()
         schoolYearResume = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: 1_500_000_000) } catch { return }
-            guard let self, self.automaticChangeSchoolYear != nil else { return }
+            guard let self else { return }
+            self.schoolYearResume = nil
+            guard self.automaticChangeSchoolYear != nil else { return }
             self.runPendingSelection()
             self.runPendingFileRefresh()
         }
     }
+
+    /// Whatever else becomes ready meanwhile does not start the waiting files either.
+    var schoolYearIsBeingEdited: Bool { schoolYearResume != nil }
 
     private func acceptsChangeYear(_ kind: MaterialKind) -> Bool {
         guard kind == .changes, automaticChangeSchoolYear == nil else { return true }
@@ -405,6 +419,11 @@ final class MaterialsModel: ObservableObject {
         setFileMonitoring(false)
         pauseAutomaticChecks()
         cancelCurrentOperation(userInitiated: false)
+        // Requests that wait while nothing runs, for a school year for example, belong to the ended period too.
+        pendingSelections.clear()
+        pendingManualRefresh.removeAll()
+        schoolYearResume?.cancel()
+        schoolYearResume = nil
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
                 self.worker.close()
@@ -495,6 +514,10 @@ final class MaterialsModel: ObservableObject {
                     worker, control in
                     try control.check()
                     try worker.open()
+                    if let state = worker.library?.state, Self.needsTimetableRenewal(state) {
+                        // The reason is kept with the file; the check of the original that follows reports its own result.
+                        do { try Self.renewStoredTimetable(worker, control: control) } catch { try control.check() }
+                    }
                     let requested = Set([MaterialKind.timetable, .changes].compactMap { kind in
                         worker.library?.state.record(for: kind)?.source.grant == nil ? nil : kind.rawValue
                     }).subtracting(blocked)

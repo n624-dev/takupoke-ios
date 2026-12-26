@@ -212,6 +212,12 @@ enum CountdownProgressOrigin: Equatable {
         }
     }
 
+    /// The date a person set, not one found in the school events.
+    var customDate: SchoolDate? {
+        if case .custom(let date) = self { return date }
+        return nil
+    }
+
     static func announcement(before exam: SchoolDate, events: [CountdownPublicEvent],
                              completeYears: Set<Int>,
                              unconfirmedYear: (Int) -> CountdownAnnouncementCoverage = { _ in .missing }) -> Self {
@@ -293,7 +299,8 @@ struct CountdownExamProgress: Equatable {
 }
 
 enum CountdownOriginEdit: Equatable {
-    case change(CountdownExamProgressKey, date: SchoolDate?, useUnlinked: Bool)
+    /// `replacing` is the date a person had set when the edit began, if any.
+    case change(CountdownExamProgressKey, date: SchoolDate?, replacing: SchoolDate?, useUnlinked: Bool)
     case discardUnlinked
 }
 

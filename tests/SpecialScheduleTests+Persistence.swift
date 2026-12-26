@@ -524,7 +524,10 @@ extension SpecialScheduleTests {
 
         // Reading the same file again replaces only the result.
         XCTAssertThrowsError(try reopened.renewRecord(oldAnalysis))
+        try reopened.recordFailedRenewal(.exam)
+        XCTAssertEqual(try SpecialScheduleStore(root: root).records[.exam]?.failedRenewalVersion, SpecialScheduleAnalysis.parserVersion)
         try reopened.renewRecord(analysis)
+        XCTAssertNil(reopened.records[.exam]?.failedRenewalVersion)
         let renewed = try SpecialScheduleStore(root: root)
         XCTAssertEqual(renewed.records[.exam]?.analysis, analysis)
         XCTAssertEqual(renewed.records[.exam]?.storedName, current.storedName)
