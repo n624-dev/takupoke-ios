@@ -67,6 +67,8 @@ final class MaterialsModel: ObservableObject {
 
     private let worker = MaterialWorker()
     private var queue: DispatchQueue { worker.ownerQueue }
+    /// Saved files still have to be read again when the running operation ends.
+    var waitsToRenew = false
     private var retired = false
     /// Whether the user has left the app since the automatic checks last ran.
     var leftApp = true
@@ -180,9 +182,9 @@ final class MaterialsModel: ObservableObject {
 
     func loadIfNeeded() {
         // A background launch can have opened the saved files already.
-        guard !ready else { renewStoredTimetable(); return }
+        guard !ready else { renewStoredFiles(); return }
         let year = automaticChangeSchoolYear
-        perform(success: nil, completion: { [weak self] _ in self?.renewStoredTimetable() }) { worker, control in
+        perform(success: nil, completion: { [weak self] _ in self?.renewStoredFiles() }) { worker, control in
             try worker.open()
             try worker.recoverStoredChanges(defaultYear: year, control: control)
         }
@@ -190,9 +192,33 @@ final class MaterialsModel: ObservableObject {
 
     /// An app update can read the timetable differently. The saved copy is read again on the device, so that the
     /// result is also renewed while the original cannot be opened. The previous result stays on screen meanwhile.
-    private func renewStoredTimetable() {
-        guard ready, !busy, Self.needsTimetableRenewal(state) else { return }
-        perform(success: nil, preserveChangePreview: true) { try Self.renewStoredTimetable($0, control: $1) }
+    func renewStoredFiles() {
+        waitsToRenew = false
+        let year = schoolYearIsBeingEdited ? nil : automaticChangeSchoolYear
+        guard ready, Self.needsTimetableRenewal(state) ||
+                (year != nil && MaterialLibrary.needsStoredChangeAnalysis(state, defaultYear: year)) else { return }
+        // A reading that was stopped can still hold a file. `runPendingFileRefresh` comes back here when it ends.
+        guard !busy, ![MaterialKind.timetable, .changes].contains(where: { FilePipeline.shared.isRecovering($0.rawValue) }) else {
+            waitsToRenew = true
+            return
+        }
+        perform(success: nil, preserveChangePreview: true) { try Self.renewStoredFiles($0, year: year, control: $1) }
+    }
+
+    /// The reason of a failure is kept with its file.
+    nonisolated private static func renewStoredFiles(_ worker: MaterialWorker, year: Int?, control: AcquisitionControl) throws {
+        var failure: Error?
+        if year != nil {
+            do { try worker.recoverStoredChanges(defaultYear: year, control: control) } catch { try control.check(); failure = error }
+        }
+        if let state = worker.library?.state, needsTimetableRenewal(state) {
+            do {
+                try worker.pipeline(.timetable, reason: .automatic, control: control) { worker, control in
+                    try worker.analyzePDF(kind: .timetable, control: control)
+                }
+            } catch { try control.check(); failure = error }
+        }
+        if let failure { throw failure }
     }
 
     nonisolated private static func needsTimetableRenewal(_ state: MaterialLibraryState) -> Bool {
@@ -200,12 +226,6 @@ final class MaterialsModel: ObservableObject {
               saved.recovery == nil, saved.sourceDigest == record.digest else { return false }
         return saved.version != PDFAnalysis.parserVersion &&
             state.pdfParseAttempts?[MaterialKind.timetable.rawValue]?.parserVersion != PDFAnalysis.parserVersion
-    }
-
-    nonisolated private static func renewStoredTimetable(_ worker: MaterialWorker, control: AcquisitionControl) throws {
-        try worker.pipeline(.timetable, reason: .automatic, control: control) { worker, control in
-            try worker.analyzePDF(kind: .timetable, control: control)
-        }
     }
 
     func selectFile(_ url: ScopedMaterialSelection, kind: MaterialKind) {
@@ -233,7 +253,7 @@ final class MaterialsModel: ObservableObject {
         if !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) &&
             !($0 == .changes && schoolYearIsBeingEdited) && acceptsChangeYear($0) }) {
             pendingManualRefresh.remove(kind); refresh(kind)
-        } else if !busy, let kind = pendingManualChecks.first(where: { !fileMonitor.isRegistering($0.rawValue) }) {
+        } else if !busy, let kind = pendingManualChecks.first(where: { !fileMonitor.isRegistering($0.rawValue) && !($0 == .changes && schoolYearIsBeingEdited) }) {
             pendingManualChecks.remove(kind); checkForUpdates(kind)
         }
     }
@@ -281,7 +301,6 @@ final class MaterialsModel: ObservableObject {
             do { try await Task.sleep(nanoseconds: 1_500_000_000) } catch { return }
             guard let self else { return }
             self.schoolYearResume = nil
-            guard self.automaticChangeSchoolYear != nil else { return }
             self.runPendingSelection()
             self.runPendingFileRefresh()
         }
@@ -424,6 +443,7 @@ final class MaterialsModel: ObservableObject {
         pendingManualRefresh.removeAll()
         schoolYearResume?.cancel()
         schoolYearResume = nil
+        waitsToRenew = false
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
                 self.worker.close()
@@ -514,10 +534,8 @@ final class MaterialsModel: ObservableObject {
                     worker, control in
                     try control.check()
                     try worker.open()
-                    if let state = worker.library?.state, Self.needsTimetableRenewal(state) {
-                        // The reason is kept with the file; the check of the original that follows reports its own result.
-                        do { try Self.renewStoredTimetable(worker, control: control) } catch { try control.check() }
-                    }
+                    // The check of the originals that follows reports its own result.
+                    do { try Self.renewStoredFiles(worker, year: year, control: control) } catch { try control.check() }
                     let requested = Set([MaterialKind.timetable, .changes].compactMap { kind in
                         worker.library?.state.record(for: kind)?.source.grant == nil ? nil : kind.rawValue
                     }).subtracting(blocked)

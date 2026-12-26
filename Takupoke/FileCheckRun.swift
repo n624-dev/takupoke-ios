@@ -104,7 +104,9 @@ struct FileCheckRun: Equatable, Sendable {
     private func answer(_ source: Source, current: FilePipeline.Status?, ended: [FilePipeline.Status]) -> FilePipeline.Status? {
         let recent = (ended + [current].compactMap { $0 }).filter { $0.startedAt >= startedAt }
         let selection = recent.last { $0.reason == .selection }
-        guard let own = recent.last(where: { $0.reason == .manual && requests[source]?.contains($0.requestID) == true }) else { return selection }
+        let checks = recent.filter { $0.reason == .manual && requests[source]?.contains($0.requestID) == true }
+        // The first check that ended is the answer. A later one can already belong to another run.
+        guard let own = checks.first(where: { $0.requestFinishedAt != nil && $0.stage != .cancelled }) ?? checks.last else { return selection }
         // Selecting a file stops its check first, so that cancellation is part of the selection.
         return own.stage == .cancelled ? selection ?? own : own
     }

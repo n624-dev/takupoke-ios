@@ -121,8 +121,7 @@ struct Monitor { var blockedSources = Set<String>() }
         dispatches += 1; completion(true)
     }
     nonisolated static func refreshSelectedFiles(_ worker: Worker, requested: Set<String>, year: Int?, control: Control, reason: FilePipeline.Reason = .automatic) throws {}
-    nonisolated static func needsTimetableRenewal(_ state: State) -> Bool { false }
-    nonisolated static func renewStoredTimetable(_ worker: Worker, control: Control) throws {}
+    nonisolated static func renewStoredFiles(_ worker: Worker, year: Int?, control: Control) throws {}
 MATERIALS
 }
 @MainActor final class SpecialSchedulesModel {

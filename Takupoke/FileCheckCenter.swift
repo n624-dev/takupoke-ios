@@ -109,6 +109,8 @@ final class FileCheckCenter: ObservableObject {
     /// The model stopped these files' operations; checks that never started end as cancelled.
     private func noteCancelled(_ sources: Set<Source>, userInitiated: Bool) {
         guard !sources.isEmpty else { return }
+        // An answer that is there already is not a cancellation.
+        refresh()
         // Only runs that still had one of these files open were stopped by it. A period change
         // stops them too, but that is not reported as the user's cancellation.
         if userInitiated {

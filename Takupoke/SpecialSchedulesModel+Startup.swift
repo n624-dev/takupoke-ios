@@ -3,6 +3,7 @@ import SwiftUI
 
 extension SpecialSchedulesModel {
     func runPendingFileRefresh() {
+        if waitsToRenew { renewStoredAnalyses() }
         let requested = fileRefreshQueue.take(ready: ready, busy: busy, blocked: Set(FilePipeline.shared.activeSources.map(\.rawValue)).union(fileMonitor.blockedSources))
         guard !requested.isEmpty else { return }
         perform(success: nil) { store, control, _ in
@@ -46,7 +47,7 @@ extension SpecialSchedulesModel {
                         } catch {
                             try check()
                             // Only a file which cannot be read is given up; another error can be gone at the next launch.
-                            if error is PDFParseError { try store.recordFailedRenewal(kind) }
+                            if error is PDFParseError || error as? MaterialError == .invalidFile { try store.recordFailedRenewal(kind) }
                         }
                     }
                     if let failure { throw failure }

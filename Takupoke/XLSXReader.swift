@@ -166,7 +166,11 @@ enum XLSXReader {
 // failed weekday check. Kept with the reader so this path is tested on Linux too.
 extension MaterialLibrary {
     func needsStoredChangeAnalysis(defaultYear: Int?) -> Bool {
-        guard let record = state.record(for: .changes), localURL(for: .changes) != nil else { return false }
+        localURL(for: .changes) != nil && Self.needsStoredChangeAnalysis(state, defaultYear: defaultYear)
+    }
+
+    static func needsStoredChangeAnalysis(_ state: MaterialLibraryState, defaultYear: Int?) -> Bool {
+        guard let record = state.record(for: .changes) else { return false }
         let attempt = state.changeParseAttempt
         let oldFailure = attempt?.sourceDigest == record.digest &&
             (attempt?.parserVersion.map { $0 < ChangeAnalysis.parserVersion } ??

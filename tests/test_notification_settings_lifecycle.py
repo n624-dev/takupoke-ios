@@ -666,7 +666,10 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
     var automaticProgress: CountdownExamProgress?
     var previewReady = true
     func previewAutomatic(_ draft: CountdownAutomatic, using app: ApplicationData, at now: Date) -> (progress: CountdownExamProgress?, available: Bool) {
-        (previewReady && draft.enabled ? automaticProgress : nil, previewReady)
+        guard previewReady, draft.enabled, var progress = automaticProgress else { return (nil, previewReady) }
+        // As in the app, the date of a school exam comes from the draft that is passed.
+        progress.origin.customDate = draft.customOrigins?.first { $0.key == progress.key }?.date
+        return (progress, true)
     }
     func classProgress(in store: Store, period: Int) -> CountdownClassProgress? { loadedClassProgress?.value }
     var loadedClassProgress: (file: UUID?, value: CountdownClassProgress)?
@@ -743,7 +746,6 @@ METHODS
         precondition(originEdit.library.automatic.mode == "changed-mode")
         precondition(originEdit.library.automatic.customOrigins?.first?.date == origin)
         // Another window set a date after this edit began.
-        originEdit.automaticProgress?.origin.customDate = origin
         precondition(!originEdit.save(draft, originEdit: .change(firstExam, date: SchoolDate(day: 12), replacing: nil, useUnlinked: false)))
         precondition(originEdit.library.automatic.customOrigins?.first?.date == origin && originEdit.store!.saves == 1)
         originEdit.automaticProgress = .init(key: .school("fictional-next"), goal: goal)

@@ -204,7 +204,7 @@ final class CountdownModel: ObservableObject {
         case .discardUnlinked: next.automatic.unlinkedProgressStart = nil
         case .change(let key, let date, let replaced, let useUnlinked):
             let app = ApplicationData.shared
-            guard let current = previewAutomatic(automatic, using: app, at: Date()).progress, current.key == key else {
+            guard let current = previewAutomatic(next.automatic, using: app, at: Date()).progress, current.key == key else {
                 feedback = .init(title: NSLocalizedString("対象の試験が変わりました。起点日を選び直してください。",
                     comment: "The target exam changed while a countdown progress date was being edited"), tone: .attention)
                 return false

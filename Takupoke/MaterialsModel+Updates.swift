@@ -46,6 +46,7 @@ extension MaterialsModel {
     }
 
     func runPendingFileRefresh() {
+        if waitsToRenew { renewStoredFiles() }
         let year = automaticChangeSchoolYear
         var blocked = Set(FilePipeline.shared.activeSources.map(\.rawValue)).union(fileMonitor.blockedSources)
         // Without a school year the changes cannot be read. The request waits for it instead of being used up.

@@ -67,6 +67,8 @@ final class SpecialSchedulesModel: ObservableObject {
         let now = Date()
         for source in sources { checkOperations[source] = (id, now) }
     }
+    /// Saved files still have to be read again when the running operation ends.
+    var waitsToRenew = false
     private var pendingSelections = PendingFileSelections<SpecialScheduleKind, ScopedMaterialSelection>()
     @Published var fileRefreshQueue = FileRefreshQueue()
     private var pipelineEvents: AnyCancellable?
@@ -175,10 +177,17 @@ final class SpecialSchedulesModel: ObservableObject {
 
     /// After an app update the saved copies are read again before the originals are, so a countdown and its
     /// reminders do not depend on whether the original can be opened.
-    private func renewStoredAnalyses() {
-        guard ready, !busy, SpecialScheduleKind.allCases.contains(where: { kind in
+    func renewStoredAnalyses() {
+        waitsToRenew = false
+        let kinds = SpecialScheduleKind.allCases.filter { kind in
             records[kind].map { sources[kind]?.needsRenewal(of: $0) == true } == true
-        }) else { return }
+        }
+        guard ready, !kinds.isEmpty else { return }
+        // A reading that was stopped can still hold a file. `runPendingFileRefresh` comes back here when it ends.
+        guard !busy, !kinds.contains(where: { FilePipeline.shared.isRecovering($0.rawValue) }) else {
+            waitsToRenew = true
+            return
+        }
         perform(success: nil) { store, control, _ in try Self.renewStoredAnalyses(store, control: control) }
     }
 
@@ -245,6 +254,7 @@ final class SpecialSchedulesModel: ObservableObject {
         // Requests that wait while nothing runs belong to the ended period too.
         pendingSelections.clear()
         pendingManualRefresh.removeAll()
+        waitsToRenew = false
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
                 DispatchQueue.main.async { continuation.resume() }

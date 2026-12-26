@@ -197,6 +197,16 @@ final class FileCheckRunTests: XCTestCase {
         XCTAssertEqual(run.finishedAt, own.requestFinishedAt)
     }
 
+    /// Another run's check of the same file can start before this run was read again.
+    func testTheFirstEndedCheckStaysTheAnswer() {
+        var run = FileCheckRun(sources: [.timetable], startedAt: start)
+        let own = status(.succeeded), next = status(.cancelled, startedAfter: 7)
+        run.adopt(operations: [.timetable: (own.requestID, own.startedAt)])
+        run.adopt(operations: [.timetable: (next.requestID, next.startedAt)])
+        run.update(statuses: [.timetable: next], ended: [.timetable: [own, next]])
+        XCTAssertEqual(run.outcome(.timetable), .updated)
+    }
+
     func testTheCancellationMadeByASelectionIsReportedAsTheSelection() {
         var run = FileCheckRun(sources: [.timetable], startedAt: start)
         let own = status(.cancelled)

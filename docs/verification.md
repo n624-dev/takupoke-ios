@@ -1,3 +1,14 @@
+## 2026-12-26 0f79812e のレビュー後の修正
+
+- LinuxのCI（51932935109、`0f79812e`）は成功（Swift 1,036件、Python 610件）。
+- カウントダウンの起点日：学校の試験では、別のウインドウで変わった日付を見つけられていなかった。テストの代わりのコードが、アプリと違う日付を渡していたため見逃した。代わりのコードも直した。`test_countdown_only_withdraws_disabled_owners_after_saving`。
+- 背景更新で起動したとき、保存済みの授業変更も読み直す。止めた読み込みがまだファイルを使っているときは、終わってから読み直す（どちらも画面だけ）。
+- 合同授業：重なりがちょうど3割のときと、行が低い表でも両方のクラスに残す。`testLessonSharedWithAPartOfTheNeighbouringRowStaysInBothClasses`。
+- 一番下のクラス：表と離れた枠を授業として読まず、縦線が部分に分かれていても続きを読む。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 続けて始めた別の更新確認の結果を、先の確認の結果にしない。`testTheFirstEndedCheckStaysTheAnswer`。
+- 学校年度の入力中は、待っている更新確認も始めない（画面だけ）。壊れた前の資料の読み直しも、その版では1回だけにする。
+- 架空の表4,500枚の読み比べは、下の節と同じ87件のまま。
+
 ## 2026-12-26 392c9341 のレビューとLinuxのCIの後の修正
 
 - LinuxのCI（51926836940、`392c9341`）は失敗。Swiftの1,035件とテスト一覧は成功し、Pythonの5件が失敗した。4件は、変えた関数が使う名前が代わりのコードになかっただけ。

@@ -176,15 +176,20 @@ enum PDFTimetableRowTop {
         if owners == columns.count { return unchanged }
         // Below the last class no other class can own a lesson: every period ends at its own lowest line.
         if !betweenClasses && y > labelY {
-            let sides = inner.isEmpty ? [] : lines.filter(\.vertical)
+            let sides = inner.isEmpty ? [] : lines.filter { $0.vertical && $0.y2 > y - 1 }.sorted { $0.y1 < $1.y1 }
+            // Further down only a cell which the table's own verticals still enclose is a lesson, not a line or a box
+            // below the table. The verticals can be drawn in parts which touch.
+            func reaches(_ next: Double, _ sides: [PDFRule]) -> Bool {
+                sides.contains { side in
+                    sides.filter { abs($0.x1 - side.x1) <= 0.5 }.reduce(y) { $1.y1 <= $0 + 1 ? max($0, $1.y2) : $0 } >= next - 1
+                }
+            }
             return columns.indices.map { index in
                 guard !own[index] else { return y }
                 let x = columns[index], edge = all[index].filter { abs($0 - y) <= 10 }.max() ?? y
-                // Further down only a cell which the table's own verticals still enclose is a lesson, not a line below the table.
-                return all[index].filter { $0 > max(edge, y) }.sorted().reduce(edge) { bottom, next in
-                    let beside = sides.filter { $0.y1 <= max(bottom, y) + 1 && $0.y2 >= next - 1 && $0.y2 > y + 1 }.map(\.x1)
-                    return beside.contains { $0 < x } && beside.contains { $0 > x } ? next : bottom
-                }
+                return all[index].filter { $0 > max(edge, y) }.sorted().last { next in
+                    reaches(next, sides.filter { $0.x1 < x }) && reaches(next, sides.filter { $0.x1 > x })
+                } ?? edge
             }
         }
         // The periods without the class line look for their own. The parts of one line can differ slightly between them.
@@ -193,13 +198,17 @@ enum PDFTimetableRowTop {
             return Set(levels.joined()).sorted().map { level in
                 let parts = levels.map { $0.filter { level <= $0 && $0 <= level + 1 }.min() }, found = parts.compactMap { $0 }
                 return (parts, found.count, found.map { abs($0 - y) }.min() ?? .infinity)
-            }.filter { $0.count * 2 > columns.count - owners && ($0.count + owners) * 2 > columns.count }
+            }.filter { level in
+                // Beyond 30% of the row (the class name is at its middle) most of all periods must have the line: such a
+                // line of a few periods divides their lesson.
+                level.count * 2 > columns.count - owners && (level.count + owners) * 2 > columns.count &&
+                    (level.count * 2 > columns.count || level.distance < abs(labelY - y) * 0.6 - 0.01)
+            }
         }
         var candidates = shared(within: 10)
         if betweenClasses && candidates.isEmpty {
-            // The nearest shared line ends the cells of these periods, however far it is. Beyond 30% of the row (the class
-            // name is at its middle) most of all periods must have it: such a line of a few periods divides their lesson.
-            let far = shared(within: .infinity).filter { $0.count * 2 > columns.count || $0.distance <= abs(labelY - y) * 0.6 }
+            // The nearest shared line ends the cells of these periods, however far it is.
+            let far = shared(within: .infinity)
             let nearest = far.map(\.distance).min() ?? 0
             candidates = far.filter { $0.distance <= nearest + 1 }
         }
