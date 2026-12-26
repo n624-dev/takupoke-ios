@@ -592,6 +592,9 @@ extension CountdownTests {
             defaultYear: 2032, parsedAt: Date(), records: [])
         XCTAssertNil(issue(ready: true, failed: true))
         XCTAssertEqual(issue(ready: true, year: 2033), .changesUnconfirmed)
+        // While the saved file is read again after an app update, the reminders are held.
+        XCTAssertEqual(CountdownAvailability.classExamInputIssue(in: state, ready: true, failed: false, schoolYear: 2033, renewing: true), .loading)
+        XCTAssertNil(CountdownAvailability.classExamInputIssue(in: state, ready: true, failed: false, schoolYear: 2032, renewing: true))
         XCTAssertFalse(CountdownAvailability.changesUnavailable.allowsNotification)
         XCTAssertFalse(CountdownAvailability.changesUnconfirmed.allowsNotification)
         XCTAssertTrue(CountdownAvailability.changesUnconfirmed.presentsDatesOnHome)

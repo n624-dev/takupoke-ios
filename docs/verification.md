@@ -1,3 +1,14 @@
+## 2026-12-26 46e95e3d のレビュー後の修正
+
+- LinuxのCI（51934832210、`46e95e3d`）は成功（Swift 1,037件、Python 610件）。
+- 合同授業：クラス名が行の真ん中から少しずれていても、座標に端数があっても、重なりが3割なら両方のクラスに残す。`testLessonSharedWithAPartOfTheNeighbouringRowStaysInBothClasses`。
+- 一番下のクラス：表のすぐ下にある離れた枠も、授業として読まない。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 保存済みの資料の読み直しを待っている間は、試験の通知の予約を残す。授業変更は `testClassExamDistinguishesAbsentUnloadedAndUnconfirmedChanges`。試験のPDFと、待っているかどうかの判断は画面だけ。
+- 利用者の確認を待っている授業変更を、起動のたびに読み直さない（DBを使うテスト。`ParsingTests+Persistence.swift` の `needsStoredChangeAnalysis`）。
+- 再試行を待つ間に中止したとき、状況の見出しを「確認が完了しました。」にしない（画面だけ）。
+- 起点日のテストの代わりのコードに、選択クラスの試験の例を足した。
+- 架空の表4,500枚の読み比べは、前と同じ87件のまま。
+
 ## 2026-12-26 0f79812e のレビュー後の修正
 
 - LinuxのCI（51932935109、`0f79812e`）は成功（Swift 1,036件、Python 610件）。

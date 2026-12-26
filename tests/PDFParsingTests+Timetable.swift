@@ -205,15 +205,15 @@ extension PDFParsingTests {
         XCTAssertEqual(Set(try PDFSchoolParser.parse([last], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
             .filter { $0.names.subject == "架空科目V" }.map(\.className)), ["AI_3"])
         // Also when it ends further down, but a line or a box below the table is not a part of it.
-        for (bottom, enclosed, box) in [(292.0, true, false), (300, true, false), (292, false, false), (292, false, true)] {
+        for (bottom, enclosed, box) in [(292.0, true, false), (300, true, false), (292, false, false), (292, false, true), (290, false, true)] {
             var low = timetable()
             low.lines.removeAll { $0.horizontal && $0.y1 == 280 }
             low.lines += [h(280, 10, 180), h(274, 180, 220), h(280, 220, 900), h(bottom, 180, 220)]
             low.lines += [180.0, 220].flatMap { [v($0, enclosed ? 280 : 284, 286), v($0, 286, bottom)] }
             if box { low.lines.append(h(284, 180, 220)) }
-            low.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 288)
+            low.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 287)
             XCTAssertEqual(try PDFSchoolParser.parse([low], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
-                .filter { $0.names.subject == "架空科目V" }.map(\.className), enclosed ? ["AI_3", "AI_3"] : [], "\(bottom) \(enclosed)")
+                .filter { $0.names.subject == "架空科目V" }.map(\.className), enclosed ? ["AI_3", "AI_3"] : [], "\(bottom) \(enclosed) \(box)")
         }
         // A nearer line of fewer periods and a longer one contradict each other: the class line decides, and no lesson belongs to both classes.
         var two = timetable()
@@ -260,6 +260,16 @@ extension PDFParsingTests {
             page.glyphs += text("架空科目W", x: 184, y: (top + bottom) / 2)
             let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
             XCTAssertEqual(Set(result.lessons.filter { $0.names.subject == "架空科目W" }.map(\.className)), Set(owners), "\(top)-\(bottom)")
+        }
+        // The class name is not exactly at the middle of its row.
+        for label in [127.0, 129, 131, 133] {
+            var page = timetable()
+            for i in page.glyphs.indices where page.glyphs[i].x < 100 && abs(page.glyphs[i].cy - 130) < 1 { page.glyphs[i].y += label - 130 }
+            page.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+            page.lines += [h(160, 10, 180), h(160, 220, 900), h(142, 180, 220)]
+            page.glyphs += text("架空科目W", x: 184, y: 181)
+            let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+            XCTAssertEqual(Set(result.lessons.filter { $0.names.subject == "架空科目W" }.map(\.className)), ["1_ZZ", "2_YY"], "\(label)")
         }
     }
 

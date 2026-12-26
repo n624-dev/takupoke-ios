@@ -42,6 +42,12 @@ extension ParsingTests {
         do {
             let library = try LocalMaterialDatabase.openLibrary(root: db)
             XCTAssertTrue(library.needsStoredChangeAnalysis(defaultYear: 2026))
+            // A file that waits for the person's confirmation is not read again at every launch.
+            var waiting = library.state
+            waiting.changeParseAttempt = .init(date: Date(), sourceDigest: "current", defaultYear: 2026,
+                failure: .init(code: .staleConfirmation), parserVersion: ChangeAnalysis.parserVersion)
+            XCTAssertFalse(MaterialLibrary.needsStoredChangeAnalysis(waiting, defaultYear: 2026))
+            XCTAssertTrue(MaterialLibrary.needsStoredChangeAnalysis(waiting, defaultYear: 2027))
             XCTAssertNil(library.state.record(for: .timetable))
             XCTAssertNil(library.state.record(for: .changes)?.source.grant)
             XCTAssertThrowsError(try library.reanalyzeChanges(defaultYear: 2026, check: { throw CancellationError() }))

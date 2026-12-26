@@ -205,6 +205,11 @@ final class MaterialsModel: ObservableObject {
         perform(success: nil, preserveChangePreview: true) { try Self.renewStoredFiles($0, year: year, control: $1) }
     }
 
+    /// While the saved workbook is read again after an app update, the reservations of its exams stay.
+    var renewsStoredChanges: Bool {
+        (busy || waitsToRenew) && MaterialLibrary.needsStoredChangeAnalysis(state, defaultYear: automaticChangeSchoolYear)
+    }
+
     /// The reason of a failure is kept with its file.
     nonisolated private static func renewStoredFiles(_ worker: MaterialWorker, year: Int?, control: AcquisitionControl) throws {
         var failure: Error?

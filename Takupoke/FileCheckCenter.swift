@@ -109,13 +109,16 @@ final class FileCheckCenter: ObservableObject {
     /// The model stopped these files' operations; checks that never started end as cancelled.
     private func noteCancelled(_ sources: Set<Source>, userInitiated: Bool) {
         guard !sources.isEmpty else { return }
-        // An answer that is there already is not a cancellation.
-        refresh()
         // Only runs that still had one of these files open were stopped by it. A period change
         // stops them too, but that is not reported as the user's cancellation.
+        func open(_ run: FileCheckRun) -> [Source] { sources.filter { run.sources.contains($0) && !run.outcome($0).isFinished } }
+        let before = allRuns.filter { !$0.isFinished }.map { ($0.id, open($0)) }
+        // An answer that is there already is not a cancellation, but the cancellation itself can be there too.
+        refresh()
         if userInitiated {
-            for run in allRuns where !run.isFinished && sources.contains(where: { run.sources.contains($0) && !run.outcome($0).isFinished }) {
-                userCancelled.insert(run.id)
+            for (id, files) in before {
+                guard let run = run(id), files.contains(where: { !run.outcome($0).isFinished || run.outcome($0) == .cancelled }) else { continue }
+                userCancelled.insert(id)
             }
         }
         if var run = selectedFiles, !run.isFinished { run.cancel(sources); selectedFiles = run }

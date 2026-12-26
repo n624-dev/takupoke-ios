@@ -668,7 +668,8 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
     func previewAutomatic(_ draft: CountdownAutomatic, using app: ApplicationData, at now: Date) -> (progress: CountdownExamProgress?, available: Bool) {
         guard previewReady, draft.enabled, var progress = automaticProgress else { return (nil, previewReady) }
         // As in the app, the date of a school exam comes from the draft that is passed.
-        progress.origin.customDate = draft.customOrigins?.first { $0.key == progress.key }?.date
+        // That of a class exam is stored apart, possibly for its day only.
+        if !progress.key.isPrivate { progress.origin.customDate = draft.customOrigins?.first { $0.key == progress.key }?.date }
         return (progress, true)
     }
     func classProgress(in store: Store, period: Int) -> CountdownClassProgress? { loadedClassProgress?.value }
@@ -748,6 +749,10 @@ METHODS
         // Another window set a date after this edit began.
         precondition(!originEdit.save(draft, originEdit: .change(firstExam, date: SchoolDate(day: 12), replacing: nil, useUnlinked: false)))
         precondition(originEdit.library.automatic.customOrigins?.first?.date == origin && originEdit.store!.saves == 1)
+        let privateExam = CountdownExamProgressKey.classPeriod(scope: "fictional", exam: "fictional-exam")
+        originEdit.automaticProgress = .init(key: privateExam, goal: goal, origin: .init(customDate: origin))
+        precondition(!originEdit.save(draft, originEdit: .change(privateExam, date: SchoolDate(day: 12), replacing: nil, useUnlinked: false)))
+        precondition(originEdit.store!.saves == 1)
         originEdit.automaticProgress = .init(key: .school("fictional-next"), goal: goal)
         precondition(!originEdit.save(originEdit.library.automatic, originEdit: change))
         precondition(originEdit.library.automatic.customOrigins?.first?.key == firstExam && originEdit.store!.saves == 1)

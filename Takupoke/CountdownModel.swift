@@ -523,7 +523,8 @@ final class CountdownModel: ObservableObject {
         let materials = app.materials
         let inputIssue = CountdownAvailability.classExamInputIssue(in: materials.state, ready: materials.ready,
             failed: materials.failed, schoolYear: materials.automaticChangeSchoolYear,
-            rejectedExamRecovery: specials.ready && specials.rejectedRecoveryKinds.contains(.exam))
+            rejectedExamRecovery: specials.ready && specials.rejectedRecoveryKinds.contains(.exam),
+            renewing: materials.renewsStoredChanges)
         if let inputIssue, !inputIssue.presentsDatesOnHome {
             return [placeholder(automatic, inputIssue)]
         }
@@ -535,7 +536,7 @@ final class CountdownModel: ObservableObject {
         guard SchoolDataPeriod.current(at: record.acquiredAt) == period else { return [placeholder(automatic, .expired)] }
         guard record.digest == record.analysis.sourceDigest, record.analysis.version == SpecialScheduleAnalysis.parserVersion else {
             // While the saved copy is read again after an app update, the reservations stay.
-            return [placeholder(automatic, specials.busy && source?.needsRenewal(of: record) == true ? .loading : .analysisFailed)]
+            return [placeholder(automatic, (specials.busy || specials.waitsToRenew) && source?.needsRenewal(of: record) == true ? .loading : .analysisFailed)]
         }
         let examAvailability: CountdownAvailability = specials.availability.state(for: .exam) == .current ? .available : .previousResult
         let availability = inputIssue ?? examAvailability
