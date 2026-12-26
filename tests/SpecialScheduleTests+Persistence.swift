@@ -432,7 +432,13 @@ extension SpecialScheduleTests {
         let current = try SpecialScheduleParser.parse((1...6).map { examPage($0) },
                                                       kind: .exam, digest: "current",
                                                       name: "fictional-new.pdf")
-        try reopened.saveAnalysis(current)
+        // A result which cannot be saved is no failure to acquire the file.
+        let refused = try SpecialScheduleParser.parse((1...6).map { examPage($0) }, kind: .exam, digest: "current", name: "fictional-other.pdf")
+        XCTAssertThrowsError(try reopened.acceptParsedAnalysis(refused, selectedURL: XCTUnwrap(reopened.selectedURL(for: .exam)), check: {})) {
+            XCTAssertEqual(($0 as? PDFParseError)?.code, .storage)
+        }
+        XCTAssertEqual(reopened.records[.exam]?.analysis, previous)
+        try reopened.acceptParsedAnalysis(current, selectedURL: XCTUnwrap(reopened.selectedURL(for: .exam)), check: {})
         let final = try SpecialScheduleStore(root: root)
         XCTAssertEqual(final.records[.exam]?.analysis, current)
         XCTAssertNil(final.sources[.exam]?.failure)

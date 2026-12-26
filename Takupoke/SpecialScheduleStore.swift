@@ -506,9 +506,13 @@ final class SpecialScheduleStore {
     }
 
     func acceptParsedAnalysis(_ parsed: SpecialScheduleAnalysis, selectedURL: URL, check: () throws -> Void) throws {
+        // The file itself was acquired and read, so this must not be shown as a file which could not be acquired.
+        func save(_ analysis: SpecialScheduleAnalysis, replacing prior: SpecialScheduleRecord?) throws {
+            do { try saveAnalysis(analysis, replacing: prior) } catch { throw PDFParseError(code: .storage) }
+        }
         guard parsed.kind == .exam, let prior = records[.exam], prior.digest == parsed.sourceDigest,
               RecoveryValidator.previouslyAccepted(prior.analysis.recovery, hash: prior.digest) else {
-            try saveAnalysis(parsed)
+            try save(parsed, replacing: nil)
             return
         }
         guard let updated = try RecoveryConversion.updatingExamClocks(in: prior.analysis, from: parsed),
@@ -516,7 +520,7 @@ final class SpecialScheduleStore {
             throw PDFParseError(code: .ambiguous)
         }
         try check()
-        try saveAnalysis(updated, replacing: prior)
+        try save(updated, replacing: prior)
     }
 
     private func saveAnalysis(_ analysis: SpecialScheduleAnalysis, replacing prior: SpecialScheduleRecord?) throws {
