@@ -28,6 +28,8 @@ struct CalendarFile: Sendable {
     /// The most events one reading of some weeks returns.
     static let maximumListed = 3_000
     private static let maximumTitle = 200
+    /// A place can hold the address of a meeting, which is only of use as a whole.
+    private static let maximumLocation = 4_000
     private static let maximumZoneChanges = 20_000
 
     private struct Broken: Error {}
@@ -353,7 +355,7 @@ struct CalendarFile: Sendable {
             }
         }
         let title = Self.line(component.first("SUMMARY")?.value, maximum: Self.maximumTitle), name = Self.unescaped(component.first("SUMMARY")?.value)
-        let location = Self.line(component.first("LOCATION")?.value, maximum: Self.maximumTitle)
+        let location = Self.line(component.first("LOCATION")?.value, maximum: Self.maximumLocation)
         var entry = Entry(uid: uid.isEmpty ? fallback : uid,
                           title: title.isEmpty ? NSLocalizedString("（タイトルなし）", comment: "Shown for a calendar event without a title.") : title,
                           name: title.isEmpty ? "" : name == title ? nil : name, location: location.isEmpty ? nil : location, start: start, length: length,
@@ -715,8 +717,9 @@ struct OwnCalendarAddress: Sendable {
         guard case let text = Self.read(result), keys.contains(where: text.contains) else { return result }
         var kept = String.UnicodeScalarView(), run = String.UnicodeScalarView()
         func end() {
-            let text = Self.read(String(run))
-            if !keys.contains(where: text.contains) { kept.append(contentsOf: run) }
+            let text = Self.read(String(run)), isAddress = text.contains("://")
+            // Other sites name the user's account by the e-mail address that also names a calendar.
+            if !keys.contains(where: { text.contains($0) && !(isAddress && $0.contains("@")) }) { kept.append(contentsOf: run) }
             run.removeAll()
         }
         for scalar in result.unicodeScalars {

@@ -118,6 +118,8 @@ final class RegisteredCalendarTests: XCTestCase {
             ("https://calendar.example.invalid/feed?t=short", "架空練習\\nhttps://calendar.example.invalid/feed?t=short\\n架空室", "架空練習 calendar.example.invalid 架空室"),
             ("https://calendar.example.invalid/feed?t=short", "https://meeting.example.invalid/j/123?pwd=abc%2Fd", nil),
             ("https://calendar.example.invalid/feed?t=short", "calendar.example.invalid の予定", nil),
+            ("https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "https://meeting.example.invalid/j/123?authuser=fictional%40group.example", nil),
+            ("https://calendar.example.invalid/ical/fictional%40group.example/private-9Z3k7F2qPox/basic.ics", "架空室 https://www.example.invalid/ical/fictional%40group.example/private-9Z3k7F2qPox/basic.ics", "架空室"),
             ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "https://calendar.example.invalid/share/9Z3k7F2qPox/は4/1まで", "calendar.example.invalid"),
             ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/%E9%83%A8活/9Z3k7F2qPox", "calendar.example.invalid"),
             ("https://calendar.example.invalid/%E9%83%A8%E3%80%81A/9Z3k7F2qPox", "https://calendar.example.invalid/部、A/9Z3k7F2qPox", "calendar.example.invalid")
@@ -127,7 +129,7 @@ final class RegisteredCalendarTests: XCTestCase {
             let state = try await library.add(.address(try XCTUnwrap(URL(string: registered))), name: "")
             let shown = try await titles(library).joined()
             XCTAssertEqual(Array(shown), [short ?? title], registered)
-            for secret in ["9Z3k7F2qPox", "fictional-secret", "fictional%2Dsecret", "t=short", "fictional@group", "fictional%40group"] {
+            for secret in ["9Z3k7F2qPox", "fictional-secret", "fictional%2Dsecret", "t=short", "fictional@group", "fictional%40group"] where short != nil {
                 XCTAssertFalse(shown.contains { $0.contains(secret) }, registered)
                 XCTAssertFalse(try savedText().contains(secret), registered)
             }
@@ -443,6 +445,13 @@ final class RegisteredCalendarTests: XCTestCase {
         XCTAssertEqual(merged.map(\.id), ["a", "b", "d", "e", "f"])
         XCTAssertEqual(merged.map(\.location), ["架空室", nil, nil, nil, "架空教室"])
         XCTAssertEqual(PersonalEvent.merged(device: [], registered: []), [])
+        // The registered calendar shortened an address in the name; an event with another address stays.
+        func named(_ id: String, _ title: String) -> PersonalEvent {
+            PersonalEvent(id: id, title: title, calendarTitle: "", location: nil, span: event("a").span)
+        }
+        let linked = PersonalEvent.merged(device: [named("a", "架空面談 https://calendar.example.invalid/rooms/A"), named("b", "架空面談 https://meeting.example.invalid/j/1")],
+                                          registered: [[named("c", "架空面談 calendar.example.invalid"), named("d", "架空面談 https://meeting.example.invalid/j/2")]])
+        XCTAssertEqual(linked.map(\.id), ["a", "b", "d"])
         // Names which only look the same are different ones.
         var spaced = event("g")
         spaced.name = "架空  面談"
