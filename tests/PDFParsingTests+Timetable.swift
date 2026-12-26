@@ -194,7 +194,11 @@ extension PDFParsingTests {
         // Every period has its line at another height, so none is shared.
         var uneven = timetable()
         uneven.lines.removeAll { $0.horizontal && $0.y1 == 160 }
-        uneven.lines += [h(160, 10, 100)] + (0..<20).map { h(158 + Double($0 * 7 % 20) * 0.35, 100 + Double($0) * 40, 140 + Double($0) * 40) }
+        uneven.lines.append(h(160, 10, 100))
+        for i in 0..<20 {
+            let left = 100 + Double(i) * 40, y = 158 + Double(i * 7 % 20) * 0.35
+            uneven.lines.append(h(y, left, left + 40))
+        }
         uneven.glyphs += text("架空科目U", x: 184, y: 130) + text("架空科目V", x: 184, y: 190)
         let once = try PDFSchoolParser.parse([uneven], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
         XCTAssertEqual(Set(once.filter { $0.names.subject == "架空科目U" }.map(\.className)), ["1_ZZ"])
