@@ -5,6 +5,8 @@ import CryptoKit
 final class ApplicationChecks: SimulatorIdentityTestCase {
     var app: XCUIApplication!
     private(set) var browserFixture: LoopbackBrowserFixture?
+    /// Created by the check to let the held file worker return.
+    let fileRelease = FileManager.default.temporaryDirectory.appendingPathComponent("file-release-" + UUID().uuidString)
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
@@ -182,6 +184,9 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
         for (method, arguments) in initialConditions where name.contains(method) {
             app.launchArguments += arguments
         }
+        if app.launchArguments.contains("--warning-file-waiting") {
+            app.launchEnvironment["TKPK_FILE_RELEASE"] = fileRelease.path
+        }
         if app.launchArguments.contains("--loopback-browser-fixture") {
             do {
                 let fixture = try LoopbackBrowserFixture()
@@ -215,6 +220,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
     override func tearDown() {
         browserFixture?.stop()
         browserFixture = nil
+        try? FileManager.default.removeItem(at: fileRelease)
         super.tearDown()
     }
     /// Folds the iPhone Duo to `target` radians (0 closed, .pi flat), with XCUIDevice.hinge and XCUIHinge.angle

@@ -219,7 +219,8 @@ extension ApplicationChecks {
     }
     /// Under heavy load one query can miss an element that is still on the screen, so a miss is asked again
     /// at once, without waiting: a browser or lesson that closed must not get the time to be presented again.
-    /// For the browser, the caller also compares the page requests, which a second presentation increases.
+    /// For the browser, the caller also counts the page requests: one presentation makes exactly one
+    /// (all five openings in the logs of 51789628060).
     /// Every miss starts the watch again, so a success always covers the full time without a miss.
     private func staysOpen(_ element: XCUIElement, seconds: TimeInterval) -> Bool {
         for _ in 0..<3 {
@@ -231,7 +232,7 @@ extension ApplicationChecks {
         return false
     }
     /// #253: the browser once closed at once together with the lesson's sheet.
-    func testLessonSyllabusStaysOpenAndReturnsToTheLesson() {
+    func testLessonSyllabusStaysOpenAndReturnsToTheLesson() throws {
         let lessonDetails = ui("授業詳細", "Lesson Details")
         // The week grid has lessons on every day of the week; Home has none on a weekend.
         tab(ui("時間割", "Timetable"))
@@ -246,13 +247,12 @@ extension ApplicationChecks {
         XCTAssertTrue(open.waitForExistence(timeout: 10) && open.isHittable, app.debugDescription)
         // In 0.1.638 the first opening closed by itself, and closing a later one also closed the lesson.
         for attempt in 1...2 {
+            let requests = try XCTUnwrap(browserFixture).pageRequests
             open.tap()
             let page = app.staticTexts[LoopbackBrowserFixture.pageText]
             XCTAssertTrue(page.waitForExistence(timeout: 30), "Opening \(attempt): " + app.debugDescription)
-            let requests = browserFixture?.pageRequests
             XCTAssertTrue(staysOpen(page, seconds: 5), "The browser closed by itself on opening \(attempt): " + app.debugDescription)
-            XCTAssertNotNil(requests)
-            XCTAssertEqual(browserFixture?.pageRequests, requests, "The browser was presented again on opening \(attempt)")
+            XCTAssertEqual(browserFixture?.pageRequests, requests + 1, "The browser was presented again on opening \(attempt)")
             let close = app.buttons["Close"]
             guard close.waitForExistence(timeout: 10), close.isHittable else {
                 XCTFail("The browser has no usable close control: " + app.debugDescription)

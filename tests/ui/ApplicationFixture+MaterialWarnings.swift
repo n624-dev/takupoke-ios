@@ -28,18 +28,24 @@ enum SimulatorMaterialWarningFixture {
     static func beforeFileRead(_ ticket: FilePipeline.Ticket) throws {
         guard ProcessInfo.processInfo.arguments.contains("--warning-file-waiting") else { return }
         ticket.enter(.acquiring)
-        let deadline = ProcessInfo.processInfo.systemUptime + 45
+        let deadline = ProcessInfo.processInfo.systemUptime + 120
         do {
             while ProcessInfo.processInfo.systemUptime < deadline {
                 try ticket.check()
+                ticket.progress()  // The app itself gives up after 60 s without progress.
                 Thread.sleep(forTimeInterval: 0.05)
             }
         } catch {
             // Simulate a provider whose worker takes time to return after the
             // app has cancelled it. No source or result is written while held.
-            // 30 s, not 12 s: on a loaded runner each screen query took about 6 s, and the
-            // check missed the waiting state before its screenshot (2026-12-22, iOS 26).
-            Thread.sleep(forTimeInterval: 30)
+            // The check creates this file once it has seen the waiting state: on a loaded runner each
+            // screen query took about 6 s, and a fixed time was missed (2026-12-22, iOS 26).
+            let release = ProcessInfo.processInfo.environment["TKPK_FILE_RELEASE"]
+            let end = ProcessInfo.processInfo.systemUptime + 90
+            while ProcessInfo.processInfo.systemUptime < end,
+                  release.map({ !FileManager.default.fileExists(atPath: $0) }) ?? true {
+                Thread.sleep(forTimeInterval: 0.1)
+            }
             throw error
         }
         throw MaterialError.providerReadFailed

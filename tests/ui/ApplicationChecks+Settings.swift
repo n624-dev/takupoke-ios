@@ -1579,13 +1579,14 @@ extension ApplicationChecks {
         // for the rest of the visit (seen in the images of 51789628060).
         XCTAssertTrue(active.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(active.label.contains(ending), active.label)
+        captureWarningEvidence("files-cancellation-awaiting-termination", anchor: waiting)
         // The file's own row says so too; the text found above can belong to either row.
         let details = ui("通常時間割の詳細を見る", "View Regular Timetable Details")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", details, ending))
-            .firstMatch.waitForExistence(timeout: 5), app.debugDescription)
-        captureWarningEvidence("files-cancellation-awaiting-termination", anchor: waiting)
+        let held = visible(app.buttons[details], navigation: files)
+        XCTAssertEqual((held.value as? String)?.contains(ending), true, app.debugDescription)
+        XCTAssertTrue(FileManager.default.createFile(atPath: fileRelease.path, contents: nil))
         // The check's own result replaces the generic cancellation line (#237). It appears when
-        // the held worker returns (ApplicationFixture.beforeFileRead holds it for 30 s). Wait on the
+        // the held worker returns (ApplicationFixture.beforeFileRead, after the file above). Wait on the
         // row that is on screen now; the lazy list can omit the result row until it is scrolled to.
         // The app settles the held worker on a utility queue. At a load of 404 the row was still there
         // after 60 s although the check's result was already shown (51789628060); it must still go away.
@@ -1599,7 +1600,7 @@ extension ApplicationChecks {
         captureWarningEvidence("files-cancellation-completed", anchor: cancelled)
         let normal = visible(app.buttons[details], navigation: files)
         XCTAssertTrue(normal.isEnabled && normal.isHittable, app.debugDescription)
-        XCTAssertEqual((normal.value as? String)?.contains(ending), false, app.debugDescription)
+        XCTAssertEqual((normal.value as? String)?.contains(ui("確認を中止しました", "Check Canceled")), true, app.debugDescription)
         normal.tap()
         screen(ordinary)
         _ = heading(ui("件数", "Count"))
