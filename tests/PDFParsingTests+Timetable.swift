@@ -54,6 +54,57 @@ extension PDFParsingTests {
         XCTAssertNil(partial.strictTimetableSlots)
     }
 
+    /// A lesson above a line that divides the first period's cell above the class name was read by nobody.
+    func testLessonAboveADivisionOverTheClassNameIsKept() throws {
+        let parsers: [(PDFPageLayout) throws -> PDFAnalysis] = [
+            { try PDFSchoolParser.parse([$0], kind: .timetable, digest: "fictional", name: "fictional.pdf") },
+            { try self.parse([$0], kind: .timetable) }
+        ]
+        let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+        // The first class with and without the supplementary period header, and a later class.
+        for (name, top, band) in [("1_ZZ", 100.0, false), ("1_ZZ", 100, true), ("2_YY", 160, false)] {
+            var page = timetable()
+            page.glyphs.removeAll { $0.x >= 100 && $0.x < 140 && $0.cy > top && $0.cy < top + 60 }
+            for (line, y) in [("架空科目S", 6.0), ("架空教員S", 13), ("架空室S", 20), ("架空科目T", 33), ("架空教員T", 42), ("架空室T", 51)] {
+                page.glyphs += text(line, x: 104, y: top + y)
+            }
+            page.lines.append(h(top + 25, 100, 140))
+            if band {
+                page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+                // Each period draws its own part of the band's lower line.
+                page.lines += (0..<20).map { h(100 + Double($0 % 2) * 0.3, 100 + Double($0) * 40, 140 + Double($0) * 40) }
+                page.glyphs += text("架空時限", x: 104, y: 84)
+            }
+            for (index, parser) in parsers.enumerated() {
+                let result = try parser(page)
+                let lessons = result.lessons.filter { $0.className == name && $0.period == 1 }
+                XCTAssertEqual(lessons.map(\.names.subject), ["架空科目S", "架空科目T"], "\(name) band \(band) parser \(index)")
+                XCTAssertEqual(result.lessons.filter { $0.className != name }.map(\.names),
+                               complete.lessons.filter { $0.className != name }.map(\.names))
+            }
+            if !band {
+                XCTAssertEqual(try parsers[0](page).strictTimetableSlots?.count, 120)
+            }
+        }
+    }
+
+    func testRulesOutsideTheClippedAreaAreNotVisible() {
+        var clip = PDFRuleClip()
+        func seen(_ rule: PDFRule) -> [Double]? { clip.visible(rule).map { [$0.x1, $0.y1, $0.x2, $0.y2] } }
+        XCTAssertEqual(seen(v(900, 0, 5000)), [900, 0, 900, 5000])
+        clip.intersect(left: 100, top: 100, right: 200, bottom: 160)
+        XCTAssertNil(seen(v(220, 100, 160)))
+        XCTAssertNil(seen(v(150, 170, 200)))
+        XCTAssertNil(seen(h(90, 100, 200)))
+        // The table's own rules lie on the edge of the area, and only their visible part counts.
+        XCTAssertEqual(seen(v(200, 100, 160)), [200, 100, 200, 160])
+        XCTAssertEqual(seen(v(201, 100, 160)), [201, 100, 201, 160])
+        XCTAssertEqual(seen(v(150, 0, 500)), [150, 98.5, 150, 161.5])
+        XCTAssertEqual(seen(h(120, 0, 500)), [98.5, 120, 201.5, 120])
+        clip.intersect(left: 300, top: 0, right: 400, bottom: 500)
+        XCTAssertNil(seen(h(120, 0, 500)))
+    }
+
     func testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract() throws {
         var page = timetable()
         page.glyphs += text("2040年度",x:500,y:20)

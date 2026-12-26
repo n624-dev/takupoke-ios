@@ -455,7 +455,7 @@ final class MaterialsModel: ObservableObject {
                 perform(success: NSLocalizedString("保存済みファイルの変更を確認しました。", comment: "Status or recovery instruction for timetable file analysis."), completion: {
                     if self.backgroundRefreshID == id { self.backgroundRefreshID = nil }
                     continuation.resume(returning: $0)
-                }) {
+                }, preserveChangePreview: true) {  // An open correction keeps its unsaved input; applying it checks the file again.
                     worker, control in
                     try control.check()
                     try worker.open()

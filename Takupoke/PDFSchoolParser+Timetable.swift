@@ -17,10 +17,11 @@ extension PDFSchoolParser {
         }
         let classRows = PDFGrid.rows(page.glyphs.filter { classBox.left < $0.cx && $0.cx < classBox.right &&
             $0.cy > first.bottom && $0.cy < bodyBottom })
-        let bodyRows = try classRows.map { glyphs -> PDFBox in
+        let bodyRows = try classRows.enumerated().map { index, glyphs -> PDFBox in
             let y = glyphs.map(\.cy).reduce(0,+)/Double(glyphs.count)
             var row = try grid.box((classBox.left+classBox.right)/2,y,check:check)
-            row.top = max(row.top,try grid.box(header[0].cx,y,check:check).top)
+            row.top = PDFTimetableRowTop.top(of: row, first: index == 0, labelY: y, columns: header.map(\.cx),
+                                             firstPeriodTop: try grid.box(header[0].cx,y,check:check).top, lines: page.lines)
             return row
         }
         let referenceBoxes = try grid.lessonBoxes(rows:bodyRows,columns:header.map(\.cx),check:check)
@@ -40,9 +41,7 @@ extension PDFSchoolParser {
             }
             let name = ChangeNormalizer.canonicalClassName(grade + "_" + label)
             guard classes.insert(name).inserted else { throw PDFParseError(code: .ambiguous, page: 1, stage: .duplicateClass, branch:.b162) }
-            // The first class spans the supplementary period header as well.
-            // Use the top of its first actual subject cell to exclude that header.
-            row.top = max(row.top, try grid.box(header[0].cx, y,check:check).top)
+            row.top = bodyRows[classIndex].top
             for (column, h) in header.enumerated() {
                 try check()
                 let cuts = Set(page.lines.filter { $0.horizontal && $0.x1 - 0.5 <= h.cx && h.cx <= $0.x2 + 0.5 &&

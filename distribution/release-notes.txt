@@ -1,3 +1,13 @@
+・授業変更の確認画面を開いている間に、自動の更新確認で画面が閉じ、入力中の内容が消えることがある不具合を直しました。
+・授業変更の訂正を取り消したり直したりした後に、前の訂正の結果が時間割に残ることがある不具合を直しました。
+・使わない列の見出しを空にして保存すると、次の確認で訂正が外れる不具合を直しました。
+・まだ確認が必要な行がある授業変更で、古い版の内容が新しい版より優先されることがある不具合を直しました。
+・線で上下に分かれた授業の上側が時間割から抜けることがある不具合と、PDFの見えない線のために表を正しく読めないことがある不具合を直しました。
 ・「時間割ファイル」の更新確認が終わったり中止されたりした後も、「ファイルを取得中」などの表示が残ることがある不具合を直しました。
 
+• An automatic update check could close the timetable change review while you were editing, losing what you had entered. This is fixed.
+• After you withdrew or changed a correction to a timetable change, the result of the earlier correction could stay on the timetable. This is fixed.
+• After you saved an unused column with an empty heading, your corrections could be dropped at the next check. This is fixed.
+• While some timetable changes still needed review, an older version of a change could take priority over a newer one. This is fixed.
+• The upper of two lessons divided by a line could be missing from the timetable, and invisible lines in a PDF could keep its table from being read correctly. Both are fixed.
 • On Timetable Files, a status such as "Downloading File…" could stay on screen after an update check had finished or been canceled. This is fixed.

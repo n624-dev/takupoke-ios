@@ -6,10 +6,23 @@
 - やり直し前のSimulatorの再起動が実際のCIで動かなかった点を直した。以前のテストは、偽の `xcodebuild` が要求の記録を自分で出していたため見逃していた。実際と同じく端末のログからだけ流す形に変えた。
   まとめて動かすジョブの2つ目以降でも再起動できるように、記録のファイルを部分ごとの片付けの対象から外した。`test_an_unanswered_permission_request_in_a_later_part_also_restarts_the_device` は、以前のファイル名に戻すと失敗する。実際のSimulatorでの再起動は未確認。
 - 1回目だけ失敗したテストも調べ、訂正の件数の文、カウントダウンの名前の入力、中止後の終了待ち、変更の確認の準備を直した。検索語は `requirePreview`、`typeText`、`waitForNonExistence`、`fixture-ready-timeout`。変更の確認の2件は原因が未確定で、次に区別するための記録を足した。
-- 全体CIは、失敗したジョブだけの再実行（試行2、修正前の `89c0dfed`）で47ジョブすべて成功。2件は1回目に失敗し、ジョブ内のやり直しで成功した。うち1件は照会の時間切れで、原因は未確定。停止時の記録を、やり直しで成功したときも残すようにした（`test_passed_collection_prints_the_spindump_of_a_case_that_needed_its_retry`、全件がやり直しになった段階は `test_a_phase_whose_every_case_needed_its_retry_still_prints_the_first_spindump`）。
+- 全体CIは、失敗したジョブだけの再実行（試行2、修正前の `89c0dfed`）で47ジョブすべて成功。2件は1回目に失敗し、ジョブ内のやり直しで成功した。うち1件は照会の時間切れで、原因は未確定。停止時の記録を、やり直しで成功したときも残すようにした（`test_passed_collection_prints_the_spindump_of_a_case_that_needed_its_retry`、全件がやり直しになった段階は `test_a_phase_whose_every_case_needed_its_retry_still_prints_the_first_spindump`、手動の修正は `test_a_passing_retry_prints_the_first_runs_spindump_once`）。
 - 試行1の画像の一覧を目で確認した（iOS 27の日本語と英語、iOS 26の日本語の一部、小さい画面、大きい文字、iPad、Duo）。配置の崩れはなかった。`files-cancellation-completed` では、中止が終わった後も「更新確認」の欄に「ファイルを取得中」または「ファイルへのアクセス待ち」が残る。この画像だけは、iOS 26と27、日本語と英語の4枚を並べて見比べ、すべて同じだった。アプリ側の表示の問題で、下のとおり直した。iOS 26の英語のほかの画像と、ウィジェットの画像は見ていない。
 - 上の表示の修正：`FileRefreshControls` の処理中の行は、`ForEach` の中で処理の状態を直接読んでいた。SwiftUIから見ると入力が変わらず、最初の表示が残ったと推定している。処理中のファイルと状態を配列にして渡す形へ変えた。`testFileOperationShowsCancellationAndSaveFailure` で、行が「ファイルを取得中」になってから中止し、中止後に更新確認の行とファイルの行の両方が「中止しました・終了待ち」へ変わることと、終わった後に更新確認の行が残らず、ファイルの行が「確認を中止しました」になることを確かめる。取得と中止後の待ちは、テストが画面を確かめてから次へ進める（上限はどちらも120秒）。失敗索引を `取得中|アクセス待ち|FileRefreshControls` で検索し、同じ現象の記録はなかった。Macでは未確認。
 - 手元（Linux）：構文、fixtureのソース、UIの実行手順・やり直し・UI一覧・Simulatorの記録・手動の修正のPythonのテスト152件（うち18件は環境によるスキップ）に失敗なし。レビュー後の修正では、関係する119件（うち17件はスキップ）を動かし、失敗なし。Macでは未確認。
+
+## 2026-12-26 Android版の作業で見つかった6件の修正
+
+- Android版の調査で見つかり、iOSのソースでも起こり得ると読み取れた不具合を直した。実際の資料や端末で起きた記録はない。残りの5件は #266〜#270 に登録した。
+- 通常時間割：最初の時限のセルがクラス名より上の線で分かれていると、上の授業が抜けた。`testLessonAboveADivisionOverTheClassNameIsKept`（最初のクラスの見出し帯の有無と、後のクラス。2つの解析器）。
+- 時間割・試験・返却のPDF：切り抜きで見えない罫線も表の線として読んでいた。`testRulesOutsideTheClippedAreaAreNotVisible`（範囲の計算）と `testNativeSpecialReaderIgnoresRulesHiddenByAClip`（PDFの描画命令から。Macだけで動く）。
+- 授業変更の訂正：別の行が未確認のまま、時限や月日の訂正を取り消すか別の値に変えると、前の訂正の結果が残った。`testWithdrawnOrReplacedPeriodCorrectionDoesNotStayWhileAnotherRowIsPending`（同じファイルと、行が動いた更新後のファイル）。
+- 授業変更の見出し：使わない列の見出しを空にして保存すると、次の確認で保存した訂正が外れた。`testEmptiedOptionalHeadingKeepsSavedCorrectionsOnTheNextAnalysis`。
+- 未確認の行がある資料を何度も確認すると、前の版の変更の順が毎回逆になった。`testRepeatedAnalysisOfAPendingFileKeepsTheNewestRetainedChange`（逆のまま保存されたものが直ることも確かめる）。
+- 裏での更新が、開いている変更の確認画面を閉じた。`test_paused_files_do_not_start_background_work_before_foreground_return` で、確認画面を残す指定を確かめる。
+- 解析の版は通常時間割を35、試験・返却を41に上げ、保存済みの同じファイルも読み直す。
+- 失敗索引を `ChangeReview`、`確認画面`、`罫線` で検索し、同じ現象の記録はなかった。
+- 手元（Linux）：Swiftのテストのうち、時間割・変更・試験・復旧・保存に関係する971件が成功。4つの新しいテスト（授業の抜け、訂正の取り消し、空の見出し、前の版の順）は、直す前のコードに戻すと失敗することも確かめた。切り抜きのPDFのテストと画面のソースはLinuxでは構文だけを確認した。Macでは未確認。
 
 ## 2026-12-25 返却時間割の分かれたクラス欄と、中サイズの「今日の予定」の場所（0.1.679で公開）
 

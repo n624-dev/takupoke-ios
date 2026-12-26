@@ -460,18 +460,22 @@ extension ChangeAnalysis {
         guard isPartial, let previous else { return }
         let coverage = PendingChangeCoverage(pendingTargets)
         var undone = Set(previous.sourceDigest == sourceDigest ? previous.undonePersonalNoticeFingerprints ?? [] : [])
-        var editions = previous.retainedRecords
-        editions.append(RetainedChangeEdition(sourceDigest: previous.sourceDigest, sourceName: previous.sourceName,
+        // Newest first, so an older edition only fills what a newer one leaves open. Earlier versions
+        // reversed the saved order on every analysis; the analysis time restores it.
+        var editions = previous.retainedRecords.enumerated().sorted {
+            $0.element.parsedAt == $1.element.parsedAt ? $0.offset < $1.offset : $0.element.parsedAt > $1.element.parsedAt
+        }.map(\.element)
+        editions.insert(RetainedChangeEdition(sourceDigest: previous.sourceDigest, sourceName: previous.sourceName,
             parserVersion: previous.version, defaultYear: previous.defaultYear, parsedAt: previous.parsedAt,
             sourceModifiedAt: previous.sourceModifiedAt, personalSourceIdentity: previous.personalSourceIdentity,
-            sourceSelectionIdentity: previous.sourceSelectionIdentity, records: previous.records))
+            sourceSelectionIdentity: previous.sourceSelectionIdentity, records: previous.records), at: 0)
         typealias Identity = ScheduleNotificationSnapshot.Change
         // The identity keeps duplicate occurrences separate and can follow a row
         // across file versions. Older evidence can only fill a still-pending period.
         var seenPeriods = [Identity: Set<Int>]()
         var seenUndated = Set<Identity>()
         let currentIdentities = Set(records.map(Identity.from))
-        let retained = try editions.reversed().compactMap { edition -> RetainedChangeEdition? in
+        let retained = try editions.compactMap { edition -> RetainedChangeEdition? in
             var copy = edition
             var originalRows = [String: Set<Int>]()
             for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals.contains(record.raw_text) {

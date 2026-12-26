@@ -444,6 +444,24 @@ extension PDFTextGeometryTests {
         }
     }
 
+    func testNativeSpecialReaderIgnoresRulesHiddenByAClip() throws {
+        let text = "BT /F1 10 Tf 1 0 0 1 30 350 Tm (AB) Tj ET"
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("takupoke-hidden-rule-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let url = root.appendingPathComponent("fictional.pdf")
+        for (content, count) in [
+            ("q 10 10 100 100 re W n 150 10 m 150 110 l S 50 10 m 50 110 l S Q", 1),
+            ("q 10 10 100 100 re W* n 150 10 1 100 re f Q 150 10 m 150 110 l S", 1), // Restored: visible again.
+            ("150 10 m 150 110 l W S 50 10 m 50 110 l S", 1), // The path itself is painted before it clips.
+            ("q 10 10 100 100 re 140 10 100 100 re W n 150 10 m 150 110 l S Q", 1),
+            ("q 10 10 m 20 60 60 60 110 10 c h W n 50 10 m 50 110 l S 150 10 m 150 110 l S Q", 2) // Unknown shape: keep both.
+        ] {
+            try syntheticPDF(content:text+" "+content,simpleFont:true).write(to:url)
+            XCTAssertEqual(try PDFKitReader.readSpecial(url)[0].lines.count,count,content)
+        }
+    }
+
     func testNativeConcealingClipsOptionalReplacementAndUnbalancedTagsRemainRejected() throws {
         let text = "BT /F1 10 Tf 1 0 0 1 30 350 Tm (AB) Tj ET 10 10 m 290 10 l S"
         let variants = [

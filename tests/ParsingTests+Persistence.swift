@@ -201,6 +201,99 @@ extension ParsingTests {
         }
     }
 
+    func testWithdrawnOrReplacedPeriodCorrectionDoesNotStayWhileAnotherRowIsPending() throws {
+        let headers = ["学 年", "学科・クラス", "月日", "校時", "変更後"]
+        let unknown = ["3", "全", "2032/6/4", "1", "架空科目A"], known = ["3", "IT", "2032/6/4", "2", "架空科目B"]
+        // The same file, and an updated file whose rows moved.
+        for moved in [false, true] {
+            for (replacement, period) in [(nil, "2"), ("4", "4")] as [(String?, String)] {
+                try temporary { root in
+                    let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+                    func acquire(_ rows: [[String]], digest: String) throws -> MaterialRecord {
+                        let file = library.newStagingURL()
+                        try write(workbook([headers] + rows), to: file)
+                        try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                            byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                        return try XCTUnwrap(library.state.record(for: .changes))
+                    }
+                    var record = try acquire([unknown, known], digest: "fictional-before")
+                    let identity = try XCTUnwrap(record.source.selectionID)
+                    try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: identity,
+                        expectedDigest: record.digest, edits: [3: .init(values: [3: "1"])], manual: true, check: {})
+                    XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["1"])
+                    var row = 3
+                    if moved {
+                        record = try acquire([known, unknown], digest: "fictional-after")
+                        row = 2
+                    }
+                    let review = try library.changeEditor(year: 2032)
+                    XCTAssertEqual(review.edits[row]?.values[3], "1")
+                    try library.saveChangeEditor(review, year: 2032, expectedIdentity: identity, expectedDigest: record.digest,
+                        edits: replacement.map { [row: .init(values: [3: $0])] } ?? [:], manual: true, check: {})
+                    let current = try XCTUnwrap(library.state.changeAnalysis)
+                    XCTAssertTrue(current.isPartial)
+                    XCTAssertEqual(current.scheduleRecords.map(\.period), [period], "moved \(moved)")
+                }
+            }
+        }
+    }
+
+    func testEmptiedOptionalHeadingKeepsSavedCorrectionsOnTheNextAnalysis() throws {
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後", "備考"]
+            func acquire(_ rows: [[String]], digest: String) throws -> MaterialRecord {
+                let file = library.newStagingURL()
+                try write(workbook([headers] + rows), to: file)
+                try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                    byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                return try XCTUnwrap(library.state.record(for: .changes))
+            }
+            let row = ["3", "IT", "2032/6/4", "2", "架空科目A", "架空備考"]
+            let first = try acquire([row], digest: "fictional-before")
+            var editor = try library.changeEditor(year: 2032)
+            editor.table.headers[5] = ""
+            editor.layout.headers = editor.table.headers
+            try library.saveChangeEditor(editor, year: 2032, expectedIdentity: try XCTUnwrap(first.source.selectionID),
+                expectedDigest: first.digest, edits: [2: .init(values: [3: "4"])], manual: true, check: {})
+            for step in 0..<3 {
+                if step == 2 { _ = try acquire([row, ["4", "ES", "2032/6/4", "1", "架空科目B", ""]], digest: "fictional-after") }
+                let review = try library.changeEditor(year: 2032)
+                XCTAssertFalse(review.requiresLayoutConfirmation)
+                XCTAssertEqual(review.table.headers[5], "")
+                XCTAssertEqual(review.edits[2]?.values, [3: "4"], "step \(step)")
+                let record = try XCTUnwrap(library.state.record(for: .changes))
+                try library.saveChangeEditor(review, year: 2032, expectedIdentity: try XCTUnwrap(record.source.selectionID),
+                    expectedDigest: record.digest, edits: review.edits, manual: false, check: {})
+                XCTAssertEqual(library.state.changeAnalysis?.records.first?.period, "4")
+            }
+        }
+    }
+
+    func testRepeatedAnalysisOfAPendingFileKeepsTheNewestRetainedChange() throws {
+        let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        func version(_ rows: [[String]], _ digest: String) throws -> ChangeAnalysis {
+            clock += 60
+            return .init(sourceDigest: digest, sourceName: "架空資料.xlsx", defaultYear: 2032, parsedAt: clock,
+                         resolution: try ChangeNormalizer.resolve([headers] + rows, defaultYear: 2032))
+        }
+        let pending = ["3", "全", "2032/6/4", "1", "架空科目X"]
+        let first = try version([["3", "IT", "2032/6/4", "1", "架空科目A"]], "fictional-a")
+        var second = try version([["3", "IT", "2032/6/4", "1", "架空科目B"], pending], "fictional-b")
+        try second.retainLastKnown(from: first, check: {})
+        var current = second
+        for step in 0..<4 {
+            var next = try version([pending], "fictional-c")
+            if step == 3 { current.retainedEditions?.reverse() } // As earlier versions saved it.
+            try next.retainLastKnown(from: current, check: {})
+            XCTAssertEqual(next.retainedRecords.map(\.sourceDigest), ["fictional-b", "fictional-a"], "step \(step)")
+            // The last change of a period wins.
+            XCTAssertEqual(next.scheduleRecords.map(\.after_subject), ["架空科目A", "架空科目B"], "step \(step)")
+            current = next
+        }
+    }
+
     func testRetainedPeriodsFollowUnknownTimesAndCannotReturnAfterWithdrawal() throws {
         let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
         let known = ["6", "IT", "2026/6/4", "1,3", "架空科目A"]

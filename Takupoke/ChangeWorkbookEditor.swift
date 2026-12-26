@@ -72,7 +72,8 @@ extension XLSXReader {
                     + ChangeNormalizer.OptionalColumn.allCases.filter { $0.index(in: tokens) == nil }.map(\.rawValue)
                 headers.append(contentsOf: missing.prefix(ChangeNormalizer.maximumColumns - headers.count))
             }
-            for i in headers.indices where headers[i].isEmpty { headers[i] = "列\(i + 1)" }
+            // A confirmed layout keeps the headings the user emptied; other names would no longer match its saved edits.
+            if !reuse { for i in headers.indices where headers[i].isEmpty { headers[i] = "列\(i + 1)" } }
             let proposed = ChangeColumnLayout(sheet: name, headerRow: position + 1, original: original, headers: headers,
                 physicalWidth: reuse ? oldWidth : width, headerSources: headerSources.isEmpty ? nil : headerSources)
             let table = ChangeEditTable(sheet: name, headers: headers, rows: rows, headerRow: position + 1,
@@ -154,15 +155,19 @@ extension MaterialLibrary {
                 edits: edits, previousEdits: view.edits, accepted: resolution.records,
                 previous: state.changeAnalysis, year: year, check: check)
         }
-        let targetColumns = view.table.headers.indices.filter { ["学 年", "学科・クラス"].contains(ChangeNormalizer.text(view.table.headers[$0])) }
+        // The columns that place a change. Once such a correction is withdrawn or replaced, the row's
+        // earlier result must not stay at the old place while another row is still pending.
+        let targetColumns = view.table.headers.indices.filter {
+            ["学 年", "学科・クラス", "月日"].contains(ChangeNormalizer.text(view.table.headers[$0]))
+        } + (ChangeNormalizer.OptionalColumn.columns(in: view.table.headers)[.period] ?? [])
         let undo = manual ? Set(view.edits.compactMap { row, prior in
-            targetColumns.contains { prior.values[$0] != nil && edits[row]?.values[$0] == nil } ? row : nil
+            targetColumns.contains { prior.values[$0] != nil && edits[row]?.values[$0] != prior.values[$0] } ? row : nil
         }) : []
         let exclusions = Set(edits.compactMap { row, edit in edit.excluded ? row : nil })
         let undonePending = resolution.unresolved.filter { undo.contains($0.sourceRow) }
         var originals = Set<String>()
         var excludedOriginals = Set<String>()
-        if !resolution.unresolved.isEmpty, !undonePending.isEmpty || !exclusions.isEmpty {
+        if !resolution.unresolved.isEmpty, !undo.isEmpty || !exclusions.isEmpty {
             var counts = [ChangeEdits.Original: Int]()
             for row in view.table.rowIDs {
                 try check()
@@ -172,6 +177,10 @@ extension MaterialLibrary {
                 originals.insert(pending.original)
             }
             let headers = view.table.originalHeaders ?? view.table.headers
+            for row in undo where counts[view.table.original(at: row)] == 1 {
+                try check()
+                originals.insert(ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers))
+            }
             for row in exclusions where counts[view.table.original(at: row)] == 1 {
                 try check()
                 excludedOriginals.insert(ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers))

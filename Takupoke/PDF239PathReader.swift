@@ -1,6 +1,27 @@
 // Strict parsing contract from 239.1 (bfc599fd5a552ced0c140497c703199547c30fd4).
 // Only type names and fixed failure IDs are adapted; no recovery proof is implied.
 import Foundation
+
+/// The visible area as far as rectangles describe it. Every clipping path counts with its bounding box,
+/// so the area can only be too large: a rule that is painted is never dropped.
+struct PDFRuleClip: Equatable {
+    var left = -Double.infinity, top = -Double.infinity, right = Double.infinity, bottom = Double.infinity
+    /// A rule on the edge of the area is still partly visible.
+    private static let edge = 1.5
+
+    mutating func intersect(left: Double, top: Double, right: Double, bottom: Double) {
+        self.left = max(self.left, left); self.top = max(self.top, top)
+        self.right = min(self.right, right); self.bottom = min(self.bottom, bottom)
+    }
+
+    func visible(_ rule: PDFRule) -> PDFRule? {
+        let x1 = max(rule.x1, left - Self.edge), x2 = min(rule.x2, right + Self.edge)
+        let y1 = max(rule.y1, top - Self.edge), y2 = min(rule.y2, bottom + Self.edge)
+        guard x1 <= x2, y1 <= y2, !(rule.y1 < rule.y2 && y1 == y2), !(rule.x1 < rule.x2 && x1 == x2) else { return nil }
+        return PDFRule(x1: x1, y1: y1, x2: x2, y2: y2)
+    }
+}
+
 #if canImport(PDFKit)
 import PDFKit
 import CoreGraphics
@@ -31,7 +52,10 @@ final class PDF239PathReader {
     let transform: PDF239DisplayTransform
     let check: () throws -> Void
     var ctm = CGAffineTransform.identity
-    var stack: [CGAffineTransform] = []
+    private var stack: [(ctm: CGAffineTransform, clip: PDFRuleClip)] = []
+    private var clip = PDFRuleClip()
+    private var clipPending = false
+    private var curved = false
     var paths: [[CGPoint]] = []
     var lines: [PDFRule] = []
     var arrows: [PDFArrow] = []
@@ -72,11 +96,31 @@ final class PDF239PathReader {
     }
     func line(_ a: CGPoint, _ b: CGPoint) {
         if abs(a.x - b.x) < 0.2, abs(a.y - b.y) > 0.1 {
-            lines.append(PDFRule(x1: Double((a.x + b.x) / 2), y1: Double(min(a.y, b.y)), x2: Double((a.x + b.x) / 2), y2: Double(max(a.y, b.y))))
+            add(PDFRule(x1: Double((a.x + b.x) / 2), y1: Double(min(a.y, b.y)), x2: Double((a.x + b.x) / 2), y2: Double(max(a.y, b.y))))
         } else if abs(a.y - b.y) < 0.2, abs(a.x - b.x) > 0.1 {
-            lines.append(PDFRule(x1: Double(min(a.x, b.x)), y1: Double((a.y + b.y) / 2), x2: Double(max(a.x, b.x)), y2: Double((a.y + b.y) / 2)))
+            add(PDFRule(x1: Double(min(a.x, b.x)), y1: Double((a.y + b.y) / 2), x2: Double(max(a.x, b.x)), y2: Double((a.y + b.y) / 2)))
         }
         if lines.count > 100000 { failure = PDFParseError(code: .limit, branch:.b351) }
+    }
+    private func add(_ rule: PDFRule) {
+        if let visible = clip.visible(rule) { lines.append(visible) }
+    }
+    /// A clipping path takes effect after the operator that ends it.
+    private func endPath() {
+        if clipPending, !curved {
+            let points = paths.joined()
+            if let first = points.first {
+                var box = (left: first.x, top: first.y, right: first.x, bottom: first.y)
+                for point in points {
+                    guard consumePaintWork() else { return }
+                    box = (min(box.left, point.x), min(box.top, point.y), max(box.right, point.x), max(box.bottom, point.y))
+                }
+                clip.intersect(left: Double(box.left), top: Double(box.top), right: Double(box.right), bottom: Double(box.bottom))
+            }
+        }
+        clipPending = false
+        curved = false
+        paths.removeAll(keepingCapacity: true)
     }
     // Operator limits do not cover work within one paint callback. Charge point
     // visits, path visits, stem comparisons and stroke segments across the page.
@@ -105,7 +149,7 @@ final class PDF239PathReader {
     }
 
     func paint(fill: Bool, stroke: Bool) {
-        defer { paths.removeAll(keepingCapacity: true) }
+        defer { endPath() }
         guard failure == nil else { return }
         do { try check() } catch { failure = error; return }
         var pathBounds: [PathBounds?] = []
@@ -168,11 +212,11 @@ final class PDF239PathReader {
         defer { CGPDFOperatorTableRelease(table) }
         CGPDFOperatorTableSetCallback(table, "q") { _, p in
             guard let s = PDF239PathReader.state(p) else { return }
-            if s.stack.count >= 64 { s.failure = PDFParseError(code: .limit, branch:.b348) } else { s.stack.append(s.ctm) }
+            if s.stack.count >= 64 { s.failure = PDFParseError(code: .limit, branch:.b348) } else { s.stack.append((s.ctm, s.clip)) }
         }
         CGPDFOperatorTableSetCallback(table, "Q") { _, p in
             guard let s = PDF239PathReader.state(p) else { return }
-            if let value = s.stack.popLast() { s.ctm = value } else { s.failure = PDFParseError(code: .unreadable, branch:.b347) }
+            if let value = s.stack.popLast() { s.ctm = value.ctm; s.clip = value.clip } else { s.failure = PDFParseError(code: .unreadable, branch:.b347) }
         }
         CGPDFOperatorTableSetCallback(table, "cm") { scanner, p in
             guard let s = PDF239PathReader.state(p), let n = s.numbers(scanner, 6) else { return }
@@ -204,11 +248,16 @@ final class PDF239PathReader {
         CGPDFOperatorTableSetCallback(table, "B*") { _, p in PDF239PathReader.state(p)?.paint(fill: true, stroke: true) }
         CGPDFOperatorTableSetCallback(table, "b") { _, p in let s = PDF239PathReader.state(p); s?.close(); s?.paint(fill: true, stroke: true) }
         CGPDFOperatorTableSetCallback(table, "b*") { _, p in let s = PDF239PathReader.state(p); s?.close(); s?.paint(fill: true, stroke: true) }
-        CGPDFOperatorTableSetCallback(table, "n") { _, p in PDF239PathReader.state(p)?.paths.removeAll(keepingCapacity: true) }
+        CGPDFOperatorTableSetCallback(table, "n") { _, p in PDF239PathReader.state(p)?.endPath() }
+        for op in ["W", "W*"] {
+            CGPDFOperatorTableSetCallback(table, op) { _, p in PDF239PathReader.state(p)?.clipPending = true }
+        }
         // Curves cannot form supported table rules. Drop that subpath instead of joining across a curve.
         for op in ["c", "v", "y"] {
             CGPDFOperatorTableSetCallback(table, op) { _, p in
-                guard let s = PDF239PathReader.state(p), !s.paths.isEmpty else { return }
+                guard let s = PDF239PathReader.state(p) else { return }
+                s.curved = true
+                guard !s.paths.isEmpty else { return }
                 s.paths[s.paths.count - 1].removeAll()
             }
         }

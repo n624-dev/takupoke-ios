@@ -1,5 +1,6 @@
 // Strict parsing contract from 239.1 (bfc599fd5a552ced0c140497c703199547c30fd4).
-// The acceptance conditions are unchanged. Record the physical slots already read.
+// Record the physical slots already read. Unlike 239.1, a lesson cell divided above the class
+// name no longer lowers the top of its class row (the lessons above the line were lost).
 import Foundation
 
 extension PDF239SchoolParser {
@@ -39,9 +40,8 @@ extension PDF239SchoolParser {
             }
             let name = ChangeNormalizer.canonicalClassName(grade + "_" + label)
             guard classes.insert(name).inserted else { throw PDFParseError(code: .ambiguous, page: 1, stage: .duplicateClass, branch:.b376) }
-            // The first class spans the supplementary period header as well.
-            // Use the top of its first actual subject cell to exclude that header.
-            row.top = max(row.top, try grid.box(header[0].cx, y).top)
+            row.top = PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
+                                             firstPeriodTop: try grid.box(header[0].cx, y).top, lines: page.lines)
             var rowRegions = Set<PDFBox>()
             for (column, h) in header.enumerated() {
                 try check()
@@ -125,6 +125,24 @@ extension PDF239SchoolParser {
         page.lines.lazy.filter {
             $0.vertical && $0.x1 > lastHeading && $0.y1 <= row.top + 0.3 && $0.y2 >= row.bottom - 0.3
         }.map(\.x1).max()
+    }
+}
+
+enum PDFTimetableRowTop {
+    /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
+    /// period header; that ends at the lowest line above the class name which every period shares.
+    static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
+                    lines: [PDFRule]) -> Double {
+        // The two edges of one line can differ slightly between the class column and the lessons.
+        if firstPeriodTop - row.top <= 1 { return max(row.top, firstPeriodTop) }
+        guard first else { return row.top }
+        let candidates = lines.filter { $0.horizontal && $0.y1 >= row.top - 0.5 && $0.y1 < labelY - 0.5 }
+        guard candidates.count <= 1000 else { return max(row.top, firstPeriodTop) }
+        let shared = candidates.map(\.y1).filter { y in
+            let level = candidates.filter { abs($0.y1 - y) <= 0.5 }
+            return columns.allSatisfy { x in level.contains { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 } }
+        }
+        return max(row.top, shared.max() ?? firstPeriodTop)
     }
 }
 

@@ -117,18 +117,18 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 
 | 詳細番号 | 生成時分類 | 拒否条件／コード抜粋 | 実装 |
 |---|---|---|---|
-| R353 | 分類なし／呼出元 | `if s.operations > 1000000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L56) |
-| R352 | 分類なし／呼出元 | `guard CGPDFScannerPopNumber(scanner, &n), n.isFinite else { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L64) |
-| R351 | 分類なし／呼出元 | `if lines.count > 100000 { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L79) |
-| R350 | 分類なし／呼出元 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239PathReader.swift#L87) |
-| R349 | 分類なし／呼出元 | `guard let table = CGPDFOperatorTableCreate() else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L167) |
-| R348 | 分類なし／呼出元 | `if s.stack.count >= 64 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L171) |
-| R347 | 分類なし／呼出元 | `if let value = s.stack.popLast() { s.ctm = value } else { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L175) |
-| R346 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L184) |
-| R345 | 分類なし／呼出元 | `if s.paths[s.paths.count - 1].count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L189) |
-| R344 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L195) |
-| R343 | P12 | `PDF239PathReader.state(p)?.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L217) |
-| R342 | 分類なし／呼出元 | `guard succeeded else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L226) |
+| R353 | 分類なし／呼出元 | `if s.operations > 1000000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L80) |
+| R352 | 分類なし／呼出元 | `guard CGPDFScannerPopNumber(scanner, &n), n.isFinite else { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L88) |
+| R351 | 分類なし／呼出元 | `if lines.count > 100000 { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L103) |
+| R350 | 分類なし／呼出元 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239PathReader.swift#L131) |
+| R349 | 分類なし／呼出元 | `guard let table = CGPDFOperatorTableCreate() else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L211) |
+| R348 | 分類なし／呼出元 | `if s.stack.count >= 64 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L215) |
+| R347 | 分類なし／呼出元 | `if let value = s.stack.popLast() { s.ctm = value.ctm; s.clip = value.clip } else { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L219) |
+| R346 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L228) |
+| R345 | 分類なし／呼出元 | `if s.paths[s.paths.count - 1].count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L233) |
+| R344 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L239) |
+| R343 | P12 | `PDF239PathReader.state(p)?.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L266) |
+| R342 | 分類なし／呼出元 | `guard succeeded else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L275) |
 
 ### 239.1のStrict判定と確定した原文行順の保持
 
@@ -160,11 +160,11 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 
 | 詳細番号 | 生成時分類 | 拒否条件／コード抜粋 | 実装 |
 |---|---|---|---|
-| R380 | P05 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L13) |
-| R379 | P06 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L20) |
-| R378 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L32) |
-| R377 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L38) |
-| R376 | P16 | `guard classes.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L41) |
+| R380 | P05 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L14) |
+| R379 | P06 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L21) |
+| R378 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L33) |
+| R377 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L39) |
+| R376 | P16 | `guard classes.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L42) |
 | R375 | 分類なし／呼出元 | `guard lines.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L67) |
 | R374 | P17 | `guard lines.count <= 3, !lines[0].isEmpty else { throw` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L68) |
 | R373 | P18 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239SchoolParser+Timetable.swift#L73) |
@@ -478,16 +478,16 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 |---|---|---|---|
 | R158 | P05 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L10) |
 | R159 | P06 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L16) |
-| R160 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L33) |
-| R161 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L39) |
-| R162 | P16 | `guard classes.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L42) |
-| R163 | 分類なし／呼出元 | `guard lines.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L67) |
-| R164 | P17 | `guard lines.count <= 3, !lines[0].isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L68) |
-| R165 | P17 | `guard !lines.contains(where:RecoveryRole.hasLabelPrefix) else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L69) |
-| R166 | P18 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L74) |
-| R167 | P19 | `if parallel && parts[0].contains(where: { $0.isEmpty }) { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L76) |
-| R168 | 分類なし／呼出元 | `if output.count > maximumRecords { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L84) |
-| R169 | 分類なし／呼出元 | `guard !classes.isEmpty, !output.isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L88) |
+| R160 | P14 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L34) |
+| R161 | P15 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L40) |
+| R162 | P16 | `guard classes.insert(name).inserted else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L43) |
+| R163 | 分類なし／呼出元 | `guard lines.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L66) |
+| R164 | P17 | `guard lines.count <= 3, !lines[0].isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L67) |
+| R165 | P17 | `guard !lines.contains(where:RecoveryRole.hasLabelPrefix) else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L68) |
+| R166 | P18 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L73) |
+| R167 | P19 | `if parallel && parts[0].contains(where: { $0.isEmpty }) { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L75) |
+| R168 | 分類なし／呼出元 | `if output.count > maximumRecords { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L83) |
+| R169 | 分類なし／呼出元 | `guard !classes.isEmpty, !output.isEmpty else { throw` | [確認条件](../Takupoke/PDFSchoolParser+Timetable.swift#L87) |
 
 ### 文書全体・年度・資料名・ページ数
 

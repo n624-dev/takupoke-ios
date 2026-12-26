@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`b0f351d784db0e04f87383ad6a39cbfb0e3417c2cd8e89056d35d2a64d8d95d2`
+`a0c5e04bca4b76b202e54449db10c4390662303ea29e5d51ffa984a5a9058585`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -113,6 +113,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testNativeBackgroundCannotEraseOrHideStructuralRules`
 - `testNativeBackgroundOverprintRequiresKnownNormalCompositingAndRestoresGraphicsState`
 - `testNativeInertTagsContainedClipsDeviceSpacesAndUnusedStylesPreserveDirectAcquisition`
+- `testNativeSpecialReaderIgnoresRulesHiddenByAClip`
 - `testNativeConcealingClipsOptionalReplacementAndUnbalancedTagsRemainRejected`
 
 ## [tests/SpecialAvailabilityTests.swift](../../tests/SpecialAvailabilityTests.swift)

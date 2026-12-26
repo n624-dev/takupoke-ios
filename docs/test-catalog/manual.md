@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`0585aa14f97857d48aa0530b2ef641b4fe4177dfbc2eca72b155d6497a952c5d`
+`1609e3a56c5c237508fb2bfa1d8394df9acadbc894415ab998927a323890ee74`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -157,6 +157,7 @@ bash tools/test-manual-ui.sh
 - `test_selected_case_uses_the_same_build_without_retesting_others`
 - `test_group_runs_its_cases_in_one_test_run_on_one_build_and_simulator`
 - `test_group_evidence_is_collected_per_case_without_the_other_cases`
+- `test_a_passing_retry_prints_the_first_runs_spindump_once`
 - `test_single_case_evidence_keeps_its_original_location`
 - `test_unknown_group_is_refused_before_any_build`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`

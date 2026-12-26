@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`3c30adcbed1114913b9add1ad02705537f6e6834e1c01252b94aa39f15c6fba0`
+`a8d24508a98644221c28b196d2959a590fc12409c57157240ad20f68e1974916`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -103,6 +103,7 @@ bash tools/test-manual-ui.sh
 - `test_selected_case_uses_the_same_build_without_retesting_others`
 - `test_group_runs_its_cases_in_one_test_run_on_one_build_and_simulator`
 - `test_group_evidence_is_collected_per_case_without_the_other_cases`
+- `test_a_passing_retry_prints_the_first_runs_spindump_once`
 - `test_single_case_evidence_keeps_its_original_location`
 - `test_unknown_group_is_refused_before_any_build`
 - `test_shipping_27_uses_exact_27_0_when_newer_minor_is_available`

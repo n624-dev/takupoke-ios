@@ -116,7 +116,8 @@ struct Monitor { var blockedSources = Set<String>() }
     var control: Control?, automaticChangeSchoolYear: Int? = 2032
     var fileMonitor = Monitor()
     // This harness checks admission only. Production operations are not run by this fake dispatcher.
-    func perform(success: String?, completion: @escaping (Bool) -> Void, operation: (Worker, Control) throws -> Void) {
+    func perform(success: String?, completion: @escaping (Bool) -> Void, preserveChangePreview: Bool = false, operation: (Worker, Control) throws -> Void) {
+        precondition(preserveChangePreview, "a check in the background closed the open review")
         dispatches += 1; completion(true)
     }
     nonisolated static func refreshSelectedFiles(_ worker: Worker, requested: Set<String>, year: Int?, control: Control, reason: FilePipeline.Reason = .automatic) throws {}
