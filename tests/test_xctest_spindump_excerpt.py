@@ -146,6 +146,26 @@ class SpindumpExcerptTests(unittest.TestCase):
                 self.assertEqual(module.PREFIX in output.getvalue(), printed)
                 self.assertEqual("FictionalApp.launch" in output.getvalue(), printed)
 
+    def test_a_result_without_evidence_collection_prints_its_spindump_and_never_fails(self):
+        def export(command, *, check, timeout):
+            destination = Path(command[command.index("--output-path") + 1])
+            (destination / "dump.txt").write_text(SPINDUMP, encoding="utf-8")
+            (destination / "manifest.json").write_text(json.dumps([{
+                "testIdentifier": "ApplicationChecks/testFictional()", "attachments": [
+                    {"suggestedHumanReadableName": "Spindump_0.txt", "exportedFileName": "dump.txt"}]}]))
+
+        for effect, expected in ((export, "FictionalApp.launch"), (OSError("fictional"), "unavailable: OSError")):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
+                bundle = Path(directory) / "owned.xcresult"
+                output = []
+                with patch.object(module.subprocess, "run", side_effect=effect):
+                    module.print_from_result(bundle, emit=lambda text, flush: output.append(text))
+                    self.assertEqual(output, [], "A missing bundle prints nothing")
+                    bundle.mkdir()
+                    module.print_from_result(bundle, emit=lambda text, flush: output.append(text))
+                self.assertIn(expected, "\n".join(output))
+                self.assertEqual(list(Path(directory).iterdir()), [bundle])
+
 
 if __name__ == "__main__":
     unittest.main()

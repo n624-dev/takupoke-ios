@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`1ef1f4e5aa58b2aae813851c45981a51693408a429c66642525c090a7b6c7860`
+`3c30adcbed1114913b9add1ad02705537f6e6834e1c01252b94aa39f15c6fba0`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -60,6 +60,7 @@ bash tools/test-manual-ui.sh
 - `test_export_prints_only_named_spindump_text_attachments`
 - `test_failed_evidence_collection_prints_spindump_and_keeps_its_result`
 - `test_passed_collection_prints_the_spindump_of_a_case_that_needed_its_retry`
+- `test_a_result_without_evidence_collection_prints_its_spindump_and_never_fails`
 
 ## [tests/test_application_ui_runner.py](../../tests/test_application_ui_runner.py)
 
@@ -88,6 +89,7 @@ bash tools/test-manual-ui.sh
 - `test_bundled_parts_share_one_build_and_device_with_a_clean_install_between_them`
 - `test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran`
 - `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
+- `test_a_phase_whose_every_case_needed_its_retry_still_prints_the_first_spindump`
 - `test_an_unanswered_permission_request_restarts_the_device_before_the_retry`
 - `test_an_unanswered_permission_request_in_a_later_part_also_restarts_the_device`
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`

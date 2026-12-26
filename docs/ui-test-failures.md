@@ -28,7 +28,7 @@
 - `testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`、`ApplicationChecks+Navigation.swift:375`（[iOS 26 B](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023822)）。名前が途中の「Fictio」で保存された。入力した文字がすべて欄に出てから保存する。
 - `testFileOperationShowsCancellationAndSaveFailure`、`ApplicationChecks+Settings.swift:1563`（[iOS 27 W2](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060/job/160111023814)）。中止の結果は出ていたが、「中止しました・終了待ち」の行が60秒たっても残っていた。ほかの実行では18〜28秒で消えた。1分平均負荷は404。後片づけを低い優先度の処理で行うため遅れたとみているが、未実証。待ち時間を150秒にし、消えることの確認は残した。
 
-XCTestやSimulatorの側で止まり、テスト側の直し方が見つかっていないもの：
+アプリ・XCTest・Simulatorのどこで止まったかが分からず、テスト側の直し方が見つかっていないもの：
 
 - `does not have a process ID`：iOS 27 B、iOS 27 W1の `testDistributedFailures…`。
 - `Timed out while acquiring background assertion`：iOS 26 W1の `testAuthenticationFailure…`、`testCountdownClassOriginReadFailure`、`testCountdownEditorWarnings…`。
@@ -44,7 +44,7 @@ XCTestやSimulatorの側で止まり、テスト側の直し方が見つかっ�
 - 1回目：`ApplicationChecks.swift:289`、`does not have a process ID`（212.803秒）。アプリの記録は13:36:47〜53の間に `fixture-ready` まで進んだが、XCTestの起動が戻らなかった。1分平均負荷は388〜631。U16・44700448423・48941234764と同じエラー。
 - ジョブ内のやり直し：`ApplicationChecks+Timetable.swift:239`、「The browser closed by itself on opening 2」（69.834秒）。失敗時の画面の一覧にはブラウザ、「Close」、ページの文字があり、ブラウザを閉じた記録（`browser-finish-received`）は1回目の分だけだった。ブラウザは閉じておらず、`waitForNonExistence` が確認中に文字を一時的に見つけられなかったとみている（未実証）。1分平均負荷は135。過去の0.1.638の不具合（実際に閉じた）とは違う。
 - `65c8bbc0` からの変更に、シラバスとブラウザの処理は含まれない。
-- 対応（2回目の失敗）：「開いたまま」の確認2か所（ブラウザ、授業の画面）を `staysOpen` に替えた。照会が1度見つけられなかったときは最大10秒探し直し、戻らなければ失敗にする。戻ったら最初から見張り直し、途切れずに見えていた場合だけ成功にする（見失いは2回まで。3回目は失敗）。本当に閉じた場合は自分では戻らないので、0.1.638の不具合は引き続き検出できる。見失って戻ったときは `TAKUPOKE_STAYS_OPEN` をログに出す。Macでは未確認。
+- 対応（2回目の失敗）：「開いたまま」の確認2か所（ブラウザ、授業の画面）を `staysOpen` に替えた。照会が1度見つけられなかったときは、待たずにすぐ見直し、なければ失敗にする。あれば最初から見張り直し、途切れずに見えていた場合だけ成功にする（見失いは2回まで。3回目は失敗）。閉じてすぐ開き直した場合も見逃さないように、ブラウザはページの読み込み回数が増えていないことも確かめる。授業の画面にはこの確認がなく、すぐの見直しだけで判定する。見失って戻ったときは `TAKUPOKE_STAYS_OPEN` をログに出す。Macでは未確認。
 - 1回目の失敗は `app.launch()` の中でXCTestが出したもので、テスト側の直し方は見つかっていない。起動は1回だけという決まりは変えず、ジョブ内のやり直しに任せる。
 
 ## iOS 27 の手動の修正で2件が1回目に失敗し、やり直しで成功（2026-12-25）

@@ -20,7 +20,15 @@ final class LoopbackBrowserFixture: @unchecked Sendable {
     private let queue = DispatchQueue(label: "takupoke.fictional-browser")
     private let connections = DispatchQueue(label: "takupoke.fictional-browser.clients", attributes: .concurrent)
     private let slots = DispatchSemaphore(value: 8)
+    private let countLock = NSLock()
+    private var served = 0
     let url: URL
+    /// The page is never cached, so a browser that was closed and presented again asks for it again.
+    var pageRequests: Int {
+        countLock.lock()
+        defer { countLock.unlock() }
+        return served
+    }
 
     init() throws {
         #if canImport(Darwin)
@@ -107,6 +115,11 @@ final class LoopbackBrowserFixture: @unchecked Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
         let method = first.first.map(String.init) ?? ""
         let found = first.count == 3 && method == "GET" && first[1] == "/fictional-link"
+        if found {
+            countLock.lock()
+            served += 1
+            countLock.unlock()
+        }
         let status = found ? "200 OK" : method == "GET" ? "404 Not Found" : "405 Method Not Allowed"
         let html = found ? "<!doctype html><html lang='ja'><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>架空ブラウザ</title></head><body><p>\(Self.pageText)</p></body></html>" : "Not available"
         let body = Data(html.utf8)
@@ -1553,14 +1566,23 @@ extension ApplicationChecks {
         let cancel = visible(app.buttons[ui("処理を中止", "Stop Processing")], navigation: files)
         XCTAssertTrue(cancel.isEnabled && cancel.isHittable, app.debugDescription)
         XCTAssertTrue(app.buttons[refresh].exists && !app.buttons[refresh].isEnabled, app.debugDescription)
+        // Cancel only after the row shows the held download, so that its change of status is what is checked.
+        let active = app.descendants(matching: .any)["file-check-active-timetable"].firstMatch
+        let downloading = XCTNSPredicateExpectation(predicate: NSPredicate(
+            format: "exists == true AND label CONTAINS %@", ui("ファイルを取得中", "Downloading File…")), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [downloading], timeout: 20), .completed, app.debugDescription)
         captureWarningEvidence("files-work-in-progress", anchor: cancel)
         cancel.tap()
-        let waiting = requireWarning(ui("中止しました・終了待ち", "Canceled · Waiting for Completion"), screen: files)
+        let ending = ui("中止しました・終了待ち", "Canceled · Waiting for Completion")
+        let waiting = requireWarning(ending, screen: files)
         // The row above the button follows the work too. It kept its first status, such as "downloading",
         // for the rest of the visit (seen in the images of 51789628060).
-        let active = app.descendants(matching: .any)["file-check-active-timetable"].firstMatch
         XCTAssertTrue(active.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertTrue(active.label.contains(ui("中止しました・終了待ち", "Canceled · Waiting for Completion")), active.label)
+        XCTAssertTrue(active.label.contains(ending), active.label)
+        // The file's own row says so too; the text found above can belong to either row.
+        let details = ui("通常時間割の詳細を見る", "View Regular Timetable Details")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", details, ending))
+            .firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         captureWarningEvidence("files-cancellation-awaiting-termination", anchor: waiting)
         // The check's own result replaces the generic cancellation line (#237). It appears when
         // the held worker returns (ApplicationFixture.beforeFileRead holds it for 30 s). Wait on the
@@ -1575,8 +1597,9 @@ extension ApplicationChecks {
             format: "identifier BEGINSWITH %@", "file-check-active-")).firstMatch.exists,
             "A finished check must leave no active file row above its result")
         captureWarningEvidence("files-cancellation-completed", anchor: cancelled)
-        let normal = visible(app.buttons[ui("通常時間割の詳細を見る", "View Regular Timetable Details")], navigation: files)
+        let normal = visible(app.buttons[details], navigation: files)
         XCTAssertTrue(normal.isEnabled && normal.isHittable, app.debugDescription)
+        XCTAssertEqual((normal.value as? String)?.contains(ending), false, app.debugDescription)
         normal.tap()
         screen(ordinary)
         _ = heading(ui("件数", "Count"))

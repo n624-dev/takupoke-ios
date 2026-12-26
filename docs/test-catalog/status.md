@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`bee889f3c45f202d01cf09d6b80e2dcf14041bba4aab8f339aa509c8d8cb8f0d`
+`32c24be5df9f1b7189285189bd82b712ebf00fce08f78c058dc7cab13b0cfb35`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -134,6 +134,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `test_bundled_parts_share_one_build_and_device_with_a_clean_install_between_them`
 - `test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran`
 - `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
+- `test_a_phase_whose_every_case_needed_its_retry_still_prints_the_first_spindump`
 - `test_an_unanswered_permission_request_restarts_the_device_before_the_retry`
 - `test_an_unanswered_permission_request_in_a_later_part_also_restarts_the_device`
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`

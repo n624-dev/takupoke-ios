@@ -217,13 +217,14 @@ extension ApplicationChecks {
         saveWarningEvidence("week-weekend-makeup-and-event", screenshot: app.screenshot(), label: observedWeekend.saturday)
         XCTAssertEqual(try gridMetrics(allowScrolling: false)["days"] as? [String], days)
     }
-    /// Under heavy load one query can miss an element that is still on the screen. A browser or lesson
-    /// that really closed does not come back by itself, so only a lasting absence means it closed.
+    /// Under heavy load one query can miss an element that is still on the screen, so a miss is asked again
+    /// at once, without waiting: a browser or lesson that closed must not get the time to be presented again.
+    /// For the browser, the caller also compares the page requests, which a second presentation increases.
     /// Every miss starts the watch again, so a success always covers the full time without a miss.
     private func staysOpen(_ element: XCUIElement, seconds: TimeInterval) -> Bool {
         for _ in 0..<3 {
             guard element.waitForNonExistence(timeout: seconds) else { return true }
-            let returned = element.waitForExistence(timeout: 10)
+            let returned = element.exists
             print("TAKUPOKE_STAYS_OPEN missed one query; found again=\(returned)")
             guard returned else { return false }
         }
@@ -248,7 +249,10 @@ extension ApplicationChecks {
             open.tap()
             let page = app.staticTexts[LoopbackBrowserFixture.pageText]
             XCTAssertTrue(page.waitForExistence(timeout: 30), "Opening \(attempt): " + app.debugDescription)
+            let requests = browserFixture?.pageRequests
             XCTAssertTrue(staysOpen(page, seconds: 5), "The browser closed by itself on opening \(attempt): " + app.debugDescription)
+            XCTAssertNotNil(requests)
+            XCTAssertEqual(browserFixture?.pageRequests, requests, "The browser was presented again on opening \(attempt)")
             let close = app.buttons["Close"]
             guard close.waitForExistence(timeout: 10), close.isHittable else {
                 XCTFail("The browser has no usable close control: " + app.debugDescription)

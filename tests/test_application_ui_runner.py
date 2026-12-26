@@ -285,6 +285,7 @@ with open(os.environ['CALLS'], 'a') as output:
     output.write(json.dumps([Path(sys.argv[0]).name] + args) + '\\n')
 if Path(sys.argv[0]).name == 'xcodebuild':
     if 'build-for-testing' in args and os.environ.get('FAIL_BUILD'): sys.exit(42)
+    if '-resultBundlePath' in args: Path(args[args.index('-resultBundlePath') + 1]).mkdir()
     tests = [arg.rsplit('/', 1)[1] for arg in args if arg.startswith('-only-testing:')]
     if os.environ.get('OMIT_RESULT'): tests = tests[1:]
     if os.environ.get('DUPLICATE_RESULT') and tests: tests += tests[:1]
@@ -317,6 +318,13 @@ if Path(sys.argv[0]).name == 'xcodebuild':
     if failed_now: sys.exit(65)
     if os.environ.get('FAIL_CASE') in tests: sys.exit(49)
     if os.environ.get('FAIL_NOTIFICATION') and 'testNotificationControlsAndAppearance' in tests: sys.exit(46)
+elif args[:3] == ['xcresulttool', 'export', 'attachments']:
+    # Only the phase whose case failed at first left a spindump.
+    destination = Path(args[args.index('--output-path') + 1])
+    first = Path(args[args.index('--path') + 1]).name == 'remaining.xcresult'
+    (destination / 'dump.txt').write_text('Process: Takupoke [1]\\n  FictionalStop\\n')
+    (destination / 'manifest.json').write_text(json.dumps([{'testIdentifier': 'fictional', 'attachments': [
+        {'suggestedHumanReadableName': 'Spindump_0.txt', 'exportedFileName': 'dump.txt'}] if first else []}]))
 elif Path(sys.argv[0]).name == 'log': print('[]')
 elif Path(sys.argv[0]).name == 'xcode-select': print(os.environ['SYNTHETIC_DEVELOPER'])
 elif Path(sys.argv[0]).name == 'git' and args == ['rev-parse', 'HEAD']: print(os.environ['GITHUB_SHA'])
@@ -365,6 +373,7 @@ elif (args[:3] == ['simctl', 'bootstatus', '00000000-0000-0000-0000-000000000002
 elif args[:2] == ['simctl', 'io'] and args[3] == 'screenshot' and os.environ.get('FAKE_FAILURE_SCREENSHOT'):
     Path(args[4]).write_bytes(base64.b64decode(os.environ['FAKE_FAILURE_SCREENSHOT']))
 elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINER'])
+elif args[:2] == ['simctl', 'ui'] and args[3:] == ['appearance']: print('light')
 '''
             for tool in ("xcrun", "xcodebuild", "xcode-select", "open", "defaults", "codesign", "log", "git"):
                 path = repo / "bin" / tool
@@ -448,7 +457,9 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
             if len([call for call in calls if call[:3] == ["xcrun", "simctl", "create"]]) == 2:
                 self.assertIn(["xcrun", "simctl", "shutdown", "00000000-0000-0000-0000-000000000002"], calls)
                 self.assertIn(["xcrun", "simctl", "delete", "00000000-0000-0000-0000-000000000002"], calls)
-            if failure_evidence:
+            if failure_evidence and result.returncode == 0:
+                self.assertFalse((repo / "evidence/ios-27-runner-failure").exists())
+            elif failure_evidence:
                 output = repo / "evidence" / "ios-27-runner-failure"
                 self.assertTrue((output / "manifest.json").is_file(), result.stdout + result.stderr)
                 evidence = json.loads((output / "manifest.json").read_text())
@@ -835,6 +846,14 @@ elif args[:2] == ['simctl', 'get_app_container']: print(os.environ['APP_CONTAINE
         self.assertIn(f"TAKUPOKE_UI_RETRY_PASSED phase=", result.stdout)
         self.assertIn(f"TAKUPOKE_UI_RETRIED {target} outcomes=passed", result.stdout)
         self.assertNotIn("TAKUPOKE_UI_FAILED_PHASES", result.stdout)
+
+    def test_a_phase_whose_every_case_needed_its_retry_still_prints_the_first_spindump(self):
+        target = manifest.probe_groups()["system-text-size"][0]
+        result, _ = self.run_synthetic_runner(27, "all", probe_case="system-text-size", fail_once=target,
+                                              failure_evidence=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("TAKUPOKE_UI_RETRY_PASSED phase=", result.stdout)
+        self.assertEqual(result.stdout.count("FictionalStop"), 1, result.stdout)
 
     def test_an_unanswered_permission_request_restarts_the_device_before_the_retry(self):
         target = manifest.SHARDS["A"][0]

@@ -6,7 +6,12 @@ excerpt to the job log instead of keeping the file. Only the report header and
 the blocks of the processes involved in launching and driving the fictional
 test app are kept, without file paths.
 """
+import json
+from pathlib import Path
 import re
+import subprocess
+import sys
+import tempfile
 
 PREFIX = "TAKUPOKE_SPINDUMP "
 WATCHED = ("Takupoke", "SpringBoard", "runningboardd", "FrontBoard", "backboardd", "testmanagerd",
@@ -75,3 +80,23 @@ def print_from_export(export_dir, manifest, emit=print):
             emit(PREFIX + "end", flush=True)
             printed += 1
     return printed
+
+
+def print_from_result(bundle, emit=print):
+    """Print the spindumps of a result bundle that no evidence collection reads. Never fails the caller."""
+    try:
+        if not bundle.is_dir():
+            return
+        with tempfile.TemporaryDirectory(dir=bundle.parent, prefix="owned-spindumps-") as directory:
+            export_dir = Path(directory)
+            subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(bundle),
+                            "--output-path", str(export_dir)], check=True, timeout=120)
+            manifest = export_dir / "manifest.json"
+            if manifest.is_file():
+                print_from_export(export_dir, json.loads(manifest.read_text(encoding="utf-8")), emit=emit)
+    except Exception as error:  # Diagnostics never change the test result.
+        emit(f"{PREFIX}unavailable: {type(error).__name__}", flush=True)
+
+
+if __name__ == "__main__":
+    print_from_result(Path(sys.argv[1]))

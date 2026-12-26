@@ -4,7 +4,7 @@ import CryptoKit
 
 final class ApplicationChecks: SimulatorIdentityTestCase {
     var app: XCUIApplication!
-    private var browserFixture: LoopbackBrowserFixture?
+    private(set) var browserFixture: LoopbackBrowserFixture?
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()

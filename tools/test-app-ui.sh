@@ -528,7 +528,11 @@ PY_OWNED_UI
         shift 4
         [[ -n "$evidence_dir" ]] || return 0
         printf '%s\n' "$phase" >> "$scratch_dir/deferred-collected"
-        if [[ "$result" == passed && "$#" == 0 ]]; then return 0; fi
+        if [[ "$result" == passed && "$#" == 0 ]]; then
+            # The retry attests every case; only the original bundle still says where the app stopped.
+            python3 -B tools/xctest_spindump_excerpt.py "$scratch_dir/$phase.xcresult" || true
+            return 0
+        fi
         rm -rf "${evidence_dir:?}/ios-$ios_major-$phase"
         evidence_excluded="$excluded"
         collect_app_warning_evidence "$scratch_dir/$phase.xcresult" "$log_path" "$scratch_dir/$phase-failure.log" \

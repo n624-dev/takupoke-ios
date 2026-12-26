@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`137e2d5b8cb4fede7bbfaa8ca4bf9108052a8733278bd7f6f667a82b99d40263`
+`cbcda571e72bf0f23e50ce9dfa17cc09ccfb55b03b23956957756410f58b84a2`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -411,6 +411,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_bundled_parts_share_one_build_and_device_with_a_clean_install_between_them`
 - `test_a_failed_bundled_part_fails_the_job_after_the_later_parts_ran`
 - `test_a_failed_case_is_retried_once_at_the_end_and_rescues_the_job`
+- `test_a_phase_whose_every_case_needed_its_retry_still_prints_the_first_spindump`
 - `test_an_unanswered_permission_request_restarts_the_device_before_the_retry`
 - `test_an_unanswered_permission_request_in_a_later_part_also_restarts_the_device`
 - `test_a_case_that_fails_its_retry_keeps_the_job_failed`
