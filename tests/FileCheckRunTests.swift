@@ -264,6 +264,27 @@ final class FileCheckRunTests: XCTestCase {
         let ended = status(.failed, reason: .selection, startedAfter: 6.1, request: second.requestID)
         abandoned.update(statuses: [.timetable: ended], ended: [.timetable: [own, ended]])
         XCTAssertEqual(abandoned.outcome(.timetable), .cancelled)
+        // Another run's check follows before this run looks again.
+        var followed = FileCheckRun(sources: [.timetable], startedAt: start)
+        XCTAssertTrue(followed.needsQueuedCheck(.timetable))
+        followed.adopt(operations: [.timetable: (own.requestID, own.startedAt)])
+        XCTAssertFalse(followed.needsQueuedCheck(.timetable), "its check has begun")
+        followed.update(statuses: [.timetable: second], ended: [.timetable: [own]])
+        let after = status(.unchanged, startedAfter: 11.2)
+        followed.adopt(operations: [.timetable: (after.requestID, after.startedAt)])
+        followed.update(statuses: [.timetable: after], ended: [.timetable: [own, ended, after]])
+        XCTAssertEqual(followed.outcome(.timetable), .cancelled)
+        // A selection that ran out of time is tried again.
+        var timedOut = status(.timedOut, reason: .selection, startedAfter: 6.1, finished: false, request: second.requestID)
+        timedOut.waitingForWorker = true
+        timedOut.finishedAt = start.addingTimeInterval(36.1)
+        var retried = FileCheckRun(sources: [.timetable], startedAt: start)
+        retried.adopt(operations: [.timetable: (own.requestID, own.startedAt)])
+        retried.update(statuses: [.timetable: timedOut], ended: [.timetable: [own]])
+        XCTAssertFalse(retried.isFinished)
+        let taken = status(.succeeded, reason: .selection, startedAfter: 38, request: second.requestID)
+        retried.update(statuses: [.timetable: taken], ended: [.timetable: [own, taken]])
+        XCTAssertEqual(retried.outcome(.timetable), .replaced)
         // The new file was taken but cannot be read. The check after it finds that file unchanged.
         var unread = status(.failed, reason: .selection, startedAfter: 2)
         unread.acquiredThisAttempt = true

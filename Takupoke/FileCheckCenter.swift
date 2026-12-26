@@ -217,6 +217,12 @@ final class FileCheckCenter: ObservableObject {
             let next = advanced(run)
             if next != run { singleFiles[source] = next }
         }
+        guard finishing else { return }
+        // A queued check whose run ended meanwhile, stopped or given up, would read the file for nobody.
+        for source in pending where !allRuns.contains(where: { $0.needsQueuedCheck(source) }) {
+            if let kind = MaterialKind(rawValue: source.rawValue) { materials?.pendingManualChecks.remove(kind) }
+            if let kind = SpecialScheduleKind(rawValue: source.rawValue) { specials?.pendingManualChecks.remove(kind) }
+        }
     }
 }
 

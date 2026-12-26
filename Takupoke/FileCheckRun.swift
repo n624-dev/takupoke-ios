@@ -79,6 +79,11 @@ struct FileCheckRun: Equatable, Sendable {
         }
     }
 
+    /// The file's check has not begun, so one that waits in a queue is still needed.
+    func needsQueuedCheck(_ source: Source) -> Bool {
+        sources.contains(source) && outcomes[source]?.isFinished != true && requests[source] == nil
+    }
+
     /// Reads the manual statuses that belong to this run. A status that started before the run
     /// (an older operation) is not this run's answer, however it ended.
     /// `ended` holds the requests that already ended, so another operation that started on the
@@ -111,15 +116,15 @@ struct FileCheckRun: Equatable, Sendable {
         // before that or was cancelled leaves the file for the check.
         let selected = recent.first { $0.reason == .selection && $0.requestFinishedAt != nil && ([.succeeded, .unchanged].contains($0.stage) || $0.acquiredThisAttempt) }
         let checks = recent.filter { $0.reason == .manual && requests[source]?.contains($0.requestID) == true }
-        // The first check that ended is the answer. A later one can already belong to another run.
-        guard let own = checks.first(where: { $0.requestFinishedAt != nil && $0.stage != .cancelled }) ?? checks.last else { return selected }
+        // The first check that ended is the answer, also when it was stopped. A later one can already belong to another run.
+        guard let own = checks.first(where: { $0.requestFinishedAt != nil }) ?? checks.last else { return selected }
         // A file selected before the check began is not the file this run was asked to check.
         if let selected, selected.startedAt <= own.startedAt { return selected }
         // Selecting a file stops its check first, so that cancellation is part of the selection.
         guard own.stage == .cancelled else { return own }
         if let selected { return selected }
-        // Whether the selection takes another file is known when it ends. One that hangs is not waited for.
-        if let selection, selection.requestFinishedAt == nil, !selection.isHeldByWorker { return nil }
+        // Whether the selection takes another file is known when it ends. One that was stopped while it hangs is not waited for.
+        if let selection, selection.requestFinishedAt == nil, !(selection.stage == .cancelled && selection.isHeldByWorker) { return nil }
         return own
     }
 

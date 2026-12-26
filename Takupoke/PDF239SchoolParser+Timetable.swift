@@ -191,13 +191,8 @@ enum PDFTimetableRowTop {
                 if let i = spans.firstIndex(where: { abs($0.y - line.y1) <= 1 && line.x1 <= $0.right + 3 }) { spans[i].right = max(spans[i].right, line.x2) }
                 else { spans.append((line.y1, line.x1, line.x2)) }
             }
-            // A border of the table can end a little below the class line. That does not make a cell.
-            let near = spans.isEmpty ? [] : lines.filter { $0.vertical && $0.y1 <= y + 3.5 && $0.y2 >= y + 0.5 }
-            guard near.count <= 1000 else { return unchanged }
-            let long = near.filter { $0.y2 >= y + 2.5 }
-            let borders = Set(near.filter { line in
-                line.y1 <= y + 2 && long.contains { abs($0.x1 - line.x1) <= 1 && $0.y1 <= line.y2 + 1 }
-            }.map(\.x1))
+            // A border of the table can end a little below the class line. That does not make a cell. A border can also be interrupted.
+            let borders = spans.isEmpty ? [] : Set(lines.filter { $0.vertical && $0.y1 < y + 4 && $0.y2 >= y + 2.5 }.map(\.x1))
             return columns.indices.map { index in
                 guard !own[index] else { return y }
                 let x = columns[index]
