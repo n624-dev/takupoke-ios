@@ -68,6 +68,8 @@ final class MaterialsModel: ObservableObject {
     private let worker = MaterialWorker()
     private var queue: DispatchQueue { worker.ownerQueue }
     private var retired = false
+    /// Whether the user has left the app since the automatic checks last ran.
+    var leftApp = true
     private var generation = UUID()
     private var control: AcquisitionControl?
     private var backgroundRefreshID: UUID?

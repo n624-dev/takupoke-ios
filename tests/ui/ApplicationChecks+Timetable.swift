@@ -1816,6 +1816,79 @@ extension ApplicationChecks {
         waitForWidgets(".*;personal=;style=none;priority=none")
     }
 
+    /// #265: a calendar registered in the app needs neither the link nor the permission for the device's calendars.
+    func testACalendarAddedByItsAddressShowsItsEventsWithoutTheLink() throws {
+        let settings = ui("設定", "Settings"), personal = ui("個人予定", "Personal Events")
+        let timetable = ui("時間割", "Timetable"), addTitle = ui("URLで追加", "Add by URL")
+        let details = ui("カレンダーの設定", "Calendar Settings")
+        let grid = app.scrollViews["timetable-week-grid"]
+        let boxes = grid.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "personal-event-box-"))
+        let addButton = app.buttons["registered-calendar-add-address"].firstMatch
+        let row = app.buttons["registered-calendar-架空部活動"].firstMatch
+        let field = app.textFields["registered-calendar-address"].firstMatch
+        let error = app.descendants(matching: .any).matching(identifier: "registered-calendar-error").firstMatch
+        func enter(_ address: String) {
+            // At the right edge, so that the cursor is behind the whole text.
+            tapForKeyboard { field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap() }
+            let previous = field.value as? String ?? ""
+            if previous.hasPrefix("http") {
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+            }
+            field.typeText(address)
+            // typeText can return before the app has applied every key; wait for the exact value.
+            let typed = expectation(for: NSPredicate(format: "value == %@", address), evaluatedWith: field)
+            XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 10), .completed, field.debugDescription)
+            app.navigationBars[addTitle].buttons["registered-calendar-add"].tap()
+        }
+
+        tab(settings)
+        tap(personal)
+        screen(personal)
+        XCTAssertFalse(app.switches["personal-events-timetable"].exists, "Nothing can be shown yet")
+        visible(addButton, navigation: personal).tap()
+        XCTAssertTrue(app.navigationBars[addTitle].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
+        // An address without encryption is refused before any connection, and what was typed stays.
+        enter("http://calendar.invalid/fictional.ics")
+        XCTAssertTrue(error.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(field.value as? String, "http://calendar.invalid/fictional.ics")
+        captureWarningEvidence("registered-calendar-address-error", anchor: error)
+        enter("https://calendar.invalid/fictional.ics")
+        XCTAssertTrue(app.navigationBars[addTitle].waitForNonExistence(timeout: 20), app.debugDescription)
+        screen(personal)
+        // The calendar has the name that its content gives, and its address is not shown.
+        XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "fictional.ics")).firstMatch.exists)
+        captureWarningEvidence("registered-calendar-settings", anchor: visible(row, navigation: personal))
+        XCTAssertTrue(visible(app.switches["personal-events-timetable"].firstMatch, navigation: personal, searchEarlierRows: true).exists)
+        XCTAssertEqual(app.switches["personal-events-enabled"].firstMatch.value as? String, "0", "The link stays off")
+
+        back(to: settings)
+        tab(timetable)
+        let box = boxes.matching(NSPredicate(format: "label == %@", "架空部会")).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 20), app.debugDescription)
+        captureWarningEvidence("registered-calendar-timetable", anchor: visible(box, navigation: timetable))
+
+        // Without the calendar its events are gone, also from the prepared pages.
+        tab(settings)
+        tap(personal)
+        screen(personal)
+        visible(row, navigation: personal).tap()
+        XCTAssertTrue(app.navigationBars[details].waitForExistence(timeout: 10), app.debugDescription)
+        let remove = visible(app.buttons["registered-calendar-remove"].firstMatch, navigation: details)
+        captureWarningEvidence("registered-calendar-details", anchor: remove)
+        remove.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", ui("削除", "Delete"))).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), app.debugDescription)
+        confirm.tap()
+        XCTAssertTrue(app.navigationBars[details].waitForNonExistence(timeout: 10), app.debugDescription)
+        screen(personal)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10), app.debugDescription)
+        back(to: settings)
+        tab(timetable)
+        XCTAssertTrue(boxes.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+    }
+
     /// #259: a lesson after the 8th period adds its rows to the weeks that have one, and only to those.
     func testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek() throws {
         let timetable = ui("時間割", "Timetable"), subject = "架空夜間科目"

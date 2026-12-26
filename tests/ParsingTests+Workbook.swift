@@ -509,13 +509,14 @@ extension ParsingTests {
     func testUnreadableSecondUpdateTimeDoesNotStopTheReading() throws {
         let header = ["学 年", "学科・クラス", "月日", "変更後", "更新日時", "最終更新日時"]
         try temporary { root in
-            for broken in ["E", "F", "D"] {
-                let url = root.appendingPathComponent("fictional-update-\(broken).xlsx")
-                var files = workbook([header, ["2", "ES", "2026/11/17", "架空科目A", "2026/11/10 9:00", "2026/11/10 9:00"]])
-                let value = broken == "D" ? "架空科目A" : "2026/11/10 9:00"
+            for (broken, cell) in [("E", "t=\"e\"><v>#VALUE!</v>"), ("F", "t=\"e\"><v>#VALUE!</v>"), ("D", "t=\"e\"><v>#VALUE!</v>"),
+                                   ("E", "t=\"n\"><v>46343</v>"), ("F", "t=\"n\"><v>46343</v>")] {
+                let url = root.appendingPathComponent("fictional-update-\(UUID().uuidString).xlsx")
+                var files = workbook([header, ["2", "ES", "2026/11/17", "架空科目A", "2026/11/10 09:00", "2026/11/10 09:00"]])
+                let value = broken == "D" ? "架空科目A" : "2026/11/10 09:00"
                 mutate(&files, "xl/worksheets/sheet1.xml",
                        "<c r=\"\(broken)2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">\(value)</t></is></c>",
-                       "<c r=\"\(broken)2\" t=\"e\"><v>#VALUE!</v></c>")
+                       "<c r=\"\(broken)2\" \(cell)</c>")
                 try write(files, to: url)
                 if broken == "D" {
                     XCTAssertThrowsError(try XLSXReader.readForPreview(url, defaultYear: 2026))
@@ -528,7 +529,7 @@ extension ParsingTests {
                 for records in [strict, edited] {
                     XCTAssertEqual(records.map(\.after_subject), ["架空科目A"], broken)
                     // The readable column gives the time.
-                    XCTAssertEqual(records.first?.updated, ChangeTimestamp.parse("2026/11/10 9:00"), broken)
+                    XCTAssertEqual(records.first?.updated?.display, try XCTUnwrap(ChangeTimestamp.parse("2026/11/10 09:00")).display, broken)
                 }
             }
         }

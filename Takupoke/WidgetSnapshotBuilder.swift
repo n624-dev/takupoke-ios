@@ -127,6 +127,10 @@ struct WidgetSnapshotBuilder {
         if PersonalEventSettings.usesWidgets(.standard) { PersonalEventsModel.shared.refresh() }
     }
 
+    /// The calendars registered in the app are read together with the school data's checks (#265).
+    @MainActor
+    static func refreshRegisteredCalendars() async { await PersonalEventsModel.shared.refreshRegistered() }
+
     @MainActor
     static func preparePersonalEvents(at now: Date) async {
         guard PersonalEventSettings.usesWidgets(.standard) else { return }

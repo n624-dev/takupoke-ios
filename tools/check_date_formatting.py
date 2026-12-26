@@ -19,7 +19,7 @@ PATTERNS = {
     "DateComponentsFormatter": re.compile(r"\bDateComponentsFormatter\b"),
     "DateIntervalFormatter": re.compile(r"\bDateIntervalFormatter\b"),
     "Date.FormatStyle": re.compile(r"\bDate\.(?:FormatStyle|VerbatimFormatStyle|IntervalFormatStyle|RelativeFormatStyle|ISO8601FormatStyle)\b"),
-    ".dateTime": re.compile(r"\.dateTime\b"),
+    ".dateTime": re.compile(r"(?<!\bJapaneseDateDisplay)\.dateTime\b"),
     "Text date style": re.compile(r"\bstyle:\s*\.(?:date|time|relative|offset|timer)\b"),
     "formatted(date:time:)": re.compile(r"\.formatted\(\s*date:"),
     "formatted(.iso8601/.relative)": re.compile(r"\.formatted\(\s*\.(?:iso8601|relative)"),

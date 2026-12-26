@@ -343,6 +343,12 @@ extension ParsingTests {
                        ChangeNormalizer.originalKey("学 年:3 | 備 考:A 10:00 | B 10:00", headings: headings))
         XCTAssertNotEqual(ChangeNormalizer.originalKey("備考:A | B 10:00", headings: headings),
                           ChangeNormalizer.originalKey("備考:A | B10:00", headings: headings))
+        // A value which looks like another column stays a value.
+        let names = ["学 年", "備考", "教室"], cells = ["3", "集合 | 教 室:架空室A", ""]
+        XCTAssertTrue(ChangeNormalizer.isOriginal("学　年:3 | 備 考:集合 | 教 室:架空室A", cells: cells, headers: names))
+        for other in ["学 年:3 | 備考:集合 | 教室:架空室A", "学 年:3 | 備考:集合 | 教 室:架空室AB", "学 年:3"] {
+            XCTAssertFalse(ChangeNormalizer.isOriginal(other, cells: cells, headers: names), other)
+        }
     }
 
     /// The same heading row can stand twice in a sheet. The confirmed one stays chosen in the same file (#267).
@@ -366,7 +372,20 @@ extension ParsingTests {
             XCTAssertEqual(reopened.edits[4]?.values[3], "1")
             // Another file is not confirmed yet: its heading row is found again.
             let url = try XCTUnwrap(library.localURL(for: .changes))
-            XCTAssertEqual(try XLSXReader.editableWorkbook(url, layout: view.layout, check: {}).layout.headerRow, 1)
+            var next = try XLSXReader.editableWorkbook(url, layout: view.layout, check: {})
+            XCTAssertEqual(next.layout.headerRow, 1)
+            // While it waits for the confirmation, the saved corrections keep their rows and their file.
+            let changed = library.newStagingURL()
+            try write(workbook([headers, ["3", "IT", "2032/6/4", "4", "架空科目A"], headers, ["3", "IT", "2032/6/5", "2", "架空科目B"]]), to: changed)
+            try library.commit(staged: changed, kind: .changes, source: try XCTUnwrap(library.state.record(for: .changes)).source, originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: changed).count, digest: "fictional-next", modifiedAt: nil, reuseUnchanged: true)
+            for _ in 0..<2 {
+                next = try library.changeEditor(year: 2032)
+                XCTAssertTrue(next.requiresLayoutConfirmation)
+                try library.reconcileChangeEdits(next, year: 2032)
+                XCTAssertEqual(library.state.record(for: .changes)?.source.personalChanges?.reviewedDigest, "fictional")
+                XCTAssertEqual(library.state.record(for: .changes)?.source.personalChanges?.rows?.entries.map(\.edit.values), [[3: "1"]])
+            }
         }
     }
 

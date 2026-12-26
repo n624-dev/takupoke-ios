@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`153b9252293e40ddcd5e7fc3ef90571cbfabc1c5a2c8208c96379c67d2045b62`
+`4c51af07a9875b2ef9813ccafe0caccb3eef4e08df715ede22b622f7f1136848`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -264,6 +264,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testIPadWindowMadeNarrowKeepsDetailsInSheets`
 - `testMainTabsStayReadableInPortraitAndLandscape`
 - `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer`
+- `testACalendarAddedByItsAddressShowsItsEventsWithoutTheLink`
 - `testLateMakeUpLessonsAddPeriodRowsOnlyToTheirWeek`
 - `testDuoInnerDisplayShowsTheTimetableSidePane`
 - `testDuoInnerPartlyOpenBookSplitsTheTimetableAtTheFold`

@@ -22,6 +22,8 @@ struct LegalDocumentView: View {
                     ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
                         if paragraph.hasPrefix("## ") {
                             Text(String(paragraph.dropFirst(3))).font(.headline).padding(.top, 8)
+                        } else if paragraph.hasPrefix("### ") {
+                            Text(String(paragraph.dropFirst(4))).font(.subheadline.bold()).accessibilityAddTraits(.isHeader)
                         } else { Text(paragraph).font(.body) }
                     }
                 } else {

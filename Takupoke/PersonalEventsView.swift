@@ -16,9 +16,10 @@ enum PersonalEventStyle {
     }
 }
 
-/// 設定 → 個人予定 (#254).
+/// 設定 → 個人予定 (#254, #265).
 struct PersonalEventsSettingsView: View {
     @ObservedObject private var model = PersonalEventsModel.shared
+    @State private var adding = RegisteredCalendarAdding()
 
     var body: some View {
         List {
@@ -34,7 +35,7 @@ struct PersonalEventsSettingsView: View {
             } footer: {
                 Text("端末のカレンダーの予定を時間割に重ねて表示します。予定を変更したり、送信したりすることはありません。「ウィジェット」をオンにすると、表示する予定の名前、時刻、色と、時刻が決まっている予定の場所を端末内に保存します。")
             }
-            if model.enabled && model.access == .allowed {
+            if linked || model.showsRegistered {
                 Section("表示する場所") {
                     Toggle("時間割", isOn: $model.showsInTimetable)
                         .accessibilityIdentifier("personal-events-timetable")
@@ -52,6 +53,8 @@ struct PersonalEventsSettingsView: View {
                         .accessibilityIdentifier("personal-events-widget-priority")
                     }
                 }
+            }
+            if linked {
                 if model.calendars.isEmpty {
                     Section("表示するカレンダー") { Text("カレンダーがありません。").foregroundStyle(.secondary) }
                 }
@@ -62,6 +65,9 @@ struct PersonalEventsSettingsView: View {
                         if account.name.isEmpty { Text("表示するカレンダー") } else { Text(verbatim: account.name) }
                     }
                 }
+            }
+            RegisteredCalendarsSection(model: model.registered, adding: $adding)
+            if linked || model.showsRegistered {
                 Section {
                     Picker("授業とぴったりの予定", selection: $model.exactStyle) {
                         Text("枠と名前").tag(PersonalEventExactStyle.frame)
@@ -75,8 +81,12 @@ struct PersonalEventsSettingsView: View {
             }
         }
         .navigationTitle("個人予定")
+        .addsRegisteredCalendars($adding, to: model.registered)
         .onAppear { model.refresh() }
+        .task { await model.registered.activate() }
     }
+
+    private var linked: Bool { model.enabled && model.access == .allowed }
 
     private var accounts: [(id: String, name: String, calendars: [PersonalCalendar])] {
         Dictionary(grouping: model.calendars, by: \.accountID)
@@ -163,6 +173,7 @@ struct PersonalEventDayView: View {
                 if items.isEmpty { Text("個人予定はありません。").foregroundStyle(.secondary) }
                 ForEach(items, id: \.self) { PersonalEventRow(item: $0, showsCalendar: true) }
             }
+            RegisteredCalendarNotes(model: model.registered, complete: model.registeredComplete)
         }
         .navigationTitle("個人予定")
         .navigationBarTitleDisplayMode(.inline)

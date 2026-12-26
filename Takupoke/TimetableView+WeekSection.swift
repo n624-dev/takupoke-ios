@@ -35,7 +35,7 @@ extension TimetableView {
                 Label("timetable.layer.changes", systemImage: "arrow.triangle.2.circlepath")
             }
             .accessibilityIdentifier("timetable-layer-changes")
-            if personalEventsModel.enabled {
+            if personalEventsModel.available {
                 Toggle(isOn: $personalEventsModel.showsInTimetable) {
                     Label(String(localized: "個人予定", comment: "Timetable layer that shows the user's calendar events."), systemImage: PersonalEventStyle.symbol)
                 }

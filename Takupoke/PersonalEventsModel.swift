@@ -98,13 +98,14 @@ struct WidgetPersonalEvents: Equatable, Sendable {
     let priority: PersonalEventWidgetPriority
 }
 
-/// The calendar link's settings and the events of the weeks on screen, kept in memory. Only the widgets' snapshot
-/// holds some of them in a file, while they are shown there.
+/// The settings of personal events and the events of the weeks on screen, kept in memory. They come from the device's
+/// calendars and from those registered in the app (#265). The widgets' snapshot holds some of them in a file, while
+/// they are shown there.
 @MainActor
 final class PersonalEventsModel: ObservableObject {
     /// UI tests set this before the first use of `shared`.
     static var makeSource: () -> any PersonalEventSource = { EventKitPersonalEventSource() }
-    static let shared = PersonalEventsModel(source: makeSource())
+    static let shared = PersonalEventsModel(source: makeSource(), registered: RegisteredCalendarsModel(library: RegisteredCalendarsModel.makeLibrary()))
 
     @Published private(set) var access = PersonalEventsAccess.notDetermined
     @Published private(set) var calendars: [PersonalCalendar] = []
@@ -113,6 +114,10 @@ final class PersonalEventsModel: ObservableObject {
     @Published private(set) var requesting = false
     @Published private(set) var enabled: Bool
     @Published private(set) var chosen: Set<String>
+    /// Whether a calendar registered in the app is shown, known before its file has been read.
+    @Published private(set) var showsRegistered: Bool
+    /// False when the registered calendars hold more events in the shown weeks than the app lists.
+    @Published private(set) var registeredComplete = true
     @Published var showsInTimetable: Bool { didSet { defaults.set(showsInTimetable, forKey: PersonalEventSettings.showsInTimetableKey) } }
     @Published var showsOnHome: Bool { didSet { defaults.set(showsOnHome, forKey: PersonalEventSettings.showsOnHomeKey) } }
     @Published var showsInWidgets: Bool {
@@ -129,6 +134,7 @@ final class PersonalEventsModel: ObservableObject {
         didSet { defaults.set(widgetPriority.rawValue, forKey: PersonalEventSettings.widgetPriorityKey); updateWidgets() }
     }
 
+    let registered: RegisteredCalendarsModel
     private let source: any PersonalEventSource
     private let defaults: UserDefaults
     /// The weeks each screen shows (several windows can show different weeks), with the weeks beside them.
@@ -153,11 +159,13 @@ final class PersonalEventsModel: ObservableObject {
     private var attempt: UUID?
     private var observers: [NSObjectProtocol] = []
 
-    init(source: any PersonalEventSource, defaults: UserDefaults = .standard) {
+    init(source: any PersonalEventSource, registered: RegisteredCalendarsModel, defaults: UserDefaults = .standard) {
         self.source = source
+        self.registered = registered
         self.defaults = defaults
         enabled = defaults.bool(forKey: PersonalEventSettings.enabledKey)
         chosen = PersonalEventSettings.calendars(defaults.string(forKey: PersonalEventSettings.calendarsKey) ?? "")
+        showsRegistered = defaults.bool(forKey: PersonalEventSettings.showsRegisteredKey)
         showsInTimetable = defaults.object(forKey: PersonalEventSettings.showsInTimetableKey) as? Bool ?? true
         showsOnHome = defaults.bool(forKey: PersonalEventSettings.showsOnHomeKey)
         showsInWidgets = defaults.bool(forKey: PersonalEventSettings.showsInWidgetsKey)
@@ -166,14 +174,22 @@ final class PersonalEventsModel: ObservableObject {
         // The calendars change in other apps, and the permission in the Settings app.
         observers = [Notification.Name.EKEventStoreChanged, UIApplication.didBecomeActiveNotification].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.refresh() }
+                Task { @MainActor in
+                    self?.refresh()
+                    if name == UIApplication.didBecomeActiveNotification { await self?.refreshRegistered() }
+                }
             }
         }
+        registered.changed = { [weak self] in self?.registeredChanged(removed: $0) }
+        // The app can already be active when the first screen makes this model. A background run reads them itself.
+        if UIApplication.shared.applicationState == .active { Task { [weak self] in await self?.refreshRegistered() } }
     }
 
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
-    var active: Bool { enabled && access == .allowed && !chosen.isEmpty }
+    /// Whether the user has turned on any source of events.
+    var available: Bool { enabled || showsRegistered }
+    var active: Bool { showsRegistered || (enabled && access == .allowed && !chosen.isEmpty) }
 
     func items(on day: SchoolDate) -> [PersonalEventDay.Item] { active ? days[day] ?? [] : [] }
 
@@ -193,6 +209,7 @@ final class PersonalEventsModel: ObservableObject {
         requesting = false
         guard value else {
             save(enabled: false)
+            clearEvents()  // Those of the registered calendars are read again.
             removeWidgetEvents()
             refresh()
             return
@@ -236,6 +253,24 @@ final class PersonalEventsModel: ObservableObject {
 
     func hide(_ screen: UUID) { shown[screen] = nil }
 
+    /// Reads the registered calendars whose last reading is 15 minutes ago. Nothing is opened without one.
+    func refreshRegistered() async {
+        if showsRegistered { await registered.activate() }
+    }
+
+    private func registeredChanged(removed: Bool) {
+        if showsRegistered != registered.showsAny {
+            showsRegistered = registered.showsAny
+            defaults.set(showsRegistered, forKey: PersonalEventSettings.showsRegisteredKey)
+        }
+        if removed {
+            clearEvents()  // As for a calendar of the device.
+            removeWidgetEvents()
+        }
+        refresh()
+        updateWidgets()
+    }
+
     /// Reads the permission, the calendars and every shown week again.
     func refresh() { load(again: true) }
 
@@ -249,7 +284,8 @@ final class PersonalEventsModel: ObservableObject {
 
     /// The events of the widgets' weeks, given by their Mondays, as far as they have been read.
     func widgetEvents(in weeks: Set<SchoolDate>) -> WidgetEvents {
-        guard enabled, showsInWidgets, !chosen.isEmpty, !accessKnown || access == .allowed else { return .off }
+        let usesDevice = enabled && !chosen.isEmpty && (!accessKnown || access == .allowed)
+        guard showsInWidgets, usesDevice || showsRegistered else { return .off }
         guard accessKnown, weeks.isSubset(of: heldWeeks) else { return .pending }
         widgetEventsRemoved = false
         return .events(WidgetPersonalEvents(days: days.filter { weeks.contains($0.key.monday) && !$0.value.isEmpty },
@@ -270,7 +306,7 @@ final class PersonalEventsModel: ObservableObject {
     }
 
     private func updateWidgets() {
-        if enabled && showsInWidgets { ApplicationData.shared.scheduleWidgetSnapshot() }
+        if available && showsInWidgets { ApplicationData.shared.scheduleWidgetSnapshot() }
     }
 
     /// Takes the names out of the snapshot at once: the next one may have to wait for school data.
@@ -285,8 +321,8 @@ final class PersonalEventsModel: ObservableObject {
         let needed = shown.values.reduce(into: showsInWidgets ? widgetWeeks : []) { $0.formUnion($1) }
         if !again && needed.isSubset(of: loadedWeeks) { return }
         loading?.cancel()
-        guard enabled else {
-            // Every publication redraws the timetable, also while paging with the link off.
+        guard available else {
+            // Every publication redraws the timetable, also while paging without personal events.
             if !calendars.isEmpty { calendars = [] }
             clearEvents()
             loading = Task {
@@ -298,17 +334,20 @@ final class PersonalEventsModel: ObservableObject {
             return
         }
         if again { loadedWeeks = []; calendarsOutdated = true }
-        var ids = chosen
+        let usesDevice = enabled, usesRegistered = showsRegistered
+        var ids = usesDevice ? chosen : []
         loading = Task {
             var current = await source.access()
             guard !Task.isCancelled else { return }
             accessKnown = true
             if access != current { access = current }
-            guard current == .allowed else {
+            if usesDevice && current != .allowed && !usesRegistered {
                 loseAccess()
                 return
             }
-            if calendarsOutdated {
+            let readsDevice = usesDevice && current == .allowed
+            if !readsDevice && !calendars.isEmpty { calendars = [] }
+            if readsDevice && calendarsOutdated {
                 let available = await source.calendars()
                 guard !Task.isCancelled else { return }
                 calendarsOutdated = false
@@ -324,24 +363,32 @@ final class PersonalEventsModel: ObservableObject {
             ids = existing
             var result = days.filter { loadedWeeks.contains($0.key.monday) && needed.contains($0.key.monday) }
             var weeks = loadedWeeks.intersection(needed)
-            for week in needed.subtracting(weeks).sorted() where !ids.isEmpty {
+            var complete = weeks.isEmpty || registeredComplete
+            for week in needed.subtracting(weeks).sorted() where !ids.isEmpty || usesRegistered {
                 guard let start = week.dateInJapan(), let end = week.addingDays(7)?.dateInJapan() else { continue }
                 // All-day events use the device's zone; a day on each side covers every offset.
-                let events = await source.events(in: ids, from: start.addingTimeInterval(-86_400), to: end.addingTimeInterval(86_400))
+                var events = ids.isEmpty ? [] : await source.events(in: ids, from: start.addingTimeInterval(-86_400), to: end.addingTimeInterval(86_400))
                 guard !Task.isCancelled else { return }
+                if usesRegistered, let next = week.addingDays(7) {
+                    // Nil before the device is unlocked; the week is then read at the next activation.
+                    guard let found = await registered.events(from: week, to: next), !Task.isCancelled else { return }
+                    events = PersonalEvent.merged([events] + found.sources)
+                    if !found.complete { complete = false }
+                }
                 for day in (0..<7).compactMap({ week.addingDays($0) }) { result[day] = PersonalEventDay.items(events, on: day) }
                 weeks.insert(week)
             }
             // The permission can be removed while the weeks load.
             current = await source.access()
             guard !Task.isCancelled else { return }
-            guard current == .allowed else {
+            guard !readsDevice || current == .allowed else {
                 if access != current { access = current }
                 loseAccess()
+                if usesRegistered { load(again: true) }
                 return
             }
             // Without a calendar there is nothing to read.
-            let held = ids.isEmpty ? needed : weeks
+            let held = ids.isEmpty && !usesRegistered ? needed : weeks
             let changesWidgets = widgetWeeks.contains { week in
                 heldWeeks.contains(week) != held.contains(week)
                     || (0..<7).contains { offset in week.addingDays(offset).map { (days[$0] ?? []) != (result[$0] ?? []) } ?? false }
@@ -349,6 +396,7 @@ final class PersonalEventsModel: ObservableObject {
             loadedWeeks = weeks
             heldWeeks = held
             readCalendars = ids
+            if registeredComplete != complete { registeredComplete = complete }
             if days != result { days = result }
             if changesWidgets && waitingSnapshots == 0 { updateWidgets() }
         }

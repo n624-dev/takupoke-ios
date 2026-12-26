@@ -1,0 +1,242 @@
+import XCTest
+@testable import TakupokeParsing
+
+/// #265: the calendars which the user registers in the app. Every calendar, address and event is fictional.
+final class RegisteredCalendarTests: XCTestCase {
+    private final class Secrets: CalendarSecrets, @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [UUID: String] = [:]
+        private var refuses = false
+        var ids: Set<UUID> { lock.withLock { Set(values.keys) } }
+        func refuse(_ value: Bool) { lock.withLock { refuses = value } }
+        func forget() { lock.withLock { values = [:] } }
+        func address(for id: UUID) throws -> String? { lock.withLock { values[id] } }
+        func save(_ address: String, for id: UUID) throws {
+            try lock.withLock {
+                if refuses { throw CocoaError(.fileWriteUnknown) }
+                values[id] = address
+            }
+        }
+        func keepOnly(_ ids: Set<UUID>) throws { lock.withLock { values = values.filter { ids.contains($0.key) } } }
+    }
+
+    private actor Feed: CalendarFeed {
+        var result: Result<Data, any Error>
+        private(set) var asked: [String?] = []
+        private var hold: CheckedContinuation<Void, Never>?
+        private var holds = false
+
+        init(_ text: String) { result = .success(Data(text.utf8)) }
+        func answer(_ text: String) { result = .success(Data(text.utf8)) }
+        func fail(_ error: any Error) { result = .failure(error) }
+        func holdNext() { holds = true }
+        var waiting: Bool { hold != nil }
+        func release() { hold?.resume(); hold = nil }
+
+        func download(_ address: URL, saved: SavedCalendar?) async throws -> SavedCalendar {
+            asked.append(saved?.etag)
+            if holds { holds = false; await withCheckedContinuation { hold = $0 } }
+            let data = try result.get()
+            return SavedCalendar(fetchedAt: Date(timeIntervalSince1970: Double(asked.count)), content: data, etag: "\"\(asked.count)\"")
+        }
+        func read(bookmark: Data) async throws -> (content: Data, renewed: Data?) { (try result.get(), Data("renewed".utf8)) }
+        nonisolated func isSameFile(_ first: Data, _ second: Data) -> Bool { first == second }
+    }
+
+    private static func calendar(_ title: String, name: String = "架空部活") -> String {
+        "BEGIN:VCALENDAR\nX-WR-CALNAME:\(name)\nBEGIN:VEVENT\nUID:a\nSUMMARY:\(title)\nDTSTART:20320401T090000\nDTEND:20320401T100000\nEND:VEVENT\nEND:VCALENDAR\n"
+    }
+
+    private let address = URL(string: "https://calendar.example.invalid/fictional-secret/basic.ics")!
+    private var root: URL!
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("RegisteredCalendarTests-" + UUID().uuidString)
+    }
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
+
+    private func library(_ secrets: Secrets, _ feed: Feed) -> RegisteredCalendarLibrary {
+        RegisteredCalendarLibrary(store: RegisteredCalendarStore(root: root), secrets: secrets, feed: feed)
+    }
+    private func titles(_ library: RegisteredCalendarLibrary) async throws -> [[String]] {
+        try await library.events(from: SchoolDate(year: 2032, month: 4, day: 1)!, to: SchoolDate(year: 2032, month: 4, day: 2)!).sources.map { $0.map(\.title) }
+    }
+    private func savedText() throws -> String {
+        try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }.joined()
+    }
+
+    func testAnAddressIsRegisteredReadAgainAndRemoved() async throws {
+        let secrets = Secrets(), feed = Feed(Self.calendar("架空練習"))
+        var library = library(secrets, feed)
+        _ = await library.open()
+        var state = try await library.add(.address(address), name: "")
+        let id = try XCTUnwrap(state.calendars.first?.id)
+        XCTAssertEqual(state.calendars.map(\.name), ["架空部活"])
+        XCTAssertEqual(state.calendars.map(\.source), ["calendar.example.invalid"])
+        XCTAssertEqual(state.calendars.map(\.color), ["teal"])
+        XCTAssertEqual(state.statuses[id]?.events, 1)
+        var shown = try await titles(library)
+        XCTAssertEqual(shown, [["架空練習"]])
+        // The address gives access to the calendar, so no file holds it.
+        XCTAssertFalse(try savedText().contains("fictional-secret"))
+        do { _ = try await library.add(.address(address), name: "二つ目"); XCTFail("The same calendar") } catch { XCTAssertEqual(error as? CalendarSourceFailure, .duplicate) }
+
+        // After a restart the saved events are there without a connection.
+        library = self.library(secrets, feed)
+        await feed.fail(CalendarSourceFailure.connection)
+        _ = await library.open()
+        state = await library.update(id)
+        XCTAssertEqual(state.statuses[id]?.failure, CalendarSourceFailure.connection.errorDescription)
+        XCTAssertNotNil(state.statuses[id]?.updatedAt)
+        shown = try await titles(library)
+        XCTAssertEqual(shown, [["架空練習"]])
+        for text in ["<html>", "BEGIN:VCALENDAR\nBEGIN:VEVENT\n"] {
+            await feed.answer(text)
+            state = await library.update(id)
+            XCTAssertNotNil(state.statuses[id]?.failure)
+            shown = try await titles(library)
+            XCTAssertEqual(shown, [["架空練習"]], "Damaged content replaces nothing")
+        }
+        let content = state.contentRevision
+        await feed.answer(Self.calendar("架空練習"))
+        state = await library.update(id)
+        XCTAssertNil(state.statuses[id]?.failure)
+        XCTAssertEqual(state.contentRevision, content, "The same content changes no event")
+        await feed.answer(Self.calendar("架空試合"))
+        state = await library.update(id)
+        XCTAssertGreaterThan(state.contentRevision, content)
+        shown = try await titles(library)
+        XCTAssertEqual(shown, [["架空試合"]])
+        let asked = await feed.asked
+        XCTAssertNil(asked[0])
+        XCTAssertNotNil(try XCTUnwrap(asked.last), "A later reading names the saved version")
+
+        secrets.forget()
+        state = await library.update(id)
+        XCTAssertEqual(state.statuses[id]?.failure, CalendarSourceFailure.addressLost.errorDescription)
+        state = try await library.remove(id)
+        XCTAssertTrue(state.calendars.isEmpty && state.statuses.isEmpty && !state.cleanupFailed)
+        XCTAssertFalse(try savedText().contains("架空試合"))
+        XCTAssertTrue(secrets.ids.isEmpty)
+    }
+
+    func testACalendarIsOnlyRegisteredWhenItCouldBeReadAndSaved() async throws {
+        let secrets = Secrets(), feed = Feed("<html>")
+        let library = library(secrets, feed)
+        _ = await library.open()
+        do { _ = try await library.add(.address(address), name: ""); XCTFail("Not a calendar") } catch { XCTAssertEqual(error as? CalendarFile.Failure, .notCalendar) }
+        await feed.answer(Self.calendar("架空練習"))
+        secrets.refuse(true)
+        do { _ = try await library.add(.address(address), name: ""); XCTFail("Not saved") } catch { XCTAssertEqual(error as? CalendarSourceFailure, .storage) }
+        secrets.refuse(false)
+        let state = await library.open()
+        XCTAssertTrue(state.calendars.isEmpty)
+        XCTAssertTrue(secrets.ids.isEmpty)
+        XCTAssertTrue(RegisteredCalendarStore(root: root).isEmptyForTests)
+    }
+
+    func testARemovedCalendarStaysRemovedWhileItIsRead() async throws {
+        let secrets = Secrets(), feed = Feed(Self.calendar("架空練習"))
+        let library = library(secrets, feed)
+        _ = await library.open()
+        let added = try await library.add(.address(address), name: "")
+        let id = try XCTUnwrap(added.calendars.first?.id)
+        await feed.holdNext()
+        let update = Task { await library.update(id) }
+        while !(await feed.waiting) { await Task.yield() }
+        _ = try await library.remove(id)
+        await feed.release()
+        let state = await update.value
+        XCTAssertTrue(state.calendars.isEmpty && state.statuses.isEmpty)
+        XCTAssertFalse(try savedText().contains("架空練習"))
+    }
+
+    func testFilesNamesColorsAndHiddenCalendars() async throws {
+        let secrets = Secrets(), feed = Feed(Self.calendar("架空講習"))
+        let library = library(secrets, feed)
+        _ = await library.open()
+        let file = RegisteredCalendarLibrary.Original.file(name: "架空講習.ics", content: Data(Self.calendar("架空講習", name: "").utf8), bookmark: Data("old".utf8))
+        var state = try await library.add(file, name: "")
+        let id = try XCTUnwrap(state.calendars.first?.id)
+        XCTAssertEqual(state.calendars.map(\.name), ["架空講習"])
+        XCTAssertTrue(secrets.ids.isEmpty)
+        state = try await library.add(.address(address), name: " 二つ\n目 ")
+        XCTAssertEqual(state.calendars.map(\.name), ["架空講習", "二つ 目"])
+        XCTAssertEqual(state.calendars.map(\.color), ["teal", "blue"])
+        state = await library.update(id)
+        XCTAssertEqual(state.calendars.first?.bookmark, Data("renewed".utf8))
+        // The original is gone: what was read before stays.
+        await feed.fail(CalendarSourceFailure.fileMissing)
+        state = await library.update(id)
+        XCTAssertEqual(state.statuses[id]?.failure, CalendarSourceFailure.fileMissing.errorDescription)
+        state = try await library.edit(id, name: "  ", color: "red")
+        XCTAssertEqual(state.calendars.first?.name, "架空講習", "A blank name changes nothing")
+        let events = try await library.events(from: SchoolDate(year: 2032, month: 4, day: 1)!, to: SchoolDate(year: 2032, month: 4, day: 2)!).sources
+        XCTAssertEqual(events.first?.first?.color, RegisteredCalendar.color("red"))
+        state = try await library.edit(id, shown: false)
+        let shown = try await titles(library)
+        XCTAssertEqual(shown, [["架空講習"]], "Only the second calendar")
+        let hidden = await library.update(id)
+        XCTAssertEqual(hidden.revision, state.revision, "A hidden calendar is not read")
+    }
+
+    func testDamagedRegistrationsAreKeptUntilTheUserResetsThem() async throws {
+        let secrets = Secrets(), id = UUID()
+        try secrets.save(address.absoluteString, for: id)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("calendars.json")
+        try Data("broken".utf8).write(to: file)
+        let library = library(secrets, Feed(""))
+        var state = await library.open()
+        XCTAssertTrue(state.failed && !state.isOpen)
+        XCTAssertEqual(try Data(contentsOf: file), Data("broken".utf8))
+        XCTAssertEqual(secrets.ids, [id])
+        state = try await library.reset()
+        XCTAssertTrue(state.isOpen && !state.failed && state.calendars.isEmpty)
+        XCTAssertTrue(secrets.ids.isEmpty)
+    }
+
+    /// The Keychain outlasts a deleted app; its addresses go when the new installation opens the registrations.
+    func testAddressesOfAnEarlierInstallationAreDeleted() async throws {
+        let secrets = Secrets()
+        try secrets.save(address.absoluteString, for: UUID())
+        let state = await library(secrets, Feed("")).open()
+        XCTAssertTrue(state.isOpen)
+        XCTAssertTrue(secrets.ids.isEmpty)
+    }
+
+    func testAddresses() throws {
+        XCTAssertEqual(try CalendarAddress.read(" webcal://calendar.example.invalid/a.ics?x=1#part\n").absoluteString, "https://calendar.example.invalid/a.ics?x=1")
+        XCTAssertEqual(try CalendarAddress.read("WEBCALS://calendar.example.invalid/a.ics").absoluteString, "https://calendar.example.invalid/a.ics")
+        for (text, message) in [("", CalendarAddress.Failure.empty), ("架空", .invalid), ("calendar.example.invalid/a.ics", .invalid), ("https://", .invalid),
+                                ("http://calendar.example.invalid/a.ics", .notSecure), ("file:///a.ics", .notSecure),
+                                ("https://a:b@calendar.example.invalid/a.ics", .credentials),
+                                ("https://calendar.example.invalid/" + String(repeating: "a", count: 5000), .invalid)] {
+            XCTAssertThrowsError(try CalendarAddress.read(text), text) { XCTAssertEqual($0 as? CalendarAddress.Failure, message, text) }
+        }
+    }
+
+    func testAReadingIsDueAfterFifteenMinutes() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertTrue(RegisteredCalendar.isDue(last: nil, now: now))
+        XCTAssertFalse(RegisteredCalendar.isDue(last: now.addingTimeInterval(-899), now: now))
+        XCTAssertTrue(RegisteredCalendar.isDue(last: now.addingTimeInterval(-900), now: now))
+        XCTAssertTrue(RegisteredCalendar.isDue(last: now.addingTimeInterval(1), now: now), "The clock was set back")
+    }
+
+    func testTheSameEventOfTwoSourcesIsShownOnce() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func event(_ id: String, _ title: String = "架空面談", minutes: Double = 60, location: String? = nil) -> PersonalEvent {
+            PersonalEvent(id: id, title: title, calendarTitle: id, location: location, span: .timed(start: start, end: start.addingTimeInterval(minutes * 60)))
+        }
+        let merged = PersonalEvent.merged([[event("a"), event("b")], [event("c", location: "架空室"), event("d", minutes: 61), event("e", "架空面談 ")], [event("f", minutes: 61)]])
+        // Equal events inside one source stay, and the place of the other source is kept.
+        XCTAssertEqual(merged.map(\.id), ["a", "b", "d", "e"])
+        XCTAssertEqual(merged.map(\.location), ["架空室", nil, nil, nil])
+        XCTAssertEqual(PersonalEvent.merged([[], []]), [])
+    }
+}
+
+private extension RegisteredCalendarStore {
+    var isEmptyForTests: Bool { (try? load().isEmpty) == true }
+}

@@ -1,0 +1,180 @@
+import XCTest
+@testable import TakupokeParsing
+
+/// #265: the calendar file reader. `calendar-recurrence.json` holds fictional events with the results of an
+/// independent library; the Windows app is checked with the same file.
+final class PersonalCalendarFileTests: XCTestCase {
+    private struct Reference: Decodable {
+        struct Rule: Decodable { let start, rule, from, to: String; let starts: [String] }
+        let rules: [Rule]
+        let calendar: String
+        let events: [[String]]
+    }
+
+    private func reference() throws -> Reference {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "calendar-recurrence", withExtension: "json", subdirectory: "fixtures"))
+        return try JSONDecoder().decode(Reference.self, from: Data(contentsOf: url))
+    }
+
+    private func calendar(_ events: String...) throws -> CalendarFile { try calendar(events) }
+    private func calendar(_ events: [String]) throws -> CalendarFile {
+        let body = events.map { "BEGIN:VEVENT\r\n" + $0.replacingOccurrences(of: "\n", with: "\r\n") + "\r\nEND:VEVENT\r\n" }.joined()
+        return try CalendarFile(Data(("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + body + "END:VCALENDAR\r\n").utf8))
+    }
+
+    private func events(_ file: CalendarFile, _ from: String = "2032-01-01", _ to: String = "2033-01-01") throws -> (events: [PersonalEvent], complete: Bool) {
+        try file.events(calendar: "fictional", title: "架空カレンダー", color: nil, from: XCTUnwrap(SchoolDate(iso8601: from)), to: XCTUnwrap(SchoolDate(iso8601: to)))
+    }
+
+    private func formatted(_ date: Date, _ format: String, _ offset: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: offset)
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
+
+    private func text(_ event: PersonalEvent) -> String {
+        switch event.span {
+        case .allDay(let first, let last): return first.iso8601.dropFirst(5) + "/" + last.iso8601.dropFirst(5)
+        case .timed(let start, let end): return formatted(start, "MM-dd HH:mm", 32_400) + "/" + formatted(end, "MM-dd HH:mm", 32_400)
+        }
+    }
+
+    func testRepetitionsMatchAnIndependentLibrary() throws {
+        let rules = try reference().rules
+        XCTAssertGreaterThan(rules.count, 400)
+        var filled = 0, failures: [String] = []
+        for rule in rules {
+            let file = try calendar("UID:a\nDTSTART:\(rule.start)\nRRULE:\(rule.rule)")
+            XCTAssertEqual(file.unreadable, 0, rule.rule)
+            let found = try events(file, rule.from, rule.to)
+            XCTAssertTrue(found.complete, rule.rule)
+            let actual = found.events.compactMap { event -> String? in
+                guard case .timed(let start, _) = event.span else { return nil }
+                return formatted(start, "yyyyMMdd'T'HHmm", 32_400)
+            }
+            if !rule.starts.isEmpty { filled += 1 }
+            if actual != rule.starts { failures.append("\(rule) => \(actual)") }
+        }
+        XCTAssertGreaterThan(filled, 200)
+        XCTAssertTrue(failures.isEmpty, "\(failures.count)\n" + failures.prefix(5).joined(separator: "\n"))
+    }
+
+    func testZonesExceptionsAndMovedEventsMatchAnIndependentLibrary() throws {
+        let reference = try reference()
+        let file = try CalendarFile(Data(reference.calendar.utf8))
+        XCTAssertEqual(file.unreadable, 0)
+        let actual = try events(file).events.map { event -> String in
+            switch event.span {
+            case .allDay(let first, let last): return "\(event.title) \(first.iso8601)/\(last.iso8601)"
+            case .timed(let start, let end):
+                return "\(event.title) \(formatted(start, "yyyy-MM-dd'T'HH:mm", 0))Z/\(formatted(end, "yyyy-MM-dd'T'HH:mm", 0))Z"
+            }
+        }
+        XCTAssertGreaterThan(reference.events.count, 50)
+        XCTAssertEqual(actual.sorted(), reference.events.map { "\($0[0]) \($0[1])/\($0[2])" }.sorted())
+    }
+
+    func testTextIsUnfoldedUnescapedAndCleaned() throws {
+        var bytes: [UInt8] = [0xEF, 0xBB, 0xBF]
+        bytes += Array("BEGIN:VCALENDAR\r\nX-WR-CALNAME:架空の\\,予定表\r\nX-APPLE-CALENDAR-COLOR:#336699FF\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20320401T090000\r\nSUMMARY;X-NOTE=\"a:b;c\":面".utf8)
+        // The folded line cuts one character in the middle.
+        let tail = Array("談\r\nLOCATION:架空室\\n２階\\; 奥\\\\ \u{202E}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n".utf8)
+        bytes += [tail[0]] + Array("\r\n ".utf8) + tail.dropFirst()
+        let file = try CalendarFile(Data(bytes))
+        XCTAssertEqual(file.name, "架空の,予定表")
+        XCTAssertEqual(file.color, PersonalEventColor(red: 0x33 / 255.0, green: 0x66 / 255.0, blue: 0x99 / 255.0))
+        let event = try XCTUnwrap(events(file).events.first)
+        XCTAssertEqual([event.title, event.location, event.calendarTitle], ["面談", "架空室 ２階; 奥\\", "架空カレンダー"])
+        XCTAssertEqual(text(event), "04-01 09:00/04-01 09:00")
+        let untitled = try XCTUnwrap(events(calendar("DTSTART;VALUE=DATE:20320401\nSUMMARY:  \nLOCATION:")).events.first)
+        XCTAssertEqual(untitled.title, "（タイトルなし）")
+        XCTAssertNil(untitled.location)
+        XCTAssertEqual(try events(calendar("DTSTART:20320401T090000\nSUMMARY:" + String(repeating: "架", count: 5000))).events.first?.title.count, 200)
+    }
+
+    func testDatesAndLengths() throws {
+        for (lines, expected) in [
+            ("DTSTART;VALUE=DATE:20320401\nDTEND;VALUE=DATE:20320401", "04-01/04-01"),
+            ("DTSTART;VALUE=DATE:20320401\nDURATION:P2D", "04-01/04-02"),
+            ("DTSTART;TZID=Tokyo Standard Time:20320401T000000\nDTEND;TZID=Tokyo Standard Time:20320403T000000\nX-MICROSOFT-CDO-ALLDAYEVENT:TRUE", "04-01/04-02"),
+            ("DTSTART:20320401T000000Z\nDURATION:P1DT1H", "04-01 09:00/04-02 10:00"),
+            // In a gap, twice on the clock, and a day of 23 hours.
+            ("DTSTART;TZID=America/New_York:20320314T023000\nDURATION:PT1H", "03-14 16:30/03-14 17:30"),
+            ("DTSTART;TZID=America/New_York:20321107T013000\nDURATION:PT1H", "11-07 14:30/11-07 15:30"),
+            ("DTSTART;TZID=America/New_York:20320313T120000\nDURATION:P1D", "03-14 02:00/03-15 01:00")
+        ] {
+            let file = try calendar("UID:a\n" + lines)
+            XCTAssertEqual(file.unreadable, 0, lines)
+            XCTAssertEqual(try events(file).events.map(text), [expected], lines)
+        }
+    }
+
+    func testAnUnreadableEventIsCountedAndTheOthersStay() throws {
+        for lines in ["SUMMARY:開始なし", "DTSTART:20321301T000000", "DTSTART;TZID=Fictional/Nowhere:20320401T090000",
+                      "DTSTART:20320401T090000\nDTEND:20320401T080000", "DTSTART:20320401T090000\nDTEND;VALUE=DATE:20320402",
+                      "DTSTART:20320401T090000\nDURATION:1H", "DTSTART:20320401T090000\nEXDATE:broken"] {
+            let file = try calendar("UID:broken\n" + lines, "UID:b\nSUMMARY:残る予定\nDTSTART:20320401T100000")
+            XCTAssertEqual(file.unreadable, 1, lines)
+            XCTAssertEqual(try events(file).events.map(\.title), ["残る予定"], lines)
+        }
+    }
+
+    func testAnUnreadableRepetitionKeepsOnlyTheCertainStart() throws {
+        for line in ["RRULE:FREQ=HOURLY", "RRULE:FREQ=DAILY;BYHOUR=9,15", "RRULE:FREQ=DAILY;COUNT=2;UNTIL=20320501", "RRULE:FREQ=WEEKLY;BYDAY=2MO",
+                     "RRULE:INTERVAL=2", "RRULE:FREQ=DAILY;UNTIL=soon", "RRULE:FREQ=DAILY\nRRULE:FREQ=WEEKLY", "EXRULE:FREQ=DAILY"] {
+            let file = try calendar("UID:a\nDTSTART:20320401T090000\n" + line)
+            XCTAssertEqual(file.unreadable, 1, line)
+            XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00"], line)
+        }
+    }
+
+    func testTheStartBelongsToTheEventAndDaysNameExceptions() throws {
+        let file = try calendar("UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20320419\nEXDATE;VALUE=DATE:20320412",
+                                "UID:b\nDTSTART:20320401T100000\nRDATE:20320401T100000,20320403T100000")
+        XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00", "04-05 09:00/04-05 09:00", "04-19 09:00/04-19 09:00",
+                                                          "04-01 10:00/04-01 10:00", "04-03 10:00/04-03 10:00"])
+    }
+
+    func testTheNewestVersionAndMovedEventsReplaceOlderOnes() throws {
+        let file = try calendar("UID:a\nSEQUENCE:2\nSUMMARY:新しい\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=3", "UID:a\nSEQUENCE:1\nSUMMARY:古い\nDTSTART:20320401T080000",
+            "UID:a\nRECURRENCE-ID:20320402T090000\nSUMMARY:移動\nDTSTART:20320601T090000", "UID:gone\nSTATUS:CANCELLED\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY",
+            "UID:alone\nRECURRENCE-ID:20320401T090000\nSUMMARY:単独\nDTSTART:20320401T110000")
+        XCTAssertEqual(try events(file, "2032-04-01", "2032-05-01").events.map { $0.title + " " + text($0) },
+                       ["新しい 04-01 09:00/04-01 09:00", "新しい 04-03 09:00/04-03 09:00", "単独 04-01 11:00/04-01 11:00"])
+        XCTAssertEqual(try events(file, "2032-06-01", "2032-06-02").events.map(\.title), ["移動"])
+        XCTAssertEqual(Set(try events(file).events.map(\.id)).count, 4)
+    }
+
+    func testAnEventThatStartedBeforeTheShownDaysStays() throws {
+        let file = try calendar("UID:a\nDTSTART;VALUE=DATE:20200101\nDTEND;VALUE=DATE:20200111\nRRULE:FREQ=YEARLY", "UID:b\nDTSTART:20320104T230000\nDTEND:20320105T010000")
+        XCTAssertEqual(try events(file, "2032-01-05", "2032-01-06").events.map(text), ["01-01/01-10", "01-04 23:00/01-05 01:00"])
+        XCTAssertTrue(try events(file, "2032-01-11", "2032-01-12").events.isEmpty)
+    }
+
+    func testOtherContentIsRejected() throws {
+        func failure(_ data: Data) -> CalendarFile.Failure? {
+            do { _ = try CalendarFile(data); return nil } catch { return error as? CalendarFile.Failure }
+        }
+        for text in ["", "<html>サインイン</html>", "BEGIN:VCARD\r\nEND:VCARD\r\n", "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nEND:VCALENDAR\r\n"] {
+            XCTAssertEqual(failure(Data(text.utf8)), .notCalendar, text)
+        }
+        XCTAssertEqual(failure(Data("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20320401T090000\r\n".utf8)), .cutOff)
+        XCTAssertEqual(failure(Data("BEGIN:VCALENDAR\nSUMMARY:".utf8) + Data([0x97, 0x5C, 0x92, 0xE8]) + Data("\nEND:VCALENDAR\n".utf8)), .encoding)
+        XCTAssertEqual(failure(Data(count: CalendarFile.maximumBytes + 1)), .tooLarge)
+        XCTAssertThrowsError(try calendar((0...CalendarFile.maximumEvents).map { "UID:\($0)\nDTSTART:20320401T090000" })) {
+            XCTAssertEqual($0 as? CalendarFile.Failure, .tooManyEvents)
+        }
+    }
+
+    func testTooManyOrEndlessEventsAreReportedAsIncomplete() throws {
+        var found = try events(calendar((0..<40).map { "UID:\($0)\nDTSTART:20320101T090000\nRRULE:FREQ=DAILY" }))
+        XCTAssertFalse(found.complete)
+        XCTAssertEqual(found.events.count, CalendarFile.maximumListed)
+        found = try events(calendar("UID:a\nDTSTART:00010101T090000\nRRULE:FREQ=DAILY;COUNT=2000000000", "UID:b\nDTSTART:20320401T090000"))
+        XCTAssertFalse(found.complete)
+        XCTAssertEqual(found.events.count, 1)
+    }
+}

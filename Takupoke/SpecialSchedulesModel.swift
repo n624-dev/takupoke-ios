@@ -44,6 +44,8 @@ final class SpecialSchedulesModel: ObservableObject {
     private var recoveryCaptures: [SpecialScheduleKind: (String, [RecoveryReadPage])] = [:]
     private var store: SpecialScheduleStore?
     private var retired = false
+    /// Whether the user has left the app since the automatic checks last ran.
+    var leftApp = true
     private var generation = UUID()
     private var control: AcquisitionControl?
     private var backgroundRefreshID: UUID?

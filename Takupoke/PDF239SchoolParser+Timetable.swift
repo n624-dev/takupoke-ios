@@ -40,8 +40,9 @@ extension PDF239SchoolParser {
             }
             let name = ChangeNormalizer.canonicalClassName(grade + "_" + label)
             guard classes.insert(name).inserted else { throw PDFParseError(code: .ambiguous, page: 1, stage: .duplicateClass, branch:.b376) }
-            let tops = PDFTimetableRowTop.boundary(near: row.top, labelY: y, columns: header.map(\.cx), lines: page.lines)
-            let bottoms = PDFTimetableRowTop.boundary(near: row.bottom, labelY: y, columns: header.map(\.cx), lines: page.lines)
+            let tops = PDFTimetableRowTop.boundary(near: row.top, labelY: y, columns: header.map(\.cx), lines: page.lines, betweenClasses: classIndex > 0)
+            let bottoms = PDFTimetableRowTop.boundary(near: row.bottom, labelY: y, columns: header.map(\.cx), lines: page.lines,
+                                                      betweenClasses: classIndex < classRows.count - 1)
             // The row reaches as far as its furthest period; each period keeps its own edges below.
             row.top = tops.edges.min() ?? row.top
             row.bottom = bottoms.edges.max() ?? row.bottom
@@ -165,19 +166,29 @@ enum PDFTimetableRowTop {
     /// The class line can lie some points off the line which separates the lessons of two classes.
     /// A period follows the line which most periods share, unless only the class line itself reaches it.
     /// `agreed` is false when most periods share no line: the owner of a lesson beside it is then unknown.
-    static func boundary(near y: Double, labelY: Double, columns: [Double], lines: [PDFRule]) -> (edges: [Double], agreed: Bool) {
+    static func boundary(near y: Double, labelY: Double, columns: [Double], lines: [PDFRule], betweenClasses: Bool = true) -> (edges: [Double], agreed: Bool) {
         let unchanged = Array(repeating: y, count: columns.count)
-        let near = lines.filter { $0.horizontal && abs($0.y1 - y) <= 10 && ($0.y1 < labelY) == (y < labelY) && abs($0.y1 - labelY) > 0.5 }
-        guard near.count <= 1000 else { return (unchanged, false) }
-        let levels = columns.map { x in near.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
-        let own = levels.map { $0.contains { abs($0 - y) <= 1 } }
-        if own.filter({ $0 }).count * 2 >= columns.count { return (unchanged, true) }
-        // The parts of one line can differ slightly between the periods.
-        func parts(from level: Double) -> [Double?] { levels.map { $0.filter { level <= $0 && $0 <= level + 1 }.min() } }
-        let candidates = Set(near.map(\.y1)).sorted().map { level -> (parts: [Double?], count: Int, distance: Double) in
-            let parts = parts(from: level), found = parts.compactMap { $0 }
-            return (parts, found.count, found.map { abs($0 - y) }.min() ?? .infinity)
-        }.filter { $0.count * 2 > columns.count }
+        // The lines on the other side can be as far away as the class name on this side.
+        let inner = lines.filter { $0.horizontal && abs($0.y1 - y) < abs(labelY - y) - 0.5 }
+        guard inner.count <= 1000 else { return (unchanged, false) }
+        let all = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
+        let own = all.map { $0.contains { abs($0 - y) <= 1 } }, owners = own.filter { $0 }.count
+        if owners * 2 > columns.count { return (unchanged, true) }
+        // The periods without the class line look for their own. The parts of one line can differ slightly between them.
+        func shared(within reach: Double) -> [(parts: [Double?], count: Int, distance: Double)] {
+            let levels = zip(all, own).map { lines, own in own ? [] : lines.filter { abs($0 - y) <= reach } }
+            return Set(levels.joined()).sorted().map { level in
+                let parts = levels.map { $0.filter { level <= $0 && $0 <= level + 1 }.min() }, found = parts.compactMap { $0 }
+                return (parts, found.count, found.map { abs($0 - y) }.min() ?? .infinity)
+            }.filter { $0.count * 2 > columns.count - owners && ($0.count + owners) * 2 > columns.count }
+        }
+        var candidates = shared(within: 10)
+        if betweenClasses && candidates.isEmpty && owners == 0 {
+            // No period has a line on the class line, so the nearest shared one ends their cells, however far it is.
+            let far = shared(within: .infinity)
+            let nearest = far.map(\.distance).min() ?? 0
+            candidates = far.filter { $0.distance <= nearest + 1 }
+        }
         guard let best = candidates.max(by: { ($0.count, -$0.distance) < ($1.count, -$1.distance) }),
               let level = best.parts.compactMap({ $0 }).min() else { return (unchanged, false) }
         // Two different lines which fit equally well do not decide the boundary.
@@ -185,7 +196,7 @@ enum PDFTimetableRowTop {
             other.count == best.count && abs(other.distance - best.distance) <= 0.01 &&
                 abs((other.parts.compactMap { $0 }.min() ?? level) - level) > 1
         }) else { return (unchanged, false) }
-        return (columns.indices.map { best.parts[$0] ?? (own[$0] ? y : level) }, true)
+        return (columns.indices.map { own[$0] ? y : best.parts[$0] ?? level }, true)
     }
 
     /// Single periods can still have a line some points off. The strip between them is a

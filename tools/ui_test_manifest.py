@@ -339,6 +339,7 @@ SHARDS = {
         "testLinkPreferencesSurviveRelaunch",
         "testHomeTimetableAndWeekCalendar",
         "testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer",
+        "testACalendarAddedByItsAddressShowsItsEventsWithoutTheLink",
         "testLessonSyllabusStaysOpenAndReturnsToTheLesson",
         VOICEOVER_TEST,
         "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption",

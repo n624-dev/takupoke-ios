@@ -361,11 +361,13 @@ enum PersonalEventWidgetPriority: String, Codable, CaseIterable, Sendable {
     case earliest
 }
 
-/// The user's choices for the calendar link. Everything starts off (2026-12-22 user decision: after
+/// The user's choices for personal events. Everything starts off (2026-12-22 user decision: after
 /// linking, chosen calendars appear in the timetable only; Home needs its own switch).
 enum PersonalEventSettings {
     static let enabledKey = "personalEventsEnabled"
     static let calendarsKey = "personalEventsCalendars"
+    /// Whether a calendar registered in the app is shown (#265); the registrations themselves are in a protected file.
+    static let showsRegisteredKey = "personalEventsRegistered"
     static let showsInTimetableKey = "personalEventsInTimetable"
     static let showsOnHomeKey = "personalEventsOnHome"
     static let showsInWidgetsKey = "personalEventsInWidgets"
@@ -374,8 +376,9 @@ enum PersonalEventSettings {
 
     /// Whether the widgets' snapshot needs the events; nothing reads a calendar for it otherwise.
     static func usesWidgets(_ defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: enabledKey) && defaults.bool(forKey: showsInWidgetsKey)
-            && !calendars(defaults.string(forKey: calendarsKey) ?? "").isEmpty
+        guard defaults.bool(forKey: showsInWidgetsKey) else { return false }
+        return defaults.bool(forKey: showsRegisteredKey)
+            || (defaults.bool(forKey: enabledKey) && !calendars(defaults.string(forKey: calendarsKey) ?? "").isEmpty)
     }
 
     static func calendars(_ value: String) -> Set<String> {

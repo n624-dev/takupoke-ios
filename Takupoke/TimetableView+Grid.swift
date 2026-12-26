@@ -10,7 +10,7 @@ extension TimetableView {
         let revision = gridRevision + [mainColor.selection.rawValue,
             String(describing: gridDynamicTypeSize), String(Double(gridViewportWidth)),
             String(Double(standardPeriodColumnWidth)), String(Double(periodColumnWidth)), updateFocus?.iso8601 ?? "",
-            String(personalEventsModel.enabled)]
+            String(personalEventsModel.available)]
         // Personal events change the height of their own week only, so only its page is built again.
         return WeekPages(selection: weekSelection, bounds: bounds, revision: revision,
                          weekRevision: { personalEventsModel.timetableRevision(of: $0) },

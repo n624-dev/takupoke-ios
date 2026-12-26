@@ -411,7 +411,8 @@ final class ApplicationData: ObservableObject {
             async let specials = self.specialSchedules.refreshInBackground()
             async let events = self.schoolEvents.refreshInBackground()
             async let revisions: Void = self.checkRevisionsInBackground()
-            _ = await (materials, specials, events, revisions)
+            async let calendars: Void = WidgetSnapshotBuilder.refreshRegisteredCalendars()
+            _ = await (materials, specials, events, revisions, calendars)
             if !Task.isCancelled, generation == self.mappings.generation,
                UIApplication.shared.isProtectedDataAvailable, let period = self.loadedPeriod, period == .current() {
                 if opening { self.ready = true }

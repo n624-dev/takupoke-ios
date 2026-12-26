@@ -19480,23 +19480,6 @@
         }
       }
     },
-    "「設定」→「個人予定」で連携をオンにしてカレンダーを選ぶと、端末のカレンダーの予定を時間割に重ねて表示します。": {
-      "comment": "Usage help for linking calendars.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Settings > Personal Events, turn on the link and choose calendars to show your device’s calendar events over the timetable."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「設定」→「個人予定」で連携をオンにしてカレンダーを選ぶと、端末のカレンダーの予定を時間割に重ねて表示します。"
-          }
-        }
-      }
-    },
     "授業と重なる予定は、時間に合わせた四角で上に重なります。始まりと終わりが授業とちょうど同じ予定は、授業を枠で囲みます（複数の授業にまたがる予定も同じです）。「個人予定」をオフにすると、授業の上には細い枠だけが残ります。四角や日付の下の予定を押すと、その日の予定をすべて確認できます。": {
       "comment": "Usage help for reading personal events in the timetable.",
       "localizations": {
@@ -25379,6 +25362,1193 @@
           "stringUnit": {
             "state": "translated",
             "value": "対象の授業"
+          }
+        }
+      }
+    },
+    "カレンダーのサイズが上限（10MB）を超えています。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar is larger than the 10 MB limit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーのサイズが上限（10MB）を超えています。"
+          }
+        }
+      }
+    },
+    "カレンダーの予定が多すぎます（上限は3万件）。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar has too many events (the limit is 30,000)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの予定が多すぎます（上限は3万件）。"
+          }
+        }
+      }
+    },
+    "カレンダーの文字コードを確認できません。UTF-8の.ics形式で書き出してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar’s text encoding isn’t supported. Export it as a UTF-8 .ics file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの文字コードを確認できません。UTF-8の.ics形式で書き出してください。"
+          }
+        }
+      }
+    },
+    "カレンダー（.ics形式）として読み取れません。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can’t be read as a calendar (.ics)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダー（.ics形式）として読み取れません。"
+          }
+        }
+      }
+    },
+    "カレンダーが途中で切れています。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar is cut off."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーが途中で切れています。"
+          }
+        }
+      }
+    },
+    "カレンダー": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダー"
+          }
+        }
+      }
+    },
+    "登録したカレンダーを読み取れません。登録は変更していません。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendars you added can’t be read. They haven’t been changed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録したカレンダーを読み取れません。登録は変更していません。"
+          }
+        }
+      }
+    },
+    "登録を初期化": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset Added Calendars"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録を初期化"
+          }
+        }
+      }
+    },
+    "登録を初期化しますか？": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset added calendars?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録を初期化しますか？"
+          }
+        }
+      }
+    },
+    "登録したカレンダーと、読み取った予定をこの端末から削除します。元のカレンダーは変わりません。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deletes the calendars you added and their events from this device. The original calendars don’t change."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録したカレンダーと、読み取った予定をこの端末から削除します。元のカレンダーは変わりません。"
+          }
+        }
+      }
+    },
+    "URLで追加": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add by URL"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URLで追加"
+          }
+        }
+      }
+    },
+    "ファイルを追加": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a File"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを追加"
+          }
+        }
+      }
+    },
+    "カレンダーを読み取っています。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the calendar."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーを読み取っています。"
+          }
+        }
+      }
+    },
+    "今すぐ更新": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ更新"
+          }
+        }
+      }
+    },
+    "変更を保存できませんでした。もう一度お試しください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change couldn’t be saved. Try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更を保存できませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "削除したカレンダーのデータの一部が、この端末に残っています。次にアプリを開いたときに、もう一度削除します。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some data from a deleted calendar is still on this device. The app will try to delete it again the next time you open it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除したカレンダーのデータの一部が、この端末に残っています。次にアプリを開いたときに、もう一度削除します。"
+          }
+        }
+      }
+    },
+    "URL・ファイルのカレンダー": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendars from URLs and Files"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL・ファイルのカレンダー"
+          }
+        }
+      }
+    },
+    "カレンダーの共有URLや.icsファイルを追加すると、端末のカレンダーと連携しなくても予定を表示できます。アプリを開いている間は、約15分ごとに読み直します。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a calendar’s sharing URL or an .ics file to show its events without linking your device’s calendars. While the app is open, calendars are read again about every 15 minutes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの共有URLや.icsファイルを追加すると、端末のカレンダーと連携しなくても予定を表示できます。アプリを開いている間は、約15分ごとに読み直します。"
+          }
+        }
+      }
+    },
+    "カレンダーのファイル（.ics）を選んでください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a calendar file (.ics)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーのファイル（.ics）を選んでください。"
+          }
+        }
+      }
+    },
+    "表示しない": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示しない"
+          }
+        }
+      }
+    },
+    "更新できませんでした": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新できませんでした"
+          }
+        }
+      }
+    },
+    "%@に更新": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に更新"
+          }
+        }
+      }
+    },
+    "https://…": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…"
+          }
+        }
+      }
+    },
+    "カレンダーの共有URL（iCal形式）": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar Sharing URL (iCal Format)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの共有URL（iCal形式）"
+          }
+        }
+      }
+    },
+    "名前（空欄ならカレンダーの名前）": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name (Blank for the Calendar’s Name)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前（空欄ならカレンダーの名前）"
+          }
+        }
+      }
+    },
+    "このURLを知っている人は、誰でも予定を見られます。ほかの人に渡さないでください。URLはこの端末のキーチェーンに保存し、追加したあとは表示しません。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone who knows this URL can see the events, so don’t share it. It’s stored in this device’s Keychain and isn’t shown again after you add it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このURLを知っている人は、誰でも予定を見られます。ほかの人に渡さないでください。URLはこの端末のキーチェーンに保存し、追加したあとは表示しません。"
+          }
+        }
+      }
+    },
+    "Googleカレンダー": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Calendar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Googleカレンダー"
+          }
+        }
+      }
+    },
+    "Outlook": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlook"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlook"
+          }
+        }
+      }
+    },
+    "パソコンのブラウザで、カレンダーの「設定と共有」→「カレンダーの統合」にある「iCal形式の非公開URL」をコピーします。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In a browser on a computer, open the calendar’s “Settings and sharing” → “Integrate calendar” and copy the “Secret address in iCal format”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パソコンのブラウザで、カレンダーの「設定と共有」→「カレンダーの統合」にある「iCal形式の非公開URL」をコピーします。"
+          }
+        }
+      }
+    },
+    "Web版の「設定」→「予定表」→「共有予定表」の「予定表を公開する」で公開し、ICSのリンクをコピーします。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the web, go to Settings → Calendar → Shared calendars, publish the calendar under “Publish a calendar”, and copy the ICS link."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web版の「設定」→「予定表」→「共有予定表」の「予定表を公開する」で公開し、ICSのリンクをコピーします。"
+          }
+        }
+      }
+    },
+    "URLの調べ方": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to Find the URL"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URLの調べ方"
+          }
+        }
+      }
+    },
+    "学校や職場のアカウントでは、管理者の設定で使えないことがあります。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School and work accounts may not allow this, depending on their administrator’s settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校や職場のアカウントでは、管理者の設定で使えないことがあります。"
+          }
+        }
+      }
+    },
+    "追加": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加"
+          }
+        }
+      }
+    },
+    "このカレンダーを表示": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show This Calendar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このカレンダーを表示"
+          }
+        }
+      }
+    },
+    "名前": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前"
+          }
+        }
+      }
+    },
+    "色": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色"
+          }
+        }
+      }
+    },
+    "カレンダーの色": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar’s Color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの色"
+          }
+        }
+      }
+    },
+    "ファイル名": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File Name"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル名"
+          }
+        }
+      }
+    },
+    "取得元のサービス": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得元のサービス"
+          }
+        }
+      }
+    },
+    "最終更新": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Updated"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終更新"
+          }
+        }
+      }
+    },
+    "%lld件は、日時または繰り返しの形式を読み取れませんでした。繰り返しだけを読み取れない予定は、初回だけを表示します。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dates or repeat rules of some events couldn’t be read (%lld). If only the repeat rule can’t be read, the first occurrence is shown."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件は、日時または繰り返しの形式を読み取れませんでした。繰り返しだけを読み取れない予定は、初回だけを表示します。"
+          }
+        }
+      }
+    },
+    "このカレンダーを削除": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete This Calendar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このカレンダーを削除"
+          }
+        }
+      }
+    },
+    "カレンダーを削除しますか？": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this calendar?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーを削除しますか？"
+          }
+        }
+      }
+    },
+    "登録と、読み取った予定をこの端末から削除します。元のカレンダーは変わりません。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deletes the calendar and its events from this device. The original calendar doesn’t change."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録と、読み取った予定をこの端末から削除します。元のカレンダーは変わりません。"
+          }
+        }
+      }
+    },
+    "カレンダーの設定": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの設定"
+          }
+        }
+      }
+    },
+    "「%@」を更新できませんでした。前に読み取った予定を表示しています。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” couldn’t be updated. Showing the events read earlier."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を更新できませんでした。前に読み取った予定を表示しています。"
+          }
+        }
+      }
+    },
+    "予定が多すぎるため、一部を表示していません。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are too many events, so some aren’t shown."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "予定が多すぎるため、一部を表示していません。"
+          }
+        }
+      }
+    },
+    "カレンダーのURLを入力してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the calendar’s URL."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーのURLを入力してください。"
+          }
+        }
+      }
+    },
+    "URLの形式を確認してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the format of the URL."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URLの形式を確認してください。"
+          }
+        }
+      }
+    },
+    "「https://」で始まるURLを入力してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a URL that starts with “https://”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「https://」で始まるURLを入力してください。"
+          }
+        }
+      }
+    },
+    "ユーザー名やパスワードを含むURLは使えません。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URLs that contain a user name or password can’t be used."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ユーザー名やパスワードを含むURLは使えません。"
+          }
+        }
+      }
+    },
+    "URLの転送先を開けません。カレンダーのURLを確認してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The URL redirects to an address that can’t be opened. Check the calendar’s URL."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URLの転送先を開けません。カレンダーのURLを確認してください。"
+          }
+        }
+      }
+    },
+    "カレンダーを読む権限がありません。共有の設定とURLを確認してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don’t have permission to read this calendar. Check its sharing settings and URL."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーを読む権限がありません。共有の設定とURLを確認してください。"
+          }
+        }
+      }
+    },
+    "カレンダーが見つかりません。共有が止められたか、URLが変わった可能性があります。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar wasn’t found. Sharing may have been turned off, or the URL may have changed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーが見つかりません。共有が止められたか、URLが変わった可能性があります。"
+          }
+        }
+      }
+    },
+    "カレンダーのサービスから取得できませんでした。しばらく待ってから、もう一度お試しください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar service didn’t return the calendar. Wait a while, then try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーのサービスから取得できませんでした。しばらく待ってから、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "カレンダーの取得が時間内に終わりませんでした。通信状況を確認してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting the calendar took too long. Check your connection."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーの取得が時間内に終わりませんでした。通信状況を確認してください。"
+          }
+        }
+      }
+    },
+    "カレンダーに接続できませんでした。通信状況を確認してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t connect to the calendar. Check your connection."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーに接続できませんでした。通信状況を確認してください。"
+          }
+        }
+      }
+    },
+    "保存したURLを読み取れませんでした。端末のロックを解除してから、もう一度お試しください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved URL couldn’t be read. Unlock your device, then try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存したURLを読み取れませんでした。端末のロックを解除してから、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "保存したURLを読み取れません。このカレンダーを削除して、もう一度追加してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved URL can’t be read. Delete this calendar, then add it again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存したURLを読み取れません。このカレンダーを削除して、もう一度追加してください。"
+          }
+        }
+      }
+    },
+    "カレンダーのファイルが見つかりません。移動や削除をしていないか確認してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar file wasn’t found. Check whether it was moved or deleted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーのファイルが見つかりません。移動や削除をしていないか確認してください。"
+          }
+        }
+      }
+    },
+    "カレンダーのファイルを読み取れません。「ファイル」アプリで開けるか確認してください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar file can’t be read. Check whether it opens in the Files app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーのファイルを読み取れません。「ファイル」アプリで開けるか確認してください。"
+          }
+        }
+      }
+    },
+    "カレンダーを保存できませんでした。もう一度お試しください。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar couldn’t be saved. Try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カレンダーを保存できませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "このカレンダーは登録済みです。": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This calendar has already been added."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このカレンダーは登録済みです。"
+          }
+        }
+      }
+    },
+    "青緑": {
+      "comment": "Calendars that the user adds by URL or file (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "青緑"
+          }
+        }
+      }
+    },
+    "更新中…": {
+      "comment": "A calendar is being read again (#265).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新中…"
+          }
+        }
+      }
+    },
+    "「設定」→「個人予定」で連携をオンにしてカレンダーを選ぶと、端末のカレンダーの予定を時間割に重ねて表示します。カレンダーの共有URLや.icsファイルを追加して、予定を表示することもできます。": {
+      "comment": "Usage help for linking calendars.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Settings > Personal Events, turn on the link and choose calendars to show your device’s calendar events over the timetable. You can also add a calendar’s sharing URL or an .ics file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「設定」→「個人予定」で連携をオンにしてカレンダーを選ぶと、端末のカレンダーの予定を時間割に重ねて表示します。カレンダーの共有URLや.icsファイルを追加して、予定を表示することもできます。"
           }
         }
       }

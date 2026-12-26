@@ -179,7 +179,7 @@ extension MaterialLibrary {
         // end together, once none of the rows still waits for the result it had.
         var originals = [String: Int]()
         var settled = [String: Int]()
-        var excludedOriginals = Set<String>()
+        var excludedOriginals = [String: [[String]]]()
         let headings = Set((view.table.originalHeaders ?? view.table.headers).map(ChangeNormalizer.headingKey))
             .union(ChangeNormalizer.knownHeadings)
         if !resolution.unresolved.isEmpty, state.changeAnalysis != nil {
@@ -208,12 +208,14 @@ extension MaterialLibrary {
             let headers = view.table.originalHeaders ?? view.table.headers
             for row in exclusions where counts[view.table.original(at: row)] == 1 {
                 try check()
-                excludedOriginals.insert(ChangeNormalizer.originalKey(
-                    ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers), headings: headings))
+                let cells = view.table.rows[row - 1]
+                excludedOriginals[ChangeNormalizer.originalKey(ChangeNormalizer.originalText(cells: cells, headers: headers), headings: headings),
+                                  default: []].append(cells)
             }
         }
         try analysis.retainLastKnown(from: state.changeAnalysis, undoneTargetRows: undo,
                                      undoneOriginals: originals, settledOriginals: settled, excludedRows: exclusions, excludedOriginals: excludedOriginals,
+                                     originalHeaders: view.table.originalHeaders ?? view.table.headers,
                                      headings: headings, check: check)
         if resolution.isEmpty {
             let originalRows = view.table.rowIDs
@@ -239,7 +241,8 @@ extension MaterialLibrary {
         guard let index = state.records.firstIndex(where: { $0.kind == .changes }),
               let previous = state.records[index].source.personalChanges else { return }
         let record = state.records[index]
-        guard previous.year == year, previous.reviewedDigest != record.digest else { return }
+        // Until its heading row is confirmed, the new file has no rows to which the edits could belong.
+        guard previous.year == year, previous.reviewedDigest != record.digest, !view.requiresLayoutConfirmation else { return }
         let rows = try view.table.savedEdits(sourceIdentity: record.source.selectionID ?? record.storedName,
             digest: record.digest, defaultYear: year, edits: view.edits)
         var next = state

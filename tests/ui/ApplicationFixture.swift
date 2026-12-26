@@ -152,6 +152,7 @@ struct SimulatorApplication: App {
         _ = FixtureNotificationDelivery.startedAt
         FixtureLaunchDiagnostics.record("init-enter")
         PersonalEventsModel.makeSource = { FixturePersonalEventSource() }
+        RegisteredCalendarsModel.makeLibrary = { FixtureCalendarFeed.makeLibrary() }
         URLProtocol.registerClass(FixtureNetwork.self)
         FixtureLaunchDiagnostics.record("seed-enter")
         do { try autoreleasepool { try Self.seed() } } catch { fatalError("Synthetic fixture initialization failed: \(error)") }

@@ -12,7 +12,7 @@ enum SchoolClassCatalog {
     static let departmentClasses = [departments.map { "1_" + $0 }] +
         (2...5).map { pdfByGrade[String($0), default: []] }
     // Bump the XLSX parser version whenever a confirmed edition changes.
-    static let xlsxParserVersion = 17
+    static let xlsxParserVersion = 18
     struct Edition {
         let version: Int
         let targetsByGrade: [String: [String]]
@@ -99,6 +99,28 @@ enum ChangeNormalizer {
             let heading = headingKey(String(part[..<end]))
             return headings.contains(heading) ? heading + part[end...] : part
         }.joined(separator: " | ")
+    }
+    /// Whether an original row has exactly these values. Its headings may be spaced differently. The key alone cannot
+    /// tell a heading from a value which looks like one.
+    static func isOriginal(_ original: String, cells: [String], headers: [String]) -> Bool {
+        var rest = Substring(original), first = true
+        for (column, value) in cells.enumerated() where !value.isEmpty {
+            if !first {
+                guard rest.hasPrefix(" | ") else { return false }
+                rest = rest.dropFirst(3)
+            }
+            first = false
+            let title = headers.indices.contains(column) && !headers[column].isEmpty ? headers[column] : generatedHeading(column)
+            // A heading can contain a colon itself.
+            var end = rest.startIndex, found = false
+            while let colon = rest[end...].firstIndex(of: ":") {
+                end = rest.index(after: colon)
+                if headingKey(String(rest[..<colon])) == headingKey(title) { found = true; break }
+            }
+            guard found, rest[end...].hasPrefix(value) else { return false }
+            rest = rest[end...].dropFirst(value.count)
+        }
+        return rest.isEmpty
     }
     static let knownHeadings = Set((["学 年", "学科・クラス", "月日", "曜日", "曜"] + OptionalColumn.allCases.flatMap(\.aliases)).map(headingKey))
     static func headingKey(_ heading: String) -> String {
@@ -194,7 +216,7 @@ enum ChangeNormalizer {
             })
         }
 
-        /// `unreadable` columns hold an error or a formula. Such an update time says nothing beside a readable one.
+        /// `unreadable` columns hold an error, a formula or a plain number. Such an update time says nothing beside a readable one.
         func resolve(columns: [Int], cells: [String], row: Int, unreadable: (Int) -> Bool = { _ in false },
                      timestamp: (Int) -> ChangeTimestamp?) throws -> Int? {
             var filled = columns.filter { !ChangeNormalizer.text(cells[$0]).isEmpty }
@@ -678,7 +700,11 @@ extension ChangeEditTable {
     /// An update time is only shown, so these cells do not stop the reading of the row.
     static let unreadableUpdateCodes: Set<ChangeParseError.Code> = [.date, .cellType, .formula, .formulaCache]
     func unreadableUpdate(row: Int, column: Int, edit: ChangeRowEdit) -> Bool {
-        guard edit.values[column] == nil, let code = cellIssues[row]?[column] else { return false }
+        guard edit.values[column] == nil else { return false }
+        guard let code = cellIssues[row]?[column] else {
+            // A number without a date format gives no time either.
+            return numericCells[row]?.contains(column) == true && timestamp(row: row, column: column, edit: edit) == nil
+        }
         return Self.unreadableUpdateCodes.contains(code)
     }
 

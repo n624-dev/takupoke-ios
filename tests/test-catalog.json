@@ -255,6 +255,12 @@
         "Takupoke/TimetableSchedule+Weeks.swift",
         "Takupoke/TimetableSchedule.swift",
         "Takupoke/PersonalEvents.swift",
+        "Takupoke/PersonalEventsCalendarFile.swift",
+        "Takupoke/PersonalEventsLibrary.swift",
+        "Takupoke/PersonalEventsRecurrence.swift",
+        "Takupoke/PersonalEventsRegisteredModel.swift",
+        "Takupoke/PersonalEventsRegisteredView.swift",
+        "Takupoke/PersonalEventsRegistration.swift",
         "Takupoke/PersonalEventsModel.swift",
         "Takupoke/PersonalEventsView.swift",
         "Takupoke/TimetableTimes.swift",
@@ -269,7 +275,9 @@
       ],
       "checks": [
         "tests/HomeScheduleTests.swift",
+        "tests/PersonalCalendarFileTests.swift",
         "tests/PersonalEventsTests.swift",
+        "tests/RegisteredCalendarTests.swift",
         "tests/TimetableNameTests.swift",
         "tests/TimetableScheduleTests+Blocks.swift",
         "tests/TimetableScheduleTests+Changes.swift",
@@ -762,6 +770,7 @@
         "python3 -B tools/recovery-prompt-contracts/test_shared_prompts.py"
       ],
       "sources": [
+        "tests/fixtures/calendar-recurrence.json",
         "tests/fixtures/normalization.json",
         "tests/fixtures/recovery-exam.json",
         "tests/fixtures/recovery-folded-preparation.json",

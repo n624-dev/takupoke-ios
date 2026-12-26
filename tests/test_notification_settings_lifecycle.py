@@ -2833,6 +2833,7 @@ ACTIVATION
 @MainActor enum WidgetSnapshotBuilder {
     static var refreshes = 0
     static func refreshPersonalEvents() { refreshes += 1 }
+    static func refreshRegisteredCalendars() async {}
 }
 @main struct Probe {
     @MainActor static func observe(_ condition: () -> Bool) async {

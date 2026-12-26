@@ -462,11 +462,12 @@ extension ChangeAnalysis {
     }
 
     /// `headings` are the `ChangeNormalizer.headingKey` values of this file.
-    /// The originals are `ChangeNormalizer.originalKey` values, with the number of their rows in this file.
+    /// The originals are `ChangeNormalizer.originalKey` values, with the number of their rows in this file
+    /// or the cells of the excluded ones, whose columns belong to `originalHeaders`.
     mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
                                  undoneOriginals: [String: Int] = [:], settledOriginals: [String: Int] = [:],
                                  excludedRows: Set<Int> = [],
-                                 excludedOriginals: Set<String> = [],
+                                 excludedOriginals: [String: [[String]]] = [:], originalHeaders: [String] = [],
                                  headings: Set<String> = [],
                                  check: () throws -> Void) throws {
         guard isPartial, let previous else { return }
@@ -527,7 +528,7 @@ extension ChangeAnalysis {
                 // Within one file the row number already tells which row was excluded.
                 let sameExcludedOriginal = edition.sourceDigest != sourceDigest && uniqueOriginal && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
-                    excludedOriginals.contains(original)
+                    excludedOriginals[original]?.contains { ChangeNormalizer.isOriginal(record.raw_text, cells: $0, headers: originalHeaders) } == true
                 let sameSettledOriginal = covered(settledOriginals) && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity
                 if matchesRow || samePersonalOriginal || sameExcludedOriginal || sameSettledOriginal {

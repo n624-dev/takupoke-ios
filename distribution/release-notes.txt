@@ -1,3 +1,4 @@
+・「設定」→「個人予定」に、カレンダーの共有URLと.icsファイルを追加できるようにしました。端末のカレンダーと連携しなくても、予定を時間割に表示できます。
 ・授業変更の確認画面を開いている間に、自動の更新確認で画面が閉じ、入力中の内容が消えることがある不具合を直しました。
 ・授業変更の訂正を取り消したり直したりした後に、前の訂正の結果が時間割に残ることがある不具合を直しました。
 ・使わない列の見出しを空にして保存すると、次の確認で訂正が外れる不具合を直しました。
@@ -7,6 +8,7 @@
 ・自動確認を一時停止していても、アプリを開いていない間にファイルの更新を確認することがある不具合を直しました。
 ・日付の見出しや更新日時の列が2つある授業変更のExcelを、正しく読み込めないことがある不具合を直しました。
 
+• You can now add a calendar’s sharing URL or an .ics file in Settings → Personal Events, and see its events on your timetable without linking the calendars on your device.
 • An automatic update check could close the timetable change review while you were editing, losing what you had entered. This is fixed.
 • After you withdrew or changed a correction to a timetable change, the result of the earlier correction could stay on the timetable. This is fixed.
 • After you saved an unused column with an empty heading, your corrections could be dropped at the next check. This is fixed.

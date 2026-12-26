@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`5f7ca4b646c2091155660d68dc1246c6e45dd512952dc98e5cb422d995a68877`
+`b8403fc304de99244326cbfcd37c0d3936b9e2706a1838028ad899b0805224e0`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -25,6 +25,12 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - [Takupoke/TimetableSchedule+Weeks.swift](../../Takupoke/TimetableSchedule+Weeks.swift)
 - [Takupoke/TimetableSchedule.swift](../../Takupoke/TimetableSchedule.swift)
 - [Takupoke/PersonalEvents.swift](../../Takupoke/PersonalEvents.swift)
+- [Takupoke/PersonalEventsCalendarFile.swift](../../Takupoke/PersonalEventsCalendarFile.swift)
+- [Takupoke/PersonalEventsLibrary.swift](../../Takupoke/PersonalEventsLibrary.swift)
+- [Takupoke/PersonalEventsRecurrence.swift](../../Takupoke/PersonalEventsRecurrence.swift)
+- [Takupoke/PersonalEventsRegisteredModel.swift](../../Takupoke/PersonalEventsRegisteredModel.swift)
+- [Takupoke/PersonalEventsRegisteredView.swift](../../Takupoke/PersonalEventsRegisteredView.swift)
+- [Takupoke/PersonalEventsRegistration.swift](../../Takupoke/PersonalEventsRegistration.swift)
 - [Takupoke/PersonalEventsModel.swift](../../Takupoke/PersonalEventsModel.swift)
 - [Takupoke/PersonalEventsView.swift](../../Takupoke/PersonalEventsView.swift)
 - [Takupoke/TimetableTimes.swift](../../Takupoke/TimetableTimes.swift)
@@ -55,6 +61,20 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testMissingTermClassAndNoClassEventAreDistinct`
 - `testMappedInternationalSubjectFilterIsShared`
 
+## [tests/PersonalCalendarFileTests.swift](../../tests/PersonalCalendarFileTests.swift)
+
+- `testRepetitionsMatchAnIndependentLibrary`
+- `testZonesExceptionsAndMovedEventsMatchAnIndependentLibrary`
+- `testTextIsUnfoldedUnescapedAndCleaned`
+- `testDatesAndLengths`
+- `testAnUnreadableEventIsCountedAndTheOthersStay`
+- `testAnUnreadableRepetitionKeepsOnlyTheCertainStart`
+- `testTheStartBelongsToTheEventAndDaysNameExceptions`
+- `testTheNewestVersionAndMovedEventsReplaceOlderOnes`
+- `testAnEventThatStartedBeforeTheShownDaysStays`
+- `testOtherContentIsRejected`
+- `testTooManyOrEndlessEventsAreReportedAsIncomplete`
+
 ## [tests/PersonalEventsTests.swift](../../tests/PersonalEventsTests.swift)
 
 - `testTouchingEndsAndBreaksDoNotOverlapALesson`
@@ -77,6 +97,18 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testADayWithItsOwnClockAndRowsWithoutATimeStayInOrder`
 - `testLargerTextScalesEveryPartOfAnOpening`
 - `testCalendarChoicesRoundTripAndStartEmpty`
+
+## [tests/RegisteredCalendarTests.swift](../../tests/RegisteredCalendarTests.swift)
+
+- `testAnAddressIsRegisteredReadAgainAndRemoved`
+- `testACalendarIsOnlyRegisteredWhenItCouldBeReadAndSaved`
+- `testARemovedCalendarStaysRemovedWhileItIsRead`
+- `testFilesNamesColorsAndHiddenCalendars`
+- `testDamagedRegistrationsAreKeptUntilTheUserResetsThem`
+- `testAddressesOfAnEarlierInstallationAreDeleted`
+- `testAddresses`
+- `testAReadingIsDueAfterFifteenMinutes`
+- `testTheSameEventOfTwoSourcesIsShownOnce`
 
 ## [tests/TimetableNameTests.swift](../../tests/TimetableNameTests.swift)
 

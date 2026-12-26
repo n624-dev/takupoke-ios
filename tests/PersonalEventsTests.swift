@@ -183,6 +183,11 @@ final class PersonalEventsTests: XCTestCase {
         defaults.set(PersonalEventSettings.encode(["架空カレンダー"]), forKey: PersonalEventSettings.calendarsKey)
         defaults.set(false, forKey: PersonalEventSettings.enabledKey)
         XCTAssertFalse(PersonalEventSettings.usesWidgets(defaults))
+        // A calendar registered in the app needs no link (#265).
+        defaults.set(true, forKey: PersonalEventSettings.showsRegisteredKey)
+        XCTAssertTrue(PersonalEventSettings.usesWidgets(defaults))
+        defaults.set(false, forKey: PersonalEventSettings.showsInWidgetsKey)
+        XCTAssertFalse(PersonalEventSettings.usesWidgets(defaults))
     }
 
     func testOverlappingEventsShareTheWidthOnlyWhileTheyTouch() {

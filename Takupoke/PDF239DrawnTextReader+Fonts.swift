@@ -112,6 +112,7 @@ extension PDF239DrawnTextReader {
             guard first.rounded() == first, last.rounded() == last, first >= 0, last <= 255, last >= first,
                   CGPDFDictionaryGetArray(dict, "Widths", &array), let array = array,
                   CGPDFArrayGetCount(array) == Int(last - first + 1) else { throw PDF239TextFailure.unsupported(.b300) }
+            try reserve(CGPDFArrayGetCount(array))
             for index in 0..<CGPDFArrayGetCount(array) {
                 var value: CGPDFReal = 0
                 guard CGPDFArrayGetNumber(array, index, &value) else { throw PDF239TextFailure.unsupported(.b301) }

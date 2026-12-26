@@ -65,3 +65,36 @@ actor FixturePersonalEventSource: PersonalEventSource {
         return result
     }
 }
+
+/// #265: a fictional calendar service, with its addresses in memory, so no UI test connects or uses the Keychain.
+struct FixtureCalendarFeed: CalendarFeed {
+    static func makeLibrary() -> RegisteredCalendarLibrary {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-personal-calendars-\(UUID().uuidString)", isDirectory: true)
+        return RegisteredCalendarLibrary(store: RegisteredCalendarStore(root: root), secrets: FixtureCalendarSecrets(), feed: FixtureCalendarFeed())
+    }
+
+    /// Every day has an all-day event and one over the first lessons.
+    func download(_ address: URL, saved: SavedCalendar?) async throws -> SavedCalendar {
+        print("FIXTURE_PERSONAL_EVENTS calendar-downloaded")
+        guard address.lastPathComponent == "fictional.ics" else { throw CalendarSourceFailure.connection }
+        let lines = [
+            "BEGIN:VCALENDAR", "VERSION:2.0", "X-WR-CALNAME:架空部活動",
+            "BEGIN:VEVENT", "UID:a", "SUMMARY:架空部会", "LOCATION:架空部室", "DTSTART;TZID=Asia/Tokyo:20260101T090000", "DTEND;TZID=Asia/Tokyo:20260101T100000", "RRULE:FREQ=DAILY", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:b", "SUMMARY:架空合宿", "DTSTART;VALUE=DATE:20260101", "DTEND;VALUE=DATE:20260102", "RRULE:FREQ=DAILY", "END:VEVENT",
+            "END:VCALENDAR", ""
+        ]
+        return SavedCalendar(fetchedAt: Date(), content: Data(lines.joined(separator: "\r\n").utf8), etag: nil, lastModified: nil)
+    }
+
+    func read(bookmark: Data) async throws -> (content: Data, renewed: Data?) { throw CalendarSourceFailure.fileMissing }
+    func isSameFile(_ first: Data, _ second: Data) -> Bool { false }
+}
+
+private final class FixtureCalendarSecrets: CalendarSecrets, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [UUID: String] = [:]
+
+    func address(for id: UUID) throws -> String? { lock.withLock { values[id] } }
+    func save(_ address: String, for id: UUID) throws { lock.withLock { values[id] = address } }
+    func keepOnly(_ ids: Set<UUID>) throws { lock.withLock { values = values.filter { ids.contains($0.key) } } }
+}

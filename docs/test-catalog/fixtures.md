@@ -1,7 +1,7 @@
 # 独立した架空PDF・原文契約・固定期待値
 
 対応関係・宣言名・実行方法のSHA-256：
-`7752224567841525ffcc2570f760721067203f97829557b0a7d8884ac23ee24f`
+`c3b647308eaf968be099f7d3ac1e7d6b9cc3605613be09f2450a8079b704c555`
 
 環境：Linux契約検査。PDF描画・OCRはApple限定
 
@@ -11,6 +11,7 @@ python3 -B tools/recovery-prompt-contracts/test_shared_prompts.py
 
 ## 変更時に確認するソース
 
+- [tests/fixtures/calendar-recurrence.json](../../tests/fixtures/calendar-recurrence.json)
 - [tests/fixtures/normalization.json](../../tests/fixtures/normalization.json)
 - [tests/fixtures/recovery-exam.json](../../tests/fixtures/recovery-exam.json)
 - [tests/fixtures/recovery-folded-preparation.json](../../tests/fixtures/recovery-folded-preparation.json)

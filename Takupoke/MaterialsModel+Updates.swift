@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 extension MaterialsModel {
     /// The files this manual check covers: those started now, and those that wait for an
@@ -26,10 +27,15 @@ extension MaterialsModel {
 
     func setFileMonitoring(_ foreground: Bool) {
         observePipeline(foreground)
-        // Opening the app ends the user's pause.
-        if foreground && !fileRefreshQueue.foreground { FileRefreshQueue.setPausedByUser(false) }
+        if !foreground && UIApplication.shared.applicationState != .active { leftApp = true }
+        // Opening the app ends the user's pause. Replacing the school data while the app stays open does not.
+        if foreground && !fileRefreshQueue.foreground && leftApp { FileRefreshQueue.setPausedByUser(false) }
         fileRefreshQueue.setForeground(foreground)
         fileMonitor.setForeground(foreground)
+        if foreground {
+            leftApp = false
+            if FileRefreshQueue.pausedByUser() { pauseAutomaticChecks() }
+        }
     }
 
     func updateFileMonitoring(retryFailedFor acquired: Set<String>) {
