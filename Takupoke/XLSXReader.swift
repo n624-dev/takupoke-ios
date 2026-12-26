@@ -38,7 +38,7 @@ enum XLSXReader {
                 // have no date/class fields; normal reads keep their existing path.
                 let placeholders = Set(warnings.filter { $0.code == .weekdayOnly }.compactMap(\.row))
                 _ = try ChangeNormalizer.resolve(rowsExcluding(placeholders), defaultYear: defaultYear,
-                    check: check, allowEmptyPreview: true)
+                    check: check, allowEmptyPreview: true, sourceRows: workbook?.rows, workbook: workbook)
             }
             if let warning = warnings.first(where: {
                 !skippingRows.contains($0.row ?? 0) && (!dateDerivedWeekdays || !$0.canCorrectWeekday)

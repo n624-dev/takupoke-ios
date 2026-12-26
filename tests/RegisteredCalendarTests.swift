@@ -107,6 +107,12 @@ final class RegisteredCalendarTests: XCTestCase {
         state = await library.update(id)
         XCTAssertNil(state.statuses[id]?.failure)
         XCTAssertEqual(state.contentRevision, content, "The same content changes no event")
+        // A service can write the address with other capitals.
+        await feed.answer(Self.calendar(address.absoluteString.replacingOccurrences(of: "calendar.example", with: "CALENDAR.example")))
+        state = await library.update(id)
+        shown = try await titles(library)
+        XCTAssertFalse(shown.joined().contains { $0.contains("fictional-secret") })
+        XCTAssertFalse(try savedText().contains("fictional-secret"))
         await feed.answer(Self.calendar("架空試合"))
         state = await library.update(id)
         XCTAssertGreaterThan(state.contentRevision, content)

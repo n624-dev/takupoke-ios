@@ -536,6 +536,20 @@ extension ParsingTests {
         }
     }
 
+    /// Rows are also checked before some are skipped.
+    func testUnreadableUpdateTimeDoesNotStopTheSkippingOfAnotherRow() throws {
+        try temporary { root in
+            let url = root.appendingPathComponent("fictional-skipped.xlsx")
+            try write(workbook([["学 年", "学科・クラス", "月日", "変更後", "更新日時", "最終更新日時", "曜日"],
+                                ["2", "ES", "2026/11/17", "架空科目A", "2026/11/10 09:00", "-", "火"],
+                                ["", "", "", "", "", "", "月"]]), to: url)
+            let preview = try XLSXReader.readForPreview(url, defaultYear: 2026)
+            let rows = try preview.acceptedRows(defaultYear: 2026, skippingRows: [3])
+            let records = try ChangeNormalizer.parse(rows, defaultYear: 2026, sourceRows: preview.workbook?.rows, workbook: preview.workbook)
+            XCTAssertEqual(records.map(\.after_subject), ["架空科目A"])
+        }
+    }
+
     /// #266: a heading with a space in 「月 日」 is another column, also for the 1904 dates.
     func test1904DatesAreCorrectedInTheColumnWhichIsRead() throws {
         try temporary { root in

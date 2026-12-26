@@ -1,7 +1,7 @@
 # 時間割変更・曜日・行除外・原文保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`fd457d8352e71d4d790cb1d47f52a13da766ede10eece62cce60523ebe443a88`
+`51f26621bb14ff50131dd9a195797dfc876cf5480f7b797fa4d7a86bcfa254b4`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -147,6 +147,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test
 - `testOoxmlEscapesDecodeOnceAcrossSharedInlineAndRichStrings`
 - `testUnconfirmedTimestampKeepsOriginalAndDoesNotBlockLessonInEitherReadPath`
 - `testUnreadableSecondUpdateTimeDoesNotStopTheReading`
+- `testUnreadableUpdateTimeDoesNotStopTheSkippingOfAnotherRow`
 - `test1904DatesAreCorrectedInTheColumnWhichIsRead`
 
 ## [tests/ui/ApplicationChecks+Performance.swift](../../tests/ui/ApplicationChecks+Performance.swift)

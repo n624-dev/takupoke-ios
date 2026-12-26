@@ -322,7 +322,8 @@ struct CalendarFile: Sendable {
         var incomplete = hasUnknownExceptions
         let rules = component.all("RRULE")
         let replaces = try component.first("RECURRENCE-ID").map { try Self.time($0, zone: zone) }
-        if component.first("RECURRENCE-ID")?.parameters["RANGE"] != nil { incomplete = true }
+        // A cancellation from one start on is complete: nothing of it has to be shown at another time.
+        if component.first("RECURRENCE-ID")?.parameters["RANGE"] != nil, !Self.isCancelled(component) { incomplete = true }
         if replaces == nil && !rules.isEmpty && !hasUnknownExceptions {
             do {
                 guard rules.count == 1 else { throw Broken() }
@@ -500,8 +501,8 @@ struct CalendarFile: Sendable {
             if lines % 4096 == 0 { try check() }
             guard line.contains(where: { $0 != 32 && $0 != 9 }) else { return }
             guard String(bytes: line, encoding: .utf8) != nil else { throw Failure.encoding }
-            if !secrets.isEmpty, isUsed(line, in: open.last?.name), let text = String(bytes: line, encoding: .utf8), secrets.contains(where: text.contains) {
-                line = Array(secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "") }.utf8)
+            if !secrets.isEmpty, isUsed(line, in: open.last?.name), let text = String(bytes: line, encoding: .utf8), secrets.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
+                line = Array(secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "", options: .caseInsensitive) }.utf8)
             }
             guard let property = property(line, in: open.last?.name) else {
                 if open.isEmpty { throw Failure.notCalendar }

@@ -201,6 +201,15 @@ final class PersonalCalendarFileTests: XCTestCase {
         }
     }
 
+    /// A cancellation from one start on leaves the earlier ones and is no unreadable event.
+    func testACancellationFromOneStartOnIsComplete() throws {
+        let cancelled = "UID:a\nSEQUENCE:2\nRECURRENCE-ID;RANGE=THISANDFUTURE:20320402T090000\nDTSTART:20320402T090000\nSTATUS:CANCELLED"
+        let file = try calendar("UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=3", cancelled)
+        XCTAssertEqual(file.unreadable, 0)
+        XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00"])
+        XCTAssertEqual(try events(calendar(cancelled)).events.map(text), [])
+    }
+
     func testAnotherStartKeepsItsOwnLength() throws {
         let file = try calendar("UID:a\nDTSTART:20320401T090000\nDURATION:PT1H\nRDATE;VALUE=PERIOD:20320405T090000/20320416T090000")
         XCTAssertEqual(try events(file, "2032-04-12", "2032-04-19").events.map(text), ["04-05 09:00/04-16 09:00"])

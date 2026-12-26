@@ -1,3 +1,11 @@
+## 2026-12-26 e5cd6420 のレビュー後の修正
+
+- LinuxのCI（51953027511、`e5cd6420`）は成功（Swift 1,040件、Python 610件）。
+- 一番下のクラス：縦線の切れ目が3ポイント近くあっても、授業を残す。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- カレンダーのファイル：「この回から後をすべて取り消す」という知らせを、読めない予定として数えない。登録したカレンダーで、取り消した予定が残らないようにした。`testACancellationFromOneStartOnIsComplete`。
+  予定の中に書かれた登録用のURLは、大文字と小文字が違っても取り除く。`testAnAddressIsRegisteredReadAgainAndRemoved`。
+- 授業変更：曜日だけの行を除外するときも、読める方の更新日時を使う。`testUnreadableUpdateTimeDoesNotStopTheSkippingOfAnotherRow`。
+
 ## 2026-12-26 9e12cbb6 のレビュー後の修正
 
 - LinuxのCI（51951201154、`9e12cbb6`）は成功（Swift 1,039件、Python 610件）。

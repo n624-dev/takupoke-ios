@@ -25,7 +25,7 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 
 | 対象 | 宣言数 | 検証する環境 |
 |---|---:|---|
-| [時間割変更・曜日・行除外・原文保持](test-catalog/xlsx.md) | 109 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [時間割変更・曜日・行除外・原文保持](test-catalog/xlsx.md) | 110 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [原本取得・更新・保存・File Provider](test-catalog/material.md) | 80 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [ローカルDB・移行・半期削除](test-catalog/database.md) | 47 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [日本時間・学校年度・日付表示](test-catalog/date.md) | 19 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
@@ -33,7 +33,7 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [名称対応・パッケージ・認証取得](test-catalog/mapping.md) | 78 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [学校行事API・年度別保存](test-catalog/events.md) | 67 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [カウントダウン・日付・通知・保存](test-catalog/countdown.md) | 65 | Linux Swift／iOS 26.5・27.0シミュレータ |
-| [時間割・今日の予定・授業時刻・授業名・シラバス](test-catalog/timetable.md) | 202 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [時間割・今日の予定・授業時刻・授業名・シラバス](test-catalog/timetable.md) | 203 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [試験・返却PDF](test-catalog/special.md) | 100 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [Strict PDF・文字・位置・罫線](test-catalog/pdf.md) | 133 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 232 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |

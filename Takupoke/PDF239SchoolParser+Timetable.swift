@@ -192,7 +192,7 @@ enum PDFTimetableRowTop {
                 else { spans.append((line.y1, line.x1, line.x2)) }
             }
             // A border of the table can end a little below the class line. That does not make a cell. A border can also be interrupted.
-            let below = spans.isEmpty ? [] : lines.filter { $0.vertical && $0.y1 < y + 5 && $0.y2 >= y + 0.5 }
+            let below = spans.isEmpty ? [] : lines.filter { $0.vertical && $0.y1 <= y + 5.5 && $0.y2 >= y + 0.5 }
             guard below.count <= 1000 else { return unchanged }
             let borders = Set(below.filter { line in
                 line.y2 >= y + 2.5 ? line.y1 < y + 4 : below.contains { $0.y2 >= y + 2.5 && abs($0.x1 - line.x1) <= 1 && $0.y1 <= line.y2 + 3 }
