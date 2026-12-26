@@ -626,7 +626,7 @@ struct OwnCalendarAddress: Sendable {
 
     /// In place of the whole name of an event, so that the same event of another calendar is still found.
     static let markPrefix = "sha256:", markParameter = "X-TAKUPOKE-NAME"
-    static func mark(_ name: String) -> String { markPrefix + SHA256.hash(data: Data(name.utf8)).hexadecimal }
+    static func mark(_ name: String) -> String { markPrefix + SHA256.hash(data: Data(name.precomposedStringWithCanonicalMapping.utf8)).hexadecimal }
 
     private static let scheme = "[A-Za-z][A-Za-z0-9+.-]*://"
     private static let marks = "、。"
@@ -705,14 +705,15 @@ struct OwnCalendarAddress: Sendable {
         return result
     }
 
-    /// A word without spaces, in which Japanese text can stand directly before an address.
+    /// A word without spaces, which can hold several addresses.
     private func shortened(word: String) -> String {
         guard word.utf8.count >= min(host.utf8.count, keys.map(\.utf8.count).min() ?? .max) else { return word }
         var result = word
         if leadsToSite(word) {
             var starts = [word.startIndex], rest = word.startIndex..<word.endIndex
             while let found = word.range(of: Self.scheme, options: .regularExpression, range: rest) {
-                if found.lowerBound > word.startIndex, !word.unicodeScalars[word.unicodeScalars.index(before: found.lowerBound)].isASCII { starts.append(found.lowerBound) }
+                // Behind one of these it is a part of the address before it; behind a comma or Japanese text it is the next one.
+                if found.lowerBound > word.startIndex, !"=/?&#:%".unicodeScalars.contains(word.unicodeScalars[word.unicodeScalars.index(before: found.lowerBound)]) { starts.append(found.lowerBound) }
                 rest = found.upperBound..<word.endIndex
             }
             result = zip(starts, starts.dropFirst() + [word.endIndex]).map { start, end in

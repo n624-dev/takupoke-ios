@@ -118,6 +118,8 @@ final class RegisteredCalendarTests: XCTestCase {
             ("https://calendar.example.invalid/feed?t=short", "架空練習\\nhttps://calendar.example.invalid/feed?t=short\\n架空室", "架空練習 calendar.example.invalid 架空室"),
             ("https://calendar.example.invalid/feed?t=short", "https://meeting.example.invalid/j/123?pwd=abc%2Fd", nil),
             ("https://calendar.example.invalid/feed?t=short", "calendar.example.invalid の予定", nil),
+            ("https://calendar.example.invalid/feed?t=short", "https://calendar.example.invalid/rooms/A\\,https://meeting.example.invalid/j/123", "calendar.example.invalid https://meeting.example.invalid/j/123"),
+            ("https://calendar.example.invalid/feed?t=short", "https://meeting.example.invalid/j/123;https://calendar.example.invalid/feed?t=short", "https://meeting.example.invalid/j/123;calendar.example.invalid"),
             ("https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "https://meeting.example.invalid/j/123?authuser=fictional%40group.example", nil),
             ("https://calendar.example.invalid/ical/fictional%40group.example/basic.ics", "https://meeting.example.invalid/架空室?authuser=fictional%40group.example", nil),
             ("https://calendar.example.invalid/ical/fictional%40group.example/private-9Z3k7F2qPox/basic.ics", "架空室 https://www.example.invalid/ical/fictional%40group.example/private-9Z3k7F2qPox/basic.ics", "架空室"),
@@ -431,7 +433,7 @@ final class RegisteredCalendarTests: XCTestCase {
     func testAnEventWithAShortenedNameIsStillFoundOnTheDevice() async throws {
         let site = "https://calendar.example.invalid/rooms/", meeting = " https://meeting.example.invalid/j/1"
         for (title, other, same) in [(site + "A", site + "A", true), (site + "A", site + "B", false), (site + "A" + meeting, site + "A" + meeting, true),
-                                     (site + "A" + meeting, site + "A", false), (site + "A\\, 架空", site + "A, 架空", true)] {
+                                     (site + "A" + meeting, site + "A", false), (site + "A\\, 架空", site + "A, 架空", true), (site + "A プロ", site + "A フ\u{309A}ロ", true)] {
             let secrets = Secrets(), feed = Feed(Self.calendar("架空面談 " + title))
             var library = library(secrets, feed)
             _ = await library.open()
@@ -458,6 +460,8 @@ final class RegisteredCalendarTests: XCTestCase {
         let id = try XCTUnwrap(state.calendars.first?.id)
         state = try await library.edit(id, name: "架空部活 " + address.absoluteString)
         XCTAssertEqual(state.calendars.map(\.name), ["架空部活 calendar.example.invalid"])
+        state = try await library.edit(id, name: "https%3A%2F%2Fcalendar.example.invalid%2Ffictional-secret%2Fbasic.ics")
+        XCTAssertEqual(state.calendars.map(\.name), ["calendar.example.invalid"])
         state = try await library.edit(id, name: "架空/部活")
         XCTAssertEqual(state.calendars.map(\.name), ["架空/部活"])
         XCTAssertFalse(try savedText().contains("fictional-secret"))

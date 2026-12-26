@@ -257,7 +257,12 @@ private struct RegisteredCalendarView: View {
     private func rename(_ calendar: RegisteredCalendar) {
         guard let changed = RegisteredCalendar.name(name) else { name = calendar.name; return }
         name = changed
-        if changed != calendar.name { Task { await model.rename(id, changed) } }
+        guard changed != calendar.name else { return }
+        Task {
+            await model.rename(id, changed)
+            // The saved name can be shorter: it holds no address of the calendar.
+            if !model.saveFailed, !editsName, let saved = model.state.calendars.first(where: { $0.id == id })?.name { name = saved }
+        }
     }
 
     private static func label(_ key: String) -> LocalizedStringKey {

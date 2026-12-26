@@ -159,7 +159,7 @@ actor RegisteredCalendarLibrary {
         if let name {
             // A pasted address of the calendar must not stay in the list either.
             var kept = name
-            if name.contains("/") || name.contains("?"), let address = try secrets.address(for: id), let url = URL(string: address) {
+            if name.contains(where: "/?%".contains), let address = try secrets.address(for: id), let url = URL(string: address) {
                 kept = OwnCalendarAddress(url)?.shortened(name) ?? name
             }
             if let kept = RegisteredCalendar.name(kept) { calendars[index].name = kept }
