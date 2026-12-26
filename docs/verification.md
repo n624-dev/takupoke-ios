@@ -1,5 +1,6 @@
 ## 2026-12-26 0456653b のレビュー後の修正
 
+- LinuxのCI（51960853319、`5f99aa70`）は失敗。新しい型の名前がアプリの別の型と重なり、Swiftのテストをコンパイルできなかった。Pythonの610件は成功。`OwnCalendarAddress` に変えた。
 - LinuxのCI（51958774457、`0456653b`）は成功（Swift 1,044件、Python 610件）。最初の試行では、変えていない `test_links_model_lifecycle` のコンパイルが60秒の制限で打ち切られた。同じコードで失敗した組だけを動かし直して成功した。
 - 一番上のクラス：低い見出しの帯のすぐ下で多くの授業が分かれている表で、上の授業が消えていた。月曜1限にある線を先に使う。`testShortUpperLessonsUnderALowHeaderBandAreKept`。
 - カレンダーのファイル：登録用のURLは、題名・場所などの文の中だけで、同じ宛先を指すものを書き方によらず取り除く。別のURL、普通の言葉、日時の時差の名前は変えない。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`、`testTheAddressLeavesZonesAndTheLimitCountsAllCalendars`。

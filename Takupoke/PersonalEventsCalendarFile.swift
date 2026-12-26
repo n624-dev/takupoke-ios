@@ -111,7 +111,7 @@ struct CalendarFile: Sendable {
 
     /// `kept` receives the lines which the app uses, so that nothing else has to be saved. `address` is taken out of them:
     /// a calendar can name its own address, which gives access to it.
-    init(_ data: Data, without address: CalendarAddress? = nil, kept: ((Data) -> Void)? = nil, check: () throws -> Void = {}) throws {
+    init(_ data: Data, without address: OwnCalendarAddress? = nil, kept: ((Data) -> Void)? = nil, check: () throws -> Void = {}) throws {
         guard data.count <= Self.maximumBytes else { throw Failure.tooLarge }
         var used = Data()
         let calendars = try Self.components(data, without: address, check: check) { if kept != nil { used.append(contentsOf: $0 + [13, 10]) } }
@@ -492,7 +492,7 @@ struct CalendarFile: Sendable {
         "DAYLIGHT": ["DTSTART", "TZOFFSETFROM", "TZOFFSETTO", "RRULE", "RDATE"]
     ]
 
-    private static func components(_ data: Data, without address: CalendarAddress?, check: () throws -> Void, used: ([UInt8]) -> Void) throws -> [Component] {
+    private static func components(_ data: Data, without address: OwnCalendarAddress?, check: () throws -> Void, used: ([UInt8]) -> Void) throws -> [Component] {
         // A long line can be folded inside one character, so lines are joined before the text is decoded.
         let bytes = [UInt8](data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data)
         var calendars: [Component] = [], open: [Component] = [], line: [UInt8] = [], lines = 0
@@ -604,7 +604,7 @@ struct CalendarFile: Sendable {
 
 /// The address of a registered calendar, which gives access to it. It is found in the texts of the calendar by what it leads
 /// to, however it is written, and other addresses stay whole.
-struct CalendarAddress: Sendable {
+struct OwnCalendarAddress: Sendable {
     private let whole: String
     /// Parts of the address which nobody writes by chance, such as a key.
     private let keys: [String]

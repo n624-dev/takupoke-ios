@@ -257,7 +257,7 @@ actor RegisteredCalendarLibrary {
     /// Also returns the lines that the app uses, without the calendar's own address: that belongs in the Keychain only.
     private nonisolated static func parse(_ data: Data, from address: URL? = nil) async throws -> (file: CalendarFile, content: Data) {
         var content = Data()
-        let file = try CalendarFile(data, without: address.flatMap(CalendarAddress.init), kept: { content = $0 }) { try Task.checkCancellation() }
+        let file = try CalendarFile(data, without: address.flatMap(OwnCalendarAddress.init), kept: { content = $0 }) { try Task.checkCancellation() }
         return (file, content)
     }
 }
