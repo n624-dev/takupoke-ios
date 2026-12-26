@@ -69,7 +69,7 @@ class ManualRunnerTests(unittest.TestCase):
                     if mode=='blocked-preparation':self.assertIn('TIMING timeout:',result.stdout)
 
     def run_runner(self, *, selected="", build_status=0, omit_result=False, ios=26, record_all=False, omit_identity=False,
-                   evidence=None):
+                   evidence=None, fail_once=None):
         with tempfile.TemporaryDirectory(prefix="takupoke-manual-runner-") as directory:
             root = Path(directory)
             for folder in ("tools", "bin", "scratch", "tests"):
@@ -77,7 +77,8 @@ class ManualRunnerTests(unittest.TestCase):
             shutil.copyfile(ROOT / "tests/ui-warning-evidence.json", root / "tests/ui-warning-evidence.json")
             for name in ("test-manual-ui.sh", "timed_command.py", "resolve-xcode-packages.sh", "boot-simulator-ui.sh",
                          "notification_service_trace.py", "ui_test_manifest.py", "simulator-ci-trace.sh", "simulator_ci_trace.py",
-                         "simulator_failure_screenshot.py", "watch_silent_log.py", "ci_failure_summary.py"):
+                         "simulator_failure_screenshot.py", "watch_silent_log.py", "ci_failure_summary.py",
+                         "ui_retry.py", "xctest_spindump_excerpt.py"):
                 shutil.copyfile(ROOT / "tools" / name, root / "tools" / name)
             (root / "tools/manual_ui_project.py").write_text(
                 "import sys; from pathlib import Path; Path(sys.argv[1]).mkdir(parents=True)\n")
@@ -95,12 +96,23 @@ elif Path(sys.argv[0]).name == 'xcodebuild':
         names = json.loads(os.environ['CASES'])
         if all(item.count('/') == 2 for item in selected): names = [item.rsplit('/', 1)[1] for item in selected]
         if os.environ['OMIT_RESULT'] == '1': names = names[1:]
+        if '-resultBundlePath' in args: Path(args[args.index('-resultBundlePath') + 1]).mkdir()
+        once = Path(os.environ['CALLS'] + '.failed-once')
+        failing = os.environ.get('FAIL_ONCE') if not once.exists() else None
         for name in names:
             if os.environ['OMIT_IDENTITY']!='1':
                 print('TAKUPOKE_UI_EXECUTION_IDENTITY '+json.dumps({'case':'-[PickerTapChecks.ManualAssistanceChecks '+name+']',
                     'udid':'00000000-0000-0000-0000-000000000001','runtime':'27.0.0' if os.environ['TKPK_TEST_IOS']=='27' else '26.5.0',
                     'simulatorCompileTarget':True,'pid':123}))
-            print("Test Case '-[PickerTapChecks.ManualAssistanceChecks " + name + "]' passed (1.0 seconds).")
+            print("Test Case '-[PickerTapChecks.ManualAssistanceChecks " + name + "]' " + ('failed' if name == failing else 'passed') + " (1.0 seconds).")
+        if failing in names:
+            once.write_text('1'); sys.exit(65)
+elif args[:3] == ['xcresulttool', 'export', 'attachments']:
+    destination = Path(args[args.index('--output-path') + 1])
+    first = Path(args[args.index('--path') + 1]).name == 'ManualResults.xcresult'
+    (destination / 'dump.txt').write_text('Process: Takupoke [1]\\n  FictionalStop\\n')
+    (destination / 'manifest.json').write_text(json.dumps([{'testIdentifier': 'fictional', 'attachments': [
+        {'suggestedHumanReadableName': 'Spindump_0.txt', 'exportedFileName': 'dump.txt'}] if first else []}]))
 elif args[:2] == ['simctl', 'list']:
     print(json.dumps({'runtimes': [{'isAvailable': True, 'version': '26.5', 'buildversion': '23F77',
         'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-26-5'}, {'isAvailable': True, 'version': '27.0', 'buildversion': '24A001', 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-0'}, {'isAvailable': True, 'version': '27.1', 'identifier': 'com.apple.CoreSimulator.SimRuntime.iOS-27-1'}],
@@ -142,7 +154,8 @@ elif args[:3] == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print('27.2
                 "CASES": json.dumps(MANUAL_CASES), "OMIT_RESULT": str(int(omit_result)),
                 "OMIT_IDENTITY": str(int(omit_identity)),
                 "SYNTHETIC_DEVELOPER": str(developer), "DEVELOPER_DIR": str(developer),
-            } | extra
+                "TKPK_UI_RETRY_AFTER_READY_SECONDS": "0",
+            } | extra | ({"FAIL_ONCE": fail_once} if fail_once else {})
             result = subprocess.run(["bash", "tools/test-manual-ui.sh"], cwd=root,
                                     env=environment, capture_output=True, text=True, timeout=20)
             recorded = [json.loads(line) for line in calls.read_text().splitlines()]
@@ -216,6 +229,15 @@ elif args[:3] == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print('27.2
                     excluded = args[args.index("--excluded-tests") + 1]
                     self.assertEqual(set(filter(None, excluded.split(","))), set(cases) - {case})
                     self.assertTrue((output / case / "ios-26.5-manual").is_dir())
+
+    def test_a_passing_retry_prints_the_first_runs_spindump_once(self):
+        group, cases = next((group, cases) for group, cases in MANUAL_GROUPS.items() if len(cases) > 1)
+        for selected, failing in ((group, cases[0]), (cases[0], cases[0])):
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as directory:
+                result, _ = self.run_runner(selected=selected, evidence=Path(directory) / "evidence", fail_once=failing)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.count("FictionalStop"), 1, result.stdout)
+                self.assertTrue(all("--no-spindumps" in args for args in self.evidence_calls))
 
     def test_single_case_evidence_keeps_its_original_location(self):
         case = MANUAL_CASES[0]

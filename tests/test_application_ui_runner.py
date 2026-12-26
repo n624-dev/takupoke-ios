@@ -254,7 +254,7 @@ else: print('Synthetic Xcode version')
                              duplicate_result=False, fail_notification=False,
                              fail_notification_boot=False, fail_case=None, omit_identity=False,
                              failure_evidence=False, warm_launch=False, fail_once=None, fail_result=None,
-                             parts=None, refused=False, unanswered_permission=False, runner_seconds=None):
+                             parts=None, refused=False, unanswered_permission=False, runner_seconds=None, settle_seconds=0):
         with tempfile.TemporaryDirectory(prefix="takupoke-shard-check-") as directory:
             repo = Path(directory)
             (repo / "tools").mkdir()
@@ -403,7 +403,14 @@ elif args[:2] == ['simctl', 'ui'] and args[3:] == ['appearance']: print('light')
                 environment["UNANSWERED_PERMISSION"] = "1"
             if runner_seconds:
                 environment["TKPK_UI_RUNNER_DEADLINE"] = str(int(time.time()) + runner_seconds)
-            environment["TKPK_UI_RETRY_AFTER_READY_SECONDS"] = "0"
+            environment["TKPK_UI_RETRY_AFTER_READY_SECONDS"] = str(settle_seconds)
+            if settle_seconds:
+                # Records the long wait instead of taking it; the short polls stay real.
+                (repo / "bin/sleep").write_text(
+                    "#!" + sys.executable + "\nimport json, os, sys, time\nseconds = float(sys.argv[1])\n"
+                    "if seconds < 60: time.sleep(seconds)\n"
+                    "else: open(os.environ['CALLS'], 'a').write(json.dumps(['sleep', sys.argv[1]]) + '\\n')\n")
+                (repo / "bin/sleep").chmod(0o755)
             if warm_launch:
                 environment["TKPK_UI_WARM_LAUNCH"] = "1"
             if fail_notification:
@@ -495,10 +502,11 @@ elif args[:2] == ['simctl', 'ui'] and args[3:] == ['appearance']: print('light')
                             ("localization-notification-background",
                              "testNativeLocalizedBackgroundUpdateDeliversOneAndMultipleChanges")):
             with self.subTest(probe=probe):
-                result, calls = self.run_synthetic_runner(27, "all", probe_case=probe)
+                result, calls = self.run_synthetic_runner(27, "all", probe_case=probe, settle_seconds=600)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                settled = result.stdout.index("TAKUPOKE_UI_SETTLE_WAIT seconds=0")
-                self.assertLess(settled, result.stdout.index("TAKUPOKE_UI_SELECTED"))
+                [wait] = [i for i, call in enumerate(calls) if call[0] == "sleep"]
+                self.assertTrue(580 <= int(calls[wait][1]) <= 600, calls[wait])
+                self.assertLess(wait, next(i for i, call in enumerate(calls) if "test-without-building" in call))
                 self.assertTrue(any(f"-only-testing:PickerTapChecks/ApplicationChecks/{test}" in call for call in calls))
 
     def test_english_voiceover_uses_a_fresh_device_after_screen_checks(self):

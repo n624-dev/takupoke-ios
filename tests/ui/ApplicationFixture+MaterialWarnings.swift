@@ -46,6 +46,8 @@ enum SimulatorMaterialWarningFixture {
                   release.map({ !FileManager.default.fileExists(atPath: $0) }) ?? true {
                 Thread.sleep(forTimeInterval: 0.1)
             }
+            // Removing the file tells the check that it was seen; after the time limit it stays.
+            if ProcessInfo.processInfo.systemUptime < end, let release { try? FileManager.default.removeItem(atPath: release) }
             throw error
         }
         throw MaterialError.providerReadFailed

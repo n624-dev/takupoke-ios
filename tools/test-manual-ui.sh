@@ -33,6 +33,7 @@ diagnostic_started="$(python3 -c 'import time; print(time.time())')"
 manual_bundle="$scratch_dir/ManualResults.xcresult"
 manual_evidence_log="$scratch_dir/manual-ui.log"
 retry_tests=()
+spindumps_printed=0
 stage() { printf 'TAKUPOKE_MANUAL_RUNNER stage=%s\n' "$1"; }
 collect_case_warning_evidence() {
     local result="$1" size="$2" output="$3" case_name="$4" bundle="$manual_bundle" log="$manual_evidence_log"
@@ -53,10 +54,17 @@ collect_case_warning_evidence() {
         --language "${TKPK_UI_LANGUAGE:-ja}" --output "$output" --phase "ios-$runtime_version-manual" --commit "$GITHUB_SHA" \
         --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --device "iPhone 16" \
         --runtime "$runtime_version" --build "$runtime_build" --sdk "$evidence_sdk" \
-        --appearance light --text-size "$size" --result "$result" --excluded-tests "$excluded" "$case_name"
+        --appearance light --text-size "$size" --result "$result" --excluded-tests "$excluded" --no-spindumps "$case_name"
 }
 collect_manual_warning_evidence() {
-    local result="$1" size="$2" case_name status=0
+    local result="$1" size="$2" case_name status=0 bundle
+    # Once per bundle, not per case; also the first run's when the retry attests every case.
+    if [[ "$spindumps_printed" == 0 && ( "$result" == failed || -n "${retry_bundle:-}" ) ]]; then
+        spindumps_printed=1
+        for bundle in "$scratch_dir/ManualResults.xcresult" "$scratch_dir/ManualRetryResults.xcresult"; do
+            python3 -B tools/xctest_spindump_excerpt.py "$bundle" || true
+        done
+    fi
     if [[ "$grouped_evidence" == 0 ]]; then
         collect_case_warning_evidence "$result" "$size" "$evidence_dir" "$manual_case"
         return

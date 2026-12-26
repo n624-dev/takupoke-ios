@@ -1571,7 +1571,8 @@ extension ApplicationChecks {
         let active = app.descendants(matching: .any)["file-check-active-timetable"].firstMatch
         let downloading = XCTNSPredicateExpectation(predicate: NSPredicate(
             format: "exists == true AND label CONTAINS %@", ui("ファイルを取得中", "Downloading File…")), object: active)
-        XCTAssertEqual(XCTWaiter.wait(for: [downloading], timeout: 20), .completed, app.debugDescription)
+        // The app itself allows 30 s before the download begins.
+        XCTAssertEqual(XCTWaiter.wait(for: [downloading], timeout: 60), .completed, app.debugDescription)
         captureWarningEvidence("files-work-in-progress", anchor: cancel)
         cancel.tap()
         let ending = ui("中止しました・終了待ち", "Canceled · Waiting for Completion")
@@ -1594,13 +1595,20 @@ extension ApplicationChecks {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate(
             format: "exists == true AND value CONTAINS %@", ui("確認を中止しました", "Check Canceled")), object: app.buttons[details])
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 150), .completed, app.debugDescription)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileRelease.path),
+                       "The held file read ended by its time limit, not by this check")
         let cancelledText = ui("更新確認を中止しました。", "The update check was canceled.")
         let cancelled = visible(app.descendants(matching: .any)["file-check-result"].firstMatch, navigation: files, searchEarlierRows: true)
         XCTAssertTrue(cancelled.label.contains(cancelledText), cancelled.label)
+        captureWarningEvidence("files-cancellation-completed", anchor: cancelled)
+        // The active rows belong between these two. Both must be on screen, or the lazy list could omit a stale one.
+        let above = visible(app.descendants(matching: .any)["files-automatic-checks"].firstMatch, navigation: files,
+                            searchEarlierRows: true)
+        let body = bodyViewport(navigation: files)
+        XCTAssertTrue(contained(above, in: body) && contained(app.buttons[refresh], in: body), app.debugDescription)
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier BEGINSWITH %@", "file-check-active-")).firstMatch.exists,
             "A finished check must leave no active file row above its result")
-        captureWarningEvidence("files-cancellation-completed", anchor: cancelled)
         let normal = visible(app.buttons[details], navigation: files)
         XCTAssertTrue(normal.isEnabled && normal.isHittable, app.debugDescription)
         XCTAssertEqual((normal.value as? String)?.contains(ui("確認を中止しました", "Check Canceled")), true, app.debugDescription)

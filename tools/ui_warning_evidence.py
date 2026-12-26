@@ -263,7 +263,7 @@ def collect(args):
                             raise
                         print("XCTest attachment export timed out; retrying once in a fresh directory.", flush=True)
                         continue
-                    if (export_dir / "manifest.json").is_file():
+                    if (export_dir / "manifest.json").is_file() and not getattr(args, "no_spindumps", False):
                         # A launch or idle timeout attaches a spindump; show why before the files are removed.
                         # A phase whose failed case passed its retry arrives here as passed and has one too.
                         try:
@@ -327,6 +327,8 @@ def main():
     parser.add_argument("--result", choices=("passed", "failed"), required=True)
     parser.add_argument("--excluded-tests", default="",
                         help="Comma-separated cases of this phase attested by their deferred retry instead")
+    parser.add_argument("--no-spindumps", action="store_true",
+                        help="The caller prints the spindumps of this bundle itself")
     parser.add_argument("tests", nargs="*")
     collect(parser.parse_args())
 
