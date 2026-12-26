@@ -41,7 +41,7 @@ enum SimulatorMaterialWarningFixture {
             // The check creates this file once it has seen the waiting state: on a loaded runner each
             // screen query took about 6 s, and a fixed time was missed (2026-12-22, iOS 26).
             let release = ProcessInfo.processInfo.environment["TKPK_FILE_RELEASE"]
-            let end = ProcessInfo.processInfo.systemUptime + 90
+            let end = ProcessInfo.processInfo.systemUptime + 120
             while ProcessInfo.processInfo.systemUptime < end,
                   release.map({ !FileManager.default.fileExists(atPath: $0) }) ?? true {
                 Thread.sleep(forTimeInterval: 0.1)

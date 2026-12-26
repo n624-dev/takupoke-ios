@@ -115,11 +115,6 @@ final class LoopbackBrowserFixture: @unchecked Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
         let method = first.first.map(String.init) ?? ""
         let found = first.count == 3 && method == "GET" && first[1] == "/fictional-link"
-        if found {
-            countLock.lock()
-            served += 1
-            countLock.unlock()
-        }
         let status = found ? "200 OK" : method == "GET" ? "404 Not Found" : "405 Method Not Allowed"
         let html = found ? "<!doctype html><html lang='ja'><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>架空ブラウザ</title></head><body><p>\(Self.pageText)</p></body></html>" : "Not available"
         let body = Data(html.utf8)
@@ -134,6 +129,12 @@ final class LoopbackBrowserFixture: @unchecked Sendable {
             if sent < 0 && (errno == EINTR || errno == EAGAIN) { continue }
             guard sent > 0 else { return }
             offset += sent
+        }
+        // Only a complete response counts, so a request repeated after a broken connection does not.
+        if found {
+            countLock.lock()
+            served += 1
+            countLock.unlock()
         }
         FileHandle.standardError.write(Data("BROWSER_FIXTURE response=\(status);bytes=\(body.count);fd=\(client);time=\(Date().timeIntervalSince1970)\n".utf8))
         _ = shutdown(client, Int32(SHUT_WR))
@@ -1587,10 +1588,12 @@ extension ApplicationChecks {
         XCTAssertTrue(FileManager.default.createFile(atPath: fileRelease.path, contents: nil))
         // The check's own result replaces the generic cancellation line (#237). It appears when
         // the held worker returns (ApplicationFixture.beforeFileRead, after the file above). Wait on the
-        // row that is on screen now; the lazy list can omit the result row until it is scrolled to.
+        // file's row that is on screen now; the lazy list can omit the rows that are scrolled away.
         // The app settles the held worker on a utility queue. At a load of 404 the row was still there
         // after 60 s although the check's result was already shown (51789628060); it must still go away.
-        XCTAssertTrue(waiting.waitForNonExistence(timeout: 150), app.debugDescription)
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate(
+            format: "exists == true AND value CONTAINS %@", ui("確認を中止しました", "Check Canceled")), object: app.buttons[details])
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 150), .completed, app.debugDescription)
         let cancelledText = ui("更新確認を中止しました。", "The update check was canceled.")
         let cancelled = visible(app.descendants(matching: .any)["file-check-result"].firstMatch, navigation: files, searchEarlierRows: true)
         XCTAssertTrue(cancelled.label.contains(cancelledText), cancelled.label)
