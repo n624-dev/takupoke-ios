@@ -282,15 +282,44 @@ extension ParsingTests {
         }
     }
 
-    func testCorrectionEndsWhenItsColumnGetsAnotherHeading() throws {
+    func testCorrectionMadeAgainAfterItsWithdrawalIsKeptWhileItsRowIsPending() throws {
         try temporary { root in
             let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
-            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後", "架空番号"]
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+            let file = library.newStagingURL()
+            try write(workbook([headers, ["3", "全", "2032/6/4", "1〜3", "架空科目A"], ["3", "IT", "2032/6/4", "3", "架空科目B"]]), to: file)
+            try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
+            let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            for (edit, periods) in [([3: "1"], ["1"]), ([:], ["3"]), ([1: "全"], ["3"])] as [([Int: String], [String])] {
+                try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: identity,
+                    expectedDigest: "fictional", edits: edit.isEmpty ? [:] : [3: .init(values: edit)], manual: true, check: {})
+                XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), periods)
+            }
+        }
+    }
+
+    func testCorrectionEndsWhenItsColumnGetsAnotherHeading() throws {
+        for grade in ["学 年", "学　年"] { try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = [grade, "学科・クラス", "月日", "時限", "変更後", "架空番号"]
             let file = library.newStagingURL()
             try write(workbook([headers, ["3", "全", "2032/6/4", "1〜3", "架空科目A", "1〜3"], ["3", "IT", "2032/6/4", "3", "架空科目B", "2"]]), to: file)
             try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
                 byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
             let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            // The first result comes from the import, which keeps the spacing of headings differently.
+            try library.reanalyzeChanges(defaultYear: 2032)
+            XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["3"])
+            for (period, number, expected) in [(5, 3, "2"), (3, 5, "3")] {
+                var moved = try library.changeEditor(year: 2032)
+                moved.table.headers[number] = "架空番号"
+                moved.table.headers[period] = "時限"
+                moved.layout.headers = moved.table.headers
+                try library.saveChangeEditor(moved, year: 2032, expectedIdentity: identity, expectedDigest: "fictional",
+                    edits: [:], manual: true, check: {})
+                XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), [expected])
+            }
             try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: identity,
                 expectedDigest: "fictional", edits: [3: .init(values: [3: "1"])], manual: true, check: {})
             XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["1"])
@@ -309,7 +338,7 @@ extension ParsingTests {
             try library.saveChangeEditor(review, year: 2032, expectedIdentity: identity, expectedDigest: "fictional",
                 edits: [:], manual: true, check: {})
             XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["3"])
-        }
+        } }
     }
 
     func testEmptiedOptionalHeadingKeepsSavedCorrectionsOnTheNextAnalysis() throws {

@@ -461,6 +461,7 @@ extension ChangeAnalysis {
         unresolvedTargets = resolution.unresolved.isEmpty ? nil : resolution.unresolved
     }
 
+    /// The originals are `ChangeNormalizer.originalKey` values, with the number of their rows in this file.
     mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
                                  undoneOriginals: [String: Int] = [:], settledOriginals: [String: Int] = [:],
                                  excludedRows: Set<Int> = [],
@@ -481,15 +482,27 @@ extension ChangeAnalysis {
         var seenUndated = Set<Identity>()
         let currentIdentities = Set(records.map(Identity.from))
         let currentFingerprints = Set(currentIdentities.map(\.fingerprint))
+        // A correction that was withdrawn and made again is no longer withdrawn.
+        undone.subtract(currentFingerprints)
+        var keys = [String: String]()
+        func key(_ record: ScheduleChange) -> String {
+            if let known = keys[record.raw_text] { return known }
+            let key = ChangeNormalizer.originalKey(record.raw_text)
+            keys[record.raw_text] = key
+            return key
+        }
         var acceptedRows = [Int: String]()
-        for record in records { if let row = record.sourceRow { acceptedRows[row] = record.raw_text } }
+        for record in records {
+            try check()
+            if let row = record.sourceRow { acceptedRows[row] = key(record) }
+        }
         for target in pendingTargets { acceptedRows[target.sourceRow] = nil }
         let retained = try editions.compactMap { edition -> RetainedChangeEdition? in
             var copy = edition
             var originalRows = [String: Set<Int>]()
-            for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals[record.raw_text] != nil || settledOriginals[record.raw_text] != nil {
+            for record in edition.records {
                 try check()
-                if let row = record.sourceRow { originalRows[record.raw_text, default: []].insert(row) }
+                if let row = record.sourceRow { originalRows[key(record), default: []].insert(row) }
             }
             copy.records = try edition.records.compactMap { record in
                 try check()
@@ -498,10 +511,11 @@ extension ChangeAnalysis {
                 let matchesRow = edition.sourceDigest == sourceDigest && record.sourceRow.map {
                     excludedRows.contains($0) || (record.personallyEdited == true && undoneTargetRows.contains($0))
                 } == true
-                let uniqueOriginal = originalRows[record.raw_text]?.count == 1
+                let original = key(record)
+                let uniqueOriginal = originalRows[original]?.count == 1
                 // Every identical row was withdrawn or has a new result, so it does not matter which one this came from.
                 func covered(_ counts: [String: Int]) -> Bool {
-                    guard let count = counts[record.raw_text], let rows = originalRows[record.raw_text]?.count else { return false }
+                    guard let count = counts[original], let rows = originalRows[original]?.count else { return false }
                     return rows <= count
                 }
                 let withdrawnOriginal = covered(undoneOriginals)
@@ -509,7 +523,7 @@ extension ChangeAnalysis {
                     edition.personalSourceIdentity == personalSourceIdentity
                 let sameExcludedOriginal = uniqueOriginal && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
-                    excludedOriginals.contains(record.raw_text)
+                    excludedOriginals.contains(original)
                 let sameSettledOriginal = covered(settledOriginals) && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity
                 if matchesRow || samePersonalOriginal || sameExcludedOriginal || sameSettledOriginal {
@@ -517,7 +531,7 @@ extension ChangeAnalysis {
                     return nil
                 }
                 // The same row of the same file has a new result, even if identical rows are now counted differently.
-                if edition.sourceDigest == sourceDigest, let row = record.sourceRow, acceptedRows[row] == record.raw_text { return nil }
+                if edition.sourceDigest == sourceDigest, let row = record.sourceRow, acceptedRows[row] == original { return nil }
                 guard !undone.contains(identity.fingerprint), !currentIdentities.contains(identity) else { return nil }
                 guard let affected = coverage.affectedTimetablePeriods(record) else {
                     return record.retainedPeriods == nil && seenUndated.insert(identity).inserted ? record : nil

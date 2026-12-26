@@ -73,6 +73,6 @@ def instrument(filename, text):
         marker = '        try persist(next)\n    }\n\n    /// Re-anchor'
         return once(text, marker, '        if manual { try SimulatorChangeRowSkipFixture.failReviewWriteOnce() }\n' + marker)
     if filename == 'ChangeWorkbookEditorView.swift':
-        marker = 'text: $view.table.headers[column])\n                                .textFieldStyle(.roundedBorder)'
+        marker = 'text: headerText(column))\n                                .textFieldStyle(.roundedBorder)'
         return once(text, marker, marker + '\n                                .accessibilityIdentifier("change-editor-header-\\(column)")')
     return text

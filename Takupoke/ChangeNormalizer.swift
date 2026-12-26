@@ -89,6 +89,10 @@ enum ChangeNormalizer {
             return "\(title):\(value)"
         }.joined(separator: " | ")
     }
+    /// Compares original rows across the import and the editor, which keep the spacing of headings differently.
+    static func originalKey(_ original: String) -> String {
+        text(original).components(separatedBy: .whitespacesAndNewlines).joined()
+    }
     static func token(_ value: String) -> String {
         text(value).replacingOccurrences(of: " ", with: "").uppercased()
     }

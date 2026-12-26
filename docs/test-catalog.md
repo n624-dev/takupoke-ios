@@ -25,7 +25,7 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 
 | 対象 | 宣言数 | 検証する環境 |
 |---|---:|---|
-| [時間割変更・曜日・行除外・原文保持](test-catalog/xlsx.md) | 101 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [時間割変更・曜日・行除外・原文保持](test-catalog/xlsx.md) | 102 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [原本取得・更新・保存・File Provider](test-catalog/material.md) | 78 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [ローカルDB・移行・半期削除](test-catalog/database.md) | 47 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [日本時間・学校年度・日付表示](test-catalog/date.md) | 19 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |

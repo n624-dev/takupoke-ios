@@ -3,7 +3,16 @@ import SwiftUI
 extension ChangeEditTable {
     /// A heading can be left empty; the column still needs a name. A new layout already holds that name in Japanese.
     func heading(_ column: Int) -> String {
-        headers[column].isEmpty || headers[column] == "列\(column + 1)" ? String(localized: "列\(column + 1)") : headers[column]
+        headers[column].isEmpty ? String(localized: "列\(column + 1)") : Self.shown(headers[column], column: column)
+    }
+
+    /// Generated names stay Japanese in saved layouts, so only their display is translated.
+    static func shown(_ heading: String, column: Int) -> String {
+        heading == "列\(column + 1)" ? String(localized: "列\(column + 1)") : heading
+    }
+
+    static func saved(_ heading: String, column: Int) -> String {
+        heading == String(localized: "列\(column + 1)") ? "列\(column + 1)" : heading
     }
 }
 
@@ -99,7 +108,7 @@ struct ChangeWorkbookEditorView: View {
                         ForEach(view.table.headers.indices, id: \.self) { column in
                             let original = view.layout.original.indices.contains(column) ? view.layout.original[column] : ""
                             TextField(original.isEmpty ? "列\(column + 1)の項目名" : "列\(column + 1)（\(original)）",
-                                      text: $view.table.headers[column])
+                                      text: headerText(column))
                                 .textFieldStyle(.roundedBorder)
                         }
                         if view.requiresLayoutConfirmation {
@@ -150,7 +159,7 @@ struct ChangeWorkbookEditorView: View {
                                 if entry.edit.excluded { Text("除外") }
                                 if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                                 ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                    LabeledContent(entry.valueLabels?[column] ?? String(localized: "列\(column + 1)"),
+                                    LabeledContent(entry.valueLabels?[column].map { ChangeEditTable.shown($0, column: column) } ?? String(localized: "列\(column + 1)"),
                                                    value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
                                                                              displayLocale: JapaneseDateDisplay.locale))
                                 }
@@ -262,6 +271,11 @@ struct ChangeWorkbookEditorView: View {
         }
     }
 
+    private func headerText(_ column: Int) -> Binding<String> {
+        Binding(get: { ChangeEditTable.shown(view.table.headers[column], column: column) },
+                set: { view.table.headers[column] = ChangeEditTable.saved($0, column: column) })
+    }
+
     private func problemLabel(_ issue: ChangeParseError) -> String {
         let column = issue.column.flatMap { view.table.headers.indices.contains($0) ? view.table.heading($0) : nil }
         let competing = issue.competingColumn.flatMap { view.table.headers.indices.contains($0) ? view.table.heading($0) : nil }
@@ -322,7 +336,7 @@ struct ChangeWorkbookEditorView: View {
                             if entry.edit.excluded { Text("除外") }
                             if entry.edit.deriveWeekday { Text("曜日を日付から補完") }
                             ForEach(entry.edit.values.keys.sorted(), id: \.self) { column in
-                                let title = entry.valueLabels?[column] ?? String(localized: "列\(column + 1)")
+                                let title = entry.valueLabels?[column].map { ChangeEditTable.shown($0, column: column) } ?? String(localized: "列\(column + 1)")
                                 LabeledContent(title, value: entry.displayValue(column: column, edited: true, dateFallback: String(localized: "月日を確認"),
                                                                               displayLocale: JapaneseDateDisplay.locale))
                             }

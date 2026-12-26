@@ -184,7 +184,8 @@ extension MaterialLibrary {
             var groups = [String: [Int]]()
             for row in view.table.rowIDs {
                 try check()
-                groups[ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers), default: []].append(row)
+                let text = ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers)
+                groups[ChangeNormalizer.originalKey(text), default: []].append(row)
             }
             for (text, rows) in groups where !text.isEmpty {
                 if rows.allSatisfy({ !pending.contains($0) && (accepted.contains($0) || exclusions.contains($0)) }) {
@@ -203,7 +204,8 @@ extension MaterialLibrary {
             let headers = view.table.originalHeaders ?? view.table.headers
             for row in exclusions where counts[view.table.original(at: row)] == 1 {
                 try check()
-                excludedOriginals.insert(ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers))
+                excludedOriginals.insert(ChangeNormalizer.originalKey(
+                    ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers)))
             }
         }
         try analysis.retainLastKnown(from: state.changeAnalysis, undoneTargetRows: undo,

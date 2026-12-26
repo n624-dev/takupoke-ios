@@ -178,9 +178,9 @@ def instrument_performance_probe(filename, text, probe_case):
                                                viable: result.viable, issues: result.issues.count)""",
             ),
             (
-                """text: $view.table.headers[column])
+                """text: headerText(column))
                                 .textFieldStyle(.roundedBorder)""",
-                r"""text: $view.table.headers[column])
+                r"""text: headerText(column))
                                 .textFieldStyle(.roundedBorder)
                                 .accessibilityIdentifier("fixture-workbook-header-\(column)")""",
             ),

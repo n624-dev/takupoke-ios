@@ -91,26 +91,28 @@ extension PDFParsingTests {
     /// The header band of the first class is not a lesson even when its lower line is uneven or has gaps.
     func testUnevenHeaderBandOfTheFirstClassIsNotALesson() throws {
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
-        for (offset, gaps, divided) in [(0.6, 0, false), (0.6, 0, true), (0, 4, false), (0, 4, true)] {
+        // Each part of the lower line covers two periods. The band's text stands over the second part.
+        for (offset, gaps, divided) in [(0.6, [Int](), false), (0.6, [], true), (0, [16, 17, 18, 19], false), (0, [16, 17, 18, 19], true),
+                                        (0, [0], false), (0, [0], true), (0, [1], false), (0, [1], true)] {
             var page = timetable()
             page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
-            for i in 0..<(40 / 2) where i < 20 - gaps {
+            for i in 0..<20 where !gaps.contains(i) {
                 page.lines.append(h(100 + Double(i % 2) * offset, 100 + Double(i) * 40, 140 + Double(i) * 40))
             }
-            page.glyphs += text("架空時限", x: 184, y: 90)
+            page.glyphs += text("架空時限", x: 144, y: 90)
             if divided { page.lines += (0...20).map { v(100 + Double($0) * 40, 80, 100) } }
             let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
             XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names), "offset \(offset) gaps \(gaps) divided \(divided)")
-            if gaps == 0 {
+            if gaps.isEmpty {
                 XCTAssertEqual(try parse([page], kind: .timetable).lessons.map(\.names), complete.lessons.map(\.names))
             }
         }
     }
 
-    /// A lesson line slightly off the class line does not give a class the lessons of its neighbour.
+    /// A lesson line off the class line does not give a class the lessons of its neighbour.
     func testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons() throws {
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
-        for offset in [-2.5, 2.5] {
+        for offset in [-8, -2.5, 2.5, 5, 8] {
             var page = timetable()
             page.lines.removeAll { $0.horizontal && $0.y1 == 160 }
             page.lines += [h(160, 10, 100), h(160 + offset, 100, 1100)]

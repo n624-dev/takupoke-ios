@@ -54,7 +54,10 @@ extension PDF239SchoolParser {
                     guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(box, of: row) else { continue }
                     var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
                     let lines: [String]
-                    do { lines = try grid.timetableText(box) }
+                    // Above the first row is only the header band, even in a cell without its lower line.
+                    var content = box
+                    if classIndex == 0 { content.top = max(box.top, row.top) }
+                    do { lines = try grid.timetableText(content) }
                     catch var error as PDFParseError {
                         error.cell = cell
                         if error.stage == .fragmentOverlap || error.stage == .fragmentAlignment {
@@ -150,11 +153,12 @@ enum PDFTimetableRowTop {
         return own
     }
 
-    /// A line of the lessons can lie a few points off the class line. The strip between them is a
+    /// A line of the lessons can lie some points off the class line. The strip between them is a
     /// part of the neighbouring row's cell, not a lesson of this row.
+    /// A cell which covers most of both rows is a lesson the classes share.
     static func belongsToNeighbour(_ cell: PDFBox, of row: PDFBox) -> Bool {
         let shared = min(cell.bottom, row.bottom) - max(cell.top, row.top)
-        return shared < 5 && shared * 2 < cell.bottom - cell.top
+        return shared * 2 < min(cell.bottom - cell.top, row.bottom - row.top) && (cell.top < row.top - 1 || cell.bottom > row.bottom + 1)
     }
 }
 
