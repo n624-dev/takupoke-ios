@@ -65,6 +65,26 @@ extension PDFParsingTests {
             XCTAssertEqual(cell.box.height, 60)
         }
     }
+    /// The lesson of one period above a lesson over two periods must not be shown for both.
+    func testLayoutRecoveryRefusesPartsOverDifferentPeriods() throws {
+        for wide in [false, true] {
+            var page = recoveryTimetablePage()
+            page.glyphs.removeAll { $0.x >= 100 && $0.x < 180 && $0.cy > 100 && $0.cy < 160 }
+            for (line, y) in [("架空科目S", 106.0), ("架空教員S", 113), ("架空室S", 120), ("架空科目T", 133), ("架空教員T", 142), ("架空室T", 151)] {
+                page.glyphs += text(line, x: 104, y: y)
+            }
+            page.lines.removeAll { $0.vertical && $0.x1 == 140 && $0.y1 == 100 }
+            page.lines += [h(125, 100, 180), v(140, 160, 280)] + (wide ? [] : [v(140, 100, 125)])
+            func build() throws -> RecoveryDocument {
+                try RecoveryDocumentBuilder.build([page], kind: .timetable, hash: String(repeating: "b", count: 64))
+            }
+            if wide {
+                XCTAssertEqual(try XCTUnwrap(build().cells.first { $0.box.x == 100 && $0.box.y == 100 }).slots.map(\.period), [1, 2])
+            } else {
+                XCTAssertThrowsError(try build()) { XCTAssertEqual(($0 as? PDFParseError)?.stage, .gridCell) }
+            }
+        }
+    }
     private func recoveryTimetableReplacingParallelFields(_ fields: [String]) -> PDFPageLayout {
         var page = recoveryTimetablePage()
         page.glyphs.removeAll { $0.x >= 100 && $0.x < 140 && $0.cy > 160 && $0.cy < 220 }

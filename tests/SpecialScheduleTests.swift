@@ -738,6 +738,28 @@ final class SpecialScheduleTests: XCTestCase {
         }
     }
 
+    /// 2月 stands at the end of 12月 too, but that note speaks of other days.
+    func testANoteAboutDecemberDoesNotGiveTheTimesOfFebruary() throws {
+        for (scope, usual, before, valid) in [("2", "2", "", true), ("2", "12", "", false), ("12", "2", "", false), ("2", "2", "1", true)] {
+            var page = returnPageWithSplitCell()
+            page.glyphs.removeAll { ($0.y == 70 && $0.x >= 140) || $0.y == 650 || $0.y == 670 }
+            func write(_ value: String, x: Double, y: Double) {
+                for (index, character) in value.enumerated() {
+                    page.glyphs.append(PDFGlyph(text: String(character), x: x + Double(index) * 4, y: y, width: 4, height: 4))
+                }
+            }
+            for day in 0..<5 { write("2/\(day + 1)", x: 150 + Double(day * 8) * 40, y: 70) }
+            write("\(scope)月1日の時間割は以下のとおりです。", x: 1300, y: 650)
+            write("\(usual)月2日~5日は通常の授業日どおりの授業時間です。", x: 1300, y: 670)
+            // A number further left in the same row belongs to another text.
+            write(before, x: 1200, y: 670)
+            func parse() throws -> SpecialScheduleAnalysis {
+                try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf")
+            }
+            if valid { XCTAssertEqual(try parse().coveredDates.count, 5) } else { XCTAssertThrowsError(try parse(), "\(scope) \(usual)") }
+        }
+    }
+
     func testUnevenReturnGradeBandsBindTheLastDepartmentAndBothAdvancedRows() throws {
         let page = returnPageWithUnevenGradeBands()
         for result in [

@@ -164,6 +164,11 @@ extension PDFParsingTests {
         let lessons = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "1_ZZ" }
         for subject in ["架空科目U", "架空科目V"] { XCTAssertEqual(lessons.filter { $0.names.subject == subject }.count, 32, subject) }
         XCTAssertFalse(lessons.contains { $0.sourceText.contains("時限") })
+        // Without that band the divider ends no header either.
+        page.lines.removeAll { $0.horizontal && $0.y1 == 90 }
+        page.glyphs.removeAll { abs($0.cy - 85) < 1 }
+        let plain = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "1_ZZ" }
+        for subject in ["架空科目U", "架空科目V"] { XCTAssertEqual(plain.filter { $0.names.subject == subject }.count, 32, subject) }
     }
 
     /// A lesson line off the class line does not give a class the lessons of its neighbour.
@@ -419,14 +424,16 @@ extension PDFParsingTests {
 
     /// The lower line of the table and the upper line of a note below it can be interrupted at the same place.
     func testANoteBelowAnInterruptedTableLineIsNoPartOfTheLastLesson() throws {
-        var page = timetable()
-        page.lines.removeAll { ($0.horizontal && $0.y1 == 280) || ($0.vertical && $0.y1 == 100 && $0.x1 > 100 && $0.x1 < 900) }
-        page.lines += (0..<19).map { v(140 + Double($0) * 40, 100, 220) }
-        page.lines += [h(280, 10, 188.75), h(280, 191.25, 900), h(284, 100, 188.75), h(284, 191.25, 900), h(300, 100, 900), v(100, 280, 300), v(900, 280, 300)]
-        page.glyphs += text("架空注記", x: 480, y: 292)
-        let last = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "AI_3" }
-        XCTAssertEqual(last.count, 40)
-        XCTAssertTrue(last.allSatisfy { $0.names == TimetableLessonNames(subject: "架空科目Z", teacher: "", room: "") })
+        for offset in [-2.0, 0, 2] {
+            var page = timetable()
+            page.lines.removeAll { ($0.horizontal && $0.y1 == 280) || ($0.vertical && $0.y1 == 100 && $0.x1 > 100 && $0.x1 < 900) }
+            page.lines += (0..<19).map { v(140 + Double($0) * 40, 100, 220) }
+            page.lines += [h(280, 10, 100), h(280 + offset, 100, 188.75), h(280 + offset, 191.25, 900), h(284, 100, 188.75), h(284, 191.25, 900), h(300, 100, 900), v(100, 280, 300), v(900, 280, 300)]
+            page.glyphs += text("架空注記", x: 480, y: 292)
+            let last = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "AI_3" }
+            XCTAssertEqual(last.count, 40, "\(offset)")
+            XCTAssertTrue(last.allSatisfy { $0.names == TimetableLessonNames(subject: "架空科目Z", teacher: "", room: "") }, "\(offset)")
+        }
     }
 
     /// Periods whose line lies on the class line keep it although most periods share another one.

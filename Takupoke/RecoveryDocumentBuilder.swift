@@ -268,7 +268,7 @@ enum RecoveryDocumentBuilder {
                     // As in the normal reading: a line inside the first period's cell does not cut the row.
                     classRow.top = kind == .return && rowIndex == 0 ? max(classRow.top,firstPeriodTop)
                         : PDFTimetableRowTop.top(of:classRow,first:rowIndex == 0,labelY:y,columns:periodRow.map(\.cx),firstPeriodTop:firstPeriodTop,
-                                                 headingBottom:first.bottom,lines:page.lines)
+                                                 headingBottom:first.bottom,lines:page.lines,glyphs:page.glyphs)
                     let combined = RecoveryBox(x: gradeBox.left,y: gradeBox.top,width: classBox.right-gradeBox.left,height: gradeBox.bottom-gradeBox.top)
                     vertical.append(AxisItem(value:cls,ids:[gradeId,labelId],region:region(combined,axis:.left),position:y,row:classRow))
                     doc.classEvidence[cls,default:[]] += [gradeId,labelId]
@@ -308,6 +308,10 @@ enum RecoveryDocumentBuilder {
                         for (subIndex,subBox) in Set(sub).sorted(by: { $0.top < $1.top }).enumerated() {
                             let glyphs = try grid.glyphs(in:subBox,check:check)
                             if glyphs.isEmpty { continue }
+                            // One slot list belongs to the whole cell, so a part over other periods cannot be told in it.
+                            guard centers.indices.filter({ subBox.left < centers[$0] && centers[$0] < subBox.right }).map({ $0+1 }) == covered else {
+                                throw PDFParseError(code:.ambiguous,page:number,stage:.gridCell)
+                            }
                             let rows = try PDFGrid.contentRows(glyphs)
                             let lines = try grid.timetableText(subBox,check:check)
                             let labeled = rows.compactMap { r -> (RecoveryRole,[PDFGlyph],[PDFGlyph])? in
@@ -456,7 +460,9 @@ enum RecoveryDocumentBuilder {
                     guard bits.count == 3 else { throw PDFParseError(code:.ambiguous) }
                     scopeToken = "\(bits[1])月\(bits[2])日の時間割は以下のとおりです。"
                 }
-                guard let scopeRow = remaining.first(where: { $0.map(\.text).joined().contains(scopeToken) }) else { throw PDFParseError(code:.unsupported,stage:.periodHeading) }
+                guard let scopeRow = remaining.first(where: {
+                    $0.map(\.text).joined().contains(scopeToken) && (kind == .exam || PDF239SpecialScheduleParser.states(scopeToken, in: [$0]))
+                }) else { throw PDFParseError(code:.unsupported,stage:.periodHeading) }
                 let scopeGlyphs = try extract(scopeToken,row:scopeRow), scopeId = try add(scopeGlyphs)
                 doc.commonClockEvidence.append(scopeId); doc.commonClockRegions[String(number)] = region(try box(scopeGlyphs),axis:.above)
                 var clocks = [Int:(String,String,RecoveryClockBinding)](), spans = [String:(String,String,RecoveryClockBinding)]()

@@ -618,10 +618,19 @@ struct OwnCalendarAddress: Sendable {
     private let whole: String
     /// Parts of the address which nobody writes by chance, such as a key.
     private let keys: [String]
+    private let host: String
+    /// The parts of the address beyond ASCII, which a text can show as they are read, such as the name of a folder.
+    private let words: [[UInt8]]
+    private let wordCount: Int
 
     init?(_ url: URL) {
         guard let host = url.host, url.path.count > 1 || url.query != nil, let separator = url.absoluteString.range(of: "://") else { return nil }
         let tail = url.absoluteString[separator.upperBound...].drop { $0 != "/" && $0 != "?" }
+        self.host = Self.canonical(host)
+        let found = (tail.removingPercentEncoding ?? String(tail)).unicodeScalars.split { $0.isASCII }.map { String(String.UnicodeScalarView($0)) }
+        wordCount = found.count
+        words = Set(found.flatMap { [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping, $0] }.map { Array($0.utf8) })
+            .sorted { $0.count > $1.count }
         whole = Self.canonical(host + (url.port.map { ":\($0)" } ?? "") + tail)
         keys = tail.split { "/?&=#".contains($0) }.map { Self.canonical(String($0)) }.filter { key in
             key.count >= 16 && key.utf8.allSatisfy { $0 < 128 } && (key.count >= 24 || key.contains { $0.isNumber || $0 == "@" })
@@ -629,7 +638,7 @@ struct OwnCalendarAddress: Sendable {
     }
 
     private static func canonical(_ text: String) -> String {
-        var text = (text.removingPercentEncoding ?? text).replacingOccurrences(of: "\\", with: "").lowercased()
+        var text = (text.removingPercentEncoding ?? text).replacingOccurrences(of: "\\", with: "").lowercased().precomposedStringWithCanonicalMapping
         for port in [":443", ":80"] { for next in ["/", "?"] { text = text.replacingOccurrences(of: port + next, with: next) } }
         text = text.replacingOccurrences(of: "/?", with: "?")
         while text.hasSuffix("/") { text.removeLast() }
@@ -648,10 +657,13 @@ struct OwnCalendarAddress: Sendable {
             if line[value] == UInt8(ascii: "\"") { quoted.toggle() }
             value += 1
         }
-        var result = Array(line[...first]), run: [UInt8] = [], index = first + 1
+        var result = Array(line[...first]), run: [UInt8] = [], cuts: [Int] = [], index = first + 1
         func end() {
-            result += cleared(run, marks: name == "UID" && index > value)
+            // The address can also end before a word which is one of its own.
+            let length = cuts.isEmpty ? run.count : ([run.count] + cuts.reversed()).first { holds(Array(run[..<$0])) } ?? run.count
+            result += cleared(Array(run[..<length]), marks: name == "UID" && index > value) + run[length...]
             run.removeAll(keepingCapacity: true)
+            cuts.removeAll(keepingCapacity: true)
         }
         while index < line.count {
             let byte = line[index], next = index + 1 < line.count ? line[index + 1] : 0
@@ -659,6 +671,14 @@ struct OwnCalendarAddress: Sendable {
                 end()
                 result += [byte, next]
                 index += 2
+                continue
+            }
+            // A word of the address goes on with it, but only behind its host.
+            if byte >= 127, index != value, !run.isEmpty, cuts.count <= wordCount, let word = words.first(where: { line[index...].starts(with: $0) }),
+               !cuts.isEmpty || Self.canonical(String(decoding: run, as: UTF8.self)).contains(host) {
+                cuts.append(run.count)
+                run += word
+                index += word.count
                 continue
             }
             if index == value || byte <= 32 || byte >= 127 || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
@@ -692,7 +712,12 @@ struct OwnCalendarAddress: Sendable {
         if keys.contains(where: text.contains) { return true }
         func isPart(_ character: Character) -> Bool { character.isLetter || character.isNumber || character == "-" || character == "_" }
         // A space can only have been written as %20 here. It goes on with the name of a file, except in an address inside another one.
-        let isNested = String(decoding: run, as: UTF8.self).lowercased().contains("%2f")
+        let written = String(decoding: run, as: UTF8.self).lowercased(), isNested = written.contains("%2f")
+        // A written bracket can follow the address in a sentence. An encoded one belongs to the name of a file.
+        func opensName(_ character: Character) -> Bool {
+            guard !isNested, character.unicodeScalars.first?.properties.generalCategory == .openPunctuation else { return false }
+            return character.utf8.allSatisfy { written.contains("%" + String($0, radix: 16)) }
+        }
         var rest = text.startIndex..<text.endIndex
         while let found = text.range(of: whole, range: rest) {
             // The end of a longer host name, or a longer path, leads somewhere else.
@@ -700,8 +725,10 @@ struct OwnCalendarAddress: Sendable {
             let after = found.upperBound == text.endIndex ? nil : text[found.upperBound]
             // A dot or a slash can also end the address in a sentence, or goes on with another file.
             let goesOn = (after == "." || after == "/" || (after == " " && !isNested)) &&
-                text[found.upperBound...].dropFirst().first.map { isPart($0) || "%~@+$(".contains($0) } == true
-            if before.map({ isPart($0) || $0 == "." }) != true, after.map(isPart) != true, !goesOn { return true }
+                text[found.upperBound...].dropFirst().first.map { isPart($0) || "%~@+$(".contains($0) || opensName($0) } == true
+                || after.map(opensName) == true
+            // A word directly before a host is no part of it.
+            if before.map({ ($0.isASCII && isPart($0)) || $0 == "." }) != true, after.map(isPart) != true, !goesOn { return true }
             rest = text.index(after: found.lowerBound)..<text.endIndex
         }
         return false

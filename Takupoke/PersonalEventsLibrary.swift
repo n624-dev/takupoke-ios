@@ -52,6 +52,7 @@ actor RegisteredCalendarLibrary {
     private var state = Snapshot()
     private var files: [UUID: CalendarFile] = [:]
     private var updating: Set<UUID> = []
+    private var timesHidden: [UUID: Int] = [:]
 
     init(store: RegisteredCalendarStore, secrets: any CalendarSecrets, feed: any CalendarFeed, now: @escaping @Sendable () -> Date = { Date() }) {
         self.store = store
@@ -157,7 +158,9 @@ actor RegisteredCalendarLibrary {
         if let name = name.flatMap(RegisteredCalendar.name) { calendars[index].name = name }
         if let color { calendars[index].color = color }
         if let shown { calendars[index].shown = shown }
+        let hides = state.calendars[index].shown && !calendars[index].shown
         try replace(calendars)
+        if hides { timesHidden[id, default: 0] += 1 }
         return state
     }
 
@@ -169,9 +172,18 @@ actor RegisteredCalendarLibrary {
 
     /// Reads a shown calendar again. What was read before stays when that does not work.
     func update(_ id: UUID) async -> Snapshot {
-        guard state.isOpen, let calendar = state.calendars.first(where: { $0.id == id }), calendar.shown,
-              updating.insert(id).inserted else { return state }
+        guard state.isOpen, updating.insert(id).inserted else { return state }
         defer { updating.remove(id) }
+        while true {
+            // A calendar that was hidden meanwhile and is shown again is read anew.
+            if let result = await read(id) { return result }
+        }
+    }
+
+    /// Nil when the calendar was hidden and shown again meanwhile.
+    private func read(_ id: UUID) async -> Snapshot? {
+        guard let calendar = state.calendars.first(where: { $0.id == id }), calendar.shown else { return state }
+        let hidden = timesHidden[id]
         do {
             // Without readable events there is nothing that an unchanged answer could keep.
             let previous = files[id] == nil ? nil : store.content(of: id)
@@ -195,6 +207,7 @@ actor RegisteredCalendarLibrary {
             try Task.checkCancellation()
             // The calendar can have been removed or hidden while it was read.
             guard let index = state.calendars.firstIndex(where: { $0.id == id && $0.shown }) else { return state }
+            guard timesHidden[id] == hidden else { return nil }
             do { try store.save(saved, of: id) } catch { throw CalendarSourceFailure.storage }
             if let renewed {
                 var calendars = state.calendars
@@ -208,6 +221,7 @@ actor RegisteredCalendarLibrary {
             return state
         } catch {
             guard state.calendars.contains(where: { $0.id == id && $0.shown }) else { return state }
+            guard timesHidden[id] == hidden else { return nil }
             state.statuses[id, default: Status()].failure = (error as? LocalizedError)?.errorDescription ?? CalendarSourceFailure.service.errorDescription
         }
         state.revision += 1

@@ -91,6 +91,16 @@ final class RegisteredCalendarTests: XCTestCase {
             ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "https://calendar.example.invalid/feed?token=team:fictional-secret-123456", false),
             ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "calendar.example.invalid/feed?token=team:fictional-secret-123456", false),
             ("https://calendar.example.invalid/feed?token=team:fictional-secret-123456", "team:fictional-secret-123456", false),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox", false),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活の予定", false),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox部活calendar.example.invalid/部活/9Z3k7F2qPox", false),
+            ("https://calendar.example.invalid/%E3%83%97%E3%83%AD/9Z3k7F2qPox", "https://calendar.example.invalid/フ\u{309A}ロ/9Z3k7F2qPox", false),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/rooms/A", true),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活と架空学校行事", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/%5B2032%5Drooms.pdf", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar%5B1%5D.pdf", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/%E3%80%902032%E3%80%91.pdf", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/[A]", false),
             ("https://calendar.example.invalid/feed?name=%E5%AD%A6%E6%A0%A1", "架空学校行事", true)
         ] {
             let library = library(Secrets(), Feed(Self.calendar(title)))
@@ -305,6 +315,29 @@ final class RegisteredCalendarTests: XCTestCase {
         _ = try await library.edit(id, shown: true)
         _ = await library.update(id)
         XCTAssertTrue(try savedText().contains("架空試合"))
+    }
+
+    /// Hidden and shown again during one reading: what that reading brings is not used, and the calendar is read anew.
+    func testACalendarHiddenAndShownWhileItIsReadIsReadAnew() async throws {
+        for fails in [false, true] {
+            let feed = Feed(Self.calendar("架空練習")), library = library(Secrets(), feed)
+            _ = await library.open()
+            let added = try await library.add(.address(address), name: "")
+            let id = try XCTUnwrap(added.calendars.first?.id)
+            await feed.holdNext()
+            let update = Task { await library.update(id) }
+            while !(await feed.waiting) { await Task.yield() }
+            _ = try await library.edit(id, shown: false)
+            _ = try await library.edit(id, shown: true)
+            if fails { await feed.fail(CalendarSourceFailure.service) } else { await feed.answer(Self.calendar("架空試合")) }
+            await feed.release()
+            let state = await update.value
+            let asked = await feed.asked.count
+            XCTAssertEqual(asked, 3, "Registered, stopped and read anew")
+            XCTAssertEqual(state.statuses[id]?.failure != nil, fails)
+            XCTAssertEqual(try savedText().contains("架空試合"), !fails)
+            try FileManager.default.removeItem(at: root)
+        }
     }
 
     func testFilesNamesColorsAndHiddenCalendars() async throws {

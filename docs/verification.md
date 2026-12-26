@@ -1,3 +1,14 @@
+## 2026-12-27 a3617f5f のレビュー後の修正
+
+- LinuxのCI（51966852962、`a3617f5f`）は成功（Swift 1,052件、Python 610件）。
+- カレンダーのファイル（どれも公開していない不具合）：
+  - 登録用のURLに日本語のフォルダー名があり、予定にそのままの文字で書かれていると、URLが残っていた。日本語の部分も続きとして読む。登録用のURLの下にある `[2032]` のような名前のファイルは残す。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`。
+  - 読み込みの途中で非表示にしてすぐ表示に戻したときは、その結果を使わず、もう一度読む。`testACalendarHiddenAndShownWhileItIsReadIsReadAnew`。
+- 一番上のクラス：見出しの帯がなく、月曜1限だけ分かれていない表で、上の授業が消えていた（公開していない不具合）。月曜1限に線がないときは、線の上に時限の見出しの文字があるときだけ帯とみなす。`testShortUpperLessonsUnderALowHeaderBandAreKept`。
+- 通常時間割：途切れた下の線がクラス欄の線から少しずれていても、注記を授業に混ぜない（公開版にもあった）。`testANoteBelowAnInterruptedTableLineIsNoPartOfTheLastLesson`。
+- 試験返却：「12月2日」を「2月2日」と読んでいた（公開版にもあった）。`testANoteAboutDecemberDoesNotGiveTheTimesOfFebruary`。
+- 復旧の読み取り：1つのマスの上段と下段で、またがる時限が違うとき、上段の授業を下段と同じ時限すべてに付けていた（公開版にもあった。Windows版の知らせで見つけた）。推測せずエラーにする。`testLayoutRecoveryRefusesPartsOverDifferentPeriods`。
+
 ## 2026-12-27 850767cc のレビュー後の修正
 
 - LinuxのCI（51963463912、`850767cc`）は成功（Swift 1,048件、Python 610件）。

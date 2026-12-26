@@ -199,6 +199,22 @@ extension PDF239SpecialScheduleParser {
         return owners.count == classes.count ? owners : nil
     }
 
+    /// Whether the note says this, also over two rows. A date must not be the end of another one, as 2月 is in 12月.
+    static func states(_ phrase: String, in rows: [[PDFGlyph]]) -> Bool {
+        let text = rows.map { row in
+            var parts = [""], last: PDFGlyph?
+            for glyph in row {
+                // What stands apart in the same row is another text.
+                if let last, glyph.x - last.x - last.width > last.height { parts.append("") }
+                parts[parts.count - 1] += glyph.text
+                last = glyph
+            }
+            return parts.map(PDF239SchoolParser.key).joined(separator: "\n")
+        }.joined(separator: "\n").replacingOccurrences(of: "～", with: "~").replacingOccurrences(of: "〜", with: "~")
+        let pattern = phrase.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\n*")
+        return text.range(of: "(?<![0-9])" + pattern, options: .regularExpression) != nil
+    }
+
     static func parseReturnPage(_ page: PDFPageLayout, schoolYear: Int,
                                         times: Times, geometry: PDFReturnGeometryRecorder? = nil, check: () throws -> Void) throws -> ParsedPage {
         let periods = try periodHeader(page, sequence: "12345678", repeats: 5)
@@ -213,16 +229,14 @@ extension PDF239SpecialScheduleParser {
         guard dates.count == 5, Set(dates.map { $0.1 }).count == 5 else {
             throw PDFParseError(code: .unsupported, page: 1, stage: .calendarDates, branch:.b401)
         }
-        let note = PDF239SchoolParser.key(PDF239Grid.rows(page.glyphs).map { $0.map(\.text).joined() }.joined())
-            .replacingOccurrences(of: "～", with: "~")
-            .replacingOccurrences(of: "〜", with: "~")
+        let note = PDF239Grid.rows(page.glyphs)
         guard let specialDay = dates.first?.1, let ordinaryStart = dates.dropFirst().first?.1,
               let ordinaryEnd = dates.last?.1,
               ordinaryStart.month == ordinaryEnd.month,
               // The columns can be in another order, but the note must speak of every one of them.
               dates.dropFirst().allSatisfy({ ordinaryStart <= $0.1 && $0.1 <= ordinaryEnd }),
-              note.contains("\(specialDay.month)月\(specialDay.day)日の時間割は以下のとおり"),
-              note.contains("\(ordinaryStart.month)月\(ordinaryStart.day)日~\(ordinaryEnd.day)日は通常の授業日どおりの授業時間") else {
+              states("\(specialDay.month)月\(specialDay.day)日の時間割は以下のとおり", in: note),
+              states("\(ordinaryStart.month)月\(ordinaryStart.day)日~\(ordinaryEnd.day)日は通常の授業日どおりの授業時間", in: note) else {
             throw PDFParseError(code: .unsupported, page: 1, stage: .periodHeading, branch:.b400)
         }
         let ordinaryTimes = Times(single: Dictionary(uniqueKeysWithValues:

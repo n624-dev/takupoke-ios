@@ -53,14 +53,12 @@ extension SpecialScheduleParser {
               zip(dates,dates.dropFirst()).allSatisfy({ $0.0.1 < $0.1.1 }) else {
             throw PDFParseError(code: .unsupported, page: 1, stage: .calendarDates, branch:.b240)
         }
-        let note = PDFSchoolParser.key(PDFGrid.rows(page.glyphs).map { $0.map(\.text).joined() }.joined())
-            .replacingOccurrences(of: "～", with: "~")
-            .replacingOccurrences(of: "〜", with: "~")
+        let note = PDFGrid.rows(page.glyphs)
         guard let specialDay = dates.first?.1, let ordinaryStart = dates.dropFirst().first?.1,
               let ordinaryEnd = dates.last?.1,
               ordinaryStart.month == ordinaryEnd.month,
-              note.contains("\(specialDay.month)月\(specialDay.day)日の時間割は以下のとおり"),
-              note.contains("\(ordinaryStart.month)月\(ordinaryStart.day)日~\(ordinaryEnd.day)日は通常の授業日どおりの授業時間") else {
+              PDF239SpecialScheduleParser.states("\(specialDay.month)月\(specialDay.day)日の時間割は以下のとおり", in: note),
+              PDF239SpecialScheduleParser.states("\(ordinaryStart.month)月\(ordinaryStart.day)日~\(ordinaryEnd.day)日は通常の授業日どおりの授業時間", in: note) else {
             throw PDFParseError(code: .unsupported, page: 1, stage: .periodHeading, branch:.b241)
         }
         let ordinaryTimes = Times(single: Dictionary(uniqueKeysWithValues:

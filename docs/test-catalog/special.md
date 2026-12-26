@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`2a725a578c298576612b3f0f8aff6c59536369b0a1e59a57bc4f016ff9f99875`
+`fbf0cb4f6658833f53ceba0e2f711348aa8155354fddd0ed534ad5bcd98619e8`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -81,6 +81,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testRelativeSpecialSchedulesOutsideViewportCannotBecomeStrictSuccess`
 - `testReturnColumnsMustBeInDateOrderBeforeSelectingFirstDayTimes`
 - `testAReturnDayOutsideTheNotedDaysIsRefused`
+- `testANoteAboutDecemberDoesNotGiveTheTimesOfFebruary`
 - `testUnevenReturnGradeBandsBindTheLastDepartmentAndBothAdvancedRows`
 - `testPartiallyMergedReturnGradeCannotClaimAClassAcrossItsBorder`
 - `testSameReturnPDFRetriesTheLastScopeFailureAfterGradeBandFix`
