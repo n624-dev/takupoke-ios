@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`9d94ee58cee638424fba71eddd737da832817008ce33bbfb0e6209633d3c830d`
+`73a0fc515bbcf3510161046fb8f911a785a80fabae5ac74584a75e085b8183fd`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -123,6 +123,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testDamagedRegistrationsAreKeptUntilTheUserResetsThem`
 - `testAddressesOfAnEarlierInstallationAreDeleted`
 - `testAddresses`
+- `testAnEventWithAShortenedNameIsStillFoundOnTheDevice`
+- `testTheAddressAsANameIsShortened`
 - `testAReadingIsDueAfterFifteenMinutes`
 - `testTheSameEventOfTwoSourcesIsShownOnce`
 

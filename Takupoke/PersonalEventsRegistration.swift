@@ -208,20 +208,16 @@ extension PersonalEvent {
         struct Key: Hashable {
             let name: String
             let span: Span
-            init(_ event: PersonalEvent) { (name, span) = (event.name ?? event.title, event.span) }
-            /// The name as a registered calendar shows it, which shortens the addresses of its site (OwnCalendarAddress).
-            init?(shortening event: PersonalEvent) {
-                let whole = event.name ?? event.title
-                guard whole.contains("://") else { return nil }
-                name = whole.replacingOccurrences(of: "[A-Za-z][A-Za-z0-9+.-]*://(?:[^/?#@\\s\"<>]*@)?([^/?#:\\s\"<>、。]*)[^\\s\"<>、。]*",
-                                                  with: "$1", options: .regularExpression)
+            init(_ event: PersonalEvent, marked: Bool = false) {
+                name = marked ? OwnCalendarAddress.mark(event.name ?? event.title) : event.name ?? event.title
                 span = event.span
             }
         }
         var result = device
         var known = Dictionary(device.enumerated().map { (Key($1), $0) }, uniquingKeysWith: { first, _ in first })
-        for (index, event) in device.enumerated() {
-            if let key = Key(shortening: event), known[key] == nil { known[key] = index }
+        // Where a registered calendar shortened an address in the name, only the mark of the whole one tells whether it is the same.
+        if registered.joined().contains(where: { $0.name?.hasPrefix(OwnCalendarAddress.markPrefix) == true }) {
+            for (index, event) in device.enumerated() where known[Key(event, marked: true)] == nil { known[Key(event, marked: true)] = index }
         }
         for event in registered.joined() {
             guard let index = known[Key(event)] else { result.append(event); continue }

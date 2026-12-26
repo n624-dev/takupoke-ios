@@ -355,10 +355,11 @@ struct CalendarFile: Sendable {
             }
         }
         let title = Self.line(component.first("SUMMARY")?.value, maximum: Self.maximumTitle), name = Self.unescaped(component.first("SUMMARY")?.value)
+        let mark = component.first("SUMMARY")?.parameters[OwnCalendarAddress.markParameter].map { OwnCalendarAddress.markPrefix + $0 }
         let location = Self.line(component.first("LOCATION")?.value, maximum: Self.maximumLocation)
         var entry = Entry(uid: uid.isEmpty ? fallback : uid,
                           title: title.isEmpty ? NSLocalizedString("（タイトルなし）", comment: "Shown for a calendar event without a title.") : title,
-                          name: title.isEmpty ? "" : name == title ? nil : name, location: location.isEmpty ? nil : location, start: start, length: length,
+                          name: mark ?? (title.isEmpty ? "" : name == title ? nil : name), location: location.isEmpty ? nil : location, start: start, length: length,
                           cancelled: Self.isCancelled(component), sequence: Self.sequence(component),
                           replaces: replaces,
                           replacesLater: component.first("RECURRENCE-ID")?.parameters["RANGE"]?.uppercased() == "THISANDFUTURE", rule: rule, end: end)
@@ -577,7 +578,7 @@ struct CalendarFile: Sendable {
     }
 
     /// The text as other calendars hold it, to find the same event there.
-    private static func unescaped(_ value: String?) -> String {
+    fileprivate static func unescaped(_ value: String?) -> String {
         var text = String.UnicodeScalarView(), escaped = false
         for scalar in (value ?? "").unicodeScalars {
             if escaped { text.append(scalar == "n" || scalar == "N" ? "\n" : scalar); escaped = false }
@@ -622,6 +623,10 @@ struct OwnCalendarAddress: Sendable {
     private let keys: [String]
     /// An address ends at a Japanese comma or full stop, unless the calendar's own one has them.
     private let endsAtMarks: Bool
+
+    /// In place of the whole name of an event, so that the same event of another calendar is still found.
+    static let markPrefix = "sha256:", markParameter = "X-TAKUPOKE-NAME"
+    static func mark(_ name: String) -> String { markPrefix + SHA256.hash(data: Data(name.utf8)).hexadecimal }
 
     private static let scheme = "[A-Za-z][A-Za-z0-9+.-]*://"
     private static let marks = "、。"
@@ -674,10 +679,11 @@ struct OwnCalendarAddress: Sendable {
         var kept = shortened(value)
         // Events with the same identifier must keep the same one, and others their own, but it must not tell the address.
         if name == "UID", kept != value { kept = SHA256.hash(data: Data(value.trimmingCharacters(in: .whitespaces).utf8)).hexadecimal }
-        return Array((name + ":" + kept).utf8)
+        let mark = name == "SUMMARY" && kept != value ? ";\(Self.markParameter)=" + Self.mark(CalendarFile.unescaped(value)).dropFirst(Self.markPrefix.count) : ""
+        return Array((name + mark + ":" + kept).utf8)
     }
 
-    private func shortened(_ value: String) -> String {
+    func shortened(_ value: String) -> String {
         var result = "", word = String.UnicodeScalarView(), escaped = false
         func end() {
             result += shortened(word: String(word))
@@ -717,7 +723,7 @@ struct OwnCalendarAddress: Sendable {
         guard case let text = Self.read(result), keys.contains(where: text.contains) else { return result }
         var kept = String.UnicodeScalarView(), run = String.UnicodeScalarView()
         func end() {
-            let text = Self.read(String(run)), isAddress = text.contains("://")
+            let text = Self.read(String(run)), isAddress = text.contains("://") || String(kept).contains("://")
             // Other sites name the user's account by the e-mail address that also names a calendar.
             if !keys.contains(where: { text.contains($0) && !(isAddress && $0.contains("@")) }) { kept.append(contentsOf: run) }
             run.removeAll()

@@ -132,7 +132,8 @@ actor RegisteredCalendarLibrary {
         case .address(let url): (source, fallback, bookmark) = (url.host ?? "", url.host ?? "", nil)
         case .file(let fileName, _, let data): (source, fallback, bookmark) = (fileName, (fileName as NSString).deletingPathExtension, data)
         }
-        let chosen = RegisteredCalendar.name(name) ?? file.name.flatMap(RegisteredCalendar.name) ?? RegisteredCalendar.name(fallback)
+        let own = original.address.flatMap(OwnCalendarAddress.init)
+        let chosen = RegisteredCalendar.name(own?.shortened(name) ?? name) ?? file.name.flatMap(RegisteredCalendar.name) ?? RegisteredCalendar.name(fallback)
         let calendar = RegisteredCalendar(id: id, name: chosen ?? NSLocalizedString("カレンダー", comment: "Name of a registered calendar without a name."),
                                           source: source, bookmark: bookmark,
                                           color: file.color == nil ? RegisteredCalendar.nextColor(after: state.calendars) : RegisteredCalendar.ownColor)
@@ -155,7 +156,14 @@ actor RegisteredCalendarLibrary {
     func edit(_ id: UUID, name: String? = nil, color: String? = nil, shown: Bool? = nil) throws -> Snapshot {
         guard let index = state.calendars.firstIndex(where: { $0.id == id }) else { return state }
         var calendars = state.calendars
-        if let name = name.flatMap(RegisteredCalendar.name) { calendars[index].name = name }
+        if let name {
+            // A pasted address of the calendar must not stay in the list either.
+            var kept = name
+            if name.contains("/") || name.contains("?"), let address = try secrets.address(for: id), let url = URL(string: address) {
+                kept = OwnCalendarAddress(url)?.shortened(name) ?? name
+            }
+            if let kept = RegisteredCalendar.name(kept) { calendars[index].name = kept }
+        }
         if let color { calendars[index].color = color }
         if let shown { calendars[index].shown = shown }
         let hides = state.calendars[index].shown && !calendars[index].shown
