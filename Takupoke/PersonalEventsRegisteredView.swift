@@ -43,7 +43,7 @@ struct RegisteredCalendarsSection: View {
         Section {
             if model.state.failed {
                 InlineWarning("登録したカレンダーを読み取れません。登録は変更していません。")
-                Button("再試行") { Task { await model.open() } }
+                Button("再試行") { Task { await model.activate() } }
                 Button("登録を初期化", role: .destructive) { confirmsReset = true }
                     .confirmationDialog("登録を初期化しますか？", isPresented: $confirmsReset, titleVisibility: .visible) {
                         Button("初期化", role: .destructive) { Task { await model.reset() } }

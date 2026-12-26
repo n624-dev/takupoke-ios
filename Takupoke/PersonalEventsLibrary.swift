@@ -256,12 +256,14 @@ actor RegisteredCalendarLibrary {
     /// Outside the actor, so that the events of other calendars stay available meanwhile.
     /// Also returns the lines that the app uses, without the calendar's own address: that belongs in the Keychain only.
     private nonisolated static func parse(_ data: Data, from address: URL? = nil) async throws -> (file: CalendarFile, content: Data) {
-        var secret: String?
+        var secrets: [String] = []
         if let address, address.path.count > 1 || address.query != nil, let separator = address.absoluteString.range(of: "://") {
-            secret = String(address.absoluteString[separator.upperBound...])
+            let secret = String(address.absoluteString[separator.upperBound...])
+            // Also as iCalendar text writes it.
+            secrets = [secret, secret.replacingOccurrences(of: ",", with: "\\,").replacingOccurrences(of: ";", with: "\\;")]
         }
         var content = Data()
-        let file = try CalendarFile(data, without: secret, kept: { content = $0 }) { try Task.checkCancellation() }
+        let file = try CalendarFile(data, without: secrets, kept: { content = $0 }) { try Task.checkCancellation() }
         return (file, content)
     }
 }

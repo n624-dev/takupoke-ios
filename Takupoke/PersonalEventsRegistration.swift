@@ -170,10 +170,12 @@ struct RegisteredCalendarStore: Sendable {
     func keepOnly(_ ids: Set<UUID>) throws {
         guard FileManager.default.fileExists(atPath: root.path) else { return }
         let names = Set(ids.map { file($0).lastPathComponent })
+        var failure: (any Error)?
         for url in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         where url.pathExtension == Self.contentExtension && !names.contains(url.lastPathComponent) {
-            try FileManager.default.removeItem(at: url)
+            do { try FileManager.default.removeItem(at: url) } catch { failure = error }
         }
+        if let failure { throw failure }
     }
 
     func removeAll() throws {
@@ -200,26 +202,23 @@ struct RegisteredCalendarStore: Sendable {
 }
 
 extension PersonalEvent {
-    /// The events of several sources as one list. An event with exactly the same name and time as one of an earlier
-    /// source is the same event (user decision, 2026-12-26); equal events inside one source all stay.
-    static func merged(_ sources: [[PersonalEvent]]) -> [PersonalEvent] {
-        struct Key: Hashable { let title: String; let span: Span }
-        var result: [PersonalEvent] = [], known: [Key: Int] = [:]
-        for events in sources {
-            let earlier = known
-            for event in events {
-                let key = Key(title: event.name ?? event.title, span: event.span)
-                if let index = earlier[key] {
-                    // The other source can know the place.
-                    let kept = result[index]
-                    if kept.location == nil, let location = event.location {
-                        result[index] = PersonalEvent(id: kept.id, title: kept.title, calendarTitle: kept.calendarTitle,
-                                                      location: location, span: kept.span, color: kept.color, name: kept.name)
-                    }
-                    continue
-                }
-                if known[key] == nil { known[key] = result.count }
-                result.append(event)
+    /// The events of the device's calendars and of the registered ones as one list. An event of a registered calendar with
+    /// exactly the same name and time as one of the device is the same event (user decision, 2026-12-26). All others stay.
+    static func merged(device: [PersonalEvent], registered: [[PersonalEvent]]) -> [PersonalEvent] {
+        struct Key: Hashable {
+            let name: String
+            let span: Span
+            init(_ event: PersonalEvent) { (name, span) = (event.name ?? event.title, event.span) }
+        }
+        var result = device
+        let known = Dictionary(device.enumerated().map { (Key($1), $0) }, uniquingKeysWith: { first, _ in first })
+        for event in registered.joined() {
+            guard let index = known[Key(event)] else { result.append(event); continue }
+            // The other source can know the place.
+            let kept = result[index]
+            if kept.location == nil, let location = event.location {
+                result[index] = PersonalEvent(id: kept.id, title: kept.title, calendarTitle: kept.calendarTitle,
+                                              location: location, span: kept.span, color: kept.color, name: kept.name)
             }
         }
         return result

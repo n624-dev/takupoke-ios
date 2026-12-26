@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`10fa21f08dc76ab59be807abbe9a8ff1fa28403e2bfb139f7957d16d5f4c2f03`
+`fe0b313b65a25055f1c02a56826187807c1d51c3701d2c94f162c68aa10c5fb5`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -70,6 +70,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testAnUnreadableEventIsCountedAndTheOthersStay`
 - `testAnUnreadableRepetitionKeepsOnlyTheCertainStart`
 - `testUnknownExceptionsEndWhatIsCertain`
+- `testExceptionsOfWholeDaysFollowTheCalendarsZone`
+- `testAnUnreadableChangeStillEndsTheStartItReplaces`
 - `testAnotherStartKeepsItsOwnLength`
 - `testOnlyTheUsedLinesAreKeptAndWithoutTheAddress`
 - `testTheStartBelongsToTheEventAndDaysNameExceptions`
@@ -105,6 +107,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 
 - `testAnAddressIsRegisteredReadAgainAndRemoved`
 - `testRemovalDeletesTheAddressAlsoWhenTheContentStaysForNow`
+- `testRemovalDeletesTheAddressAlsoWhenAFileCannotBeDeleted`
+- `testAFailedBookmarkRenewalKeepsTheNewEvents`
 - `testACalendarIsOnlyRegisteredWhenItCouldBeReadAndSaved`
 - `testARemovedCalendarStaysRemovedWhileItIsRead`
 - `testFilesNamesColorsAndHiddenCalendars`

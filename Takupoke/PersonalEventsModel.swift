@@ -372,14 +372,14 @@ final class PersonalEventsModel: ObservableObject {
                 // All-day events use the device's zone; a day on each side covers every offset.
                 let events = ids.isEmpty ? [] : await source.events(in: ids, from: start.addingTimeInterval(-86_400), to: end.addingTimeInterval(86_400))
                 guard !Task.isCancelled else { return }
-                var sources = [events]
+                var sources: [[PersonalEvent]] = []
                 if usesRegistered, let next = week.addingDays(7) {
                     // Nil before the device is unlocked; the week is then read at the next activation.
                     guard let found = await registered.events(from: week, to: next), !Task.isCancelled else { return }
-                    sources += found.sources
+                    sources = found.sources
                     if !found.complete { complete = false }
                 }
-                let days = await Self.items(of: sources, in: week)
+                let days = await Self.items(of: events, and: sources, in: week)
                 guard !Task.isCancelled else { return }
                 result.merge(days) { $1 }
                 weeks.insert(week)
@@ -409,8 +409,8 @@ final class PersonalEventsModel: ObservableObject {
     }
 
     /// Away from the main thread, because a calendar can hold thousands of events.
-    private nonisolated static func items(of sources: [[PersonalEvent]], in week: SchoolDate) async -> [SchoolDate: [PersonalEventDay.Item]] {
-        let events = sources.count == 1 ? sources[0] : PersonalEvent.merged(sources)
+    private nonisolated static func items(of device: [PersonalEvent], and registered: [[PersonalEvent]], in week: SchoolDate) async -> [SchoolDate: [PersonalEventDay.Item]] {
+        let events = PersonalEvent.merged(device: device, registered: registered)
         return (0..<7).compactMap { week.addingDays($0) }.reduce(into: [:]) { $0[$1] = PersonalEventDay.items(events, on: $1) }
     }
 

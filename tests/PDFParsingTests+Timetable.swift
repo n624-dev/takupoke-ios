@@ -174,6 +174,14 @@ extension PDFParsingTests {
         most.glyphs += text("架空科目U", x: 184, y: 120) + text("架空科目V", x: 184, y: 161)
         XCTAssertEqual(try PDFSchoolParser.parse([most], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
             .filter { $0.names.subject == "架空科目V" }.map(\.className), ["1_ZZ", "1_ZZ"])
+        // More than 10 points away, while the other periods have it on the class line.
+        var mixed = timetable()
+        mixed.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+        mixed.lines += [h(160, 10, 100), h(171, 100, 580), h(160, 580, 900)]
+        mixed.glyphs.removeAll { abs($0.cy - 172) < 1 }
+        mixed.glyphs += text("架空X・架空Y", x: 104, y: 178)
+        let separate = try PDFSchoolParser.parse([mixed], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+        XCTAssertEqual(Set(separate.lessons.filter { $0.names.subject == "架空科目Q" }.map(\.className)), ["1_ZZ"])
         // A nearer line of fewer periods and a longer one contradict each other: the class line decides, as before.
         var two = timetable()
         two.lines.removeAll { $0.horizontal && $0.y1 == 160 }

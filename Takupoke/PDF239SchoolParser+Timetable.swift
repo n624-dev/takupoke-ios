@@ -185,8 +185,8 @@ enum PDFTimetableRowTop {
             }.filter { $0.count * 2 > columns.count - owners && ($0.count + owners) * 2 > columns.count }
         }
         var candidates = shared(within: 10)
-        if betweenClasses && candidates.isEmpty && owners == 0 {
-            // No period has a line on the class line, so the nearest shared one ends their cells, however far it is.
+        if betweenClasses && candidates.isEmpty {
+            // The nearest shared line ends the cells of these periods, however far it is.
             let far = shared(within: .infinity)
             let nearest = far.map(\.distance).min() ?? 0
             candidates = far.filter { $0.distance <= nearest + 1 }

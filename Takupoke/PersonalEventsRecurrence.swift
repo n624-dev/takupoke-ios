@@ -86,6 +86,18 @@ enum CalendarZone: Sendable {
         return .installed(zone)
     }
 
+    /// The clock time at a moment.
+    func local(at moment: Int) -> CalendarLocalTime {
+        switch self {
+        case .fixed(let offset): return CalendarLocalTime(seconds: moment + offset)
+        case .installed(let zone): return CalendarLocalTime(seconds: moment + zone.secondsFromGMT(for: Date(timeIntervalSince1970: Double(moment))))
+        case .described(let changes):
+            let offsets = Set(changes.flatMap { [$0.from, $0.to] }).sorted()
+            let known = offsets.lazy.map { CalendarLocalTime(seconds: moment + $0) }.first { self.moment($0) == moment }
+            return known ?? CalendarLocalTime(seconds: moment + (changes.first?.from ?? 0))
+        }
+    }
+
     func moment(_ local: CalendarLocalTime) -> Int {
         switch self {
         case .fixed(let offset): return local.seconds - offset

@@ -146,6 +146,40 @@ final class RegisteredCalendarTests: XCTestCase {
         XCTAssertTrue(secrets.ids.isEmpty)
     }
 
+    func testRemovalDeletesTheAddressAlsoWhenAFileCannotBeDeleted() async throws {
+        let secrets = Secrets(), library = library(secrets, Feed(Self.calendar("架空練習")))
+        _ = await library.open()
+        let added = try await library.add(.address(address), name: "")
+        let locked = root.appendingPathComponent(UUID().uuidString + ".calendar/locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: locked.appendingPathComponent("file"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+        var state = try await library.remove(try XCTUnwrap(added.calendars.first?.id))
+        XCTAssertTrue(state.cleanupFailed)
+        XCTAssertTrue(secrets.ids.isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".calendar") }.count, 1)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path)
+        state = await library.open()
+        XCTAssertFalse(state.cleanupFailed)
+    }
+
+    func testAFailedBookmarkRenewalKeepsTheNewEvents() async throws {
+        let feed = Feed(Self.calendar("架空試合")), library = library(Secrets(), feed)
+        _ = await library.open()
+        let added = try await library.add(.file(name: "架空.ics", content: Data(Self.calendar("架空練習").utf8), bookmark: Data("old".utf8)), name: "")
+        let id = try XCTUnwrap(added.calendars.first?.id)
+        // The registrations cannot be written while a folder has their name.
+        let registrations = root.appendingPathComponent("calendars.json")
+        try FileManager.default.removeItem(at: registrations)
+        try FileManager.default.createDirectory(at: registrations.appendingPathComponent("folder"), withIntermediateDirectories: true)
+        let state = await library.update(id)
+        XCTAssertNil(state.statuses[id]?.failure)
+        XCTAssertEqual(state.calendars.first?.bookmark, Data("old".utf8))
+        let shown = try await titles(library)
+        XCTAssertEqual(shown, [["架空試合"]])
+    }
+
     func testACalendarIsOnlyRegisteredWhenItCouldBeReadAndSaved() async throws {
         let secrets = Secrets(), feed = Feed("<html>")
         let library = library(secrets, feed)
@@ -256,15 +290,16 @@ final class RegisteredCalendarTests: XCTestCase {
         func event(_ id: String, _ title: String = "架空面談", minutes: Double = 60, location: String? = nil) -> PersonalEvent {
             PersonalEvent(id: id, title: title, calendarTitle: id, location: location, span: .timed(start: start, end: start.addingTimeInterval(minutes * 60)))
         }
-        let merged = PersonalEvent.merged([[event("a"), event("b")], [event("c", location: "架空室"), event("d", minutes: 61), event("e", "架空面談 ")], [event("f", minutes: 61)]])
-        // Equal events inside one source stay, and the place of the other source is kept.
-        XCTAssertEqual(merged.map(\.id), ["a", "b", "d", "e"])
-        XCTAssertEqual(merged.map(\.location), ["架空室", nil, nil, nil])
-        XCTAssertEqual(PersonalEvent.merged([[], []]), [])
+        let merged = PersonalEvent.merged(device: [event("a"), event("b")], registered: [
+            [event("c", location: "架空室"), event("d", minutes: 61), event("e", "架空面談 ")], [event("f", minutes: 61, location: "架空教室")]])
+        // Only an event of the device stands for another one, and the place of that one is kept.
+        XCTAssertEqual(merged.map(\.id), ["a", "b", "d", "e", "f"])
+        XCTAssertEqual(merged.map(\.location), ["架空室", nil, nil, nil, "架空教室"])
+        XCTAssertEqual(PersonalEvent.merged(device: [], registered: []), [])
         // Names which only look the same are different ones.
         var spaced = event("g")
         spaced.name = "架空  面談"
-        XCTAssertEqual(PersonalEvent.merged([[event("a")], [spaced]]).count, 2)
+        XCTAssertEqual(PersonalEvent.merged(device: [event("a")], registered: [[spaced]]).count, 2)
     }
 }
 

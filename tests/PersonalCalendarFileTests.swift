@@ -141,6 +141,33 @@ final class PersonalCalendarFileTests: XCTestCase {
         XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00", "04-02 09:00/04-02 09:00", "04-03 13:00/04-03 13:00"])
     }
 
+    /// Outlook writes whole days as midnights of the calendar's zone, and their exceptions in UTC.
+    func testExceptionsOfWholeDaysFollowTheCalendarsZone() throws {
+        let day = "UID:a\nDTSTART;TZID=Tokyo Standard Time:20320401T000000\nDTEND;TZID=Tokyo Standard Time:20320402T000000\nX-MICROSOFT-CDO-ALLDAYEVENT:TRUE\n"
+        for (lines, expected) in [("RRULE:FREQ=DAILY;COUNT=3\nEXDATE:20320401T150000Z", ["04-01/04-01", "04-03/04-03"]),
+                                  ("RRULE:FREQ=DAILY;UNTIL=20320402T150000Z", ["04-01/04-01", "04-02/04-02", "04-03/04-03"]),
+                                  ("RDATE:20320404T150000Z", ["04-01/04-01", "04-05/04-05"])] {
+            let file = try calendar(day + lines)
+            XCTAssertEqual(file.unreadable, 0, lines)
+            XCTAssertEqual(try events(file).events.map(text), expected, lines)
+        }
+        let moved = try calendar(day + "RRULE:FREQ=DAILY;COUNT=3", "UID:a\nRECURRENCE-ID:20320401T150000Z\nDTSTART;TZID=Tokyo Standard Time:20320402T100000")
+        XCTAssertEqual(try events(moved).events.map(text), ["04-01/04-01", "04-03/04-03", "04-02 10:00/04-02 10:00"])
+        for zone in [CalendarZone.fixed(-18_000), try XCTUnwrap(.known("America/New_York")),
+                     .described([.init(local: .init(seconds: 0), from: -18_000, to: -14_400), .init(local: .init(seconds: 40_000_000), from: -14_400, to: -18_000)])] {
+            for moment in [10_000_000, 30_000_000, 50_000_000] { XCTAssertEqual(zone.moment(zone.local(at: moment)), moment) }
+        }
+    }
+
+    func testAnUnreadableChangeStillEndsTheStartItReplaces() throws {
+        let master = "UID:a\nDTSTART:20320401T090000\nRRULE:FREQ=DAILY;COUNT=3"
+        for (lines, unreadable) in [("STATUS:CANCELLED", 0), ("DTSTART:broken", 1)] {
+            let file = try calendar(master, "UID:a\nRECURRENCE-ID:20320402T090000\n" + lines)
+            XCTAssertEqual(file.unreadable, unreadable, lines)
+            XCTAssertEqual(try events(file).events.map(text), ["04-01 09:00/04-01 09:00", "04-03 09:00/04-03 09:00"], lines)
+        }
+    }
+
     func testAnotherStartKeepsItsOwnLength() throws {
         let file = try calendar("UID:a\nDTSTART:20320401T090000\nDURATION:PT1H\nRDATE;VALUE=PERIOD:20320405T090000/20320416T090000")
         XCTAssertEqual(try events(file, "2032-04-12", "2032-04-19").events.map(text), ["04-05 09:00/04-16 09:00"])
@@ -151,7 +178,7 @@ final class PersonalCalendarFileTests: XCTestCase {
         var kept = Data()
         let source = "BEGIN:VCALENDAR\r\nX-WR-CALNAME:https://calendar.example.invalid/sec\r\n ret.ics\r\nSOURCE;VALUE=URI:https://calendar.example.invalid/secret.ics\r\n"
             + "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20320401T090000\r\nSUMMARY:架空\r\n 面談\r\nDESCRIPTION:架空説明\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-        let file = try CalendarFile(Data(source.utf8), without: "calendar.example.invalid/secret.ics", kept: { kept = $0 })
+        let file = try CalendarFile(Data(source.utf8), without: ["calendar.example.invalid/secret.ics"], kept: { kept = $0 })
         XCTAssertNil(file.name)
         let text = String(decoding: kept, as: UTF8.self)
         XCTAssertFalse(text.contains("secret") || text.contains("架空説明"), text)
