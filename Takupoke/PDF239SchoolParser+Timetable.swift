@@ -174,7 +174,9 @@ enum PDFTimetableRowTop {
         let upperText = glyphs.filter { $0.cx > left && row.top < $0.cy && $0.cy < labelY }
         func isHeading(_ line: [Double?]) -> Bool {
             guard let bottom = line.compactMap({ $0 }).min() else { return false }
-            let text = PDF239SchoolParser.key(PDF239Grid.rows(upperText.filter { $0.cy < bottom }).joined().map(\.text).joined())
+            // The words above an earlier line belong to that one.
+            let earlier = shared.filter { count($0) * 2 >= columns.count }.compactMap { $0.compactMap { $0 }.max() }.filter { $0 < bottom - 3 }.max() ?? row.top
+            let text = PDF239SchoolParser.key(PDF239Grid.rows(upperText.filter { earlier < $0.cy && $0.cy < bottom }).joined().map(\.text).joined())
             return text.range(of: "時+限+|限+目+|校+時+|コ+マ+|^[0-9・･~〜,-]*$", options: .regularExpression) != nil
         }
         let header = withFirst.first(where: upper) ?? shared.first { count($0) * 4 >= columns.count * 3 && upper($0) && isHeading($0) } ?? withFirst.first

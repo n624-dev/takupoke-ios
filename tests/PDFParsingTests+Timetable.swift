@@ -164,6 +164,13 @@ extension PDFParsingTests {
         let lessons = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "1_ZZ" }
         for subject in ["架空科目U", "架空科目V"] { XCTAssertEqual(lessons.filter { $0.names.subject == subject }.count, 32, subject) }
         XCTAssertFalse(lessons.contains { $0.sourceText.contains("時限") })
+        // The lower line of the band can have a gap in the first period.
+        var gap = page
+        gap.lines.removeAll { $0.horizontal && $0.y1 == 90 }
+        gap.lines.append(h(90, 140, 900))
+        let upper = try PDFSchoolParser.parse([gap], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons.filter { $0.className == "1_ZZ" }
+        for subject in ["架空科目U", "架空科目V"] { XCTAssertEqual(upper.filter { $0.names.subject == subject }.count, 32, subject) }
+        XCTAssertFalse(upper.contains { $0.sourceText.contains("時限") })
         // Without that band the divider ends no header either.
         page.lines.removeAll { $0.horizontal && $0.y1 == 90 }
         page.glyphs.removeAll { abs($0.cy - 85) < 1 }

@@ -657,38 +657,64 @@ struct OwnCalendarAddress: Sendable {
             if line[value] == UInt8(ascii: "\"") { quoted.toggle() }
             value += 1
         }
-        var result = Array(line[...first]), run: [UInt8] = [], cuts: [Int] = [], index = first + 1
-        func end() {
+        var result = Array(line[...first]), run: [UInt8] = [], cuts: [Int] = [], isBehindHost = false, index = first + 1
+        /// True when the address ended before the end of the run: what follows it is read again.
+        func end() -> Bool {
             // The address can also end before a word which is one of its own.
             let length = cuts.isEmpty ? run.count : ([run.count] + cuts.reversed()).first { holds(Array(run[..<$0])) } ?? run.count
-            result += cleared(Array(run[..<length]), marks: name == "UID" && index > value) + run[length...]
+            result += cleared(Array(run[..<length]), marks: name == "UID" && index > value)
+            let rest = run.count - length
+            index -= rest
             run.removeAll(keepingCapacity: true)
             cuts.removeAll(keepingCapacity: true)
+            isBehindHost = false
+            return rest > 0
         }
-        while index < line.count {
+        while true {
+            if index >= line.count {
+                if end() { continue }
+                return result
+            }
             let byte = line[index], next = index + 1 < line.count ? line[index + 1] : 0
             if byte == UInt8(ascii: "\\"), next == UInt8(ascii: "n") || next == UInt8(ascii: "N") {
-                end()
+                if end() { continue }
                 result += [byte, next]
                 index += 2
                 continue
             }
-            // A word of the address goes on with it, but only behind its host.
-            if byte >= 127, index != value, !run.isEmpty, cuts.count <= wordCount, let word = words.first(where: { line[index...].starts(with: $0) }),
-               !cuts.isEmpty || Self.canonical(String(decoding: run, as: UTF8.self)).contains(host) {
-                cuts.append(run.count)
-                run += word
-                index += word.count
-                continue
+            // The name of a folder or file, and a word of the address, go on with an address, but only behind its host.
+            if byte >= 127, index != value, !run.isEmpty {
+                let name = run.last == UInt8(ascii: "/") ? Self.nameLength(line[index...]) : nil
+                let word = cuts.count <= wordCount ? words.first { line[index...].starts(with: $0) } : nil
+                if name != nil || word != nil, !isBehindHost { isBehindHost = Self.canonical(String(decoding: run, as: UTF8.self)).contains(host) }
+                if isBehindHost, let length = name ?? word?.count {
+                    if name == nil { cuts.append(run.count) }
+                    run += line[index..<(index + length)]
+                    index += length
+                    continue
+                }
             }
             if index == value || byte <= 32 || byte >= 127 || [UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(byte) {
-                end()
+                if end() { continue }
                 result.append(byte)
             } else { run.append(byte) }
             index += 1
         }
-        end()
-        return result
+    }
+
+    /// The bytes of a name behind a slash which is no word of a sentence: a file type or another part of the path follows it.
+    private static func nameLength(_ rest: ArraySlice<UInt8>) -> Int? {
+        let text = String(decoding: rest.prefix(1024).prefix { $0 > 32 && ![UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">")].contains($0) }, as: UTF8.self)
+        var length = 0, brackets = false
+        for index in text.indices {
+            let character = text[index], next = text[index...].dropFirst().first
+            if character == "." { return next.map { $0.isASCII && $0.isLetter } == true ? length : nil }
+            if character == "/" { return !brackets && next.map { $0.isLetter || $0.isNumber || $0 == "%" } == true ? length : nil }
+            if "（）［］【】〔〕()".contains(character) { brackets = true }
+            else if !character.isLetter && !character.isNumber && !"-_%~+@・".contains(character) { return nil }
+            length += character.utf8.count
+        }
+        return nil
     }
 
     /// The run without the address. Plain words joined before it by a colon stay, and everything after it goes: an address can

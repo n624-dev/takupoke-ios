@@ -740,7 +740,7 @@ final class SpecialScheduleTests: XCTestCase {
 
     /// 2月 stands at the end of 12月 too, but that note speaks of other days.
     func testANoteAboutDecemberDoesNotGiveTheTimesOfFebruary() throws {
-        for (scope, usual, before, valid) in [("2", "2", "", true), ("2", "12", "", false), ("12", "2", "", false), ("2", "2", "1", true)] {
+        for (scope, usual, before, valid) in [("2", "2", "", true), ("2", "12", "", false), ("12", "2", "", false), ("2", "2", "1", true), ("2", "2", "①", true), ("2", "１２", "", false)] {
             var page = returnPageWithSplitCell()
             page.glyphs.removeAll { ($0.y == 70 && $0.x >= 140) || $0.y == 650 || $0.y == 670 }
             func write(_ value: String, x: Double, y: Double) {
@@ -751,8 +751,8 @@ final class SpecialScheduleTests: XCTestCase {
             for day in 0..<5 { write("2/\(day + 1)", x: 150 + Double(day * 8) * 40, y: 70) }
             write("\(scope)月1日の時間割は以下のとおりです。", x: 1300, y: 650)
             write("\(usual)月2日~5日は通常の授業日どおりの授業時間です。", x: 1300, y: 670)
-            // A number further left in the same row belongs to another text.
-            write(before, x: 1200, y: 670)
+            // A number further left in the same row belongs to another text, and so does the number of a note.
+            write(before, x: before == "①" ? 1296 : 1200, y: 670)
             func parse() throws -> SpecialScheduleAnalysis {
                 try SpecialScheduleParser.parse([page], kind: .examReturn, digest: "fictional", name: "fictional.pdf")
             }

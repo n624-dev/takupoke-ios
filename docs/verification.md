@@ -1,3 +1,11 @@
+## 2026-12-27 66873423 のレビュー後の修正
+
+- LinuxのCI（51973009460、`66873423`）は失敗（Swift 1,055件のうち `testOnlyTheSecretPartsOfTheAddressAreTakenOut` の1例。Python 610件は成功）。日本語をはさんで登録用のURLが2回続くと、2つ目が残っていた。1つ目を取り除いた後の文字を読み直す。
+- カレンダーのファイル（どれも公開していない不具合）：登録用のURLの下にある `架空資料.pdf` のような日本語名のファイルのリンクは残す。日本語の一部だけが `%` の形で書かれた登録用のURLも取り除く。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`。
+- 一番上のクラス：見出しの帯の線と授業の区切り線のどちらも月曜1限にない表で、上の授業が消えていた（公開していない不具合）。見出しの文字は、すぐ上の線との間だけで探す。`testShortUpperLessonsUnderALowHeaderBandAreKept`。
+- 試験返却：注記の前に `①` のような番号があると、番号を月の数字とみなして読み取りを拒否していた（公開していない不具合）。`testANoteAboutDecemberDoesNotGiveTheTimesOfFebruary`。
+- 残したもの：「12月」の1と2が別の行に分かれた注記は「2月」と読む（公開版と同じ）。前の行の終わりの数字は別の文のことが多く、拒否すると正しい資料が読めなくなる。
+
 ## 2026-12-27 a3617f5f のレビュー後の修正
 
 - LinuxのCI（51966852962、`a3617f5f`）は成功（Swift 1,052件、Python 610件）。

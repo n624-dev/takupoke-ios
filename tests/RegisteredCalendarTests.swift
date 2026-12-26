@@ -94,6 +94,8 @@ final class RegisteredCalendarTests: XCTestCase {
             ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox", false),
             ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活の予定", false),
             ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox部活calendar.example.invalid/部活/9Z3k7F2qPox", false),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活https://calendar.example.invalid/部活/9Z3k7F2qPox部活", false),
+            ("https://calendar.example.invalid/feed?name=%E9%83%A8%E6%B4%BB&t=short", "https://calendar.example.invalid/feed?name=部活&t=short部活https://calendar.example.invalid/feed?name=部活&t=short部活https://calendar.example.invalid/feed?name=部活&t=short", false),
             ("https://calendar.example.invalid/%E3%83%97%E3%83%AD/9Z3k7F2qPox", "https://calendar.example.invalid/フ\u{309A}ロ/9Z3k7F2qPox", false),
             ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部活/rooms/A", true),
             ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "部活と架空学校行事", true),
@@ -101,6 +103,13 @@ final class RegisteredCalendarTests: XCTestCase {
             ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar%5B1%5D.pdf", true),
             ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/%E3%80%902032%E3%80%91.pdf", true),
             ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/[A]", false),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料.pdf", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料（1）.pdf", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/架空資料/A", true),
+            ("https://school.example.invalid/calendar", "https://school.example.invalid/calendar/から。", false),
+            ("https://calendar.example.invalid/share/9Z3k7F2qPox/", "https://calendar.example.invalid/share/9Z3k7F2qPox/またはhttps://school.example.invalid/A", false),
+            ("https://calendar.example.invalid/%E9%83%A8%E6%B4%BB/9Z3k7F2qPox", "https://calendar.example.invalid/部%E6%B4%BB/9Z3k7F2qPox", false),
+            ("https://calendar.example.invalid/feed?name=%E9%83%A8%E6%B4%BB&t=short", "https://calendar.example.invalid/feed?name=部活&t=short", false),
             ("https://calendar.example.invalid/feed?name=%E5%AD%A6%E6%A0%A1", "架空学校行事", true)
         ] {
             let library = library(Secrets(), Feed(Self.calendar(title)))

@@ -204,14 +204,18 @@ extension PDF239SpecialScheduleParser {
         let text = rows.map { row in
             var parts = [""], last: PDFGlyph?
             for glyph in row {
-                // What stands apart in the same row is another text.
-                if let last, glyph.x - last.x - last.width > last.height { parts.append("") }
+                // What stands apart in the same row is another text. A number such as ① is no digit of a date.
+                let isDigit = glyph.text.unicodeScalars.allSatisfy { $0.properties.generalCategory == .decimalNumber }
+                let isApart = !isDigit && (PDF239SchoolParser.key(glyph.text).isEmpty || PDF239SchoolParser.key(glyph.text).contains { $0.isNumber })
+                if isApart || last.map({ glyph.x - $0.x - $0.width > $0.height / 2 }) == true { parts.append("") }
                 parts[parts.count - 1] += glyph.text
+                if isApart { parts.append("") }
                 last = glyph
             }
             return parts.map(PDF239SchoolParser.key).joined(separator: "\n")
         }.joined(separator: "\n").replacingOccurrences(of: "～", with: "~").replacingOccurrences(of: "〜", with: "~")
         let pattern = phrase.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\n*")
+        // A month over two rows is not looked for: what ends the row before is mostly another text.
         return text.range(of: "(?<![0-9])" + pattern, options: .regularExpression) != nil
     }
 
