@@ -2080,6 +2080,32 @@
         "position": "current"
       }
     ],
+    "testACalendarAddedByItsAddressShowsItsEventsWithoutTheLink": [
+      {
+        "id": "registered-calendar-address-error",
+        "screen": "Add a calendar by URL",
+        "state": "unencrypted-address-refused",
+        "position": "current"
+      },
+      {
+        "id": "registered-calendar-settings",
+        "screen": "Personal events settings",
+        "state": "registered-calendar",
+        "position": "current"
+      },
+      {
+        "id": "registered-calendar-timetable",
+        "screen": "Week timetable",
+        "state": "registered-calendar-event",
+        "position": "current"
+      },
+      {
+        "id": "registered-calendar-details",
+        "screen": "Registered calendar",
+        "state": "remove-action",
+        "position": "current"
+      }
+    ],
     "testDuoInnerPartlyOpenBookSplitsTheTimetableAtTheFold": [
       {
         "id": "duo-inner-timetable-book",
@@ -2528,6 +2554,10 @@
     "personal-events-filled",
     "personal-events-layer-off",
     "personal-events-home",
+    "registered-calendar-address-error",
+    "registered-calendar-settings",
+    "registered-calendar-timetable",
+    "registered-calendar-details",
     "main-home-portrait",
     "main-home-landscape",
     "main-links-portrait",

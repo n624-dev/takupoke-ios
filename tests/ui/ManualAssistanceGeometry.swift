@@ -37,6 +37,12 @@ struct ManualScrollNavigation {
         }
         if let direction=Self.direction(owner,viewport:viewport)
             ?? Self.direction(target,viewport:viewport) { upward=direction }
+        // 51980892665: a target cut by the lower edge was carried past the upper edge by a drag of
+        // the whole viewport, and the lazy List dropped it. Move a target seen below only to the center.
+        if upward,let target,Self.direction(target,viewport:viewport)==true,
+           target.height<=viewport.height,target.minY<viewport.maxY {
+            return viewport.midY-target.midY
+        }
         // Unknown/zero/infinite/in-viewport geometry keeps the last direction,
         // including the one bounded no-progress reversal.
         return nil

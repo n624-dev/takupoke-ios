@@ -1,3 +1,7 @@
+## 2026-12-27 短いCI 51980892665 の結果
+
+`ac28ca42` の [短いCI](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665)（試行2）は、27件のMacのジョブのうち23件が成功し、4件が失敗した。アプリの不具合は見つかっていない。失敗の内容とテスト側の修正は `docs/ui-test-failures.md` の「短いCI 51980892665 の失敗」にある。修正のMacでの確認は、まだしていない。
+
 ## 2026-12-27 Androidから共有された4件の確認
 
 - 直したもの（公開版にもある不具合）：試験・返却の自動更新で、読み取った結果を端末に保存できないと、ファイルを取得できなかったと表示していた。「PDF解析結果を保存できませんでした。」と表示する。次の確認でもう一度読むのは前と同じ。復旧した試験の時刻の確認も、保存の失敗の後にやり直す（`test_special_provider_refresh_keeps_cancellation_separate_from_failure`、`testSelectedPDFAndFailurePersistWithoutReplacingPreviousAnalysis`）。

@@ -49,6 +49,18 @@ final class GeometryControls:XCTestCase {
   XCTAssertNil(state.locate(target:.infinite,owner:nil,viewport:area,needsHitRegion:true))
   XCTAssertNil(state.locate(target:centered,owner:nil,viewport:area))
  }
+ func testTargetCutByTheLowerEdgeMovesToTheCenterInsteadOfPastTheUpperEdge() {
+  let area=CGRect(x:0,y:141,width:393,height:699)
+  let cut=CGRect(x:16,y:782.667,width:361,height:74.667)
+  var state=ManualScrollNavigation()
+  let delta=state.locate(target:cut,owner:nil,viewport:area)
+  XCTAssertNotNil(delta);XCTAssertTrue(state.upward)
+  XCTAssertTrue(area.contains(cut.offsetBy(dx:0,dy:delta ?? 0)))
+  XCTAssertNil(state.locate(target:.init(x:16,y:900,width:361,height:74.667),owner:nil,viewport:area))
+  XCTAssertTrue(state.upward)
+  XCTAssertNil(state.locate(target:cut,owner:.init(x:16,y:60,width:361,height:75),viewport:area))
+  XCTAssertFalse(state.upward)
+ }
  func testVisibleCandidateSkipsInViewportUnhittableFirstMatch() {
   let area=CGRect(x:0,y:141,width:393,height:699)
   let frames=[CGRect(x:32,y:215.33,width:48,height:20.33),CGRect(x:32,y:310.33,width:48,height:20.33),CGRect(x:32,y:405.33,width:48,height:20.33)]

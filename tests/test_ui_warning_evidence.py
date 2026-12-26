@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import struct
 import subprocess
@@ -225,6 +226,15 @@ class ScreenshotEvidenceTests(unittest.TestCase):
         self.assertEqual(len(set(expected)), len(expected))
         self.assertTrue(registered.keys() <= set(expected))
         self.assertTrue(all(entry["screen"] and entry["state"] and entry["position"] for _, entry in registered.values()))
+
+    def test_every_literal_capture_in_the_ui_tests_is_registered(self):
+        # 51980892665: every test passed, and the jobs still failed because four new captures were not registered.
+        registered = evidence.checkpoints()
+        for path in sorted((Path(evidence.ROOT) / "tests/ui").glob("*.swift")):
+            names = re.findall(r'captureWarningEvidence\(\s*"([^"\\]+)"\s*,', path.read_text(encoding="utf-8"))
+            for name in names:
+                with self.subTest(file=path.name, capture=name):
+                    self.assertIn(name, registered)
 
     def test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes(self):
         registered = evidence.checkpoints()

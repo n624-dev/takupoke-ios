@@ -1,3 +1,18 @@
+## 短いCI 51980892665 の失敗（2026-12-27）
+
+`ac28ca42`、[実行 51980892665](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665)。どれもアプリではなくテスト側を直した。Macでは未確認。
+
+- 試行1の Distribution tests：610件が587秒で全部成功した後、10分の期限を数秒過ぎて打ち切られ、画面には「キャンセル」と出た。Macのジョブは始まっていない。以前の3回は422〜532秒。期限を15分にした。
+- 試行2の UI B（iOS [26](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665/job/160724325716)・[27](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665/job/160724325687)）：テストは全部通ったが、`ui_warning_evidence.py` が `Unregistered evidence for a selected test: registered-calendar-details` で止まった。URLで追加したカレンダーのテストが撮る4枚を `tests/ui-warning-evidence.json` に登録していなかった。4枚を登録し、名前を直接書いた撮影がすべて登録済みかを `test_ui_warning_evidence.py` で確かめる。
+- `testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer`、`ApplicationChecks+Timetable.swift:1616`（iOS 27.2）：
+  - [localization-27-errors-B](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665/job/160724464483) は2回とも `personal-events-enabled`、UI B の iOS 27 は1回目だけ `personal-events-widgets` のスイッチが、押しても「0」のままだった。
+  - 接触の開始と終了（67ms）は、どちらもスイッチの位置でアプリに届いた。同じ位置・同じ長さの接触で切り替わった回もある。切り替わらなかった理由は確定していない。
+  - 照合：`tapNativeSwitch|short-contact-50ms|thumb-drag`。通知・行の除外・AIのスイッチと同じ形。同じように、つまみを0.33秒で動かす操作にした。値が変わることの確認はそのまま。
+- `testOneCorrectionRequiresUncheckedAcknowledgementAndSurvivesBackground`、`ManualAssistanceChecks+Navigation.swift:363`（[iOS 27 英語](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665/job/160724464345)、2回とも）：
+  - 探している文が画面の下端で半分だけ見えていた（y 782〜857、見える範囲は840まで）。そこで画面1つ分を動かしたため、文が上へ通り過ぎて一覧から消え、16回の操作では戻れなかった。
+  - 照合：`No safe visible hit region|MANUAL-SCROLL`。下端で切れている目標は、画面の中央までだけ動かす。回数の上限と、文の確認はそのまま。
+- やり直しで成功：`testChangedOriginalCannotSubmitOrReplaceLastGood`、`SimulatorIdentityTestCase.swift:76`（[iOS 26 英語](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665/job/160724464427)）。画面の撮影が時間切れになった。変更なし。
+
 ## 通知の許可画面が、Simulatorの起動直後は4回とも出なかった（2026-12-25）
 
 `89c0dfed`、[全体CI 51789628060](https://github.com/n624-dev/takupoke-ios/actions/runs/51789628060)、iPhone 16／iOS 27.2。

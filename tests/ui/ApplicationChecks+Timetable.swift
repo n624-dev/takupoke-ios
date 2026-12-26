@@ -1611,7 +1611,8 @@ extension ApplicationChecks {
             XCTAssertTrue(control.waitForExistence(timeout: 10), app.debugDescription)
             _ = visible(control, navigation: personal, searchEarlierRows: identifier == "personal-events-enabled")
             XCTAssertEqual(control.value as? String, on ? "0" : "1", identifier)
-            tapNativeSwitch(control, navigation: personal)
+            // 51980892665: a short contact of the usual 67ms ended on this switch without changing it.
+            tapNativeSwitch(control, navigation: personal, thumbDragDuration: 0.33)
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"), object: control)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed, app.debugDescription)
         }

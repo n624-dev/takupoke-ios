@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`a8d24508a98644221c28b196d2959a590fc12409c57157240ad20f68e1974916`
+`63753495dc78a5ccc53f7ce52489faf312c51bd96782e70e67d7a13a49d77154`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -32,6 +32,7 @@ bash tools/test-manual-ui.sh
 - `test_real_sized_notice_crop_passes_collection_and_archive_review`
 - `test_switched_notifications_bind_each_native_locale_png_and_exact_probe`
 - `test_screen_catalog_uses_known_cases_and_keeps_pending_routes_explicit`
+- `test_every_literal_capture_in_the_ui_tests_is_registered`
 - `test_positive_week_evidence_keeps_distinct_viewports_and_text_sizes`
 - `test_scrolled_se_lesson_collection_and_review_require_the_exact_language_profile`
 - `test_scrolled_se_lesson_is_required_in_both_small_language_groups_only`
