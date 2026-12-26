@@ -183,19 +183,23 @@ enum PDFTimetableRowTop {
         let part = sharedPart(of: min(height, abs(labelY - y) * 2))
         // Below the last class no other class can own a lesson: every period ends at its own lowest line.
         if !betweenClasses && y > labelY {
-            let sides = inner.isEmpty ? [] : lines.filter(\.vertical).sorted { $0.y1 < $1.y1 }
+            let sides = inner.isEmpty ? [] : lines.filter(\.vertical).sorted { $0.y2 > $1.y2 }
             return columns.indices.map { index in
                 let x = columns[index], near = all[index].filter { $0 <= y && y - $0 <= 10 }.max() ?? y
-                guard !own[index], let next = all[index].filter({ $0 > y }).min() else { return own[index] ? y : near }
+                guard !own[index] else { return y }
                 // The cell at the class line is read down to its own lower line. A line further down only belongs to it
-                // when the borders of this period go on that far, possibly in parts which touch.
-                func reaches(_ border: Double?) -> Bool {
-                    guard let border else { return false }
-                    return sides.filter { abs($0.x1 - border) <= 0.5 && $0.y2 > near - 1 }
-                        .reduce(near) { $1.y1 <= $0 + 1 ? max($0, $1.y2) : $0 } >= next - 1
+                // when the borders beside that line go up to the cell, possibly in parts which touch, and the line fills
+                // the space between them. Some periods can share the cell; what spans all of them is not a lesson.
+                func encloses(_ next: Double) -> Bool {
+                    let beside = sides.filter { $0.y1 <= next - 1 && next - 1 <= $0.y2 }.map(\.x1)
+                    guard let left = beside.filter({ $0 < x }).max(), let right = beside.filter({ $0 > x }).min(),
+                          columns.contains(where: { $0 < left || right < $0 }) else { return false }
+                    let drawn = inner.filter { abs($0.y1 - next) <= 1 }.sorted { $0.x1 < $1.x1 }
+                    return drawn.reduce(left) { $1.x1 <= $0 + 1 ? max($0, $1.x2) : $0 } >= right - 1 && [left, right].allSatisfy { border in
+                        sides.filter { abs($0.x1 - border) <= 1 }.reduce(next - 1) { $1.y2 >= $0 - 1 ? min($0, $1.y1) : $0 } <= near + 1
+                    }
                 }
-                let beside = sides.filter { $0.y1 <= near - 1 && near - 1 <= $0.y2 }.map(\.x1)
-                return next - y <= 10 || (reaches(beside.filter { $0 < x }.max()) && reaches(beside.filter { $0 > x }.min())) ? y : near
+                return all[index].contains { $0 > y && ($0 - y <= 10 || encloses($0)) } ? y : near
             }
         }
         // The periods without the class line look for their own. The parts of one line can differ slightly between them.
@@ -203,8 +207,9 @@ enum PDFTimetableRowTop {
             let levels = zip(all, own).map { lines, own in own ? [] : lines.filter { abs($0 - y) <= reach } }
             return Set(levels.joined()).sorted().map { level in
                 let parts = levels.map { $0.filter { level <= $0 && $0 <= level + 1 }.min() }, found = parts.compactMap { $0 }
-                let distances = found.map { abs($0 - y) }
-                return (parts, found.count, distances.min() ?? .infinity, distances.max() ?? .infinity)
+                // The furthest part counts also when the line is looked for from a nearer one.
+                let furthest = levels.joined().filter { abs($0 - level) <= 1 }.map { abs($0 - y) }.max()
+                return (parts, found.count, found.map { abs($0 - y) }.min() ?? .infinity, furthest ?? .infinity)
             }.filter { level in
                 // Further off most of all periods must have the line: such a line of a few periods divides their lesson.
                 level.count * 2 > columns.count - owners && (level.count + owners) * 2 > columns.count &&

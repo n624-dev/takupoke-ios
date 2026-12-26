@@ -1,3 +1,12 @@
+## 2026-12-26 df56918b のレビュー後の修正
+
+- LinuxのCI（51939944558、`df56918b`）は成功（Swift 1,037件、Python 610件）。
+- 一番下のクラス：`df56918b` で入り、公開していない不具合を直した。区切り線の下で2つの時限が1つのセルになっているときと、下の縦線が上と少しずれているときに、授業が抜けた。
+  表の下の離れた枠と、全時限を覆う枠は、今までどおり読まない。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 合同授業：区切り線の高さが時限ごとに少し違うとき、近いほうの部分だけで境目と判断しない。`testLessonSharedWithAPartOfTheNeighbouringRowStaysInBothClasses`。
+- 状況の画面から中止した確認も、あとに始まった別の確認の結果を自分の結果にしない。中止した読み込みの状況が年度の切り替えで消えたときは、待ち続けずに中止で終える。`testACancelledRunDoesNotWaitForAReadingThatHangs`。
+- 架空の表4,500枚の読み比べは、前と同じ87件のまま。
+
 ## 2026-12-26 5511c0c0 のレビュー後の修正
 
 - LinuxのCI（51936488952、`5511c0c0`）は成功（Swift 1,037件、Python 610件）。

@@ -217,6 +217,22 @@ extension PDFParsingTests {
             XCTAssertEqual(try PDFSchoolParser.parse([low], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
                 .filter { $0.names.subject == "架空科目V" }.map(\.className), enclosed ? ["AI_3", "AI_3"] : [], "\(bottom) \(enclosed) \(box)")
         }
+        // Two periods can share the cell below the line, and its borders can be drawn a little beside the ones above.
+        // A box between the outer borders and a band over all periods are not a part of the table.
+        for (shift, middle, below) in [(0.0, true, "cell"), (0.6, false, "cell"), (0.6, true, "cell"), (0, true, "lines"), (0, true, "band")] {
+            var merged = timetable()
+            merged.lines.removeAll { $0.horizontal && $0.y1 == 280 }
+            merged.lines += [h(280, 10, 180), h(274, 180, 220), h(280, 220, 900)]
+            if middle { merged.lines.append(v(200, 220, 274)) }
+            switch below {
+            case "cell": merged.lines += [h(292, 180, 220), v(180 + shift, 280, 292), v(220 - shift, 280, 292)]
+            case "lines": merged.lines += [h(292, 180, 220), v(100, 280, 304), v(900, 280, 304)]
+            default: merged.lines += [h(292, 100, 900), v(100, 280, 292), v(900, 280, 292)]
+            }
+            merged.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 283)
+            XCTAssertEqual(try PDFSchoolParser.parse([merged], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+                .filter { $0.names.subject == "架空科目V" }.map(\.className), below == "cell" ? ["AI_3", "AI_3"] : [], "\(shift) \(middle) \(below)")
+        }
         // The line inside its cell can be as high as the lower line of the other periods.
         for (other, inner) in [(274.0, 274.0), (274, 273.4)] {
             for bottom in [280.0, 286, 292] {
@@ -292,6 +308,13 @@ extension PDFParsingTests {
             let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
             XCTAssertEqual(Set(result.lessons.filter { $0.names.subject == "架空科目W" }.map(\.className)), ["1_ZZ", "2_YY"], "\(label) \(band) \(other)")
         }
+        // Three of the four parts are a little nearer than the first one.
+        var uneven = timetable()
+        uneven.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+        uneven.lines += [h(160, 10, 180), h(160, 260, 900), h(142.5, 180, 200), h(143.4, 200, 260)]
+        uneven.glyphs += text("架空科目W", x: 184, y: 181)
+        XCTAssertEqual(Set(try PDFSchoolParser.parse([uneven], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+            .filter { $0.names.subject == "架空科目W" }.map(\.className)), ["1_ZZ", "2_YY"])
     }
 
     /// Periods whose line lies on the class line keep it although most periods share another one.

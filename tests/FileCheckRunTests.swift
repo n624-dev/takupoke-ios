@@ -235,9 +235,22 @@ final class FileCheckRunTests: XCTestCase {
         let later = status(.unchanged, startedAfter: 8)
         stopped.adopt(operations: [.timetable: (later.requestID, later.startedAt)])
         stopped.update(statuses: [.timetable: later])
-        XCTAssertFalse(stopped.isFinished, "another run's check is not the answer")
-        stopped.updateOwn(statuses: [.timetable: held])
-        XCTAssertEqual(stopped.outcome(.timetable), .cancelled)
+        XCTAssertEqual(stopped.outcome(.timetable), .cancelled, "another run's check is not the answer")
         XCTAssertTrue(stopped.isFinished)
+        // The period changed and the pipeline no longer has a status for the reading.
+        var forgotten = FileCheckRun(sources: [.timetable], startedAt: start)
+        forgotten.updateOwn(statuses: [.timetable: status(.access, finished: false)])
+        forgotten.cancel([.timetable])
+        forgotten.update(statuses: [:])
+        XCTAssertEqual(forgotten.outcome(.timetable), .cancelled)
+        XCTAssertTrue(forgotten.isFinished)
+        // The run itself was cancelled while its check was ending, and another check follows.
+        var whole = FileCheckRun(sources: [.timetable], startedAt: start)
+        let ending = status(.cancelled, finished: false)
+        whole.updateOwn(statuses: [.timetable: ending], cancelled: true)
+        XCTAssertFalse(whole.isFinished)
+        whole.adopt(operations: [.timetable: (later.requestID, later.startedAt)])
+        whole.update(statuses: [.timetable: later], ended: [.timetable: [status(.cancelled, request: ending.requestID), later]], cancelled: true)
+        XCTAssertEqual(whole.outcome(.timetable), .cancelled)
     }
 }

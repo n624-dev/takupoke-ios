@@ -53,7 +53,7 @@ struct FileCheckRun: Equatable, Sendable {
     /// A file can have several when a later check starts while an earlier one still retries.
     private(set) var requests: [Source: [UUID]] = [:]
     private var answeredAt: [Source: Date] = [:]
-    /// Files whose operation was stopped from another screen while this run was reading them.
+    /// Files whose operation was stopped, with this run or from another screen, while this run was reading them.
     private var stopped: Set<Source> = []
 
     init(id: UUID = UUID(), sources: [Source], deferred: Set<Source> = [], startedAt: Date = Date()) {
@@ -87,15 +87,17 @@ struct FileCheckRun: Equatable, Sendable {
                          cancelled: Bool = false, at date: Date = Date()) {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
+            if cancelled { stopped.insert(source) }
             guard let status = answer(source, current: statuses[source], ended: ended[source] ?? []) else {
-                if cancelled { outcomes[source] = .cancelled }
+                // A stopped reading without a status (its school year was closed, for example) has nothing left to report.
+                if stopped.contains(source) { outcomes[source] = .cancelled }
                 continue
             }
             if let finished = status.requestFinishedAt { answeredAt[source] = finished }
             // A new selection replaces the file this run was asked to check (#237 ch.8).
             outcomes[source] = status.reason == .selection ? .replaced : Self.outcome(of: status)
             // The reading that was stopped can hang in the file provider. The user does not wait for it.
-            if cancelled || stopped.contains(source), status.isHeldByWorker { outcomes[source] = .cancelled }
+            if stopped.contains(source), status.isHeldByWorker { outcomes[source] = .cancelled }
         }
         if sources.allSatisfy({ outcomes[$0]?.isFinished == true }) {
             finishedAt = answeredAt.values.max().map { max($0, startedAt) } ?? date
