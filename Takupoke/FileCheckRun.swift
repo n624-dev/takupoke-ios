@@ -110,6 +110,9 @@ struct FileCheckRun: Equatable, Sendable {
         let checks = recent.filter { $0.reason == .manual && requests[source]?.contains($0.requestID) == true }
         // The first check that ended is the answer. A later one can already belong to another run.
         guard let own = checks.first(where: { $0.requestFinishedAt != nil && $0.stage != .cancelled }) ?? checks.last else { return selection }
+        // A file selected before the check began is not the file this run was asked to check.
+        if let earlier = recent.first(where: { $0.reason == .selection && [.succeeded, .unchanged].contains($0.stage) }),
+           earlier.startedAt <= own.startedAt { return earlier }
         // Selecting a file stops its check first, so that cancellation is part of the selection.
         return own.stage == .cancelled ? selection ?? own : own
     }

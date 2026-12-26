@@ -114,7 +114,8 @@ final class FileCheckCenter: ObservableObject {
         func open(_ run: FileCheckRun) -> [Source] { sources.filter { run.sources.contains($0) && !run.outcome($0).isFinished } }
         let before = allRuns.filter { !$0.isFinished }.map { ($0.id, open($0)) }
         // An answer that is there already is not a cancellation, but the cancellation itself can be there too.
-        refresh()
+        // The model has already dropped the waiting checks, so a run without an answer is not reported as failed here.
+        refresh(finishing: false)
         if userInitiated {
             for (id, files) in before {
                 guard let run = run(id), files.contains(where: { !run.outcome($0).isFinished || run.outcome($0) == .cancelled }) else { continue }
@@ -169,7 +170,7 @@ final class FileCheckCenter: ObservableObject {
         allRuns.contains { !$0.isFinished }
     }
 
-    private func refresh() {
+    private func refresh(finishing: Bool = true) {
         let observation = FilePipeline.shared.observation
         let statuses = observation.statuses
         let active = observation.activeSources
@@ -184,6 +185,7 @@ final class FileCheckCenter: ObservableObject {
             var run = run
             run.adopt(operations: operations)
             run.update(statuses: statuses, ended: observation.requested, cancelled: cancelled.contains(run.id))
+            guard finishing else { return run }
             // A file that never reached the pipeline while everything is idle has no answer to
             // wait for. A queue that stays idle without moving does not keep the run open forever.
             let stalled = !run.isFinished && idle && active.subtracting(held).isDisjoint(with: run.sources)

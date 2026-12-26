@@ -183,23 +183,27 @@ enum PDFTimetableRowTop {
         let part = sharedPart(of: min(height, abs(labelY - y) * 2))
         // Below the last class no other class can own a lesson: every period ends at its own lowest line.
         if !betweenClasses && y > labelY {
-            let sides = inner.isEmpty ? [] : lines.filter(\.vertical).sorted { $0.y2 > $1.y2 }
+            let lower = lines.filter { $0.horizontal && $0.y1 > y && $0.y1 - y < abs(labelY - y) * 2 }.sorted { $0.x1 < $1.x1 }
+            guard lower.count <= 1000 else { return unchanged }
+            // The lines further down, with the parts which touch put together, and the borders which go on below the class line.
+            var spans: [(y: Double, left: Double, right: Double)] = []
+            for line in lower {
+                if let i = spans.firstIndex(where: { abs($0.y - line.y1) <= 1 && line.x1 <= $0.right + 1 }) { spans[i].right = max(spans[i].right, line.x2) }
+                else { spans.append((line.y1, line.x1, line.x2)) }
+            }
+            let borders = spans.isEmpty ? [] : lines.filter { $0.vertical && $0.y1 <= y + 2 && $0.y2 >= y + 0.5 }.map(\.x1)
             return columns.indices.map { index in
-                let x = columns[index], near = all[index].filter { $0 <= y && y - $0 <= 10 }.max() ?? y
                 guard !own[index] else { return y }
-                // The cell at the class line is read down to its own lower line. A line further down only belongs to it
-                // when the borders beside that line go up to the cell, possibly in parts which touch, and the line fills
-                // the space between them. Some periods can share the cell; what spans all of them is not a lesson.
-                func encloses(_ next: Double) -> Bool {
-                    let beside = sides.filter { $0.y1 <= next - 1 && next - 1 <= $0.y2 }.map(\.x1)
-                    guard let left = beside.filter({ $0 < x }).max(), let right = beside.filter({ $0 > x }).min(),
-                          columns.contains(where: { $0 < left || right < $0 }) else { return false }
-                    let drawn = inner.filter { abs($0.y1 - next) <= 1 }.sorted { $0.x1 < $1.x1 }
-                    return drawn.reduce(left) { $1.x1 <= $0 + 1 ? max($0, $1.x2) : $0 } >= right - 1 && [left, right].allSatisfy { border in
-                        sides.filter { abs($0.x1 - border) <= 1 }.reduce(next - 1) { $1.y2 >= $0 - 1 ? min($0, $1.y1) : $0 } <= near + 1
-                    }
+                let x = columns[index]
+                // The cell at the class line is read down to its own lower line. A line further down only belongs to it when
+                // borders go on to both sides of it. Some periods can share the cell; a band over all of them is not a lesson.
+                let goesOn = spans.contains { span in
+                    guard span.left - 0.8 <= x && x <= span.right + 0.8 else { return false }
+                    let beside = borders.filter { span.left - 1 <= $0 && $0 <= span.right + 1 }
+                    guard let left = beside.filter({ $0 < x }).max(), let right = beside.filter({ $0 > x }).min() else { return span.y - y <= 10 }
+                    return columns.contains { $0 < left || right < $0 }
                 }
-                return all[index].contains { $0 > y && ($0 - y <= 10 || encloses($0)) } ? y : near
+                return goesOn ? y : all[index].filter { $0 <= y && y - $0 <= 10 }.max() ?? y
             }
         }
         // The periods without the class line look for their own. The parts of one line can differ slightly between them.
@@ -241,7 +245,8 @@ enum PDFTimetableRowTop {
     /// A cell which covers most of both rows is a lesson the classes share. So is one which takes a large part of this row.
     static func belongsToNeighbour(_ cell: PDFBox, of row: PDFBox, above: Bool, below: Bool) -> Bool {
         let shared = min(cell.bottom, row.bottom) - max(cell.top, row.top)
-        return shared * 2 < min(cell.bottom - cell.top, row.bottom - row.top) && shared < sharedPart(of: row.bottom - row.top) &&
+        // The line of this period can be the nearest part of a line which is a point further off elsewhere.
+        return shared * 2 < min(cell.bottom - cell.top, row.bottom - row.top) && shared < sharedPart(of: row.bottom - row.top) - 1 &&
             ((above && cell.top < row.top - 1) || (below && cell.bottom > row.bottom + 1))
     }
 }

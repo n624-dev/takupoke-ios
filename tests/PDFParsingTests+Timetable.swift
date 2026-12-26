@@ -219,19 +219,35 @@ extension PDFParsingTests {
         }
         // Two periods can share the cell below the line, and its borders can be drawn a little beside the ones above.
         // A box between the outer borders and a band over all periods are not a part of the table.
-        for (shift, middle, below) in [(0.0, true, "cell"), (0.6, false, "cell"), (0.6, true, "cell"), (0, true, "lines"), (0, true, "band")] {
+        for (shift, middle, below) in [(0.0, true, "cell"), (0.6, false, "cell"), (0.6, true, "cell"), (0, true, "gap"), (0, true, "parts"), (0, true, "lines"), (0, true, "band"), (0, true, "near band")] {
             var merged = timetable()
             merged.lines.removeAll { $0.horizontal && $0.y1 == 280 }
             merged.lines += [h(280, 10, 180), h(274, 180, 220), h(280, 220, 900)]
             if middle { merged.lines.append(v(200, 220, 274)) }
             switch below {
             case "cell": merged.lines += [h(292, 180, 220), v(180 + shift, 280, 292), v(220 - shift, 280, 292)]
+            case "gap": merged.lines += [h(292, 180, 220), v(180, 280, 290.9), v(180, 291.1, 292), v(220, 280, 292)]
+            case "parts": merged.lines += [h(292, 180, 200), h(292.4, 200, 220), v(180, 280, 292), v(220, 280, 292)]
+            case "near band":
+                merged.lines.removeAll { $0.horizontal && $0.y1 == 280 }
+                merged.lines += [h(280, 10, 100), h(274, 100, 900), h(288, 100, 900), v(100, 280, 288), v(900, 280, 288)]
             case "lines": merged.lines += [h(292, 180, 220), v(100, 280, 304), v(900, 280, 304)]
             default: merged.lines += [h(292, 100, 900), v(100, 280, 292), v(900, 280, 292)]
             }
             merged.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 283)
             XCTAssertEqual(try PDFSchoolParser.parse([merged], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
-                .filter { $0.names.subject == "架空科目V" }.map(\.className), below == "cell" ? ["AI_3", "AI_3"] : [], "\(shift) \(middle) \(below)")
+                .filter { $0.names.subject == "架空科目V" }.map(\.className), ["cell", "gap", "parts"].contains(below) ? ["AI_3", "AI_3"] : [], "\(shift) \(middle) \(below)")
+        }
+        // The same in a low row, whose lesson ends as far below as half of the row.
+        for bottom in [294.0, 295, 300] {
+            var short = timetable()
+            short.lines.removeAll { ($0.horizontal && [220, 280].contains($0.y1)) || ($0.vertical && $0.y1 == 100) }
+            short.lines += [h(250, 10, 900), h(280, 10, 180), h(274, 180, 220), h(280, 220, 900), h(bottom, 180, 220)]
+            short.lines += (0...20).map { v(100 + Double($0) * 40, 100, 2...3 ~= $0 ? bottom : 280) }
+            short.glyphs.removeAll { $0.cy > 224 }
+            short.glyphs += text("AI", x: 30, y: 265) + text("3", x: 70, y: 265) + text("架空科目V", x: 184, y: 284)
+            XCTAssertEqual(try PDFSchoolParser.parse([short], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+                .filter { $0.names.subject == "架空科目V" }.map(\.className), ["AI_3", "AI_3"], "\(bottom)")
         }
         // The line inside its cell can be as high as the lower line of the other periods.
         for (other, inner) in [(274.0, 274.0), (274, 273.4)] {
@@ -313,8 +329,10 @@ extension PDFParsingTests {
         uneven.lines.removeAll { $0.horizontal && $0.y1 == 160 }
         uneven.lines += [h(160, 10, 180), h(160, 260, 900), h(142.5, 180, 200), h(143.4, 200, 260)]
         uneven.glyphs += text("架空科目W", x: 184, y: 181)
-        XCTAssertEqual(Set(try PDFSchoolParser.parse([uneven], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
-            .filter { $0.names.subject == "架空科目W" }.map(\.className)), ["1_ZZ", "2_YY"])
+        let both = try PDFSchoolParser.parse([uneven], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+            .filter { $0.names.subject == "架空科目W" }
+        XCTAssertEqual(both.map(\.className).sorted(), ["1_ZZ", "1_ZZ", "2_YY", "2_YY"])
+        XCTAssertEqual(Set(both.filter { $0.className == "1_ZZ" }.map(\.period)).count, 2)
     }
 
     /// Periods whose line lies on the class line keep it although most periods share another one.

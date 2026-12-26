@@ -216,6 +216,25 @@ final class FileCheckRunTests: XCTestCase {
         XCTAssertEqual(run.outcome(.timetable), .replaced)
     }
 
+    func testAFileSelectedBeforeAQueuedCheckBeganIsReportedAsTheSelection() {
+        let selected = status(.succeeded, reason: .selection, startedAfter: 2), checked = status(.unchanged, startedAfter: 8)
+        let stopped = status(.cancelled, startedAfter: 0.5)
+        for ended in [[selected, checked], [stopped, selected, checked]] {
+            var run = FileCheckRun(sources: [.timetable], startedAt: start)
+            if ended.count == 3 { run.adopt(operations: [.timetable: (stopped.requestID, stopped.startedAt)]) }
+            run.adopt(operations: [.timetable: (checked.requestID, checked.startedAt)])
+            run.update(statuses: [.timetable: checked], ended: [.timetable: ended])
+            XCTAssertEqual(run.outcome(.timetable), .replaced)
+        }
+        // A selection that failed leaves the file, and one made after the check ended does not change its answer.
+        for other in [status(.failed, reason: .selection, startedAfter: 2), status(.succeeded, reason: .selection, startedAfter: 20)] {
+            var run = FileCheckRun(sources: [.timetable], startedAt: start)
+            run.adopt(operations: [.timetable: (checked.requestID, checked.startedAt)])
+            run.update(statuses: [.timetable: checked], ended: [.timetable: [other, checked]])
+            XCTAssertEqual(run.outcome(.timetable), .unchanged)
+        }
+    }
+
     func testACancelledRunDoesNotWaitForAReadingThatHangs() {
         var held = status(.cancelled)
         held.waitingForWorker = true
