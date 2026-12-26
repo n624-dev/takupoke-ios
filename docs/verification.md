@@ -5,6 +5,7 @@
   `testLessonsDividedOnMostDaysKeepTheirUpperParts`、`testLessonAboveADivisionOverTheClassNameIsKept`、`testUnevenHeaderBandOfTheFirstClassIsNotALesson`。
 - カレンダーのファイル：登録用のURLは、別の書き方（ポート番号、`/` の有無、`%` の表記）でも取り除き、長い部分はそれだけでも取り除く。関係のないURLは壊さない。`testOnlyTheSecretPartsOfTheAddressAreTakenOut`。
   予定の数の上限は、読めない予定も数え、並び順で結果が変わらないようにした。`testOtherContentIsRejected`。
+- LinuxのCI（51957681667、`ad5f339c`）は失敗。足したテストの変数名が重なり、Swiftのテストをコンパイルできなかった。Pythonの610件は成功。名前を直した。
 
 ## 2026-12-26 6c8a82d5 のレビュー後の修正
 

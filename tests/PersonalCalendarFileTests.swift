@@ -278,8 +278,8 @@ final class PersonalCalendarFileTests: XCTestCase {
         XCTAssertThrowsError(try calendar((0...CalendarFile.maximumEvents).map { "UID:\($0)\nDTSTART:20320401T090000" })) {
             XCTAssertEqual($0 as? CalendarFile.Failure, .tooManyEvents)
         }
-        let full = (0..<CalendarFile.maximumEvents).map { "UID:\($0)\nDTSTART:20320401T090000" }, broken = ["UID:broken\nDTSTART:broken"]
-        for events in [broken + full, full + broken] {
+        let readable = (0..<CalendarFile.maximumEvents).map { "UID:\($0)\nDTSTART:20320401T090000" }, broken = ["UID:broken\nDTSTART:broken"]
+        for events in [broken + readable, readable + broken] {
             XCTAssertThrowsError(try calendar(events)) { XCTAssertEqual($0 as? CalendarFile.Failure, .tooManyEvents) }
         }
     }
