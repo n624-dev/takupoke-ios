@@ -672,7 +672,10 @@ struct ChangeParseAttempt: Codable {
            analysis?.rowSkipConsent == rowSkipConsent { return false }
         if attempt?.sourceDigest == digest, attempt?.defaultYear == defaultYear,
            attempt?.parserVersion == ChangeAnalysis.parserVersion, let failure = attempt?.failure,
-           failure.code != .cancelled && failure.code != .storage && failure.code != .staleConfirmation { return false }
+           failure.code != .cancelled && failure.code != .storage,
+           // With personal corrections, the person has to confirm this file first and reading it again gives the same answer.
+           // Without them, only the confirmation itself was out of date.
+           failure.code != .staleConfirmation || personalSourceIdentity != nil { return false }
         return true
     }
 }

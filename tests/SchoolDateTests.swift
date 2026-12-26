@@ -75,6 +75,13 @@ final class SchoolDateTests: XCTestCase {
         XCTAssertFalse(failure.matches(digest: "fictional", defaultYear: 2033))
         XCTAssertFalse(ChangeParseAttempt.needsAnalysis(digest: "fictional", defaultYear: 2032, analysis: nil, attempt: failure))
         XCTAssertTrue(ChangeParseAttempt.needsAnalysis(digest: "fictional", defaultYear: 2033, analysis: nil, attempt: failure))
+        // The check of an unchanged file does not read it again while the person's corrections wait for confirmation.
+        let waiting = ChangeParseAttempt(date: Date(timeIntervalSince1970: 0), sourceDigest: "fictional", defaultYear: 2032,
+                                         failure: .init(code: .staleConfirmation), parserVersion: ChangeAnalysis.parserVersion)
+        for (digest, identity, expected) in [("fictional", "own" as String?, false), ("fictional", nil, true), ("other", "own", true)] {
+            XCTAssertEqual(ChangeParseAttempt.needsAnalysis(digest: digest, defaultYear: 2032, analysis: nil, attempt: waiting,
+                                                            personalSourceIdentity: identity), expected)
+        }
     }
 
 }

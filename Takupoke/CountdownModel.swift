@@ -209,7 +209,7 @@ final class CountdownModel: ObservableObject {
                     comment: "The target exam changed while a countdown progress date was being edited"), tone: .attention)
                 return false
             }
-            guard accept(current.origin.customDate == replaced) else { return false }
+            guard accept(current.origin.customDate == replaced && (!useUnlinked || next.automatic.unlinkedProgressStart != nil)) else { return false }
             guard date.map({ $0.isValidCalendarDay && $0 < current.goal }) != false else {
                 feedback = .init(title: NSLocalizedString("進捗の起点日は、目標日より前に設定してください。",
                     comment: "Validation of the countdown progress start date"), tone: .attention)

@@ -754,6 +754,8 @@ METHODS
         precondition(!originEdit.save(draft, originEdit: .change(privateExam, date: SchoolDate(day: 12), replacing: nil, useUnlinked: false)))
         precondition(originEdit.store!.saves == 1)
         originEdit.automaticProgress = .init(key: .school("fictional-next"), goal: goal)
+        // Another window discarded the earlier date that this edit applies.
+        precondition(!originEdit.save(draft, originEdit: .change(.school("fictional-next"), date: origin, replacing: nil, useUnlinked: true)))
         precondition(!originEdit.save(originEdit.library.automatic, originEdit: change))
         precondition(originEdit.library.automatic.customOrigins?.first?.key == firstExam && originEdit.store!.saves == 1)
 

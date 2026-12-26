@@ -1,3 +1,15 @@
+## 2026-12-26 5511c0c0 のレビュー後の修正
+
+- LinuxのCI（51936488952、`5511c0c0`）は成功（Swift 1,037件、Python 610件）。
+- 合同授業：一番上のクラスの欄が見出しの帯まで含むときと、区切り線の高さが列ごとに少し違うときも、両方のクラスに残す。`testLessonSharedWithAPartOfTheNeighbouringRowStaysInBothClasses`。
+- 一番下のクラス：表の外側の縦線だけが下へ続いているとき、その下の離れた枠を授業として読まない。その時限の左右の縦線が続いているときだけ、続きを読む。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+- 一番下のクラスで、授業の中の区切り線がほかの時限の下端と同じ高さにある形（Android版の作業から知らされた）は、抜けずに読めた。同じテストに足した。
+  ほかの時限の下端がクラス欄の下の線から10ポイントより離れている表は、公開版と同じく読み取れないというエラーになる。
+- 個人修正の確認を待っている授業変更は、更新確認でファイルが同じだったときも読み直さない。個人修正がなく、確認の操作だけが古くなっていたときは、これまでどおり読み直す。`testUnknownConfiguredYearCannotMatchAttemptOrRequestAutomaticReanalysis`。
+- 中止した確認が、そのあとに始まった別の確認の結果を自分の結果にしない。`testACancelledRunDoesNotWaitForAReadingThatHangs`。
+- 別のウインドウで消した以前の起点日を、編集中のウインドウから戻さない。`test_countdown_only_withdraws_disabled_owners_after_saving`。
+- 架空の表4,500枚の読み比べは、前と同じ87件のまま。
+
 ## 2026-12-26 46e95e3d のレビュー後の修正
 
 - LinuxのCI（51934832210、`46e95e3d`）は成功（Swift 1,037件、Python 610件）。

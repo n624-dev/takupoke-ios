@@ -46,6 +46,10 @@ extension ParsingTests {
             var waiting = library.state
             waiting.changeParseAttempt = .init(date: Date(), sourceDigest: "current", defaultYear: 2026,
                 failure: .init(code: .staleConfirmation), parserVersion: ChangeAnalysis.parserVersion)
+            XCTAssertTrue(MaterialLibrary.needsStoredChangeAnalysis(waiting, defaultYear: 2026), "no corrections to confirm")
+            let index = try XCTUnwrap(waiting.records.firstIndex { $0.kind == .changes })
+            waiting.records[index].source.personalChanges = PersonalChangeSettings(year: 2026,
+                layout: try library.changeEditor(year: 2026).layout, rows: nil, history: [])
             XCTAssertFalse(MaterialLibrary.needsStoredChangeAnalysis(waiting, defaultYear: 2026))
             XCTAssertTrue(MaterialLibrary.needsStoredChangeAnalysis(waiting, defaultYear: 2027))
             XCTAssertNil(library.state.record(for: .timetable))

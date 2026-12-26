@@ -73,7 +73,8 @@ struct FileCheckRun: Equatable, Sendable {
     mutating func adopt(operations: [Source: (id: UUID, startedAt: Date)]) {
         guard !isFinished else { return }
         for source in sources where outcomes[source]?.isFinished != true {
-            guard let operation = operations[source], operation.startedAt >= startedAt else { continue }
+            // After this run's check was stopped, a later one belongs to another run.
+            guard !stopped.contains(source), let operation = operations[source], operation.startedAt >= startedAt else { continue }
             if requests[source]?.contains(operation.id) != true { requests[source, default: []].append(operation.id) }
         }
     }

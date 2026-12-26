@@ -15,8 +15,8 @@ final class FileCheckRunTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 2_000_000_000)
 
     private func status(_ stage: FilePipeline.Stage, reason: FilePipeline.Reason = .manual, startedAfter offset: TimeInterval = 1,
-                        finished: Bool = true, sameContent: Bool = false) -> FilePipeline.Status {
-        var value = FilePipeline.Status(id: UUID(), requestID: UUID(), reason: reason, stage: stage, waitingForWorker: false, attempt: 0,
+                        finished: Bool = true, sameContent: Bool = false, request: UUID = UUID()) -> FilePipeline.Status {
+        var value = FilePipeline.Status(id: UUID(), requestID: request, reason: reason, stage: stage, waitingForWorker: false, attempt: 0,
                                         startedAt: start.addingTimeInterval(offset))
         value.sameContent = sameContent
         if finished {
@@ -115,13 +115,14 @@ final class FileCheckRunTests: XCTestCase {
 
     func testCancellingAModelEndsFilesThatNeverStartedAsCancelled() {
         var run = FileCheckRun(sources: [.timetable, .changes, .exam], deferred: [.changes], startedAt: start)
-        run.updateOwn(statuses: [.timetable: status(.parsing, finished: false)])
+        let reading = status(.parsing, finished: false)
+        run.updateOwn(statuses: [.timetable: reading])
         run.cancel([.timetable, .changes], at: start.addingTimeInterval(4))
         // The running file reports its own end; the waiting one has nothing left to wait for.
         XCTAssertEqual(run.outcome(.timetable), .running(.parsing))
         XCTAssertEqual(run.outcome(.changes), .cancelled)
         XCTAssertEqual(run.outcome(.exam), .pending, "another model's file is not cancelled")
-        run.updateOwn(statuses: [.timetable: status(.cancelled), .exam: status(.unchanged)])
+        run.updateOwn(statuses: [.timetable: status(.cancelled, request: reading.requestID), .exam: status(.unchanged)])
         XCTAssertTrue(run.isFinished)
         XCTAssertEqual(run.resultTone, .neutral)
     }
@@ -228,9 +229,13 @@ final class FileCheckRunTests: XCTestCase {
         XCTAssertTrue(run.isFinished)
         // The same when the file's own screen stopped the operation instead of this run.
         var stopped = FileCheckRun(sources: [.timetable], startedAt: start)
-        stopped.updateOwn(statuses: [.timetable: status(.access, finished: false)])
+        stopped.updateOwn(statuses: [.timetable: status(.access, finished: false, request: held.requestID)])
         stopped.cancel([.timetable])
         XCTAssertFalse(stopped.isFinished)
+        let later = status(.unchanged, startedAfter: 8)
+        stopped.adopt(operations: [.timetable: (later.requestID, later.startedAt)])
+        stopped.update(statuses: [.timetable: later])
+        XCTAssertFalse(stopped.isFinished, "another run's check is not the answer")
         stopped.updateOwn(statuses: [.timetable: held])
         XCTAssertEqual(stopped.outcome(.timetable), .cancelled)
         XCTAssertTrue(stopped.isFinished)

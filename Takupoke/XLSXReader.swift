@@ -177,8 +177,6 @@ extension MaterialLibrary {
                 (attempt?.failure?.code == .unknownAll))
         let oldAnalysis = state.changeAnalysis.map { $0.version < ChangeAnalysis.parserVersion } == true
         guard oldFailure || oldAnalysis else { return false }
-        // This version already found that the person has to confirm the file; reading it again gives the same answer.
-        if attempt?.failure?.code == .staleConfirmation, attempt?.matches(digest: record.digest, defaultYear: defaultYear) == true { return false }
         return ChangeParseAttempt.needsAnalysis(digest: record.digest, defaultYear: defaultYear,
             analysis: state.changeAnalysis, attempt: attempt,
             weekdayConsent: record.source.weekdayConsent, rowSkipConsent: record.source.rowSkipConsent,

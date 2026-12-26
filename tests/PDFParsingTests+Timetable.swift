@@ -211,9 +211,25 @@ extension PDFParsingTests {
             low.lines += [h(280, 10, 180), h(274, 180, 220), h(280, 220, 900), h(bottom, 180, 220)]
             low.lines += [180.0, 220].flatMap { [v($0, enclosed ? 280 : 284, 286), v($0, 286, bottom)] }
             if box { low.lines.append(h(284, 180, 220)) }
+            // The outer borders can go on below the table.
+            if !enclosed { low.lines += [100.0, 900].map { v($0, 280, 304) } }
             low.glyphs += text("架空科目U", x: 184, y: 240) + text("架空科目V", x: 184, y: 287)
             XCTAssertEqual(try PDFSchoolParser.parse([low], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
                 .filter { $0.names.subject == "架空科目V" }.map(\.className), enclosed ? ["AI_3", "AI_3"] : [], "\(bottom) \(enclosed) \(box)")
+        }
+        // The line inside its cell can be as high as the lower line of the other periods.
+        for (other, inner) in [(274.0, 274.0), (274, 273.4)] {
+            for bottom in [280.0, 286, 292] {
+                var level = timetable()
+                level.lines.removeAll { ($0.horizontal && $0.y1 == 280) || ($0.vertical && $0.y1 == 100) }
+                level.lines += [h(280, 10, 100), h(other, 100, 180), h(inner, 180, 220), h(other, 220, 900), h(bottom, 180, 220)]
+                level.lines += (0...20).map { v(100 + Double($0) * 40, 100, 2...3 ~= $0 ? bottom : other) }
+                level.glyphs += text("架空科目U", x: 184, y: 232) + text("架空科目V", x: 184, y: (inner + bottom) / 2)
+                let lessons = try PDFSchoolParser.parse([level], kind: .timetable, digest: "fictional", name: "fictional.pdf").lessons
+                for subject in ["架空科目U", "架空科目V"] {
+                    XCTAssertEqual(Set(lessons.filter { $0.names.subject == subject }.map(\.className)), ["AI_3"], "\(subject) \(other) \(inner) \(bottom)")
+                }
+            }
         }
         // A nearer line of fewer periods and a longer one contradict each other: the class line decides, and no lesson belongs to both classes.
         var two = timetable()
@@ -261,15 +277,20 @@ extension PDFParsingTests {
             let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
             XCTAssertEqual(Set(result.lessons.filter { $0.names.subject == "架空科目W" }.map(\.className)), Set(owners), "\(top)-\(bottom)")
         }
-        // The class name is not exactly at the middle of its row.
-        for label in [127.0, 129, 131, 133] {
+        // The class name is not exactly at the middle of its row, the first class cell spans the header band, or the
+        // parts of the dividing line differ slightly.
+        for (label, band, other) in [(127.0, false, 142.0), (129, false, 142), (130, false, 142.2), (131, false, 142.2), (133, false, 142), (127, true, 142), (130, true, 141.8)] {
             var page = timetable()
             for i in page.glyphs.indices where page.glyphs[i].x < 100 && abs(page.glyphs[i].cy - 130) < 1 { page.glyphs[i].y += label - 130 }
             page.lines.removeAll { $0.horizontal && $0.y1 == 160 }
-            page.lines += [h(160, 10, 180), h(160, 220, 900), h(142, 180, 220)]
+            page.lines += [h(160, 10, 180), h(160, 220, 900), h(142, 180, 200), h(other, 200, 220)]
+            if band {
+                page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+                page.lines.append(h(100, 100, 900))
+            }
             page.glyphs += text("架空科目W", x: 184, y: 181)
             let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
-            XCTAssertEqual(Set(result.lessons.filter { $0.names.subject == "架空科目W" }.map(\.className)), ["1_ZZ", "2_YY"], "\(label)")
+            XCTAssertEqual(Set(result.lessons.filter { $0.names.subject == "架空科目W" }.map(\.className)), ["1_ZZ", "2_YY"], "\(label) \(band) \(other)")
         }
     }
 
