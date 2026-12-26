@@ -1,9 +1,9 @@
 import SwiftUI
 
 extension ChangeEditTable {
-    /// A heading can be left empty; the column still needs a name.
+    /// A heading can be left empty; the column still needs a name. A new layout already holds that name in Japanese.
     func heading(_ column: Int) -> String {
-        headers[column].isEmpty ? String(localized: "列\(column + 1)") : headers[column]
+        headers[column].isEmpty || headers[column] == "列\(column + 1)" ? String(localized: "列\(column + 1)") : headers[column]
     }
 }
 

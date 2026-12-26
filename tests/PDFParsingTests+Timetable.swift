@@ -91,13 +91,13 @@ extension PDFParsingTests {
     /// The header band of the first class is not a lesson even when its lower line is uneven or has gaps.
     func testUnevenHeaderBandOfTheFirstClassIsNotALesson() throws {
         let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
-        for (offset, gaps, divided) in [(0.6, 0, false), (0.6, 0, true), (0, 6, false)] {
+        for (offset, gaps, divided) in [(0.6, 0, false), (0.6, 0, true), (0, 4, false), (0, 4, true)] {
             var page = timetable()
             page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
             for i in 0..<(40 / 2) where i < 20 - gaps {
                 page.lines.append(h(100 + Double(i % 2) * offset, 100 + Double(i) * 40, 140 + Double(i) * 40))
             }
-            page.glyphs += text("架空時限", x: 104, y: 90)
+            page.glyphs += text("架空時限", x: 184, y: 90)
             if divided { page.lines += (0...20).map { v(100 + Double($0) * 40, 80, 100) } }
             let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
             XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names), "offset \(offset) gaps \(gaps) divided \(divided)")
@@ -105,6 +105,29 @@ extension PDFParsingTests {
                 XCTAssertEqual(try parse([page], kind: .timetable).lessons.map(\.names), complete.lessons.map(\.names))
             }
         }
+    }
+
+    /// A lesson line slightly off the class line does not give a class the lessons of its neighbour.
+    func testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons() throws {
+        let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+        for offset in [-2.5, 2.5] {
+            var page = timetable()
+            page.lines.removeAll { $0.horizontal && $0.y1 == 160 }
+            page.lines += [h(160, 10, 100), h(160 + offset, 100, 1100)]
+            let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+            XCTAssertEqual(result.lessons.map(\.className), complete.lessons.map(\.className), "offset \(offset)")
+            XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names), "offset \(offset)")
+            // The certified reader refuses a table whose lines disagree.
+            XCTAssertThrowsError(try parse([page], kind: .timetable))
+        }
+        // Eight periods of the first class have the lower edge of the header band 2.5 points lower.
+        var page = timetable()
+        page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+        page.lines += (0..<20).map { h($0 < 4 ? 102.5 : 100, 100 + Double($0) * 40, 140 + Double($0) * 40) }
+        page.lines += (0...20).map { v(100 + Double($0) * 40, 80, 100) }
+        page.glyphs += text("架空時限", x: 104, y: 90)
+        let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+        XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names))
     }
 
     func testRulesOutsideTheClippedAreaAreNotVisible() {
@@ -115,17 +138,18 @@ extension PDFParsingTests {
         XCTAssertNil(seen(v(220, 100, 160)))
         XCTAssertNil(seen(v(150, 170, 200)))
         XCTAssertNil(seen(h(90, 100, 200)))
-        // The table's own rules lie on the edge of the area, and only their visible part counts.
+        // The table's own rules lie on the edge of the area. Along its length a rule ends exactly at the area.
         XCTAssertEqual(seen(v(200, 100, 160)), [200, 100, 200, 160])
         XCTAssertEqual(seen(v(201, 100, 160)), [201, 100, 201, 160])
-        XCTAssertEqual(seen(v(150, 0, 500)), [150, 98.5, 150, 161.5])
-        XCTAssertEqual(seen(h(120, 0, 500)), [98.5, 120, 201.5, 120])
-        // A wide line reaches into the area from outside; an unknown width is kept whole.
+        XCTAssertEqual(seen(v(150, 0, 500)), [150, 100, 150, 160])
+        XCTAssertEqual(seen(h(120, 0, 500)), [100, 120, 200, 120])
+        // A wide line reaches into the area from outside; a line of unknown width is kept.
         XCTAssertNil(clip.visible(v(202, 100, 160), reach: 1.9))
         XCTAssertNotNil(clip.visible(v(202, 100, 160), reach: 3))
-        XCTAssertEqual(clip.visible(v(900, 0, 5000), reach: .infinity)?.y2, 5000)
+        XCTAssertEqual(clip.visible(v(900, 0, 5000), reach: .infinity)?.y2, 160)
         clip.intersect(left: 300, top: 0, right: 400, bottom: 500)
         XCTAssertNil(seen(h(120, 0, 500)))
+        XCTAssertNil(clip.visible(h(120, 0, 500), reach: .infinity))
     }
 
     func testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract() throws {

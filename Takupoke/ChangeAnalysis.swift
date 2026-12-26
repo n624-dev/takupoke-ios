@@ -462,7 +462,8 @@ extension ChangeAnalysis {
     }
 
     mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
-                                 undoneOriginals: [String: Int] = [:], excludedRows: Set<Int> = [],
+                                 undoneOriginals: [String: Int] = [:], settledOriginals: [String: Int] = [:],
+                                 excludedRows: Set<Int> = [],
                                  excludedOriginals: Set<String> = [],
                                  check: () throws -> Void) throws {
         guard isPartial, let previous else { return }
@@ -479,10 +480,14 @@ extension ChangeAnalysis {
         var seenPeriods = [Identity: Set<Int>]()
         var seenUndated = Set<Identity>()
         let currentIdentities = Set(records.map(Identity.from))
+        let currentFingerprints = Set(currentIdentities.map(\.fingerprint))
+        var acceptedRows = [Int: String]()
+        for record in records { if let row = record.sourceRow { acceptedRows[row] = record.raw_text } }
+        for target in pendingTargets { acceptedRows[target.sourceRow] = nil }
         let retained = try editions.compactMap { edition -> RetainedChangeEdition? in
             var copy = edition
             var originalRows = [String: Set<Int>]()
-            for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals[record.raw_text] != nil {
+            for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals[record.raw_text] != nil || settledOriginals[record.raw_text] != nil {
                 try check()
                 if let row = record.sourceRow { originalRows[record.raw_text, default: []].insert(row) }
             }
@@ -494,17 +499,25 @@ extension ChangeAnalysis {
                     excludedRows.contains($0) || (record.personallyEdited == true && undoneTargetRows.contains($0))
                 } == true
                 let uniqueOriginal = originalRows[record.raw_text]?.count == 1
-                // Identical rows were all withdrawn, so it does not matter which one this result came from.
-                let withdrawnOriginal = undoneOriginals[record.raw_text].map { (1...$0).contains(originalRows[record.raw_text]?.count ?? 0) } == true
+                // Every identical row was withdrawn or has a new result, so it does not matter which one this came from.
+                func covered(_ counts: [String: Int]) -> Bool {
+                    guard let count = counts[record.raw_text], let rows = originalRows[record.raw_text]?.count else { return false }
+                    return rows <= count
+                }
+                let withdrawnOriginal = covered(undoneOriginals)
                 let samePersonalOriginal = withdrawnOriginal && record.personallyEdited == true && personalSourceIdentity != nil &&
                     edition.personalSourceIdentity == personalSourceIdentity
                 let sameExcludedOriginal = uniqueOriginal && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
                     excludedOriginals.contains(record.raw_text)
-                if matchesRow || samePersonalOriginal || sameExcludedOriginal {
-                    undone.insert(identity.fingerprint)
+                let sameSettledOriginal = covered(settledOriginals) && sourceSelectionIdentity != nil &&
+                    (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity
+                if matchesRow || samePersonalOriginal || sameExcludedOriginal || sameSettledOriginal {
+                    if !currentFingerprints.contains(identity.fingerprint) { undone.insert(identity.fingerprint) }
                     return nil
                 }
+                // The same row of the same file has a new result, even if identical rows are now counted differently.
+                if edition.sourceDigest == sourceDigest, let row = record.sourceRow, acceptedRows[row] == record.raw_text { return nil }
                 guard !undone.contains(identity.fingerprint), !currentIdentities.contains(identity) else { return nil }
                 guard let affected = coverage.affectedTimetablePeriods(record) else {
                     return record.retainedPeriods == nil && seenUndated.insert(identity).inserted ? record : nil

@@ -173,38 +173,41 @@ extension MaterialLibrary {
             } ? row : nil
         }) : []
         let exclusions = Set(edits.compactMap { row, edit in edit.excluded ? row : nil })
-        let undonePending = resolution.unresolved.filter { undo.contains($0.sourceRow) }
+        // Rows with the same text cannot be told apart in another version of the file. Their earlier results
+        // end together, once none of the rows still waits for the result it had.
         var originals = [String: Int]()
+        var settled = [String: Int]()
         var excludedOriginals = Set<String>()
-        if !resolution.unresolved.isEmpty, !undo.isEmpty || !exclusions.isEmpty {
+        if !resolution.unresolved.isEmpty, state.changeAnalysis != nil {
+            let pending = Set(resolution.unresolved.map(\.sourceRow)), accepted = Set(resolution.records.compactMap(\.sourceRow))
+            let headers = view.table.originalHeaders ?? view.table.headers
+            var groups = [String: [Int]]()
+            for row in view.table.rowIDs {
+                try check()
+                groups[ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers), default: []].append(row)
+            }
+            for (text, rows) in groups where !text.isEmpty {
+                if rows.allSatisfy({ !pending.contains($0) && (accepted.contains($0) || exclusions.contains($0)) }) {
+                    settled[text] = rows.count
+                } else if rows.allSatisfy({ undo.contains($0) || (accepted.contains($0) && !pending.contains($0)) || exclusions.contains($0) }) {
+                    originals[text] = rows.count
+                }
+            }
+        }
+        if !resolution.unresolved.isEmpty, !exclusions.isEmpty {
             var counts = [ChangeEdits.Original: Int]()
             for row in view.table.rowIDs {
                 try check()
                 counts[view.table.original(at: row), default: 0] += 1
             }
-            let undoneCounts = undo.reduce(into: [ChangeEdits.Original: Int]()) { $0[view.table.original(at: $1), default: 0] += 1 }
-            // Identical rows cannot be told apart in another version of the file unless all of them were withdrawn.
-            func withdrawn(_ row: Int) -> Int? {
-                let original = view.table.original(at: row)
-                return undoneCounts[original] == counts[original] ? counts[original] : nil
-            }
-            for pending in undonePending {
-                if let count = withdrawn(pending.sourceRow) { originals[pending.original] = count }
-            }
             let headers = view.table.originalHeaders ?? view.table.headers
-            for row in undo {
-                try check()
-                if let count = withdrawn(row) {
-                    originals[ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers)] = count
-                }
-            }
             for row in exclusions where counts[view.table.original(at: row)] == 1 {
                 try check()
                 excludedOriginals.insert(ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers))
             }
         }
         try analysis.retainLastKnown(from: state.changeAnalysis, undoneTargetRows: undo,
-                                     undoneOriginals: originals, excludedRows: exclusions, excludedOriginals: excludedOriginals, check: check)
+                                     undoneOriginals: originals, settledOriginals: settled, excludedRows: exclusions, excludedOriginals: excludedOriginals, check: check)
         if resolution.isEmpty {
             let originalRows = view.table.rowIDs
             guard let rows, rows.entries.count == originalRows.count,

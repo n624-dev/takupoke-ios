@@ -15,12 +15,18 @@ struct PDFRuleClip: Equatable {
     }
 
     /// `reach` is how far the painted line extends from its center, infinite when unknown.
+    /// It decides whether a line beside the area is still seen; along its length a line ends at the area.
     func visible(_ rule: PDFRule, reach: Double = 0) -> PDFRule? {
+        guard left <= right, top <= bottom else { return nil }
         let edge = max(Self.edge, reach)
-        let x1 = max(rule.x1, left - edge), x2 = min(rule.x2, right + edge)
-        let y1 = max(rule.y1, top - edge), y2 = min(rule.y2, bottom + edge)
-        guard x1 <= x2, y1 <= y2, !(rule.y1 < rule.y2 && y1 == y2), !(rule.x1 < rule.x2 && x1 == x2) else { return nil }
-        return PDFRule(x1: x1, y1: y1, x2: x2, y2: y2)
+        if rule.x1 < rule.x2 {
+            let x1 = max(rule.x1, left), x2 = min(rule.x2, right)
+            guard x1 < x2, top - edge <= rule.y1, rule.y1 <= bottom + edge else { return nil }
+            return PDFRule(x1: x1, y1: rule.y1, x2: x2, y2: rule.y2)
+        }
+        let y1 = max(rule.y1, top), y2 = min(rule.y2, bottom)
+        guard y1 < y2, left - edge <= rule.x1, rule.x1 <= right + edge else { return nil }
+        return PDFRule(x1: rule.x1, y1: y1, x2: rule.x2, y2: y2)
     }
 }
 

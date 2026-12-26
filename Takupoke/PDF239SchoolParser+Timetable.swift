@@ -51,7 +51,7 @@ extension PDF239SchoolParser {
                 var seen: Set<PDFBox> = []
                 for i in 0..<(edges.count - 1) where edges[i + 1] - edges[i] >= 2 {
                     let box = try grid.box(h.cx, (edges[i] + edges[i + 1]) / 2)
-                    guard seen.insert(box).inserted else { continue }
+                    guard seen.insert(box).inserted, !PDFTimetableRowTop.belongsToNeighbour(box, of: row) else { continue }
                     var cell = PDFParseError.Cell(classRow: classIndex + 1, weekday: column / 8 + 1, period: column % 8 + 1)
                     let lines: [String]
                     do { lines = try grid.timetableText(box) }
@@ -131,21 +131,30 @@ extension PDF239SchoolParser {
 enum PDFTimetableRowTop {
     /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
     /// period header. That header ends at the lowest line above the class name which at least half of
-    /// the periods share; a line which fewer periods have divides their lessons.
+    /// the periods share; a line which fewer periods have divides their lessons. When the first period
+    /// has no such line, three quarters must share it.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
                     lines: [PDFRule]) -> Double {
         // The two edges of one line can differ slightly between the class column and the lessons.
-        if firstPeriodTop - row.top <= 1 { return max(row.top, firstPeriodTop) }
-        guard first else { return row.top }
+        let own = firstPeriodTop - row.top <= 1 ? max(row.top, firstPeriodTop) : row.top
+        guard first else { return own }
+        let needed = own < firstPeriodTop ? columns.count * 2 : columns.count * 3
         let inner = lines.filter { $0.horizontal && $0.y1 > row.top + 1 && $0.y1 < labelY - 0.5 }
         guard inner.count <= 1000 else { return firstPeriodTop }
         let levels = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
         for y in Set(inner.map(\.y1)).sorted(by: >) {
             // The parts of one line can differ slightly between the periods; the rows start at the highest part.
             let parts = levels.compactMap { $0.filter { y - 1 <= $0 && $0 <= y }.max() }
-            if parts.count * 2 >= columns.count, let top = parts.min() { return top }
+            if parts.count * 4 >= needed, let top = parts.min() { return top }
         }
-        return row.top
+        return own
+    }
+
+    /// A line of the lessons can lie a few points off the class line. The strip between them is a
+    /// part of the neighbouring row's cell, not a lesson of this row.
+    static func belongsToNeighbour(_ cell: PDFBox, of row: PDFBox) -> Bool {
+        let shared = min(cell.bottom, row.bottom) - max(cell.top, row.top)
+        return shared < 5 && shared * 2 < cell.bottom - cell.top
     }
 }
 

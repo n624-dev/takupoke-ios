@@ -241,24 +241,43 @@ extension ParsingTests {
     func testWithdrawnCorrectionsOfIdenticalRowsDoNotStayAfterTheFileChanged() throws {
         let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
         let unknown = ["3", "全", "2032/6/4", "1", "架空科目A"], known = ["3", "IT", "2032/6/4", "2", "架空科目B"]
-        for all in [true, false] {
-            try temporary { root in
-                let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
-                func save(_ rows: [[String]], digest: String, edits: [Int: ChangeRowEdit]) throws {
-                    let file = library.newStagingURL()
-                    try write(workbook([headers] + rows), to: file)
-                    try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
-                        byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
-                    let record = try XCTUnwrap(library.state.record(for: .changes))
-                    try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: try XCTUnwrap(record.source.selectionID),
-                        expectedDigest: digest, edits: edits, manual: true, check: {})
+        let edit = ChangeRowEdit(values: [3: "1"])
+        // Moved or unchanged rows, equal text in different cell types, and corrections withdrawn together or one by one.
+        for (moved, numeric) in [(true, false), (true, true), (false, false)] {
+            for steps in [[[Int]()], [[0], []], [[1], []]] {
+                try temporary { root in
+                    let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+                    func acquire(_ rows: [[String]], digest: String) throws {
+                        let file = library.newStagingURL()
+                        var sheet = workbook([headers] + rows)
+                        if numeric {
+                            let path = "xl/worksheets/sheet1.xml", cell = "D\(rows.firstIndex(of: known)! + 2)"
+                            let xml = String(decoding: try XCTUnwrap(sheet[path]), as: UTF8.self)
+                            let number = xml.replacingOccurrences(of: "<c r=\"\(cell)\" t=\"inlineStr\"><is><t xml:space=\"preserve\">2</t></is></c>",
+                                                                  with: "<c r=\"\(cell)\"><v>2</v></c>")
+                            XCTAssertNotEqual(number, xml)
+                            sheet[path] = Data(number.utf8)
+                        }
+                        try write(sheet, to: file)
+                        try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                            byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                    }
+                    func save(_ edits: [Int: ChangeRowEdit]) throws -> [String] {
+                        let record = try XCTUnwrap(library.state.record(for: .changes))
+                        try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032,
+                            expectedIdentity: try XCTUnwrap(record.source.selectionID), expectedDigest: record.digest,
+                            edits: edits, manual: true, check: {})
+                        return try XCTUnwrap(library.state.changeAnalysis).scheduleRecords.map(\.period)
+                    }
+                    try acquire([unknown, known, known], digest: "fictional-before")
+                    XCTAssertEqual(try save([3: edit, 4: edit]), ["1", "1"])
+                    if moved { try acquire([known, known, unknown], digest: "fictional-after") }
+                    let first = moved ? 2 : 3
+                    for kept in steps {
+                        let edits = Dictionary(uniqueKeysWithValues: kept.map { (first + $0, edit) })
+                        XCTAssertEqual(try save(edits), [0, 1].map { kept.contains($0) ? "1" : "2" }, "moved \(moved) numeric \(numeric) \(steps)")
+                    }
                 }
-                let edit = ChangeRowEdit(values: [3: "1"])
-                try save([unknown, known, known], digest: "fictional-before", edits: [3: edit, 4: edit])
-                try save([known, known, unknown], digest: "fictional-after", edits: all ? [:] : [2: edit])
-                let periods = try XCTUnwrap(library.state.changeAnalysis).scheduleRecords.map(\.period)
-                // One of two identical rows cannot be matched to an earlier result, so nothing is discarded for it.
-                if all { XCTAssertEqual(periods, ["2", "2"]) } else { XCTAssertEqual(periods.suffix(2), ["1", "2"]) }
             }
         }
     }
@@ -268,7 +287,7 @@ extension ParsingTests {
             let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
             let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後", "架空番号"]
             let file = library.newStagingURL()
-            try write(workbook([headers, ["3", "全", "2032/6/4", "1", "架空科目A", "1"], ["3", "IT", "2032/6/4", "3", "架空科目B", "2"]]), to: file)
+            try write(workbook([headers, ["3", "全", "2032/6/4", "1〜3", "架空科目A", "1〜3"], ["3", "IT", "2032/6/4", "3", "架空科目B", "2"]]), to: file)
             try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
                 byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
             let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
@@ -282,6 +301,14 @@ extension ParsingTests {
             try library.saveChangeEditor(review, year: 2032, expectedIdentity: identity, expectedDigest: "fictional",
                 edits: [:], manual: true, check: {})
             XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["2"])
+            // Moving only the heading, without any edited cell, replaces the earlier result as well.
+            review = try library.changeEditor(year: 2032)
+            review.table.headers[3] = "時限"
+            review.table.headers[5] = "架空番号"
+            review.layout.headers = review.table.headers
+            try library.saveChangeEditor(review, year: 2032, expectedIdentity: identity, expectedDigest: "fictional",
+                edits: [:], manual: true, check: {})
+            XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["3"])
         }
     }
 
