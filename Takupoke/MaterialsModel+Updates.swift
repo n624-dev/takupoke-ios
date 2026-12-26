@@ -9,8 +9,9 @@ extension MaterialsModel {
         guard ready else { return nil }
         let selected = (kind.map { [$0] } ?? [.timetable, .changes]).filter { state.record(for: $0) != nil }
         // While another operation of this model runs, the check waits in the existing queue
-        // instead of being dropped (#237 ch.8).
-        let blocked = busy ? Set(selected.map(\.rawValue)) : fileMonitor.blockedSources
+        // instead of being dropped (#237 ch.8). So does the check of a file that is still being read or retried.
+        let blocked = busy ? Set(selected.map(\.rawValue)) :
+            fileMonitor.blockedSources.union(selected.map(\.rawValue).filter { FilePipeline.shared.isRecovering($0) })
         pendingManualChecks.formUnion(selected.filter { blocked.contains($0.rawValue) })
         let requested = Set(selected.map(\.rawValue)).subtracting(blocked)
         let deferred = Set(selected.filter { blocked.contains($0.rawValue) }.compactMap { FileRefreshDiagnostics.Source(rawValue: $0.rawValue) })

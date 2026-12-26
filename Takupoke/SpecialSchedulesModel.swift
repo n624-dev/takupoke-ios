@@ -207,7 +207,7 @@ final class SpecialSchedulesModel: ObservableObject {
         }) else {
             if !retired, !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) }) {
                 pendingManualRefresh.remove(kind); refresh(kind)
-            } else if !retired, !busy, let kind = pendingManualChecks.first(where: { !fileMonitor.isRegistering($0.rawValue) }) {
+            } else if !retired, !busy, let kind = pendingManualChecks.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) }) {
                 pendingManualChecks.remove(kind); checkForUpdates(kind)
             }
             return

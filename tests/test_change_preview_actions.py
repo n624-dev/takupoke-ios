@@ -57,7 +57,8 @@ final class FilePipeline {
     static func claimMonitorRegistrations(in outcomes: [Source: Status], handled: inout [Source: UUID]) -> Set<String> { [] }
     func cancel(_ sources: [Source]) {}
     func cancel(_ source: String) {}
-    func isRecovering(_ source: String) -> Bool { false }
+    var recovering = Set<String>()
+    func isRecovering(_ source: String) -> Bool { recovering.contains(source) }
 }
 """
 
@@ -887,7 +888,8 @@ QUEUE
     var fileMonitor = Monitor()
     let worker = MaterialWorker()
     var dispatches = 0
-    func checkForUpdates(_ kind: MaterialKind) {}
+    var checks: [MaterialKind] = []
+    func checkForUpdates(_ kind: MaterialKind) { checks.append(kind) }
     func drainAfterCompletion() { runPendingSelection() }
     func perform(success: String?, changeYear: Int? = nil, operation: (MaterialWorker, AcquisitionControl) throws -> Void) {
         dispatches += 1; try! operation(worker, AcquisitionControl())
@@ -897,6 +899,13 @@ METHODS
 @main struct Probe {
     @MainActor static func main() {
         let model = MaterialsModel()
+        // A queued check waits while a selection of the same file is retried.
+        model.pendingManualChecks = [.timetable]; FilePipeline.shared.recovering = ["timetable"]
+        model.drainAfterCompletion()
+        precondition(model.checks.isEmpty && model.pendingManualChecks == [.timetable])
+        FilePipeline.shared.recovering = []
+        model.drainAfterCompletion()
+        precondition(model.checks == [.timetable] && model.pendingManualChecks.isEmpty)
         model.refresh(.changes); model.analyzeChanges(defaultYear: nil); model.analyzeChanges(defaultYear: 203)
         model.selectFile(ScopedMaterialSelection(), kind: .changes)
         precondition(model.dispatches == 0 && model.failed && model.message == "invalid-year")

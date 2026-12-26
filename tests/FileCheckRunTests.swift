@@ -254,6 +254,16 @@ final class FileCheckRunTests: XCTestCase {
         XCTAssertFalse(stopped.isFinished)
         stopped.cancel([.timetable])
         XCTAssertEqual(stopped.outcome(.timetable), .cancelled)
+        // The selection that stopped the check fails before it takes a file.
+        let own = status(.cancelled)
+        var abandoned = FileCheckRun(sources: [.timetable], startedAt: start)
+        abandoned.adopt(operations: [.timetable: (own.requestID, own.startedAt)])
+        let second = status(.acquiring, reason: .selection, startedAfter: 6.1, finished: false)
+        abandoned.update(statuses: [.timetable: second], ended: [.timetable: [own]])
+        XCTAssertFalse(abandoned.isFinished)
+        let ended = status(.failed, reason: .selection, startedAfter: 6.1, request: second.requestID)
+        abandoned.update(statuses: [.timetable: ended], ended: [.timetable: [own, ended]])
+        XCTAssertEqual(abandoned.outcome(.timetable), .cancelled)
         // The new file was taken but cannot be read. The check after it finds that file unchanged.
         var unread = status(.failed, reason: .selection, startedAfter: 2)
         unread.acquiredThisAttempt = true

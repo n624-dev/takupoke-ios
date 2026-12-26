@@ -1,3 +1,10 @@
+## 2026-12-26 43d7a5f7 のレビュー後の修正
+
+- LinuxのCI（51946521688、`43d7a5f7`）は成功（Swift 1,039件、Python 610件）。
+- 更新確認：ファイルの選び直しが通信の失敗で再試行を待つ間に、順番を待っている確認が使い捨てになっていた。再試行が終わってから確認する。通常時間割・授業変更は `test_invalid_year_blocks_change_acquisition_without_stalling_other_queued_materials`。試験・返却も同じ直し方で、こちらは画面だけ。
+- 選び直しで止まった確認は、選び直しが終わるまで待ち、新しいファイルを取れなければ中止と伝える。`testAQueuedCheckWaitsForTheEndOfASelection`。
+- 一番下のクラス：高い行で30ポイントより下まで続く授業、縦線の途中の切れ目、途中で切れた全時限の枠も正しく扱う。`testLessonLinesOffTheClassLineDoNotCopyTheNeighboursLessons`。
+
 ## 2026-12-26 67c85fc2 のレビュー後の修正
 
 - LinuxのCI（51945503924、`67c85fc2`）は成功（Swift 1,038件、Python 610件）。

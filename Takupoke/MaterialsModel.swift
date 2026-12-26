@@ -258,7 +258,8 @@ final class MaterialsModel: ObservableObject {
         if !busy, let kind = pendingManualRefresh.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) &&
             !($0 == .changes && schoolYearIsBeingEdited) && acceptsChangeYear($0) }) {
             pendingManualRefresh.remove(kind); refresh(kind)
-        } else if !busy, let kind = pendingManualChecks.first(where: { !fileMonitor.isRegistering($0.rawValue) && !($0 == .changes && schoolYearIsBeingEdited) }) {
+        } else if !busy, let kind = pendingManualChecks.first(where: { !FilePipeline.shared.isRecovering($0.rawValue) && !fileMonitor.isRegistering($0.rawValue) &&
+            !($0 == .changes && schoolYearIsBeingEdited) }) {
             pendingManualChecks.remove(kind); checkForUpdates(kind)
         }
     }

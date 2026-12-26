@@ -116,7 +116,11 @@ struct FileCheckRun: Equatable, Sendable {
         // A file selected before the check began is not the file this run was asked to check.
         if let selected, selected.startedAt <= own.startedAt { return selected }
         // Selecting a file stops its check first, so that cancellation is part of the selection.
-        return own.stage == .cancelled ? selection ?? own : own
+        guard own.stage == .cancelled else { return own }
+        if let selected { return selected }
+        // Whether the selection takes another file is known when it ends. One that hangs is not waited for.
+        if let selection, selection.requestFinishedAt == nil, !selection.isHeldByWorker { return nil }
+        return own
     }
 
     /// The user stopped the operations of these files. Files that never started have no

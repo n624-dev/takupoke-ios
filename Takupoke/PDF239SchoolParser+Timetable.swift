@@ -183,18 +183,21 @@ enum PDFTimetableRowTop {
         let part = sharedPart(of: min(height, abs(labelY - y) * 2))
         // Below the last class no other class can own a lesson: every period ends at its own lowest line.
         if !betweenClasses && y > labelY {
-            let lower = lines.filter { $0.horizontal && $0.y1 > y && $0.y1 - y <= max(abs(labelY - y) * 2, 30) }.sorted { $0.x1 < $1.x1 }
+            let lower = lines.filter { $0.horizontal && $0.y1 > y && $0.y1 - y <= max(abs(labelY - y) * 2, height.isFinite ? height : 0, 30) }.sorted { $0.x1 < $1.x1 }
             guard lower.count <= 1000 else { return unchanged }
             // The lines further down, with the parts which touch put together, and the borders which go on below the class line.
             var spans: [(y: Double, left: Double, right: Double)] = []
             for line in lower {
-                if let i = spans.firstIndex(where: { abs($0.y - line.y1) <= 1 && line.x1 <= $0.right + 1 }) { spans[i].right = max(spans[i].right, line.x2) }
+                if let i = spans.firstIndex(where: { abs($0.y - line.y1) <= 1 && line.x1 <= $0.right + 3 }) { spans[i].right = max(spans[i].right, line.x2) }
                 else { spans.append((line.y1, line.x1, line.x2)) }
             }
             // A border of the table can end a little below the class line. That does not make a cell.
-            let near = spans.isEmpty ? [] : lines.filter { $0.vertical && $0.y1 <= y + 3 && $0.y2 >= y + 0.5 }
-            let long = Set(near.filter { $0.y2 >= y + 2.5 }.map { $0.x1.rounded() })
-            let borders = Set(near.filter { line in line.y1 <= y + 2 && [-1.0, 0, 1].contains { long.contains(line.x1.rounded() + $0) } }.map(\.x1))
+            let near = spans.isEmpty ? [] : lines.filter { $0.vertical && $0.y1 <= y + 3.5 && $0.y2 >= y + 0.5 }
+            guard near.count <= 1000 else { return unchanged }
+            let long = near.filter { $0.y2 >= y + 2.5 }
+            let borders = Set(near.filter { line in
+                line.y1 <= y + 2 && long.contains { abs($0.x1 - line.x1) <= 1 && $0.y1 <= line.y2 + 1 }
+            }.map(\.x1))
             return columns.indices.map { index in
                 guard !own[index] else { return y }
                 let x = columns[index]
