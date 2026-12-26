@@ -22,7 +22,7 @@ extension PDFSchoolParser {
             var row = try grid.box((classBox.left+classBox.right)/2,y,check:check)
             row.top = PDFTimetableRowTop.top(of: row, first: index == 0, labelY: y, columns: header.map(\.cx),
                                              firstPeriodTop: try grid.box(header[0].cx,y,check:check).top,
-                                             headingBottom: first.bottom, lines: page.lines, glyphs: page.glyphs)
+                                             headingBottom: first.bottom, lines: page.lines)
             return row
         }
         let referenceBoxes = try grid.lessonBoxes(rows:bodyRows,columns:header.map(\.cx),check:check)

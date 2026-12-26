@@ -268,7 +268,7 @@ enum RecoveryDocumentBuilder {
                     // As in the normal reading: a line inside the first period's cell does not cut the row.
                     classRow.top = kind == .return && rowIndex == 0 ? max(classRow.top,firstPeriodTop)
                         : PDFTimetableRowTop.top(of:classRow,first:rowIndex == 0,labelY:y,columns:periodRow.map(\.cx),firstPeriodTop:firstPeriodTop,
-                                                 headingBottom:first.bottom,lines:page.lines,glyphs:page.glyphs)
+                                                 headingBottom:first.bottom,lines:page.lines)
                     let combined = RecoveryBox(x: gradeBox.left,y: gradeBox.top,width: classBox.right-gradeBox.left,height: gradeBox.bottom-gradeBox.top)
                     vertical.append(AxisItem(value:cls,ids:[gradeId,labelId],region:region(combined,axis:.left),position:y,row:classRow))
                     doc.classEvidence[cls,default:[]] += [gradeId,labelId]

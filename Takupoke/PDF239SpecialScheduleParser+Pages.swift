@@ -216,7 +216,7 @@ extension PDF239SpecialScheduleParser {
         }.joined(separator: "\n").replacingOccurrences(of: "～", with: "~").replacingOccurrences(of: "〜", with: "~")
         let pattern = phrase.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\n*")
         // A month over two rows is not looked for: what ends the row before is mostly another text.
-        return text.range(of: "(?<![0-9])" + pattern, options: .regularExpression) != nil
+        return text.range(of: "(?<!1)" + pattern, options: .regularExpression) != nil
     }
 
     static func parseReturnPage(_ page: PDFPageLayout, schoolYear: Int,

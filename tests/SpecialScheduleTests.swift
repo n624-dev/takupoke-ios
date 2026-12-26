@@ -740,7 +740,7 @@ final class SpecialScheduleTests: XCTestCase {
 
     /// 2月 stands at the end of 12月 too, but that note speaks of other days.
     func testANoteAboutDecemberDoesNotGiveTheTimesOfFebruary() throws {
-        for (scope, usual, before, valid) in [("2", "2", "", true), ("2", "12", "", false), ("12", "2", "", false), ("2", "2", "1", true), ("2", "2", "①", true), ("2", "１２", "", false)] {
+        for (scope, usual, before, valid) in [("2", "2", "", true), ("2", "12", "", false), ("12", "2", "", false), ("2", "2", "1", true), ("2", "2", "①", true), ("2", "１２", "", false), ("2", "02", "", true)] {
             var page = returnPageWithSplitCell()
             page.glyphs.removeAll { ($0.y == 70 && $0.x >= 140) || $0.y == 650 || $0.y == 670 }
             func write(_ value: String, x: Double, y: Double) {

@@ -43,7 +43,7 @@ extension PDF239SchoolParser {
             // Without the header band, which the first class cell can also span.
             let firstPeriodTop = try grid.box(header[0].cx, y).top
             let height = row.bottom - PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
-                                                             firstPeriodTop: firstPeriodTop, headingBottom: first.bottom, lines: page.lines, glyphs: page.glyphs)
+                                                             firstPeriodTop: firstPeriodTop, headingBottom: first.bottom, lines: page.lines)
             let tops = PDFTimetableRowTop.boundary(near: row.top, labelY: y, height: height, columns: header.map(\.cx), lines: page.lines, betweenClasses: classIndex > 0)
             let bottoms = PDFTimetableRowTop.boundary(near: row.bottom, labelY: y, height: height, columns: header.map(\.cx), lines: page.lines,
                                                       betweenClasses: classIndex < classRows.count - 1)
@@ -52,7 +52,7 @@ extension PDF239SchoolParser {
             row.top = tops.min() ?? row.top
             row.bottom = bottoms.max() ?? row.bottom
             row.top = PDFTimetableRowTop.top(of: row, first: classIndex == 0, labelY: y, columns: header.map(\.cx),
-                                             firstPeriodTop: firstPeriodTop, headingBottom: first.bottom, lines: page.lines, glyphs: page.glyphs)
+                                             firstPeriodTop: firstPeriodTop, headingBottom: first.bottom, lines: page.lines)
             var rowRegions = Set<PDFBox>()
             for (column, h) in header.enumerated() {
                 try check()
@@ -151,11 +151,10 @@ extension PDF239SchoolParser {
 enum PDFTimetableRowTop {
     /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
     /// period header, and only when it begins at the period heading. That header ends at the lowest line in the upper half
-    /// between the top of the cell and the class name which the first period shares with half of the periods, or without
-    /// one which three quarters of them share below the words of a heading, or else at the lowest line above the name which the first shares with half.
+    /// between the top of the cell and the class name which the first period shares with half of the periods, or else at the lowest line above the name which the first shares with half.
     /// Any other line divides the lessons of its periods.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
-                    headingBottom: Double, lines: [PDFRule], glyphs: [PDFGlyph]) -> Double {
+                    headingBottom: Double, lines: [PDFRule]) -> Double {
         // The two edges of one line can differ slightly between the class column and the lessons.
         let own = firstPeriodTop - row.top <= 1 ? max(row.top, firstPeriodTop) : row.top
         guard first, row.top <= headingBottom + 3 else { return own }
@@ -169,17 +168,7 @@ enum PDFTimetableRowTop {
         func count(_ line: [Double?]) -> Int { line.compactMap { $0 }.count }
         let withFirst = shared.filter { $0.first.flatMap { $0 } != nil && count($0) * 2 >= columns.count }
         func upper(_ line: [Double?]) -> Bool { line.compactMap { $0 }.allSatisfy { $0 - row.top <= (labelY - row.top) * 0.5 + 0.1 } }
-        // Without the first period only its text tells the header from the upper lessons of the others.
-        let left = columns.count > 1 ? columns[0] - (columns[1] - columns[0]) / 2 : 0
-        let upperText = glyphs.filter { $0.cx > left && row.top < $0.cy && $0.cy < labelY }
-        func isHeading(_ line: [Double?]) -> Bool {
-            guard let bottom = line.compactMap({ $0 }).min() else { return false }
-            // The words above an earlier line belong to that one.
-            let earlier = shared.filter { count($0) * 2 >= columns.count }.compactMap { $0.compactMap { $0 }.max() }.filter { $0 < bottom - 3 }.max() ?? row.top
-            let text = PDF239SchoolParser.key(PDF239Grid.rows(upperText.filter { earlier < $0.cy && $0.cy < bottom }).joined().map(\.text).joined())
-            return text.range(of: "時+限+|限+目+|校+時+|コ+マ+|^[0-9・･~〜,-]*$", options: .regularExpression) != nil
-        }
-        let header = withFirst.first(where: upper) ?? shared.first { count($0) * 4 >= columns.count * 3 && upper($0) && isHeading($0) } ?? withFirst.first
+        let header = withFirst.first(where: upper) ?? withFirst.first
         return header?.compactMap { $0 }.min() ?? own
     }
 
