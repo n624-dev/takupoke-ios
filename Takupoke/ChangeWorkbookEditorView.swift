@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension ChangeEditTable {
+    /// A heading can be left empty; the column still needs a name.
+    func heading(_ column: Int) -> String {
+        headers[column].isEmpty ? String(localized: "列\(column + 1)") : headers[column]
+    }
+}
+
 struct ChangeWorkbookEditorView: View {
     @ObservedObject var model: MaterialsModel
     @ObservedObject var mappings: MappingModel
@@ -255,14 +262,9 @@ struct ChangeWorkbookEditorView: View {
         }
     }
 
-    /// A heading can be left empty; the row still needs a name.
-    private func heading(_ column: Int) -> String {
-        view.table.headers[column].isEmpty ? "列\(column + 1)" : view.table.headers[column]
-    }
-
     private func problemLabel(_ issue: ChangeParseError) -> String {
-        let column = issue.column.flatMap { view.table.headers.indices.contains($0) ? heading($0) : nil }
-        let competing = issue.competingColumn.flatMap { view.table.headers.indices.contains($0) ? heading($0) : nil }
+        let column = issue.column.flatMap { view.table.headers.indices.contains($0) ? view.table.heading($0) : nil }
+        let competing = issue.competingColumn.flatMap { view.table.headers.indices.contains($0) ? view.table.heading($0) : nil }
         let headings = [column, competing].compactMap { $0 }.joined(separator: "・")
         var problem = issue
         problem.row = nil
@@ -281,7 +283,7 @@ struct ChangeWorkbookEditorView: View {
                 let shown = view.table.displayCell(row: row, column: group.column, edit: edits[row] ?? ChangeRowEdit(),
                                                    year: preview.defaultYear ?? 0, dateFallback: String(localized: "月日を確認"),
                                                    displayLocale: JapaneseDateDisplay.locale)
-                return String(localized: "\(heading(group.column))　\(value.isEmpty ? String(localized: "空欄") : shown)")
+                return String(localized: "\(view.table.heading(group.column))　\(value.isEmpty ? String(localized: "空欄") : shown)")
             }
         }
         switch group.code {
@@ -347,7 +349,7 @@ struct ChangeWorkbookEditorView: View {
                 ForEach(view.table.headers.indices, id: \.self) { column in
                     let original = view.table.rows[row-1].indices.contains(column) ? view.table.rows[row-1][column] : ""
                     VStack(alignment: .leading) {
-                        Text(heading(column)).font(.headline)
+                        Text(view.table.heading(column)).font(.headline)
                         let originalDisplay = view.table.displayCell(row: row, column: column, year: preview.defaultYear ?? 0,
                                                                      dateFallback: String(localized: "月日を確認"))
                         Text(original.isEmpty ? String(localized: "元のファイルは空欄") : String(localized: "元のファイル　\(originalDisplay)"))

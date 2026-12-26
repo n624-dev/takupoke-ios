@@ -106,6 +106,7 @@ extension MaterialLibrary {
         let restored = view.table.restoreDetailed(personal?.rows, sourceIdentity: identity, digest: record.digest, defaultYear: year)
         view.edits = restored.edits
         view.conflicts = restored.conflicts
+        view.openedHeaders = view.table.headers
 
         view.previous = restored.unmatched
         if let personal {
@@ -157,15 +158,23 @@ extension MaterialLibrary {
         }
         // The columns that place a change. Once such a correction is withdrawn or replaced, the row's
         // earlier result must not stay at the old place while another row is still pending.
-        let targetColumns = view.table.headers.indices.filter {
-            ["学 年", "学科・クラス", "月日"].contains(ChangeNormalizer.text(view.table.headers[$0]))
-        } + (ChangeNormalizer.OptionalColumn.columns(in: view.table.headers)[.period] ?? [])
+        // A correction also ends when its column no longer has the same meaning.
+        func placements(_ headers: [String]) -> [Int: String] {
+            var columns = [Int: String]()
+            for column in ChangeNormalizer.OptionalColumn.columns(in: headers)[.period] ?? [] { columns[column] = "時限" }
+            for (column, heading) in headers.map(ChangeNormalizer.text).enumerated()
+                where ["学 年", "学科・クラス", "月日"].contains(heading) { columns[column] = heading }
+            return columns
+        }
+        let placed = placements(view.table.headers)
         let undo = manual ? Set(view.edits.compactMap { row, prior in
-            targetColumns.contains { prior.values[$0] != nil && edits[row]?.values[$0] != prior.values[$0] } ? row : nil
+            placements(view.openedHeaders ?? view.table.headers).contains { column, meaning in
+                prior.values[column] != nil && (placed[column] != meaning || edits[row]?.values[column] != prior.values[column])
+            } ? row : nil
         }) : []
         let exclusions = Set(edits.compactMap { row, edit in edit.excluded ? row : nil })
         let undonePending = resolution.unresolved.filter { undo.contains($0.sourceRow) }
-        var originals = Set<String>()
+        var originals = [String: Int]()
         var excludedOriginals = Set<String>()
         if !resolution.unresolved.isEmpty, !undo.isEmpty || !exclusions.isEmpty {
             var counts = [ChangeEdits.Original: Int]()
@@ -173,13 +182,21 @@ extension MaterialLibrary {
                 try check()
                 counts[view.table.original(at: row), default: 0] += 1
             }
-            for pending in undonePending where counts[view.table.original(at: pending.sourceRow)] == 1 {
-                originals.insert(pending.original)
+            let undoneCounts = undo.reduce(into: [ChangeEdits.Original: Int]()) { $0[view.table.original(at: $1), default: 0] += 1 }
+            // Identical rows cannot be told apart in another version of the file unless all of them were withdrawn.
+            func withdrawn(_ row: Int) -> Int? {
+                let original = view.table.original(at: row)
+                return undoneCounts[original] == counts[original] ? counts[original] : nil
+            }
+            for pending in undonePending {
+                if let count = withdrawn(pending.sourceRow) { originals[pending.original] = count }
             }
             let headers = view.table.originalHeaders ?? view.table.headers
-            for row in undo where counts[view.table.original(at: row)] == 1 {
+            for row in undo {
                 try check()
-                originals.insert(ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers))
+                if let count = withdrawn(row) {
+                    originals[ChangeNormalizer.originalText(cells: view.table.rows[row - 1], headers: headers)] = count
+                }
             }
             for row in exclusions where counts[view.table.original(at: row)] == 1 {
                 try check()

@@ -394,7 +394,15 @@ struct ChangeAnalysis: Codable {
     var pendingTargets: [ChangeUnresolvedTargets] { unresolvedTargets ?? [] }
     var pendingSelectableClasses: [String] { ChangeUnresolvedTargets.selectableClasses(in: pendingTargets) }
     var isPartial: Bool { !pendingTargets.isEmpty }
-    var retainedRecords: [RetainedChangeEdition] { retainedEditions ?? [] }
+    /// Newest first, so an older edition only fills what a newer one leaves open. Earlier versions
+    /// reversed the saved order on every analysis; the analysis time restores it.
+    var retainedRecords: [RetainedChangeEdition] {
+        guard let editions = retainedEditions else { return [] }
+        guard zip(editions, editions.dropFirst()).contains(where: { $0.parsedAt < $1.parsedAt }) else { return editions }
+        return editions.enumerated().sorted {
+            $0.element.parsedAt == $1.element.parsedAt ? $0.offset < $1.offset : $0.element.parsedAt > $1.element.parsedAt
+        }.map(\.element)
+    }
     var hasOnlyUnresolvedTargets: Bool {
         isPartial && records.isEmpty && retainedRecords.allSatisfy { $0.records.isEmpty }
     }
@@ -454,17 +462,13 @@ extension ChangeAnalysis {
     }
 
     mutating func retainLastKnown(from previous: ChangeAnalysis?, undoneTargetRows: Set<Int> = [],
-                                 undoneOriginals: Set<String> = [], excludedRows: Set<Int> = [],
+                                 undoneOriginals: [String: Int] = [:], excludedRows: Set<Int> = [],
                                  excludedOriginals: Set<String> = [],
                                  check: () throws -> Void) throws {
         guard isPartial, let previous else { return }
         let coverage = PendingChangeCoverage(pendingTargets)
         var undone = Set(previous.sourceDigest == sourceDigest ? previous.undonePersonalNoticeFingerprints ?? [] : [])
-        // Newest first, so an older edition only fills what a newer one leaves open. Earlier versions
-        // reversed the saved order on every analysis; the analysis time restores it.
-        var editions = previous.retainedRecords.enumerated().sorted {
-            $0.element.parsedAt == $1.element.parsedAt ? $0.offset < $1.offset : $0.element.parsedAt > $1.element.parsedAt
-        }.map(\.element)
+        var editions = previous.retainedRecords
         editions.insert(RetainedChangeEdition(sourceDigest: previous.sourceDigest, sourceName: previous.sourceName,
             parserVersion: previous.version, defaultYear: previous.defaultYear, parsedAt: previous.parsedAt,
             sourceModifiedAt: previous.sourceModifiedAt, personalSourceIdentity: previous.personalSourceIdentity,
@@ -478,7 +482,7 @@ extension ChangeAnalysis {
         let retained = try editions.compactMap { edition -> RetainedChangeEdition? in
             var copy = edition
             var originalRows = [String: Set<Int>]()
-            for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals.contains(record.raw_text) {
+            for record in edition.records where excludedOriginals.contains(record.raw_text) || undoneOriginals[record.raw_text] != nil {
                 try check()
                 if let row = record.sourceRow { originalRows[record.raw_text, default: []].insert(row) }
             }
@@ -490,8 +494,10 @@ extension ChangeAnalysis {
                     excludedRows.contains($0) || (record.personallyEdited == true && undoneTargetRows.contains($0))
                 } == true
                 let uniqueOriginal = originalRows[record.raw_text]?.count == 1
-                let samePersonalOriginal = uniqueOriginal && record.personallyEdited == true && personalSourceIdentity != nil &&
-                    edition.personalSourceIdentity == personalSourceIdentity && undoneOriginals.contains(record.raw_text)
+                // Identical rows were all withdrawn, so it does not matter which one this result came from.
+                let withdrawnOriginal = undoneOriginals[record.raw_text].map { (1...$0).contains(originalRows[record.raw_text]?.count ?? 0) } == true
+                let samePersonalOriginal = withdrawnOriginal && record.personallyEdited == true && personalSourceIdentity != nil &&
+                    edition.personalSourceIdentity == personalSourceIdentity
                 let sameExcludedOriginal = uniqueOriginal && sourceSelectionIdentity != nil &&
                     (edition.sourceSelectionIdentity ?? edition.personalSourceIdentity) == sourceSelectionIdentity &&
                     excludedOriginals.contains(record.raw_text)
@@ -722,6 +728,8 @@ struct ChangeWorkbookReview {
     var edits: [Int: ChangeRowEdit] = [:]
     var conflicts: Set<Int> = []
     var previous: [ChangeEdits.Entry] = []
+    /// The headings `edits` was saved under; the user can change those of the table.
+    var openedHeaders: [String]? = nil
 }
 
 /// Column indexes are zero-based. Row numbers are the physical one-based XLSX numbers.

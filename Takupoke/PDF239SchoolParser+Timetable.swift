@@ -130,19 +130,22 @@ extension PDF239SchoolParser {
 
 enum PDFTimetableRowTop {
     /// The class cell bounds its lessons. Only the first class cell can also span the supplementary
-    /// period header; that ends at the lowest line above the class name which every period shares.
+    /// period header. That header ends at the lowest line above the class name which at least half of
+    /// the periods share; a line which fewer periods have divides their lessons.
     static func top(of row: PDFBox, first: Bool, labelY: Double, columns: [Double], firstPeriodTop: Double,
                     lines: [PDFRule]) -> Double {
         // The two edges of one line can differ slightly between the class column and the lessons.
         if firstPeriodTop - row.top <= 1 { return max(row.top, firstPeriodTop) }
         guard first else { return row.top }
-        let candidates = lines.filter { $0.horizontal && $0.y1 >= row.top - 0.5 && $0.y1 < labelY - 0.5 }
-        guard candidates.count <= 1000 else { return max(row.top, firstPeriodTop) }
-        let shared = candidates.map(\.y1).filter { y in
-            let level = candidates.filter { abs($0.y1 - y) <= 0.5 }
-            return columns.allSatisfy { x in level.contains { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 } }
+        let inner = lines.filter { $0.horizontal && $0.y1 > row.top + 1 && $0.y1 < labelY - 0.5 }
+        guard inner.count <= 1000 else { return firstPeriodTop }
+        let levels = columns.map { x in inner.filter { $0.x1 - 0.8 <= x && x <= $0.x2 + 0.8 }.map(\.y1) }
+        for y in Set(inner.map(\.y1)).sorted(by: >) {
+            // The parts of one line can differ slightly between the periods; the rows start at the highest part.
+            let parts = levels.compactMap { $0.filter { y - 1 <= $0 && $0 <= y }.max() }
+            if parts.count * 2 >= columns.count, let top = parts.min() { return top }
         }
-        return max(row.top, shared.max() ?? firstPeriodTop)
+        return row.top
     }
 }
 

@@ -117,18 +117,18 @@ R126の条件は四隅／R263の辺／R264の根拠／R265の重なりに分離�
 
 | 詳細番号 | 生成時分類 | 拒否条件／コード抜粋 | 実装 |
 |---|---|---|---|
-| R353 | 分類なし／呼出元 | `if s.operations > 1000000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L80) |
-| R352 | 分類なし／呼出元 | `guard CGPDFScannerPopNumber(scanner, &n), n.isFinite else { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L88) |
-| R351 | 分類なし／呼出元 | `if lines.count > 100000 { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L103) |
-| R350 | 分類なし／呼出元 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239PathReader.swift#L131) |
-| R349 | 分類なし／呼出元 | `guard let table = CGPDFOperatorTableCreate() else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L211) |
-| R348 | 分類なし／呼出元 | `if s.stack.count >= 64 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L215) |
-| R347 | 分類なし／呼出元 | `if let value = s.stack.popLast() { s.ctm = value.ctm; s.clip = value.clip } else { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L219) |
-| R346 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L228) |
-| R345 | 分類なし／呼出元 | `if s.paths[s.paths.count - 1].count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L233) |
-| R344 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L239) |
-| R343 | P12 | `PDF239PathReader.state(p)?.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L266) |
-| R342 | 分類なし／呼出元 | `guard succeeded else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L275) |
+| R353 | 分類なし／呼出元 | `if s.operations > 1000000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L84) |
+| R352 | 分類なし／呼出元 | `guard CGPDFScannerPopNumber(scanner, &n), n.isFinite else { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L92) |
+| R351 | 分類なし／呼出元 | `if lines.count > 100000 { failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L107) |
+| R350 | 分類なし／呼出元 | `複合条件の拒否。実装リンクの条件全文を参照` | [確認条件](../Takupoke/PDF239PathReader.swift#L151) |
+| R349 | 分類なし／呼出元 | `guard let table = CGPDFOperatorTableCreate() else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L232) |
+| R348 | 分類なし／呼出元 | `if s.stack.count >= 64 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L236) |
+| R347 | 分類なし／呼出元 | `if let value = s.stack.popLast() { s.ctm = value.ctm; s.clip = value.clip; s.lineWidth = value.lineWidth } else { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L240) |
+| R346 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L255) |
+| R345 | 分類なし／呼出元 | `if s.paths[s.paths.count - 1].count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L260) |
+| R344 | 分類なし／呼出元 | `if s.paths.count > 10000 { s.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L266) |
+| R343 | P12 | `PDF239PathReader.state(p)?.failure =` | [確認条件](../Takupoke/PDF239PathReader.swift#L293) |
+| R342 | 分類なし／呼出元 | `guard succeeded else { throw` | [確認条件](../Takupoke/PDF239PathReader.swift#L302) |
 
 ### 239.1のStrict判定と確定した原文行順の保持
 

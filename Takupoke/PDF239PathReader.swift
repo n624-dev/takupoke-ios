@@ -7,16 +7,18 @@ import Foundation
 struct PDFRuleClip: Equatable {
     var left = -Double.infinity, top = -Double.infinity, right = Double.infinity, bottom = Double.infinity
     /// A rule on the edge of the area is still partly visible.
-    private static let edge = 1.5
+    static let edge = 1.5
 
     mutating func intersect(left: Double, top: Double, right: Double, bottom: Double) {
         self.left = max(self.left, left); self.top = max(self.top, top)
         self.right = min(self.right, right); self.bottom = min(self.bottom, bottom)
     }
 
-    func visible(_ rule: PDFRule) -> PDFRule? {
-        let x1 = max(rule.x1, left - Self.edge), x2 = min(rule.x2, right + Self.edge)
-        let y1 = max(rule.y1, top - Self.edge), y2 = min(rule.y2, bottom + Self.edge)
+    /// `reach` is how far the painted line extends from its center, infinite when unknown.
+    func visible(_ rule: PDFRule, reach: Double = 0) -> PDFRule? {
+        let edge = max(Self.edge, reach)
+        let x1 = max(rule.x1, left - edge), x2 = min(rule.x2, right + edge)
+        let y1 = max(rule.y1, top - edge), y2 = min(rule.y2, bottom + edge)
         guard x1 <= x2, y1 <= y2, !(rule.y1 < rule.y2 && y1 == y2), !(rule.x1 < rule.x2 && x1 == x2) else { return nil }
         return PDFRule(x1: x1, y1: y1, x2: x2, y2: y2)
     }
@@ -52,7 +54,9 @@ final class PDF239PathReader {
     let transform: PDF239DisplayTransform
     let check: () throws -> Void
     var ctm = CGAffineTransform.identity
-    private var stack: [(ctm: CGAffineTransform, clip: PDFRuleClip)] = []
+    private var stack: [(ctm: CGAffineTransform, clip: PDFRuleClip, lineWidth: Double)] = []
+    /// Only decides whether a stroke reaches into the clipped area. Infinite when it cannot be read.
+    private var lineWidth = 1.0
     private var clip = PDFRuleClip()
     private var clipPending = false
     private var curved = false
@@ -94,16 +98,32 @@ final class PDF239PathReader {
     func close() {
         if let start = paths.last?.first { paths[paths.count - 1].append(start) }
     }
-    func line(_ a: CGPoint, _ b: CGPoint) {
+    func line(_ a: CGPoint, _ b: CGPoint, reach: Double = 0) {
         if abs(a.x - b.x) < 0.2, abs(a.y - b.y) > 0.1 {
-            add(PDFRule(x1: Double((a.x + b.x) / 2), y1: Double(min(a.y, b.y)), x2: Double((a.x + b.x) / 2), y2: Double(max(a.y, b.y))))
+            add(PDFRule(x1: Double((a.x + b.x) / 2), y1: Double(min(a.y, b.y)), x2: Double((a.x + b.x) / 2), y2: Double(max(a.y, b.y))), reach: reach)
         } else if abs(a.y - b.y) < 0.2, abs(a.x - b.x) > 0.1 {
-            add(PDFRule(x1: Double(min(a.x, b.x)), y1: Double((a.y + b.y) / 2), x2: Double(max(a.x, b.x)), y2: Double((a.y + b.y) / 2)))
+            add(PDFRule(x1: Double(min(a.x, b.x)), y1: Double((a.y + b.y) / 2), x2: Double(max(a.x, b.x)), y2: Double((a.y + b.y) / 2)), reach: reach)
         }
         if lines.count > 100000 { failure = PDFParseError(code: .limit, branch:.b351) }
     }
-    private func add(_ rule: PDFRule) {
-        if let visible = clip.visible(rule) { lines.append(visible) }
+    private func add(_ rule: PDFRule, reach: Double) {
+        if let visible = clip.visible(rule, reach: reach) { lines.append(visible) }
+    }
+    /// Never less than the painted half width, whatever the direction of the stroke.
+    private var strokeReach: Double {
+        guard lineWidth.isFinite else { return .infinity }
+        let reach = lineWidth / 2 * Double((ctm.a * ctm.a + ctm.b * ctm.b + ctm.c * ctm.c + ctm.d * ctm.d).squareRoot())
+        return reach.isFinite ? reach : .infinity
+    }
+    private func applyGraphicsState(_ scanner: CGPDFScannerRef) {
+        var name: UnsafePointer<CChar>?, dictionary: CGPDFDictionaryRef?
+        guard CGPDFScannerPopName(scanner, &name), let name,
+              let object = CGPDFContentStreamGetResource(CGPDFScannerGetContentStream(scanner), "ExtGState", String(cString: name)),
+              CGPDFObjectGetValue(object, .dictionary, &dictionary), let dictionary else { lineWidth = .infinity; return }
+        var width: CGPDFReal = 0, other: CGPDFObjectRef?
+        if CGPDFDictionaryGetNumber(dictionary, "LW", &width) {
+            lineWidth = width.isFinite ? abs(Double(width)) : .infinity
+        } else if CGPDFDictionaryGetObject(dictionary, "LW", &other) { lineWidth = .infinity }
     }
     /// A clipping path takes effect after the operator that ends it.
     private func endPath() {
@@ -200,9 +220,10 @@ final class PDF239PathReader {
                 else if b - t <= 2.1, r - l > 3 { line(CGPoint(x: l, y: (t + b) / 2), CGPoint(x: r, y: (t + b) / 2)) }
             }
             if stroke {
+                let reach = strokeReach
                 for i in 1..<path.count {
                     guard consumePaintWork() else { return }
-                    line(path[i - 1], path[i])
+                    line(path[i - 1], path[i], reach: reach)
                 }
             }
         }
@@ -212,16 +233,22 @@ final class PDF239PathReader {
         defer { CGPDFOperatorTableRelease(table) }
         CGPDFOperatorTableSetCallback(table, "q") { _, p in
             guard let s = PDF239PathReader.state(p) else { return }
-            if s.stack.count >= 64 { s.failure = PDFParseError(code: .limit, branch:.b348) } else { s.stack.append((s.ctm, s.clip)) }
+            if s.stack.count >= 64 { s.failure = PDFParseError(code: .limit, branch:.b348) } else { s.stack.append((s.ctm, s.clip, s.lineWidth)) }
         }
         CGPDFOperatorTableSetCallback(table, "Q") { _, p in
             guard let s = PDF239PathReader.state(p) else { return }
-            if let value = s.stack.popLast() { s.ctm = value.ctm; s.clip = value.clip } else { s.failure = PDFParseError(code: .unreadable, branch:.b347) }
+            if let value = s.stack.popLast() { s.ctm = value.ctm; s.clip = value.clip; s.lineWidth = value.lineWidth } else { s.failure = PDFParseError(code: .unreadable, branch:.b347) }
         }
         CGPDFOperatorTableSetCallback(table, "cm") { scanner, p in
             guard let s = PDF239PathReader.state(p), let n = s.numbers(scanner, 6) else { return }
             s.ctm = CGAffineTransform(a: n[0], b: n[1], c: n[2], d: n[3], tx: n[4], ty: n[5]).concatenating(s.ctm)
         }
+        CGPDFOperatorTableSetCallback(table, "w") { scanner, p in
+            guard let s = PDF239PathReader.state(p) else { return }
+            var width: CGPDFReal = 0
+            s.lineWidth = CGPDFScannerPopNumber(scanner, &width) && width.isFinite ? abs(Double(width)) : .infinity
+        }
+        CGPDFOperatorTableSetCallback(table, "gs") { scanner, p in PDF239PathReader.state(p)?.applyGraphicsState(scanner) }
         CGPDFOperatorTableSetCallback(table, "m") { scanner, p in
             guard let s = PDF239PathReader.state(p), let n = s.numbers(scanner, 2) else { return }
             s.paths.append([s.position(n[0], n[1])])

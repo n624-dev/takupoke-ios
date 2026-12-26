@@ -147,7 +147,7 @@ struct ChangeGroupEditor: View {
                         })
                 }
                 if group.code != .weekdayOnly && table.headers.indices.contains(group.column) {
-                    TextField("\(table.headers[group.column])の修正値", text: $replacement)
+                    TextField("\(table.heading(group.column))の修正値", text: $replacement)
                         .accessibilityIdentifier("change-group-value")
                     Button("選んだ行に入力") { finish(.value(replacement)) }
                         .disabled(selected.isDisjoint(with: activeRows) || replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

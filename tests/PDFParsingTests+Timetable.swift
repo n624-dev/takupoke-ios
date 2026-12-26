@@ -88,6 +88,25 @@ extension PDFParsingTests {
         }
     }
 
+    /// The header band of the first class is not a lesson even when its lower line is uneven or has gaps.
+    func testUnevenHeaderBandOfTheFirstClassIsNotALesson() throws {
+        let complete = try PDFSchoolParser.parse([timetable()], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+        for (offset, gaps, divided) in [(0.6, 0, false), (0.6, 0, true), (0, 6, false)] {
+            var page = timetable()
+            page.lines.removeAll { $0.horizontal && $0.y1 == 100 }
+            for i in 0..<(40 / 2) where i < 20 - gaps {
+                page.lines.append(h(100 + Double(i % 2) * offset, 100 + Double(i) * 40, 140 + Double(i) * 40))
+            }
+            page.glyphs += text("架空時限", x: 104, y: 90)
+            if divided { page.lines += (0...20).map { v(100 + Double($0) * 40, 80, 100) } }
+            let result = try PDFSchoolParser.parse([page], kind: .timetable, digest: "fictional", name: "fictional.pdf")
+            XCTAssertEqual(result.lessons.map(\.names), complete.lessons.map(\.names), "offset \(offset) gaps \(gaps) divided \(divided)")
+            if gaps == 0 {
+                XCTAssertEqual(try parse([page], kind: .timetable).lessons.map(\.names), complete.lessons.map(\.names))
+            }
+        }
+    }
+
     func testRulesOutsideTheClippedAreaAreNotVisible() {
         var clip = PDFRuleClip()
         func seen(_ rule: PDFRule) -> [Double]? { clip.visible(rule).map { [$0.x1, $0.y1, $0.x2, $0.y2] } }
@@ -101,6 +120,10 @@ extension PDFParsingTests {
         XCTAssertEqual(seen(v(201, 100, 160)), [201, 100, 201, 160])
         XCTAssertEqual(seen(v(150, 0, 500)), [150, 98.5, 150, 161.5])
         XCTAssertEqual(seen(h(120, 0, 500)), [98.5, 120, 201.5, 120])
+        // A wide line reaches into the area from outside; an unknown width is kept whole.
+        XCTAssertNil(clip.visible(v(202, 100, 160), reach: 1.9))
+        XCTAssertNotNil(clip.visible(v(202, 100, 160), reach: 3))
+        XCTAssertEqual(clip.visible(v(900, 0, 5000), reach: .infinity)?.y2, 5000)
         clip.intersect(left: 300, top: 0, right: 400, bottom: 500)
         XCTAssertNil(seen(h(120, 0, 500)))
     }

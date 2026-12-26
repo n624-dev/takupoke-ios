@@ -238,6 +238,53 @@ extension ParsingTests {
         }
     }
 
+    func testWithdrawnCorrectionsOfIdenticalRowsDoNotStayAfterTheFileChanged() throws {
+        let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後"]
+        let unknown = ["3", "全", "2032/6/4", "1", "架空科目A"], known = ["3", "IT", "2032/6/4", "2", "架空科目B"]
+        for all in [true, false] {
+            try temporary { root in
+                let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+                func save(_ rows: [[String]], digest: String, edits: [Int: ChangeRowEdit]) throws {
+                    let file = library.newStagingURL()
+                    try write(workbook([headers] + rows), to: file)
+                    try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                        byteCount: try Data(contentsOf: file).count, digest: digest, modifiedAt: nil, reuseUnchanged: true)
+                    let record = try XCTUnwrap(library.state.record(for: .changes))
+                    try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: try XCTUnwrap(record.source.selectionID),
+                        expectedDigest: digest, edits: edits, manual: true, check: {})
+                }
+                let edit = ChangeRowEdit(values: [3: "1"])
+                try save([unknown, known, known], digest: "fictional-before", edits: [3: edit, 4: edit])
+                try save([known, known, unknown], digest: "fictional-after", edits: all ? [:] : [2: edit])
+                let periods = try XCTUnwrap(library.state.changeAnalysis).scheduleRecords.map(\.period)
+                // One of two identical rows cannot be matched to an earlier result, so nothing is discarded for it.
+                if all { XCTAssertEqual(periods, ["2", "2"]) } else { XCTAssertEqual(periods.suffix(2), ["1", "2"]) }
+            }
+        }
+    }
+
+    func testCorrectionEndsWhenItsColumnGetsAnotherHeading() throws {
+        try temporary { root in
+            let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
+            let headers = ["学 年", "学科・クラス", "月日", "時限", "変更後", "架空番号"]
+            let file = library.newStagingURL()
+            try write(workbook([headers, ["3", "全", "2032/6/4", "1", "架空科目A", "1"], ["3", "IT", "2032/6/4", "3", "架空科目B", "2"]]), to: file)
+            try library.commit(staged: file, kind: .changes, source: .init(), originalName: "架空資料.xlsx",
+                byteCount: try Data(contentsOf: file).count, digest: "fictional", modifiedAt: nil, reuseUnchanged: true)
+            let identity = try XCTUnwrap(library.state.record(for: .changes)?.source.selectionID)
+            try library.saveChangeEditor(library.changeEditor(year: 2032), year: 2032, expectedIdentity: identity,
+                expectedDigest: "fictional", edits: [3: .init(values: [3: "1"])], manual: true, check: {})
+            XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["1"])
+            var review = try library.changeEditor(year: 2032)
+            review.table.headers[3] = "架空番号"
+            review.table.headers[5] = "時限"
+            review.layout.headers = review.table.headers
+            try library.saveChangeEditor(review, year: 2032, expectedIdentity: identity, expectedDigest: "fictional",
+                edits: [:], manual: true, check: {})
+            XCTAssertEqual(library.state.changeAnalysis?.scheduleRecords.map(\.period), ["2"])
+        }
+    }
+
     func testEmptiedOptionalHeadingKeepsSavedCorrectionsOnTheNextAnalysis() throws {
         try temporary { root in
             let library = try LocalMaterialDatabase.openLibrary(root: root.appendingPathComponent("library"))
@@ -283,6 +330,13 @@ extension ParsingTests {
         var second = try version([["3", "IT", "2032/6/4", "1", "架空科目B"], pending], "fictional-b")
         try second.retainLastKnown(from: first, check: {})
         var current = second
+        // A saved analysis in the wrong order is read correctly before it is analysed again.
+        var saved = try version([pending], "fictional-c")
+        try saved.retainLastKnown(from: second, check: {})
+        saved.retainedEditions?.reverse()
+        XCTAssertEqual(saved.retainedEditions?.map(\.sourceDigest), ["fictional-a", "fictional-b"])
+        let reopened = try JSONDecoder().decode(ChangeAnalysis.self, from: JSONEncoder().encode(saved))
+        XCTAssertEqual(reopened.scheduleRecords.map(\.after_subject), ["架空科目A", "架空科目B"])
         for step in 0..<4 {
             var next = try version([pending], "fictional-c")
             if step == 3 { current.retainedEditions?.reverse() } // As earlier versions saved it.

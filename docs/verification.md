@@ -14,15 +14,15 @@
 ## 2026-12-26 Android版の作業で見つかった6件の修正
 
 - Android版の調査で見つかり、iOSのソースでも起こり得ると読み取れた不具合を直した。実際の資料や端末で起きた記録はない。残りの5件は #266〜#270 に登録した。
-- 通常時間割：最初の時限のセルがクラス名より上の線で分かれていると、上の授業が抜けた。`testLessonAboveADivisionOverTheClassNameIsKept`（最初のクラスの見出し帯の有無と、後のクラス。2つの解析器）。
+- 通常時間割：最初の時限のセルがクラス名より上の線で分かれていると、上の授業が抜けた。`testLessonAboveADivisionOverTheClassNameIsKept`（最初のクラスの見出し帯の有無と、後のクラス。2つの解析器）と `testUnevenHeaderBandOfTheFirstClassIsNotALesson`（見出し帯の下の線がずれている表と、途切れている表）。
 - 時間割・試験・返却のPDF：切り抜きで見えない罫線も表の線として読んでいた。`testRulesOutsideTheClippedAreaAreNotVisible`（範囲の計算）と `testNativeSpecialReaderIgnoresRulesHiddenByAClip`（PDFの描画命令から。Macだけで動く）。
-- 授業変更の訂正：別の行が未確認のまま、時限や月日の訂正を取り消すか別の値に変えると、前の訂正の結果が残った。`testWithdrawnOrReplacedPeriodCorrectionDoesNotStayWhileAnotherRowIsPending`（同じファイルと、行が動いた更新後のファイル）。
+- 授業変更の訂正：別の行が未確認のまま、時限や月日の訂正を取り消すか別の値に変えると、前の訂正の結果が残った。`testWithdrawnOrReplacedPeriodCorrectionDoesNotStayWhileAnotherRowIsPending`（同じファイルと、行が動いた更新後のファイル）、`testWithdrawnCorrectionsOfIdenticalRowsDoNotStayAfterTheFileChanged`（内容が同じ行）、`testCorrectionEndsWhenItsColumnGetsAnotherHeading`（時限の列を変えたとき）。更新後のファイルで、内容が同じ行の一部だけを取り消した場合は、どの行の結果か決められないため前の結果が残る。
 - 授業変更の見出し：使わない列の見出しを空にして保存すると、次の確認で保存した訂正が外れた。`testEmptiedOptionalHeadingKeepsSavedCorrectionsOnTheNextAnalysis`。
-- 未確認の行がある資料を何度も確認すると、前の版の変更の順が毎回逆になった。`testRepeatedAnalysisOfAPendingFileKeepsTheNewestRetainedChange`（逆のまま保存されたものが直ることも確かめる）。
+- 未確認の行がある資料を何度も確認すると、前の版の変更の順が毎回逆になった。`testRepeatedAnalysisOfAPendingFileKeepsTheNewestRetainedChange`（逆のまま保存されたものを、読み直す前から正しい順で表示することも確かめる）。
 - 裏での更新が、開いている変更の確認画面を閉じた。`test_paused_files_do_not_start_background_work_before_foreground_return` で、確認画面を残す指定を確かめる。
 - 解析の版は通常時間割を35、試験・返却を41に上げ、保存済みの同じファイルも読み直す。
 - 失敗索引を `ChangeReview`、`確認画面`、`罫線` で検索し、同じ現象の記録はなかった。
-- 手元（Linux）：Swiftのテストのうち、時間割・変更・試験・復旧・保存に関係する971件が成功。4つの新しいテスト（授業の抜け、訂正の取り消し、空の見出し、前の版の順）は、直す前のコードに戻すと失敗することも確かめた。切り抜きのPDFのテストと画面のソースはLinuxでは構文だけを確認した。Macでは未確認。
+- 手元（Linux）：Swiftのテストのうち、時間割・変更・試験・復旧・保存に関係する974件が成功。最初に足した4つのテスト（授業の抜け、訂正の取り消し、空の見出し、前の版の順）は、直す前のコードに戻すと失敗することも確かめた。切り抜きのPDFのテストと画面のソースはLinuxでは構文だけを確認した。Macでは未確認。
 
 ## 2026-12-25 返却時間割の分かれたクラス欄と、中サイズの「今日の予定」の場所（0.1.679で公開）
 

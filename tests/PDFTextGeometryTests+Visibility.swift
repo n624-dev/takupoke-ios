@@ -455,6 +455,11 @@ extension PDFTextGeometryTests {
             ("q 10 10 100 100 re W* n 150 10 1 100 re f Q 150 10 m 150 110 l S", 1), // Restored: visible again.
             ("150 10 m 150 110 l W S 50 10 m 50 110 l S", 1), // The path itself is painted before it clips.
             ("q 10 10 100 100 re 140 10 100 100 re W n 150 10 m 150 110 l S Q", 1),
+            ("q 10 10 100 100 re W n 6 w 112 10 m 112 110 l S Q", 1), // One point of the wide line is visible.
+            ("q 10 10 100 100 re W n 1 w 112 10 m 112 110 l S Q", 0),
+            ("q 10 10 100 100 re W n 3 0 0 3 0 0 cm 2 w 37.5 5 m 37.5 30 l S Q", 1), // Scaled to six points.
+            ("6 w q 1 w Q q 10 10 100 100 re W n 112 10 m 112 110 l S Q", 1),
+            ("q 10 10 100 100 re W n /Unknown gs 150 10 m 150 110 l S Q", 1), // The width is unknown.
             ("q 10 10 m 20 60 60 60 110 10 c h W n 50 10 m 50 110 l S 150 10 m 150 110 l S Q", 2) // Unknown shape: keep both.
         ] {
             try syntheticPDF(content:text+" "+content,simpleFont:true).write(to:url)
