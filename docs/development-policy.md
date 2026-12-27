@@ -148,7 +148,7 @@ Strictの失敗は既存のP分類に加えて固定のR番号で識別する。
 - GitHub へ push し、GitHub Actions の macOS runner で iOS をビルドする。
 - コードを変更した push 後は該当コミットの Actions の完了を確認する。失敗時はログを調べて修正し、修正後の実行も確認する。文書修正だけの push は監視しない。未確認の実機動作を CI 成功だけで確認済みとしない。
 - Mac 所有は前提にしない。
-- AltStore PAL経由のClassic導入を主な案内とし、WindowsのAltServer経由も案内する。[導入手順](altstore-pal-install.md)に従う。
+- PC（Windows・Mac）のAltServer経由のClassic導入を主な案内とする。LocalDevVPNがApp Storeから削除されたため、AltStore PAL経由は、LocalDevVPNをすでに持っている場合の方法として案内する。[導入手順](altstore-pal-install.md)に従う。
 - AltStore Sourceを配布IPAと同じReleaseへ公開する。
 - GitHub Actions で IPA を生成・公開し、バージョン / build 番号と Source JSON も自動更新する。
 - iPhoneではAltStore Sourceから初回導入・アップデートできる状態を維持する。

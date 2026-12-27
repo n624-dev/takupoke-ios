@@ -2,7 +2,7 @@
 
 学校の時間割・時間割変更・試験・試験返却・学校行事を、iPhoneで確認できるアプリです。
 
-[インストール手順](docs/altstore-pal-install.md) · [最新リリース](https://github.com/n624-dev/takupoke-ios/releases/latest) · [ファイルの準備](docs/materials.md)
+[インストール手順](docs/distribution.md) · [最新リリース](https://github.com/n624-dev/takupoke-ios/releases/latest) · [ファイルの準備](docs/materials.md)
 
 > [!IMPORTANT]
 > 個人開発・運営の非公式アプリです。試験や休講などの重要な予定は、必ず学校の公式案内や元の配布ファイルもあわせて確認してください。
@@ -26,12 +26,12 @@
 
 ## インストール・アップデート
 
-お使いの iOS バージョンに合わせて導入してください。
+たくポケはApp Storeにはありません。「AltStore」というアプリを使って入れます。
 
-1. **iOS 27 以降（AltStore Classic 2.3 以降）の場合**
-   **AltStore PAL → AltStore Classic → たくポケ** の順に導入します（デベロッパモードの有効化と再起動後の確認が必要です）。手順の詳細は [AltStore PAL経由の導入](docs/altstore-pal-install.md) を参照してください。
-2. **iOS 26 など上記条件に当てはまらない場合**
-   PCを使用する [WindowsのAltServerを使う手順](docs/distribution.md#windows-と-iphone-の準備) を利用できます。
+1. **標準の方法（iOS 26・27）**
+   WindowsまたはMacのPCと、USBケーブルを使います。[PCを使うインストール手順](docs/distribution.md#pcとiphoneの準備) を参照してください。
+2. **LocalDevVPNをすでに持っている場合（iOS 27 以降）**
+   PCを使わずに入れて更新できます。LocalDevVPNはApp Storeから削除されたため、新しく入手できません。手順は [AltStore PAL経由の導入](docs/altstore-pal-install.md) を参照してください。
 
 **AltStore Classic に追加する Source URL**（右上のコピーボタンでコピーできます）:
 

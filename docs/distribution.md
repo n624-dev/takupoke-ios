@@ -2,17 +2,17 @@
 
 このページは2部構成です。
 
-- **前半（利用者向け）**: WindowsのPCを使って iPhone に入れる手順
+- **前半（利用者向け）**: WindowsまたはMacのPCを使って iPhone に入れる手順
 - **後半（開発者向け）**: 配布物が自動で作られ公開される仕組み
 
 > **まずはこれだけ**
-> - iOS 26、またはAltStore PAL経由の端末内ペアリングを利用できない場合の手順です。
-> - Windows の PC に **AltServer** を入れて、iPhone に **AltStore Classic** を入れます。
-> - あとは AltStore PAL の手順と同じく、Source を追加して たくポケ をインストールします。
+> - iOS 26・27 で使える、標準の手順です。
+> - Windows または Mac に **AltServer** を入れて、iPhone に **AltStore Classic** を入れます。
+> - 次に、Source を追加して たくポケ をインストールします。
 > - 無料の Apple Account の場合、**7日ごとの署名更新**が必要です。
 
 > [!NOTE]
-> iOS 27 以降で AltStore PAL が使える場合は、[AltStore PAL経由の導入](altstore-pal-install.md) のほうが簡単です。
+> iOS 27 以降で LocalDevVPN をすでに持っている場合は、PCを使わない [AltStore PAL経由の導入](altstore-pal-install.md) も使えます。LocalDevVPN は App Store から削除されたため、新しく入手できません。
 
 ---
 
@@ -29,12 +29,36 @@
 
 ---
 
-## Windows と iPhone の準備
+## PCとiPhoneの準備
 
-1. [AltStore 公式の Windows 導入手順](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) に従い、Windows に **AltServer** を準備します。
-2. 同じ手順で、iPhone に **AltStore Classic** を入れます。関連する Apple のソフトウェアや接続設定も公式手順に合わせてください。
-3. WindowsでAltServerを起動し、iPhoneをUSBで接続するか、Wi-Fi同期を設定して同じWi-Fiにつなぎます。
-4. 案内に従ってApple Accountでサインインし、求められたらiPhoneでデベロッパモードと開発元の信頼を設定します。
+必要なものは、WindowsまたはMacのPC、PCとつなぐUSBケーブル、Apple Account（無料で構いません）です。
+
+### Windowsの場合
+
+1. [AltStore 公式の Windows 導入手順](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) にあるリンクから、iTunesとiCloudをインストールします。Microsoft Store版は使いません。
+2. [AltStoreのダウンロードページ](https://altstore.io/download) から、**AltServer** をインストールします。
+3. AltServerを起動します。ネットワークへのアクセスを確認されたら、「プライベート ネットワーク」を許可します。
+4. iPhoneをUSBケーブルでPCにつなぎ、iPhoneのロックを解除して「信頼」を押します。
+5. iTunesを開き、Apple Accountでサインインします。
+6. iTunesでiPhoneの画面を開き、「Wi-Fi経由で同期」をオンにします。
+
+### Macの場合
+
+1. [AltStoreのダウンロードページ](https://altstore.io/download) から、**AltServer** をダウンロードします。
+2. AltServerを「アプリケーション」フォルダーに入れて、起動します。
+3. iPhoneをUSBケーブルでMacにつなぎ、iPhoneのロックを解除して「信頼」を押します。
+4. FinderでiPhoneを開き、「Wi-Fi接続時にこのiPhoneを表示」をオンにします。
+
+ほかの操作を求められた場合は、[AltStore 公式の Mac 導入手順](https://faq.altstore.io/altstore-classic/how-to-install-altstore-macos) に従ってください。
+
+### iPhoneにAltStore Classicを入れる
+
+1. PCでAltServerのアイコンを押します。Windowsは画面右下の通知領域、Macは画面上のメニューバーにあります。
+2. 「Install AltStore」から、つないだiPhoneを選び、Apple Accountを入力します。
+3. iPhoneの「設定」→「一般」→「VPNとデバイス管理」を開き、自分のApple Accountを信頼します。
+4. 「設定」→「プライバシーとセキュリティ」→「デベロッパモード」をオンにします。
+5. iPhoneを再起動し、表示された確認でもう一度オンにします。
+6. AltStore Classicを開き、Apple Accountでサインインします。
 
 > [!IMPORTANT]
 > Apple Accountのパスワード・確認コード・証明書・端末識別子は公開Issueに貼らないでください。
@@ -44,6 +68,8 @@
 ---
 
 ## インストールする
+
+PCのAltServerは起動したままにして、iPhoneを同じWi-FiかUSBケーブルでつないでおきます。
 
 1. [最新のRelease](https://github.com/n624-dev/takupoke-ios/releases/latest) を開き、公開版を確認します。
 2. iPhone の AltStore Classic で **Sources** を開き、上の Source URL を追加します。
@@ -62,7 +88,7 @@
 同じ署名用アカウントを使い、アプリを削除せずに上書きすると、クラス・お気に入り・メインカラーなどの個人設定を引き継げます。学校の非公開資料は、日本時間の4月1日・10月1日を過ぎてアプリが新しい半期を確認した際に削除されます（[データの保存期限](private-data-lifecycle.md)）。
 
 > [!TIP]
-> **「署名の更新」と「アプリの更新」は別の操作です。** 無料の Apple Account では、7日ごとに署名を更新する必要があります。WindowsでAltServerを起動し、同じWi-FiまたはUSBでiPhoneを接続して、AltStore Classicの「My Apps → Refresh All」を実行します。Classic自体の署名も切れた場合は、既存のClassicを削除せず、WindowsのAltServerから再インストールして更新します。[AltServer公式ガイド](https://faq.altstore.io/altstore-classic/altserver)
+> **「署名の更新」と「アプリの更新」は別の操作です。** 無料の Apple Account では、7日ごとに署名を更新する必要があります。PCでAltServerを起動し、同じWi-FiまたはUSBでiPhoneを接続して、AltStore Classicの「My Apps → Refresh All」を実行します。Classic自体の署名も切れた場合は、既存のClassicを削除せず、PCのAltServerから再インストールして更新します。[AltServer公式ガイド](https://faq.altstore.io/altstore-classic/altserver)
 
 ---
 
@@ -74,7 +100,7 @@
 | 更新が表示されない | Source を読み込み直し、インストール済みと公開版のバージョン／ビルドを比べる |
 | Source URL が 404 になる | URLを確認し、最新のReleaseに `altstore-source.json` があるか確認してから再取得してください |
 | たくポケの署名が切れて起動できない | PCでAltServerを起動し、iPhoneを接続して、Classicの「My Apps → Refresh All」を実行してください |
-| AltStore Classicも署名切れで開けない | 既存のClassicを残したまま、WindowsのAltServerから同じApple AccountでClassicを上書きインストールします。その後に「My Apps → Refresh All」を実行してください |
+| AltStore Classicも署名切れで開けない | 既存のClassicを残したまま、PCのAltServerから同じApple AccountでClassicを上書きインストールします。その後に「My Apps → Refresh All」を実行してください |
 
 ---
 

@@ -1,9 +1,12 @@
 # AltStore PAL経由のインストール
 
-たくポケを iPhone に入れるための手順です。**AltStore PAL → AltStore Classic → たくポケ** の順に進めます。
+PCを使わずに、たくポケを iPhone に入れるための手順です。**AltStore PAL → AltStore Classic → たくポケ** の順に進めます。
+
+> [!IMPORTANT]
+> この手順で使う **LocalDevVPN は App Store から削除されたため、新しく入手できません。** すでに端末にある場合や、App Store の購入済みの一覧から再ダウンロードできる場合だけ使えます。それ以外の場合は [PCを使うインストール手順](distribution.md#pcとiphoneの準備) を使ってください。
 
 > **まずはこれだけ**
-> - 使うのは **iOS 27 以降の iPhone** です（iOS 26 は [PC経由の導入](distribution.md#windows-と-iphone-の準備) を使ってください）。
+> - 使うのは **iOS 27 以降の iPhone** です（iOS 26 は [PCを使うインストール手順](distribution.md#pcとiphoneの準備) を使ってください）。
 > - **AltStore PAL** と **AltStore Classic** を入れてから、たくポケの Source を追加します。
 > - 一度設定すれば、署名の更新に PC を起動しておく必要はありません。
 > - 無料の Apple Account の場合、たくポケは **7日ごとに署名の更新**が必要です。
@@ -110,7 +113,7 @@ Remote AltServer は、PC の AltServer を常時起動していなくても、�
 
 Classicが先にペアリングを求めた場合は、手順7で完了してからLocalDevVPNに戻ります。すでにペアリング済みの場合は、表示に従ってVPNの設定に進みます。
 
-1. 設定中に求められたら、[LocalDevVPN を App Store で開く](https://apps.apple.com/jp/app/localdevvpn/id6755608044) からインストールします。
+1. LocalDevVPNが端末にない場合は、App Storeの購入済みの一覧から再ダウンロードします。
 2. 初回に VPN 構成の追加を求められたら許可します。
 3. 画面が **Current status: Connected** になることを確認します。
 
@@ -265,6 +268,5 @@ Remote AltServer を設定済みなら、この操作のために PC の AltServ
 - [たくポケ GitHub リポジトリ](https://github.com/n624-dev/takupoke-ios)
 - [たくポケ GitHub Releases](https://github.com/n624-dev/takupoke-ios/releases)
 - [AltStore PAL 公式ダウンロード](https://altstore.io/download)
-- [LocalDevVPN（App Store）](https://apps.apple.com/jp/app/localdevvpn/id6755608044)
-- [PC経由の導入（Windows）](distribution.md#windows-と-iphone-の準備)
+- [PCを使うインストール手順](distribution.md#pcとiphoneの準備)
 - [困ったとき](troubleshooting.md)
