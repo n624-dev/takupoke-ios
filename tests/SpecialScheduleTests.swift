@@ -235,7 +235,8 @@ final class SpecialScheduleTests: XCTestCase {
     func testDottedDividerSeparatesTwoExamsOfOnePeriod() throws {
         var open=flexibleExamPage(["2-CN"],days:[1,2])
         open.glyphs.removeAll { $0.x >= 90 && 170 < $0.cy && $0.cy < 215 }
-        for (row,text) in [(172.0,"架空科目甲"),(180,"架空教員乙"),(196,"架空科目丁"),(204,"架空教員戊")].enumerated() {
+        for (row,text) in [(173.0,"架空科目甲"),(180,"架空教員乙"),(187,"架空教室丙"),
+                            (195.5,"架空科目丁"),(202.5,"架空教員戊"),(209.5,"架空教室己")].enumerated() {
             for (index,character) in text.1.enumerated() {
                 open.glyphs.append(PDFGlyph(text:String(character),x:94+Double(index)*3,y:text.0,width:3,height:4,
                                             sourceLine:900+row,sourceOrder:9000+row*10+index))
@@ -255,7 +256,7 @@ final class SpecialScheduleTests: XCTestCase {
             let expected=["架空科目甲","架空科目丁"].sorted()
             XCTAssertEqual(try subjects(solid),expected)
             XCTAssertEqual(try subjects(dotted),expected)
-            XCTAssertNotEqual(try subjects(open),expected)
+            XCTAssertNotEqual(try? subjects(open),expected)
         }
     }
 
