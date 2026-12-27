@@ -48,7 +48,7 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument": ["--warning-partial-special-store"],
             "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup": ["--empty-fixture", "--warning-network-failure"],
             "testCampusLinksAppearAtSchoolAndStayAwayFromIt": ["--outside-school"],
-            "testArtElectiveChoiceNarrowsTheTimetable": ["--art-elective", "--normal-only"],
+            "testArtElectiveChoiceNarrowsTheTimetable": ["--art-elective", "--normal-only", "--widget-snapshot"],
             "testSetupAndMaterialsCancelTheNativeFilePicker": ["--empty-fixture"],
             "testSetupCanBeSkippedAndOffersAllFiles": ["--setup-file-list"],
             "testNativeLocalizedSupportAndSetupRoutes": ["--setup-file-list"],

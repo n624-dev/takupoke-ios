@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`87bdbfc04e51bc735edb0dcd5f79e3f6f2d202cda7c63e8aa4d746d2f5b6b0f5`
+`2a8e9861e477081e72856cc562cdb322687bf61cffe9eec69a39dbd572a95fbc`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -250,6 +250,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testOptionsAreReadOnlyFromTheElectiveItself`
 - `testChoiceHidesOnlyOtherElectivesOfTheOwnClass`
 - `testSavedChoiceAppliesOnlyWhileTheClassIsInTheFirstYear`
+- `testChoiceAppliesToTheDayAndTheClassExams`
+- `testChoiceAppliesToChangeNotices`
 
 ## [tests/AdaptiveLayoutTests.swift](../../tests/AdaptiveLayoutTests.swift)
 

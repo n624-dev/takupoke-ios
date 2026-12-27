@@ -1631,8 +1631,18 @@ extension ApplicationChecks {
             XCTAssertTrue(element.label.contains(choice) || (element.value as? String)?.contains(choice) == true, app.debugDescription)
         }
 
+        /// The widgets' file names the same options as the timetable, with the printed rooms.
+        func requireWidgets(_ pattern: String) {
+            let label = app.staticTexts["fixture-widget-snapshot"]
+            let written = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label MATCHES %@", ".*;electives=" + pattern + ";personal=.*"), object: label)
+            XCTAssertEqual(XCTWaiter.wait(for: [written], timeout: 20), .completed,
+                           "Widget snapshot: \(label.exists ? label.label : "no label")")
+        }
+
         tab(timetable)
         XCTAssertTrue(card("芸術（音楽・美術・書道）").waitForExistence(timeout: 30), app.debugDescription)
+        requireWidgets("芸術（音楽•美術•書道） a・b・c")
         captureWarningEvidence("art-elective-every-option", anchor: app.scrollViews["timetable-week-grid"], viewport: app.frame)
         openClass()
         requireChoice(none)
@@ -1656,6 +1666,7 @@ extension ApplicationChecks {
             XCTAssertTrue(chosen.waitForExistence(timeout: 30), app.debugDescription)
             XCTAssertTrue(chosen.label.contains("架空美術室") && !chosen.label.contains("架空音楽室"), chosen.label)
             XCTAssertFalse(card("芸術（音楽・美術・書道）").exists, app.debugDescription)
+            requireWidgets("芸術（美術） b")
         }
         captureWarningEvidence("art-elective-timetable", anchor: app.scrollViews["timetable-week-grid"], viewport: app.frame)
     }
