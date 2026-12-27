@@ -472,13 +472,16 @@ extension PDFTextGeometryTests {
         let text = "BT /F1 10 Tf 1 0 0 1 30 350 Tm (AB) Tj ET "
         // Squares and a thin box of the table are one fill, as in an exported table.
         let squares = (0..<20).map { "150 \(10+Double($0)*1.2) 0.6 0.6 re" }.joined(separator:" ")
-        let dotted = squares+" 50 10 0.6 100 re f*"
+        let underline = (0..<20).map { "\(60+Double($0)*1.2) 60 0.6 0.6 re" }.joined(separator:" ")
+        // The rules at both ends are painted later than the squares.
+        let dotted = squares+" "+underline+" 50 10 0.6 100 re f* 140 9.7 20 0.6 re f 140 33.7 20 0.6 re f"
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("takupoke-dotted-rule-"+UUID().uuidString)
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:root) }
         let url = root.appendingPathComponent("fictional.pdf")
         func rules(_ pages: [PDFPageLayout]) -> [[Double]] {
-            pages[0].lines.filter(\.vertical).sorted { $0.x1 < $1.x1 }.map { [$0.x1,$0.y1,$0.y2].map { ($0*10).rounded()/10 } }
+            XCTAssertEqual(pages[0].lines.filter(\.horizontal).count,2)
+            return pages[0].lines.filter(\.vertical).sorted { $0.x1 < $1.x1 }.map { [$0.x1,$0.y1,$0.y2].map { ($0*10).rounded()/10 } }
         }
         try syntheticPDF(content:text+dotted,simpleFont:true).write(to:url)
         let table = [50.3,290,390], divider = [150.3,366.6,390]
@@ -486,7 +489,7 @@ extension PDFTextGeometryTests {
         XCTAssertEqual(rules(try PDFKitReader.readCertifiedSpecial(url)),[table,divider])
         // The school calendar is read as before, and a divider hidden by a clip divides nothing.
         XCTAssertEqual(rules(try PDFKitReader.readCertified(url,kind:.events)),[table])
-        try syntheticPDF(content:text+"q 10 10 100 100 re W n "+dotted+" Q",simpleFont:true).write(to:url)
+        try syntheticPDF(content:text+"q 10 10 100 100 re W n "+squares+" 50 10 0.6 100 re f* Q 140 9.7 20 0.6 re f 140 33.7 20 0.6 re f",simpleFont:true).write(to:url)
         XCTAssertEqual(rules(try PDFKitReader.readSpecial(url)),[table])
     }
 

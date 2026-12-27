@@ -95,6 +95,7 @@ final class PDFPathReader {
     let verifyVisibility: Bool
     /// Also reads a divider that is drawn as a row of small filled squares.
     let dottedRules: Bool
+    private var dottedLines: [PDFRule] = []
     let textBoxes: [PDFBox]
     var ctm = CGAffineTransform.identity
     var stack: [CGAffineTransform] = []
@@ -409,9 +410,7 @@ final class PDFPathReader {
             let shapes = pathBounds.compactMap { box in
                 box.map { PDFDottedRules.Dot(left: Double($0.left), top: Double($0.top), right: Double($0.right), bottom: Double($0.bottom)) }
             }
-            for dotted in PDFDottedRules.rules(in: shapes, work: consumePaintWork) {
-                line(CGPoint(x: dotted.rule.x1, y: dotted.rule.y1), CGPoint(x: dotted.rule.x2, y: dotted.rule.y2))
-            }
+            dottedLines += PDFDottedRules.rules(in: shapes, work: consumePaintWork).map(\.rule)
         }
     }
     private func isSupportedArrowHead(_ path: [CGPoint]) -> Bool {
@@ -706,6 +705,8 @@ final class PDFPathReader {
             try colors.stroke.applyDefault(scanner,resolver:paintResolver)
         }
         let succeeded = CGPDFScannerScan(scanner)
+        // Only now all rules are known which a dotted divider can end at.
+        lines += PDFDottedRules.dividers(dottedLines, in: lines, work: consumePaintWork)
         if let failure = failure { throw failure }
         try check()
         guard succeeded else { throw PDFParseError(code: .unreadable, branch:.b149) }

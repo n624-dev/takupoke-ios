@@ -512,9 +512,25 @@ extension PDFParsingTests {
         XCTAssertEqual(seen(column(10) + (0..<10).map { dot(130, 200 + Double($0) * 1.25) }).map { [$0[1], $0[3]] }, [[170, 181.85], [200, 211.85]])
         XCTAssertEqual(seen(column(20) + (1..<20).map { dot(130 + Double($0) * 1.25, 180) }).count, 2)
         // An area filled with squares is shading.
-        XCTAssertEqual(seen((0..<12).flatMap { row(12, y: 170 + Double($0) * 1.25) }), [])
+        for lines in [2, 3, 12] { XCTAssertEqual(seen((0..<lines).flatMap { row(24, y: 170 + Double($0) * 1.25) }), [], "\(lines)") }
         // Nothing is read when the limit of the work is reached.
         XCTAssertTrue(PDFDottedRules.rules(in: column(20), work: { false }).isEmpty)
+    }
+
+    func testOnlyADottedRowFromRuleToRuleDividesACell() {
+        let table = [v(90, 100, 300), v(130, 100, 300), h(100, 90, 130), h(300, 90, 130)]
+        func divides(_ rule: PDFRule) -> Bool { PDFDottedRules.dividers([rule], in: table).count == 1 }
+        XCTAssertTrue(divides(h(200, 90, 130)))
+        XCTAssertTrue(divides(h(200, 91.8, 128.2)))
+        XCTAssertTrue(divides(v(110, 101.8, 298.2)))
+        // Under a text, from one side only, or beside the table.
+        XCTAssertFalse(divides(h(200, 102, 117.6)))
+        XCTAssertFalse(divides(h(200, 90, 120)))
+        XCTAssertFalse(divides(h(200, 100, 130)))
+        XCTAssertFalse(divides(v(110, 150, 300)))
+        XCTAssertFalse(divides(h(310, 90, 130)))
+        XCTAssertTrue(PDFDottedRules.dividers([h(200, 90, 130)], in: [], work: { true }).isEmpty)
+        XCTAssertTrue(PDFDottedRules.dividers([h(200, 90, 130)], in: table, work: { false }).isEmpty)
     }
 
     func testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract() throws {

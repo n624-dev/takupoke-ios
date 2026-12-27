@@ -43,26 +43,77 @@ enum PDFDottedRules {
     }
     static let minimumDots = 8
 
-    /// The dividers among the shapes of one fill, each with the painted half width.
-    /// Dots that also continue across the row are a shaded area, not a divider. `work` stops the search when it is false.
+    /// The rows of squares among the shapes of one fill, each with the painted half width.
+    /// Rows beside each other are a shaded area. `work` stops the search when it is false.
     static func rules(in shapes: [Dot], work: () -> Bool = { true }) -> [(rule: PDFRule, reach: Double)] {
         let dots = shapes.filter(\.isSquare)
         guard dots.count >= minimumDots,
               let across = rows(dots, line: \.top, position: \.left, work: work),
-              let down = rows(dots, line: \.left, position: \.top, work: work) else { return [] }
-        let inRow = Set(across.joined()), inColumn = Set(down.joined())
+              let down = rows(dots, line: \.left, position: \.top, work: work),
+              let acrossAlone = single(across, dots: dots, line: \.top, position: \.left, work: work),
+              let downAlone = single(down, dots: dots, line: \.left, position: \.top, work: work) else { return [] }
         var result: [(rule: PDFRule, reach: Double)] = []
-        for row in across where row.filter(inColumn.contains).count * 2 < row.count {
-            guard work() else { return [] }
+        for row in acrossAlone {
             let first = dots[row[0]], last = dots[row[row.count - 1]], y = (first.top + first.bottom) / 2
             result.append((PDFRule(x1: first.left, y1: y, x2: last.right, y2: y), first.size / 2))
         }
-        for column in down where column.filter(inRow.contains).count * 2 < column.count {
-            guard work() else { return [] }
+        for column in downAlone {
             let first = dots[column[0]], last = dots[column[column.count - 1]], x = (first.left + first.right) / 2
             result.append((PDFRule(x1: x, y1: first.top, x2: x, y2: last.bottom), first.size / 2))
         }
         return result
+    }
+
+    /// The rows of squares that divide a cell: both ends reach a solid rule of the table, all of which must be known.
+    /// A row under a text, or beside it, ends inside the cell.
+    static func dividers(_ dotted: [PDFRule], in table: [PDFRule], work: () -> Bool = { true }) -> [PDFRule] {
+        guard !dotted.isEmpty else { return [] }
+        let vertical = table.filter(\.vertical).sorted { $0.x1 < $1.x1 }
+        let horizontal = table.filter(\.horizontal).sorted { $0.y1 < $1.y1 }
+        func meets(_ rules: [PDFRule], at position: Double, along line: Double, place: KeyPath<PDFRule, Double>,
+                   start: KeyPath<PDFRule, Double>, end: KeyPath<PDFRule, Double>) -> Bool {
+            var low = 0, high = rules.count
+            while low < high {
+                let middle = (low + high) / 2
+                if rules[middle][keyPath: place] < position - reachOfEnds { low = middle + 1 } else { high = middle }
+            }
+            while low < rules.count, rules[low][keyPath: place] <= position + reachOfEnds {
+                guard work() else { return false }
+                if rules[low][keyPath: start] <= line + reachOfEnds, rules[low][keyPath: end] >= line - reachOfEnds { return true }
+                low += 1
+            }
+            return false
+        }
+        return dotted.filter { rule in
+            rule.horizontal
+                ? meets(vertical, at: rule.x1, along: rule.y1, place: \.x1, start: \.y1, end: \.y2)
+                    && meets(vertical, at: rule.x2, along: rule.y1, place: \.x1, start: \.y1, end: \.y2)
+                : meets(horizontal, at: rule.y1, along: rule.x1, place: \.y1, start: \.x1, end: \.x2)
+                    && meets(horizontal, at: rule.y2, along: rule.x1, place: \.y1, start: \.x1, end: \.x2)
+        }
+    }
+    /// How far from the table's rule a divider can end. Exported ones end up to two points away.
+    static let reachOfEnds = 3.0
+
+    /// The rows with no other row beside them, at most as far away as the squares of one row may be from each other.
+    private static func single(_ rows: [[Int]], dots: [Dot], line: KeyPath<Dot, Double>, position: KeyPath<Dot, Double>,
+                               work: () -> Bool) -> [[Int]]? {
+        var beside = Set<Int>()
+        for index in rows.indices { // In the order of their lines.
+            let first = dots[rows[index][0]], last = dots[rows[index][rows[index].count - 1]]
+            var next = index + 1
+            while next < rows.count {
+                guard work() else { return nil }
+                let other = dots[rows[next][0]], otherLast = dots[rows[next][rows[next].count - 1]]
+                let distance = other[keyPath: line] - first[keyPath: line]
+                guard distance <= first.size * 3 + 0.2 else { break }
+                if distance >= 0.2, other[keyPath: position] <= last[keyPath: position], first[keyPath: position] <= otherLast[keyPath: position] {
+                    beside.insert(index); beside.insert(next)
+                }
+                next += 1
+            }
+        }
+        return rows.indices.filter { !beside.contains($0) }.map { rows[$0] }
     }
 
     /// Runs of dots on one line whose gaps are at most twice the size of a dot, as indices.
@@ -124,6 +175,7 @@ final class PDF239PathReader {
     let check: () throws -> Void
     /// Also reads a divider that is drawn as a row of small filled squares.
     let dottedRules: Bool
+    private var dottedLines: [PDFRule] = []
     var ctm = CGAffineTransform.identity
     private var stack: [(ctm: CGAffineTransform, clip: PDFRuleClip, lineWidth: Double)] = []
     /// Only decides whether a stroke reaches into the clipped area. Infinite when it cannot be read.
@@ -305,7 +357,7 @@ final class PDF239PathReader {
                 box.map { PDFDottedRules.Dot(left: Double($0.left), top: Double($0.top), right: Double($0.right), bottom: Double($0.bottom)) }
             }
             for dotted in PDFDottedRules.rules(in: shapes, work: consumePaintWork) {
-                line(CGPoint(x: dotted.rule.x1, y: dotted.rule.y1), CGPoint(x: dotted.rule.x2, y: dotted.rule.y2), reach: dotted.reach)
+                if let visible = clip.visible(dotted.rule, reach: dotted.reach) { dottedLines.append(visible) }
             }
         }
     }
@@ -378,6 +430,8 @@ final class PDF239PathReader {
         let scanner = CGPDFScannerCreate(stream, table, Unmanaged.passUnretained(self).toOpaque())
         defer { CGPDFScannerRelease(scanner) }
         let succeeded = CGPDFScannerScan(scanner)
+        // Only now all rules are known which a dotted divider can end at.
+        lines += PDFDottedRules.dividers(dottedLines, in: lines, work: consumePaintWork)
         if let failure = failure { throw failure }
         try check()
         guard succeeded else { throw PDFParseError(code: .unreadable, branch:.b342) }

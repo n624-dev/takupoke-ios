@@ -219,15 +219,43 @@ final class SpecialScheduleTests: XCTestCase {
         var open=solid
         open.lines=open.lines.map { $0.vertical && $0.x1 == 130 ? PDFRule(x1:130,y1:215,x2:130,y2:$0.y2) : $0 }
         var dotted=open
-        dotted.lines += PDFDottedRules.rules(in:(0..<36).map {
+        dotted.lines += PDFDottedRules.dividers(PDFDottedRules.rules(in:(0..<36).map {
             .init(left:129.7,top:170+Double($0)*1.25,right:130.3,bottom:170.6+Double($0)*1.25)
-        }).map(\.rule)
+        }).map(\.rule),in:open.lines)
         XCTAssertEqual(dotted.lines.count,open.lines.count+1)
         for parse in [SpecialScheduleParser.parse,SpecialScheduleParser.parseCertified] {
             let expected=try parse([solid],.exam,"fictional","fictional.pdf",{}).lessons
             XCTAssertEqual(Set(expected.filter { $0.date == "2026-04-01" }.map(\.subject)),["架空科目甲","架空科目丁"])
             XCTAssertEqual(try parse([dotted],.exam,"fictional","fictional.pdf",{}).lessons,expected)
             XCTAssertNotEqual(try? parse([open],.exam,"fictional","fictional.pdf",{}).lessons,expected)
+        }
+    }
+
+    /// Two exams of one period lie above each other in one cell, divided by a row of small squares.
+    func testDottedDividerSeparatesTwoExamsOfOnePeriod() throws {
+        var open=flexibleExamPage(["2-CN"],days:[1,2])
+        open.glyphs.removeAll { $0.x >= 90 && 170 < $0.cy && $0.cy < 215 }
+        for (row,text) in [(172.0,"架空科目甲"),(180,"架空教員乙"),(196,"架空科目丁"),(204,"架空教員戊")].enumerated() {
+            for (index,character) in text.1.enumerated() {
+                open.glyphs.append(PDFGlyph(text:String(character),x:94+Double(index)*3,y:text.0,width:3,height:4,
+                                            sourceLine:900+row,sourceOrder:9000+row*10+index))
+            }
+        }
+        var solid=open, dotted=open
+        solid.lines.append(PDFRule(x1:90,y1:192.5,x2:130,y2:192.5))
+        // The row starts and ends a little inside the cell.
+        dotted.lines += PDFDottedRules.dividers(PDFDottedRules.rules(in:(0..<31).map {
+            .init(left:91+Double($0)*1.25,top:192.2,right:91.6+Double($0)*1.25,bottom:192.8)
+        }).map(\.rule),in:open.lines)
+        XCTAssertEqual(dotted.lines.count,open.lines.count+1)
+        for parse in [SpecialScheduleParser.parse,SpecialScheduleParser.parseCertified] {
+            func subjects(_ page: PDFPageLayout) throws -> [String] {
+                try parse([page],.exam,"fictional","fictional.pdf",{}).lessons.filter { $0.date == "2026-04-01" && $0.period == 1 }.map(\.subject).sorted()
+            }
+            let expected=["架空科目甲","架空科目丁"].sorted()
+            XCTAssertEqual(try subjects(solid),expected)
+            XCTAssertEqual(try subjects(dotted),expected)
+            XCTAssertNotEqual(try subjects(open),expected)
         }
     }
 

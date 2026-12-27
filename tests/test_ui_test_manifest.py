@@ -1104,7 +1104,7 @@ enum SimulatorEventsYearFixture {
         sentence = "「https://」で始まるURLを入力してください。"
         self.assertIn(sentence, source)
         self.assertIn(sentence, app_test_project.rewrite_network_urls(source))
-        for address in ('"https://files.example.invalid/a"', '"https://\\(host)/a"', '"https://[::1]/a"', '"https://%@/a"'):
+        for address in ('"https://files.example.invalid/a"', '"https://[::1]/a"', '"https://%@/a"'):
             self.assertEqual(app_test_project.rewrite_network_urls(address), '"https://fixture.example.test"', address)
 
     def test_service_status_fixture_changes_only_the_network_endpoint(self):

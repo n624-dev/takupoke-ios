@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`03c5362c1204eec0e39c0abcfd5f69306a1a55a2c86bdbc9146dfc7e9a5b1f63`
+`28221dc88b91fd923b58d476b67da8f0d6d54b2c4e4f2c09dae23b3f96938549`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -57,6 +57,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testBlankBandBelowTheExamHeadingIsNotAMissingDay`
 - `testInterruptedBorderBetweenExamPeriodsDoesNotMergeThem`
 - `testDottedDividerSeparatesTwoExams`
+- `testDottedDividerSeparatesTwoExamsOfOnePeriod`
 - `testInterruptedRuleBelowTheReturnHeadingsKeepsThemOutOfTheLessons`
 - `testDeclaredExamPageCountMustMatchTheSelectedDocument`
 - `testExamUsesHeadersForPageOrderColumnsDaysAndScope`
