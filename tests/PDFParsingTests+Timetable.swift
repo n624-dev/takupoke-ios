@@ -504,33 +504,39 @@ extension PDFParsingTests {
         // A few squares, squares far apart, larger squares and small boxes which are no squares divide nothing.
         XCTAssertEqual(seen(column(8)).count, 1)
         XCTAssertEqual(seen(column(7)), [])
-        XCTAssertEqual(seen(column(20, step: 1.7)).count, 1)
+        XCTAssertEqual(seen(column(20, step: 1.8)).count, 1)
+        XCTAssertEqual(seen((0..<21).map { dot(91.7 + Double($0) * 1.8, 192.2) }).count, 1)
         XCTAssertEqual(seen(column(20, step: 1.9)), [])
         XCTAssertEqual(seen((0..<20).map { dot(130, 170 + Double($0) * 4, 2.5, 2.5) }), [])
         XCTAssertEqual(seen((0..<20).map { dot(130, 170 + Double($0) * 2, 0.6, 1.2) }), [])
         // Two dividers on one line stay apart. Two crossing dividers are both read.
         XCTAssertEqual(seen(column(10) + (0..<10).map { dot(130, 200 + Double($0) * 1.25) }).map { [$0[1], $0[3]] }, [[170, 181.85], [200, 211.85]])
         XCTAssertEqual(seen(column(20) + (1..<20).map { dot(130 + Double($0) * 1.25, 180) }).count, 2)
-        // An area filled with squares is shading.
-        for lines in [2, 3, 12] { XCTAssertEqual(seen((0..<lines).flatMap { row(24, y: 170 + Double($0) * 1.25) }), [], "\(lines)") }
         // Nothing is read when the limit of the work is reached.
         XCTAssertTrue(PDFDottedRules.rules(in: column(20), work: { false }).isEmpty)
     }
 
     func testOnlyADottedRowFromRuleToRuleDividesACell() {
         let table = [v(90, 100, 300), v(130, 100, 300), h(100, 90, 130), h(300, 90, 130)]
-        func divides(_ rule: PDFRule) -> Bool { PDFDottedRules.dividers([rule], in: table).count == 1 }
+        func divides(_ rule: PDFRule) -> Bool { PDFDottedRules.dividers([(rule, 0.3)], in: table).count == 1 }
         XCTAssertTrue(divides(h(200, 90, 130)))
         XCTAssertTrue(divides(h(200, 91.8, 128.2)))
         XCTAssertTrue(divides(v(110, 101.8, 298.2)))
         // Under a text, from one side only, or beside the table.
         XCTAssertFalse(divides(h(200, 102, 117.6)))
+        XCTAssertFalse(divides(h(200, 92.3, 127.7)))
         XCTAssertFalse(divides(h(200, 90, 120)))
         XCTAssertFalse(divides(h(200, 100, 130)))
         XCTAssertFalse(divides(v(110, 150, 300)))
         XCTAssertFalse(divides(h(310, 90, 130)))
-        XCTAssertTrue(PDFDottedRules.dividers([h(200, 90, 130)], in: [], work: { true }).isEmpty)
-        XCTAssertTrue(PDFDottedRules.dividers([h(200, 90, 130)], in: table, work: { false }).isEmpty)
+        XCTAssertTrue(PDFDottedRules.dividers([(h(200, 90, 130), 0.3)], in: []).isEmpty)
+        XCTAssertTrue(PDFDottedRules.dividers([(h(200, 90, 130), 0.3)], in: table, work: { false }).isEmpty)
+        // Rows beside each other are shading, painted together or one by one. Dividers further apart, or on one line, are none.
+        func rows(_ rules: [PDFRule]) -> Int { PDFDottedRules.dividers(rules.map { ($0, 0.3) }, in: table + [v(170, 100, 300)]).count }
+        for count in [2, 3, 12] { XCTAssertEqual(rows((0..<count).map { h(200 + Double($0) * 1.25, 91, 129) }), 0, "\(count)") }
+        XCTAssertEqual(rows((0..<3).map { v(110 + Double($0) * 1.25, 101, 299) }), 0)
+        XCTAssertEqual(rows([h(200, 91, 129), h(210, 91, 129)]), 2)
+        XCTAssertEqual(rows([h(200, 91, 129), h(200, 131, 169), h(201, 131, 169)]), 1)
     }
 
     func testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract() throws {

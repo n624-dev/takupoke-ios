@@ -95,7 +95,7 @@ final class PDFPathReader {
     let verifyVisibility: Bool
     /// Also reads a divider that is drawn as a row of small filled squares.
     let dottedRules: Bool
-    private var dottedLines: [PDFRule] = []
+    private var dottedLines: [PDFDottedRules.Row] = []
     let textBoxes: [PDFBox]
     var ctm = CGAffineTransform.identity
     var stack: [CGAffineTransform] = []
@@ -410,7 +410,7 @@ final class PDFPathReader {
             let shapes = pathBounds.compactMap { box in
                 box.map { PDFDottedRules.Dot(left: Double($0.left), top: Double($0.top), right: Double($0.right), bottom: Double($0.bottom)) }
             }
-            dottedLines += PDFDottedRules.rules(in: shapes, work: consumePaintWork).map(\.rule)
+            dottedLines += PDFDottedRules.rules(in: shapes, work: consumePaintWork)
         }
     }
     private func isSupportedArrowHead(_ path: [CGPoint]) -> Bool {

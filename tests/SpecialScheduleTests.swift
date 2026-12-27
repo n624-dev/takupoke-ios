@@ -221,7 +221,7 @@ final class SpecialScheduleTests: XCTestCase {
         var dotted=open
         dotted.lines += PDFDottedRules.dividers(PDFDottedRules.rules(in:(0..<36).map {
             .init(left:129.7,top:170+Double($0)*1.25,right:130.3,bottom:170.6+Double($0)*1.25)
-        }).map(\.rule),in:open.lines)
+        }),in:open.lines)
         XCTAssertEqual(dotted.lines.count,open.lines.count+1)
         for parse in [SpecialScheduleParser.parse,SpecialScheduleParser.parseCertified] {
             let expected=try parse([solid],.exam,"fictional","fictional.pdf",{}).lessons
@@ -246,7 +246,7 @@ final class SpecialScheduleTests: XCTestCase {
         // The row starts and ends a little inside the cell.
         dotted.lines += PDFDottedRules.dividers(PDFDottedRules.rules(in:(0..<31).map {
             .init(left:91+Double($0)*1.25,top:192.2,right:91.6+Double($0)*1.25,bottom:192.8)
-        }).map(\.rule),in:open.lines)
+        }),in:open.lines)
         XCTAssertEqual(dotted.lines.count,open.lines.count+1)
         for parse in [SpecialScheduleParser.parse,SpecialScheduleParser.parseCertified] {
             func subjects(_ page: PDFPageLayout) throws -> [String] {
