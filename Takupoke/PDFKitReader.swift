@@ -40,14 +40,14 @@ enum PDFKitReader {
     /// recovered from raster pages, rather than from selectable hidden text.
     static func readCertifiedSpecial(_ url: URL, diagnostics: PDFDiagnosticRecorder? = nil, capture: RecoveryReadCapture? = nil,
                             check: @escaping () throws -> Void = {}) throws -> [PDFPageLayout] {
-        do { return try readPages(url, kind: .events, diagnostics: diagnostics, capture: capture, verifyVisibility: true, check: check) }
+        do { return try readPages(url, kind: .events, diagnostics: diagnostics, capture: capture, verifyVisibility: true, dottedRules: true, check: check) }
         catch {
             if let diagnostics { throw diagnostics.attaching(to: error) }
             throw error
         }
     }
 
-    private static func readPages(_ url: URL, kind: MaterialKind, diagnostics: PDFDiagnosticRecorder?, capture: RecoveryReadCapture?, verifyVisibility: Bool = false,
+    private static func readPages(_ url: URL, kind: MaterialKind, diagnostics: PDFDiagnosticRecorder?, capture: RecoveryReadCapture?, verifyVisibility: Bool = false, dottedRules: Bool = false,
                                   check: @escaping () throws -> Void) throws -> [PDFPageLayout] {
         capture?.reset()
         diagnostics?.record(.file)
@@ -195,7 +195,7 @@ enum PDFKitReader {
             var capturedText = textLayout
             capturedText.glyphs = recoveryGlyphs ?? glyphs
             capture?.record(page: index + 1, state: .partial, layout: capturedText)
-            let reader = PDFPathReader(transform: transform, verifyVisibility: verifyVisibility || kind == .timetable, textBoxes:glyphs.map { PDFBox(left:$0.x,top:$0.y,right:$0.x+$0.width,bottom:$0.y+$0.height) }, check: check)
+            let reader = PDFPathReader(transform: transform, verifyVisibility: verifyVisibility || kind == .timetable, dottedRules: dottedRules, textBoxes:glyphs.map { PDFBox(left:$0.x,top:$0.y,right:$0.x+$0.width,bottom:$0.y+$0.height) }, check: check)
             diagnostics?.record(.paths, page: index + 1)
             let lines: [PDFRule]
             do {

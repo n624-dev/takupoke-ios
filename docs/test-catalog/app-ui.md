@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`f07cde4cf57b65b89ab48e90cc91566cd4d2875d49b9d2c48462c86d62cdc2c2`
+`3ab44394688330beb2410346ce1a660d0153a98fea094cf8e69c8b36babf6d02`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -141,6 +141,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `test_unregistered_split_file_is_rejected`
 - `test_manual_split_registers_all_helpers_and_refuses_unknown_files`
 - `test_network_rewrite_preserves_standard_xlsx_identifiers_only`
+- `test_network_rewrite_keeps_a_scheme_named_in_a_sentence`
 - `test_service_status_fixture_changes_only_the_network_endpoint`
 - `test_only_focused_diagnostics_select_performance_probes`
 - `test_performance_probe_rewrites_require_an_explicit_diagnostic`

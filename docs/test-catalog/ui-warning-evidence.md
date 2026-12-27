@@ -1,7 +1,7 @@
 # 警告・エラーの実画面・撮影・直接レビュー
 
 対応関係・宣言名・実行方法のSHA-256：
-`63753495dc78a5ccc53f7ce52489faf312c51bd96782e70e67d7a13a49d77154`
+`3a4c4d1eff13ab936814c827e3406dae58867c94951e58090e30dbefef246aa1`
 
 環境：Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。
 
@@ -191,6 +191,7 @@ bash tools/test-manual-ui.sh
 - `test_unregistered_split_file_is_rejected`
 - `test_manual_split_registers_all_helpers_and_refuses_unknown_files`
 - `test_network_rewrite_preserves_standard_xlsx_identifiers_only`
+- `test_network_rewrite_keeps_a_scheme_named_in_a_sentence`
 - `test_service_status_fixture_changes_only_the_network_endpoint`
 - `test_only_focused_diagnostics_select_performance_probes`
 - `test_performance_probe_rewrites_require_an_explicit_diagnostic`

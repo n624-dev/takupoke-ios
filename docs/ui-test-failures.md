@@ -1,6 +1,6 @@
 ## 短いCI 51980892665 の失敗（2026-12-27）
 
-`ac28ca42`、[実行 51980892665](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665)。どれもアプリではなくテスト側を直した。Macでは未確認。
+`ac28ca42`、[実行 51980892665](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665)。どれもアプリではなくテスト側を直した。Macでは [実行 52049202635](https://github.com/n624-dev/takupoke-ios/actions/runs/52049202635)（`0f3ce3f0`）で4件とも通った。この実行では、記録で確かめられた範囲で7件のテストが2回目で成功した（アプリの起動の失敗、画面の応答や撮影の時間切れなど）。アプリの不具合を示す記録はなく、原因は確定していない。
 
 - 試行1の Distribution tests：610件が587秒で全部成功した後、10分の期限を数秒過ぎて打ち切られ、画面には「キャンセル」と出た。Macのジョブは始まっていない。以前の3回は422〜532秒。期限を15分にした。
 - 試行2の UI B（iOS [26](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665/job/160724325716)・[27](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665/job/160724325687)）：テストは全部通ったが、`ui_warning_evidence.py` が `Unregistered evidence for a selected test: registered-calendar-details` で止まった。URLで追加したカレンダーのテストが撮る4枚を `tests/ui-warning-evidence.json` に登録していなかった。4枚を登録し、名前を直接書いた撮影がすべて登録済みかを `test_ui_warning_evidence.py` で確かめる。

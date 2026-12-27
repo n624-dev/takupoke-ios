@@ -30,6 +30,69 @@ struct PDFRuleClip: Equatable {
     }
 }
 
+/// A divider that is drawn as a row of small filled squares instead of a dashed line.
+enum PDFDottedRules {
+    struct Dot {
+        var left, top, right, bottom: Double
+        var size: Double { right - left }
+        /// A square whose sides are as thin as a rule.
+        var isSquare: Bool {
+            let width = right - left, height = bottom - top
+            return width > 0.1 && width <= 2.1 && height > 0.1 && height <= 2.1 && abs(width - height) < 0.3
+        }
+    }
+    static let minimumDots = 8
+
+    /// The dividers among the shapes of one fill, each with the painted half width.
+    /// Dots that also continue across the row are a shaded area, not a divider. `work` stops the search when it is false.
+    static func rules(in shapes: [Dot], work: () -> Bool = { true }) -> [(rule: PDFRule, reach: Double)] {
+        let dots = shapes.filter(\.isSquare)
+        guard dots.count >= minimumDots,
+              let across = rows(dots, line: \.top, position: \.left, work: work),
+              let down = rows(dots, line: \.left, position: \.top, work: work) else { return [] }
+        let inRow = Set(across.joined()), inColumn = Set(down.joined())
+        var result: [(rule: PDFRule, reach: Double)] = []
+        for row in across where row.filter(inColumn.contains).count * 2 < row.count {
+            guard work() else { return [] }
+            let first = dots[row[0]], last = dots[row[row.count - 1]], y = (first.top + first.bottom) / 2
+            result.append((PDFRule(x1: first.left, y1: y, x2: last.right, y2: y), first.size / 2))
+        }
+        for column in down where column.filter(inRow.contains).count * 2 < column.count {
+            guard work() else { return [] }
+            let first = dots[column[0]], last = dots[column[column.count - 1]], x = (first.left + first.right) / 2
+            result.append((PDFRule(x1: x, y1: first.top, x2: x, y2: last.bottom), first.size / 2))
+        }
+        return result
+    }
+
+    /// Runs of dots on one line whose gaps are at most twice the size of a dot, as indices.
+    private static func rows(_ dots: [Dot], line: KeyPath<Dot, Double>, position: KeyPath<Dot, Double>,
+                             work: () -> Bool) -> [[Int]]? {
+        var lines: [[Int]] = []
+        for index in dots.indices.sorted(by: { dots[$0][keyPath: line] < dots[$1][keyPath: line] }) {
+            guard work() else { return nil }
+            if let start = lines.last?.first, dots[index][keyPath: line] - dots[start][keyPath: line] < 0.2 {
+                lines[lines.count - 1].append(index)
+            } else { lines.append([index]) }
+        }
+        var rows: [[Int]] = []
+        for indices in lines {
+            var row: [Int] = []
+            for index in indices.sorted(by: { dots[$0][keyPath: position] < dots[$1][keyPath: position] }) {
+                guard work() else { return nil }
+                if let last = row.last,
+                   dots[index][keyPath: position] - dots[last][keyPath: position] - dots[index].size > dots[index].size * 2 {
+                    rows.append(row)
+                    row = []
+                }
+                row.append(index)
+            }
+            rows.append(row)
+        }
+        return rows.filter { $0.count >= minimumDots }
+    }
+}
+
 #if canImport(PDFKit)
 import PDFKit
 import CoreGraphics
@@ -59,6 +122,8 @@ struct PDF239DisplayTransform {
 final class PDF239PathReader {
     let transform: PDF239DisplayTransform
     let check: () throws -> Void
+    /// Also reads a divider that is drawn as a row of small filled squares.
+    let dottedRules: Bool
     var ctm = CGAffineTransform.identity
     private var stack: [(ctm: CGAffineTransform, clip: PDFRuleClip, lineWidth: Double)] = []
     /// Only decides whether a stroke reaches into the clipped area. Infinite when it cannot be read.
@@ -81,7 +146,9 @@ final class PDF239PathReader {
         var bottom: CGFloat
     }
 
-    init(transform: PDF239DisplayTransform, check: @escaping () throws -> Void) { self.transform = transform; self.check = check }
+    init(transform: PDF239DisplayTransform, dottedRules: Bool = false, check: @escaping () throws -> Void) {
+        self.transform = transform; self.dottedRules = dottedRules; self.check = check
+    }
     static func state(_ info: UnsafeMutableRawPointer?) -> PDF239PathReader? {
         guard let info = info else { return nil }
         let s = Unmanaged<PDF239PathReader>.fromOpaque(info).takeUnretainedValue()
@@ -231,6 +298,14 @@ final class PDF239PathReader {
                     guard consumePaintWork() else { return }
                     line(path[i - 1], path[i], reach: reach)
                 }
+            }
+        }
+        if fill, dottedRules {
+            let shapes = pathBounds.compactMap { box in
+                box.map { PDFDottedRules.Dot(left: Double($0.left), top: Double($0.top), right: Double($0.right), bottom: Double($0.bottom)) }
+            }
+            for dotted in PDFDottedRules.rules(in: shapes, work: consumePaintWork) {
+                line(CGPoint(x: dotted.rule.x1, y: dotted.rule.y1), CGPoint(x: dotted.rule.x2, y: dotted.rule.y2), reach: dotted.reach)
             }
         }
     }

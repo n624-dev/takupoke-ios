@@ -131,7 +131,8 @@ def rewrite_network_urls(text):
         'http://schemas.openxmlformats.org/package/2006/relationships',
         'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
     }
-    return re.sub(r'https?://[^"\s)]+',
+    # A scheme named in a sentence (「https://」で始まる…) has no host and stays as it is.
+    return re.sub(r'https?://(?=[\w\[$\\%])[^"\s)]+',
                   lambda match: match[0] if match[0] in namespaces else 'https://fixture.example.test', text)
 
 # Read the exact pre-index sources for the opt-in comparison. The runner

@@ -25,14 +25,14 @@ enum PDF239KitReader {
     /// selections are validated individually by the calendar text path.
     static func readSpecial(_ url: URL, diagnostics: PDFDiagnosticRecorder? = nil,
                             check: @escaping () throws -> Void = {}) throws -> [PDFPageLayout] {
-        do { return try readPages(url, kind: .events, diagnostics: diagnostics, check: check) }
+        do { return try readPages(url, kind: .events, dottedRules: true, diagnostics: diagnostics, check: check) }
         catch {
             if let diagnostics { throw diagnostics.attaching(to: error) }
             throw error
         }
     }
 
-    private static func readPages(_ url: URL, kind: MaterialKind, diagnostics: PDFDiagnosticRecorder?,
+    private static func readPages(_ url: URL, kind: MaterialKind, dottedRules: Bool = false, diagnostics: PDFDiagnosticRecorder?,
                                   check: @escaping () throws -> Void) throws -> [PDFPageLayout] {
         diagnostics?.record(.file)
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
@@ -147,7 +147,7 @@ enum PDF239KitReader {
                     cursor = NSMaxRange(range)
                 }
             }
-            let reader = PDF239PathReader(transform: transform, check: check)
+            let reader = PDF239PathReader(transform: transform, dottedRules: dottedRules, check: check)
             diagnostics?.record(.paths, page: index + 1)
             let lines: [PDFRule]
             do { lines = try reader.read(ref) }

@@ -1,7 +1,7 @@
 # Strict PDF・文字・位置・罫線
 
 対応関係・宣言名・実行方法のSHA-256：
-`2309d9c89c957f1d78a908a9a393ca7ec4ae55a7182ae54ef11897956a238027`
+`ae38733c66363dbe64bbe2f9c94325dda736ebf6d2eafa385ab88d38313314d2`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -107,6 +107,7 @@ python3 -B tools/pdf_branch_catalog.py check
 - `testANoteBelowAnInterruptedTableLineIsNoPartOfTheLastLesson`
 - `testEachPeriodKeepsItsOwnBoundary`
 - `testRulesOutsideTheClippedAreaAreNotVisible`
+- `testARowOfSmallSquaresIsADivider`
 - `testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract`
 - `testStrict239RestoresTrailingEmptyFieldsWithoutRoleCalibration`
 - `testRelativeTimetableOutsideViewportCannotBecomeStrictSuccess`
@@ -194,6 +195,7 @@ python3 -B tools/pdf_branch_catalog.py check
 - `testNativeBackgroundOverprintRequiresKnownNormalCompositingAndRestoresGraphicsState`
 - `testNativeInertTagsContainedClipsDeviceSpacesAndUnusedStylesPreserveDirectAcquisition`
 - `testNativeSpecialReaderIgnoresRulesHiddenByAClip`
+- `testNativeReadersOfExamsReadADottedDivider`
 - `testNativeConcealingClipsOptionalReplacementAndUnbalancedTagsRemainRejected`
 
 ## [tests/PDFTextGeometryTests+Colors.swift](../../tests/PDFTextGeometryTests+Colors.swift)

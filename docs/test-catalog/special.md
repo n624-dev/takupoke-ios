@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`fbf0cb4f6658833f53ceba0e2f711348aa8155354fddd0ed534ad5bcd98619e8`
+`03c5362c1204eec0e39c0abcfd5f69306a1a55a2c86bdbc9146dfc7e9a5b1f63`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -56,6 +56,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testBlankRuledExamEdgeRowsCannotDisappearFromScope`
 - `testBlankBandBelowTheExamHeadingIsNotAMissingDay`
 - `testInterruptedBorderBetweenExamPeriodsDoesNotMergeThem`
+- `testDottedDividerSeparatesTwoExams`
 - `testInterruptedRuleBelowTheReturnHeadingsKeepsThemOutOfTheLessons`
 - `testDeclaredExamPageCountMustMatchTheSelectedDocument`
 - `testExamUsesHeadersForPageOrderColumnsDaysAndScope`
@@ -119,6 +120,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testNativeBackgroundOverprintRequiresKnownNormalCompositingAndRestoresGraphicsState`
 - `testNativeInertTagsContainedClipsDeviceSpacesAndUnusedStylesPreserveDirectAcquisition`
 - `testNativeSpecialReaderIgnoresRulesHiddenByAClip`
+- `testNativeReadersOfExamsReadADottedDivider`
 - `testNativeConcealingClipsOptionalReplacementAndUnbalancedTagsRemainRejected`
 
 ## [tests/SpecialAvailabilityTests.swift](../../tests/SpecialAvailabilityTests.swift)

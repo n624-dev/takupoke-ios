@@ -1,3 +1,9 @@
+## 2026-12-27 点線で分けられた試験
+
+- 直したもの（公開版にもある不具合）：試験の表で、隣り合う2つの試験の間が、線ではなく小さな正方形を並べた点線のとき、1つの試験にまとめていた。Androidから共有された。試験・返却の読み取りと復旧用の読み取りで、点線を罫線として扱う（`testARowOfSmallSquaresIsADivider`、`testDottedDividerSeparatesTwoExams`）。PDFから図形を取り出す部分はMacでしか動かないため、まだ確認していない（`testNativeReadersOfExamsReadADottedDivider`）。
+- アプリの画面の文は正しいが、UIテスト用に通信先を置き換える処理が「https://」で始まる文の後ろまで消していた。実際の通信先だけを置き換える（`test_network_rewrite_keeps_a_scheme_named_in_a_sentence`）。
+- `0f3ce3f0` の[短いCI](https://github.com/n624-dev/takupoke-ios/actions/runs/52049202635)は全部成功した。
+
 ## 2026-12-27 短いCI 51980892665 の結果
 
 `ac28ca42` の [短いCI](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665)（試行2）は、27件のMacのジョブのうち23件が成功し、4件が失敗した。アプリの不具合は見つかっていない。失敗の内容とテスト側の修正は `docs/ui-test-failures.md` の「短いCI 51980892665 の失敗」にある。修正のMacでの確認は、まだしていない。

@@ -1099,6 +1099,14 @@ enum SimulatorEventsYearFixture {
         self.assertNotIn("files.example.invalid", changed)
         self.assertNotIn("fetch=1", changed)
 
+    def test_network_rewrite_keeps_a_scheme_named_in_a_sentence(self):
+        source = (ROOT / "Takupoke/PersonalEventsRegistration.swift").read_text(encoding="utf-8")
+        sentence = "「https://」で始まるURLを入力してください。"
+        self.assertIn(sentence, source)
+        self.assertIn(sentence, app_test_project.rewrite_network_urls(source))
+        for address in ('"https://files.example.invalid/a"', '"https://\\(host)/a"', '"https://[::1]/a"', '"https://%@/a"'):
+            self.assertEqual(app_test_project.rewrite_network_urls(address), '"https://fixture.example.test"', address)
+
     def test_service_status_fixture_changes_only_the_network_endpoint(self):
         original = (ROOT / "Takupoke/ServiceStatusModel.swift").read_text()
         rewritten = app_test_project.rewrite_network_urls(original)

@@ -207,6 +207,30 @@ final class SpecialScheduleTests: XCTestCase {
         }
     }
 
+    /// Two exams next to each other can be divided by a row of small squares instead of a line.
+    func testDottedDividerSeparatesTwoExams() throws {
+        var solid=flexibleExamPage(["2-CN"],days:[1,2])
+        for (row,text) in ["架空科目丁","架空教員戊","架空教室己"].enumerated() {
+            for (index,character) in text.enumerated() {
+                solid.glyphs.append(PDFGlyph(text:String(character),x:134+Double(index)*3,y:182+Double(row)*9,width:3,height:4,
+                                             sourceLine:900+row,sourceOrder:9000+row*10+index))
+            }
+        }
+        var open=solid
+        open.lines=open.lines.map { $0.vertical && $0.x1 == 130 ? PDFRule(x1:130,y1:215,x2:130,y2:$0.y2) : $0 }
+        var dotted=open
+        dotted.lines += PDFDottedRules.rules(in:(0..<36).map {
+            .init(left:129.7,top:170+Double($0)*1.25,right:130.3,bottom:170.6+Double($0)*1.25)
+        }).map(\.rule)
+        XCTAssertEqual(dotted.lines.count,open.lines.count+1)
+        for parse in [SpecialScheduleParser.parse,SpecialScheduleParser.parseCertified] {
+            let expected=try parse([solid],.exam,"fictional","fictional.pdf",{}).lessons
+            XCTAssertEqual(Set(expected.filter { $0.date == "2026-04-01" }.map(\.subject)),["架空科目甲","架空科目丁"])
+            XCTAssertEqual(try parse([dotted],.exam,"fictional","fictional.pdf",{}).lessons,expected)
+            XCTAssertNotEqual(try? parse([open],.exam,"fictional","fictional.pdf",{}).lessons,expected)
+        }
+    }
+
     /// The rule below the period words of the return table can be drawn in parts, one for every day.
     func testInterruptedRuleBelowTheReturnHeadingsKeepsThemOutOfTheLessons() throws {
         let usual=try SpecialScheduleParser.parse([returnPageWithMergedClassHeader()],kind:.examReturn,digest:"fictional",name:"fictional.pdf")

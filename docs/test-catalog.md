@@ -34,18 +34,18 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [学校行事API・年度別保存](test-catalog/events.md) | 67 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [カウントダウン・日付・通知・保存](test-catalog/countdown.md) | 65 | Linux Swift／iOS 26.5・27.0シミュレータ |
 | [時間割・今日の予定・授業時刻・授業名・シラバス](test-catalog/timetable.md) | 210 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
-| [試験・返却PDF](test-catalog/special.md) | 102 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
-| [Strict PDF・文字・位置・罫線](test-catalog/pdf.md) | 137 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
+| [試験・返却PDF](test-catalog/special.md) | 104 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
+| [Strict PDF・文字・位置・罫線](test-catalog/pdf.md) | 139 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 234 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [確認訂正・画像比較・入力変更・実操作](test-catalog/manual.md) | 148 | Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認 |
 | [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 57 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
-| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 371 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
+| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 372 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 33 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 54 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |
-| [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 193 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
+| [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 194 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
 | [IPA・AltStore・公開ゲート・ビルド・一時領域](test-catalog/release.md) | 218 | Linux Python／Apple iPhone SDK。AltStore導入は実機限定 |
 | [独立した架空PDF・原文契約・固定期待値](test-catalog/fixtures.md) | 13 | Linux契約検査。PDF描画・OCRはApple限定 |
-| [テスト一覧・対象検索・宣言整合性・CI接続](test-catalog/test-catalog.md) | 122 | Linux Python（隔離Gitリポジトリ） |
+| [テスト一覧・対象検索・宣言整合性・CI接続](test-catalog/test-catalog.md) | 123 | Linux Python（隔離Gitリポジトリ） |
 | [Windows OCR候補のApple原画素比較（認識器の研究）](test-catalog/ocr-transfer-screen.md) | 9 | Apple macOS26／配布SDK27。iPhone・文書全体・採用合格は対象外 |
 | [iOS CPU Runtimeの原確率・CTC照合（研究）](test-catalog/ocr-ios-runtime-parity.md) | 21 | iOS26／27 Simulator実プロセス＋実iPhoneSDKリンク。物理iPhone・全文書採用は別確認 |
 | [全PDF原画素・実罫線からのOCR領域取得比較（研究）](test-catalog/ocr-full-source-transfer.md) | 26 | macOS26/PDFKit/Vision・実RecoveryRasterGrid。各条件444値×2描画条件、初期探索であり正式採用・iPhone品質ではない |

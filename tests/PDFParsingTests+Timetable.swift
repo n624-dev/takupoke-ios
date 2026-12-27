@@ -487,6 +487,36 @@ extension PDFParsingTests {
         XCTAssertNil(clip.visible(h(120, 0, 500), reach: .infinity))
     }
 
+    func testARowOfSmallSquaresIsADivider() {
+        typealias Dot = PDFDottedRules.Dot
+        func dot(_ x: Double, _ y: Double, _ width: Double = 0.6, _ height: Double = 0.6) -> Dot {
+            Dot(left: x, top: y, right: x + width, bottom: y + height)
+        }
+        func column(_ count: Int, x: Double = 130, step: Double = 1.25) -> [Dot] { (0..<count).map { dot(x, 170 + Double($0) * step) } }
+        func row(_ count: Int, y: Double = 170, step: Double = 1.25) -> [Dot] { (0..<count).map { dot(130 + Double($0) * step, y) } }
+        func seen(_ shapes: [Dot]) -> [[Double]] {
+            PDFDottedRules.rules(in: shapes).map { [$0.rule.x1, $0.rule.y1, $0.rule.x2, $0.rule.y2, $0.reach].map { ($0 * 100).rounded() / 100 } }
+        }
+        // The order of the squares does not matter, and the table's own thin boxes in the same fill are no squares.
+        let grid = [Dot(left: 90, top: 170, right: 90.6, bottom: 350), Dot(left: 90, top: 170, right: 330, bottom: 170.6)]
+        XCTAssertEqual(seen(grid + column(20).reversed()), [[130.3, 170, 130.3, 194.35, 0.3]])
+        XCTAssertEqual(seen(row(20).reversed() + grid), [[130, 170.3, 154.35, 170.3, 0.3]])
+        // A few squares, squares far apart, larger squares and small boxes which are no squares divide nothing.
+        XCTAssertEqual(seen(column(8)).count, 1)
+        XCTAssertEqual(seen(column(7)), [])
+        XCTAssertEqual(seen(column(20, step: 1.7)).count, 1)
+        XCTAssertEqual(seen(column(20, step: 1.9)), [])
+        XCTAssertEqual(seen((0..<20).map { dot(130, 170 + Double($0) * 4, 2.5, 2.5) }), [])
+        XCTAssertEqual(seen((0..<20).map { dot(130, 170 + Double($0) * 2, 0.6, 1.2) }), [])
+        // Two dividers on one line stay apart. Two crossing dividers are both read.
+        XCTAssertEqual(seen(column(10) + (0..<10).map { dot(130, 200 + Double($0) * 1.25) }).map { [$0[1], $0[3]] }, [[170, 181.85], [200, 211.85]])
+        XCTAssertEqual(seen(column(20) + (1..<20).map { dot(130 + Double($0) * 1.25, 180) }).count, 2)
+        // An area filled with squares is shading.
+        XCTAssertEqual(seen((0..<12).flatMap { row(12, y: 170 + Double($0) * 1.25) }), [])
+        // Nothing is read when the limit of the work is reached.
+        XCTAssertTrue(PDFDottedRules.rules(in: column(20), work: { false }).isEmpty)
+    }
+
     func testStrict239RetainsFirstYearMarkerAndOriginalCoordinateContract() throws {
         var page = timetable()
         page.glyphs += text("2040年度",x:500,y:20)

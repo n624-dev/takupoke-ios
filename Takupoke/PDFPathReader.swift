@@ -93,6 +93,8 @@ final class PDFPathReader {
     let transform: PDFDisplayTransform
     let check: () throws -> Void
     let verifyVisibility: Bool
+    /// Also reads a divider that is drawn as a row of small filled squares.
+    let dottedRules: Bool
     let textBoxes: [PDFBox]
     var ctm = CGAffineTransform.identity
     var stack: [CGAffineTransform] = []
@@ -131,8 +133,8 @@ final class PDFPathReader {
         var bottom: CGFloat
     }
 
-    init(transform: PDFDisplayTransform, verifyVisibility: Bool = false, textBoxes: [PDFBox] = [], check: @escaping () throws -> Void) {
-        self.transform = transform; self.verifyVisibility = verifyVisibility; self.textBoxes = textBoxes; self.check = check
+    init(transform: PDFDisplayTransform, verifyVisibility: Bool = false, dottedRules: Bool = false, textBoxes: [PDFBox] = [], check: @escaping () throws -> Void) {
+        self.transform = transform; self.verifyVisibility = verifyVisibility; self.dottedRules = dottedRules; self.textBoxes = textBoxes; self.check = check
     }
     static func state(_ info: UnsafeMutableRawPointer?) -> PDFPathReader? {
         guard let info = info else { return nil }
@@ -401,6 +403,14 @@ final class PDFPathReader {
                     guard consumePaintWork() else { return }
                     line(path[i - 1], path[i])
                 }
+            }
+        }
+        if fill, dottedRules {
+            let shapes = pathBounds.compactMap { box in
+                box.map { PDFDottedRules.Dot(left: Double($0.left), top: Double($0.top), right: Double($0.right), bottom: Double($0.bottom)) }
+            }
+            for dotted in PDFDottedRules.rules(in: shapes, work: consumePaintWork) {
+                line(CGPoint(x: dotted.rule.x1, y: dotted.rule.y1), CGPoint(x: dotted.rule.x2, y: dotted.rule.y2))
             }
         }
     }
