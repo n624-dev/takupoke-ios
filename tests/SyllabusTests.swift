@@ -104,6 +104,12 @@ final class SyllabusTests: XCTestCase {
     func testValidationRejectsMalformedData() throws {
         let valid = data([subject("9001", "架空科目Ⅰ")])
         XCTAssertNoThrow(try valid.validated())
+        func withTeachers(_ teachers: [String]) -> SyllabusData {
+            var value = subject("9001", "架空科目Ⅰ")
+            value.teachers = teachers
+            return data([value])
+        }
+        XCTAssertNoThrow(try withTeachers(["架空太郎", "架空花子"]).validated())
         let invalid: [SyllabusData] = [
             data([subject("9001", "架空科目Ⅰ", grades: [])]),
             data([subject("9001", "架空科目Ⅰ", grades: [6])]),
@@ -113,14 +119,22 @@ final class SyllabusTests: XCTestCase {
             data([subject("9001", " 架空科目Ⅰ")]),
             data([subject("9001", "架空科目Ⅰ", year: 1800)]),
             data([subject("9001", "架空科目Ⅰ")], department: "ab"),
-            .init(schemaVersion: 2, schoolId: 39, departments: []),
+            .init(schemaVersion: 1, schoolId: 39, departments: []),
+            withTeachers([""]), withTeachers(["架空　太郎 "]), withTeachers(["架空太郎", "架空太郎"]),
+            withTeachers((1...31).map { "架空\($0)" }),
             .init(schemaVersion: 2, schoolId: 39, departments: valid.departments + valid.departments),
         ]
         for value in invalid { XCTAssertThrowsError(try value.validated()) }
-        // Unknown fields, such as a teacher, are not part of the decoded data.
-        let json = #"{"schemaVersion":1,"schoolId":39,"departments":[{"departmentId":"37","openingYear":2032,"subjects":[{"subjectCode":"9001","linkParameter":"subject_code","name":"架空科目Ⅰ","category":"専門","requirement":"必修","grades":[3],"quarters":["1Q"],"linkYear":2030,"teacher":"架空教員"}]}]}"#
-        let decoded = try JSONDecoder().decode(SyllabusData.self, from: Data(json.utf8)).validated()
-        XCTAssertFalse(String(decoding: try JSONEncoder().encode(decoded), as: UTF8.self).contains("架空教員"))
+        // Teachers are kept in their order. Unknown fields are not part of the decoded data.
+        func decode(_ teachers: String) throws -> SyllabusData {
+            let json = #"{"schemaVersion":2,"schoolId":39,"departments":[{"departmentId":"37","openingYear":2032,"subjects":[{"subjectCode":"9001","linkParameter":"subject_code","name":"架空科目Ⅰ","category":"専門","requirement":"必修","grades":[3],"quarters":["1Q"],"linkYear":2030,"# + teachers + #""memo":"架空メモ"}]}]}"#
+            return try JSONDecoder().decode(SyllabusData.self, from: Data(json.utf8)).validated()
+        }
+        let decoded = try decode(#""teachers":["架空花子","架空太郎"],"#)
+        XCTAssertEqual(decoded.departments[0].subjects[0].teachers, ["架空花子", "架空太郎"])
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(decoded), as: UTF8.self).contains("架空メモ"))
+        // The distributed data always has the list, so data without it is not used.
+        XCTAssertThrowsError(try decode(""))
     }
 
     func testOnlySyllabusPagesAreAllowed() {

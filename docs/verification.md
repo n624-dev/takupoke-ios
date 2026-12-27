@@ -7,7 +7,8 @@
 - 仕様は[正式名称とシラバス](mapping-distribution.md)と[リンク一覧](links-tab.md)。
 - 追加したテスト：`RoomLegendTests`、`SchoolNamesTests`、`ArtElectiveTests`、`test_links_model_lifecycle.py`（2つの一覧）、`test_syllabus_model_lifecycle.py`。UIテストは `testCampusLinksAppearAtSchoolAndStayAwayFromIt` と `testArtElectiveChoiceNarrowsTheTimetable`。
 - 削除したテスト：名称データのパッケージの検証（対象の処理がなくなったため）と、名称データの性能を旧ソースと比べる `mapping-performance-baseline`（旧ソースが新しいコードと一緒にコンパイルできないため）。
-- `7480c867` の [Linux CI](https://github.com/n624-dev/takupoke-ios/actions/runs/52114002473) は失敗した。原因はすべてテスト側で、名前や型の変更に合わせていなかった（`TimetableScheduleTests` の引数の型、実際のメソッドを取り出して動かす4つのテストの代役、UIテストの件数と画像の登録）。`TimetableScheduleTests` がビルドできなかったため、Swiftのテストはまだ1件も動いていない。
+- `7480c867` の [Linux CI](https://github.com/n624-dev/takupoke-ios/actions/runs/52114002473) は失敗した。原因はすべてテスト側で、名前や型の変更に合わせていなかった（`TimetableScheduleTests` の引数の型、実際のメソッドを取り出して動かす4つのテストの代役、UIテストの件数と画像の登録）。`TimetableScheduleTests` がビルドできなかったため、Swiftのテストは1件も動かなかった。
+- `1b891fa0` の [Linux CI](https://github.com/n624-dev/takupoke-ios/actions/runs/52115148506) では、Swiftのテスト1084件のうち `testValidationRejectsMalformedData` だけが失敗した。シラバスのデータを新しい形式（`schemaVersion` 2、教員つき）にしたのに、「古い形式を断る」例と読み込みの例が前の形式のままだった。テストを新しい形式に合わせ、教員の決まり（空・前後の空白・重複・31人以上を断る）を足した。
 - まだ確認していないもの：Macでのビルド、UIテスト、サーバーを本番に入れた後の取得。
 - 記録だけにしたもの：文字の下の下線が本物の仕切りから4ポイント以内にあると、仕切りと区別できない。復旧で採用した結果には凡例がなく、教室は略称のまま表示する。
 
