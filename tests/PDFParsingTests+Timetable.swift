@@ -537,6 +537,7 @@ extension PDFParsingTests {
         XCTAssertEqual(rows([h(187.3, 91, 128.8), h(189.7, 91.6, 129.4)]), 0)
         XCTAssertEqual(rows((0..<3).map { v(110 + Double($0) * 1.25, 101, 299) }), 0)
         XCTAssertEqual(rows([h(200, 91, 129), h(210, 91, 129)]), 2)
+        XCTAssertEqual(rows([h(192.5, 90.75, 130.1), h(195.5, 129.9, 169.25)]), 2)
         XCTAssertEqual(rows([h(200, 91, 129), h(200, 131, 169), h(201, 131, 169)]), 1)
     }
 
