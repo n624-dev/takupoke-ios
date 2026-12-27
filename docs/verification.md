@@ -3,7 +3,7 @@
 - 直したもの（公開版にもある不具合）：試験の表で、1つの時限の枠を上下に分ける線が、小さな正方形を並べた点線のとき、2つの試験を1つにまとめていた。左右に分ける点線も同じ。Androidから共有された。試験・返却の読み取りと復旧用の読み取りで、点線を罫線として扱う（`testARowOfSmallSquaresIsADivider`、`testDottedDividerSeparatesTwoExams`、`testDottedDividerSeparatesTwoExamsOfOnePeriod`）。PDFから図形を取り出す部分はMacでしか動かないため、まだ確認していない（`testNativeReadersOfExamsReadADottedDivider`）。
 - アプリの画面の文は正しいが、UIテスト用に通信先を置き換える処理が「https://」で始まる文の後ろまで消していた。実際の通信先だけを置き換える（`test_network_rewrite_keeps_a_scheme_named_in_a_sentence`）。
 - `eeda9659` のレビューで見つかり直したもの（公開していない不具合）：文字の下の点線の下線や、細い網かけも罫線として読み、1つの試験を2つに分けていた。両端が表の罫線まで届かない点線と、ページ全体で見て平行に並んだ点線は使わない（`testOnlyADottedRowFromRuleToRuleDividesACell`、`testARowOfSmallSquaresIsADivider`）。
-- 直さず記録だけにしたもの：枠いっぱいの幅の文字に引いた点線の下線は、仕切りと区別できない。切り抜きの端のすぐ外（1.5ポイント以内）にある見えない点線は、普通の罫線と同じく残る。どちらも実際の例は確認していない。
+- 直さず記録だけにしたもの：枠いっぱいの幅の文字に引いた点線の下線は、仕切りと区別できない。切り抜きの端のすぐ外（1.5ポイント以内）にある見えない点線は、普通の罫線と同じく残る。同じ正方形を2度重ねて打ち消し合う点線も、見えないのに残る。どれも実際の例は確認していない。
 - `0f3ce3f0` の[短いCI](https://github.com/n624-dev/takupoke-ios/actions/runs/52049202635)は全部成功した。
 
 ## 2026-12-27 短いCI 51980892665 の結果

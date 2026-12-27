@@ -534,6 +534,7 @@ extension PDFParsingTests {
         // Rows beside each other are shading, painted together or one by one. Dividers further apart, or on one line, are none.
         func rows(_ rules: [PDFRule]) -> Int { PDFDottedRules.dividers(rules.map { ($0, 0.3) }, in: table + [v(170, 100, 300)]).count }
         for count in [2, 3, 12] { XCTAssertEqual(rows((0..<count).map { h(200 + Double($0) * 1.25, 91, 129) }), 0, "\(count)") }
+        XCTAssertEqual(rows([h(187.3, 91, 128.8), h(189.7, 91.6, 129.4)]), 0)
         XCTAssertEqual(rows((0..<3).map { v(110 + Double($0) * 1.25, 101, 299) }), 0)
         XCTAssertEqual(rows([h(200, 91, 129), h(210, 91, 129)]), 2)
         XCTAssertEqual(rows([h(200, 91, 129), h(200, 131, 169), h(201, 131, 169)]), 1)

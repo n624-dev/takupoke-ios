@@ -96,7 +96,7 @@ enum PDFDottedRules {
     /// How far from the table's rule a divider can end: less than one square, its gap and half the rule.
     static let reachOfEnds = 2.2
 
-    /// The rows with no other row beside them, at most as far away as the squares of one row may be from each other.
+    /// The rows with no other row beside them. Two dividers have at least a line of text between them.
     private static func single(_ rows: [Row], line: KeyPath<PDFRule, Double>, start: KeyPath<PDFRule, Double>,
                                end: KeyPath<PDFRule, Double>, work: () -> Bool) -> [Row]? {
         let sorted = rows.sorted { $0.rule[keyPath: line] < $1.rule[keyPath: line] }
@@ -107,7 +107,7 @@ enum PDFDottedRules {
             while next < sorted.count {
                 guard work() else { return nil }
                 let other = sorted[next], distance = other.rule[keyPath: line] - row.rule[keyPath: line]
-                guard distance <= row.reach * 6 + 0.2 else { break }
+                guard distance <= max(row.reach * 6 + 0.2, 4) else { break }
                 if distance >= 0.2, other.rule[keyPath: start] <= row.rule[keyPath: end], row.rule[keyPath: start] <= other.rule[keyPath: end] {
                     beside.insert(index); beside.insert(next)
                 }
