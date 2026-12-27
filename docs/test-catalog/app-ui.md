@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`3ab44394688330beb2410346ce1a660d0153a98fea094cf8e69c8b36babf6d02`
+`3c9b07dedb9e013adfd0a6543a54af8c467530d5d4e8394f19f0766f9646e63e`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -11,7 +11,6 @@ bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
-TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -88,7 +87,7 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [tools/select-ci-xcode.py](../../tools/select-ci-xcode.py)
 - [.github/workflows/week-appearance-probe.yml](../../.github/workflows/week-appearance-probe.yml)
 - [tests/ui/ApplicationFixture+WeekMotion.swift](../../tests/ui/ApplicationFixture+WeekMotion.swift)
-- [tests/ui/ApplicationFixture+MappingWarnings.swift](../../tests/ui/ApplicationFixture+MappingWarnings.swift)
+- [tests/ui/ApplicationFixture+DistributedData.swift](../../tests/ui/ApplicationFixture+DistributedData.swift)
 - [tests/ui/ApplicationFixture+MaterialWarnings.swift](../../tests/ui/ApplicationFixture+MaterialWarnings.swift)
 - [tests/ui/ApplicationFixture+ServiceWarnings.swift](../../tests/ui/ApplicationFixture+ServiceWarnings.swift)
 - [tools/recovery_warning_fixture.py](../../tools/recovery_warning_fixture.py)
@@ -236,7 +235,8 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testFileDetailWarningsDistinguishParseAndAcquisitionFailures`
 - `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
 - `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
-- `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`
+- `testCampusLinksAppearAtSchoolAndStayAwayFromIt`
+- `testArtElectiveChoiceNarrowsTheTimetable`
 - `testFileOperationShowsCancellationAndSaveFailure`
 - `testSetupAndMaterialsCancelTheNativeFilePicker`
 - `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`

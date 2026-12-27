@@ -1,11 +1,177 @@
 import Foundation
 import SwiftUI
 
+/// The saved list of one audience and its updates. Nothing here signs in or opens a browser.
+@MainActor
+final class LinksFeed {
+    struct State: Equatable {
+        var saved: SavedLinks?
+        var busy = false
+        var failed = false
+        /// The last check was not made on the school network. The saved links stay in use.
+        var outsideSchoolNetwork = false
+        var message: String?
+        var confirmation: DistributedRevisionConfirmation?
+    }
+
+    let access: LinkAccess
+    private(set) var state = State() { didSet { if state != oldValue { changed() } } }
+    private let baseURL: URL
+    private let network: () -> URLSession
+    private let changed: () -> Void
+    private let now: () -> TimeInterval
+    private let revisions = DistributedRevisionCoordinator()
+    private var store: LinksStore?
+    private var generation = UUID()
+    private var storedReadWarning: String?
+    /// Automatic checks before this time are left out.
+    private var nextCheck: TimeInterval = 0
+    static let interval: TimeInterval = 300
+    static let retryInterval: TimeInterval = 60
+    var pendingWaiterCount: Int { revisions.pendingWaiterCount }
+
+    init(access: LinkAccess, baseURL: URL, network: @escaping () -> URLSession, now: @escaping () -> TimeInterval,
+         changed: @escaping () -> Void) {
+        self.access = access; self.baseURL = baseURL; self.network = network; self.now = now; self.changed = changed
+    }
+
+    struct Snapshot: Sendable {
+        let store: LinksStore
+        let saved: SavedLinks?
+        let readFailed: Bool
+        let confirmation: DistributedRevisionConfirmation?
+    }
+
+    nonisolated static func read(_ root: URL, access: LinkAccess) throws -> Snapshot {
+        let store = try LinksStore(root: root, access: access)
+        do {
+            let saved = try store.load()
+            let confirmation = saved.flatMap {
+                DistributedRevisionConfirmation.load(beside: store.file, installation: .init(revision: $0.revision, acquiredAt: $0.checkedAt))
+            }
+            return Snapshot(store: store, saved: saved, readFailed: false, confirmation: confirmation)
+        } catch {
+            return Snapshot(store: store, saved: nil, readFailed: true, confirmation: nil)
+        }
+    }
+
+    func open(_ snapshot: Snapshot) {
+        store = snapshot.store
+        storedReadWarning = snapshot.readFailed
+            ? NSLocalizedString("保存済みの一覧を読み込めませんでした。更新を試してください。", comment: "Visible message about link data or preferences.") : nil
+        state = State(saved: snapshot.saved, failed: snapshot.readFailed, message: storedReadWarning, confirmation: snapshot.confirmation)
+    }
+
+    private var installation: DistributedRevisionConfirmation.Installation? {
+        state.saved.map { .init(revision: $0.revision, acquiredAt: $0.checkedAt) }
+    }
+
+    private func record(_ confirmation: DistributedRevisionConfirmation, in next: inout State) {
+        next.confirmation = confirmation
+        confirmation.save(beside: store?.file)
+    }
+
+    /// Checks the distributed list and saves a newer one. Several callers share one request, and each ends only its own wait.
+    func refresh(force: Bool) async {
+        guard store != nil, !Task.isCancelled, force || now() >= nextCheck || revisions.pendingWaiterCount > 0 else { return }
+        _ = try? await revisions.value(installed: state.saved?.revision, force: true) { [self] in
+            let operation = generation, session = network()
+            state.busy = true
+            defer {
+                session.invalidateAndCancel()
+                if operation == generation { state.busy = false }
+            }
+            do {
+                let replacement = try await newerList(using: session)
+                try Task.checkCancellation()
+                guard operation == generation, let store else { throw CancellationError() }
+                adopt(replacement, in: store)
+                return .unchanged
+            } catch {
+                guard operation == generation, !Task.isCancelled, !(error is CancellationError) else { throw CancellationError() }
+                report(error)
+                throw error
+            }
+        }
+    }
+
+    /// nil when the saved list is the distributed one.
+    private func newerList(using session: URLSession) async throws -> SavedLinks? {
+        // A list without a revision, from an earlier version, is always replaced.
+        if let installed = state.saved?.revision {
+            let result = try await MappingService(baseURL: baseURL, network: session).checkRevision(installed: installed,
+                path: access.path + "/revision", refusalMaximum: Self.refusalMaximum, failure: LinksResponse.failure)
+            if result == .unchanged { return nil }
+        }
+        var request = URLRequest(url: baseURL.appendingPathComponent(access.path))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await BoundedHTTPResponse.read(request, using: session, maximum: LinksPayload.maximumBytes,
+                                                                    refusalMaximum: Self.refusalMaximum)
+        guard response.statusCode == 200 else { throw LinksResponse.failure(status: response.statusCode, data: data) }
+        guard let revision = response.value(forHTTPHeaderField: "X-Links-Revision"),
+              MappingRevisionResult.isValidRevision(revision) else { throw LinksError.invalidResponse }
+        var replacement = try LinksResponse.decode(status: 200, data: data,
+            receivedETag: response.value(forHTTPHeaderField: "ETag"), saved: nil)
+        guard replacement.payload.access == access else { throw LinksError.invalidResponse }
+        replacement.revision = revision
+        return replacement
+    }
+    private static let refusalMaximum = 4096
+
+    private func adopt(_ replacement: SavedLinks?, in store: LinksStore) {
+        nextCheck = now() + Self.interval
+        var next = state
+        if let replacement {
+            do { try store.save(replacement) } catch { report(LinksError.storage); return }
+            next.saved = replacement
+            record(.init(adopted: .init(revision: replacement.revision, acquiredAt: replacement.checkedAt), at: replacement.checkedAt), in: &next)
+            next.message = NSLocalizedString("一覧を更新しました。", comment: "Visible message about link data or preferences.")
+        } else {
+            if let installation { record(.init(installation: installation, result: .unchanged, at: Date()), in: &next) }
+            next.message = NSLocalizedString("一覧は最新です。", comment: "Visible message about link data or preferences.")
+        }
+        storedReadWarning = nil
+        next.failed = false
+        next.outsideSchoolNetwork = false
+        state = next
+    }
+
+    private func report(_ error: Error) {
+        nextCheck = now() + Self.retryInterval
+        var next = state
+        if case LinksError.outsideSchoolNetwork = error {
+            // Expected away from school. What was saved there stays as it is.
+            next.outsideSchoolNetwork = true
+            next.failed = storedReadWarning != nil
+            next.message = storedReadWarning ?? LinksError.outsideSchoolNetwork.localizedDescription
+            state = next
+            return
+        }
+        if let installation { record(.init(failed: installation, previous: state.confirmation, at: Date()), in: &next) }
+        let description = (error as? BoundedHTTPResponse.Failure)?.errorDescription ?? (error as? LinksError ?? .unavailable).localizedDescription
+        let updateFailure = state.saved != nil
+            ? String.localizedStringWithFormat(NSLocalizedString("%@ 保存済みの一覧を表示しています。", comment: "Update error followed by confirmation that the previously saved data is still in use."), description)
+            : description
+        next.failed = true
+        next.outsideSchoolNetwork = false
+        next.message = storedReadWarning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, updateFailure) } ?? updateFailure
+        state = next
+    }
+
+    func reset() {
+        generation = UUID()
+        revisions.reset()
+        store = nil; storedReadWarning = nil; nextCheck = 0
+        state = State()
+    }
+}
+
+/// The links of both audiences as one list, with the user's own settings for them.
 @MainActor
 final class LinksModel: ObservableObject {
-    @Published private(set) var updateAvailable = false
-    private var generation = UUID()
-    @Published private(set) var saved: SavedLinks? {
+    /// The state of each list, for the screens that show how it was obtained.
+    @Published private(set) var feeds: [LinkAccess: LinksFeed.State] = [:]
+    @Published private(set) var categories: [LinkCategory] = [] {
         didSet {
             searchPreparation?.cancel()
             searchPreparation = nil
@@ -15,55 +181,72 @@ final class LinksModel: ObservableObject {
     @Published private(set) var preferences = LinkPreferences()
     @Published private(set) var ready = false
     @Published private(set) var preferencesReady = true
-    @Published private(set) var busy = false
-    @Published private(set) var failed = false
-    @Published private(set) var message: String?
-    @Published private(set) var revisionConfirmation: DistributedRevisionConfirmation?
-
-    private var store: LinksStore?
-    private var storedReadWarning: String?
-    private let preferencesStore: LinkPreferencesStore
-    private let storeRoot: URL?
-    private let revisions = DistributedRevisionCoordinator()
-    private let revisionNetwork: () -> URLSession
-    private var revisionBusyOwner: UUID?
-    private var searchPreparation: Task<LinkSearch.Index, Error>?
-    private(set) var searchRevision = UUID()
-    var pendingRevisionWaiters: Int { revisions.pendingWaiterCount }
+    /// The place where the lists are saved cannot be opened.
+    @Published private(set) var storageMessage: String?
     @Published private(set) var preferencesError: String?
 
+    private let preferencesStore: LinkPreferencesStore
+    private let storeRoot: URL?
+    private var everyone: LinksFeed!
+    private var campus: LinksFeed!
+    private var generation = UUID()
+    private var searchPreparation: Task<LinkSearch.Index, Error>?
+    private(set) var searchRevision = UUID()
+    var pendingRevisionWaiters: Int { everyone.pendingWaiterCount }
+
     init(preferencesStore: LinkPreferencesStore = LinkPreferencesStore(), storeRoot: URL? = nil,
-         revisionNetwork:(() -> URLSession)? = nil,
-         endpoint:URL = URL(string:"https://takupoke-api.n624.jp/links")!) {
+         network: (() -> URLSession)? = nil, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         baseURL: URL = URL(string: "https://takupoke-api.n624.jp")!) {
         self.preferencesStore = preferencesStore
         self.storeRoot = storeRoot
-        self.revisionNetwork = revisionNetwork ?? { Self.networkSession() }
-        self.endpoint = endpoint
+        func feed(_ access: LinkAccess) -> LinksFeed {
+            LinksFeed(access: access, baseURL: baseURL, network: network ?? { Self.networkSession() }, now: now) { [weak self] in
+                self?.publish(access)
+            }
+        }
+        everyone = feed(.everyone)
+        campus = feed(.campus)
     }
-    private let endpoint: URL
 
-    private var installation: DistributedRevisionConfirmation.Installation? {
-        saved.map { .init(revision: $0.revision, acquiredAt: $0.checkedAt) }
+    private func publish(_ access: LinkAccess) {
+        let state = (access == .everyone ? everyone : campus).state
+        let replaced = feeds[access]?.saved != state.saved
+        feeds[access] = state
+        guard replaced else { return }
+        let merged = LinksPayload.merged([LinkAccess.everyone, .campus].map { feeds[$0]?.saved?.payload.categories ?? [] })
+        if merged != categories { categories = merged }
     }
 
-    private func recordConfirmation(_ confirmation: DistributedRevisionConfirmation) {
-        revisionConfirmation = confirmation
-        confirmation.save(beside: store?.file)
+    /// Whether any list was ever saved.
+    var acquired: Bool { feeds.values.contains { $0.saved != nil } }
+    var busy: Bool { feeds.values.contains(where: \.busy) }
+    /// The campus-only list cannot be updated away from school, so only the public one tells of a failed update.
+    var failed: Bool { message != nil }
+    /// What needs attention; nil in normal use.
+    var message: String? {
+        if let storageMessage { return storageMessage }
+        guard let state = feeds[.everyone], state.failed else { return nil }
+        return state.message
+    }
+    var revisionConfirmation: DistributedRevisionConfirmation? { feeds[.everyone]?.confirmation }
+    /// The campus-only links were never obtained, and the last check was not made at school.
+    var needsSchoolNetwork: Bool {
+        guard let state = feeds[.campus] else { return false }
+        return state.saved == nil && state.outsideSchoolNetwork
     }
 
     var visibleFavorites: [LinkItem] {
-        (saved?.payload.categories ?? []).flatMap(\.buttons)
-            .filter { $0.visible && !isHidden($0.id) && isFavorite($0.id) }
+        categories.flatMap(\.buttons).filter { $0.visible && !isHidden($0.id) && isFavorite($0.id) }
     }
 
     var visibleRecommendations: [LinkItem] {
-        saved?.payload.recommendations(hiddenIDs: preferences.hiddenIDs) ?? []
+        LinksPayload.recommendations(in: categories, hiddenIDs: preferences.hiddenIDs)
     }
 
     func search(normalizedQuery: String, revision: UUID, excluding hidden: Set<String>) async -> [LinkSearch.Hit]? {
-        guard revision == searchRevision, let saved, !normalizedQuery.isEmpty, !Task.isCancelled else { return nil }
+        guard revision == searchRevision, !normalizedQuery.isEmpty, !Task.isCancelled else { return nil }
         if searchPreparation == nil {
-            let categories = saved.payload.categories
+            let categories = self.categories
             searchPreparation = Task.detached(priority:.userInitiated) { try LinkSearch.Index(categories:categories) }
         }
         guard let index = try? await searchPreparation?.value, revision == searchRevision, !Task.isCancelled else { return nil }
@@ -76,30 +259,16 @@ final class LinksModel: ObservableObject {
         } onCancel: { task.cancel() }
     }
 
-    private struct Snapshot: Sendable {
-        let store: LinksStore
-        let saved: SavedLinks?
-        let readFailed: Bool
-        let confirmation: DistributedRevisionConfirmation?
-    }
-    private let loader = SavedDataLoader<Snapshot>()
+    private let loader = SavedDataLoader<[LinksFeed.Snapshot]>()
 
-    nonisolated private static func read(_ storeRoot: URL?) throws -> Snapshot {
+    nonisolated private static func read(_ storeRoot: URL?) throws -> [LinksFeed.Snapshot] {
         let base = try storeRoot ?? FileManager.default.url(for: .applicationSupportDirectory,
                                                in: .userDomainMask, appropriateFor: nil, create: true)
-        let opened = try LinksStore(root: base.appendingPathComponent("LinksAPI", isDirectory: true))
-        do {
-            let saved = try opened.load()
-            let confirmation = saved.flatMap {
-                DistributedRevisionConfirmation.load(beside: opened.file, installation: .init(revision: $0.revision, acquiredAt: $0.checkedAt))
-            }
-            return Snapshot(store: opened, saved: saved, readFailed: false, confirmation: confirmation)
-        } catch {
-            return Snapshot(store: opened, saved: nil, readFailed: true, confirmation: nil)
-        }
+        let root = base.appendingPathComponent("LinksAPI", isDirectory: true)
+        return try [LinkAccess.everyone, .campus].map { try LinksFeed.read(root, access: $0) }
     }
 
-    /// The saved list is decoded and validated on the loader's queue, as the other saved data is.
+    /// The saved lists are decoded and validated on the loader's queue, as the other saved data is.
     private func beginLoading() {
         guard !ready else {
             if !preferencesReady { reloadPreferences() }
@@ -108,24 +277,13 @@ final class LinksModel: ObservableObject {
         loader.start(read: { [storeRoot] in try Self.read(storeRoot) }) { [weak self] result in
             guard let self, !self.ready else { return }
             switch result {
-            case .success(let snapshot):
-                self.store = snapshot.store
-                if snapshot.readFailed {
-                    self.failed = true
-                    self.storedReadWarning = NSLocalizedString("保存済みの一覧を読み込めませんでした。更新を試してください。", comment: "Visible message about link data or preferences.")
-                    self.message = self.storedReadWarning
-                } else {
-                    self.saved = snapshot.saved
-                    if snapshot.saved != nil {
-                        self.revisionConfirmation = snapshot.confirmation
-                        self.updateAvailable = snapshot.confirmation?.hasNewerRevision == true
-                    }
-                }
+            case .success(let snapshots):
+                for snapshot in snapshots { (snapshot.store.access == .everyone ? self.everyone : self.campus).open(snapshot) }
+                self.storageMessage = nil
                 self.reloadPreferences()
                 self.ready = true
             case .failure:
-                self.failed = true
-                self.message = NSLocalizedString("一覧の保存先を開けませんでした。再試行してください。", comment: "Visible message about link data or preferences.")
+                self.storageMessage = NSLocalizedString("一覧の保存先を開けませんでした。再試行してください。", comment: "Visible message about link data or preferences.")
             }
         }
     }
@@ -152,112 +310,25 @@ final class LinksModel: ObservableObject {
         }
     }
 
+    /// Updates both lists in the background, at most once per interval unless the user asked for it.
     func refresh(force: Bool = false) async {
         guard !Task.isCancelled else { return }
         let operation = generation
         beginLoading()
         await loader.wait()
         guard operation == generation, !Task.isCancelled, ready else { return }
-        do {
-            _ = try await revision(force:force)
-        } catch {
-            guard operation == generation, !Task.isCancelled else { return }
-            report(error)
-        }
-    }
-
-    func revision(force:Bool = true) async throws -> MappingRevisionResult {
-        let operation = generation
-        beginLoading()
-        await loader.wait()
-        guard operation == generation, !Task.isCancelled else { throw CancellationError() }
-        guard ready else { throw LinksError.storage }
-        let inspected = installation
-        let installed = saved?.revision
-        return try await revisions.value(installed:installed,force:force) { [self] in
-            guard operation == generation else { throw CancellationError() }
-            let network = revisionNetwork()
-            let owner = UUID(); revisionBusyOwner = owner
-            busy = true
-            defer {
-                network.invalidateAndCancel()
-                if operation == generation, revisionBusyOwner == owner { revisionBusyOwner = nil; busy = false }
-            }
-            let result: MappingRevisionResult
-            do {
-                result = try await MappingService(baseURL:endpoint.deletingLastPathComponent(),network:network)
-                    .checkRevision(installed:installed,path:"links-revision")
-                try Task.checkCancellation()
-                guard operation == generation, installation == inspected else { throw CancellationError() }
-            } catch {
-                guard !Task.isCancelled, !(error is CancellationError),
-                      operation == generation, installation == inspected else { throw CancellationError() }
-                if let inspected { recordConfirmation(.init(failed: inspected, previous: revisionConfirmation, at: Date())) }
-                throw error
-            }
-            if let inspected { recordConfirmation(.init(installation: inspected, result: result, at: Date())) }
-            updateAvailable = result != .unchanged
-            failed = storedReadWarning != nil
-            message = storedReadWarning ?? (updateAvailable
-                ? (saved == nil ? NSLocalizedString("認証して一覧を取得してください。学内ネットワークではMicrosoft認証を省略できます。", comment: "Visible message about link data or preferences.") : NSLocalizedString("一覧に更新があります。", comment: "Visible message about link data or preferences."))
-                : NSLocalizedString("一覧は最新です。", comment: "Visible message about link data or preferences."))
-            return result
-        }
-    }
-
-    func download(token: String, revision: String, network: URLSession) async throws {
-        guard let store else { throw LinksError.storage }
-        let operation = generation
-        var request = URLRequest(url: endpoint)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await BoundedHTTPResponse.read(request, using: network, maximum: LinksPayload.maximumBytes)
-        try Task.checkCancellation()
-        guard operation == generation else { throw CancellationError() }
-        if response.statusCode == 401 || response.statusCode == 403 { throw MappingError.authentication }
-        guard response.statusCode == 200 else { throw LinksError.unavailable }
-        guard let receivedRevision = response.value(forHTTPHeaderField: "X-Links-Revision"),
-              MappingPackage.validRevision(receivedRevision) else { throw LinksError.invalidResponse }
-        guard receivedRevision == revision else { throw MappingError.changedDuringDownload }
-        var replacement = try LinksResponse.decode(status: response.statusCode, data: data,
-            receivedETag: response.value(forHTTPHeaderField: "ETag"), saved: nil)
-        replacement.revision = revision
-        do { try store.save(replacement) } catch { throw LinksError.storage }
-        revisions.reset()
-        storedReadWarning = nil
-        saved = replacement; updateAvailable = false; failed = false
-        if let installation { recordConfirmation(.init(adopted: installation, at: replacement.checkedAt)) }
-        message = NSLocalizedString("一覧を更新しました。", comment: "Visible message about link data or preferences.")
-    }
-
-    func report(_ error: Error) {
-        guard !(error is CancellationError) else { return }
-        failed = true
-        let description: String
-        if let failure = (error as? BoundedHTTPResponse.Failure)?.errorDescription ??
-            (error as? MappingError)?.authenticationFailureDescription {
-            description = failure
-        } else if case MappingError.changedDuringDownload = error {
-            description = NSLocalizedString("取得中に一覧が更新されました。もう一度お試しください。", comment: "Visible message about link data or preferences.")
-        } else {
-            description = (error as? LinksError ?? .unavailable).localizedDescription
-        }
-        let warning = storedReadWarning
-        let updateFailure = saved != nil
-            ? String.localizedStringWithFormat(NSLocalizedString("%@ 保存済みの一覧を表示しています。", comment: "Update error followed by confirmation that the previously saved data is still in use."), description)
-            : description
-        message = warning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, updateFailure) } ?? updateFailure
+        async let everyone: Void = self.everyone.refresh(force: force)
+        async let campus: Void = self.campus.refresh(force: force)
+        _ = await (everyone, campus)
     }
 
     func resetForRetention() {
         generation = UUID()
         loader.discard()
-        revisions.reset()
-        revisionBusyOwner = nil
-        storedReadWarning = nil
-        saved = nil; store = nil; ready = false; busy = false
-        revisionConfirmation = nil
-        updateAvailable = false; message = nil; failed = false
+        everyone.reset()
+        campus.reset()
+        ready = false
+        storageMessage = nil
     }
 
     static func networkSession() -> URLSession {

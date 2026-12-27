@@ -263,7 +263,12 @@ enum FixtureMappingPerformance {
     private static var measuredFrame = false
     nonisolated private static let pendingLookup = OSAllocatedUnfairLock<MappingRules?>(initialState: nil)
 
-    static func fixtureBytes() throws -> Data {
+    private nonisolated static func file(_ base: URL) -> URL { base.appendingPathComponent("fixture-names.json") }
+
+    /// Written by a separate launch, so that the measured one has not built the same dictionary before.
+    static func seed(_ base: URL) throws { try fixtureBytes().write(to: file(base)) }
+
+    private static func fixtureBytes() throws -> Data {
         let count = ProcessInfo.processInfo.arguments.contains("--mapping-near-limit") ? 9_991 : 25
         let subjects = [
             ["alias": "架空科目A", "fullName": "架空科目甲"],
@@ -278,18 +283,20 @@ enum FixtureMappingPerformance {
         ], options: .sortedKeys)
     }
 
-    nonisolated static func load(_ read: () throws -> SavedMapping?) rethrows -> SavedMapping? {
-        guard enabled, !seeding else { return try read() }
+    /// Stands in for the names of the fixture's files: the number of rules is what is measured.
+    nonisolated static func load(_ make: () throws -> SchoolNames) throws -> SchoolNames {
+        guard enabled, !seeding else { return try make() }
+        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         let before = footprint()
         let start = DispatchTime.now()
-        let saved = try read()
+        let names = try SchoolNames(rules: JSONDecoder().decode(MappingRules.self, from: Data(contentsOf: file(base))))
         let elapsed = milliseconds(since: start)
         let after = footprint()
-        guard let rules = saved?.rules else { return saved }
+        let rules = names.rules
         let count = rules.subjects.count + rules.teachers.count + rules.rooms.count + rules.teacherContexts.count
         FixturePerformanceReports.record("mapping-loaded", "rules=\(count);loadMs=\(elapsed);beforeBytes=\(before);afterBytes=\(after)")
         pendingLookup.withLock { $0 = rules }
-        return saved
+        return names
     }
 
     private static func measureLookup(_ rules: MappingRules) {

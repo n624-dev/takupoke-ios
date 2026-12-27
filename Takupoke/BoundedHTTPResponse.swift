@@ -113,13 +113,15 @@ enum BoundedHTTPResponse {
     }
 
     #if canImport(Darwin)
-    static func read(_ request: URLRequest, using session: URLSession, maximum: Int) async throws -> (Data, HTTPURLResponse) {
+    /// The body of a refusal (403) is read only when `refusalMaximum` allows it, for callers that show its reason.
+    static func read(_ request: URLRequest, using session: URLSession, maximum: Int,
+                     refusalMaximum: Int = 0) async throws -> (Data, HTTPURLResponse) {
         let budget = communicationBudget ?? CommunicationBudget(total: 60)
-        return try await budget.read { try await readResponse(request, using: session, maximum: maximum) }
+        return try await budget.read { try await readResponse(request, using: session, maximum: maximum, refusalMaximum: refusalMaximum) }
     }
 
     private static func readResponse(_ request: URLRequest, using session: URLSession,
-                                     maximum: Int) async throws -> (Data, HTTPURLResponse) {
+                                     maximum: Int, refusalMaximum: Int) async throws -> (Data, HTTPURLResponse) {
         try Task.checkCancellation()
         let (bytes, raw) = try await session.bytes(for: request)
         var completed = false
@@ -132,6 +134,8 @@ enum BoundedHTTPResponse {
         case 304:
             // A 304 can advertise the length a 200 would have used.
             data = try await collect(bytes, expectedLength: -1, maximum: 0)
+        case 403 where refusalMaximum > 0:
+            data = try await collect(bytes, expectedLength: response.expectedContentLength, maximum: refusalMaximum)
         default:
             // Only headers are needed to classify rejected requests.
             return (Data(), response)

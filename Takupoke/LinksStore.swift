@@ -1,7 +1,10 @@
 import Foundation
 
 final class LinksStore: Sendable {
+    let access: LinkAccess
     let file: URL
+    /// The undivided list of earlier versions. It stands in for the campus-only one until that is saved.
+    private let undivided: URL
     private static let maximumSavedBytes = LinksPayload.maximumBytes + 100_000
 
     private static func cacheEncoder() -> JSONEncoder {
@@ -11,7 +14,8 @@ final class LinksStore: Sendable {
         return encoder
     }
 
-    init(root: URL) throws {
+    init(root: URL, access: LinkAccess) throws {
+        self.access = access
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         #if os(iOS) || os(macOS)
         var protectedRoot = root
@@ -22,10 +26,18 @@ final class LinksStore: Sendable {
         #if os(iOS)
         try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: root.path)
         #endif
-        file = root.appendingPathComponent("links.json")
+        file = root.appendingPathComponent(access.rawValue + ".json")
+        undivided = root.appendingPathComponent("links.json")
     }
 
     func load() throws -> SavedLinks? {
+        if let saved = try Self.load(file, access: access) { return saved }
+        guard access == .campus else { return nil }
+        // Without a revision, so the campus list replaces it at the first opportunity.
+        return (try? Self.load(undivided, access: nil)).map { SavedLinks(payload: $0.payload, apiETag: $0.apiETag, checkedAt: $0.checkedAt) }
+    }
+
+    private static func load(_ file: URL, access: LinkAccess?) throws -> SavedLinks? {
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
         guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size <= Self.maximumSavedBytes else { throw LinksError.invalidResponse }
@@ -33,12 +45,12 @@ final class LinksStore: Sendable {
         guard data.count <= Self.maximumSavedBytes else { throw LinksError.invalidResponse }
         let saved = try JSONDecoder().decode(SavedLinks.self, from: data)
         guard LinksResponse.validETag(saved.apiETag) else { throw LinksError.invalidResponse }
-        _ = try LinksPayload.decode(Self.cacheEncoder().encode(saved.payload))
+        guard try LinksPayload.decode(Self.cacheEncoder().encode(saved.payload)).access == access else { throw LinksError.invalidResponse }
         return saved
     }
 
     func save(_ saved: SavedLinks) throws {
-        guard LinksResponse.validETag(saved.apiETag) else { throw LinksError.invalidResponse }
+        guard LinksResponse.validETag(saved.apiETag), saved.payload.access == access else { throw LinksError.invalidResponse }
         let encoder = Self.cacheEncoder()
         _ = try LinksPayload.decode(encoder.encode(saved.payload))
         let data = try encoder.encode(saved)
@@ -47,6 +59,10 @@ final class LinksStore: Sendable {
         #if os(iOS)
         try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
         #endif
+        if access == .campus {
+            try? FileManager.default.removeItem(at: undivided)
+            try? FileManager.default.removeItem(at: undivided.appendingPathExtension("revision-check.json"))
+        }
     }
 }
 

@@ -135,11 +135,6 @@ def rewrite_network_urls(text):
     return re.sub(r'https?://(?=[\w\[$\\%])[^"\s)]+',
                   lambda match: match[0] if match[0] in namespaces else 'https://fixture.example.test', text)
 
-# Read the exact pre-index sources for the opt-in comparison. The runner
-# still builds the current app, selected views and fixture around those rules.
-MAPPING_BASELINE = "b4dbd647a037effebcfb253c6423bc0ed92ada9e"
-MAPPING_BASELINE_FILES = {"MappingRules.swift", "MappingRules+Changes.swift", "MappingPackage.swift"}
-
 
 def instrument_performance_probe(filename, text, probe_case):
     if probe_case not in PERFORMANCE_PROBE_GROUPS:
@@ -219,7 +214,8 @@ def instrument_performance_probe(filename, text, probe_case):
             ),
         ),
         "MappingModel.swift": (
-            ("current = try store.load()", "current = try FixtureMappingPerformance.load { try store.load() }"),
+            ("try SchoolNames(source.input(), check: { try Task.checkCancellation() })",
+             "try FixtureMappingPerformance.load { try SchoolNames(source.input(), check: { try Task.checkCancellation() }) }"),
         ),
         "TimetableView+Grid.swift": (
             (
@@ -703,19 +699,12 @@ def instrument_timetable_card_text(text):
 ''' + marker)
 
 
-def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False):
+def generate_app_sources(destination, *, probe_case=None):
     repo = Path(__file__).resolve().parents[1]
     copied = Path(destination) / 'Takupoke'
     shutil.copytree(repo/'Takupoke', copied)
-    if mapping_baseline:
-        if probe_case != "mapping-performance-baseline":
-            raise ValueError("Historical mapping sources require the explicit comparison case")
-        print(f"Name mapping baseline: {MAPPING_BASELINE}", file=sys.stderr)
     for path in copied.glob('*.swift'):
         text = path.read_text()
-        if mapping_baseline and path.name in MAPPING_BASELINE_FILES:
-            text = subprocess.check_output(["git", "show", f"{MAPPING_BASELINE}:Takupoke/{path.name}"],
-                                           cwd=repo, text=True)
         text = instrument_performance_probe(path.name, text, probe_case)
         text = instrument_recovery_warning_fixture(path.name, text)
         text = instrument_widget_snapshot(path.name, text)
@@ -747,17 +736,10 @@ def generate_app_sources(destination, *, probe_case=None, mapping_baseline=False
         if path.name == 'MappingOIDC.swift':
             marker = '        let callback: URL = try await withCheckedThrowingContinuation'
             assert text.count(marker) == 1, 'Fictional authentication callback insertion point missing'
-            text = text.replace(marker, '''        if SimulatorMappingWarningFixture.enabled {
-            return SimulatorMappingWarningFixture.syntheticAccessToken
-        }
-        if ProcessInfo.processInfo.arguments.contains("--warning-authentication-failure") {
+            text = text.replace(marker, '''        if ProcessInfo.processInfo.arguments.contains("--warning-authentication-failure") {
             _ = try Self.browserResult(url: nil, error: MappingError.authentication).get()
         }
 ''' + marker)
-        if path.name == 'MappingModel.swift':
-            marker = '                try store.save(package)'
-            assert text.count(marker) == 1, 'Fictional mapping save insertion point missing'
-            text = text.replace(marker, '                try SimulatorMappingWarningFixture.checkWrite()\n' + marker)
         if path.name in ('LegalDocumentView.swift', 'OpenSourceLicensesView.swift'):
             marker = 'guard let url = Bundle.main.url('
             assert text.count(marker) == 1, 'Bundled document lookup insertion point missing'
@@ -957,7 +939,7 @@ def app_resources_phase(real):
                 if objects[phase].get('isa') == 'PBXResourcesBuildPhase')
 
 
-def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None, mapping_baseline=False):
+def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe_case=None):
     repo = Path(__file__).resolve().parents[1]
     check_root = repo if check_root is None else Path(check_root)
     destination = Path(destination)
@@ -965,7 +947,7 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
     generate_picker(destination)
     generated = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(destination/'PickerChecks.xcodeproj/project.pbxproj')]))
     real = json.loads(subprocess.check_output(['plutil','-convert','json','-o','-',str(repo/'Takupoke.xcodeproj/project.pbxproj')]))
-    copied = generate_app_sources(destination, probe_case=probe_case, mapping_baseline=mapping_baseline)
+    copied = generate_app_sources(destination, probe_case=probe_case)
     without_widget_extension(real)
     # The real project also uses local bridge packages and build phases.
     # Preserve those relative references in this isolated app; never rely on
@@ -1048,5 +1030,4 @@ def generate(destination, check_sources=CHECK_SOURCES, check_root=None, *, probe
     (folder/'AppChecks.xcscheme').write_text(scheme)
 
 if __name__ == '__main__':
-    generate(sys.argv[1], probe_case=os.environ.get("TKPK_UI_PROBE_CASE"),
-             mapping_baseline=os.environ.get("TKPK_MAPPING_BASELINE") == "1")
+    generate(sys.argv[1], probe_case=os.environ.get("TKPK_UI_PROBE_CASE"))

@@ -123,7 +123,7 @@ extension TimetableScheduleTests {
                                classification: .init(type: kind), apiTag: tag)
             }
             let days = TimetableSchedule.displayedDays(weekStart: monday, classes: ["1_A"],
-                timetable: nil, changes: nil, events: events, includesChanges: true, isInternationalStudent: false)
+                timetable: nil, changes: nil, events: events, includesChanges: true, visibility: false)
             XCTAssertEqual(days.count, 7)
             for day in [saturday, sunday] {
                 XCTAssertEqual(TimetableSchedule.fullDayEventTitle(
@@ -152,7 +152,7 @@ extension TimetableScheduleTests {
                                        apiTag: tag)], notices: [])
             XCTAssertEqual(TimetableSchedule.displayedDays(weekStart: monday, classes: ["1_A"],
                 timetable: nil, changes: nil, events: events, includesChanges: true,
-                isInternationalStudent: false).count, 5)
+                visibility: false).count, 5)
         }
     }
 

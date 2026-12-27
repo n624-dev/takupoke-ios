@@ -9,7 +9,8 @@ enum TimetableSchedule {
         case (let lhs?,let rhs?):
             return lhs.kind == rhs.kind && lhs.version == rhs.version && lhs.sourceDigest == rhs.sourceDigest &&
                 lhs.parsedAt == rhs.parsedAt && lhs.schoolYear == rhs.schoolYear && lhs.term == rhs.term &&
-                lhs.lessons == rhs.lessons && lhs.events == rhs.events && lhs.strictTimetableSlots == rhs.strictTimetableSlots
+                lhs.lessons == rhs.lessons && lhs.events == rhs.events && lhs.strictTimetableSlots == rhs.strictTimetableSlots &&
+                lhs.legend == rhs.legend
         default: return false
         }
     }
@@ -174,23 +175,28 @@ enum TimetableSchedule {
             (matchedByRule?(value, className, schoolYear) == true)
     }
 
-    static func shouldDisplay(_ lesson: PDFLesson, isInternationalStudent: Bool,
+    static func shouldDisplay(_ lesson: PDFLesson, visibility: LessonVisibility,
                               matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> Bool {
-        isInternationalStudent || ![lesson.names.subject, lesson.names.subjectFullName ?? ""]
-            .contains(where: { isInternationalStudentSubject($0, className: lesson.className, matchedByRule: matchedByRule) })
+        !visibility.hidesElective([lesson.names.subject], className: lesson.className) &&
+            (visibility.international || ![lesson.names.subject, lesson.names.subjectFullName ?? ""]
+                .contains(where: { isInternationalStudentSubject($0, className: lesson.className, matchedByRule: matchedByRule) }))
     }
 
-    static func shouldDisplay(_ change: ScheduleChange, isInternationalStudent: Bool,
+    static func shouldDisplay(_ change: ScheduleChange, visibility: LessonVisibility,
                               matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> Bool {
-        isInternationalStudent || ![change.before_subject, change.after_subject]
-            .contains(where: { isInternationalStudentSubject($0, className: change.displayClassName,
-                schoolYear: SchoolDate(iso8601: change.change_date)?.schoolYear, matchedByRule: matchedByRule) })
+        // The after field of a cancellation says only that the lesson is cancelled.
+        !visibility.hidesElective([change.before_subject] + (change.isCancellation ? [] : [change.after_subject]),
+                                  className: change.displayClassName) &&
+            (visibility.international || ![change.before_subject, change.after_subject]
+                .contains(where: { isInternationalStudentSubject($0, className: change.displayClassName,
+                    schoolYear: SchoolDate(iso8601: change.change_date)?.schoolYear, matchedByRule: matchedByRule) }))
     }
 
-    static func shouldDisplay(_ item: SpecialItem, isInternationalStudent: Bool,
+    static func shouldDisplay(_ item: SpecialItem, visibility: LessonVisibility,
                               matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> Bool {
-        isInternationalStudent || !isInternationalStudentSubject(item.lesson.subject,
-            className: item.lesson.className, matchedByRule: matchedByRule)
+        !visibility.hidesElective([item.lesson.subject], className: item.lesson.className) &&
+            (visibility.international || !isInternationalStudentSubject(item.lesson.subject,
+                className: item.lesson.className, matchedByRule: matchedByRule))
     }
 
     struct SpecialItem: Equatable {
@@ -212,11 +218,11 @@ enum TimetableSchedule {
 
         /// Apply the display scope before deciding whether a change replaces
         /// a lesson. The unfiltered slot remains available to detail views.
-        func filteringChanges(isInternationalStudent: Bool,
+        func filteringChanges(visibility: LessonVisibility,
                               matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> Slot {
             Slot(baseLessons: baseLessons, specialLessons: specialLessons,
                  changes: changes.filter { TimetableSchedule.shouldDisplay($0,
-                     isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule) })
+                     visibility: visibility, matchedByRule: matchedByRule) })
         }
     }
 

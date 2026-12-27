@@ -9,7 +9,7 @@ extension TimetableView {
         let filtered = listClasses.flatMap { className in
             TimetableSchedule.changes(in: changes, className: className, range: range,
                                       today: today, weekStart: start)
-        }.filter { TimetableSchedule.shouldDisplay($0, isInternationalStudent: isInternationalStudent,
+        }.filter { TimetableSchedule.shouldDisplay($0, visibility: visibility,
                                                    matchedByRule: isMappedInternational) }
             // #258: by date, then by period number (「10限」 after 「9限」), then class.
             .sorted { ($0.change_date, $0.firstPeriodNumber, $0.period, $0.displayClassName) <

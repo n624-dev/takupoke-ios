@@ -4,14 +4,16 @@ struct MappingService {
     let baseURL: URL
     let network: URLSession
 
-    func checkRevision(installed: String?, path: String = "mapping-revision") async throws -> MappingRevisionResult {
+    /// `failure` explains an answer without a revision. It receives the body of a refusal of up to `refusalMaximum` bytes.
+    func checkRevision(installed: String?, path: String, refusalMaximum: Int = 0,
+                       failure: (Int, Data) -> Error = { _, _ in MappingError.unavailable }) async throws -> MappingRevisionResult {
         var request = URLRequest(url: baseURL.appendingPathComponent(path))
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         let requestedTag = installed.flatMap { revision in
-            revision.utf8.count == 43 && MappingPackage.validRevision(revision) ? "\"\(revision)\"" : nil
+            revision.utf8.count == 43 && MappingRevisionResult.isValidRevision(revision) ? "\"\(revision)\"" : nil
         }
         request.setValue(requestedTag, forHTTPHeaderField: "If-None-Match")
-        let (_, response) = try await BoundedHTTPResponse.read(request, using: network, maximum: 0)
+        let (data, response) = try await BoundedHTTPResponse.read(request, using: network, maximum: 0, refusalMaximum: refusalMaximum)
         switch response.statusCode {
         case 304:
             guard let requestedTag, let receivedTag = response.value(forHTTPHeaderField: "ETag"),
@@ -23,26 +25,10 @@ struct MappingService {
             guard let etag = response.value(forHTTPHeaderField: "ETag"), etag.count == 45,
                   etag.first == "\"", etag.last == "\"" else { throw MappingError.invalidResponse }
             let revision = String(etag.dropFirst().dropLast())
-            guard MappingPackage.validRevision(revision) else { throw MappingError.invalidResponse }
+            guard MappingRevisionResult.isValidRevision(revision) else { throw MappingError.invalidResponse }
             return revision == installed ? .unchanged : .available(revision)
         default:
-            throw MappingError.unavailable
+            throw failure(response.statusCode, data)
         }
-    }
-
-    func download(accessToken: String, expectedRevision: String) async throws -> SavedMapping {
-        guard MappingPackage.validRevision(expectedRevision), !accessToken.isEmpty else { throw MappingError.invalidResponse }
-        var request = URLRequest(url: baseURL.appendingPathComponent("mappings").appendingPathComponent("current"))
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/zip", forHTTPHeaderField: "Accept")
-        let (data, response) = try await BoundedHTTPResponse.read(request, using: network, maximum: 8 * 1024 * 1024)
-        if response.statusCode == 401 || response.statusCode == 403 { throw MappingError.authentication }
-        guard response.statusCode == 200,
-              response.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("application/zip") == true,
-              let version = response.value(forHTTPHeaderField: "X-Mapping-Version"),
-              let revision = response.value(forHTTPHeaderField: "X-Mapping-Revision"),
-              let archiveETag = response.value(forHTTPHeaderField: "ETag") else { throw MappingError.unavailable }
-        guard revision == expectedRevision else { throw MappingError.changedDuringDownload }
-        return try MappingPackage.decode(data, version: version, revision: revision, archiveETag: archiveETag)
     }
 }

@@ -123,8 +123,8 @@ final class StatusPresentationTests: XCTestCase {
         let ready = StatusPresentation.dataSummary(confirmed)
         XCTAssertEqual(ready.title, "更新確認済み")
         XCTAssertEqual(ready.tone, .good)
-        let pending = StatusPresentation.dataSummary(confirmed + [("名称データ", .unconfirmed)])
-        XCTAssertEqual(pending.title, "名称データの更新が未確認")
+        let pending = StatusPresentation.dataSummary(confirmed + [("授業時刻", .unconfirmed)])
+        XCTAssertEqual(pending.title, "授業時刻の更新が未確認")
         XCTAssertEqual(pending.tone, .unknown)
         XCTAssertEqual(StatusPresentation.dataSummary([("試験時間割", .unused)]).title, "データを設定してください")
         let failedFirstFetch = DataUpdateState.withoutLocalData(checking: false, failed: true)
@@ -133,15 +133,7 @@ final class StatusPresentationTests: XCTestCase {
         let waiting = StatusPresentation.dataSummary(confirmed + [("学校行事", .updateWaiting)])
         XCTAssertEqual(waiting.title, "更新待ち")
         XCTAssertTrue(waiting.detail?.contains("学校行事") == true)
-        XCTAssertEqual(StatusPresentation.dataSummary(confirmed + [("通常時間割", .unavailable), ("名称データ", .failed)]).tone, .unavailable)
-    }
-
-    func testHomeUpdateNoticeJoinsEveryUpdatedDataName() {
-        XCTAssertNil(StatusPresentation.updateNotice([]))
-        XCTAssertEqual(StatusPresentation.updateNotice(["シラバス"]), "シラバスに更新があります")
-        XCTAssertEqual(StatusPresentation.updateNotice(["一覧", "シラバス"]), "一覧・シラバスに更新があります")
-        XCTAssertEqual(StatusPresentation.updateNotice(["一覧", "名称データ", "授業時刻", "シラバス"]),
-                       "一覧・名称データ・授業時刻・シラバスに更新があります")
+        XCTAssertEqual(StatusPresentation.dataSummary(confirmed + [("通常時間割", .unavailable), ("授業時刻", .failed)]).tone, .unavailable)
     }
 
     func testSavedFileNeedsAnActualCheckAndKeepsItAcrossCancellation() {

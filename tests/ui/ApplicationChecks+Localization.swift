@@ -112,10 +112,10 @@ extension ApplicationChecks {
         back(to: events)
         XCTAssertTrue(savedEvent.waitForNonExistence(timeout: 10), app.debugDescription)
         back(to: settings)
-        let account = ui("リンク・名称・授業時刻", "Data & Updates")
-        tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
+        let account = ui("リンク・シラバス・授業時刻", "Data & Updates")
+        tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))
         captureLocalizedScreen("localized-account-data", title: account)
-        for (key, title) in [("links", ui("リンク一覧", "Links")), ("names", ui("名称データ", "Name Data")),
+        for (key, title) in [("links", ui("リンク一覧", "Links")), ("syllabus", ui("シラバス", "Syllabus")),
                              ("times", ui("授業時刻", "Lesson Times"))] {
             let detail = try localizedListButton(title, on: account, includesStatus: true)
             detail.tap()

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Subjects of the public syllabus site per department and opening year (#253). The data is
-/// distributed behind the links permission and holds no teachers.
+/// distributed without a login and holds the teachers' names of the same public lists.
 struct SyllabusData: Codable, Equatable {
     struct Subject: Codable, Equatable {
         let subjectCode: String
@@ -12,6 +12,8 @@ struct SyllabusData: Codable, Equatable {
         let grades: [Int]
         let quarters: [String]
         let linkYear: Int
+        /// In the order of the public list.
+        var teachers: [String] = []
     }
     struct Department: Codable, Equatable {
         let departmentId: String
@@ -26,7 +28,7 @@ struct SyllabusData: Codable, Equatable {
     static let maximumBytes = 1024 * 1024
 
     func validated() throws -> Self {
-        guard schemaVersion == 1, schoolId > 0, departments.count <= 100,
+        guard schemaVersion == 2, schoolId > 0, departments.count <= 100,
               Set(departments.map { "\($0.departmentId)/\($0.openingYear)" }).count == departments.count,
               departments.reduce(0, { $0 + $1.subjects.count }) <= 5000 else { throw SyllabusError.invalidData }
         let quarterNames = ["1Q", "2Q", "3Q", "4Q"]
@@ -39,6 +41,8 @@ struct SyllabusData: Codable, Equatable {
                 guard Self.validCode(subject.subjectCode), ["subject_code", "subject_id"].contains(subject.linkParameter),
                       Self.validText(subject.name, maximum: 200), Self.validText(subject.category, maximum: 40),
                       Self.validText(subject.requirement, maximum: 40), Self.validYear(subject.linkYear),
+                      subject.teachers.count <= 30, Set(subject.teachers).count == subject.teachers.count,
+                      subject.teachers.allSatisfy({ Self.validText($0, maximum: 80) }),
                       !subject.grades.isEmpty, subject.grades.allSatisfy({ (1...5).contains($0) }),
                       zip(subject.grades, subject.grades.dropFirst()).allSatisfy({ $0 < $1 }),
                       quarters.count == subject.quarters.count,
@@ -64,14 +68,12 @@ struct SyllabusData: Codable, Equatable {
 }
 
 enum SyllabusError: Error, LocalizedError {
-    case invalidData, unavailable, storage, authentication, changed
+    case invalidData, unavailable, storage
     var errorDescription: String? {
         switch self {
         case .invalidData: return NSLocalizedString("シラバスの科目データの形式を確認できませんでした。", comment: "User-facing syllabus data or authentication error.")
         case .unavailable: return NSLocalizedString("シラバスの科目データを取得できませんでした。", comment: "User-facing syllabus data or authentication error.")
         case .storage: return NSLocalizedString("シラバスの科目データを保存できませんでした。", comment: "User-facing syllabus data or authentication error.")
-        case .authentication: return NSLocalizedString("認証を完了できませんでした。", comment: "User-facing syllabus data or authentication error.")
-        case .changed: return NSLocalizedString("取得中にシラバスの科目データが更新されました。もう一度お試しください。", comment: "User-facing syllabus data or authentication error.")
         }
     }
 }

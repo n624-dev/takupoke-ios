@@ -22,15 +22,15 @@ final class TimetableTimesTests: XCTestCase {
         let s = schedule()
         XCTAssertEqual(s.normalTime(from: 1, to: 2, on: day), "08:00〜09:40")
         XCTAssertEqual(s.normalTime(from: 1, to: 1, on: day.addingDays(1)!), "08:50〜09:35")
-        let block = s.blocks(on: day, className: "3_XY", international: false).first!
+        let block = s.blocks(on: day, className: "3_XY", visibility: false).first!
         XCTAssertEqual(s.cardTime(block, on: day, className: "3_XY"), "08:00〜09:40")
     }
     func testWeekColumnHidesConflictingClockAndIgnoresEmptyDays() {
         let s = schedule()
-        XCTAssertEqual(s.commonPeriodTime(1, days: [day], classes: ["3_XY"], international: false), "08:00〜08:40")
-        XCTAssertNil(s.commonPeriodTime(1, days: [day, day.addingDays(1)!], classes: ["3_XY"], international: false))
-        XCTAssertEqual(s.commonPeriodTime(1, days: [day, day.addingDays(5)!], classes: ["3_XY"], international: false), "08:00〜08:40")
-        XCTAssertNil(s.commonPeriodTime(8, days: [day], classes: ["3_XY"], international: false))
+        XCTAssertEqual(s.commonPeriodTime(1, days: [day], classes: ["3_XY"], visibility: false), "08:00〜08:40")
+        XCTAssertNil(s.commonPeriodTime(1, days: [day, day.addingDays(1)!], classes: ["3_XY"], visibility: false))
+        XCTAssertEqual(s.commonPeriodTime(1, days: [day, day.addingDays(5)!], classes: ["3_XY"], visibility: false), "08:00〜08:40")
+        XCTAssertNil(s.commonPeriodTime(8, days: [day], classes: ["3_XY"], visibility: false))
     }
     func testPDFClockHasPriorityOverAPIClock() {
         let lesson = SpecialScheduleLesson(date: day.iso8601, className: "3_XY", period: 1, spanStart: 1, spanEnd: 1,

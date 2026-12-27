@@ -3,7 +3,7 @@ import Foundation
 extension TimetableSchedule {
     static func displayedDays(weekStart: SchoolDate, classes: [String], timetable: PDFAnalysis?,
                               changes: ChangeAnalysis?, events: PDFAnalysis?, includesChanges: Bool,
-                              isInternationalStudent: Bool, specials: [SpecialScheduleAnalysis] = [],
+                              visibility: LessonVisibility, specials: [SpecialScheduleAnalysis] = [],
                               matchedByRule: ((String, String, Int?) -> Bool)? = nil,
                               sourceIndex:SourceIndex? = nil) -> [SchoolDate] {
         (0..<7).compactMap { weekStart.addingDays($0) }.filter { day in
@@ -17,13 +17,13 @@ extension TimetableSchedule {
                     let item = slot(on: day, period: period, className: className, timetable: timetable,
                                     changes: changes, includesChanges: includesChanges, events: events,
                                     specials: specials,sourceIndex:sourceIndex)
-                        .filteringChanges(isInternationalStudent: isInternationalStudent,
+                        .filteringChanges(visibility: visibility,
                                           matchedByRule: matchedByRule)
-                    return item.displayedLessons.contains { shouldDisplay($0, isInternationalStudent: isInternationalStudent,
+                    return item.displayedLessons.contains { shouldDisplay($0, visibility: visibility,
                                                                             matchedByRule: matchedByRule) } ||
-                        item.displayedSpecialLessons.contains { shouldDisplay($0, isInternationalStudent: isInternationalStudent,
+                        item.displayedSpecialLessons.contains { shouldDisplay($0, visibility: visibility,
                                                                                    matchedByRule: matchedByRule) } ||
-                        item.changes.contains { shouldDisplay($0, isInternationalStudent: isInternationalStudent,
+                        item.changes.contains { shouldDisplay($0, visibility: visibility,
                                                                matchedByRule: matchedByRule) }
                 }
             }

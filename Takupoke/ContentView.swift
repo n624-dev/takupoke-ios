@@ -128,7 +128,7 @@ struct ContentView: View {
             Button("設定する") { showingSetup = true }
             Button("あとで", role: .cancel) { setupPresented = true }
         } message: {
-            Text("保存期間が切り替わりました。ファイルの再選択とリンク一覧・名称データ・授業時刻の再取得が必要です。")
+            Text("保存期間が切り替わりました。ファイルの再選択と授業時刻の再取得が必要です。リンク一覧とシラバスは自動で取得し直します。")
         }
     }
 
@@ -163,16 +163,17 @@ struct ContentView: View {
     }
 
     private var setupReadiness: AnyPublisher<Bool,Never> {
-        Publishers.CombineLatest4(materials.$ready,specialSchedules.$ready,links.$ready,mappings.$ready)
-            .map { $0 && $1 && $2 && $3 }.removeDuplicates().eraseToAnyPublisher()
+        Publishers.CombineLatest3(materials.$ready,specialSchedules.$ready,application.times.$ready)
+            .map { $0 && $1 && $2 }.removeDuplicates().eraseToAnyPublisher()
     }
 
     private func offerSetupIfNeeded() {
         guard dataReady, !retentionNotice, !setupPresented,
-              materials.ready, specialSchedules.ready, links.ready, mappings.ready else { return }
+              materials.ready, specialSchedules.ready, application.times.ready else { return }
         let hasFiles = materials.state.record(for: .timetable) != nil ||
             materials.state.record(for: .changes) != nil || !specialSchedules.sources.isEmpty
-        if !hasFiles && links.saved == nil && mappings.current == nil { showingSetup = true }
+        // Links and the syllabus come by themselves, so they do not show whether the app was set up.
+        if !hasFiles && application.times.current == nil { showingSetup = true }
         else { setupPresented = true }
     }
 
@@ -191,7 +192,7 @@ struct ContentView: View {
                 .tabItem { Label("設定", systemImage: "gearshape") }.tag(Tab.settings)
         }
         .onChange(of: selectedTab) { tab in
-            if tab == .links, !account.busy { Task { await links.refresh() } }
+            if tab == .links { Task { await links.refresh() } }
         }
     }
 

@@ -38,18 +38,18 @@ extension TimetableView {
             VStack(alignment: .center, spacing: 1) {
                 switch block.content {
                 case .normal(let lesson):
-                    Text(cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(lesson.names.cellSubject)),
-                                  fontSize: 11, weight: .semibold, lines: 2, width: width))
+                    let names = mappings.names(for: lesson)
+                    Text(cardSubject(names, of: lesson, width: width))
                         .font(gridFont(11, weight: .semibold)).lineLimit(2)
                     if showTime, let time {
                         cardTimeLabel(time, width: width)
                     }
-                    if !lesson.names.cellTeacher.isEmpty {
-                        Text(cardText(TimetableDisplayText.continuous(lesson.names.cellTeacher), fontSize: 9, width: width))
+                    if !names.cellTeacher.isEmpty {
+                        Text(cardText(TimetableDisplayText.continuous(names.cellTeacher), fontSize: 9, width: width))
                             .font(gridFont(9)).lineLimit(1)
                     }
-                    if !lesson.names.cellRoom.isEmpty {
-                        Text(cardRoom(lesson.names.cellRoom, width: width)).font(gridFont(9)).lineLimit(1)
+                    if !names.cellRoom.isEmpty {
+                        Text(cardRoom(names.cellRoom, width: width)).font(gridFont(9)).lineLimit(1)
                     }
                 case .special(let item):
                     Text(cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.kana(item.lesson.subject)),
@@ -165,6 +165,15 @@ extension TimetableView {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(gridScale > 1 ? 1 : 0.5)
+    }
+
+    /// The subject of a regular lesson; the art elective's options give way to the printed 「芸術」 in a narrow column.
+    func cardSubject(_ names: TimetableLessonNames, of lesson: PDFLesson, width: CGFloat) -> String {
+        func spelling(_ names: TimetableLessonNames) -> String {
+            TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(names.cellSubject))
+        }
+        return cardText(spelling(names), fontSize: 11, weight: .semibold, lines: 2, width: width,
+                        alternatives: names.subject == lesson.names.subject ? [] : [spelling(lesson.names)])
     }
 
     func cardRoom(_ source: String, width: CGFloat) -> String {

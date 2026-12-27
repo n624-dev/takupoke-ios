@@ -29,6 +29,7 @@ extension MaterialLibrary {
     static func validPDFAnalysis(_ analysis: PDFAnalysis) -> Bool {
         guard (1...PDFAnalysis.parserVersion).contains(analysis.version), analysis.kind != .changes,
               analysis.lessons.count + analysis.events.count <= PDFSchoolParser.maximumRecords else { return false }
+        if let legend = analysis.legend { guard analysis.kind == .timetable, legend.isValid else { return false } }
         if let proof = analysis.strictTimetableSlots {
             guard analysis.kind == .timetable, analysis.recovery == nil, !proof.isEmpty,
                   proof.count <= PDFSchoolParser.maximumRecords else { return false }

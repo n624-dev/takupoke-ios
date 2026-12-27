@@ -14,7 +14,7 @@ final class TimetableProjectionCache {
         let days:[SchoolDate]
         let classes:[String]
         let includesChanges:Bool
-        let international:Bool
+        let visibility:LessonVisibility
         let mappingRevision:String
         let timesRevision:String
     }
@@ -73,20 +73,20 @@ struct TimetableDaySchedule {
     }
 
     func commonPeriodTime(_ period: Int, days: [SchoolDate], classes: [String],
-                          international: Bool, matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> String? {
+                          visibility: LessonVisibility, matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> String? {
         var times: Set<String> = []
         for day in days {
             let dayPlan = sourceIndex.plan(on: day)
             if dayPlan.isNoClass && !dayPlan.apiNoClass { continue }
-            let changes = changePlan(on: day, classes: classes, international: international,
+            let changes = changePlan(on: day, classes: classes, visibility: visibility,
                                      matchedByRule: matchedByRule, periods: period...period)
             for className in classes {
                 guard let slot = changes.projectedSlot(for: className, period: period) else { continue }
                 let visibleSpecials = slot.specialLessons.filter {
-                    TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
+                    TimetableSchedule.shouldDisplay($0, visibility: visibility, matchedByRule: matchedByRule)
                 }
                 if !slot.changes.isEmpty || slot.baseLessons.contains(where: {
-                    TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: matchedByRule)
+                    TimetableSchedule.shouldDisplay($0, visibility: visibility, matchedByRule: matchedByRule)
                 }) {
                     guard let time = slotTime(slot, on: day, className: className, period: period,
                                               visibleSpecialLessons: []) else { return nil }
@@ -262,18 +262,18 @@ extension TimetableDaySchedule {
         return SchoolDate(year: parts.year!, month: parts.month!, day: parts.day!)!
     }
 
-    func blocks(on day: SchoolDate, className: String, international: Bool,
+    func blocks(on day: SchoolDate, className: String, visibility: LessonVisibility,
                 matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [TimetableSchedule.GridBlock] {
-        TimetableSchedule.positioned(changePlan(on: day, classes: [className], international: international,
-            matchedByRule: matchedByRule).blocks(for: className, isInternationalStudent: international,
+        TimetableSchedule.positioned(changePlan(on: day, classes: [className], visibility: visibility,
+            matchedByRule: matchedByRule).blocks(for: className, visibility: visibility,
                 matchedByRule: matchedByRule)).map(\.block)
     }
 
-    func changePlan(on day: SchoolDate, classes: [String], international: Bool,
+    func changePlan(on day: SchoolDate, classes: [String], visibility: LessonVisibility,
                     matchedByRule: ((String, String, Int?) -> Bool)? = nil,
                     periods: ClosedRange<Int> = TimetablePeriods.all) -> TimetableSchedule.DayChangePlan {
         TimetableSchedule.dayChangePlan(on: day, classes: classes, timetable: timetable, changes: changes,
-            includesChanges: includesChanges, events: events, specials: specials, isInternationalStudent: international,
+            includesChanges: includesChanges, events: events, specials: specials, visibility: visibility,
             matchedByRule: matchedByRule, sourceIndex: sourceIndex, periods: periods)
     }
 
@@ -302,9 +302,9 @@ extension TimetableDaySchedule {
     }
 
     /// Use the same lesson and change decisions as the timetable.
-    func examSubjects(on day: SchoolDate, classes: [String], international: Bool,
+    func examSubjects(on day: SchoolDate, classes: [String], visibility: LessonVisibility,
                       matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [String] {
-        let plan = changePlan(on: day, classes: classes, international: international, matchedByRule: matchedByRule)
+        let plan = changePlan(on: day, classes: classes, visibility: visibility, matchedByRule: matchedByRule)
         var subjects: [String] = []
         var seen = Set<String>()
         for name in classes {
@@ -312,7 +312,7 @@ extension TimetableDaySchedule {
                 for application in plan.applications(for: name, period: period) {
                     guard case .special(.exam, let original, _, _) = application.affectedLesson,
                           let change = application.memberships[name], !change.isCancellation,
-                          international || !TimetableSchedule.isInternationalStudentSubject(original, className: name,
+                          visibility.international || !TimetableSchedule.isInternationalStudentSubject(original, className: name,
                                                                                               matchedByRule: matchedByRule)
                     else { continue }
                     let after = change.after_subject.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -320,7 +320,7 @@ extension TimetableDaySchedule {
                     if seen.insert(subject).inserted { subjects.append(subject) }
                 }
                 for exam in plan.projectedSlot(for: name, period: period)?.specialLessons ?? [] where
-                    exam.kind == .exam && TimetableSchedule.shouldDisplay(exam, isInternationalStudent: international,
+                    exam.kind == .exam && TimetableSchedule.shouldDisplay(exam, visibility: visibility,
                                                                          matchedByRule: matchedByRule) {
                     let subject = exam.lesson.subject
                     if seen.insert(subject).inserted { subjects.append(subject) }

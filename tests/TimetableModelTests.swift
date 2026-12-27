@@ -2,207 +2,154 @@ import Foundation
 import XCTest
 @testable import TakupokeParsing
 
-private final class LinksRevisionTransport: URLProtocol {
+/// The public list waits until the test lets it answer; the campus-only list always answers from outside the school.
+private final class LinksTransport: URLProtocol {
     private static let lock = NSLock()
-    private static var pending = [LinksRevisionTransport]()
-    private static var requestCount = 0
+    private static var pending = [LinksTransport]()
+    private static var paths = [String]()
     private static var started: XCTestExpectation?
-    static func expectStart(_ event:XCTestExpectation) { lock.lock(); started = event; lock.unlock() }
-    static func reset() { lock.lock(); pending = []; requestCount = 0; started = nil; lock.unlock() }
-    static var count:Int { lock.lock(); defer { lock.unlock() }; return requestCount }
-    static func release(status: Int = 200) {
+    static let revision = String(repeating: "A", count: 43)
+    static func expectStart(_ event: XCTestExpectation) { lock.lock(); started = event; lock.unlock() }
+    static func reset() { lock.lock(); pending = []; paths = []; started = nil; lock.unlock() }
+    static var publicPaths: [String] { lock.lock(); defer { lock.unlock() }; return paths }
+    static func release() throws {
+        let payload = LinksPayload(version: "v2", access: .everyone, linksVersion: "sha256-" + String(repeating: "a", count: 64),
+                                   categories: [.init(id: "fictional-category", label: "架空分類", sortOrder: 0, buttons: [])])
+        let body = try JSONEncoder().encode(payload)
         lock.lock(); let requests = pending; pending = []; lock.unlock()
         for request in requests {
-            let url = request.request.url!
-            request.client?.urlProtocol(request,didReceive:HTTPURLResponse(url:url,statusCode:status,httpVersion:"HTTP/1.1",
-                headerFields:["ETag":"\""+String(repeating:"A",count:43)+"\""])!,cacheStoragePolicy:.notAllowed)
-            request.client?.urlProtocol(request,didLoad:Data())
-            request.client?.urlProtocolDidFinishLoading(request)
+            request.answer(200, headers: ["ETag": "\"\(revision)\"", "X-Links-Revision": revision],
+                           body: request.request.url!.path == "/v2/links/public" ? body : Data())
         }
     }
-    override class func canInit(with request:URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request:URLRequest) -> URLRequest { request }
+    private func answer(_ status: Int, headers: [String: String], body: Data) {
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                                              headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        guard request.url?.absoluteString == "https://links.example.invalid/links-revision",
-              request.httpMethod == "GET", request.value(forHTTPHeaderField:"Authorization") == nil else {
-            client?.urlProtocol(self,didFailWithError:URLError(.unsupportedURL)); return
+        guard let url = request.url, url.host == "links.example.invalid", request.httpMethod == "GET",
+              request.value(forHTTPHeaderField: "Authorization") == nil else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL)); return
         }
-        Self.lock.lock(); Self.pending.append(self); Self.requestCount += 1
+        if url.path.hasPrefix("/v2/links/campus") {
+            answer(403, headers: [:], body: Data(#"{"error":{"code":"OUTSIDE_SCHOOL_NETWORK"}}"#.utf8)); return
+        }
+        Self.lock.lock(); Self.pending.append(self); Self.paths.append(url.path)
         let event = Self.started; Self.started = nil; Self.lock.unlock()
         event?.fulfill()
     }
     override func stopLoading() { Self.lock.lock(); Self.pending.removeAll { $0 === self }; Self.lock.unlock() }
 }
 
-private final class LinksDownloadTransport: URLProtocol {
-    static let revision = String(repeating: "N", count: 43)
-    static func payload(digest: String) -> LinksPayload {
-        LinksPayload(version: "v1", linksVersion: "sha256-" + String(repeating: digest, count: 64),
-                     categories: [.init(id: "fictional-category", label: "架空分類", sortOrder: 0, buttons: [])])
-    }
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        guard let url = request.url, url.host == "links-download.example.invalid", request.httpMethod == "GET",
-              request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-token" else {
-            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL)); return
-        }
-        let status: Int
-        var headers = ["ETag": "\"fictional-links\""]
-        switch url.path {
-        case "/unavailable": status = 503
-        case "/unavailable-with-revision": status = 503; headers["X-Links-Revision"] = Self.revision
-        case "/unauthorized": status = 401
-        case "/forbidden": status = 403
-        case "/no-revision": status = 200
-        case "/invalid-revision": status = 200; headers["X-Links-Revision"] = "invalid"
-        case "/changed": status = 200; headers["X-Links-Revision"] = String(repeating: "C", count: 43)
-        case "/current": status = 200; headers["X-Links-Revision"] = Self.revision
-        default: client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL)); return
-        }
-        guard let body = status == 200 ? try? JSONEncoder().encode(Self.payload(digest: "b")) : Data(),
-              let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else {
-            client?.urlProtocol(self, didFailWithError: URLError(.cannotParseResponse)); return
-        }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: body)
-        client?.urlProtocolDidFinishLoading(self)
-    }
-    override func stopLoading() {}
-}
-
 @MainActor
 final class TimetableModelTests: XCTestCase {
-    func testActualLinksModelSharesOwnedURLSessionAcrossAutomaticAndManualWaiters() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("links-model-network-"+UUID().uuidString)
-        let suite = "links-model-network-"+UUID().uuidString
-        let defaults = UserDefaults(suiteName:suite)!
-        defer { try? FileManager.default.removeItem(at:root); defaults.removePersistentDomain(forName:suite); LinksRevisionTransport.reset() }
-        LinksRevisionTransport.reset()
+    func testLinksModelSharesOneRequestAcrossWaiters() async throws {
+        let suite = "links-model-network-" + UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite); LinksTransport.reset() }
+        LinksTransport.reset()
         var sessions = 0
-        let model = LinksModel(preferencesStore:LinkPreferencesStore(defaults:defaults),storeRoot:root,revisionNetwork:{
+        let model = LinksModel(preferencesStore: LinkPreferencesStore(defaults: defaults), storeRoot: root, network: {
             sessions += 1
             let configuration = URLSessionConfiguration.ephemeral
-            configuration.protocolClasses = [LinksRevisionTransport.self]; configuration.urlCache = nil
-            return URLSession(configuration:configuration)
-        },endpoint:URL(string:"https://links.example.invalid/links")!)
+            configuration.protocolClasses = [LinksTransport.self]; configuration.urlCache = nil
+            return URLSession(configuration: configuration)
+        }, now: { 1000 }, baseURL: try XCTUnwrap(URL(string: "https://links.example.invalid")))
         defer { model.resetForRetention() }
-        let started = expectation(description:"single actual revision transport")
-        LinksRevisionTransport.expectStart(started)
-        let first = Task { await model.refresh() }
-        await fulfillment(of:[started],timeout:5)
-        let second = Task { await model.refresh() }
-        let manual = Task { try await model.revision() }
+        let started = expectation(description: "single request of the public list")
+        LinksTransport.expectStart(started)
+        let waiters = (0..<3).map { _ in Task { await model.refresh() } }
+        await fulfillment(of: [started], timeout: 5)
         for _ in 0..<1000 { if model.pendingRevisionWaiters == 3 { break }; await Task.yield() }
-        XCTAssertEqual(model.pendingRevisionWaiters,3); XCTAssertEqual(LinksRevisionTransport.count,1)
-        first.cancel(); await first.value
-        XCTAssertTrue(model.busy); XCTAssertEqual(model.pendingRevisionWaiters,2)
-        LinksRevisionTransport.release()
-        await second.value
-        let manualValue = try await manual.value
-        XCTAssertEqual(manualValue,.available(String(repeating:"A",count:43)))
-        XCTAssertEqual(sessions,1); XCTAssertFalse(model.busy); XCTAssertFalse(model.failed)
-        model.report(LinksError.unavailable); let error = model.message
+        XCTAssertEqual(model.pendingRevisionWaiters, 3)
+        waiters[0].cancel(); await waiters[0].value
+        XCTAssertTrue(model.busy); XCTAssertEqual(model.pendingRevisionWaiters, 2)
+        try LinksTransport.release()
+        for waiter in waiters { await waiter.value }
+        XCTAssertEqual(LinksTransport.publicPaths, ["/v2/links/public"])
+        XCTAssertEqual(sessions, 2, "one for each list")
+        XCTAssertFalse(model.busy); XCTAssertFalse(model.failed); XCTAssertTrue(model.needsSchoolNetwork)
+        XCTAssertEqual(model.categories.map(\.id), ["fictional-category"])
+
         await model.refresh()
-        XCTAssertEqual(LinksRevisionTransport.count,1); XCTAssertEqual(model.message,error); XCTAssertTrue(model.failed)
-        let forcedStarted = expectation(description:"forced check bypasses TTL")
-        LinksRevisionTransport.expectStart(forcedStarted)
-        let forced = Task { await model.refresh(force:true) }
-        await fulfillment(of:[forcedStarted],timeout:5)
-        XCTAssertEqual(LinksRevisionTransport.count,2); XCTAssertTrue(model.busy)
-        LinksRevisionTransport.release(); await forced.value
-        XCTAssertFalse(model.failed); XCTAssertFalse(model.busy); XCTAssertEqual(sessions,2)
-        let resetStarted = expectation(description:"request before retention reset")
-        LinksRevisionTransport.expectStart(resetStarted)
-        let reset = Task { await model.refresh(force:true) }
-        await fulfillment(of:[resetStarted],timeout:5)
+        XCTAssertEqual(LinksTransport.publicPaths.count, 1)
+        let forcedStarted = expectation(description: "a forced check does not wait for the interval")
+        LinksTransport.expectStart(forcedStarted)
+        let forced = Task { await model.refresh(force: true) }
+        await fulfillment(of: [forcedStarted], timeout: 5)
+        XCTAssertEqual(LinksTransport.publicPaths.last, "/v2/links/public/revision"); XCTAssertTrue(model.busy)
+        try LinksTransport.release(); await forced.value
+        XCTAssertFalse(model.failed); XCTAssertFalse(model.busy)
+
+        let resetStarted = expectation(description: "request before the retention reset")
+        LinksTransport.expectStart(resetStarted)
+        let reset = Task { await model.refresh(force: true) }
+        await fulfillment(of: [resetStarted], timeout: 5)
         model.resetForRetention(); await reset.value
-        XCTAssertFalse(model.ready); XCTAssertFalse(model.busy); XCTAssertNil(model.saved)
+        XCTAssertFalse(model.ready); XCTAssertFalse(model.busy); XCTAssertFalse(model.acquired)
     }
 
-    func testFailedLinkRevisionRetainsUnreadableCacheWarningAndBytes() async throws {
-        let suite = "links-model-read-" + UUID().uuidString
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
-        let store = root.appendingPathComponent("LinksAPI", isDirectory: true)
-        try FileManager.default.createDirectory(at: store, withIntermediateDirectories: true)
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite); LinksRevisionTransport.reset() }
-        LinksRevisionTransport.reset()
-        let file = store.appendingPathComponent("links.json")
-        let original = Data("{fictional-unreadable-links".utf8)
-        try original.write(to: file)
-        let model = LinksModel(preferencesStore: LinkPreferencesStore(defaults: defaults), storeRoot: root, revisionNetwork: {
-            let config = URLSessionConfiguration.ephemeral
-            config.protocolClasses = [LinksRevisionTransport.self]
-            return URLSession(configuration: config)
-        }, endpoint: URL(string: "https://links.example.invalid/links")!)
-        defer { model.resetForRetention() }
-        model.loadIfNeeded()
-        let warning = try XCTUnwrap(model.message)
-        XCTAssertTrue(model.failed && model.saved == nil)
-        let started = expectation(description: "fictional unavailable link revision")
-        LinksRevisionTransport.expectStart(started)
-        let refresh = Task { await model.refresh(force: true) }
-        let wait = await XCTWaiter.fulfillment(of: [started], timeout: 5)
-        guard wait == .completed else {
-            refresh.cancel()
-            await refresh.value
-            XCTFail("Link revision request did not start")
-            return
+    func testNamesDownloadedByEarlierVersionsAreRemoved() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("names-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appendingPathComponent("NameMappings")
+        MappingModel.removeDownloadedNames(applicationSupport: root)
+        for other in [false, true] {
+            try FileManager.default.createDirectory(at: directory.appendingPathComponent("MappingReplacement"), withIntermediateDirectories: true)
+            for name in ["mappings.sqlite", "mappings.sqlite-wal"] + (other ? ["fictional-other"] : []) {
+                try Data("fictional".utf8).write(to: directory.appendingPathComponent(name))
+            }
+            MappingModel.removeDownloadedNames(applicationSupport: root)
+            XCTAssertEqual(try? FileManager.default.contentsOfDirectory(atPath: directory.path), other ? ["fictional-other"] : nil)
         }
-        LinksRevisionTransport.release(status: 503)
-        await refresh.value
-        XCTAssertEqual(model.message, warning + "\n" + LinksError.unavailable.localizedDescription)
-        XCTAssertTrue(model.failed && model.saved == nil)
-        XCTAssertEqual(try Data(contentsOf: file), original)
     }
 
-    func testLinkDownloadDistinguishesUnavailableInvalidAndChangedResponses() async throws {
-        let suite = "links-download-status-" + UUID().uuidString
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
-        let directory = root.appendingPathComponent("LinksAPI", isDirectory: true)
-        let store = try LinksStore(root: directory)
-        let original = SavedLinks(payload: LinksDownloadTransport.payload(digest: "a"), apiETag: "\"original\"",
-                                  checkedAt: Date(timeIntervalSince1970: 0), revision: String(repeating: "A", count: 43))
-        try store.save(original)
-        let file = directory.appendingPathComponent("links.json")
-        let originalBytes = try Data(contentsOf: file)
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [LinksDownloadTransport.self]
-        let network = URLSession(configuration: config)
-        defer { network.invalidateAndCancel() }
-        func model(_ path: String) throws -> LinksModel {
-            let url = try XCTUnwrap(URL(string: "https://links-download.example.invalid/" + path))
-            let model = LinksModel(preferencesStore: LinkPreferencesStore(defaults: defaults), storeRoot: root, endpoint: url)
-            model.loadIfNeeded()
-            return model
+    func testListSelectionResolvesExplicitAndInferredSubjectsThroughTheNames() async throws {
+        let lesson = PDFLesson(className: "4_CN", weekday: 1, period: 1,
+            names: TimetableLessonNames(subject: "架空略科A"), sourceText: "", page: 1)
+        let timetable = PDFAnalysis(kind: .timetable, sourceDigest: "fixture", sourceName: "fixture.pdf", parsedAt: Date(),
+            schoolYear: 2032, term: "前期", lessons: [lesson], events: [], notices: [])
+        let mappings = MappingModel()
+        XCTAssertFalse(mappings.ready)
+        let syllabus = SyllabusData(schemaVersion: 2, schoolId: 1, departments: [.init(departmentId: "49", openingYear: 2032, subjects: [
+            .init(subjectCode: "F1", linkParameter: "subject_code", name: "架空専用略式科目A", category: "架空", requirement: "必修",
+                  grades: [4], quarters: ["1Q"], linkYear: 2032)])])
+        func source(_ materials: UUID, _ syllabus: SyllabusData?) -> MappingModel.Source {
+            .init(key: .init(materials: materials, specials: UUID(), syllabus: syllabus == nil ? nil : "fictional", schoolYear: 2032),
+                  timetable: timetable, changes: nil, specials: [], syllabus: syllabus)
         }
-        for (path, description) in [
-            ("unavailable", LinksError.unavailable.localizedDescription),
-            ("unavailable-with-revision", LinksError.unavailable.localizedDescription),
-            ("unauthorized", "認証を完了できませんでした。"),
-            ("forbidden", "認証を完了できませんでした。"),
-            ("no-revision", LinksError.invalidResponse.localizedDescription),
-            ("invalid-revision", LinksError.invalidResponse.localizedDescription),
-            ("changed", "取得中に一覧が更新されました。もう一度お試しください。"),
-        ] {
-            let current = try model(path)
-            do {
-                try await current.download(token: "synthetic-token", revision: LinksDownloadTransport.revision, network: network)
-                XCTFail("Unexpectedly accepted \(path)")
-            } catch { current.report(error) }
-            XCTAssertEqual(current.message, description + " 保存済みの一覧を表示しています。", path)
-            XCTAssertEqual(current.saved, original, path)
-            XCTAssertEqual(try Data(contentsOf: file), originalBytes, path)
+        mappings.update(from: source(UUID(), nil))
+        // The latest source wins although the first one may still be in progress.
+        mappings.update(from: source(UUID(), syllabus))
+        await mappings.waitUntilCurrent()
+        XCTAssertTrue(mappings.ready)
+        XCTAssertEqual(mappings.names(for: lesson).detailSubject, "架空専用略式科目A")
+        let schedule = TimetableDaySchedule(timetable: timetable, changes: nil, events: nil, specials: [], includesChanges: true)
+        let presentation = TimetablePresentation(schedule: schedule, mappings: mappings)
+        func change(before: String, after: String) -> ScheduleChange {
+            ScheduleChange(change_date: "2032-04-05", class_name: "4_CN", period: "1", before_subject: before,
+                after_subject: after, teacher: "", room: "", note: "", raw_text: "", canonical_text: "")
         }
-        let current = try model("current")
-        try await current.download(token: "synthetic-token", revision: LinksDownloadTransport.revision, network: network)
-        XCTAssertFalse(current.failed)
-        XCTAssertEqual(try store.load()?.revision, LinksDownloadTransport.revision)
-        XCTAssertEqual(try store.load()?.payload, LinksDownloadTransport.payload(digest: "b"))
+        let inferred = presentation.changeSelection(for: change(before: "", after: "架空未登録B"), classes: [lesson.className])
+        XCTAssertEqual(inferred.comparison.summary, "変更　架空専用略式科目A → 架空未登録B")
+        XCTAssertEqual(inferred.comparison.summaryParts.last, .init(text: "架空未登録B", emphasized: true))
+        XCTAssertEqual(inferred.comparison.groups.first?.pairs.first?.source, .regular)
+        XCTAssertEqual(inferred.baseLessons.first?.names.cellSubject, "架空略科A")
+        let explicit = presentation.changeSelection(for: change(before: "架空略科A", after: "架空専用略式科目A"), classes: [lesson.className])
+        XCTAssertEqual(explicit.comparison.summary, "変更　架空専用略式科目A")
+        XCTAssertNil(explicit.comparison.groups.first?.pairs.first?.source)
+        XCTAssertEqual(explicit.change.before_subject, "架空略科A")
+        mappings.resetForRetention()
+        XCTAssertNil(mappings.current)
+        mappings.update(from: source(UUID(), syllabus))
+        await mappings.waitUntilCurrent()
+        XCTAssertNil(mappings.current)
+        XCTAssertFalse(mappings.ready)
     }
 
     private let revision = String(repeating: "T", count: 43)
@@ -359,7 +306,7 @@ final class TimetableModelTests: XCTestCase {
                 XCTAssertEqual(schedule.sourceIndex.slot(on: day, period: period, className: "2_IT",
                     includesChanges: true), slot)
             }
-            let blocks = schedule.blocks(on: day, className: "2_IT", international: false)
+            let blocks = schedule.blocks(on: day, className: "2_IT", visibility: false)
             let changed = blocks.filter { if case .change = $0.content { true } else { false } }
             XCTAssertEqual(changed.map(\.startPeriod), changedPeriods)
             XCTAssertEqual(changed.map(\.endPeriod), changedPeriods)

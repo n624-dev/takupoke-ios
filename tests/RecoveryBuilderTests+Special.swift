@@ -353,7 +353,7 @@ extension SpecialScheduleTests {
         XCTAssertEqual(analysis.consecutiveTimes, ["2-3": "09:20〜10:40"])
         XCTAssertNotNil(try RecoveryConversion.recertifiedSpecial(analysis, hash: hash))
         let schedule = TimetableDaySchedule(timetable: nil, changes: nil, events: nil, specials: [analysis], includesChanges: true)
-        let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", international: false).first { $0.startPeriod == 2 })
+        let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", visibility: false).first { $0.startPeriod == 2 })
         XCTAssertEqual(schedule.cardTime(block, on: day, className: "1_1"), "09:20〜10:40")
         var incomplete = doc
         let removed = try XCTUnwrap(incomplete.clockReplicas[key]?.removeLast())

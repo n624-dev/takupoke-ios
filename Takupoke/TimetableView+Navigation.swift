@@ -36,7 +36,7 @@ extension TimetableView {
             } else { currentRevision = nil }
             upcoming = includesChanges ? Set((changes?.records ?? []).compactMap { row in
                 guard selected.contains(row.displayClassName), row.detailPeriods != nil,
-                      TimetableSchedule.shouldDisplay(row, isInternationalStudent: isInternationalStudent,
+                      TimetableSchedule.shouldDisplay(row, visibility: visibility,
                                                      matchedByRule: isMappedInternational) else { return nil }
                 return SchoolDate(iso8601: row.change_date)
             }) : []
@@ -47,7 +47,7 @@ extension TimetableView {
                 // A week whose lessons are all hidden shows nothing of this notice.
                 guard selected.contains(lesson.className), TimetableSchedule.shouldDisplay(
                         .init(kind: update.kind == .exam ? .exam : .examReturn, lesson: lesson, timeRange: nil),
-                        isInternationalStudent: isInternationalStudent, matchedByRule: isMappedInternational) else { return nil }
+                        visibility: visibility, matchedByRule: isMappedInternational) else { return nil }
                 return SchoolDate(iso8601: lesson.date)
             })
         }
@@ -55,7 +55,7 @@ extension TimetableView {
         let canBeShown = update.date(today: today, upcoming: upcoming, edition: edition, selectedClasses: selected,
                                      allowsRememberedDates: includesChanges && update.kind == .changes && !selected.isEmpty,
                                      international: isInternationalStudent,
-                                     mappingRevision: mappings.current?.archiveSHA256 ?? "no-mapping")
+                                     mappingRevision: ScheduleNotificationSnapshot.ChangeVisibility.revision(of: mappings.current, art: visibility))
         let target = canBeShown.flatMap { weekBounds.contains($0.monday) ? $0 : nil }
         weekPull.cancelWeekMove()
         closeDetailSelections()

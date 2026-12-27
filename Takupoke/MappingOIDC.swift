@@ -9,6 +9,8 @@ final class MappingOIDC: NSObject, ASWebAuthenticationPresentationContextProvidi
     static let issuer = "https://takuma-gakunin.n624.jp"
     static let clientID = "takupoke-ios"
     static let redirectURI = "jp.n624.takupoke:/oauth/callback"
+    /// Only the lesson times need a sign-in.
+    static let scope = "openid mapping.read"
     private var completion: ((Result<URL, Error>) -> Void)?
     private var completionID: UUID?
     private var session: ASWebAuthenticationSession?
@@ -21,10 +23,10 @@ final class MappingOIDC: NSObject, ASWebAuthenticationPresentationContextProvidi
             .flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor()
     }
 
-    func accessToken(using network: URLSession, selection: AccountDataSelection = .all) async throws -> String {
-        guard !selection.isEmpty, selection.subtracting(.all).isEmpty, activeAuthorization == nil else { throw MappingError.authentication }
+    func accessToken(using network: URLSession) async throws -> String {
+        guard activeAuthorization == nil else { throw MappingError.authentication }
         try Task.checkCancellation()
-        let requiredScopes = Set(selection.scope.split(separator: " ").map(String.init))
+        let requiredScopes = Set(Self.scope.split(separator: " ").map(String.init))
         if let token = cachedToken?.usableToken(requiring: requiredScopes, now: Date()) { return token }
         cachedToken = nil
         let authorization = UUID()
@@ -41,15 +43,12 @@ final class MappingOIDC: NSObject, ASWebAuthenticationPresentationContextProvidi
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: Self.clientID),
             URLQueryItem(name: "redirect_uri", value: Self.redirectURI),
-            URLQueryItem(name: "scope", value: selection.scope),
+            URLQueryItem(name: "scope", value: Self.scope),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "nonce", value: nonce),
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
         ]
-        if selection.permitsSchoolNetwork {
-            authorize.queryItems?.append(URLQueryItem(name: "acr_values", value: "urn:takunin:assurance:standard"))
-        }
         guard let authorizeURL = authorize.url else { throw MappingError.authentication }
         let callback: URL = try await withCheckedThrowingContinuation { continuation in
             let id = UUID()
@@ -107,7 +106,7 @@ final class MappingOIDC: NSObject, ASWebAuthenticationPresentationContextProvidi
               Set(value.scope.split(separator: " ").map(String.init)) == requiredScopes,
               !value.access_token.isEmpty else { throw MappingError.authentication }
         try checkAuthorization(authorization)
-        try await verifyIDToken(value.id_token, nonce: nonce, selection: selection, network: network)
+        try await verifyIDToken(value.id_token, nonce: nonce, network: network)
         try checkAuthorization(authorization)
         cachedToken = MappingAccessTokenCache(value: value.access_token, scopes: requiredScopes,
                                               expiresAt: tokenRequestedAt.addingTimeInterval(TimeInterval(value.expires_in)))
@@ -175,9 +174,9 @@ final class MappingOIDC: NSObject, ASWebAuthenticationPresentationContextProvidi
         let id_token: String
     }
 
-    private func verifyIDToken(_ jwt: String, nonce: String, selection: AccountDataSelection, network: URLSession) async throws {
+    private func verifyIDToken(_ jwt: String, nonce: String, network: URLSession) async throws {
         let verification = try MappingIDTokenVerification(jwt: jwt, issuer: Self.issuer, clientID: Self.clientID, nonce: nonce,
-                                                         selection: selection, now: Date().timeIntervalSince1970)
+                                                         now: Date().timeIntervalSince1970)
         var request = URLRequest(url: URL(string: Self.issuer + "/oauth/jwks")!)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (bytes, response) = try await Self.fetch(request, using: network)

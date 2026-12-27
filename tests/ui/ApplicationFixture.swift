@@ -50,10 +50,10 @@ final class FixtureNetwork: URLProtocol {
         // Synthetic revision responses exercise saved/empty/update UI states.
         // Every other request is rejected; nothing reaches a production service.
         let arguments = ProcessInfo.processInfo.arguments
-        let revisionPaths = ["/mapping-revision", "/links-revision", "/timetable-times-revision", "/syllabus-revision"]
+        let revisionPaths = ["/timetable-times-revision"]
         if arguments.contains("--warning-network-failure"),
            let url = request.url, url.host == "fixture.example.test",
-           revisionPaths.contains(url.path) || url.path == "/service-status" {
+           revisionPaths.contains(url.path) || url.path.hasPrefix("/v2/") || url.path == "/service-status" {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
         }
@@ -77,7 +77,7 @@ final class FixtureNetwork: URLProtocol {
             return
         }
         if SimulatorCountdownEventsFixture.reply(to: self) { return }
-        if SimulatorMappingWarningFixture.reply(to: self) { return }
+        if SimulatorDistributedDataFixture.reply(to: self) { return }
         if ProcessInfo.processInfo.arguments.contains("--events-cache-corrupt") ||
             ProcessInfo.processInfo.arguments.contains("--events-cache-probe"),
            let url = request.url, url.host == "fixture.example.test", request.httpMethod == "GET",
@@ -97,7 +97,6 @@ final class FixtureNetwork: URLProtocol {
         if let url = request.url, url.host == "fixture.example.test", revisionPaths.contains(url.path), request.httpMethod == "GET" {
             let installed = request.value(forHTTPHeaderField: "If-None-Match")
             let changed = arguments.contains("--updated-revisions") || arguments.contains("--warning-authentication-failure")
-                || (SimulatorMappingWarningFixture.enabled && url.path == "/mapping-revision")
             let status = installed != nil && !changed ? 304 : 200
             if ProcessInfo.processInfo.arguments.contains("--only-distributed-data") {
                 print("TAKUPOKE_STATUS_FIXTURE revision=\(url.path) response=\(status)")
@@ -413,9 +412,9 @@ struct SimulatorApplication: App {
                         let materialsSettled = unreadableMaterials
                             ? (!data.materials.ready && data.materials.failed) : data.materials.ready
                         if data.ready && materialsSettled && auxiliarySettled &&
-                            data.links.ready && data.mappings.ready && data.times.ready &&
+                            data.links.ready && data.mappings.ready && data.times.ready && (data.syllabus.ready || data.syllabus.failed) &&
                             !data.materials.busy && !data.specialSchedules.busy &&
-                            !data.schoolEvents.busy && !data.links.busy && !data.mappings.busy && !data.times.busy {
+                            !data.schoolEvents.busy && !data.links.busy && !data.syllabus.busy && !data.times.busy {
                             if ProcessInfo.processInfo.arguments.contains("--ai-feature-probe"), !LocalAIFeaturePolicy.enabled {
                                 data.recovery.start(.timetable)
                                 recoveryOffProbe = !data.recovery.running && data.recovery.preview == nil && data.recovery.manualDraft == nil ? "1" : "0"
@@ -496,7 +495,7 @@ struct SimulatorApplication: App {
             try SchoolDataRetention(root: base).replace(with: period)
             let onlyDistributedData = ProcessInfo.processInfo.arguments.contains("--only-distributed-data")
             let firstTimetableFailure = ProcessInfo.processInfo.arguments.contains("--warning-first-timetable-acquisition")
-            if !onlyDistributedData { defaults.set("3_IT", forKey: "timetableSelectedClasses") }
+            if !onlyDistributedData { defaults.set(SimulatorArtElectiveFixture.className ?? "3_IT", forKey: "timetableSelectedClasses") }
             let library = try LocalMaterialDatabase.openLibrary(root: base.appendingPathComponent("SchoolMaterialsSQLite"))
             let staged = library.newStagingURL()
             let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0,y: 0,width: 200,height: 200))
@@ -512,10 +511,10 @@ struct SimulatorApplication: App {
             // A stored analysis edition is immutable. Choose the week data before saving it.
             let analysis = PDFAnalysis(kind: .timetable, sourceDigest: digest, sourceName: "fictional.pdf", parsedAt: Date(),
                 schoolYear: period.schoolYear, term: period.half == 1 ? "前期" : "後期",
-                lessons: SimulatorWeekLayoutFixture.timetableLessons ?? (1...5).flatMap { weekday in (1...8).map { number in
+                lessons: SimulatorArtElectiveFixture.lessons ?? SimulatorWeekLayoutFixture.timetableLessons ?? (1...5).flatMap { weekday in (1...8).map { number in
                     PDFLesson(className: "3_IT", weekday: weekday, period: number,
                         names: .init(subject: "架空科目\(number <= 2 ? "A" : "B")", teacher: "架空教員A", room: "架空教室A"), sourceText: "", page: 1)
-                } }, events: [], notices: [])
+                } }, events: [], notices: [], legend: SimulatorArtElectiveFixture.legend)
             if firstTimetableFailure {
                 let problem = AcquisitionProblem(MaterialError.accessExpired)
                 try library.recordFailure(.timetable, message: problem.message, problem: problem)
@@ -635,36 +634,8 @@ struct SimulatorApplication: App {
                 try SchoolEventsStore(root: base.appendingPathComponent("SchoolEventsAPI")).save(events)
             }
 
-            let linkURL = ProcessInfo.processInfo.arguments.contains("--warning-unhandled-link")
-                ? "jrshikoku:fictional-destination"
-                : "https://fixture.example.test"
-            // #252: the iPad check needs several rows to observe the link columns.
-            let extraLinks: [LinkItem] = ProcessInfo.processInfo.arguments.contains("--link-columns")
-                ? ["B", "C", "D"].enumerated().map { index, letter in
-                    .init(id: "fictional-link-" + letter.lowercased(), categoryId: "fictional", label: "架空リンク" + letter,
-                          href: linkURL, color: "green", visible: true, sortOrder: index + 1, recommended: false,
-                          recommendationOrder: 0, searchAliases: [], searchTerms: "架空リンク" + letter) }
-                : []
-            let payload = LinksPayload(version: "v1", linksVersion: "sha256-" + String(repeating: "a",count: 64), categories: [
-                .init(id: "fictional", label: "架空カテゴリ", sortOrder: 0, buttons: [
-                    .init(id: "fictional-link", categoryId: "fictional", label: "架空リンクA", href: linkURL,
-                          color: "blue", visible: true, sortOrder: 0, recommended: true, recommendationOrder: 0, searchAliases: [], searchTerms: "架空リンクA")] + extraLinks)])
-            try LinksStore(root: base.appendingPathComponent("LinksAPI")).save(.init(payload: payload, apiETag: "\"fictional\"", checkedAt: Date(), revision: String(repeating: "L", count: 43)))
             try LinkPreferencesStore().save(.init(favoriteIDs: ["fictional-link"]))
-            let directory = base.appendingPathComponent("NameMappings")
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            // Keep all three distinct full names within the returned VoiceOver utterance.
-            let mappingJSON = ProcessInfo.processInfo.arguments.contains("--mapped-names") ?
-                """
-                {"subjects":[{"alias":"架空科目A","fullName":"架空科目甲"}],
-                 "teachers":[{"alias":"架空教員A","fullName":"架空教員甲"}],
-                 "rooms":[{"alias":"架空教室A","fullName":"架空教室甲"}],"teacherContexts":[]}
-                """ : "{\"subjects\":[],\"teachers\":[],\"rooms\":[],\"teacherContexts\":[]}"
-            let mappingBytes = try FixtureMappingPerformance.enabled ? FixtureMappingPerformance.fixtureBytes() : Data(mappingJSON.utf8)
-            let rules = try JSONDecoder().decode(MappingRules.self, from: mappingBytes)
-            if FixtureMappingPerformance.enabled { try MappingPackage.validate(rules, schemaVersion: 1) }
-            try MappingStore(url: directory.appendingPathComponent("mappings.sqlite")).save(.init(revision: String(repeating: "M", count: 43), version: "fictional", schemaVersion: 1,
-                archiveETag: "\"fictional\"", archiveSHA256: String(repeating: "a", count: 64), publishedAt: "2032-04-01T00:00:00Z", fetchedAt: Date(), rules: rules))
+            if FixtureMappingPerformance.enabled { try FixtureMappingPerformance.seed(base) }
             let timesDate = ProcessInfo.processInfo.arguments.contains("--normal-only") ?
                 monday.addingDays(7)!.iso8601 : day.iso8601
             let times = TimetableTimes(schemaVersion: 1, days: [.init(date: timesDate,
@@ -673,19 +644,8 @@ struct SimulatorApplication: App {
             try FileManager.default.createDirectory(at: timesDirectory, withIntermediateDirectories: true)
             try JSONEncoder().encode(SavedTimetableTimes(revision: String(repeating: "T",count: 43), fetchedAt: Date(), data: times))
                 .write(to: timesDirectory.appendingPathComponent("current.json"))
-            // #253: the syllabus is the fourth account data set; with all four saved the action reads 「更新を確認」.
-            let syllabus = SyllabusData(schemaVersion: 1, schoolId: 1, departments: [.init(departmentId: "1", openingYear: 2032, subjects: [
-                .init(subjectCode: "F001", linkParameter: "subject_code", name: "架空科目A", category: "架空区分",
-                      requirement: "架空必修", grades: [1], quarters: ["1Q"], linkYear: 2032)])])
-            let syllabusDirectory = base.appendingPathComponent("Syllabus")
-            try FileManager.default.createDirectory(at: syllabusDirectory, withIntermediateDirectories: true)
-            if ProcessInfo.processInfo.arguments.contains("--syllabus-browser-fixture") {
-                // A department is chosen but the syllabus was never downloaded.
-                defaults.set("37", forKey: SyllabusLinkPolicy.storageKey)
-            } else {
-                try JSONEncoder().encode(SavedSyllabus(revision: String(repeating: "S", count: 43), fetchedAt: Date(), data: syllabus.validated()))
-                    .write(to: syllabusDirectory.appendingPathComponent("current.json"))
-            }
+            // #253: with all of them saved, every row reads 「更新確認済み」.
+            try SimulatorDistributedDataFixture.seed(base, schoolYear: period.schoolYear)
             try Data().write(to: base.appendingPathComponent("fixture-seeded"))
         }
         let arguments = ProcessInfo.processInfo.arguments
@@ -699,10 +659,9 @@ struct SimulatorApplication: App {
             defaults.set(Data(#"{"favoriteIDs":["fictional-link"]}"#.utf8), forKey: "linkPreferences.v1")
         }
         if arguments.contains("--warning-links-cache-unreadable") {
-            let store = try LinksStore(root: base.appendingPathComponent("LinksAPI"))
+            let store = try LinksStore(root: base.appendingPathComponent("LinksAPI"), access: .everyone)
             try Data("{".utf8).write(to: store.file, options: .atomic)
         }
-        try SimulatorMappingWarningFixture.prepare(base)
         if arguments.contains("--warning-cancelled-change") {
             let library = try LocalMaterialDatabase.openLibrary(root: schoolMaterials)
             try library.recordFailure(.changes, message: MaterialError.cancelled.localizedDescription, cancelled: true)

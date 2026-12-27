@@ -3,7 +3,6 @@ import SwiftUI
 @MainActor
 final class SyllabusModel: ObservableObject {
     @Published private(set) var current: SavedSyllabus?
-    @Published private(set) var updateAvailable = false
     @Published private(set) var ready = false
     @Published private(set) var busy = false
     @Published private(set) var failed = false
@@ -11,15 +10,22 @@ final class SyllabusModel: ObservableObject {
     @Published private(set) var revisionConfirmation: DistributedRevisionConfirmation?
     private var generation = UUID()
     private let revisions = DistributedRevisionCoordinator()
-    private var revisionBusyOwner: UUID?
     private let baseURL: URL
+    private let network: () -> URLSession
+    private let now: () -> TimeInterval
+    /// Automatic checks before this time are left out.
+    private var nextCheck: TimeInterval = 0
     private var file: URL?
     /// Set when saved data exists but cannot be read; it is not the same as data never downloaded.
     private(set) var storedReadWarning: String?
     private let directoryOverride: URL?
 
-    init(directory: URL? = nil, baseURL: URL = URL(string: "https://takupoke-api.n624.jp")!) {
+    init(directory: URL? = nil, network: (() -> URLSession)? = nil,
+         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         baseURL: URL = URL(string: "https://takupoke-api.n624.jp")!) {
         directoryOverride = directory
+        self.network = network ?? { LinksModel.networkSession() }
+        self.now = now
         self.baseURL = baseURL
     }
 
@@ -32,6 +38,11 @@ final class SyllabusModel: ObservableObject {
         confirmation.save(beside: file)
     }
 
+    private struct FirstFormat: Decodable {
+        struct Version: Decodable { let schemaVersion: Int }
+        let data: Version
+    }
+
     private let loader = SavedDataLoader<SavedRevisionFile<SavedSyllabus>>()
     private var retired = false
 
@@ -40,9 +51,13 @@ final class SyllabusModel: ObservableObject {
     func beginLoading() {
         guard !ready, !retired, MappingModel.protectedDataAvailable else { return }
         loader.start(read: { [directoryOverride] in
-            try SavedRevisionFile<SavedSyllabus>.read(directory: directoryOverride, name: "Syllabus",
+            // The data of earlier versions lacks the teachers and is obtained again; it is not damaged.
+            try SavedRevisionFile<SavedSyllabus>.discard(directory: directoryOverride, name: "Syllabus", where: { (old: FirstFormat) in
+                old.data.schemaVersion == 1
+            })
+            return try SavedRevisionFile<SavedSyllabus>.read(directory: directoryOverride, name: "Syllabus",
                                                   maximumBytes: SyllabusData.maximumBytes + 64 * 1024) { saved in
-                guard MappingPackage.validRevision(saved.revision) else { throw SyllabusError.storage }
+                guard MappingRevisionResult.isValidRevision(saved.revision) else { throw SyllabusError.storage }
                 _ = try saved.data.validated()
                 return .init(revision: saved.revision, acquiredAt: saved.fetchedAt)
             }
@@ -53,13 +68,13 @@ final class SyllabusModel: ObservableObject {
                 self.file = snapshot.file
                 self.current = snapshot.current
                 self.revisionConfirmation = snapshot.confirmation
-                self.updateAvailable = snapshot.confirmation?.hasNewerRevision == true
-                self.storedReadWarning = snapshot.invalid ? NSLocalizedString("保存済みのシラバスの科目データを読み込めませんでした。学校アカウントで取得し直してください。", comment: "Status of the saved syllabus data and its update.") : nil
+                self.storedReadWarning = snapshot.invalid ? NSLocalizedString("保存済みのシラバスの科目データを読み込めませんでした。自動で取得し直します。", comment: "Status of the saved syllabus data and its update.") : nil
                 self.failed = snapshot.invalid
                 self.message = self.storedReadWarning
                 self.ready = true
             case .failure:
-                self.report(SyllabusError.storage)
+                self.failed = true
+                self.message = SyllabusError.storage.localizedDescription
             }
         }
     }
@@ -71,87 +86,74 @@ final class SyllabusModel: ObservableObject {
         loader.finish()
     }
 
-    func revision(using suppliedNetwork: URLSession? = nil) async throws -> MappingRevisionResult {
+    /// Checks the distributed data and saves a newer one, at most once per interval unless the user asked for it.
+    /// Several callers share one request.
+    func refresh(force: Bool = false) async {
         let operation = generation
         if !ready {
             beginLoading()
             await waitForLoad()
         }
-        guard operation == generation, !retired, MappingModel.protectedDataAvailable, !Task.isCancelled else { throw CancellationError() }
-        guard ready else { throw SyllabusError.storage }
-        let inspected = installation
-        return try await revisions.value(installed: inspected?.revision, force: true) { [self] in
-            guard operation == generation, installation == inspected else { throw CancellationError() }
-            let network = suppliedNetwork ?? LinksModel.networkSession()
-            let owner = UUID()
-            revisionBusyOwner = owner; busy = true
+        guard operation == generation, ready, !retired, MappingModel.protectedDataAvailable, !Task.isCancelled,
+              force || now() >= nextCheck || revisions.pendingWaiterCount > 0 else { return }
+        _ = try? await revisions.value(installed: current?.revision, force: true) { [self] in
+            let session = network()
+            busy = true
             defer {
-                if suppliedNetwork == nil { network.invalidateAndCancel() }
-                if revisionBusyOwner == owner { revisionBusyOwner = nil; busy = false }
+                session.invalidateAndCancel()
+                if operation == generation { busy = false }
             }
-            let result: MappingRevisionResult
             do {
-                result = try await SyllabusService(baseURL: baseURL, network: network).revision(installed: inspected?.revision)
+                let service = SyllabusService(baseURL: baseURL, network: session)
+                var replacement: SavedSyllabus?
+                var available = current == nil
+                if !available { available = try await service.revision(installed: current?.revision) != .unchanged }
+                if available { replacement = try await service.download() }
                 try Task.checkCancellation()
-                guard operation == generation, installation == inspected else { throw CancellationError() }
+                guard operation == generation, !retired, MappingModel.protectedDataAvailable else { throw CancellationError() }
+                try adopt(replacement)
+                return .unchanged
             } catch {
-                guard !Task.isCancelled, !(error is CancellationError),
-                      operation == generation, installation == inspected else { throw CancellationError() }
-                if let inspected { recordConfirmation(.init(failed: inspected, previous: revisionConfirmation, at: Date())) }
+                guard operation == generation, !Task.isCancelled, !(error is CancellationError) else { throw CancellationError() }
+                report(error)
                 throw error
             }
-            if let inspected { recordConfirmation(.init(installation: inspected, result: result, at: Date())) }
-            updateAvailable = result != .unchanged
-            failed = storedReadWarning != nil
-            message = storedReadWarning ?? (updateAvailable ? nil : NSLocalizedString("シラバスの科目データは最新です。", comment: "Status of the saved syllabus data and its update."))
-            return result
         }
     }
 
-    func check() async {
-        guard !Task.isCancelled else { return }
-        let operation = generation
-        do { _ = try await revision() }
-        catch {
-            if !Task.isCancelled, !(error is CancellationError), operation == generation {
-                report(error, checkingRevision: true)
-            }
+    private func adopt(_ replacement: SavedSyllabus?) throws {
+        if let replacement {
+            guard let file else { throw SyllabusError.storage }
+            do { try JSONEncoder().encode(replacement).write(to: file, options: [.atomic, .completeFileProtection]) }
+            catch { throw SyllabusError.storage }
+            current = replacement
+            if let installation { recordConfirmation(.init(adopted: installation, at: replacement.fetchedAt)) }
+            message = NSLocalizedString("シラバスの科目データを更新しました。", comment: "Status of the saved syllabus data and its update.")
+        } else {
+            if let installation { recordConfirmation(.init(installation: installation, result: .unchanged, at: Date())) }
+            message = NSLocalizedString("シラバスの科目データは最新です。", comment: "Status of the saved syllabus data and its update.")
         }
-    }
-
-    func download(token: String, revision: String, network: URLSession) async throws {
-        guard let file else { throw SyllabusError.storage }
-        let operation = generation
-        let saved = try await SyllabusService(baseURL: baseURL, network: network).download(token: token, revision: revision)
-        try Task.checkCancellation()
-        guard operation == generation else { throw CancellationError() }
-        do {
-            try JSONEncoder().encode(saved).write(to: file, options: [.atomic, .completeFileProtection])
-        } catch { throw SyllabusError.storage }
+        nextCheck = now() + LinksFeed.interval
         storedReadWarning = nil
-        revisions.reset()
-        current = saved; updateAvailable = false; failed = false; message = NSLocalizedString("シラバスの科目データを更新しました。", comment: "Status of the saved syllabus data and its update.")
-        if let installation { recordConfirmation(.init(adopted: installation, at: saved.fetchedAt)) }
+        failed = false
     }
 
-    func report(_ error: Error, checkingRevision: Bool = false) {
-        guard !(error is CancellationError) else { return }
+    private func report(_ error: Error) {
+        nextCheck = now() + LinksFeed.retryInterval
+        if let installation { recordConfirmation(.init(failed: installation, previous: revisionConfirmation, at: Date())) }
         failed = true
-        let warning = storedReadWarning
         let description = (error as? BoundedHTTPResponse.Failure)?.errorDescription ??
-            (error as? MappingError)?.authenticationFailureDescription ??
-            (error as? SyllabusError)?.localizedDescription ??
-            (checkingRevision ? NSLocalizedString("シラバスの科目データの更新を確認できませんでした。", comment: "Status of the saved syllabus data and its update.") : SyllabusError.unavailable.localizedDescription)
-        message = warning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, description) } ?? description
+            (error as? SyllabusError ?? .unavailable).localizedDescription
+        message = storedReadWarning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, description) } ?? description
     }
 
     func resetForRetention() {
         retired = true
         loader.discard()
         generation = UUID(); current = nil; file = nil; ready = false; busy = false
-        revisions.reset(); revisionBusyOwner = nil
+        revisions.reset(); nextCheck = 0
         storedReadWarning = nil
         revisionConfirmation = nil
-        updateAvailable = false; failed = false; message = nil
+        failed = false; message = nil
     }
 }

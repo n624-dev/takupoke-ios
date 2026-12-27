@@ -114,7 +114,7 @@ extension ApplicationChecks {
             app.launchArguments.removeAll { ["--reset-fixture", "--mapping-performance-seed"].contains($0) }
             launchReady()
         }
-        // A separate fresh process reads the real saved mapping. The
+        // A separate fresh process reads the saved rules. The
         // allocator has not already constructed the synthetic dictionary.
         relaunchForMeasurement()
         requireMeasurement(ruleCount: 25)

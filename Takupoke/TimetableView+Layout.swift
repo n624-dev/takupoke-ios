@@ -60,7 +60,7 @@ extension TimetableView {
         let index = schedule.sourceIndex
         let layout = TimetableSchedule.dayLayout(on: day, classes: selectedClasses, timetable: timetable,
             changes: changes, includesChanges: includesChanges, events: events, specials: specials,
-            isInternationalStudent: isInternationalStudent, matchedByRule: isMappedInternational, sourceIndex: index)
+            visibility: visibility, matchedByRule: isMappedInternational, sourceIndex: index)
         let issues = schedule.dayIssues(on: day, classes: selectedClasses).map(\.issue)
         let pending = schedule.pendingChangePeriods(on: day, classes: selectedClasses)
         let title = !pending.isEmpty || issues.contains { $0.document != nil } ? nil :
@@ -151,12 +151,12 @@ extension TimetableView {
         var badgeExtraHeight: CGFloat = 0
         switch block.content {
         case .normal(let lesson):
-            parts.append((cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(lesson.names.cellSubject)),
-                                   fontSize: 11, weight: .semibold, lines: 2, width: width), gridUIFont(11, weight: .semibold), 2))
-            if !lesson.names.cellTeacher.isEmpty {
-                parts.append((cardText(TimetableDisplayText.continuous(lesson.names.cellTeacher), fontSize: 9, width: width), gridUIFont(9), 1))
+            let names = mappings.names(for: lesson)
+            parts.append((cardSubject(names, of: lesson, width: width), gridUIFont(11, weight: .semibold), 2))
+            if !names.cellTeacher.isEmpty {
+                parts.append((cardText(TimetableDisplayText.continuous(names.cellTeacher), fontSize: 9, width: width), gridUIFont(9), 1))
             }
-            if !lesson.names.cellRoom.isEmpty { parts.append((cardRoom(lesson.names.cellRoom, width: width), gridUIFont(9), 1)) }
+            if !names.cellRoom.isEmpty { parts.append((cardRoom(names.cellRoom, width: width), gridUIFont(9), 1)) }
         case .special(let item):
             parts.append((cardText(TimetableDisplayText.cellSubject(TimetableDisplayText.kana(item.lesson.subject)),
                                    fontSize: 11, weight: .semibold, lines: 2, width: width), gridUIFont(11, weight: .semibold), 2))

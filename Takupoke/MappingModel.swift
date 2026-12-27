@@ -4,54 +4,59 @@ import SwiftUI
 import UIKit
 #endif
 
+/// The full names of the timetable's subjects, teachers and rooms. They are made on this device from the saved
+/// timetable files and the public syllabus, and nothing of them is downloaded or stored.
 @MainActor
 final class MappingModel: ObservableObject {
-    @Published private(set) var current: SavedMapping?
-    @Published private(set) var updateAvailable = false
+    /// The saved data the names are made from.
+    struct Source: Sendable {
+        /// Changes whenever one of the values below can have changed.
+        struct Key: Equatable, Sendable {
+            let materials, specials: UUID
+            let syllabus: String?
+            let schoolYear: Int
+        }
+        let key: Key
+        let timetable: PDFAnalysis?
+        let changes: ChangeAnalysis?
+        let specials: [SpecialScheduleAnalysis]
+        let syllabus: SyllabusData?
+
+        func input() -> SchoolNames.Input {
+            let year = timetable?.schoolYear ?? specials.map(\.schoolYear).max() ?? key.schoolYear
+            var input = SchoolNames.Input(schoolYear: year)
+            input.syllabus = syllabus
+            input.weekly = (timetable?.lessons ?? []).map {
+                .init(className: $0.className, subject: $0.names.subject, teacher: $0.names.teacher, room: $0.names.room)
+            }
+            input.weeklyLegend = timetable?.legend
+            for analysis in specials where analysis.schoolYear == year {
+                let lessons = analysis.lessons.map {
+                    SchoolNames.Lesson(className: $0.className, subject: $0.subject, teacher: $0.teacher, room: $0.room)
+                }
+                switch analysis.kind {
+                case .exam: input.exam += lessons; input.examLegend = analysis.legend
+                case .examReturn: input.returned += lessons; input.returnLegend = analysis.legend
+                }
+            }
+            for row in changes?.scheduleRecords ?? [] where SchoolDate(iso8601: row.change_date)?.schoolYear ?? year == year {
+                let className = row.displayClassName
+                input.changes.append(.init(className: className, text: row.before_subject, isRoomChange: false))
+                input.changes.append(.init(className: className, text: row.after_subject, isRoomChange: row.isRoomChange))
+                input.changeTeachers.append(row.teacher)
+                input.changeRooms.append(row.room)
+            }
+            return input
+        }
+    }
+
+    @Published private(set) var current: SchoolNames?
+    /// True once the names were made from the saved data for the first time.
     @Published private(set) var ready = false
-    @Published private(set) var busy = false
-    @Published private(set) var message: String?
-    @Published private(set) var failed = false
-    @Published private(set) var revisionConfirmation: DistributedRevisionConfirmation?
-
-    private var store: MappingStore?
-    private var dataFile: URL?
-    private let revisions = DistributedRevisionCoordinator()
-    private var revisionBusyOwner: UUID?
-    private var damagedFile: MappingStore.DamagedFile?
-    private var storedReadFailed = false
-    private static let storedReadWarning = NSLocalizedString("保存した名称データを読み込めません。学校アカウントで取得し直してください。", comment: "Status of the saved name mappings and their update.")
-    private var checkedAtStartup = false
-    private(set) var generation = UUID()
-    private let directory: URL?
-    private let baseURL: URL
-
-    init(directory: URL? = nil, baseURL: URL = URL(string: "https://takupoke-api.n624.jp")!) {
-        self.directory = directory; self.baseURL = baseURL
-    }
-
-    private var installation: DistributedRevisionConfirmation.Installation? {
-        current.map { .init(revision: $0.revision, acquiredAt: $0.fetchedAt) }
-    }
-
-    private func recordConfirmation(_ confirmation: DistributedRevisionConfirmation) {
-        revisionConfirmation = confirmation
-        confirmation.save(beside: dataFile)
-    }
-
-    private struct Snapshot: Sendable {
-        let file: URL
-        let store: MappingStore?
-        let damage: MappingStore.DamagedFile?
-        let current: SavedMapping?
-        let invalid: Bool
-        let confirmation: DistributedRevisionConfirmation?
-    }
-
-    private let loader = SavedDataLoader<Snapshot>()
+    private var key: Source.Key?
+    private var task: Task<Void, Never>?
     private var retired = false
-
-    private var accessible: Bool { !retired && Self.protectedDataAvailable }
+    private(set) var generation = UUID()
 
     static var protectedDataAvailable: Bool {
         #if os(iOS)
@@ -61,222 +66,65 @@ final class MappingModel: ObservableObject {
         #endif
     }
 
-    nonisolated private static func read(_ configuredDirectory: URL?) throws -> Snapshot {
-        let directory: URL
-        if let configured = configuredDirectory { directory = configured }
-        else {
-            let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                appropriateFor: nil, create: true)
-            directory = base.appendingPathComponent("NameMappings", isDirectory: true)
-        }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        var protectedDirectory = directory
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try protectedDirectory.setResourceValues(values)
-        #if os(iOS)
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
-        #endif
-        let file = directory.appendingPathComponent("mappings.sqlite")
-        var opened: MappingStore?
-        var damagedFile: MappingStore.DamagedFile?
-        var current: SavedMapping?
-        var storedReadFailed = false
-        try? MappingStore.DamagedFile.discardAbandonedStage(in:directory)
-        do {
-            let store = try MappingStore(url: file)
-            #if os(iOS)
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
-            #endif
-            do {
-                current = try store.load()
-                storedReadFailed = false
-            } catch is MappingStore.InvalidPayload {
-                current = nil
-                storedReadFailed = true
-            }
-            opened = store
-        } catch {
-            guard let damage = try? MappingStore.DamagedFile(url:file,error:error) else { throw error }
-            damagedFile = damage
-            current = nil
-            storedReadFailed = true
-        }
-        let confirmation = current.flatMap {
-            DistributedRevisionConfirmation.load(beside: file, installation: .init(revision: $0.revision, acquiredAt: $0.fetchedAt))
-        }
-        return Snapshot(file: file, store: opened, damage: damagedFile, current: current,
-                        invalid: storedReadFailed, confirmation: confirmation)
-    }
-
     func resumeAfterRetention() { retired = false }
 
-    func beginLoading() {
-        guard !ready, accessible else { return }
-        loader.start(read: { [directory] in try Self.read(directory) }) { [weak self] result in
-            guard let self, self.accessible, !self.ready else { return }
-            switch result {
-            case .success(let snapshot):
-                self.dataFile = snapshot.file
-                self.store = snapshot.store
-                self.damagedFile = snapshot.damage
-                self.current = snapshot.current
-                self.storedReadFailed = snapshot.invalid
-                self.failed = snapshot.invalid
-                self.revisionConfirmation = snapshot.confirmation
-                self.updateAvailable = snapshot.confirmation?.hasNewerRevision == true
-                self.message = snapshot.invalid ? Self.storedReadWarning : nil
-                self.ready = true
-            case .failure:
-                self.failed = true
-                self.message = MappingError.storage.localizedDescription
+    /// Earlier versions downloaded the names into a database, which nothing reads any more.
+    nonisolated static func removeDownloadedNames(applicationSupport: URL? = nil) {
+        let manager = FileManager.default
+        guard let base = applicationSupport ?? (try? manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                                 appropriateFor: nil, create: false)) else { return }
+        let directory = base.appendingPathComponent("NameMappings", isDirectory: true)
+        guard let files = try? manager.contentsOfDirectory(atPath: directory.path) else { return }
+        for file in files where file.hasPrefix("mappings") || file == "MappingReplacement" {
+            try? manager.removeItem(at: directory.appendingPathComponent(file))
+        }
+        if (try? manager.contentsOfDirectory(atPath: directory.path))?.isEmpty == true { try? manager.removeItem(at: directory) }
+    }
+
+    /// Makes the names again when their source changed. The current ones stay until the new ones are complete.
+    func update(from source: Source) {
+        guard !retired, key != source.key else { return }
+        key = source.key
+        task?.cancel()
+        task = Task { [weak self] in
+            let work = Task.detached(priority: .userInitiated) {
+                try SchoolNames(source.input(), check: { try Task.checkCancellation() })
             }
+            let names = await withTaskCancellationHandler { try? await work.value } onCancel: { work.cancel() }
+            guard let self, !Task.isCancelled, self.key == source.key else { return }
+            // Without a result, for example over the rule limit, the files' own spelling is shown.
+            if self.current != names { self.current = names }
+            if !self.ready { self.ready = true }
         }
     }
 
-    func waitForLoad() async { await loader.wait() }
-
-    func loadIfNeeded() {
-        beginLoading()
-        loader.finish()
-    }
-
-    // Activation has already joined the read. Retry a failed open on the next load request.
-    func checkAtStartup() {
-        guard ready, !checkedAtStartup, !busy else { return }
-        checkedAtStartup = true
-        let operation = generation
-        Task {
-            guard operation == generation else { return }
-            do {
-                _ = try await revision()
-            } catch {
-                guard operation == generation, !(error is CancellationError) else { return }
-                reportFailure(NSLocalizedString("名称データの更新を確認できませんでした。", comment: "Status of the saved name mappings and their update."))
-            }
+    /// Returns once the names of the latest source are in use.
+    func waitUntilCurrent() async {
+        while !Task.isCancelled, let running = task {
+            await running.value
+            if running == task { return }
         }
-    }
-
-    func revision(using suppliedNetwork: URLSession? = nil) async throws -> MappingRevisionResult {
-        let operation = generation
-        if !ready {
-            beginLoading()
-            await waitForLoad()
-        }
-        guard operation == generation, accessible, !Task.isCancelled else { throw CancellationError() }
-        guard ready else { throw MappingError.storage }
-        let inspected = installation
-        return try await revisions.value(installed: inspected?.revision, force: true) { [self] in
-            guard operation == generation, installation == inspected else { throw CancellationError() }
-            let network = suppliedNetwork ?? Self.networkSession()
-            let owner = UUID()
-            revisionBusyOwner = owner; busy = true
-            defer {
-                if suppliedNetwork == nil { network.invalidateAndCancel() }
-                if revisionBusyOwner == owner { revisionBusyOwner = nil; busy = false }
-            }
-            let result: MappingRevisionResult
-            do {
-                result = try await MappingService(baseURL: baseURL, network: network).checkRevision(installed: inspected?.revision)
-                try Task.checkCancellation()
-                guard operation == generation, installation == inspected else { throw CancellationError() }
-            } catch {
-                guard !Task.isCancelled, !(error is CancellationError),
-                      operation == generation, installation == inspected else { throw CancellationError() }
-                if let inspected { recordConfirmation(.init(failed: inspected, previous: revisionConfirmation, at: Date())) }
-                throw error
-            }
-            if let inspected { recordConfirmation(.init(installation: inspected, result: result, at: Date())) }
-            apply(result)
-            if case .unchanged = result, !failed { message = NSLocalizedString("名称データは最新です。", comment: "Status of the saved name mappings and their update.") }
-            return result
-        }
-    }
-
-    func checkInBackground() async {
-        guard !Task.isCancelled else { return }
-        let operation = generation
-        do { _ = try await revision() }
-        catch { if !Task.isCancelled, !(error is CancellationError), operation == generation { report(error) } }
-    }
-
-    func download(token: String, revision: String, network: URLSession) async throws {
-        let damagedFile = self.damagedFile
-        guard store != nil || damagedFile != nil else { throw MappingError.storage }
-        let operation = generation
-        let package = try await MappingService(baseURL: baseURL, network: network)
-            .download(accessToken: token, expectedRevision: revision)
-        try Task.checkCancellation()
-        guard operation == generation, damagedFile == nil || self.damagedFile != nil else { throw CancellationError() }
-        do {
-            if let damagedFile {
-                try damagedFile.install(package)
-                self.damagedFile = nil
-                ready = false
-                loadIfNeeded()
-                guard store != nil, current == package else { throw MappingError.storage }
-            } else {
-                guard let store else { throw MappingError.storage }
-                try store.save(package)
-            }
-        } catch is CancellationError { throw CancellationError() }
-        catch { throw MappingError.storage }
-        storedReadFailed = false
-        revisions.reset()
-        current = package
-        updateAvailable = false
-        failed = false
-        if let installation { recordConfirmation(.init(adopted: installation, at: package.fetchedAt)) }
-        message = NSLocalizedString("名称データを更新しました。", comment: "Status of the saved name mappings and their update.")
-    }
-
-    func report(_ error: Error) {
-        guard !(error is CancellationError) else { return }
-        let description = (error as? BoundedHTTPResponse.Failure)?.errorDescription ??
-            (error as? MappingError ?? .unavailable).localizedDescription
-        reportFailure(description)
-    }
-
-    private func reportFailure(_ description: String) {
-        failed = true
-        let warning = storedReadFailed ? Self.storedReadWarning : nil
-        let updateFailure = current != nil
-            ? String.localizedStringWithFormat(NSLocalizedString("%@保存済みの対応表を使用します。", comment: "Update error followed by confirmation that the previously saved data is still in use."), description)
-            : description
-        message = warning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, updateFailure) } ?? updateFailure
     }
 
     func resetForRetention() {
         retired = true
         generation = UUID()
-        loader.discard()
-        revisions.reset()
-        revisionBusyOwner = nil
-        current = nil; store = nil; damagedFile = nil; ready = false; busy = false
-        dataFile = nil; revisionConfirmation = nil
-        storedReadFailed = false
-        checkedAtStartup = false; updateAvailable = false; message = nil; failed = false
+        task?.cancel()
+        task = nil
+        key = nil
+        current = nil
+        ready = false
     }
 
     func names(for lesson: PDFLesson) -> TimetableLessonNames {
-        current?.rules.applying(to: lesson.names, className: lesson.className) ?? lesson.names
+        guard let rules = current?.rules else { return lesson.names }
+        // The choice is read only for the lessons it can change.
+        let art = ArtElective.applies(to: lesson.className) && ArtElective.options(in: lesson.names.subject) != nil
+            ? LessonVisibility(defaults: .standard).art(for: lesson.className) : nil
+        return rules.applying(to: lesson, art: art)
     }
 
     func names(for change: ScheduleChange) -> ChangePresentation {
         current?.rules.presenting(change) ?? .source(change)
-    }
-
-    private func apply(_ result: MappingRevisionResult) {
-        updateAvailable = result != .unchanged
-        failed = storedReadFailed
-        message = storedReadFailed ? Self.storedReadWarning : nil
-    }
-
-    private static func networkSession() -> URLSession {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = nil
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 20
-        return URLSession(configuration: configuration)
     }
 }

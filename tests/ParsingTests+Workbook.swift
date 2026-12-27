@@ -419,7 +419,7 @@ extension ParsingTests {
                         let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
                         let analysis = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2032, parsedAt: Date(), records: changes)
                         let schedule = TimetableDaySchedule(timetable: nil, changes: analysis, events: nil, specials: [], includesChanges: true)
-                        let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_ZZ", international: false).first)
+                        let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_ZZ", visibility: false).first)
                         XCTAssertEqual(schedule.isInProgress(block, on: day, className: "1_ZZ", now: ISO8601DateFormatter().date(from: "2032-04-05T09:00:00+09:00")!), kind != "休講")
                         let dbRoot = root.appendingPathComponent(UUID().uuidString)
                         do {

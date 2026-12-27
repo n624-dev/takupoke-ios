@@ -205,25 +205,34 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
     struct ChangeVisibility: Codable, Equatable {
         var timetable: Set<Change>
         var ordinary: Set<Change>
+        /// The rules and the art elective the two sets were made with.
         let mappingRevision: String
+        /// The art elective alone; nil when none is chosen, as in earlier records.
+        let artRevision: String?
 
-        init(rows: [Change: ScheduleChange], mapping: SavedMapping?) {
-            let timetableRows = rows.filter { $0.value.detailPeriods != nil }
+        init(rows: [Change: ScheduleChange], mapping: SchoolNames?, art: LessonVisibility = false) {
+            // Rows of an elective the user does not take are not in their timetable.
+            var shown = art
+            shown.international = true
+            let timetableRows = rows.filter { $0.value.detailPeriods != nil && TimetableSchedule.shouldDisplay($0.value, visibility: shown) }
             timetable = Set(timetableRows.keys)
             ordinary = Set(timetableRows.compactMap { change, row in
-                TimetableSchedule.shouldDisplay(row, isInternationalStudent: false, matchedByRule: { subject, name, year in
+                TimetableSchedule.shouldDisplay(row, visibility: false, matchedByRule: { subject, name, year in
                     mapping?.rules.isInternationalStudentChangeField(subject, className: name, schoolYear: year) == true
                 }) ? change : nil
             })
-            mappingRevision = Self.revision(of: mapping)
+            mappingRevision = Self.revision(of: mapping, art: art)
+            artRevision = art.artRevision
         }
 
-        static func revision(of mapping: SavedMapping?) -> String { mapping?.archiveSHA256 ?? "no-mapping" }
+        static func revision(of mapping: SchoolNames?, art: LessonVisibility = false) -> String {
+            ([mapping?.visibilityRevision ?? "no-mapping"] + (art.artRevision.map { [$0] } ?? [])).joined(separator: "|")
+        }
 
         fileprivate func retaining(_ rows: Set<Change>, from previous: Self?) -> Self {
             guard !rows.isEmpty, let previous else { return self }
             var merged = self
-            merged.timetable.formUnion(previous.timetable.intersection(rows))
+            if artRevision == previous.artRevision { merged.timetable.formUnion(previous.timetable.intersection(rows)) }
             if mappingRevision == previous.mappingRevision {
                 merged.ordinary.formUnion(previous.ordinary.intersection(rows))
             }

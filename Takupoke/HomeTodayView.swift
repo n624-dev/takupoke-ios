@@ -35,6 +35,10 @@ struct HomeTodayView: View {
     @AppStorage("timetableSelectedClasses") private var classesValue = ""
     @AppStorage(ChangeNormalizer.schoolYearSettingKey) private var changeSchoolYear = ""
     @AppStorage("timetableInternationalStudent") private var international = false
+    @AppStorage(ArtElective.storageKey) private var artElective = ""
+    private var visibility: LessonVisibility {
+        LessonVisibility(international: international, art: ArtElective(rawValue: artElective), ownClasses: classes)
+    }
     @EnvironmentObject private var mainColor: MainColorModel
     @ObservedObject private var homeClock = ApplicationData.shared.homeClock
     @ObservedObject private var personalEvents = PersonalEventsModel.shared
@@ -62,7 +66,8 @@ struct HomeTodayView: View {
             specials: .init(ready: specialSchedules.ready, busy: specialSchedules.busy, failed: specialSchedules.failed),
             events: .init(ready: schoolEvents.ready, busy: schoolEvents.busy, failed: schoolEvents.failed))
     }
-    private var ready: Bool { availability.ready }
+    /// The names are made right after the same files are read.
+    private var ready: Bool { availability.ready && mappings.ready }
     private var eventsAvailable: Bool {
         SchoolEventsCoverage(savedYears: Set(schoolEvents.saved.keys)).contains(day: day)
     }
@@ -73,7 +78,6 @@ struct HomeTodayView: View {
         materials.loadIfNeeded()
         specialSchedules.loadIfNeeded()
         schoolEvents.loadIfNeeded()
-        mappings.loadIfNeeded()
     }
 
     private var materialWarnings: [String] {
@@ -85,7 +89,7 @@ struct HomeTodayView: View {
     // accepted data or display scope changes; loading status is not a revision.
     private var detailRevision: [String] {
         let schedule = self.schedule
-        var values = [day.iso8601, classesValue, String(international)]
+        var values = [day.iso8601, classesValue, visibility.revision]
         values.append(times.current?.revision ?? "")
         values.append(mappings.current?.revision ?? "")
         for kind: MaterialKind in [.timetable,.changes] {
@@ -201,10 +205,10 @@ struct HomeTodayView: View {
         var calendar = Calendar(identifier:.gregorian)
         calendar.timeZone = TimeZone(identifier:"Asia/Tokyo")!
         guard let midnight = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day)) else { return }
-        let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
+        let plan = schedule.changePlan(on: day, classes: classes, visibility: visibility, matchedByRule: isMappedInternational)
         var intervals = [TimetableBoundaryClock.Interval]()
         for className in classes {
-            let blocks = plan.blocks(for: className, isInternationalStudent: international, matchedByRule: isMappedInternational)
+            let blocks = plan.blocks(for: className, visibility: visibility, matchedByRule: isMappedInternational)
             for (index,block) in blocks.enumerated() {
                 let ranges = schedule.activityMinuteRanges(block,on:day,className:className)
                 for range in ranges {
@@ -221,10 +225,10 @@ struct HomeTodayView: View {
 
     private func visibleClassBlocks(in schedule: TimetableDaySchedule)
         -> [(name: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange])] {
-        let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
+        let plan = schedule.changePlan(on: day, classes: classes, visibility: visibility, matchedByRule: isMappedInternational)
         var seen = Set<TimetableSchedule.ExpandedBlock>()
         return classes.map { name in
-            let blocks = TimetableSchedule.positioned(plan.blocks(for: name, isInternationalStudent: international,
+            let blocks = TimetableSchedule.positioned(plan.blocks(for: name, visibility: visibility,
                 matchedByRule: isMappedInternational)).map(\.block)
             var sharedChanges = [ScheduleChange]()
             let visible = blocks.filter { block in
@@ -243,8 +247,7 @@ struct HomeTodayView: View {
 
     @ViewBuilder private func classRows(_ className: String, blocks: [TimetableSchedule.GridBlock], sharedChanges: [ScheduleChange],
                                         schedule: TimetableDaySchedule) -> some View {
-        let missing = schedule.missingMessages(on: day, className: className) + (mappings.failed && mappings.current == nil
-            ? [String(localized: "名称データを読み込めません。資料に記載された名称で表示しています。")] : [])
+        let missing = schedule.missingMessages(on: day, className: className)
         let pending = schedule.changes?.pendingTargets(for: [className], dates: day...day) ?? []
         Text(TimetableDisplayText.className(className))
             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
@@ -288,7 +291,7 @@ struct HomeTodayView: View {
         case .normal(let lesson): return mappings.names(for: lesson)
         case .special(let item):
             let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
-            return mappings.current?.rules.applying(to: source, className: item.lesson.className) ?? source
+            return mappings.current?.rules.applying(to: source, className: item.lesson.className, special: item.kind) ?? source
         case .change(let change): return mappings.names(for: change).after
         }
     }

@@ -2,16 +2,16 @@
 import PackageDescription
 
 #if os(macOS)
-let mappingSources = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingPackage.swift", "MappingStore.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
-let mappingTests = ["TimetableTimesServiceTests.swift", "MappingPackageTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
+let mappingSources = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
+let mappingTests = ["TimetableTimesServiceTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
 let mappingExcludes: [String] = []
 let mappingTestExcludes: [String] = []
 #else
 // CryptoKit and URLSession host tests run on the macOS release runner.
 let mappingSources: [String] = []
 let mappingTests: [String] = []
-let mappingExcludes = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingPackage.swift", "MappingStore.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
-let mappingTestExcludes = ["TimetableTimesServiceTests.swift", "MappingPackageTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
+let mappingExcludes = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
+let mappingTestExcludes = ["TimetableTimesServiceTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
 #endif
 
 // Host tests compile the same Foundation-based sources used by the iOS target.
@@ -83,7 +83,6 @@ let package = Package(
                     "SpecialSchedulesModel+Provider.swift",
                     "SchoolEventsView.swift", "CountdownModel.swift", "CountdownView.swift",
                     "MappingOIDC.swift",
-                    "MappingSettingsView.swift",
                     "LinksView.swift",
                     "SafariLinkView.swift",
                     "SyllabusOpenSection.swift", "WidgetSnapshotBuilder.swift", "PersonalEventsModel.swift", "PersonalEventsView.swift", "PersonalEventsRegisteredModel.swift", "PersonalEventsRegisteredView.swift",
@@ -116,7 +115,7 @@ let package = Package(
                     "SelectedFileMonitor.swift",
                     "MaterialLibrary+Validation.swift",
                     "TimetableLessonNames.swift",
-                    "MappingRules.swift", "MappingRules+Changes.swift", "MappingModels.swift", "MappingIDTokenVerification.swift",
+                    "MappingRules.swift", "MappingRules+Changes.swift", "MappingModels.swift", "RoomLegend.swift", "ArtElective.swift", "SchoolNames.swift", "SavedRevisionFile.swift", "MappingIDTokenVerification.swift",
                     "PDFSchoolParser.swift",
                     "PDFKitReader.swift",
                     "PDF239DrawnTextReader.swift",
@@ -187,7 +186,7 @@ let package = Package(
                     "ParsingTests+Workbook.swift",
                     "ParsingTests+Preview.swift", "ParsingTests+RowSkips.swift",
                     "ParsingTests+Persistence.swift",
-                    "TimetableNameTests.swift", "MappingRulesTests.swift",
+                    "TimetableNameTests.swift", "MappingRulesTests.swift", "MappingRuleApplicationTests.swift", "SchoolNamesTests.swift", "ArtElectiveTests.swift", "RoomLegendTests.swift",
                     "PDFParsingTests.swift",
                     "StrictPDFCompatibilityTests.swift",
                     "RecoveryTests.swift",

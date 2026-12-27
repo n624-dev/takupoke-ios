@@ -43,11 +43,13 @@ private struct SyllabusOpenSection: View {
                 Group {
                     if let warning = syllabus.storedReadWarning { InlineWarning(verbatim: warning) }
                     else { Text("シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。") }
+                    if syllabus.failed, let message = syllabus.message, syllabus.storedReadWarning == nil { InlineWarning(verbatim: message) }
                 }
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("syllabus-needs-data")
-                NavigationLink("シラバスの科目データを取得") { AccountDataSettingsView() }
+                if syllabus.busy { LoadingRow(title: "取得中⋯") }
+                Button("シラバスの科目データを取得") { Task { await syllabus.refresh(force: true) } }.disabled(syllabus.busy)
                 openButton("科目一覧を開く") { open(url) }
             case .subjectList(let url):
                 openButton("科目一覧を開く") { open(url) }

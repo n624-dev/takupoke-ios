@@ -66,6 +66,8 @@ APP_AREAS = {
         checks=(), tests=()),
     "timetable": dict(files=(
         r"Timetable(?!Times)\w*(\+\w+)?\.swift", r"Home\w*\.swift",
+        # The full names and the art elective change what the timetable shows.
+        r"SchoolNames\.swift", r"RoomLegend\.swift", r"ArtElective\.swift",
         # #254: the user's calendar events over the timetable, with their settings.
         r"PersonalEvents\w*\.swift"),
         checks=("ApplicationChecks+Timetable.swift", "ApplicationChecks+WeekAppearance.swift"),
@@ -74,7 +76,7 @@ APP_AREAS = {
         checks=("ApplicationChecks+Timetable.swift",),
         tests=("testTimetableTimesRevisionFailureKeepsSavedTimes",)),
     # #253: syllabus data (distributed like lesson times) and the lesson-detail syllabus section.
-    "syllabus": dict(files=(r"Syllabus\w*\.swift",),
+    "syllabus": dict(files=(r"Syllabus\w*\.swift", r"SavedRevisionFile\.swift"),
         checks=("ApplicationChecks+Timetable.swift", "ApplicationChecks+Settings.swift"),
         tests=()),
     "changes": dict(files=(r"Change\w*(\+\w+)?\.swift", r"XLSXReader(\+\w+)?\.swift"),

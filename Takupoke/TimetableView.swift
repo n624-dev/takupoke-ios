@@ -19,6 +19,11 @@ struct TimetableView: View {
     @AppStorage("timetableSelectedClasses") var selectedClassesValue = ""
     @AppStorage("timetableChangeClasses") var changeClassesValue = ""
     @AppStorage("timetableInternationalStudent") var isInternationalStudent = false
+    @AppStorage(ArtElective.storageKey) private var artElective = ""
+    /// The changes list can show other classes; the elective hides lessons of the user's own only.
+    var visibility: LessonVisibility {
+        LessonVisibility(international: isInternationalStudent, art: ArtElective(rawValue: artElective), ownClasses: selectedClasses)
+    }
     @State var weekPull = WeekPullProgress()
     @State private var selectedWeek = TimetableWeekSelection(date: SchoolDate.today().displayWeekStart)
     var weekSelection: TimetableWeekSelection { selectedWeek }
@@ -120,7 +125,7 @@ struct TimetableView: View {
     /// so choosing a filter keeps the prepared pages.
     var gridRevision: [String] {
         let schedule = daySchedule
-        var values = [today.iso8601, selectedClassesValue, String(isInternationalStudent), String(includesChanges)]
+        var values = [today.iso8601, selectedClassesValue, visibility.revision, String(includesChanges)]
         values.append(times.current?.revision ?? "")
         values.append(mappings.current?.revision ?? "")
         for kind: MaterialKind in [.timetable,.changes] {

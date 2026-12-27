@@ -10,7 +10,7 @@ final class SyllabusTests: XCTestCase {
               grades: grades, quarters: ["1Q", "3Q"], linkYear: year)
     }
     private func data(_ subjects: [SyllabusData.Subject], department: String = "37", openingYear: Int = 2032) -> SyllabusData {
-        .init(schemaVersion: 1, schoolId: 39, departments: [.init(departmentId: department, openingYear: openingYear, subjects: subjects)])
+        .init(schemaVersion: 2, schoolId: 39, departments: [.init(departmentId: department, openingYear: openingYear, subjects: subjects)])
     }
     private func destination(_ name: String, className: String = "3_IT", department: String = "37", year: Int = 2032,
                              _ data: SyllabusData?) -> SyllabusDestination {
@@ -114,7 +114,7 @@ final class SyllabusTests: XCTestCase {
             data([subject("9001", "架空科目Ⅰ", year: 1800)]),
             data([subject("9001", "架空科目Ⅰ")], department: "ab"),
             .init(schemaVersion: 2, schoolId: 39, departments: []),
-            .init(schemaVersion: 1, schoolId: 39, departments: valid.departments + valid.departments),
+            .init(schemaVersion: 2, schoolId: 39, departments: valid.departments + valid.departments),
         ]
         for value in invalid { XCTAssertThrowsError(try value.validated()) }
         // Unknown fields, such as a teacher, are not part of the decoded data.

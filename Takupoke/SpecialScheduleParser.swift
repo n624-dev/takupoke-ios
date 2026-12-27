@@ -18,6 +18,7 @@ enum SpecialScheduleParser {
                       name: String, check: () throws -> Void = {}) throws -> SpecialScheduleAnalysis {
         var analysis = try PDF239SpecialScheduleParser.parse(pages,kind:kind,digest:digest,name:name,check:check)
         analysis.lessons = analysis.lessons.map(PDFClassAssignment.assign)
+        analysis.legend = try RoomLegend.read(pages, check: check)
         return analysis
     }
 

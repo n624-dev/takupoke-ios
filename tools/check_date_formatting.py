@@ -44,7 +44,6 @@ PATTERNS = {
 ALLOWED = {
     ("Takupoke/ChangeNormalizer+Dates.swift", "DateFormatter"): "parses workbook timestamps and stores them in a fixed Japan-time text",
     ("Takupoke/RecoveryValidator.swift", "DateFormatter"): "validates ISO dates in a recovered document",
-    ("Takupoke/MappingPackage.swift", "DateFormatter"): "validates the package manifest's ISO 8601 date",
     ("Takupoke/ServiceStatus.swift", "DateFormatter"): "parses the status API's ISO 8601 dates",
     ("Takupoke/SchoolEventsSourceStatus.swift", "DateFormatter"): "parses the events API's ISO 8601 dates",
     ("Takupoke/WebPDFDownloader.swift", "DateFormatter"): "parses the HTTP Last-Modified header",

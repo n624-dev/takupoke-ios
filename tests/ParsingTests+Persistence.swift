@@ -136,7 +136,7 @@ extension ParsingTests {
                 XCTAssertEqual(report.pendingTargets(for: ["6_IT"], dates: day...day).count, 1)
                 XCTAssertEqual(FileStatusPresentation.material(state, kind: .changes, year: 2026).status.title, "一部確認待ち")
                 let schedule = TimetableDaySchedule(timetable: nil, changes: report, events: nil, specials: [], includesChanges: true)
-                let pendingClass = schedule.changePlan(on: day, classes: ["6_IT"], international: false)
+                let pendingClass = schedule.changePlan(on: day, classes: ["6_IT"], visibility: false)
                 XCTAssertEqual(pendingClass.applications.map(\.period), [1, 2])
                 XCTAssertEqual(pendingClass.applications[0].memberships["6_IT"]?.retainedFrom?.sourceDigest, "fictional-prior")
                 XCTAssertEqual(pendingClass.applications[0].memberships["6_IT"]?.detailPeriods, [1])

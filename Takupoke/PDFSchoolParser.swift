@@ -60,6 +60,7 @@ enum PDFSchoolParser {
             result.notices = ["PDFの記載名を解析結果として保存しています。正式名称の対応は表示時に適用します。",
                               "適用開始日・終了日はPDFの学期名から推測していません。時間割変更は日付ごとの表示時に反映します。"]
             result.lessons = result.lessons.map(PDFClassAssignment.assign)
+            result.legend = try RoomLegend.read(pages, check: check)
             return result
         }
         return try parseCertified(pages,kind:kind,digest:digest,name:name,check:check)

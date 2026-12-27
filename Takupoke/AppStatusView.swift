@@ -8,7 +8,6 @@ struct AppStatusEvidence {
     let materials: MaterialsModel
     let specials: SpecialSchedulesModel
     let events: SchoolEventsModel
-    let mappings: MappingModel
     let links: LinksModel
     let times: TimetableTimesModel
     let syllabus: SyllabusModel
@@ -76,9 +75,6 @@ struct AppStatusEvidence {
     @MainActor var linkStatus: StatusPresentation {
         links.acquisitionStatus
     }
-    @MainActor var mappingStatus: StatusPresentation {
-        mappings.acquisitionStatus
-    }
     @MainActor var timesStatus: StatusPresentation {
         times.acquisitionStatus
     }
@@ -89,16 +85,13 @@ struct AppStatusEvidence {
         let missing = missingRequiredDocuments
         return .dataSummary([
             (String(localized: "学校行事"), eventsUpdateState),
-            (String(localized: "リンク一覧"), .distributed(acquired: links.saved != nil, updateAvailable: links.updateAvailable,
+            (String(localized: "リンク一覧"), .distributed(acquired: links.acquired, updateAvailable: false,
                                   failed: links.failed, busy: links.busy || !links.ready && !links.failed,
                                   confirmation: links.revisionConfirmation)),
-            (String(localized: "名称データ"), .distributed(acquired: mappings.current != nil, updateAvailable: mappings.updateAvailable,
-                                  failed: mappings.failed, busy: mappings.busy || !mappings.ready && !mappings.failed,
-                                  confirmation: mappings.revisionConfirmation)),
             (String(localized: "授業時刻"), .distributed(acquired: times.current != nil, updateAvailable: times.updateAvailable,
                                   failed: times.failed, busy: times.busy || !times.ready && !times.failed,
                                   confirmation: times.revisionConfirmation)),
-            (String(localized: "シラバス"), .distributed(acquired: syllabus.current != nil, updateAvailable: syllabus.updateAvailable,
+            (String(localized: "シラバス"), .distributed(acquired: syllabus.current != nil, updateAvailable: false,
                                   failed: syllabus.failed, busy: syllabus.busy || !syllabus.ready && !syllabus.failed,
                                   confirmation: syllabus.revisionConfirmation)),
         ] + materialUpdates(missing: missing) + specialUpdates(missing: missing))
@@ -181,11 +174,11 @@ struct AppStatusEvidence {
     var storageStatus: StatusPresentation {
         if application.retentionFailure { return .init(title: NSLocalizedString("保存データを利用できません", comment: "Status dashboard label describing local data or service availability."), tone: .unavailable, detail: application.retentionFailureMessage) }
         if (!materials.ready && materials.failed) || (!specials.ready && specials.failed) || (!events.ready && events.failed) ||
-            (!links.ready && links.failed) || (!mappings.ready && mappings.failed) || (!times.ready && times.failed) ||
+            (!links.ready && links.failed) || (!times.ready && times.failed) ||
             (!syllabus.ready && syllabus.failed) {
             return .init(title: NSLocalizedString("保存データを読み込めません", comment: "Status dashboard label describing local data or service availability."), tone: .unavailable)
         }
-        if !application.readyForCurrentPeriod || !materials.ready || !specials.ready || !events.ready || !links.ready || !mappings.ready || !times.ready || !syllabus.ready {
+        if !application.readyForCurrentPeriod || !materials.ready || !specials.ready || !events.ready || !links.ready || !times.ready || !syllabus.ready {
             return .init(title: NSLocalizedString("保存データを確認中", comment: "Status dashboard label describing local data or service availability."), tone: .checking)
         }
         return .init(title: NSLocalizedString("保存先を利用可能", comment: "Status dashboard label describing local data or service availability."), tone: .good)
@@ -230,7 +223,7 @@ struct AppStatusSummaryRow: View {
 
     var body: some View {
         let evidence = AppStatusEvidence(materials: materials, specials: specialSchedules, events: schoolEvents,
-            mappings: mappings, links: links, times: times, syllabus: syllabus, services: services, application: application,
+            links: links, times: times, syllabus: syllabus, services: services, application: application,
             year: AppStatusEvidence.selectedYear(yearValue, today: SchoolDate.today()), selectedClasses: selectedClasses)
         VStack(alignment: .leading, spacing: 4) {
             StatusLabel(value: evidence.summary)
@@ -265,7 +258,7 @@ struct AppStatusView: View {
     @ObservedObject private var fileChecks = FileCheckCenter.shared
 
     private var evidence: AppStatusEvidence {
-        .init(materials: materials, specials: specialSchedules, events: schoolEvents, mappings: mappings,
+        .init(materials: materials, specials: specialSchedules, events: schoolEvents,
               links: links, times: times, syllabus: syllabus, services: services, application: application,
               year: AppStatusEvidence.selectedYear(yearValue, today: SchoolDate.today()), selectedClasses: selectedClasses)
     }
@@ -337,16 +330,13 @@ struct AppStatusView: View {
             NavigationLink { LinksDataDetailView() } label: {
                 StatusRow(title: String(localized: "リンク一覧"), status: evidence.linkStatus, showsDetail: false)
             }.accessibilityIdentifier("status-links")
-            NavigationLink { MappingSettingsView(model: mappings) } label: {
-                StatusRow(title: String(localized: "名称データ"), status: evidence.mappingStatus, showsDetail: false)
-            }.accessibilityIdentifier("status-mappings")
             NavigationLink { TimetableTimesDetailView() } label: {
                 StatusRow(title: String(localized: "授業時刻"), status: evidence.timesStatus, showsDetail: false)
             }.accessibilityIdentifier("status-times")
             NavigationLink { SyllabusDetailView() } label: {
                 StatusRow(title: String(localized: "シラバス"), status: evidence.syllabusStatus, showsDetail: false)
             }.accessibilityIdentifier("status-syllabus")
-            NavigationLink("学校アカウントで更新") { AccountDataSettingsView() }
+            NavigationLink("学校アカウントで授業時刻を更新") { AccountDataSettingsView() }
         } header: { Text("配信データ") }
     }
 
@@ -400,7 +390,7 @@ struct AppStatusView: View {
     }
 
     /// 「更新状況を確認」: the data in use and the service information, in one operation (#237).
-    /// It never starts a school account sign-in, a file picker or a first download. Its progress
+    /// It never starts a school account sign-in or a file picker. Its progress
     /// and result are shared, so they stay after leaving and reopening the screen.
     @ViewBuilder private var statusCheckSection: some View {
         Button("更新状況を確認", systemImage: "arrow.clockwise") { startStatusCheck() }
@@ -427,7 +417,7 @@ struct AppStatusView: View {
 
     private func startStatusCheck() {
         guard visible, scenePhase == .active else { return }
-        statusCheck.start(.init(materials: materials, specials: specialSchedules, events: schoolEvents, mappings: mappings,
+        statusCheck.start(.init(materials: materials, specials: specialSchedules, events: schoolEvents,
                                 links: links, times: times, syllabus: syllabus, account: account, services: services, application: application,
                                 year: evidence.year))
     }
@@ -435,11 +425,10 @@ struct AppStatusView: View {
     private func refreshDistributedData() async {
         guard !Task.isCancelled, canRefreshDistributedData else { return }
         schoolEvents.reevaluate()
-        async let linkCheck: Void = links.refresh(force: true)
-        async let mappingCheck: Void = mappings.checkInBackground()
+        async let linkCheck: Void = links.refresh()
         async let timesCheck: Void = times.check()
-        async let syllabusCheck: Void = syllabus.check()
-        _ = await (linkCheck, mappingCheck, timesCheck, syllabusCheck)
+        async let syllabusCheck: Void = syllabus.refresh()
+        _ = await (linkCheck, timesCheck, syllabusCheck)
     }
 }
 
@@ -561,7 +550,6 @@ final class StatusCheckCenter: ObservableObject {
         let materials: MaterialsModel
         let specials: SpecialSchedulesModel
         let events: SchoolEventsModel
-        let mappings: MappingModel
         let links: LinksModel
         let times: TimetableTimesModel
         let syllabus: SyllabusModel
@@ -605,10 +593,9 @@ final class StatusCheckCenter: ObservableObject {
             if models.application.readyForCurrentPeriod, !models.account.busy, !Task.isCancelled {
                 models.events.reevaluate()
                 async let linkCheck: Void = models.links.refresh(force: true)
-                async let mappingCheck: Void = models.mappings.checkInBackground()
                 async let timesCheck: Void = models.times.check()
-                async let syllabusCheck: Void = models.syllabus.check()
-                _ = await (linkCheck, mappingCheck, timesCheck, syllabusCheck)
+                async let syllabusCheck: Void = models.syllabus.refresh(force: true)
+                _ = await (linkCheck, timesCheck, syllabusCheck)
                 self.distributedChecked = !Task.isCancelled
             }
             // Only a year that is already saved; a first download stays an explicit operation.
@@ -682,10 +669,9 @@ final class StatusCheckCenter: ObservableObject {
         if !cancelled && distributedChecked {
             // Data that was never acquired has nothing to update; its own row says so.
             let distributed: [(String, Bool, Bool)] = [
-                (String(localized: "リンク一覧"), models.links.saved != nil && models.links.updateAvailable, models.links.failed),
-                (String(localized: "名称データ"), models.mappings.current != nil && models.mappings.updateAvailable, models.mappings.failed),
+                (String(localized: "リンク一覧"), false, models.links.failed),
                 (String(localized: "授業時刻"), models.times.current != nil && models.times.updateAvailable, models.times.failed),
-                (String(localized: "シラバス"), models.syllabus.current != nil && models.syllabus.updateAvailable, models.syllabus.failed),
+                (String(localized: "シラバス"), false, models.syllabus.failed),
             ]
             let separator = NSLocalizedString("、", comment: "Separator between file type names.")
             let updates = distributed.filter { $0.1 }.map(\.0), failures = distributed.filter { $0.2 }.map(\.0)

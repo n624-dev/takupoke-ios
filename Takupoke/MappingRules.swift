@@ -6,6 +6,12 @@ struct MappingRules: Codable, Equatable {
     let teachers: [MappingRule]
     let rooms: [MappingRule]
     let teacherContexts: [TeacherContextRule]
+    /// Rooms the exam return timetable's own notes name differently from the weekly timetable's.
+    let returnRooms: [MappingRule]
+    /// The year of the timetable and syllabus the rules were made from.
+    let schoolYear: Int?
+    /// The art elective's options and rooms, in the printed order.
+    let electives: [RoomLegend.Elective]
 
     enum MetadataKind: Equatable { case teacher, room }
     private struct AliasIndex {
@@ -43,6 +49,7 @@ struct MappingRules: Codable, Equatable {
     private let subjectsByAlias: AliasIndex
     private let teachersByAlias: AliasIndex
     private let roomsByAlias: AliasIndex
+    private let returnRoomsByAlias: AliasIndex
     private let subjectIndex: [String: [SubjectMatch]]
     private let teacherContextIndex: [TeacherContextKey: [Int]]
 
@@ -50,13 +57,22 @@ struct MappingRules: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        subjects = try values.decode([MappingRule].self, forKey: .subjects)
-        teachers = try values.decode([MappingRule].self, forKey: .teachers)
-        rooms = try values.decode([MappingRule].self, forKey: .rooms)
-        teacherContexts = try values.decodeIfPresent([TeacherContextRule].self, forKey: .teacherContexts) ?? []
-        guard subjects.count + teachers.count + rooms.count + teacherContexts.count <= Self.maximumRuleCount else {
+        try self.init(subjects: values.decode([MappingRule].self, forKey: .subjects),
+                      teachers: values.decode([MappingRule].self, forKey: .teachers),
+                      rooms: values.decode([MappingRule].self, forKey: .rooms),
+                      teacherContexts: values.decodeIfPresent([TeacherContextRule].self, forKey: .teacherContexts) ?? [])
+    }
+
+    init(subjects: [MappingRule], teachers: [MappingRule], rooms: [MappingRule],
+         teacherContexts: [TeacherContextRule] = [], returnRooms: [MappingRule] = [], schoolYear: Int? = nil,
+         electives: [RoomLegend.Elective] = []) throws {
+        guard subjects.count + teachers.count + rooms.count + teacherContexts.count + returnRooms.count <= Self.maximumRuleCount else {
             throw MappingError.invalidPackage
         }
+        self.subjects = subjects; self.teachers = teachers; self.rooms = rooms
+        self.teacherContexts = teacherContexts; self.returnRooms = returnRooms; self.schoolYear = schoolYear
+        self.electives = electives
+        returnRoomsByAlias = AliasIndex(returnRooms)
         subjectsByAlias = AliasIndex(subjects)
         teachersByAlias = AliasIndex(teachers)
         roomsByAlias = AliasIndex(rooms)
@@ -84,14 +100,43 @@ struct MappingRules: Codable, Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.subjects == rhs.subjects && lhs.teachers == rhs.teachers &&
-            lhs.rooms == rhs.rooms && lhs.teacherContexts == rhs.teacherContexts
+            lhs.rooms == rhs.rooms && lhs.teacherContexts == rhs.teacherContexts &&
+            lhs.returnRooms == rhs.returnRooms && lhs.schoolYear == rhs.schoolYear && lhs.electives == rhs.electives
     }
 
-    func applying(to names: TimetableLessonNames, className: String) -> TimetableLessonNames {
+    /// `special` is the kind of the exam or exam return timetable the lesson comes from.
+    func applying(to names: TimetableLessonNames, className: String,
+                  special: SpecialScheduleKind? = nil) -> TimetableLessonNames {
         TimetableLessonNames(subject: names.subject, teacher: names.teacher, room: names.room,
             subjectFullName: subjectsByAlias.match(names.subject, className: className) ?? names.subjectFullName,
-            teacherFullName: metadataName(names.teacher, in: .teacher) ?? names.teacherFullName,
-            roomFullName: metadataName(names.room, in: .room) ?? names.roomFullName)
+            teacherFullName: metadataName(names.teacher, in: .teacher, contextual: {
+                contextualTeacher($0, subject: names.subject, className: className, schoolYear: schoolYear)
+            }) ?? names.teacherFullName,
+            roomFullName: (special == .examReturn ? returnRoomsByAlias.match(names.room, className: nil) : nil)
+                ?? metadataName(names.room, in: .room) ?? names.roomFullName)
+    }
+
+    /// A lesson of the regular timetable. The art elective's cell holds every option's teacher and room in one
+    /// order: 「芸術（音楽・美術・書道）」 with all of them, or 「芸術（美術）」 with its own once it is chosen.
+    func applying(to lesson: PDFLesson, art: ArtElective?) -> TimetableLessonNames {
+        let names = applying(to: lesson.names, className: lesson.className)
+        guard ArtElective.applies(to: lesson.className), ArtElective.options(in: lesson.names.subject) == [] else { return names }
+        let options = electives.isEmpty ? ArtElective.allCases.map(\.rawValue) : electives.map(\.option)
+        let teachers = SchoolNameMatching.parts(names.teacher), rooms = SchoolNameMatching.parts(names.room)
+        func option(_ index: Int) -> TimetableLessonNames {
+            let single = applying(to: TimetableLessonNames(subject: ArtElective.title([options[index]]),
+                teacher: teachers.count == options.count ? teachers[index] : names.teacher,
+                room: rooms.count == options.count ? rooms[index] : names.room), className: lesson.className)
+            return TimetableLessonNames(subject: single.subject, teacher: single.teacher, room: single.room,
+                teacherFullName: teachers.count == options.count ? single.teacherFullName : names.teacherFullName,
+                roomFullName: rooms.count != options.count ? names.roomFullName
+                    : electives.isEmpty ? single.roomFullName : electives[index].room)
+        }
+        if let art, let index = options.firstIndex(of: art.rawValue) { return option(index) }
+        return TimetableLessonNames(subject: ArtElective.title(options), teacher: names.teacher, room: names.room,
+            teacherFullName: teachers.count == options.count
+                ? options.indices.map { option($0).detailTeacher }.joined(separator: "・") : names.teacherFullName,
+            roomFullName: names.roomFullName)
     }
 
     static func comparable(_ text: String) -> String {

@@ -67,25 +67,6 @@ final class DistributedRevisionCoordinator {
     }
 }
 
-struct AccountDataSelection: OptionSet {
-    let rawValue: Int
-    static let links = Self(rawValue: 1)
-    static let mappings = Self(rawValue: 2)
-    static let times = Self(rawValue: 4)
-    /// Syllabus subjects (#253), served with the links permission.
-    static let syllabus = Self(rawValue: 8)
-    static let all: Self = [.links, .mappings, .times, .syllabus]
-    var scope: String {
-        (["openid"] + (!intersection([.mappings, .times]).isEmpty ? ["mapping.read"] : []) +
-         (!intersection([.links, .syllabus]).isEmpty ? ["links.read"] : [])).joined(separator: " ")
-    }
-    var permitsSchoolNetwork: Bool { !isEmpty && Self([.links, .syllabus]).isSuperset(of: self) }
-    func acceptsAssurance(acr: String, amr: [String]) -> Bool {
-        (acr == "urn:takunin:assurance:strict" && amr == ["microsoft"]) ||
-        (permitsSchoolNetwork && acr == "urn:takunin:assurance:standard" && amr == ["school_network"])
-    }
-}
-
 enum SyllabusLinkPolicy {
     static let storageKey = "syllabusDepartmentID"
     struct Department: Identifiable {
@@ -108,7 +89,7 @@ enum SyllabusLinkPolicy {
 
     /// The distributed syllabus link (#232). Its short link opens the department list, or the
     /// subject list when `department_id` and `year` are forwarded. No short path is written in
-    /// the app: the URL always comes from the authenticated links data.
+    /// the app: the URL always comes from the distributed links data.
     static let linkID = "legacy-280"
 
     /// The URL to open for `item`. Only the syllabus link with a known department gets the
@@ -148,14 +129,27 @@ enum LinkOpeningMode: String {
 
 enum LinksError: LocalizedError {
     case invalidResponse, unavailable, storage
+    /// The campus-only list is given only to the school network.
+    case outsideSchoolNetwork
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: return NSLocalizedString("一覧のデータを確認できませんでした。", comment: "User-facing Links error.")
         case .unavailable: return NSLocalizedString("一覧を取得できませんでした。通信状態を確認して再試行してください。", comment: "User-facing Links error.")
         case .storage: return NSLocalizedString("一覧を保存できませんでした。", comment: "User-facing Links error.")
+        case .outsideSchoolNetwork: return NSLocalizedString("学内ネットワークに接続すると、学内限定のリンクを自動で取得します。", comment: "Why the campus-only links cannot be updated now. Not an error.")
         }
     }
+}
+
+/// Who a list is distributed to. The two lists are fetched, saved and updated separately.
+enum LinkAccess: String, Codable, CaseIterable, Sendable {
+    /// Links that are public on the Internet.
+    case everyone = "public"
+    /// Links given only to the school network. Once saved they stay visible elsewhere.
+    case campus
+
+    var path: String { "v2/links/" + rawValue }
 }
 
 struct LinkItem: Codable, Equatable, Identifiable, Sendable {
@@ -170,6 +164,8 @@ struct LinkItem: Codable, Equatable, Identifiable, Sendable {
     let recommendationOrder: Int
     let searchAliases: [String]
     let searchTerms: String
+    /// A short remark, for example that the page opens only on the school network.
+    var note: String? = nil
 
     var url: URL? { URL(string: href) }
     var displayColor: String { LinksPayload.colors.contains(color) ? color : "gray" }
@@ -183,11 +179,13 @@ struct LinkCategory: Codable, Equatable, Identifiable, Sendable {
 }
 
 struct LinksPayload: Codable, Equatable {
+    /// 「v2」, or 「v1」 for the undivided list earlier versions saved.
     let version: String
+    var access: LinkAccess? = nil
     let linksVersion: String
     let categories: [LinkCategory]
 
-    func recommendations(hiddenIDs: Set<String>) -> [LinkItem] {
+    static func recommendations(in categories: [LinkCategory], hiddenIDs: Set<String>) -> [LinkItem] {
         categories.flatMap(\.buttons)
             .filter { $0.visible && $0.recommended && !hiddenIDs.contains($0.id) }
             .sorted {
@@ -197,6 +195,23 @@ struct LinksPayload: Codable, Equatable {
                 if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
                 return $0.label.compare($1.label, locale: Locale(identifier: "ja")) == .orderedAscending
             }
+    }
+
+    /// One list for the screens. A link in both counts as the first one's, so a list saved before a link became
+    /// public does not repeat it.
+    static func merged(_ lists: [[LinkCategory]]) -> [LinkCategory] {
+        var order: [String] = [], found: [String: LinkCategory] = [:], buttons: [String: [LinkItem]] = [:], seen = Set<String>()
+        for category in lists.joined() {
+            if found[category.id] == nil { found[category.id] = category; order.append(category.id) }
+            buttons[category.id, default: []] += category.buttons.filter { seen.insert($0.id).inserted }
+        }
+        func sorted<Value>(_ values: [Value], by key: (Value) -> Int) -> [Value] {
+            values.enumerated().sorted { (key($0.element), $0.offset) < (key($1.element), $1.offset) }.map(\.element)
+        }
+        return sorted(order.compactMap { found[$0] }, by: \.sortOrder).compactMap { category in
+            let items = sorted(buttons[category.id] ?? [], by: \.sortOrder)
+            return items.isEmpty ? nil : LinkCategory(id: category.id, label: category.label, sortOrder: category.sortOrder, buttons: items)
+        }
     }
 
     static let maximumBytes = 3_000_000
@@ -233,9 +248,9 @@ struct LinksPayload: Codable, Equatable {
     }
 
     private var isValid: Bool {
-        guard version == "v1", linksVersion.hasPrefix("sha256-"), linksVersion.utf8.count == 71,
+        guard access == nil ? version == "v1" && !categories.isEmpty : version == "v2", linksVersion.hasPrefix("sha256-"), linksVersion.utf8.count == 71,
               linksVersion.utf8.dropFirst(7).allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
-              !categories.isEmpty, categories.count <= 100 else { return false }
+              categories.count <= 100 else { return false }
         var categoryIDs = Set<String>()
         var linkIDs = Set<String>()
         for category in categories {
@@ -244,7 +259,7 @@ struct LinksPayload: Codable, Equatable {
             for item in category.buttons {
                 guard Self.validID(item.id), linkIDs.insert(item.id).inserted,
                       item.categoryId == category.id, Self.validText(item.label, max: 80),
-                      Self.validURL(item.href), !item.color.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      Self.validURL(item.href), item.note.map({ Self.validText($0, max: 60) }) ?? true, !item.color.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       item.searchAliases.count <= 20,
                       item.searchAliases.allSatisfy({ Self.validText($0, max: 80) }),
                       !item.searchTerms.isEmpty, item.searchTerms.count <= 5_000 else { return false }
@@ -266,6 +281,17 @@ enum LinksResponse {
         let tag = value.hasPrefix("W/\"") ? String(value.dropFirst(2)) : value
         return tag.utf8.count >= 3 && tag.utf8.count <= 256 && tag.first == "\"" && tag.last == "\"" &&
             tag.utf8.dropFirst().dropLast().allSatisfy { (32...126).contains($0) && $0 != 34 }
+    }
+
+    /// Why a request was refused. Only the server's own answer says that the device is not on the school network.
+    static func failure(status: Int, data: Data) -> LinksError {
+        struct Body: Decodable {
+            struct Detail: Decodable { let code: String }
+            let error: Detail
+        }
+        guard status == 403, let body = try? JSONDecoder().decode(Body.self, from: data),
+              body.error.code == "OUTSIDE_SCHOOL_NETWORK" else { return .unavailable }
+        return .outsideSchoolNetwork
     }
 
     static func decode(status: Int, data: Data, receivedETag: String?, saved: SavedLinks?,

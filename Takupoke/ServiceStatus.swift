@@ -5,7 +5,7 @@ enum MonitoredService: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String { self == .api ? NSLocalizedString("たくポケAPI", comment: "Application label for public service monitoring and publisher status.") : NSLocalizedString("たくにん", comment: "Application label for public service monitoring and publisher status.") }
     var functionalID: String { self == .api ? "takupoke-api" : "takunin" }
-    var featureIDs: [String] { self == .api ? ["events", "links", "mappings", "timetable-times"] : ["database", "oidc"] }
+    var featureIDs: [String] { self == .api ? ["events", "links", "timetable-times"] : ["database", "oidc"] }
 }
 
 struct ServiceStatusSnapshot: Equatable, Sendable {
@@ -251,7 +251,6 @@ struct FunctionalStatusSnapshot: Decodable, Equatable {
             switch id {
             case "events": return NSLocalizedString("行事配信", comment: "Application label for public service monitoring and publisher status.")
             case "links": return NSLocalizedString("リンク集", comment: "Application label for public service monitoring and publisher status.")
-            case "mappings": return NSLocalizedString("名称データ", comment: "Application label for public service monitoring and publisher status.")
             case "timetable-times": return NSLocalizedString("授業時刻", comment: "Application label for public service monitoring and publisher status.")
             case "database": return NSLocalizedString("認証データベース", comment: "Application label for public service monitoring and publisher status.")
             case "oidc": return NSLocalizedString("認証設定と署名", comment: "Application label for public service monitoring and publisher status.")

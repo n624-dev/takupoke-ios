@@ -11,8 +11,7 @@ struct MappingIDTokenVerification {
     private let signatureBytes: Data
     private let signingInput: Data
 
-    init(jwt: String, issuer: String, clientID: String, nonce: String, selection: AccountDataSelection,
-         now: TimeInterval) throws {
+    init(jwt: String, issuer: String, clientID: String, nonce: String, now: TimeInterval) throws {
         let parts = jwt.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3, let headerBytes = Self.decodeURL(String(parts[0])),
               let payloadBytes = Self.decodeURL(String(parts[1])),
@@ -24,8 +23,7 @@ struct MappingIDTokenVerification {
               payload["iss"] as? String == issuer,
               payload["aud"] as? String == clientID,
               payload["nonce"] as? String == nonce,
-              let acr = payload["acr"] as? String, let amr = payload["amr"] as? [String],
-              selection.acceptsAssurance(acr: acr, amr: amr),
+              payload["acr"] as? String == "urn:takunin:assurance:strict", payload["amr"] as? [String] == ["microsoft"],
               let subject = payload["sub"] as? String, !subject.isEmpty,
               let exp = payload["exp"] as? TimeInterval,
               let iat = payload["iat"] as? TimeInterval,

@@ -102,7 +102,7 @@ final class MappingRulesTests: XCTestCase {
                 ], events: [], notices: [])
             let analysis = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2032, parsedAt: Date(), records: [row])
             let schedule = TimetableDaySchedule(timetable: normal, changes: analysis, events: nil, specials: [], includesChanges: true)
-            let block = try XCTUnwrap(schedule.blocks(on: day, className: cls, international: false, matchedByRule: match).first)
+            let block = try XCTUnwrap(schedule.blocks(on: day, className: cls, visibility: false, matchedByRule: match).first)
             if hidden {
                 guard case .normal(let lesson) = block.content else { return XCTFail("Hidden change must retain the ordinary lesson") }
                 XCTAssertEqual(lesson.names.subject, "架空一般科目A")
@@ -110,8 +110,8 @@ final class MappingRulesTests: XCTestCase {
                 guard case .change(let visible) = block.content else { return XCTFail("Unconfirmed context must not hide a change") }
                 XCTAssertEqual(visible, row)
             }
-            XCTAssertEqual(TimetableSchedule.shouldDisplay(row, isInternationalStudent: false, matchedByRule: match), !hidden)
-            let included = try XCTUnwrap(schedule.blocks(on: day, className: cls, international: true, matchedByRule: match).first)
+            XCTAssertEqual(TimetableSchedule.shouldDisplay(row, visibility: false, matchedByRule: match), !hidden)
+            let included = try XCTUnwrap(schedule.blocks(on: day, className: cls, visibility: true, matchedByRule: match).first)
             guard case .change(let visible) = included.content else { return XCTFail("Explicit international display must include the row") }
             XCTAssertEqual(visible, row)
             XCTAssertEqual(analysis.records, [row])

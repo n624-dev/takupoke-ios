@@ -14,8 +14,6 @@ struct LinksView: View {
         let hidden: Set<String>
     }
 
-    @EnvironmentObject private var account: AccountDataModel
-    @EnvironmentObject private var mappings: MappingModel
     @ObservedObject var model: LinksModel
     @State private var safariPage: SafariPage?
     @State private var linkActionOwner = UUID()
@@ -31,10 +29,14 @@ struct LinksView: View {
     }
 
     private var visibleCategories: [VisibleLinkCategory] {
-        (model.saved?.payload.categories ?? []).compactMap { category in
+        model.categories.compactMap { category in
             let items = category.buttons.filter { $0.visible && !model.isHidden($0.id) }
             return items.isEmpty ? nil : VisibleLinkCategory(category: category, items: items)
         }
+    }
+
+    private var retryButton: some View {
+        Button("再試行") { Task { await model.refresh(force: true) } }.disabled(model.busy)
     }
 
     var body: some View {
@@ -43,22 +45,19 @@ struct LinksView: View {
         NavigationStack {
             List {
                 LinksPreferencesWarning(model: model)
-                if model.saved != nil, model.failed, let message = model.message {
+                if model.acquired, let message = model.message {
                     Section {
                         InlineWarning(verbatim: message)
-                        NavigationLink("リンク一覧の更新を確認") { AccountDataSettingsView() }
+                        retryButton
                     }
                 }
-                if model.saved == nil {
+                if !model.acquired {
                     Section {
-                        if model.busy || account.busy { LoadingRow(title: "一覧を取得中⋯") }
+                        if model.busy || !model.ready && !model.failed { LoadingRow(title: "一覧を取得中⋯") }
                         else {
-                            if model.failed {
-                                InlineWarning(verbatim: model.message ?? String(localized: "一覧を取得できませんでした。"))
-                            } else {
-                                Text("一覧はまだ取得されていません。").foregroundStyle(.secondary)
-                            }
-                            NavigationLink("リンク一覧を取得") { AccountDataSettingsView() }
+                            if let message = model.message { InlineWarning(verbatim: message) }
+                            else { Text("一覧はまだ取得されていません。").foregroundStyle(.secondary) }
+                            retryButton
                         }
                     }
                 } else if request.query.isEmpty {
@@ -72,6 +71,12 @@ struct LinksView: View {
                     }
                     if categories.isEmpty {
                         Section { Text("表示できるリンクがありません。").foregroundStyle(.secondary) }
+                    }
+                    if model.needsSchoolNetwork {
+                        Section {
+                            Text("学内ネットワークに接続すると、学内限定のリンクも表示されます。")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 } else {
                     Section("検索結果") {
@@ -157,7 +162,7 @@ private struct HiddenLinksView: View {
     @ObservedObject var model: LinksModel
 
     private var hidden: [LinkItem] {
-        (model.saved?.payload.categories ?? []).flatMap(\.buttons)
+        model.categories.flatMap(\.buttons)
             .filter { $0.visible && model.isHidden($0.id) }
     }
 

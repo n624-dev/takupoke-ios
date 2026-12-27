@@ -47,7 +47,8 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testFileOperationShowsCancellationAndSaveFailure": ["--warning-file-waiting"],
             "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument": ["--warning-partial-special-store"],
             "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup": ["--empty-fixture", "--warning-network-failure"],
-            "testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate": ["--warning-mapping-package"],
+            "testCampusLinksAppearAtSchoolAndStayAwayFromIt": ["--outside-school"],
+            "testArtElectiveChoiceNarrowsTheTimetable": ["--art-elective", "--normal-only"],
             "testSetupAndMaterialsCancelTheNativeFilePicker": ["--empty-fixture"],
             "testTimetableTimesRevisionFailureKeepsSavedTimes": [
                 "--warning-times-revision", "--only-distributed-data", "--fixture-input-trace",

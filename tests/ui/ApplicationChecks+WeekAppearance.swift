@@ -140,7 +140,7 @@ extension ApplicationChecks {
         let timetable = ui("時間割", "Timetable")
         let settings = ui("設定", "Settings")
         let mainColor = ui("メインカラー", "Main Color")
-        let accountData = ui("リンク・名称・授業時刻", "Data & Updates")
+        let accountData = ui("リンク・シラバス・授業時刻", "Data & Updates")
         let yellow = ui("黄色", "Yellow")
         requireThemeContrast("standard")
         tab(timetable)
@@ -161,12 +161,9 @@ extension ApplicationChecks {
                 try assertYellowControlInk(picker)
                 let setup = visible(app.buttons[ui("初期設定", "Setup")], navigation: settings)
                 try assertYellowControlInk(setup)
-                tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"), searchEarlierRows: true)
+                tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"), searchEarlierRows: true)
                 let account = app.navigationBars[accountData]
                 XCTAssertTrue(account.waitForExistence(timeout: 10))
-                let linkSwitch = visible(app.switches[ui("リンク一覧", "Links")], navigation: accountData)
-                XCTAssertEqual(linkSwitch.value as? String, "1")
-                try assertYellowControlInk(linkSwitch)
                 let refresh = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@",
                     ui("更新を確認", "Check for Updates"), ui("学校アカウントで取得", "Download with School Account"))).element
                 try assertYellowControlInk(visible(refresh, navigation: accountData))

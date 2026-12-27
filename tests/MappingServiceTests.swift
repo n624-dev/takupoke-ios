@@ -15,13 +15,13 @@ final class MappingServiceTests: XCTestCase {
             let body: Data
             switch (request.url?.host ?? "", request.url?.path ?? "") {
             case ("unchanged.example.test", let path)
-                where ["/mapping-revision", "/links-revision", "/timetable-times-revision"].contains(path) &&
+                where ["/v2/syllabus/revision", "/v2/links/public/revision", "/timetable-times-revision"].contains(path) &&
                       request.value(forHTTPHeaderField: "If-None-Match") == "\"\(revision)\"" &&
                       request.value(forHTTPHeaderField: "Authorization") == nil:
                 status = 304; headers = ["ETag": "\"\(revision)\""]; body = Data()
             case (let host, let path)
                 where ["wrong-tag.example.test", "missing-tag.example.test", "weak-tag.example.test"].contains(host) &&
-                      ["/mapping-revision", "/links-revision", "/timetable-times-revision"].contains(path) &&
+                      ["/v2/syllabus/revision", "/v2/links/public/revision", "/timetable-times-revision"].contains(path) &&
                       request.value(forHTTPHeaderField: "If-None-Match") == "\"\(revision)\"" &&
                       request.value(forHTTPHeaderField: "Authorization") == nil:
                 status = 304; body = Data()
@@ -31,15 +31,12 @@ final class MappingServiceTests: XCTestCase {
                 default: headers = [:]
                 }
             case ("changed.example.test", let path)
-                where ["/mapping-revision", "/links-revision"].contains(path) &&
+                where ["/v2/syllabus/revision", "/v2/links/public/revision"].contains(path) &&
                       request.value(forHTTPHeaderField: "Authorization") == nil:
                 status = 200; headers = ["ETag": "\"\(revision)\""]; body = Data()
-            case ("mismatch.example.test", "/mappings/current")
-                where request.value(forHTTPHeaderField: "Authorization") == "Bearer fake-access-token":
-                status = 200
-                headers = ["Content-Type": "application/zip", "X-Mapping-Version": "v1",
-                           "X-Mapping-Revision": String(repeating: "B", count: 43), "ETag": "\"zip\""]
-                body = Data([0x50, 0x4B, 0x03, 0x04])
+            case ("outside.example.test", "/v2/links/campus/revision")
+                where request.value(forHTTPHeaderField: "Authorization") == nil:
+                status = 403; headers = [:]; body = Data(#"{"error":{"code":"OUTSIDE_SCHOOL_NETWORK"}}"#.utf8)
             default:
                 status = 400; headers = [:]; body = Data()
             }
@@ -59,32 +56,26 @@ final class MappingServiceTests: XCTestCase {
         return (MappingService(baseURL: URL(string: "https://\(host)/")!, network: session), session)
     }
 
-    func testRevisionCheckUsesConditionalRequestAndNoCredentials() async throws {
-        let (service, network) = service(host: "unchanged.example.test")
+    func testARefusalKeepsItsReasonOnlyWhenItIsWanted() async throws {
+        let (service, network) = service(host: "outside.example.test")
         defer { network.invalidateAndCancel() }
-        let result = try await service.checkRevision(installed: revision)
-        XCTAssertEqual(result, .unchanged)
-    }
-
-    func testChangedRevisionDoesNotDownloadZip() async throws {
-        let (service, network) = service(host: "changed.example.test")
-        defer { network.invalidateAndCancel() }
-        let result = try await service.checkRevision(installed: nil)
-        XCTAssertEqual(result, .available(revision))
-    }
-
-    func testDifferentPrivateRevisionCannotBeAdopted() async throws {
-        let (service, network) = service(host: "mismatch.example.test")
-        defer { network.invalidateAndCancel() }
+        let path = "v2/links/campus/revision"
         do {
-            _ = try await service.download(accessToken: "fake-access-token", expectedRevision: revision)
-            XCTFail("Different revisions must not be stored")
-        } catch MappingError.changedDuringDownload {
-            // The model never reaches its save call.
-        }
+            _ = try await service.checkRevision(installed: nil, path: path, refusalMaximum: 4096, failure: LinksResponse.failure)
+            XCTFail("A refusal is not a revision")
+        } catch LinksError.outsideSchoolNetwork {}
+        do {
+            _ = try await service.checkRevision(installed: nil, path: path, failure: LinksResponse.failure)
+            XCTFail("A refusal is not a revision")
+        } catch LinksError.unavailable {}
+        do {
+            _ = try await service.checkRevision(installed: nil, path: path, refusalMaximum: 4)
+            XCTFail("An oversized answer was read")
+        } catch is BoundedHTTPResponse.Failure {}
     }
+
     func testBothRevisionEndpointsDistinguishMissingSameAndChangedData() async throws {
-        for path in ["mapping-revision", "links-revision"] {
+        for path in ["v2/syllabus/revision", "v2/links/public/revision"] {
             let (changed, firstNetwork) = service(host: "changed.example.test")
             defer { firstNetwork.invalidateAndCancel() }
             let missing = try await changed.checkRevision(installed: nil, path: path)
@@ -103,7 +94,7 @@ final class MappingServiceTests: XCTestCase {
     func testRevisionFailureIsNotReportedAsCurrentForEitherEndpoint() async throws {
         let (service, network) = service(host: "failure.example.test")
         defer { network.invalidateAndCancel() }
-        for path in ["mapping-revision", "links-revision"] {
+        for path in ["v2/syllabus/revision", "v2/links/public/revision"] {
             do {
                 _ = try await service.checkRevision(installed: revision, path: path)
                 XCTFail("A failed check must not clear an available update")
@@ -111,8 +102,8 @@ final class MappingServiceTests: XCTestCase {
         }
     }
 
-    func testNotModifiedRequiresMatchingValidatorForAllPrivateResources() async throws {
-        for path in ["mapping-revision", "links-revision", "timetable-times-revision"] {
+    func testNotModifiedRequiresMatchingValidatorForAllDistributedData() async throws {
+        for path in ["v2/syllabus/revision", "v2/links/public/revision", "timetable-times-revision"] {
             for host in ["wrong-tag.example.test", "missing-tag.example.test"] {
                 let (service, network) = service(host: host)
                 defer { network.invalidateAndCancel() }

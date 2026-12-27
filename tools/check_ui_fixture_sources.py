@@ -18,8 +18,7 @@ def check(profile, probe_case=None):
         raise SystemExit("swiftc is required for generated UI source checks")
     subprocess.run([compiler, "--version"], check=True)
     with tempfile.TemporaryDirectory(prefix="takupoke-generated-ui-") as scratch:
-        app = generate_app_sources(scratch, probe_case=probe_case,
-                                   mapping_baseline=probe_case == "mapping-performance-baseline")
+        app = generate_app_sources(scratch, probe_case=probe_case)
         if profile == "manual":
             manual_check_source(ROOT)
             instrument_manual_sources(app)

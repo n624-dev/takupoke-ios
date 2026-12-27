@@ -31,7 +31,7 @@ final class TimetableClockEvidenceTests: XCTestCase {
                     let row = ScheduleChange(change_date: day.iso8601, class_name: cls, period: "\(start),\(end)", before_subject: "架空科目A", after_subject: "架空科目B", teacher: "", room: "", note: "架空備考", raw_text: "架空原文", canonical_text: "架空正規化", change_kind: kind)
                     let changes = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2032, parsedAt: Date(), records: [row])
                     let s = TimetableDaySchedule(timetable: nil, changes: changes, events: nil, specials: [], includesChanges: true, customTimes: times)
-                    let block = try XCTUnwrap(s.blocks(on: day, className: cls, international: false).first)
+                    let block = try XCTUnwrap(s.blocks(on: day, className: cls, visibility: false).first)
                     XCTAssertNotNil(s.cardTime(block, on: day, className: cls))
                     XCTAssertFalse(s.isInProgress(block, on: day, className: cls, now: instant(gap)))
                     let first = times?.time(on: day, period: start) ?? TimetableSchedule.normalPeriodTimes[start - 1]
@@ -49,13 +49,13 @@ final class TimetableClockEvidenceTests: XCTestCase {
             let independent = SpecialScheduleAnalysis(kind: kind, sourceDigest: "fictional", sourceName: "fictional.pdf", parsedAt: Date(), schoolYear: 2032, coveredDates: [day.iso8601], coveredClasses: [cls], periodTimes: clocks,
                 lessons: (1...2).map { SpecialScheduleLesson(date: day.iso8601, className: cls, period: $0, spanStart: $0, spanEnd: $0, timeRange: clocks[$0], lines: ["架空科目A", "架空教員A", "架空教室A"], page: 1) }, dedicatedTimeDate: kind == .examReturn ? day.iso8601 : nil)
             let s = TimetableDaySchedule(timetable: nil, changes: nil, events: nil, specials: [independent], includesChanges: true)
-            let blocks = s.blocks(on: day, className: cls, international: false); XCTAssertEqual(blocks.count, 1)
+            let blocks = s.blocks(on: day, className: cls, visibility: false); XCTAssertEqual(blocks.count, 1)
             let block = try XCTUnwrap(blocks.first)
             XCTAssertFalse(s.isInProgress(block, on: day, className: cls, now: instant("09:25")))
             XCTAssertTrue(s.isInProgress(block, on: day, className: cls, now: instant("09:00")))
             XCTAssertFalse(s.isInProgress(block, on: day, className: cls, now: instant("09:50")))
             let joined = TimetableDaySchedule(timetable: nil, changes: nil, events: nil, specials: [source(kind, recorded: "09:00〜09:50")], includesChanges: true)
-            let continuous = try XCTUnwrap(joined.blocks(on: day, className: cls, international: false).first)
+            let continuous = try XCTUnwrap(joined.blocks(on: day, className: cls, visibility: false).first)
             XCTAssertTrue(joined.isInProgress(continuous, on: day, className: cls, now: instant("09:25")))
         }
     }
@@ -68,9 +68,9 @@ final class TimetableClockEvidenceTests: XCTestCase {
         let returns = one(.examReturn, "架空返却科目B", "10:00〜10:20")
         for sources in [[exam, returns], [returns, exam]] {
             let s = TimetableDaySchedule(timetable: nil, changes: nil, events: nil, specials: sources, includesChanges: true)
-            XCTAssertEqual(s.blocks(on: day, className: cls, international: false).count, 1)
-            XCTAssertEqual(s.commonPeriodTime(1, days: [day], classes: [cls], international: false), "10:00〜10:20")
-            XCTAssertNil(s.commonPeriodTime(1, days: [day], classes: [cls], international: true))
+            XCTAssertEqual(s.blocks(on: day, className: cls, visibility: false).count, 1)
+            XCTAssertEqual(s.commonPeriodTime(1, days: [day], classes: [cls], visibility: false), "10:00〜10:20")
+            XCTAssertNil(s.commonPeriodTime(1, days: [day], classes: [cls], visibility: true))
         }
     }
 
@@ -82,14 +82,14 @@ final class TimetableClockEvidenceTests: XCTestCase {
         for sources in [[source(.exam)], [source(.examReturn)], [source(.exam), source(.examReturn)]] {
             let base = schedule(sources, periods: "1")
             let s = TimetableDaySchedule(timetable: nil, changes: base.changes, events: calendar, specials: sources, includesChanges: true)
-            let block = try XCTUnwrap(s.blocks(on: day, className: cls, international: false).first)
+            let block = try XCTUnwrap(s.blocks(on: day, className: cls, visibility: false).first)
             XCTAssertEqual(s.cardTime(block, on: day, className: cls), sources.count == 2 ? "08:50〜09:35" : nil)
-            XCTAssertEqual(s.commonPeriodTime(1, days: [day], classes: [cls], international: false), sources.count == 2 ? "08:50〜09:35" : nil)
+            XCTAssertEqual(s.commonPeriodTime(1, days: [day], classes: [cls], visibility: false), sources.count == 2 ? "08:50〜09:35" : nil)
             if sources.count == 1 {
                 XCTAssertEqual(s.changeTimeRanges(base.changes!.records[0]), [nil])
                 XCTAssertFalse(s.isInProgress(block, on: day, className: cls, now: instant("09:00")))
                 let own = TimetableDaySchedule(timetable: nil, changes: nil, events: calendar, specials: sources, includesChanges: true)
-                let known = try XCTUnwrap(own.blocks(on: day, className: cls, international: false).first)
+                let known = try XCTUnwrap(own.blocks(on: day, className: cls, visibility: false).first)
                 XCTAssertNotNil(own.cardTime(known, on: day, className: cls))
             }
         }
@@ -112,10 +112,10 @@ final class TimetableClockEvidenceTests: XCTestCase {
                     dedicatedTimeDate: otherKind == .examReturn ? day.iso8601 : nil)
                 for sources in [[populated, emptyPeriod], [emptyPeriod, populated]] {
                     let schedule = schedule(sources, periods: "1")
-                    let block = try XCTUnwrap(schedule.blocks(on: day, className: cls, international: false).first)
+                    let block = try XCTUnwrap(schedule.blocks(on: day, className: cls, visibility: false).first)
                     XCTAssertEqual(schedule.cardTime(block, on: day, className: cls), expected)
                     XCTAssertEqual(schedule.changeTimeRanges(schedule.changes!.records[0]), [expected])
-                    XCTAssertEqual(schedule.commonPeriodTime(1, days: [day], classes: [cls], international: false), expected)
+                    XCTAssertEqual(schedule.commonPeriodTime(1, days: [day], classes: [cls], visibility: false), expected)
                 }
             }
         }
@@ -125,13 +125,13 @@ final class TimetableClockEvidenceTests: XCTestCase {
         for kind in SpecialScheduleKind.allCases {
             for teacherOnly in [false, true] {
                 let s = schedule([source(kind)], periods: "1,2", teacherOnly: teacherOnly)
-                let block = try XCTUnwrap(s.blocks(on: day, className: cls, international: false).first)
+                let block = try XCTUnwrap(s.blocks(on: day, className: cls, visibility: false).first)
                 XCTAssertEqual(s.cardTime(block, on: day, className: cls), "08:50〜10:20")
                 XCTAssertEqual(s.changeTimeRanges(s.changes!.records[0]), ["08:50〜10:20"])
                 for (clock, active) in [("08:49", false), ("08:50", true), ("09:40", true), ("10:19", true), ("10:20", false), ("10:25", false)] {
                     XCTAssertEqual(s.isInProgress(block, on: day, className: cls, now: instant(clock)), active)
                 }
-                XCTAssertEqual(s.commonPeriodTime(2, days: [day], classes: [cls], international: false), "09:50〜10:35")
+                XCTAssertEqual(s.commonPeriodTime(2, days: [day], classes: [cls], visibility: false), "09:50〜10:35")
             }
         }
     }
@@ -139,11 +139,11 @@ final class TimetableClockEvidenceTests: XCTestCase {
         for kind in SpecialScheduleKind.allCases {
             for (periods, expected) in [("1", "08:50〜09:35"), ("2", "09:50〜10:35")] {
                 let s = schedule([source(kind)], periods: periods)
-                let block = try XCTUnwrap(s.blocks(on: day, className: cls, international: false).first { if case .change = $0.content { return true }; return false })
+                let block = try XCTUnwrap(s.blocks(on: day, className: cls, visibility: false).first { if case .change = $0.content { return true }; return false })
                 XCTAssertEqual(s.cardTime(block, on: day, className: cls), expected)
             }
             let s = schedule([source(kind, recorded: nil)], periods: "1,2")
-            let block = try XCTUnwrap(s.blocks(on: day, className: cls, international: false).first)
+            let block = try XCTUnwrap(s.blocks(on: day, className: cls, visibility: false).first)
             XCTAssertEqual(s.cardTime(block, on: day, className: cls), "08:50〜10:35")
             XCTAssertTrue(s.isInProgress(block, on: day, className: cls, now: instant("10:25")))
         }
@@ -153,7 +153,7 @@ final class TimetableClockEvidenceTests: XCTestCase {
                         [source(.exam), source(.examReturn, recorded: "08:50〜10:30")],
                         [source(.exam), source(.examReturn, recorded: nil, known: false)]] {
             let s = schedule(sources, periods: "1,2")
-            let block = try XCTUnwrap(s.blocks(on: day, className: cls, international: false).first)
+            let block = try XCTUnwrap(s.blocks(on: day, className: cls, visibility: false).first)
             let equal = sources[0].lessons[0].timeRange == sources[1].lessons[0].timeRange
             XCTAssertEqual(s.cardTime(block, on: day, className: cls), equal ? "08:50〜10:20" : nil)
             if !equal { XCTAssertFalse(s.isInProgress(block, on: day, className: cls, now: instant("09:00"))) }
@@ -178,7 +178,7 @@ final class TimetableClockEvidenceTests: XCTestCase {
                         names: .init(subject: sameNames || period == first ? "架空科目A" : "架空科目B"), sourceText: "架空原文", page: 1) }
                     let pdf = PDFAnalysis(kind: .timetable, sourceDigest: "fictional", sourceName: "fictional.pdf", parsedAt: Date(), schoolYear: 2032, term: "前期", lessons: lessons, events: [], notices: [])
                     let s = TimetableDaySchedule(timetable: pdf, changes: nil, events: nil, specials: [], includesChanges: true, customTimes: custom)
-                    let blocks = s.blocks(on: day, className: cls, international: false)
+                    let blocks = s.blocks(on: day, className: cls, visibility: false)
                     XCTAssertEqual(blocks.count, sameNames ? 1 : 2)
                     XCTAssertEqual(blocks.contains { s.isInProgress($0, on: day, className: cls, now: instant(gap)) }, expected)
                     if let block = blocks.first {

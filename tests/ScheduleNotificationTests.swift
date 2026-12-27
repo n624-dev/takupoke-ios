@@ -370,19 +370,18 @@ final class ScheduleNotificationTests: XCTestCase {
         let rules = try JSONDecoder().decode(MappingRules.self, from: JSONSerialization.data(withJSONObject: [
             "subjects": [["alias": "留 架空略号B", "fullName": "架空科目B", "classes": ["3_XY"], "internationalStudent": true]],
             "teachers": [], "rooms": [], "teacherContexts": []]))
-        let mapping = SavedMapping(revision: "fictional", version: "v1", schemaVersion: 1,
-            archiveETag: "", archiveSHA256: "fictional-rules", publishedAt: "", fetchedAt: Date(), rules: rules)
+        let mapping = try SchoolNames(rules: rules)
         let available = Snapshot.Availability(changes: .available, specials: [:])
         func row(_ subject: String, period: String = "1") -> ScheduleChange {
             .init(change_date: today.iso8601, class_name: "3_XY", period: period, before_subject: "",
                   after_subject: subject, teacher: "", room: "", note: "", raw_text: "", canonical_text: "")
         }
-        func state(_ rows: [ScheduleChange], international: Bool, mapping: SavedMapping?) -> (Set<Snapshot.Change>, Snapshot.ChangeScope) {
+        func state(_ rows: [ScheduleChange], international: Bool, mapping: SchoolNames?) -> (Set<Snapshot.Change>, Snapshot.ChangeScope) {
             let values = Dictionary(uniqueKeysWithValues: rows.map { (Snapshot.Change.from($0), $0) })
             return (Set(values.keys), .init(visibility: .init(rows: values, mapping: mapping), international: international))
         }
         func reconcile(_ previous: Snapshot, _ rows: [ScheduleChange], international: Bool = false,
-                       using mapping: SavedMapping? = nil) throws -> Snapshot {
+                       using mapping: SchoolNames? = nil) throws -> Snapshot {
             let (rows, scope) = state(rows, international: international, mapping: mapping)
             return try previous.reconciling(changes: rows, specials: [:], availability: available, today: today,
                 classes: ["3_XY"], changesEnabled: true, specialsEnabled: false, scope: scope)

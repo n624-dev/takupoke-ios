@@ -675,11 +675,11 @@ extension CountdownTests {
         let schedule = TimetableDaySchedule(timetable: nil, changes: changes, events: nil,
             specials: [examSource, returnSource], includesChanges: true)
         let rule: (String, String, Int?) -> Bool = { subject, _, _ in subject == "架空限定科目" }
-        XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: ["1_1", "1_IT"], international: false, matchedByRule: rule),
+        XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: ["1_1", "1_IT"], visibility: false, matchedByRule: rule),
                        ["架空通常試験", "架空変更後"])
-        XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: ["1_IT"], international: true, matchedByRule: rule),
+        XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: ["1_IT"], visibility: true, matchedByRule: rule),
                        ["架空変更後", "架空限定科目"])
-        XCTAssertTrue(schedule.examSubjects(on: schoolDay, classes: ["2_IT"], international: false).isEmpty)
+        XCTAssertTrue(schedule.examSubjects(on: schoolDay, classes: ["2_IT"], visibility: false).isEmpty)
     }
 
     func testClassExamSubjectsAndCommonClockUseTheConfirmedSharedLessonProjection() {
@@ -721,12 +721,12 @@ extension CountdownTests {
                 var expected = isCancelled ? [] : ["架空確定変更"]
                 if !isShared { expected.append("架空前回変更") }
                 expected.append("架空別時限試験")
-                XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: selection, international: false), expected)
-                XCTAssertEqual(schedule.commonPeriodTime(1, days: [schoolDay], classes: selection, international: false),
+                XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: selection, visibility: false), expected)
+                XCTAssertEqual(schedule.commonPeriodTime(1, days: [schoolDay], classes: selection, visibility: false),
                                isShared ? currentTime : nil)
-                XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: ["1_IT"], international: false),
+                XCTAssertEqual(schedule.examSubjects(on: schoolDay, classes: ["1_IT"], visibility: false),
                                ["架空前回変更", "架空別時限試験"])
-                XCTAssertEqual(schedule.commonPeriodTime(1, days: [schoolDay], classes: ["1_IT"], international: false),
+                XCTAssertEqual(schedule.commonPeriodTime(1, days: [schoolDay], classes: ["1_IT"], visibility: false),
                                previousTime)
             }
         }

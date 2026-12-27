@@ -30,7 +30,7 @@ extension MappingRules {
     /// Split only trailing metadata confirmed by the installed mapping. A
     /// subject component such as 「架空科目X（分野A）」 remains part of the subject.
     /// The last parenthesis of a field, full- or half-width: 「架空科目A（架空教員A）」 → (架空科目A, 架空教員A).
-    private static func suffix(_ value: String) -> (subject: String, token: String)? {
+    static func suffix(_ value: String) -> (subject: String, token: String)? {
         guard let closing = value.last, closing == ")" || closing == "）" else { return nil }
         let opening: Character = closing == ")" ? "(" : "（"
         var depth = 0

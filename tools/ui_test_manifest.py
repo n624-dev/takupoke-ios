@@ -33,7 +33,7 @@ FIXTURE_SOURCES = (
     "ApplicationFixture+Changes.swift",
     "ApplicationFixture+Events.swift",
     "ApplicationFixture+Grid.swift",
-    "ApplicationFixture+MappingWarnings.swift",
+    "ApplicationFixture+DistributedData.swift",
     "ApplicationFixture+MaterialWarnings.swift",
     "ApplicationFixture+PersonalEvents.swift",
     "ApplicationFixture+ServiceWarnings.swift",
@@ -125,7 +125,6 @@ PERFORMANCE_PROBE_GROUPS = {
     "workbook-performance": (PERFORMANCE_PROBE_TESTS[0],),
     "status-performance": (PERFORMANCE_PROBE_TESTS[1],),
     "mapping-performance": (PERFORMANCE_PROBE_TESTS[2],),
-    "mapping-performance-baseline": (PERFORMANCE_PROBE_TESTS[2],),
 }
 
 WARNING_NETWORK_TESTS = (
@@ -225,7 +224,8 @@ PROBE_GROUPS = {
     "warning-recovery": RECOVERY_WARNING_TESTS,
     "warning-service": SERVICE_WARNING_TESTS,
     "warning-picker": ("testSetupAndMaterialsCancelTheNativeFilePicker",),
-    "warning-mapping": ("testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate",),
+    "campus-links": ("testCampusLinksAppearAtSchoolAndStayAwayFromIt",),
+    "art-elective": ("testArtElectiveChoiceNarrowsTheTimetable",),
     "warning-boundaries": WARNING_BOUNDARY_TESTS,
     "warning-timetable-boundary": (TIMETABLE_WARNING_TEST,),
     "warning-dark-standard-size": DARK_STANDARD_SIZE_TESTS,
@@ -374,7 +374,8 @@ SHARDS = {
         "testMaterialsExplainPartialRecoveryAndKeepTheHealthyDocument",
         "testPreviouslySavedScopeAndLegacyTimetableWarningsAreReadable",
         "testFirstTimetableAcquisitionFailureExplainsReselection",
-        "testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate",
+        "testCampusLinksAppearAtSchoolAndStayAwayFromIt",
+        "testArtElectiveChoiceNarrowsTheTimetable",
         "testSetupAndMaterialsCancelTheNativeFilePicker",
         "testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation",
         "testMainTabsStayReadableInPortraitAndLandscape",

@@ -96,6 +96,15 @@ final class ApplicationData: ObservableObject {
                           homeClock.$epoch.map { _ in () }.eraseToAnyPublisher()] {
             publisher.sink { [weak self] in self?.scheduleWidgetSnapshot() }.store(in: &observations)
         }
+        // The names are made from the timetable files and the syllabus.
+        for publisher in [materials.$state.map { _ in () }.eraseToAnyPublisher(), materials.$ready.map { _ in () }.eraseToAnyPublisher(),
+                          materials.$failed.map { _ in () }.eraseToAnyPublisher(),
+                          specialSchedules.$records.map { _ in () }.eraseToAnyPublisher(), specialSchedules.$ready.map { _ in () }.eraseToAnyPublisher(),
+                          specialSchedules.$failed.map { _ in () }.eraseToAnyPublisher(),
+                          syllabus.$current.map { _ in () }.eraseToAnyPublisher(), syllabus.$ready.map { _ in () }.eraseToAnyPublisher(),
+                          syllabus.$failed.map { _ in () }.eraseToAnyPublisher()] {
+            publisher.sink { [weak self] in self?.scheduleNames() }.store(in: &observations)
+        }
         mappings.$current.sink { [weak self] _ in
             self?.checkCountdownWhenActive()
             self?.checkNotificationsWhenActive()
@@ -106,6 +115,7 @@ final class ApplicationData: ObservableObject {
             .map { _ in
                 let defaults = UserDefaults.standard
                 return [defaults.string(forKey: "timetableSelectedClasses") ?? "", String(defaults.bool(forKey: "timetableInternationalStudent")),
+                        defaults.string(forKey: ArtElective.storageKey) ?? "",
                         // #251: the changes widget follows the changes list's classes.
                         defaults.string(forKey: "timetableChangeClasses") ?? "",
                         defaults.string(forKey: ChangeNormalizer.schoolYearSettingKey) ?? "",
@@ -116,6 +126,36 @@ final class ApplicationData: ObservableObject {
                 self?.checkNotificationsWhenActive()
                 self?.scheduleWidgetSnapshot()
             }.store(in: &observations)
+    }
+
+    private var namesScheduled = false
+
+    /// The publishers fire before the new value is stored, so the names follow once it is.
+    private func scheduleNames() {
+        guard !namesScheduled else { return }
+        namesScheduled = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.namesScheduled = false
+            self.updateNames()
+        }
+    }
+
+    /// Waits for every source to be read, or to have failed, so the names are not made twice at launch.
+    private func updateNames() {
+        guard loadedPeriod != nil, materials.ready || materials.failed, specialSchedules.ready || specialSchedules.failed,
+              syllabus.ready || syllabus.failed else { return }
+        mappings.update(from: .init(
+            key: .init(materials: materials.scheduleGeneration, specials: specialSchedules.scheduleGeneration,
+                       syllabus: syllabus.current?.revision, schoolYear: SchoolDate.today().schoolYear),
+            timetable: materials.state.pdfAnalyses?[MaterialKind.timetable.rawValue], changes: materials.state.changeAnalysis,
+            specials: specialSchedules.scheduleAnalyses, syllabus: syllabus.current?.data))
+    }
+
+    /// The names of what is saved now, for work that decides with them once.
+    private func currentNames() async {
+        updateNames()
+        await mappings.waitUntilCurrent()
     }
 
     private var widgetSnapshotScheduled = false
@@ -212,6 +252,8 @@ final class ApplicationData: ObservableObject {
             guard let self else { return }
             // A change during drainPending must be able to enqueue the next input.
             self.notificationCheckScheduled = false
+            guard self.readyForCurrentPeriod, UIApplication.shared.applicationState == .active else { return }
+            await self.currentNames()
             guard self.readyForCurrentPeriod, UIApplication.shared.applicationState == .active,
                   let period = self.loadedPeriod else { return }
             await self.notifications.reconcile(state: self.materials.state, records: self.specialSchedules.records,
@@ -342,19 +384,17 @@ final class ApplicationData: ObservableObject {
         mappings.resumeAfterRetention()
         times.resumeAfterRetention()
         syllabus.resumeAfterRetention()
-        // These read on their own queues, alongside the saved names and times.
+        // These read on their own queues, alongside the saved syllabus and times.
         materials.loadIfNeeded()
         specialSchedules.loadIfNeeded()
-        if !mappings.ready || !schoolEvents.ready || !times.ready || !syllabus.ready {
+        if !schoolEvents.ready || !times.ready || !syllabus.ready {
             // Keep the initial loading row until the timetable can use the saved
-            // names and times. A retry must not dismantle an existing tab.
+            // times. A retry must not dismantle an existing tab.
             if opening { ready = false }
             let generation = mappings.generation
-            mappings.beginLoading()
             schoolEvents.beginLoading()
             times.beginLoading()
             syllabus.beginLoading()
-            await mappings.waitForLoad()
             await schoolEvents.waitForLoad()
             await times.waitForLoad()
             await syllabus.waitForLoad()
@@ -369,14 +409,13 @@ final class ApplicationData: ObservableObject {
         // Changes that arrived while `ready` was closed were dropped; do not wait for the checks below.
         checkNotificationsWhenActive()
         scheduleWidgetSnapshot()
-        mappings.checkAtStartup()
+        scheduleNames()
         if UIApplication.shared.applicationState != .background { setFileMonitoring(true) }
-        if !account.busy {
-            async let linkCheck: Void = links.refresh()
-            async let timeCheck: Void = times.check()
-            async let syllabusCheck: Void = syllabus.check()
-            _ = await (linkCheck, timeCheck, syllabusCheck)
-        }
+        Task.detached(priority: .utility) { MappingModel.removeDownloadedNames() }
+        async let linkCheck: Void = links.refresh()
+        async let timeCheck: Void = checkTimes()
+        async let syllabusCheck: Void = syllabus.refresh()
+        _ = await (linkCheck, timeCheck, syllabusCheck)
         checkNotificationsWhenActive()
     }
 
@@ -422,17 +461,17 @@ final class ApplicationData: ObservableObject {
             self.syllabus.resumeAfterRetention()
             let generation = self.mappings.generation
             self.setFileMonitoring(false)
-            // The protected endpoints are never downloaded or authenticated
-            // here; only their public revisions are checked.
+            // Lesson times need the school account, so only their public revision is checked here.
             async let materials = self.materials.refreshInBackground()
             async let specials = self.specialSchedules.refreshInBackground()
             async let events = self.schoolEvents.refreshInBackground()
-            async let revisions: Void = self.checkRevisionsInBackground()
+            async let distributed: Void = self.refreshDistributedDataInBackground()
             async let calendars: Void = WidgetSnapshotBuilder.refreshRegisteredCalendars()
-            _ = await (materials, specials, events, revisions, calendars)
+            _ = await (materials, specials, events, distributed, calendars)
             if !Task.isCancelled, generation == self.mappings.generation,
                UIApplication.shared.isProtectedDataAvailable, let period = self.loadedPeriod, period == .current() {
                 if opening { self.ready = true }
+                await self.currentNames()
                 self.updateCountdown()
                 async let scheduleNotices: Void = self.notifications.reconcile(state: self.materials.state,
                     records: self.specialSchedules.records, sources: self.specialSchedules.sources, period: period,
@@ -460,13 +499,16 @@ final class ApplicationData: ObservableObject {
             : task.isCancelled ? .interrupted : .completed)
     }
 
-    private func checkRevisionsInBackground() async {
-        guard !account.busy else { return }
+    /// The sign-in for the lesson times checks their revision itself.
+    private func checkTimes() async {
+        if !account.busy { await times.check() }
+    }
+
+    private func refreshDistributedDataInBackground() async {
         guard !Task.isCancelled else { return }
         async let links: Void = self.links.refresh()
-        async let mappings: Void = self.mappings.checkInBackground()
-        async let times: Void = self.times.check()
-        async let syllabus: Void = self.syllabus.check()
-        _ = await (links, mappings, times, syllabus)
+        async let times: Void = checkTimes()
+        async let syllabus: Void = self.syllabus.refresh()
+        _ = await (links, times, syllabus)
     }
 }

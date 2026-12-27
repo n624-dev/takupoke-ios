@@ -101,8 +101,11 @@ struct DistributedRevisionConfirmation: Codable, Equatable {
 }
 
 enum MappingError: Error, LocalizedError {
-    case invalidPackage, invalidResponse, authentication, unavailable, storage, changedDuringDownload
+    case invalidPackage, invalidResponse, authentication, unavailable, storage
     case authenticationTimedOut, authenticationNetwork
+
+    /// The other cases are explained by the data they concern.
+    var errorDescription: String? { authenticationFailureDescription }
 
     var authenticationFailureDescription: String? {
         switch self {
@@ -110,17 +113,6 @@ enum MappingError: Error, LocalizedError {
         case .authenticationTimedOut: return NSLocalizedString("認証の待ち時間を超えました。", comment: "User-facing name mappings or authentication error.")
         case .authenticationNetwork: return NSLocalizedString("認証サービスに接続できませんでした。", comment: "User-facing name mappings or authentication error.")
         default: return nil
-        }
-    }
-
-    var errorDescription: String? {
-        switch self {
-        case .invalidPackage: return NSLocalizedString("名称データの形式または整合性を確認できませんでした。", comment: "User-facing name mappings or authentication error.")
-        case .invalidResponse: return NSLocalizedString("名称データの配信応答を確認できませんでした。", comment: "User-facing name mappings or authentication error.")
-        case .authentication, .authenticationTimedOut, .authenticationNetwork: return authenticationFailureDescription
-        case .unavailable: return NSLocalizedString("名称データを取得できませんでした。", comment: "User-facing name mappings or authentication error.")
-        case .storage: return NSLocalizedString("名称データを保存できませんでした。", comment: "User-facing name mappings or authentication error.")
-        case .changedDuringDownload: return NSLocalizedString("取得中に名称データが更新されました。もう一度お試しください。", comment: "User-facing name mappings or authentication error.")
         }
     }
 }
@@ -156,17 +148,6 @@ struct ChangePresentation: Equatable {
             teacher: change.teacher.isEmpty ? parsed.teacher : change.teacher,
             room: change.room.isEmpty ? parsed.room : change.room))
     }
-}
-
-struct SavedMapping: Codable, Equatable {
-    let revision: String
-    let version: String
-    let schemaVersion: Int
-    let archiveETag: String
-    let archiveSHA256: String
-    let publishedAt: String
-    let fetchedAt: Date
-    let rules: MappingRules
 }
 
 /// A candidate belongs to one period of the selected row, even when that row

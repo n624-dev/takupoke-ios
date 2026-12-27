@@ -27,7 +27,7 @@ extension TimetableScheduleTests {
             let schedule = TimetableDaySchedule(timetable: normal, changes: analysis,
                 events: nil, specials: [], includesChanges: true)
             for date in [day, try XCTUnwrap(day.addingDays(7))] {
-                let blocks = schedule.blocks(on: date, className: "1_A", international: false,
+                let blocks = schedule.blocks(on: date, className: "1_A", visibility: false,
                     matchedByRule: match)
                 XCTAssertEqual(blocks.count, 1)
                 let block = try XCTUnwrap(blocks.first)
@@ -37,9 +37,9 @@ extension TimetableScheduleTests {
                 XCTAssertEqual(block.endPeriod, 2)
                 XCTAssertEqual(schedule.cardTime(block, on: date, className: "1_A"), "08:50〜10:20")
                 XCTAssertEqual(schedule.commonPeriodTime(1, days: [date], classes: ["1_A"],
-                    international: false, matchedByRule: match), "08:50〜09:35")
+                    visibility: false, matchedByRule: match), "08:50〜09:35")
             }
-            let included = schedule.blocks(on: day, className: "1_A", international: true,
+            let included = schedule.blocks(on: day, className: "1_A", visibility: true,
                 matchedByRule: match)
             guard case .change(let visible) = try XCTUnwrap(included.first).content else {
                 return XCTFail("Expected the explicit international display to include the cancellation")
@@ -67,7 +67,7 @@ extension TimetableScheduleTests {
                 defaultYear: 2032, parsedAt: Date(timeIntervalSince1970: 0), records: records)
             let schedule = TimetableDaySchedule(timetable: normal, changes: analysis,
                 events: nil, specials: [], includesChanges: true)
-            let cards = schedule.blocks(on: day, className: "1_A", international: false)
+            let cards = schedule.blocks(on: day, className: "1_A", visibility: false)
             XCTAssertEqual(cards.count, 1)
             guard case .change(let selected) = try XCTUnwrap(cards.first).content else {
                 return XCTFail("Expected an ordinary change to remain authoritative")
@@ -92,7 +92,7 @@ extension TimetableScheduleTests {
                     spanStart: 1, spanEnd: 1, timeRange: "09:00〜09:40", lines: ["架空科目E"], page: 1)])
             let schedule = TimetableDaySchedule(timetable: normal, changes: changes,
                 events: nil, specials: [source], includesChanges: true)
-            let cards = schedule.blocks(on: day, className: "1_A", international: false)
+            let cards = schedule.blocks(on: day, className: "1_A", visibility: false)
             XCTAssertEqual(cards.count, 1)
             guard case .special(let item) = try XCTUnwrap(cards.first).content else {
                 return XCTFail("Expected the special document to keep its precedence")
@@ -101,8 +101,8 @@ extension TimetableScheduleTests {
             XCTAssertEqual(item.lesson.subject, "架空科目E")
             XCTAssertEqual(cards.first?.endPeriod, 1)
             XCTAssertEqual(schedule.commonPeriodTime(1, days: [day], classes: ["1_A"],
-                international: false), "09:00〜09:40")
-            XCTAssertNil(schedule.commonPeriodTime(2, days: [day], classes: ["1_A"], international: false))
+                visibility: false), "09:00〜09:40")
+            XCTAssertNil(schedule.commonPeriodTime(2, days: [day], classes: ["1_A"], visibility: false))
         }
     }
 
@@ -118,7 +118,7 @@ extension TimetableScheduleTests {
             events: [PDFSchoolEvent(date: saturday.iso8601, scope: "共通", title: "架空曜日振替A", page: 0,
                 classification: .init(type: .weekdayOverride, scheduleDay: 1))], notices: [])
         let days = TimetableSchedule.displayedDays(weekStart: monday, classes: ["1_A"], timetable: normal,
-            changes: changes, events: events, includesChanges: true, isInternationalStudent: false)
+            changes: changes, events: events, includesChanges: true, visibility: false)
         XCTAssertTrue(days.contains(saturday))
         let cards = TimetableSchedule.blocks(on: saturday, className: "1_A", timetable: normal,
             changes: changes, includesChanges: true, events: events)
@@ -127,7 +127,7 @@ extension TimetableScheduleTests {
         XCTAssertEqual(cards.first?.endPeriod, 2)
         // Without a weekday override there is no normal Saturday lesson to invent.
         XCTAssertFalse(TimetableSchedule.displayedDays(weekStart: monday, classes: ["1_A"], timetable: normal,
-            changes: changes, events: nil, includesChanges: true, isInternationalStudent: false).contains(saturday))
+            changes: changes, events: nil, includesChanges: true, visibility: false).contains(saturday))
     }
 
     func testChangeRangesUseDatesWithoutDiscardingPastRows() throws {

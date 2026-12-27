@@ -41,7 +41,7 @@ final class TimetableTimesModel: ObservableObject {
         loader.start(read: { [directoryOverride] in
             try SavedRevisionFile<SavedTimetableTimes>.read(directory: directoryOverride, name: "TimetableTimes",
                                                   maximumBytes: 132 * 1024) { saved in
-                guard MappingPackage.validRevision(saved.revision) else { throw TimetableTimesError.storage }
+                guard MappingRevisionResult.isValidRevision(saved.revision) else { throw TimetableTimesError.storage }
                 _ = try saved.data.validated()
                 return .init(revision: saved.revision, acquiredAt: saved.fetchedAt)
             }

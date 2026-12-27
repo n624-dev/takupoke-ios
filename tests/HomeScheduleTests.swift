@@ -90,13 +90,13 @@ final class HomeScheduleTests: XCTestCase {
         var normal = timetable()
         var third = normal.lessons[1]; third.period = 3; normal.lessons.append(third)
         let plain = TimetableDaySchedule(timetable:normal,changes:nil,events:nil,specials:[],includesChanges:true)
-        let block = try XCTUnwrap(plain.blocks(on:day,className:fixtureClass,international:false).first)
+        let block = try XCTUnwrap(plain.blocks(on:day,className:fixtureClass,visibility:false).first)
         XCTAssertEqual(plain.activityMinuteRanges(block,on:day,className:fixtureClass),[530..<575,575..<620,630..<675])
         XCTAssertFalse(plain.isInProgress(block,on:day,className:fixtureClass,now:date("2032-04-05T10:25:00+09:00")))
         for kind in SpecialScheduleKind.allCases {
             let source = clockSource(kind,clocks:["08:50〜09:35","09:50〜10:35","10:50〜11:35"],joined:true)
             let schedule = TimetableDaySchedule(timetable:normal,changes:nil,events:nil,specials:[source],includesChanges:true)
-            let special = try XCTUnwrap(schedule.blocks(on:day,className:fixtureClass,international:false).first)
+            let special = try XCTUnwrap(schedule.blocks(on:day,className:fixtureClass,visibility:false).first)
             XCTAssertEqual(schedule.activityMinuteRanges(special,on:day,className:fixtureClass),[530..<695])
             XCTAssertTrue(schedule.isInProgress(special,on:day,className:fixtureClass,now:date("2032-04-05T10:25:00+09:00")))
         }
@@ -118,7 +118,7 @@ final class HomeScheduleTests: XCTestCase {
         let returns = clockSource(.examReturn, clocks: ["10:00〜10:20"])
         for sources in [[exam], [returns], [exam, returns], [returns, exam], [exam, clockSource(.examReturn, clocks: ["09:00〜09:40"])]] {
             let schedule = TimetableDaySchedule(timetable: timetable(), changes: nil, events: nil, specials: sources, includesChanges: true)
-            let blocks = schedule.blocks(on: day, className: fixtureClass, international: false)
+            let blocks = schedule.blocks(on: day, className: fixtureClass, visibility: false)
             XCTAssertEqual(blocks.count, sources.count)
             for block in blocks {
                 guard case .special(let item) = block.content else { return XCTFail("Expected special card") }
@@ -126,7 +126,7 @@ final class HomeScheduleTests: XCTestCase {
                 XCTAssertEqual(schedule.isInProgress(block, on: day, className: fixtureClass, now: date("2032-04-05T09:10:00+09:00")), item.timeRange == "09:00〜09:40")
             }
             let ambiguous = sources.count == 2 && sources[0].periodTimes != sources[1].periodTimes
-            let common = schedule.commonPeriodTime(1, days: [day], classes: [fixtureClass], international: false)
+            let common = schedule.commonPeriodTime(1, days: [day], classes: [fixtureClass], visibility: false)
             XCTAssertEqual(common, ambiguous ? nil : sources[0].periodTimes[1])
             let replacement = TimetableSchedule.GridBlock(startPeriod: 1, endPeriod: 1, content: .change(change()))
             XCTAssertEqual(schedule.cardTime(replacement, on: day, className: fixtureClass), common)
@@ -138,7 +138,7 @@ final class HomeScheduleTests: XCTestCase {
             let exam = clockSource(.exam, clocks: ["09:00〜09:20", "09:20〜09:40"], joined: joined)
             let returns = clockSource(.examReturn, clocks: ["10:00〜10:10", "10:10〜10:20"], joined: joined)
             let schedule = TimetableDaySchedule(timetable: timetable(), changes: nil, events: nil, specials: [exam, returns], includesChanges: true)
-            let blocks = schedule.blocks(on: day, className: fixtureClass, international: false)
+            let blocks = schedule.blocks(on: day, className: fixtureClass, visibility: false)
             XCTAssertEqual(blocks.count, 2)
             for block in blocks {
                 XCTAssertEqual(block.startPeriod, 1); XCTAssertEqual(block.endPeriod, 2)
@@ -155,7 +155,7 @@ final class HomeScheduleTests: XCTestCase {
             })
         let schedule = TimetableDaySchedule(timetable: timetable(), changes: nil, events: nil,
             specials: [missing, clockSource(.examReturn, clocks: ["10:00〜10:10", "10:10〜10:20"])], includesChanges: true)
-        let unknown = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, international: false).first)
+        let unknown = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, visibility: false).first)
         XCTAssertNil(schedule.cardTime(unknown, on: day, className: fixtureClass))
     }
 
@@ -170,7 +170,7 @@ final class HomeScheduleTests: XCTestCase {
                 }
                 let changed = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2032, parsedAt: Date(), records: rows)
                 let schedule = TimetableDaySchedule(timetable: nil, changes: changed, events: nil, specials: [source], includesChanges: true)
-                for block in schedule.blocks(on: day, className: fixtureClass, international: false) {
+                for block in schedule.blocks(on: day, className: fixtureClass, visibility: false) {
                     let expected = clocks[block.startPeriod-1].components(separatedBy: "〜")[0] + "〜" + clocks[block.endPeriod-1].components(separatedBy: "〜")[1]
                     XCTAssertEqual(schedule.cardTime(block, on: day, className: fixtureClass), expected)
                     if block.startPeriod > 1 { XCTAssertFalse(schedule.isInProgress(block, on: day, className: fixtureClass, now: date("2032-04-05T09:00:00+09:00"))) }
@@ -181,7 +181,7 @@ final class HomeScheduleTests: XCTestCase {
             let schedule = TimetableDaySchedule(timetable: timetable(), changes: nil, events: nil, specials: [missing], includesChanges: true)
             let fragment = TimetableSchedule.GridBlock(startPeriod: 2, endPeriod: 2, content: .special(TimetableSchedule.SpecialItem(kind: kind, lesson: missing.lessons[1], timeRange: missing.lessons[1].timeRange)))
             XCTAssertNil(schedule.cardTime(fragment, on: day, className: fixtureClass))
-            XCTAssertNil(schedule.commonPeriodTime(2, days: [day], classes: [fixtureClass], international: false))
+            XCTAssertNil(schedule.commonPeriodTime(2, days: [day], classes: [fixtureClass], visibility: false))
         }
     }
 
@@ -261,7 +261,7 @@ final class HomeScheduleTests: XCTestCase {
     func testAllDayKeepsEndedMergedLessonsAndChecksExactClockBoundaries() throws {
         let schedule = TimetableDaySchedule(timetable: timetable(), changes: changes([]), events: nil,
                                             specials: [], includesChanges: true)
-        let blocks = schedule.blocks(on: day, className: fixtureClass, international: false)
+        let blocks = schedule.blocks(on: day, className: fixtureClass, visibility: false)
         XCTAssertEqual(blocks.count, 1)
         let block = try XCTUnwrap(blocks.first)
         XCTAssertEqual(block.endPeriod, 2)
@@ -272,7 +272,7 @@ final class HomeScheduleTests: XCTestCase {
         }
         XCTAssertFalse(schedule.isInProgress(block, on: day, className: fixtureClass,
             now: date("2032-04-06T09:00:00+09:00")))
-        XCTAssertEqual(schedule.blocks(on: day, className: fixtureClass, international: false).count, 1)
+        XCTAssertEqual(schedule.blocks(on: day, className: fixtureClass, visibility: false).count, 1)
     }
 
     func testChangesWinAndCancellationIsNeverInProgress() throws {
@@ -280,7 +280,7 @@ final class HomeScheduleTests: XCTestCase {
         let makeup = change()
         let schedule = TimetableDaySchedule(timetable: timetable(), changes: changes([cancelled, makeup]),
                                             events: nil, specials: [], includesChanges: true)
-        let block = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, international: false).first)
+        let block = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, visibility: false).first)
         guard case .change(let visible) = block.content else { return XCTFail("Expected change") }
         XCTAssertEqual(visible, makeup)
         XCTAssertTrue(schedule.isInProgress(block, on: day, className: fixtureClass,
@@ -290,7 +290,7 @@ final class HomeScheduleTests: XCTestCase {
                                              now: date("2032-04-05T09:00:00+09:00")))
         let normalMode = TimetableDaySchedule(timetable: timetable(), changes: changes([makeup]), events: nil,
                                               specials: [], includesChanges: false)
-        guard case .normal = try XCTUnwrap(normalMode.blocks(on: day, className: fixtureClass, international: false).first).content
+        guard case .normal = try XCTUnwrap(normalMode.blocks(on: day, className: fixtureClass, visibility: false).first).content
         else { return XCTFail("Expected normal mode to remain independent") }
     }
 
@@ -299,12 +299,12 @@ final class HomeScheduleTests: XCTestCase {
             let source = special(kind)
             let schedule = TimetableDaySchedule(timetable: timetable(), changes: changes([]), events: nil,
                                                 specials: [source], includesChanges: true)
-            let block = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, international: false).first)
+            let block = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, visibility: false).first)
             XCTAssertEqual(block.endPeriod, 2)
             XCTAssertEqual(schedule.cardTime(block, on: day, className: fixtureClass), "09:10〜09:50")
             let updated = TimetableDaySchedule(timetable: timetable(), changes: changes([change()]), events: nil,
                                                specials: [source], includesChanges: true)
-            let replacement = try XCTUnwrap(updated.blocks(on: day, className: fixtureClass, international: false).first)
+            let replacement = try XCTUnwrap(updated.blocks(on: day, className: fixtureClass, visibility: false).first)
             XCTAssertEqual(updated.cardTime(replacement, on: day, className: fixtureClass), "09:10〜09:50")
             XCTAssertFalse(updated.isInProgress(replacement, on: day, className: fixtureClass,
                                                 now: date("2032-04-05T09:00:00+09:00")))
@@ -317,7 +317,7 @@ final class HomeScheduleTests: XCTestCase {
         for tag in ["テスト", "テスト返却"] {
             let schedule = TimetableDaySchedule(timetable: timetable(), changes: changes([change()]),
                                                 events: events(tag), specials: [], includesChanges: true)
-            let block = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, international: false).first)
+            let block = try XCTUnwrap(schedule.blocks(on: day, className: fixtureClass, visibility: false).first)
             XCTAssertNil(schedule.cardTime(block, on: day, className: fixtureClass))
             XCTAssertFalse(schedule.isInProgress(block, on: day, className: fixtureClass,
                                                 now: date("2032-04-05T09:00:00+09:00")))
@@ -341,14 +341,14 @@ final class HomeScheduleTests: XCTestCase {
                                            specials: [], includesChanges: true)
         XCTAssertTrue(holiday.missingMessages(on: day, className: fixtureClass).isEmpty)
         XCTAssertTrue(holiday.missingDocuments(on: day, className: fixtureClass).isEmpty)
-        XCTAssertTrue(holiday.blocks(on: day, className: fixtureClass, international: false).isEmpty)
+        XCTAssertTrue(holiday.blocks(on: day, className: fixtureClass, visibility: false).isEmpty)
     }
 
     func testMappedInternationalSubjectFilterIsShared() {
         let schedule = TimetableDaySchedule(timetable: timetable(), changes: changes([]), events: nil,
                                             specials: [], includesChanges: true)
         let match: (String, String, Int?) -> Bool = { subject, className, _ in subject == "架空科目A" && className == "1_ZZ" }
-        XCTAssertTrue(schedule.blocks(on: day, className: fixtureClass, international: false, matchedByRule: match).isEmpty)
-        XCTAssertEqual(schedule.blocks(on: day, className: fixtureClass, international: true, matchedByRule: match).count, 1)
+        XCTAssertTrue(schedule.blocks(on: day, className: fixtureClass, visibility: false, matchedByRule: match).isEmpty)
+        XCTAssertEqual(schedule.blocks(on: day, className: fixtureClass, visibility: true, matchedByRule: match).count, 1)
     }
 }

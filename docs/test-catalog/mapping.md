@@ -1,7 +1,7 @@
-# 名称対応・パッケージ・認証取得
+# 正式名称・教室の凡例・学校アカウントの認証
 
 対応関係・宣言名・実行方法のSHA-256：
-`31c742515e7472766d4a4c4fe26318bf909a8ccd569510e0849c94cf28ef93f6`
+`3183b964e14c4786dc133cc36dd1ba2c5defbe003ffac52b2a6156e713e6d766`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -9,7 +9,6 @@
 bash tools/test-parsing.sh
 python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
-TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh
 ```
 
 ## 変更時に確認するソース
@@ -18,12 +17,11 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - [Takupoke/MappingModel.swift](../../Takupoke/MappingModel.swift)
 - [Takupoke/MappingModels.swift](../../Takupoke/MappingModels.swift)
 - [Takupoke/MappingOIDC.swift](../../Takupoke/MappingOIDC.swift)
-- [Takupoke/MappingPackage.swift](../../Takupoke/MappingPackage.swift)
 - [Takupoke/MappingRules+Changes.swift](../../Takupoke/MappingRules+Changes.swift)
 - [Takupoke/MappingRules.swift](../../Takupoke/MappingRules.swift)
 - [Takupoke/MappingService.swift](../../Takupoke/MappingService.swift)
-- [Takupoke/MappingSettingsView.swift](../../Takupoke/MappingSettingsView.swift)
-- [Takupoke/MappingStore.swift](../../Takupoke/MappingStore.swift)
+- [Takupoke/RoomLegend.swift](../../Takupoke/RoomLegend.swift)
+- [Takupoke/SchoolNames.swift](../../Takupoke/SchoolNames.swift)
 
 ## [tests/BoundedHTTPResponseTests.swift](../../tests/BoundedHTTPResponseTests.swift)
 
@@ -35,22 +33,15 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testDeadlineEndsAnIntermittentTransferBeforeItsLateCompletion`
 - `testExplicitCancellationRemainsDistinctFromDeadlineAndAllowsAnotherRead`
 
-## [tests/MappingPackageTests.swift](../../tests/MappingPackageTests.swift)
+## [tests/MappingRuleApplicationTests.swift](../../tests/MappingRuleApplicationTests.swift)
 
-- `testResetDuringLoadDiscardsSnapshotAndBlocksLateReadsUntilResumed`
-- `testValidatedPackageAppliesExactRulesWithoutChangingSourceNames`
-- `testListSelectionResolvesExplicitAndInferredSubjectsThroughInstalledMappings`
-- `testInvalidNewPackageCannotReplaceSavedPackage`
-- `testDuplicateExactRuleIsRejected`
+- `testRulesApplyExactlyWithoutChangingSourceNames`
 - `testInternationalStudentMarkerAlsoMatchesUnmarkedSubjectInMappedClass`
 - `testChangeFieldSeparatesOnlyMappedTrailingTeacherAndRoom`
 - `testChangePresentationSeparatesBothSidesAndKeepsSourceFields`
 - `testContextualTeacherSplitsOnlyMatchingYearClassAndSubject`
 - `testChangeShortSubjectUsesOnlyOneAliasFromSameClass`
 - `testScopedInternationalRuleSurvivesGenericExactAliasBeforeLessonReplacement`
-- `testCorruptMappingPayloadAllowsRepairAndFailuresPreserveItsBytes`
-- `testUnreadableMappingDatabaseCanBeReacquiredWithoutDiscardingItsOriginalBytes`
-- `testMappingDatabaseReplacementProtectsChangedFilesAndLeavesSidecarsAlone`
 
 ## [tests/MappingRulesTests.swift](../../tests/MappingRulesTests.swift)
 
@@ -76,14 +67,39 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testCancellationAndMakeupInTheSamePlaceShareOneListRow`
 - `testChangesOnADayAreOrderedByPeriodNumber`
 
+## [tests/SchoolNamesTests.swift](../../tests/SchoolNamesTests.swift)
+
+- `testAbbreviationsBecomeTheOnlyMatchingFullNames`
+- `testAmbiguousAndUnknownNamesKeepTheFileSpelling`
+- `testReturnTimetableUsesItsOwnNotesWhenTheyDiffer`
+- `testChangeRowsAreSeparatedByTheKnownNames`
+- `testFirstYearSubjectsWithADepartmentSuffixAndTheElective`
+- `testRevisionFollowsShownNamesAndNotTheOrderOfTheFile`
+- `testDepartmentsFollowTheYearTheClassEntered`
+
+## [tests/RoomLegendTests.swift](../../tests/RoomLegendTests.swift)
+
+- `testNotesUnderTheTableGiveRoomsAndElectives`
+- `testAMarkInsideTheTableAndASentenceAreNotNotes`
+- `testRowKeepsTheDrawingOrderWithinEachRun`
+- `testLimitsRejectOversizedNotes`
+
+## [tests/TimetableModelTests.swift](../../tests/TimetableModelTests.swift)
+
+- `testLinksModelSharesOneRequestAcrossWaiters`
+- `testNamesDownloadedByEarlierVersionsAreRemoved`
+- `testListSelectionResolvesExplicitAndInferredSubjectsThroughTheNames`
+- `testCorruptTimeCachesCanBeReplacedAndReopened`
+- `testFailedTimeDownloadsPreserveCorruptCacheAndOfferRetry`
+- `testUnavailableDirectoryAndFailedSaveNeverPublishSuccess`
+- `testDisjointChangeDetailsAndGridAgreeOnAffectedPeriods`
+
 ## [tests/MappingServiceTests.swift](../../tests/MappingServiceTests.swift)
 
-- `testRevisionCheckUsesConditionalRequestAndNoCredentials`
-- `testChangedRevisionDoesNotDownloadZip`
-- `testDifferentPrivateRevisionCannotBeAdopted`
+- `testARefusalKeepsItsReasonOnlyWhenItIsWanted`
 - `testBothRevisionEndpointsDistinguishMissingSameAndChangedData`
 - `testRevisionFailureIsNotReportedAsCurrentForEitherEndpoint`
-- `testNotModifiedRequiresMatchingValidatorForAllPrivateResources`
+- `testNotModifiedRequiresMatchingValidatorForAllDistributedData`
 
 ## [tests/LinksTests.swift](../../tests/LinksTests.swift)
 
@@ -95,7 +111,6 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testStableLinkRowInputsIncludeEveryRenderedValueAndActionOwner`
 - `testLateSearchTermsRemainMatchesWithExactPrefixAndSubstringPriority`
 - `testPreparedSearchPreservesRankingOrderAndCurrentVisibilityAcrossQueries`
-- `testAllPrivateResourceCombinationsUseOneAppropriateAuthentication`
 - `testMappingIDTokenChecksClaimsClockAndRealSignatureSeparately`
 - `testMappingAccessTokenCacheKeepsScopeAndExpirySeparate`
 - `testSyllabusDepartmentAddsDepartmentToDistributedLinkByID`
@@ -103,6 +118,10 @@ TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-perf
 - `testLinkOpeningModeUsesHTTPSOnlyAndKeepsOverrideTemporary`
 - `testRecommendationsRespectVisibilityAndAstroOrdering`
 - `testValidatesResponseBeforeAdoptingIt`
+- `testAnEmptyListIsValidOnlyInTheDividedFormatAndANoteIsShort`
+- `testOnlyTheServersOwnAnswerCountsAsOutsideTheSchoolNetwork`
+- `testBothListsBecomeOneWithoutRepeatingALink`
+- `testTheUndividedListStandsInForTheCampusOneUntilThatIsSaved`
 - `testWeakETagComparisonPreservesOpaqueEmbeddedMarker`
 - `test200304AndFailureKeepPreviousResult`
 - `testCacheReplacementOnlyAfterValidSave`

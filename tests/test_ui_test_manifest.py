@@ -999,7 +999,7 @@ enum SimulatorEventsYearFixture {
         long_runner = (
             "(matrix.probe_case == 'rows' || matrix.probe_case == 'warning-notification-denial' || "
             "matrix.probe_case == 'localization-notification-background' || "
-            "startsWith(matrix.probe_case, 'mapping-performance') || "
+            "matrix.probe_case == 'mapping-performance' || "
             "(matrix.ios == 26 && matrix.probe_case == 'yellow-contrast'))"
         )
         self.assertIn("timeout-minutes: ${{ " + long_runner + " && 45 || 30 }}", workflow)
@@ -1130,7 +1130,6 @@ enum SimulatorEventsYearFixture {
             "workbook-performance": "testLargeWorkbookAcceptsInputAndClosesDuringVerification",
             "status-performance": "testLargeServiceStatusDecodesWhileMainActorCanLeaveAndReload",
             "mapping-performance": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
-            "mapping-performance-baseline": "testMappingLookupWeekConstructionAndMemoryForSmallAndNearLimitRules",
         }
         self.assertEqual(manifest.PERFORMANCE_PROBE_GROUPS, {selector: (case,) for selector, case in expected.items()})
         for selector, case in expected.items():
@@ -1139,7 +1138,6 @@ enum SimulatorEventsYearFixture {
                 self.assertEqual(manifest.PROBE_GROUPS[selector], (case,))
                 self.assertNotIn(case, manifest.selected_tests("all"))
                 self.assertNotIn(case, manifest.RELAUNCH_PROBE_TESTS)
-        self.assertIn("matrix.probe_case == 'mapping-performance-baseline' && '1' || '0'", workflow)
 
     def test_performance_probe_rewrites_require_an_explicit_diagnostic(self):
         markers = {

@@ -173,20 +173,6 @@ final class LinksTests: XCTestCase {
         XCTAssertEqual(try replacement.search(normalizedQuery:query,excluding:[]).map(\.id),["new"])
     }
 
-    func testAllPrivateResourceCombinationsUseOneAppropriateAuthentication() {
-        // links = 1, mappings = 2, times = 4, syllabus = 8 (#253, served with the links permission).
-        for mask in 0..<16 {
-            let selection = AccountDataSelection(rawValue: mask)
-            let linksOnly = [1, 8, 9].contains(mask)
-            XCTAssertEqual(selection.permitsSchoolNetwork, linksOnly)
-            XCTAssertEqual(selection.scope.contains("links.read"), mask & 9 != 0)
-            XCTAssertEqual(selection.scope.contains("mapping.read"), mask & 6 != 0)
-            XCTAssertTrue(selection.acceptsAssurance(acr: "urn:takunin:assurance:strict", amr: ["microsoft"]))
-            XCTAssertEqual(selection.acceptsAssurance(acr: "urn:takunin:assurance:standard", amr: ["school_network"]), linksOnly)
-            XCTAssertFalse(selection.acceptsAssurance(acr: "urn:takunin:assurance:standard", amr: ["microsoft"]))
-        }
-    }
-
     func testMappingIDTokenChecksClaimsClockAndRealSignatureSeparately() throws {
         let signer = P256.Signing.PrivateKey()
         let issuer = "https://auth.example.invalid", client = "fictional-client", nonce = "fictional-nonce"
@@ -213,7 +199,7 @@ final class LinksTests: XCTestCase {
             return try JSONSerialization.data(withJSONObject: ["keys": [value.merging(changes) { _, new in new }]])
         }
         func check(_ jwt: String) throws -> MappingIDTokenVerification {
-            try MappingIDTokenVerification(jwt: jwt, issuer: issuer, clientID: client, nonce: nonce, selection: .all, now: now)
+            try MappingIDTokenVerification(jwt: jwt, issuer: issuer, clientID: client, nonce: nonce, now: now)
         }
 
         let verified = try check(token())
@@ -221,7 +207,8 @@ final class LinksTests: XCTestCase {
         try check(token(claims: ["iat": now + 30])).verifySignature(using: keys())
         let invalidClaims: [[String: Any]] = [["iss": "https://other.example.invalid"], ["aud": "other"], ["nonce": "other"],
                                              ["sub": ""], ["exp": now], ["exp": now + 601], ["iat": now + 31],
-                                             ["iat": now + 30, "exp": now + 30], ["amr": ["school_network"]]]
+                                             ["iat": now + 30, "exp": now + 30], ["amr": ["school_network"]],
+                                             ["acr": "urn:takunin:assurance:standard", "amr": ["school_network"]]]
         for claims in invalidClaims {
             XCTAssertThrowsError(try check(token(claims: claims)))
         }
@@ -326,13 +313,13 @@ final class LinksTests: XCTestCase {
             item(id: "not-recommended")
         ])
         let decoded = try LinksPayload.decode(JSONEncoder().encode(links))
-        XCTAssertEqual(decoded.recommendations(hiddenIDs: ["hidden-by-user"]).map(\.id),
+        XCTAssertEqual(LinksPayload.recommendations(in: decoded.categories, hiddenIDs: ["hidden-by-user"]).map(\.id),
                        ["first", "sort-first", "name-first", "name-second", "later"])
-        XCTAssertTrue(decoded.recommendations(hiddenIDs: Set(links.categories[0].buttons.map(\.id))).isEmpty)
+        XCTAssertTrue(LinksPayload.recommendations(in: decoded.categories, hiddenIDs: Set(links.categories[0].buttons.map(\.id))).isEmpty)
     }
 
-    private func payload(_ items: [LinkItem], version: String = "v1") -> LinksPayload {
-        LinksPayload(version: version, linksVersion: "sha256-" + String(repeating: "a", count: 64),
+    private func payload(_ items: [LinkItem], version: String = "v2", access: LinkAccess? = .everyone) -> LinksPayload {
+        LinksPayload(version: version, access: access, linksVersion: "sha256-" + String(repeating: "a", count: 64),
                      categories: [LinkCategory(id: "fictional-category", label: "架空カテゴリA",
                                                sortOrder: 1, buttons: items)])
     }
@@ -340,11 +327,77 @@ final class LinksTests: XCTestCase {
     func testValidatesResponseBeforeAdoptingIt() throws {
         let valid = payload([item(), item(id: "fictional-hidden", visible: false)])
         XCTAssertEqual(try LinksPayload.decode(JSONEncoder().encode(valid)), valid)
-        XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([item()], version: "v2"))))
+        XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([item()], version: "v1"))))
+        XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([item()], access: nil))))
+        XCTAssertNoThrow(try LinksPayload.decode(JSONEncoder().encode(payload([item()], version: "v1", access: nil))))
         XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([item(), item()]))))
         XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([item(href: "http://example.invalid")]))))
         XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([item(href: "https://user:pass@example.invalid")]))))
         XCTAssertEqual(try LinksPayload.decode(JSONEncoder().encode(payload([item(href: "jrshikoku://open")]))).categories.count, 1)
+    }
+
+    func testAnEmptyListIsValidOnlyInTheDividedFormatAndANoteIsShort() throws {
+        func list(_ version: String, _ access: LinkAccess?) -> LinksPayload {
+            LinksPayload(version: version, access: access, linksVersion: "sha256-" + String(repeating: "a", count: 64), categories: [])
+        }
+        XCTAssertNoThrow(try LinksPayload.decode(JSONEncoder().encode(list("v2", .campus))))
+        XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(list("v1", nil))))
+        var noted = item(); noted.note = "架空の注意"
+        XCTAssertEqual(try LinksPayload.decode(JSONEncoder().encode(payload([noted]))).categories[0].buttons[0].note, "架空の注意")
+        for note in ["", " 架空", String(repeating: "架", count: 61)] {
+            noted.note = note
+            XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([noted]))))
+        }
+    }
+
+    func testOnlyTheServersOwnAnswerCountsAsOutsideTheSchoolNetwork() {
+        let outside = Data(#"{"error":{"code":"OUTSIDE_SCHOOL_NETWORK"}}"#.utf8)
+        func isOutside(_ status: Int, _ data: Data) -> Bool {
+            if case .outsideSchoolNetwork = LinksResponse.failure(status: status, data: data) { return true }
+            return false
+        }
+        XCTAssertTrue(isOutside(403, outside))
+        XCTAssertFalse(isOutside(503, outside))
+        XCTAssertFalse(isOutside(403, Data()))
+        XCTAssertFalse(isOutside(403, Data(#"{"error":{"code":"FICTIONAL"}}"#.utf8)))
+    }
+
+    func testBothListsBecomeOneWithoutRepeatingALink() {
+        func category(_ id: String, _ order: Int, _ items: [LinkItem]) -> LinkCategory {
+            LinkCategory(id: id, label: "架空" + id, sortOrder: order, buttons: items)
+        }
+        let open = [category("later", 20, [item(id: "shared", label: "公開後", sortOrder: 30)]), category("empty", 1, [])]
+        let campus = [category("first", 10, [item(id: "own")]),
+                      category("later", 20, [item(id: "shared", label: "公開前"), item(id: "before", sortOrder: 10)])]
+        let merged = LinksPayload.merged([open, campus])
+        XCTAssertEqual(merged.map(\.id), ["first", "later"])
+        XCTAssertEqual(merged.last?.buttons.map(\.id), ["before", "shared"])
+        XCTAssertEqual(merged.last?.buttons.last?.label, "公開後")
+        XCTAssertTrue(LinksPayload.merged([[], []]).isEmpty)
+    }
+
+    func testTheUndividedListStandsInForTheCampusOneUntilThatIsSaved() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let everyone = try LinksStore(root: root, access: .everyone), campus = try LinksStore(root: root, access: .campus)
+        let old = root.appendingPathComponent("links.json")
+        let undivided = SavedLinks(payload: payload([item()], version: "v1", access: nil), apiETag: tag,
+                                   checkedAt: Date(timeIntervalSince1970: 1), revision: String(repeating: "A", count: 43))
+        try JSONEncoder().encode(undivided).write(to: old)
+        XCTAssertNil(try everyone.load())
+        let shown = try XCTUnwrap(campus.load())
+        XCTAssertEqual(shown.payload, undivided.payload)
+        XCTAssertNil(shown.revision)
+        try everyone.save(SavedLinks(payload: payload([item()]), apiETag: tag, checkedAt: Date(timeIntervalSince1970: 2)))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
+        let divided = SavedLinks(payload: payload([item(id: "campus")], access: .campus), apiETag: tag, checkedAt: Date(timeIntervalSince1970: 3))
+        try campus.save(divided)
+        XCTAssertEqual(try campus.load(), divided)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        // A damaged old list is not an error of the campus one.
+        try FileManager.default.removeItem(at: campus.file)
+        try Data("{fictional".utf8).write(to: old)
+        XCTAssertNil(try campus.load())
     }
 
     func testWeakETagComparisonPreservesOpaqueEmbeddedMarker() throws {
@@ -368,10 +421,10 @@ final class LinksTests: XCTestCase {
     func testCacheReplacementOnlyAfterValidSave() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let store = try LinksStore(root: root)
+        let store = try LinksStore(root: root, access: .everyone)
         let original = SavedLinks(payload: payload([item()]), apiETag: tag, checkedAt: Date(timeIntervalSince1970: 1))
         try store.save(original)
-        XCTAssertThrowsError(try store.save(SavedLinks(payload: payload([item()], version: "v2"),
+        XCTAssertThrowsError(try store.save(SavedLinks(payload: payload([item()], access: .campus),
                                                         apiETag: tag, checkedAt: Date())))
         XCTAssertEqual(try store.load(), original)
     }
@@ -379,7 +432,7 @@ final class LinksTests: XCTestCase {
     func testUnknownLinkColorUsesTheStandardColorAndKeepsTheExactPublishedValue() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let store = try LinksStore(root: root)
+        let store = try LinksStore(root: root, access: .everyone)
         let original = SavedLinks(payload: payload([item()]), apiETag: tag, checkedAt: Date(timeIntervalSince1970: 1))
         try store.save(original)
         let etag = "\"fictional-new-edition\""
@@ -389,7 +442,7 @@ final class LinksTests: XCTestCase {
         let adopted = try LinksResponse.decode(status: 200, data: JSONEncoder().encode(published),
             receivedETag: etag, saved: original, checkedAt: checked)
         try store.save(adopted)
-        let restored = try XCTUnwrap(LinksStore(root: root).load())
+        let restored = try XCTUnwrap(LinksStore(root: root, access: .everyone).load())
         XCTAssertEqual(restored, adopted)
         let buttons = try XCTUnwrap(restored.payload.categories.first?.buttons)
         XCTAssertEqual(buttons.map(\.id), ["fictional-link", "fictional-future"])
@@ -409,7 +462,7 @@ final class LinksTests: XCTestCase {
     func testAcceptedLinkResponseWithUnescapedSlashesSurvivesReload() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let store = try LinksStore(root: root)
+        let store = try LinksStore(root: root, access: .everyone)
         let items = (0..<550).map { index in
             LinkItem(id: "fictional-\(index)", categoryId: "fictional-category", label: "架空リンク",
                      href: "https://example.invalid/path", color: "sky", visible: true, sortOrder: index,

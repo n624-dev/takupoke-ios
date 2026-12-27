@@ -5,6 +5,7 @@ struct TimetablePrimaryClassSelection: View {
     @Binding var value: String
     var setupMode = false
     @AppStorage("timetableInternationalStudent") private var isInternationalStudent = false
+    @AppStorage(ArtElective.storageKey) private var artElective = ""
 
     private var selected: [String] { value.split(separator: "|").map(String.init) }
     private var primary: String { selected.first ?? "" }
@@ -37,6 +38,17 @@ struct TimetablePrimaryClassSelection: View {
             }
             .disabled(additionalClasses.isEmpty && additional.isEmpty)
             Toggle("留学生向けの授業も表示", isOn: $isInternationalStudent)
+            if selected.contains(where: ArtElective.applies) {
+                Section {
+                    Picker("芸術の選択科目", selection: $artElective) {
+                        Text("未選択").tag("")
+                        ForEach(ArtElective.allCases, id: \.self) { Text(verbatim: $0.title).tag($0.rawValue) }
+                    }
+                    .accessibilityIdentifier("art-elective")
+                } footer: {
+                    Text("選ぶと、ほかの選択科目だけの授業・試験・返却・変更を表示しません。未選択ではすべて表示します。")
+                }
+            }
         }
         .navigationTitle("クラス")
     }

@@ -662,7 +662,7 @@ final class SpecialScheduleStore {
             return oldClock(lesson.spanStart)?.components(separatedBy: "〜").first != nil &&
                 oldClock(lesson.spanEnd)?.components(separatedBy: "〜").last != nil
         }
-        guard (4...SpecialScheduleAnalysis.parserVersion).contains(analysis.version) else { return false }
+        guard (4...SpecialScheduleAnalysis.parserVersion).contains(analysis.version), analysis.legend?.isValid != false else { return false }
         if analysis.kind == .examReturn {
             guard analysis.coveredDates.count == 5, analysis.coveredClasses.count == 17 else { return false }
         }

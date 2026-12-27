@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`2240c8765f9ab27c90ed8e58445caee3843adb0097c344bb15c75a02dc54c8f2`
+`cb59acae884595b4dea6b3a5c9a333b97485bc68e7259c800a779b3ebc44771e`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -44,7 +44,6 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testWorkbookStatusDistinguishesUnknownPreviousTargetsFromConfirmedZero`
 - `testUnknownAndUnselectedDoNotBecomeFailuresOrAllNormal`
 - `testUsingOnlyConfirmedDataReachesGreenAndNamesAffectedData`
-- `testHomeUpdateNoticeJoinsEveryUpdatedDataName`
 - `testSavedFileNeedsAnActualCheckAndKeepsItAcrossCancellation`
 - `testAccountAcquisitionDoesNotAssertLatestOrAuthentication`
 - `testRevisionObservationDistinguishesUnchangedNewerAndFailedWithSavedData`
@@ -98,7 +97,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testFileDetailWarningsDistinguishParseAndAcquisitionFailures`
 - `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
 - `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
-- `testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate`
+- `testCampusLinksAppearAtSchoolAndStayAwayFromIt`
+- `testArtElectiveChoiceNarrowsTheTimetable`
 - `testFileOperationShowsCancellationAndSaveFailure`
 - `testSetupAndMaterialsCancelTheNativeFilePicker`
 - `testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation`

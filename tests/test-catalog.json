@@ -162,30 +162,31 @@
     },
     {
       "id": "mapping",
-      "title": "名称対応・パッケージ・認証取得",
+      "title": "正式名称・教室の凡例・学校アカウントの認証",
       "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）",
       "commands": [
         "bash tools/test-parsing.sh",
         "python3 -B -m unittest discover -s tests -p test_mapping_oidc_form.py -v",
-        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh",
-        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh"
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh"
       ],
       "sources": [
         "Takupoke/MappingIDTokenVerification.swift",
         "Takupoke/MappingModel.swift",
         "Takupoke/MappingModels.swift",
         "Takupoke/MappingOIDC.swift",
-        "Takupoke/MappingPackage.swift",
         "Takupoke/MappingRules+Changes.swift",
         "Takupoke/MappingRules.swift",
         "Takupoke/MappingService.swift",
-        "Takupoke/MappingSettingsView.swift",
-        "Takupoke/MappingStore.swift"
+        "Takupoke/RoomLegend.swift",
+        "Takupoke/SchoolNames.swift"
       ],
       "checks": [
         "tests/BoundedHTTPResponseTests.swift",
-        "tests/MappingPackageTests.swift",
+        "tests/MappingRuleApplicationTests.swift",
         "tests/MappingRulesTests.swift",
+        "tests/SchoolNamesTests.swift",
+        "tests/RoomLegendTests.swift",
+        "tests/TimetableModelTests.swift",
         "tests/MappingServiceTests.swift",
         "tests/LinksTests.swift",
         "tests/test_mapping_oidc_form.py",
@@ -235,10 +236,11 @@
     },
     {
       "id": "timetable",
-      "title": "時間割・今日の予定・授業時刻・授業名・シラバス",
+      "title": "時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス",
       "environment": "Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）",
       "commands": [
         "bash tools/test-parsing.sh",
+        "python3 -B -m unittest discover -s tests -p test_syllabus_model_lifecycle.py",
         "python3 -B -m unittest discover -s tests -p test_timetable_change_names.py",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh"
       ],
@@ -270,6 +272,8 @@
         "Takupoke/SyllabusModel.swift",
         "Takupoke/SyllabusService.swift",
         "Takupoke/SyllabusOpenSection.swift",
+        "Takupoke/SavedRevisionFile.swift",
+        "Takupoke/ArtElective.swift",
         "Takupoke/TimetableRenderCache.swift",
         "Takupoke/TimetableBoundaryClock.swift"
       ],
@@ -286,6 +290,8 @@
         "tests/TimetableTimesServiceTests.swift",
         "tests/TimetableTimesTests.swift",
         "tests/SyllabusTests.swift",
+        "tests/test_syllabus_model_lifecycle.py",
+        "tests/ArtElectiveTests.swift",
         "tests/AdaptiveLayoutTests.swift",
         "tests/test_timetable_change_names.py",
         "tests/TimetableModelTests.swift",
@@ -523,8 +529,7 @@
         "bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=workbook-performance bash tools/test-app-ui.sh",
         "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-app-ui.sh",
-        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh",
-        "TKPK_MAPPING_BASELINE=1 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance-baseline bash tools/test-app-ui.sh"
+        "TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh"
       ],
       "sources": [
         ".github/workflows/application-relaunch-native-probe.yml",
@@ -599,7 +604,7 @@
         "tools/select-ci-xcode.py",
         ".github/workflows/week-appearance-probe.yml",
         "tests/ui/ApplicationFixture+WeekMotion.swift",
-        "tests/ui/ApplicationFixture+MappingWarnings.swift",
+        "tests/ui/ApplicationFixture+DistributedData.swift",
         "tests/ui/ApplicationFixture+MaterialWarnings.swift",
         "tests/ui/ApplicationFixture+ServiceWarnings.swift",
         "tools/recovery_warning_fixture.py",

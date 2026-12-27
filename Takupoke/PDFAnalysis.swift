@@ -203,6 +203,8 @@ struct PDFAnalysis: Codable {
     var notices: [String]
     var recovery: RecoveryAdopted? = nil
     var strictTimetableSlots: [PDFTimetableSlot]? = nil
+    /// The notes under the table that explain its short room names; nil when there are none or the result was recovered.
+    var legend: RoomLegend? = nil
 
     func strictComparisonSnapshot(check: () throws -> Void = {}) throws -> RecoveryManualComparison.Snapshot? {
         try check()

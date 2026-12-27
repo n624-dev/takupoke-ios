@@ -507,7 +507,7 @@ final class SpecialScheduleTests: XCTestCase {
         let day = try XCTUnwrap(SchoolDate(iso8601: original.date))
         let row = ScheduleChange(change_date: day.iso8601, class_name: "1_1", period: "1", before_subject: "", after_subject: "架空変更科目A", teacher: "", room: "", note: "補講", raw_text: "", canonical_text: "")
         let schedule = TimetableDaySchedule(timetable: nil, changes: ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2026, parsedAt: Date(), records: [row]), events: nil, specials: [parsed], includesChanges: true)
-        let fragment = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", international: false).first { $0.startPeriod == 2 })
+        let fragment = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", visibility: false).first { $0.startPeriod == 2 })
         XCTAssertEqual(schedule.cardTime(fragment, on: day, className: "1_1"), "09:50〜10:35")
         XCTAssertFalse(schedule.isInProgress(fragment, on: day, className: "1_1", now: ISO8601DateFormatter().date(from: "2026-04-01T09:00:00+09:00")!))
         XCTAssertEqual(parsed.lessons.first { $0 == original }?.timeRange, "08:50〜10:20")
@@ -539,14 +539,14 @@ final class SpecialScheduleTests: XCTestCase {
             XCTAssertEqual(analysis.periodTime(on: day.iso8601, period: 3), "10:15〜10:55")
 
             let schedule = TimetableDaySchedule(timetable: nil, changes: nil, events: nil, specials: [analysis], includesChanges: true)
-            let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", international: false).first { $0.startPeriod == 2 })
+            let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", visibility: false).first { $0.startPeriod == 2 })
             for (time, ongoing) in [("09:19", false), ("09:20", true), ("10:39", true), ("10:40", false)] {
                 let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "\(day.iso8601)T\(time):00+09:00"))
                 XCTAssertEqual(schedule.isInProgress(block, on: day, className: "1_1", now: now), ongoing, time)
             }
             let change = ScheduleChange(change_date: day.iso8601, class_name: "1_1", period: "3", before_subject: "", after_subject: "架空変更科目", teacher: "", room: "", note: "補講", raw_text: "", canonical_text: "")
             let changed = TimetableDaySchedule(timetable: nil, changes: ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2026, parsedAt: Date(), records: [change]), events: nil, specials: [analysis], includesChanges: true)
-            let first = try XCTUnwrap(changed.blocks(on: day, className: "1_1", international: false).first { $0.startPeriod == 2 })
+            let first = try XCTUnwrap(changed.blocks(on: day, className: "1_1", visibility: false).first { $0.startPeriod == 2 })
             XCTAssertEqual(first.endPeriod, 2)
             XCTAssertEqual(changed.cardTime(first, on: day, className: "1_1"), "09:20〜10:00")
         }
@@ -573,7 +573,7 @@ final class SpecialScheduleTests: XCTestCase {
         XCTAssertEqual(cells.map(\.spanEnd), [2, 3], fixture)
         XCTAssertEqual(analysis.consecutiveTimes?["2-3"], printed ? "09:20〜10:40" : nil, fixture)
         let schedule = TimetableDaySchedule(timetable: nil, changes: nil, events: nil, specials: [analysis], includesChanges: true)
-        let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", international: false).first)
+        let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", visibility: false).first)
         XCTAssertEqual(block.startPeriod, 2, fixture)
         XCTAssertEqual(block.endPeriod, 3, fixture)
         if printed {
@@ -1177,7 +1177,7 @@ extension SpecialScheduleTests {
                     XCTAssertEqual(schedule.changeTimeRanges(empty), [expected])
                 }
                 if ["2026-04-01", "2026-04-02"].contains(date) {
-                    let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", international: false).first { $0.startPeriod == 5 && $0.endPeriod == 6 })
+                    let block = try XCTUnwrap(schedule.blocks(on: day, className: "1_1", visibility: false).first { $0.startPeriod == 5 && $0.endPeriod == 6 })
                     XCTAssertEqual(schedule.cardTime(block, on: day, className: "1_1"), first ? "10:30〜11:50" : "12:50〜14:20")
                     let now = try XCTUnwrap(ISO8601DateFormatter().date(from: date + "T10:45:00+09:00"))
                     XCTAssertEqual(schedule.isInProgress(block, on: day, className: "1_1", now: now), first)

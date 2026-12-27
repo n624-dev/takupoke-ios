@@ -10,7 +10,7 @@ struct TimetableTimesService {
     }
 
     func download(token: String, revision: String) async throws -> SavedTimetableTimes {
-        guard MappingPackage.validRevision(revision), !token.isEmpty else { throw TimetableTimesError.invalidData }
+        guard MappingRevisionResult.isValidRevision(revision), !token.isEmpty else { throw TimetableTimesError.invalidData }
         var request = URLRequest(url: baseURL.appendingPathComponent("timetable-times"))
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (body, response) = try await BoundedHTTPResponse.read(request, using: network, maximum: 128 * 1024)

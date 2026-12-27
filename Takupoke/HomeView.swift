@@ -64,31 +64,18 @@ struct HomeView: View {
 /// ends does not evaluate the whole Home screen again.
 private struct HomeNotices: View {
     @EnvironmentObject private var links: LinksModel
-    @EnvironmentObject private var mappings: MappingModel
     @EnvironmentObject private var times: TimetableTimesModel
-    @EnvironmentObject private var syllabus: SyllabusModel
 
     var body: some View {
-        if let notice = updateNotice {
+        // Links and the syllabus update themselves, so only the lesson times ask for an operation.
+        if times.current != nil, times.updateAvailable {
             Section {
                 NavigationLink(value: HomeView.Destination.accountData) {
-                    Label(notice, systemImage: "arrow.triangle.2.circlepath")
+                    Label("授業時刻に更新があります", systemImage: "arrow.triangle.2.circlepath")
                 }
             }
         }
         LinksPreferencesWarning(model: links)
-    }
-
-    private var updateNotice: String? {
-        let linksUpdated = links.saved != nil && links.updateAvailable
-        let mappingsUpdated = mappings.current != nil && mappings.updateAvailable
-        let timesUpdated = times.current != nil && times.updateAvailable
-        let syllabusUpdated = syllabus.current != nil && syllabus.updateAvailable
-        let updated: [(Bool, String)] = [
-            (linksUpdated, String(localized: "一覧")), (mappingsUpdated, String(localized: "名称データ")),
-            (timesUpdated, String(localized: "授業時刻")), (syllabusUpdated, String(localized: "シラバス")),
-        ]
-        return StatusPresentation.updateNotice(updated.filter(\.0).map(\.1))
     }
 }
 

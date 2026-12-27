@@ -106,18 +106,18 @@ extension TimetableSchedule {
                         changes: change.map { [$0] } ?? [])
         }
 
-        func blocks(for className: String, isInternationalStudent: Bool,
+        func blocks(for className: String, visibility: LessonVisibility,
                     matchedByRule: ((String, String, Int?) -> Bool)? = nil) -> [GridBlock] {
             let slots = TimetablePeriods.all.compactMap { period in
                 projectedSlot(for: className, period: period).map { (period, $0) }
             }
-            return TimetableSchedule.blocks(slots: slots, isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule)
+            return TimetableSchedule.blocks(slots: slots, visibility: visibility, matchedByRule: matchedByRule)
         }
     }
 
     static func dayChangePlan(on day: SchoolDate, classes: [String], timetable: PDFAnalysis?,
                               changes: ChangeAnalysis?, includesChanges: Bool, events: PDFAnalysis?,
-                              specials: [SpecialScheduleAnalysis], isInternationalStudent: Bool,
+                              specials: [SpecialScheduleAnalysis], visibility: LessonVisibility,
                               matchedByRule: ((String, String, Int?) -> Bool)?,
                               sourceIndex: SourceIndex?, periods: ClosedRange<Int> = TimetablePeriods.all) -> DayChangePlan {
         struct SharedEffect: Hashable {
@@ -138,7 +138,7 @@ extension TimetableSchedule {
             for period in periods {
                 let slot = slot(on: day, period: period, className: className, timetable: timetable, changes: changes,
                      includesChanges: includesChanges, events: events, specials: specials, sourceIndex: sourceIndex)
-                    .filteringChanges(isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule)
+                    .filteringChanges(visibility: visibility, matchedByRule: matchedByRule)
                 slotsByClass[className, default: [:]][period] = slot
                 guard let change = effectiveChange(slot.changes) else { continue }
                 for lesson in slot.applicationLessons {
@@ -209,20 +209,20 @@ extension TimetableSchedule {
 
     static func blocks(on day: SchoolDate, className: String, timetable: PDFAnalysis?,
                        changes: ChangeAnalysis?, includesChanges: Bool, events: PDFAnalysis? = nil,
-                       specials: [SpecialScheduleAnalysis] = [], isInternationalStudent: Bool = false,
+                       specials: [SpecialScheduleAnalysis] = [], visibility: LessonVisibility = false,
                        matchedByRule: ((String, String, Int?) -> Bool)? = nil,
                        sourceIndex:SourceIndex? = nil) -> [GridBlock] {
         dayChangePlan(on: day, classes: [className], timetable: timetable, changes: changes,
             includesChanges: includesChanges, events: events, specials: specials,
-            isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
-            .blocks(for: className, isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule)
+            visibility: visibility, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
+            .blocks(for: className, visibility: visibility, matchedByRule: matchedByRule)
     }
 
-    private static func blocks(slots: [(Int, Slot)], isInternationalStudent: Bool,
+    private static func blocks(slots: [(Int, Slot)], visibility: LessonVisibility,
                                matchedByRule: ((String, String, Int?) -> Bool)?) -> [GridBlock] {
         var result = [GridBlock]()
         for (period, item) in slots {
-            for lesson in item.baseLessons where shouldDisplay(lesson, isInternationalStudent: isInternationalStudent,
+            for lesson in item.baseLessons where shouldDisplay(lesson, visibility: visibility,
                                                                     matchedByRule: matchedByRule) {
                 if let previous = result.indices.last(where: { index in
                     guard result[index].endPeriod == period - 1,
@@ -236,7 +236,7 @@ extension TimetableSchedule {
                     result.append(GridBlock(startPeriod: period, endPeriod: period, content: .normal(lesson)))
                 }
             }
-            for special in item.specialLessons where shouldDisplay(special, isInternationalStudent: isInternationalStudent,
+            for special in item.specialLessons where shouldDisplay(special, visibility: visibility,
                                                                             matchedByRule: matchedByRule) {
                 if let previous = result.indices.last(where: { index in
                     guard result[index].endPeriod == period - 1,
@@ -267,22 +267,22 @@ extension TimetableSchedule {
 
     static func dayLayout(on day: SchoolDate, classes: [String], timetable: PDFAnalysis?, changes: ChangeAnalysis?,
                           includesChanges: Bool, events: PDFAnalysis?, specials: [SpecialScheduleAnalysis],
-                          isInternationalStudent: Bool, matchedByRule: ((String, String, Int?) -> Bool)? = nil,
+                          visibility: LessonVisibility, matchedByRule: ((String, String, Int?) -> Bool)? = nil,
                           sourceIndex: SourceIndex? = nil) -> DayLayout {
         let plan = dayChangePlan(on: day, classes: classes, timetable: timetable, changes: changes,
             includesChanges: includesChanges, events: events, specials: specials,
-            isInternationalStudent: isInternationalStudent, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
+            visibility: visibility, matchedByRule: matchedByRule, sourceIndex: sourceIndex)
         let candidates = classes.flatMap { className in
-            plan.blocks(for: className, isInternationalStudent: isInternationalStudent,
+            plan.blocks(for: className, visibility: visibility,
                         matchedByRule: matchedByRule).map { block -> DayCard in
                 let general: Bool
                 switch block.content {
                 case .normal(let lesson):
-                    general = shouldDisplay(lesson, isInternationalStudent: false, matchedByRule: matchedByRule)
+                    general = shouldDisplay(lesson, visibility: false, matchedByRule: matchedByRule)
                 case .special(let item):
-                    general = shouldDisplay(item, isInternationalStudent: false, matchedByRule: matchedByRule)
+                    general = shouldDisplay(item, visibility: false, matchedByRule: matchedByRule)
                 case .change(let change):
-                    general = shouldDisplay(change, isInternationalStudent: false, matchedByRule: matchedByRule)
+                    general = shouldDisplay(change, visibility: false, matchedByRule: matchedByRule)
                 }
                 return DayCard(blocks: [block], classNames: [className], isInternational: !general)
             }

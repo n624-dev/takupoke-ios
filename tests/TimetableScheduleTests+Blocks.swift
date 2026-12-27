@@ -25,11 +25,11 @@ extension TimetableScheduleTests {
                                           defaultYear: 2026, parsedAt: Date(), resolution: resolution)
             let schedule = TimetableDaySchedule(timetable: pdf, changes: analysis, events: nil, specials: [], includesChanges: true)
             for classes in [[homeroom], [department], [homeroom, department]] {
-                let plan = schedule.changePlan(on: day, classes: classes, international: false)
+                let plan = schedule.changePlan(on: day, classes: classes, visibility: false)
                 XCTAssertEqual(plan.applications.map(\.period), [1, 2], kind)
                 XCTAssertEqual(plan.applications.map { Set($0.memberships.keys) }, [Set(classes), Set(classes)], kind)
                 for name in classes {
-                    let blocks = plan.blocks(for: name, isInternationalStudent: false)
+                    let blocks = plan.blocks(for: name, visibility: false)
                     XCTAssertEqual(blocks.map(\.endPeriod), [2], kind)
                     guard case .change(let change)? = blocks.first?.content else { return XCTFail(kind) }
                     XCTAssertEqual(change.change_kind, kind)
@@ -55,7 +55,7 @@ extension TimetableScheduleTests {
         let analysis = ChangeAnalysis(sourceDigest: "fictional-book", sourceName: "架空資料.xlsx",
                                       defaultYear: 2026, parsedAt: Date(), resolution: resolution)
         let schedule = TimetableDaySchedule(timetable: pdf, changes: analysis, events: nil, specials: [], includesChanges: true)
-        let plan = schedule.changePlan(on: day, classes: [homeroom, department], international: false)
+        let plan = schedule.changePlan(on: day, classes: [homeroom, department], visibility: false)
         XCTAssertEqual(plan.applications.map(\.period), [1, 1, 2])
         XCTAssertEqual(plan.applications.compactMap { $0.memberships.values.first?.sourceRow }, [3, 3])
         XCTAssertEqual(plan.applications[2].memberships.keys.sorted(), [department])
@@ -83,7 +83,7 @@ extension TimetableScheduleTests {
                 lesson(department, "架空科目A", teacher: "架空教員A"), lesson(department, "架空科目B", teacher: "架空教員C"),
             ], events: [], notices: [])
         let agenda = TimetableDaySchedule(timetable: timetable, changes: change, events: nil, specials: [], includesChanges: true)
-        let plan = agenda.changePlan(on: day, classes: [home, department], international: false)
+        let plan = agenda.changePlan(on: day, classes: [home, department], visibility: false)
         XCTAssertEqual(plan.applications.count, 3)
         XCTAssertEqual(plan.applications.map { Set($0.memberships.keys) }, [[home, department], [home], [department]])
         XCTAssertEqual(plan.applications[0].affectedLesson,
@@ -118,30 +118,30 @@ extension TimetableScheduleTests {
             return TimetableDaySchedule(timetable: timetable, changes: accepted, events: nil, specials: [], includesChanges: true)
         }
         let single = agenda([matching, counterpart])
-        let plan = single.changePlan(on: day, classes: [home, department], international: false)
+        let plan = single.changePlan(on: day, classes: [home, department], visibility: false)
         XCTAssertEqual(plan.applications.count, 1)
         XCTAssertEqual(plan.applications.first?.memberships[department]?.after_subject, "架空科目C")
         XCTAssertNil(plan.applications.first?.memberships[home])
         let confirmed = try XCTUnwrap(plan.applications.first?.memberships[department])
         XCTAssertEqual(single.relatedChanges(for: confirmed, on: day, classes: [home, department]).map(\.displayClassName), [home])
         XCTAssertTrue(single.relatedChanges(for: confirmed, on: day, classes: [department]).isEmpty)
-        XCTAssertEqual(plan.blocks(for: home, isInternationalStudent: false).map(\.content), [])
-        XCTAssertEqual(TimetableSchedule.positioned(plan.blocks(for: department, isInternationalStudent: false))
+        XCTAssertEqual(plan.blocks(for: home, visibility: false).map(\.content), [])
+        XCTAssertEqual(TimetableSchedule.positioned(plan.blocks(for: department, visibility: false))
             .map(\.block.content), [.change(confirmed)])
         XCTAssertEqual(single.sourceIndex.slot(on: day, period: 1, className: home, includesChanges: true)
             .changes.first?.retainedFrom?.sourceDigest, previous.sourceDigest)
 
         let simultaneous = agenda([matching, parallel, counterpart]).changePlan(on: day,
-            classes: [department, home], international: false)
+            classes: [department, home], visibility: false)
         XCTAssertEqual(simultaneous.applications.count, 2)
         let retained = simultaneous.applications.filter { $0.memberships[home]?.retainedFrom != nil }
         XCTAssertEqual(retained.map(\.affectedLesson), [.normal(subject: "架空科目A", teacher: "架空教員B", room: "架空教室A")])
         let previousChange = try XCTUnwrap(retained.first?.memberships[home])
-        XCTAssertEqual(simultaneous.blocks(for: home, isInternationalStudent: false).map(\.content), [.change(previousChange)])
-        XCTAssertEqual(TimetableSchedule.positioned(simultaneous.blocks(for: department, isInternationalStudent: false))
+        XCTAssertEqual(simultaneous.blocks(for: home, visibility: false).map(\.content), [.change(previousChange)])
+        XCTAssertEqual(TimetableSchedule.positioned(simultaneous.blocks(for: department, visibility: false))
             .map(\.block.content), [.change(confirmed)])
-        XCTAssertEqual(agenda([matching, parallel, counterpart]).changePlan(on: day, classes: [home], international: false)
-            .blocks(for: home, isInternationalStudent: false).map(\.content), [.change(previousChange)])
+        XCTAssertEqual(agenda([matching, parallel, counterpart]).changePlan(on: day, classes: [home], visibility: false)
+            .blocks(for: home, visibility: false).map(\.content), [.change(previousChange)])
     }
 
     func testMatchingAdjacentNormalAndExamLessonsBecomeSpanningCards() throws {
@@ -245,11 +245,11 @@ extension TimetableScheduleTests {
             lesson(3, department, "架空科目D"), lesson(5, home, "架空科目E"),
             lesson(6, department, "留学生向け架空科目F"),
         ]
-        func layout(international: Bool) -> TimetableSchedule.DayLayout {
+        func layout(visibility: LessonVisibility) -> TimetableSchedule.DayLayout {
             TimetableSchedule.dayLayout(on: day, classes: [home, department], timetable: normal,
-                changes: nil, includesChanges: true, events: nil, specials: [], isInternationalStudent: international)
+                changes: nil, includesChanges: true, events: nil, specials: [], visibility: visibility)
         }
-        let visible = layout(international: true)
+        let visible = layout(visibility: true)
         XCTAssertEqual(visible.laneCount, 3)
         XCTAssertEqual(visible.emptyPeriods, [7, 8])
         func placement(_ name: String, in layout: TimetableSchedule.DayLayout) throws -> TimetableSchedule.DayPlacement {
@@ -278,14 +278,14 @@ extension TimetableScheduleTests {
                 }
             }
         }
-        XCTAssertEqual(layout(international: true), visible)
-        let hidden = layout(international: false)
+        XCTAssertEqual(layout(visibility: true), visible)
+        let hidden = layout(visibility: false)
         XCTAssertEqual(hidden.laneCount, 2)
         XCTAssertEqual(hidden.emptyPeriods, [6, 7, 8])
         XCTAssertEqual(try placement("架空科目A", in: hidden).laneSpan, 2)
         normal.lessons.removeAll { $0.names.subject == "架空科目D" }
-        XCTAssertEqual(layout(international: false).laneCount, 1)
-        XCTAssertTrue(layout(international: false).placements.allSatisfy { $0.lane == 0 && $0.laneSpan == 1 })
+        XCTAssertEqual(layout(visibility: false).laneCount, 1)
+        XCTAssertTrue(layout(visibility: false).placements.allSatisfy { $0.lane == 0 && $0.laneSpan == 1 })
     }
 
     func testInternationalCardsStayRightAcrossStaggeredSpanningOverlaps() throws {
@@ -300,11 +300,11 @@ extension TimetableScheduleTests {
                           names: .init(subject: subject), sourceText: subject, page: 1)
             }
         }
-        func layout(international: Bool) -> TimetableSchedule.DayLayout {
+        func layout(visibility: LessonVisibility) -> TimetableSchedule.DayLayout {
             TimetableSchedule.dayLayout(on: day, classes: ["1_1"], timetable: normal,
-                changes: nil, includesChanges: false, events: nil, specials: [], isInternationalStudent: international)
+                changes: nil, includesChanges: false, events: nil, specials: [], visibility: visibility)
         }
-        let visible = layout(international: true)
+        let visible = layout(visibility: true)
         XCTAssertEqual(visible.laneCount, 3)
         XCTAssertEqual(visible.emptyPeriods, [5, 6, 7, 8])
         XCTAssertEqual(visible.placements.count, 4)
@@ -325,8 +325,8 @@ extension TimetableScheduleTests {
         XCTAssertLessThanOrEqual(generalA.horizontalRange.upperBound, foreignD.horizontalRange.lowerBound)
         XCTAssertLessThanOrEqual(generalB.horizontalRange.upperBound, foreignD.horizontalRange.lowerBound)
         XCTAssertFalse(foreignC.horizontalRange.overlaps(foreignD.horizontalRange))
-        XCTAssertEqual(layout(international: true), visible)
-        XCTAssertEqual(layout(international: false).laneCount, 2)
+        XCTAssertEqual(layout(visibility: true), visible)
+        XCTAssertEqual(layout(visibility: false).laneCount, 2)
     }
 
     /// Two classes on one day: ordinary lessons, lessons for international students, and changes that overlap both.
@@ -358,9 +358,9 @@ extension TimetableScheduleTests {
                 change(11, department, "5,6", "架空科目C", "架空共通変更", targets: both),
                 change(12, department, "7,8", "留学生向け架空科目F", "留学生向け架空変更F", targets: [department]),
             ])
-        func layout(international: Bool, classes: [String] = [home, department]) -> TimetableSchedule.DayLayout {
+        func layout(visibility: LessonVisibility, classes: [String] = [home, department]) -> TimetableSchedule.DayLayout {
             TimetableSchedule.dayLayout(on: day, classes: classes, timetable: normal, changes: changes,
-                includesChanges: true, events: nil, specials: [], isInternationalStudent: international)
+                includesChanges: true, events: nil, specials: [], visibility: visibility)
         }
         func cards(_ layout: TimetableSchedule.DayLayout) -> [String: [TimetableSchedule.DayPlacement]] {
             Dictionary(grouping: layout.placements) { entry in
@@ -371,7 +371,7 @@ extension TimetableScheduleTests {
                 }
             }
         }
-        let visible = layout(international: true), shown = cards(visible)
+        let visible = layout(visibility: true), shown = cards(visible)
         XCTAssertEqual(Set(shown.keys), ["架空変更A", "留学生向け架空科目B", "架空共通変更", "架空科目E", "留学生向け架空変更F"])
         XCTAssertTrue(shown.values.allSatisfy { $0.count == 1 }, "Nothing is shown twice")
         func card(_ name: String) throws -> TimetableSchedule.DayPlacement { try XCTUnwrap(shown[name]?.first) }
@@ -388,13 +388,13 @@ extension TimetableScheduleTests {
         XCTAssertEqual([common.card.block.startPeriod, common.card.block.endPeriod], [5, 6])
 
         // The other order of the classes puts the department first, so only the rule keeps its change on the right.
-        let reversed = cards(layout(international: true, classes: [department, home]))
+        let reversed = cards(layout(visibility: true, classes: [department, home]))
         XCTAssertEqual(Set(reversed.keys), Set(shown.keys))
         for (name, entries) in reversed {
             XCTAssertEqual(entries.map(\.horizontalRange), [try card(name).horizontalRange], name)
         }
 
-        let hidden = layout(international: false)
+        let hidden = layout(visibility: false)
         XCTAssertEqual(Set(cards(hidden).keys), ["架空変更A", "架空共通変更", "架空科目E"])
         XCTAssertEqual(hidden.laneCount, 1)
         XCTAssertEqual(hidden.emptyPeriods, [3, 4])
@@ -408,7 +408,7 @@ extension TimetableScheduleTests {
                       names: .init(subject: "架空科目" + id), sourceText: "架空科目" + id, page: 1)
         }
         let layout = TimetableSchedule.dayLayout(on: day, classes: ["1_1"], timetable: normal, changes: nil,
-            includesChanges: false, events: nil, specials: [], isInternationalStudent: false)
+            includesChanges: false, events: nil, specials: [], visibility: false)
         XCTAssertEqual(layout.laneCount, 3)
         let pair = layout.placements.filter { $0.card.block.startPeriod == 3 }
         XCTAssertEqual(pair.map(\.startLane), [0, 1.5])
@@ -427,7 +427,7 @@ extension TimetableScheduleTests {
         second.className = department
         func layout(changes: ChangeAnalysis? = nil) -> TimetableSchedule.DayLayout {
             TimetableSchedule.dayLayout(on: day, classes: [home, department], timetable: normal, changes: changes,
-                includesChanges: true, events: nil, specials: [], isInternationalStudent: false)
+                includesChanges: true, events: nil, specials: [], visibility: false)
         }
         normal.lessons = [first, second]
         XCTAssertEqual(layout().laneCount, 2, "Matching fields in different source cells preserve distinct lessons")
@@ -550,7 +550,7 @@ extension TimetableScheduleTests {
             for className in SchoolClassCatalog.selectable {
                 let layout = TimetableSchedule.dayLayout(on: day, classes: [className], timetable: normal,
                     changes: nil, includesChanges: false, events: nil, specials: [],
-                    isInternationalStudent: false, sourceIndex: index)
+                    visibility: false, sourceIndex: index)
                 XCTAssertEqual(layout.laneCount, 1, "\(offset), \(className)")
                 XCTAssertEqual(layout.placements.flatMap(\.card.classNames), [className])
             }
@@ -559,7 +559,7 @@ extension TimetableScheduleTests {
                     for classes in [[home, department], [department, home]] {
                         let layout = TimetableSchedule.dayLayout(on: day, classes: classes, timetable: normal,
                             changes: nil, includesChanges: false, events: nil, specials: [],
-                            isInternationalStudent: false, sourceIndex: index)
+                            visibility: false, sourceIndex: index)
                         XCTAssertEqual(layout.laneCount, 1, "\(offset), \(classes)")
                         XCTAssertEqual(layout.placements.count, classes.count)
                         XCTAssertEqual(Set(layout.placements.flatMap(\.card.classNames)), Set(classes))
@@ -593,7 +593,7 @@ extension TimetableScheduleTests {
         }
         let specials = [analysis(.exam, examLessons), analysis(.examReturn, returnLessons)]
         let dayLayout = TimetableSchedule.dayLayout(on: day, classes: [className], timetable: normal,
-            changes: nil, includesChanges: false, events: nil, specials: specials, isInternationalStudent: true)
+            changes: nil, includesChanges: false, events: nil, specials: specials, visibility: true)
         XCTAssertEqual(dayLayout.laneCount, 3)
         XCTAssertEqual(dayLayout.emptyPeriods, [4, 6, 7, 8])
         let examsAtTwo = dayLayout.placements.filter { $0.card.block.startPeriod <= 2 && 2 <= $0.card.block.endPeriod }
@@ -635,7 +635,7 @@ extension TimetableScheduleTests {
                 sourceModifiedAt: nil, records: [previous])])
         func layout() -> TimetableSchedule.DayLayout {
             TimetableSchedule.dayLayout(on: day, classes: classes, timetable: nil, changes: changes,
-                includesChanges: true, events: nil, specials: [], isInternationalStudent: false)
+                includesChanges: true, events: nil, specials: [], visibility: false)
         }
         let separated = layout()
         XCTAssertEqual(separated.laneCount, 2)
@@ -683,12 +683,12 @@ extension TimetableScheduleTests {
         let changes = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: nil,
                                      parsedAt: Date(timeIntervalSince1970: 0), records: [makeUp])
         let layout = TimetableSchedule.dayLayout(on: day, classes: [className], timetable: normal, changes: changes,
-            includesChanges: true, events: nil, specials: [], isInternationalStudent: false)
+            includesChanges: true, events: nil, specials: [], visibility: false)
         XCTAssertEqual(layout.periodCount, 9)
         XCTAssertTrue(layout.placements.contains { $0.card.block.startPeriod == 8 && $0.card.block.endPeriod == 9 })
         XCTAssertFalse(layout.emptyPeriods.contains(9))
         let plain = TimetableSchedule.dayLayout(on: day, classes: [className], timetable: normal, changes: nil,
-            includesChanges: false, events: nil, specials: [], isInternationalStudent: false)
+            includesChanges: false, events: nil, specials: [], visibility: false)
         XCTAssertEqual(plain.periodCount, 8)
         XCTAssertEqual(plain.emptyPeriods(upTo: 9), Array(2...9), "a shorter day of the week shows the added row as empty")
         XCTAssertEqual(TimetablePeriods.shown(upTo: [3]), 1...8)

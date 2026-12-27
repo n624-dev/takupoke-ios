@@ -174,8 +174,8 @@ final class TimetableScheduleTests: XCTestCase {
         let index = cache.sourceIndex(for:generation) { .init(timetable:normal,changes:nil,events:nil,specials:[]) }
         let day = SchoolDate(iso8601:"2032-04-05")!
         func key(period:Int = 1,days:[SchoolDate]? = nil,classes:[String] = [],changes:Bool = false,
-                 international:Bool = false,mapping:String = "",times:String = "") -> TimetableProjectionCache.ClockKey {
-            .init(period:period,days:days ?? [day],classes:classes,includesChanges:changes,international:international,
+                 visibility:LessonVisibility = false,mapping:String = "",times:String = "") -> TimetableProjectionCache.ClockKey {
+            .init(period:period,days:days ?? [day],classes:classes,includesChanges:changes,visibility:visibility,
                 mappingRevision:mapping,timesRevision:times)
         }
         var computations = 0
@@ -184,7 +184,7 @@ final class TimetableScheduleTests: XCTestCase {
         }
         XCTAssertNil(clock(key())); XCTAssertNil(clock(key())); XCTAssertEqual(computations,1)
         for different in [key(period:2),key(days:[day.addingDays(1)!]),key(classes:["1_A"]),key(changes:true),
-                          key(international:true),key(mapping:"fictional-mapping"),key(times:"fictional-times")] {
+                          key(visibility:true),key(mapping:"fictional-mapping"),key(times:"fictional-times")] {
             XCTAssertNil(clock(different))
         }
         XCTAssertEqual(computations,8)
@@ -237,9 +237,9 @@ final class TimetableScheduleTests: XCTestCase {
                 }
                 for international in [false,true] {
                     let original = TimetableSchedule.blocks(on:day,className:name,timetable:normal,changes:changes,includesChanges:includes,
-                        events:events,specials:sources,isInternationalStudent:international,matchedByRule:matched)
+                        events:events,specials:sources,visibility:international,matchedByRule:matched)
                     let indexed = TimetableSchedule.blocks(on:day,className:name,timetable:normal,changes:changes,includesChanges:includes,
-                        events:events,specials:sources,isInternationalStudent:international,matchedByRule:matched,sourceIndex:index)
+                        events:events,specials:sources,visibility:international,matchedByRule:matched,sourceIndex:index)
                     XCTAssertEqual(indexed,original)
                 }
             } }
@@ -373,35 +373,35 @@ final class TimetableScheduleTests: XCTestCase {
         let change = ScheduleChange(change_date: "2032-04-05", class_name: "1_ZZ", period: "1",
                                     before_subject: "架空科目A", after_subject: "留　架空科目B",
                                     teacher: "", room: "", note: "", raw_text: "", canonical_text: "")
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(lesson, isInternationalStudent: false))
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(change, isInternationalStudent: false))
-        XCTAssertTrue(TimetableSchedule.shouldDisplay(lesson, isInternationalStudent: true))
-        XCTAssertTrue(TimetableSchedule.shouldDisplay(change, isInternationalStudent: true))
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(lesson, visibility: false))
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(change, visibility: false))
+        XCTAssertTrue(TimetableSchedule.shouldDisplay(lesson, visibility: true))
+        XCTAssertTrue(TimetableSchedule.shouldDisplay(change, visibility: true))
         XCTAssertTrue(TimetableSchedule.isInternationalStudentSubject("留架空科目A"))
         XCTAssertFalse(TimetableSchedule.isInternationalStudentSubject("架空科目A 留"))
         var adjacent = lesson
         adjacent.names = TimetableLessonNames(subject: "留架空科目A")
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(adjacent, isInternationalStudent: false))
-        XCTAssertTrue(TimetableSchedule.shouldDisplay(adjacent, isInternationalStudent: true))
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(adjacent, visibility: false))
+        XCTAssertTrue(TimetableSchedule.shouldDisplay(adjacent, visibility: true))
         var timetableAnalysis = timetable(term: "前期")
         timetableAnalysis.lessons = [adjacent]
         let day = try XCTUnwrap(SchoolDate(iso8601: "2032-04-05"))
         XCTAssertTrue(TimetableSchedule.blocks(on: day, className: "1_ZZ", timetable: timetableAnalysis,
                                                changes: nil, includesChanges: false,
-                                               isInternationalStudent: false).isEmpty)
+                                               visibility: false).isEmpty)
         XCTAssertEqual(TimetableSchedule.blocks(on: day, className: "1_ZZ", timetable: timetableAnalysis,
                                                 changes: nil, includesChanges: false,
-                                                isInternationalStudent: true).count, 1)
+                                                visibility: true).count, 1)
         var adjacentChange = change
         adjacentChange.after_subject = "留架空科目B"
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(adjacentChange, isInternationalStudent: false))
-        XCTAssertTrue(TimetableSchedule.shouldDisplay(adjacentChange, isInternationalStudent: true))
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(adjacentChange, visibility: false))
+        XCTAssertTrue(TimetableSchedule.shouldDisplay(adjacentChange, visibility: true))
         let special = TimetableSchedule.SpecialItem(kind: .exam,
             lesson: SpecialScheduleLesson(date: "2032-04-05", className: "1_ZZ", period: 1,
                                           spanStart: 1, spanEnd: 1, timeRange: nil,
                                           lines: ["留架空科目C"], page: 1), timeRange: nil)
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(special, isInternationalStudent: false))
-        XCTAssertTrue(TimetableSchedule.shouldDisplay(special, isInternationalStudent: true))
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(special, visibility: false))
+        XCTAssertTrue(TimetableSchedule.shouldDisplay(special, visibility: true))
     }
 
     func testInternationalStudentMappingFlagHidesNonPrefixedSubjectsAcrossSources() throws {
@@ -417,17 +417,17 @@ final class TimetableScheduleTests: XCTestCase {
             lesson: SpecialScheduleLesson(date: "2032-04-05", className: "1_ZZ", period: 1,
                                           spanStart: 1, spanEnd: 1, timeRange: nil,
                                           lines: ["架空科目D"], page: 1), timeRange: nil)
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(lesson, isInternationalStudent: false,
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(lesson, visibility: false,
                                                        matchedByRule: matchedByRule))
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(change, isInternationalStudent: false,
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(change, visibility: false,
                                                        matchedByRule: matchedByRule))
-        XCTAssertFalse(TimetableSchedule.shouldDisplay(special, isInternationalStudent: false,
+        XCTAssertFalse(TimetableSchedule.shouldDisplay(special, visibility: false,
                                                        matchedByRule: matchedByRule))
-        XCTAssertTrue(TimetableSchedule.shouldDisplay(lesson, isInternationalStudent: true,
+        XCTAssertTrue(TimetableSchedule.shouldDisplay(lesson, visibility: true,
                                                       matchedByRule: matchedByRule))
         var otherClass = lesson
         otherClass.className = "2_ZZ"
-        XCTAssertTrue(TimetableSchedule.shouldDisplay(otherClass, isInternationalStudent: false,
+        XCTAssertTrue(TimetableSchedule.shouldDisplay(otherClass, visibility: false,
                                                       matchedByRule: matchedByRule))
     }
 

@@ -265,14 +265,14 @@ extension ApplicationChecks {
         XCTAssertEqual(stored.label, "0")
         XCTAssertEqual(app.staticTexts["fixture-recovery-off-blocked"].label, "1")
         for _ in 0..<4 { app.swipeDown() }
-        tap("リンク・名称・授業時刻")
-        screen("リンク・名称・授業時刻")
-        for title in ["リンク一覧", "名称データ", "授業時刻"] {
+        tap("リンク・シラバス・授業時刻")
+        screen("リンク・シラバス・授業時刻")
+        for title in ["リンク一覧", "シラバス", "授業時刻"] {
             tap(title)
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), app.debugDescription)
             XCTAssertTrue(app.staticTexts["最終取得"].exists, app.debugDescription)
             XCTAssertTrue(app.staticTexts["件数"].exists, app.debugDescription)
-            back(to: "リンク・名称・授業時刻")
+            back(to: "リンク・シラバス・授業時刻")
         }
         back(to: "設定")
         tapSchoolEventsInSettings()
@@ -339,7 +339,7 @@ extension ApplicationChecks {
             ("はじめに", ["1. OneDriveを準備する", "2. データを取得する", "3. 時間割ファイルを選ぶ", "4. 学校行事を取得する", "5. クラスを選ぶ"]),
             ("時間割を見る", ["今日の予定", "週の時間割", "時間割変更", "個人予定"]),
             ("リンクを使う", ["リンクを開く", "お気に入り・色・非表示"]),
-            ("更新と通知", ["ファイルと学校行事", "リンク・名称・授業時刻", "通知", "バックグラウンドの確認", "4月・10月の切り替え"]),
+            ("更新と通知", ["ファイルと学校行事", "リンク・シラバス・授業時刻", "通知", "バックグラウンドの確認", "4月・10月の切り替え"]),
             ("困ったとき", ["ファイルが更新されない", "解析に失敗する", "時間割変更の日付がおかしい", "ファイル選択が消えた"]),
         ] {
             tap(title)
@@ -354,16 +354,16 @@ extension ApplicationChecks {
             _ = heading(section)
         }
         XCTAssertTrue(app.buttons[ui("初期設定", "Setup")].exists)
-        tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"), searchEarlierRows: true)
-        screen(ui("リンク・名称・授業時刻", "Data & Updates"))
-        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times"), ui("シラバス", "Syllabus")] {
+        tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"), searchEarlierRows: true)
+        screen(ui("リンク・シラバス・授業時刻", "Data & Updates"))
+        for title in [ui("リンク一覧", "Links"), ui("シラバス", "Syllabus"), ui("授業時刻", "Lesson Times")] {
             XCTAssertTrue(
                 app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists,
                 app.debugDescription)
         }
         XCTAssertFalse(app.staticTexts[ui("最終取得", "Last Download")].exists)
         XCTAssertFalse(app.staticTexts[ui("件数", "Count")].exists)
-        XCTAssertFalse(app.staticTexts[ui("名称対応表", "Name Mappings")].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ui("名称データ", "Name Data"))).firstMatch.exists)
         back(to: ui("設定", "Settings"))
         tap(ui("時間割ファイル", "Timetable Files"))
         screen(ui("時間割ファイル", "Timetable Files"))
@@ -559,7 +559,9 @@ extension ApplicationChecks {
         captureWarningEvidence("localized-empty-home-class", anchor: selectClass)
 
         tab(links)
-        captureEmptyText("localized-empty-links", ui("一覧はまだ取得されていません。", "Links haven’t been downloaded yet."), on: links)
+        // No sign-in is needed for the links, so the first launch already shows them.
+        captureWarningEvidence("localized-first-links", anchor: visible(app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "架空リンクA")).firstMatch, navigation: links))
         tapToolbar(hidden, bar: links)
         captureEmptyText("localized-empty-hidden-links", ui("非表示のリンクはありません。", "There are no hidden links."), on: hidden)
         back(to: links)
@@ -582,12 +584,13 @@ extension ApplicationChecks {
                          on: schoolEvent)
         back(to: countdown)
         back(to: settings)
-        tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
-        screen(ui("リンク・名称・授業時刻", "Data & Updates"))
+        tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))
+        screen(ui("リンク・シラバス・授業時刻", "Data & Updates"))
         XCTAssertTrue(app.buttons[ui("学校アカウントで取得", "Download with School Account")].waitForExistence(timeout: 5), app.debugDescription)
-        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times"), ui("シラバス", "Syllabus")] {
+        for title in [ui("リンク一覧", "Links"), ui("シラバス", "Syllabus"), ui("授業時刻", "Lesson Times")] {
             let row = app.buttons.matching(
-                NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title, ui("未取得", "Not Downloaded"))
+                NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title,
+                            title == ui("授業時刻", "Lesson Times") ? ui("未取得", "Not Downloaded") : ui("更新確認済み", "Up to Date"))
             ).firstMatch
             XCTAssertTrue(row.exists, app.debugDescription)
         }
@@ -627,17 +630,19 @@ extension ApplicationChecks {
     func testChangedAccountDataNoticeOpensSharedAcquisition() {
         XCTAssertTrue(app.tabBars.buttons[ui("ホーム", "Home")].waitForExistence(timeout: 30))
         let notice = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", ui("名称データ", "Name Data"), ui("更新があります", "Update Available"))
+            NSPredicate(format: "label CONTAINS %@", ui("授業時刻に更新があります", "Lesson Times Update Available"))
         ).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), app.debugDescription)
         captureWarningEvidence("home-data-update-available", anchor: visible(notice))
         notice.tap()
-        XCTAssertTrue(app.navigationBars[ui("リンク・名称・授業時刻", "Data & Updates")].waitForExistence(timeout: 5))
-        for title in [ui("リンク一覧", "Links"), ui("名称データ", "Name Data"), ui("授業時刻", "Lesson Times"), ui("シラバス", "Syllabus")] {
+        XCTAssertTrue(app.navigationBars[ui("リンク・シラバス・授業時刻", "Data & Updates")].waitForExistence(timeout: 5))
+        for title in [ui("リンク一覧", "Links"), ui("シラバス", "Syllabus"), ui("授業時刻", "Lesson Times")] {
             XCTAssertTrue(
                 app.buttons.matching(
-                    NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title, ui("更新あり", "Update Available"))
-                ).firstMatch.exists, app.debugDescription)
+                    NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title,
+                                // Only the lesson times wait for a sign-in; the others were updated already.
+                                title == ui("授業時刻", "Lesson Times") ? ui("更新あり", "Update Available") : ui("更新確認済み", "Up to Date"))
+                ).firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         }
     }
     func testFileFailuresKeepResultsAndStayInTheirOwnDetails() {
@@ -942,13 +947,16 @@ extension ApplicationChecks {
         tab(links)
         screen(links)
         captureWarningEvidence("links-network-failed-cached", anchor: requireWarning(retained, screen: links))
-        tap(ui("リンク一覧の更新を確認", "Check for Link Updates"))
-        screen(ui("リンク・名称・授業時刻", "Data & Updates"))
+        let retry = visible(app.buttons[ui("再試行", "Retry")], navigation: links)
+        XCTAssertTrue(retry.isEnabled && retry.isHittable, app.debugDescription)
+        tab(ui("設定", "Settings"))
+        tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))
+        let account = ui("リンク・シラバス・授業時刻", "Data & Updates")
+        screen(account)
         let review = app.buttons[ui("更新を確認", "Check for Updates")]
         XCTAssertTrue(visible(review).isHittable, app.debugDescription)
         review.tap()
-        let lookupFailure = requireWarning(ui("保存済みの対応表を使用します。", "Using the saved name mappings."), screen: ui("リンク・名称・授業時刻", "Data & Updates"))
-        captureWarningEvidence("settings-distributed-revision-failed", anchor: lookupFailure)
+        captureWarningEvidence("settings-distributed-revision-failed", anchor: requireWarning(retained, screen: account))
         tap(ui("授業時刻", "Lesson Times"), searchEarlierRows: true)
         screen(ui("授業時刻", "Lesson Times"))
         captureWarningEvidence("data-times-network-revision-failure",
@@ -993,15 +1001,12 @@ extension ApplicationChecks {
 
     func testAuthenticationFailureIsVisibleInSettingsAndSetup() throws {
         let settings = ui("設定", "Settings")
-        let accountEntry = ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times")
-        let accountPage = ui("リンク・名称・授業時刻", "Data & Updates")
+        let accountEntry = ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times")
+        let accountPage = ui("リンク・シラバス・授業時刻", "Data & Updates")
         let authenticationFailure = ui("認証を完了できませんでした。", "Unable to complete authentication.")
-        let mappingWarning = ui("認証を完了できませんでした。保存済みの対応表を使用します。",
-                                "Unable to complete authentication. Using the saved name mappings.")
-        let linkData = ui("リンク一覧", "Links")
-        let nameData = ui("名称データ", "Name Data")
         let lessonTimes = ui("授業時刻", "Lesson Times")
-        let dataTitles = [linkData, nameData, lessonTimes]
+        // Only the lesson times need the school account; the rows above them stay current.
+        let dataTitles = [ui("リンク一覧", "Links"), ui("シラバス", "Syllabus"), lessonTimes]
         let needsAttention = ui("要確認", "Needs Attention")
         let upToDate = ui("更新確認済み", "Up to Date")
         let update = ui("更新を確認", "Check for Updates")
@@ -1037,7 +1042,7 @@ extension ApplicationChecks {
         @discardableResult
         func verifyDataRows(_ status: String, on page: String, regularHeight: CGFloat,
                             searchEarlierRows: Bool = false) throws -> XCUIElement {
-            let labels = dataTitles.map { stateLabel($0, status) }
+            let labels = dataTitles.map { stateLabel($0, $0 == lessonTimes ? status : upToDate) }
             let prefixes = dataTitles.map { stateLabel($0, "") }
             let exactLabels = NSPredicate(format: "label IN %@", labels)
             let deadline = ProcessInfo.processInfo.systemUptime + 15
@@ -1160,7 +1165,8 @@ extension ApplicationChecks {
             }
             // The distance between centers also measures layout outside
             // the accessibility label, including any empty row space.
-            for (upper, lower) in zip(result.frames, result.frames.dropFirst()) {
+            // The lesson times are in a section of their own.
+            for (upper, lower) in zip(result.frames.dropLast(), result.frames.dropLast().dropFirst()) {
                 XCTAssertEqual(lower.midY - upper.midY, regularHeight, accuracy: 8)
             }
             return result.anchor
@@ -1181,23 +1187,14 @@ extension ApplicationChecks {
         screen(accountPage)
         let settingsRowHeight = tapRow(update, on: accountPage)
         captureWarningEvidence("settings-acquisition-authentication-failed",
-                               anchor: requireWarning(mappingWarning, screen: accountPage))
+                               anchor: requireWarning(authenticationFailure, screen: accountPage))
         try verifyDataRows(needsAttention, on: accountPage, regularHeight: settingsRowHeight, searchEarlierRows: true)
-        tapRow(nameData, on: accountPage, searchEarlierRows: true)
-        screen(nameData)
-        verifyDetailRow(nameData, regularHeight: settingsRowHeight)
-        captureWarningEvidence("mapping-authentication-failed-cached",
-                               anchor: requireWarning(mappingWarning, screen: nameData))
+        tapRow(lessonTimes, on: accountPage, searchEarlierRows: true)
+        screen(lessonTimes)
+        verifyDetailRow(lessonTimes, regularHeight: settingsRowHeight)
+        captureWarningEvidence("data-times-authentication-failed",
+                               anchor: requireWarning(authenticationFailure, screen: lessonTimes))
         back(to: accountPage)
-        for (title, identifier) in [(linkData, "data-links-authentication-failed"),
-                                    (lessonTimes, "data-times-authentication-failed")] {
-            tapRow(title, on: accountPage, searchEarlierRows: title == linkData)
-            screen(title)
-            verifyDetailRow(title, regularHeight: settingsRowHeight)
-            let warning = requireWarning(authenticationFailure, screen: title)
-            captureWarningEvidence(identifier, anchor: warning)
-            back(to: accountPage)
-        }
         back(to: settings)
 
         // Keep the saved data and start Setup with fresh in-memory account state.
@@ -1207,12 +1204,12 @@ extension ApplicationChecks {
         tapRow(ui("初期設定", "Setup"), on: settings)
         let setup = ui("データを取得", "Download Data")
         screen(setup)
-        XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
+        XCTAssertFalse(app.staticTexts[authenticationFailure].exists, app.debugDescription)
         let setupRowHeight = tapRow(update, on: setup)
         // The status section sits between the update action and the warnings.
         try verifyDataRows(needsAttention, on: setup, regularHeight: setupRowHeight)
         captureWarningEvidence("setup-acquisition-authentication-failed",
-                               anchor: requireWarning(mappingWarning, screen: setup))
+                               anchor: requireWarning(authenticationFailure, screen: setup))
         tapToolbar(ui("あとで設定", "Set Up Later"), bar: setup)
         XCTAssertTrue(app.navigationBars[setup].waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons[settings].waitForExistence(timeout: 10), app.debugDescription)
@@ -1224,7 +1221,7 @@ extension ApplicationChecks {
         screen(accountPage)
         let recoveryRowHeight = tapRow(update, on: accountPage)
         let compact = try verifyDataRows(upToDate, on: accountPage, regularHeight: recoveryRowHeight)
-        XCTAssertFalse(app.staticTexts[mappingWarning].exists, app.debugDescription)
+        XCTAssertFalse(app.staticTexts[authenticationFailure].exists, app.debugDescription)
         captureWarningEvidence("settings-authentication-revision-recovered", anchor: compact)
     }
 }
@@ -1311,7 +1308,7 @@ extension ApplicationChecks {
         tab(list)
         captureWarningEvidence("links-preferences-unreadable", anchor: requireWarning(preferencesFailure, screen: list))
         captureWarningEvidence("links-cache-unreadable", anchor: requireWarning(storedReadFailure, screen: list))
-        let acquire = app.buttons[ui("リンク一覧を取得", "Download Links")]
+        let acquire = app.buttons[ui("再試行", "Retry")]
         XCTAssertTrue(visible(acquire).isHittable, app.debugDescription)
 
         app.launchArguments.removeAll {
@@ -1469,7 +1466,7 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testFirstAcquisitionFailureOpensRecoveryFromListAndSetup() {
-        let list = ui("一覧", "Links"), data = ui("リンク・名称・授業時刻", "Data & Updates")
+        let list = ui("一覧", "Links"), data = ui("リンク・シラバス・授業時刻", "Data & Updates")
         let network = ui("一覧を取得できませんでした。通信状態を確認して再試行してください。",
                          "Unable to download the links. Check your connection and retry.")
         tab(list)
@@ -1479,13 +1476,19 @@ extension ApplicationChecks {
         })
         XCTAssertTrue(warning.exists, app.debugDescription)
         captureWarningEvidence("links-network-first-failed", anchor: warning)
-        tap(ui("リンク一覧を取得", "Download Links"))
+        XCTAssertTrue(visible(app.buttons[ui("再試行", "Retry")], navigation: list).isHittable, app.debugDescription)
+        tab(ui("設定", "Settings"))
+        tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))
         screen(data)
         XCTAssertTrue(visible(app.buttons[ui("学校アカウントで取得", "Download with School Account")], navigation: data).isHittable, app.debugDescription)
 
         app.launchArguments.removeAll { $0 == "--warning-network-failure" }
         app.launchArguments.append("--warning-authentication-failure")
         launchReady()
+        // The links recover without a sign-in, although the school account is refused.
+        tab(list)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "架空リンクA")).firstMatch
+            .waitForExistence(timeout: 15), app.debugDescription)
         tab(ui("設定", "Settings"))
         tap(ui("初期設定", "Setup"))
         let setup = ui("データを取得", "Download Data")
@@ -1500,55 +1503,90 @@ extension ApplicationChecks {
 }
 
 extension ApplicationChecks {
-    func testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate() {
-        let account = ui("リンク・名称・授業時刻", "Data & Updates"), mapping = ui("名称データ", "Name Data")
-        let invalid = ui("名称データの形式または整合性を確認できませんでした。", "Unable to verify the format or integrity of the name data.")
-        let write = ui("名称データを保存できませんでした。", "Unable to save the name data.")
-        let read = ui("保存した名称データを読み込めません。", "Unable to load saved name data.")
-        let complete = ui("名称データを更新しました。", "The name data was updated.")
-        func openAccount() {
-            tab(ui("設定", "Settings"))
-            tap(ui("リンク・名称・授業時刻", "Links, Name Data, and Lesson Times"))
-            screen(account)
-        }
-        func launch(_ setup: String) {
-            app.launchArguments = ["--reset-fixture", setup] + NativeUILanguage.launchArguments
-            launchReady()
-            openAccount()
-        }
-        func openMapping() {
-            tap(mapping, searchEarlierRows: true)
-            screen(mapping)
+    /// The campus-only links need the school network once; the app asks for no sign-in and opens no browser.
+    func testCampusLinksAppearAtSchoolAndStayAwayFromIt() {
+        let list = ui("一覧", "Links"), account = ui("リンク・シラバス・授業時刻", "Data & Updates"), detail = ui("リンク一覧", "Links")
+        let hint = ui("学内ネットワークに接続すると、学内限定のリンクも表示されます。", "Connect to the school network to see campus-only links as well.")
+        func link(_ title: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         }
 
-        openAccount()
-        tap(ui("更新を確認", "Check for Updates"))
-        _ = requireWarning(invalid, screen: account)
-        openMapping()
-        let invalidPackage = requireWarning(invalid, screen: mapping)
-        XCTAssertTrue(invalidPackage.label.contains(ui("保存済みの対応表を使用します。", "Using the saved name mappings.")), app.debugDescription)
-        captureWarningEvidence("mapping-package-invalid", anchor: invalidPackage)
+        tab(list)
+        XCTAssertTrue(visible(link("架空リンクA"), navigation: list).exists)
+        captureWarningEvidence("links-outside-school", anchor: visible(app.staticTexts[hint], navigation: list))
+        XCTAssertFalse(link("架空学内リンク").exists)
+        XCTAssertFalse(app.buttons[ui("再試行", "Retry")].exists, "Being away from school is not a failure")
+        tab(ui("設定", "Settings"))
+        tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))
+        screen(account)
+        XCTAssertTrue(visible(app.buttons["\(detail), \(ui("更新確認済み", "Up to Date"))"], navigation: account).exists)
+        tap(detail)
+        let reason = requireWarning(ui("学内ネットワークに接続すると、学内限定のリンクを自動で取得します。",
+                                       "Campus-only links are downloaded automatically when you connect to the school network."), screen: detail)
+        captureWarningEvidence("links-outside-school-detail", anchor: reason)
 
-        launch("--warning-mapping-save")
-        tap(ui("更新を確認", "Check for Updates"))
-        _ = requireWarning(write, screen: account)
-        openMapping()
-        let failedSave = requireWarning(write, screen: mapping)
-        XCTAssertTrue(failedSave.label.contains(ui("保存済みの対応表を使用します。", "Using the saved name mappings.")), app.debugDescription)
-        captureWarningEvidence("mapping-save-failed", anchor: failedSave)
+        app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--outside-school" }
+        launchReady()
+        tab(list)
+        let campus = link("架空学内リンク")
+        XCTAssertTrue(campus.waitForExistence(timeout: 15), app.debugDescription)
+        captureWarningEvidence("links-at-school", anchor: visible(app.staticTexts["架空の説明"], navigation: list))
+        XCTAssertFalse(app.staticTexts[hint].exists)
 
-        launch("--warning-mapping-cache-unreadable")
-        openMapping()
-        captureWarningEvidence("mapping-cache-unreadable", anchor: requireWarning(read, screen: mapping))
+        app.launchArguments.append("--outside-school")
+        launchReady()
+        tab(list)
+        XCTAssertTrue(visible(link("架空リンクA"), navigation: list).exists)
+        XCTAssertTrue(visible(campus, navigation: list).exists, "The saved campus-only links stay")
+        XCTAssertFalse(app.staticTexts[hint].exists)
+    }
 
-        launch("--warning-mapping-repair")
-        tap(ui("更新を確認", "Check for Updates"))
-        let acquired = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", mapping, ui("取得済み", "Downloaded"))).firstMatch
-        XCTAssertTrue(acquired.waitForExistence(timeout: 15), app.debugDescription)
-        openMapping()
-        let adopted = requireWarning(complete, screen: mapping)
-        XCTAssertFalse(app.staticTexts[write].exists, app.debugDescription)
-        captureWarningEvidence("mapping-acquisition-recovered", anchor: adopted)
+    func testArtElectiveChoiceNarrowsTheTimetable() {
+        let timetable = ui("時間割", "Timetable"), settings = ui("設定", "Settings"), classTitle = ui("クラス", "Class")
+        let picker = ui("芸術の選択科目", "Art Elective"), none = ui("未選択", "Not Selected"), art = ui("美術", "Art")
+        func card(_ subject: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", subject)).firstMatch
+        }
+        func openClass() {
+            tab(settings)
+            visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", classTitle)).firstMatch, navigation: settings).tap()
+            screen(classTitle)
+        }
+        func row() -> XCUIElement {
+            visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", picker)).firstMatch, navigation: classTitle)
+        }
+        func requireChoice(_ choice: String) {
+            let element = row()
+            XCTAssertTrue(element.label.contains(choice) || (element.value as? String)?.contains(choice) == true, app.debugDescription)
+        }
+
+        tab(timetable)
+        XCTAssertTrue(card("芸術（音楽・美術・書道）").waitForExistence(timeout: 30), app.debugDescription)
+        captureWarningEvidence("art-elective-every-option", anchor: app.scrollViews["timetable-week-grid"], viewport: app.frame)
+        openClass()
+        requireChoice(none)
+        let international = app.switches[ui("留学生向けの授業も表示", "Also Show Lessons for International Students")]
+        XCTAssertTrue(international.exists && row().frame.minY >= international.frame.maxY, app.debugDescription)
+        row().tap()
+        let option = app.buttons.matching(NSPredicate(format: "label == %@", art)).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 10) && option.isHittable, app.debugDescription)
+        option.tap()
+        XCTAssertTrue(option.waitForNonExistence(timeout: 10), app.debugDescription)
+        requireChoice(art)
+        captureWarningEvidence("art-elective-chosen", anchor: row())
+
+        for relaunched in [false, true] {
+            if relaunched {
+                app.launchArguments.removeAll { $0 == "--reset-fixture" }
+                launchReady()
+            }
+            tab(timetable)
+            let chosen = card("芸術（美術）")
+            XCTAssertTrue(chosen.waitForExistence(timeout: 30), app.debugDescription)
+            XCTAssertTrue(chosen.label.contains("架空美術室") && !chosen.label.contains("架空音楽室"), chosen.label)
+            XCTAssertFalse(card("芸術（音楽・美術・書道）").exists, app.debugDescription)
+        }
+        captureWarningEvidence("art-elective-timetable", anchor: app.scrollViews["timetable-week-grid"], viewport: app.frame)
     }
 }
 

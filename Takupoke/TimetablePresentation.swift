@@ -35,7 +35,7 @@ struct TimetablePresentation {
             candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: mappings.names(for: $0), source: .regular) }
                 + slot.specialLessons.map { item in
                     let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
-                    let mapped = mappings.current?.rules.applying(to: source, className: change.displayClassName) ?? source
+                    let mapped = mappings.current?.rules.applying(to: source, className: change.displayClassName, special: item.kind) ?? source
                     return ChangeBaseCandidate(names: mapped, source: item.kind == .exam ? .exam : .examReturn)
                 }
         }

@@ -12,7 +12,7 @@ struct WidgetSnapshotBuilder {
     let rules: MappingRules?
     let classes: [String]
     let changeClasses: [String]
-    let international: Bool
+    let visibility: LessonVisibility
     let events: [SchoolEventsPayload.Event]
     let eventYears: SchoolEventsCoverage
     /// The countdowns from which each day keeps the ones Home shows on it.
@@ -31,7 +31,7 @@ struct WidgetSnapshotBuilder {
         let times: TimetableTimes?
         let countdowns: CountdownDayCards
         let classes, changeClasses: [String]
-        let international: Bool
+        let visibility: LessonVisibility
         let schoolYear: String?
         let today: SchoolDate
         let period: SchoolDataPeriod
@@ -54,7 +54,7 @@ struct WidgetSnapshotBuilder {
                 specials: specials, includesChanges: true, customTimes: revision.times)
             let lastDay = revision.period.endsAt.map { TimetableDaySchedule.schoolDay(at: $0.addingTimeInterval(-1)) }
             return WidgetSnapshotBuilder(schedule: schedule, rules: rules, classes: revision.classes,
-                changeClasses: revision.changeClasses, international: revision.international,
+                changeClasses: revision.changeClasses, visibility: revision.visibility,
                 events: revision.payloads.keys.sorted().flatMap { revision.payloads[$0]?.events ?? [] },
                 eventYears: SchoolEventsCoverage(savedYears: Set(revision.payloads.keys)),
                 countdowns: revision.countdowns, lastDay: lastDay, personal: revision.personal)
@@ -84,7 +84,7 @@ struct WidgetSnapshotBuilder {
               data.countdown.storageState != .unloaded,
               // Saved names and lesson times are read first (or have failed, as Home then shows the source
               // names), so a snapshot written during launch does not show names Home replaces a moment later.
-              data.mappings.ready || data.mappings.failed, data.times.ready || data.times.failed else { return .notReady }
+              data.mappings.ready, data.times.ready || data.times.failed else { return .notReady }
         guard !classes.isEmpty else { return .noClass }
         let personal: WidgetPersonalEvents?
         switch personalEvents(at: now) {
@@ -100,7 +100,7 @@ struct WidgetSnapshotBuilder {
             events: schoolEvents.scheduleGeneration, payloads: schoolEvents.saved.mapValues(\.payload),
             mapping: data.mappings.current?.revision, times: data.times.current?.data,
             countdowns: data.countdown.dayCards, classes: classes, changeClasses: changeClasses,
-            international: defaults.bool(forKey: "timetableInternationalStudent"),
+            visibility: LessonVisibility(defaults: defaults),
             schoolYear: defaults.string(forKey: ChangeNormalizer.schoolYearSettingKey),
             today: TimetableDaySchedule.schoolDay(at: now), period: .current(at: now),
             language: WidgetSnapshot.displayLanguage, personal: personal)
@@ -212,7 +212,7 @@ struct WidgetSnapshotBuilder {
     }
 
     private func commonPeriodTime(_ period: Int, days: [SchoolDate]) -> String? {
-        schedule.commonPeriodTime(period, days: days, classes: classes, international: international, matchedByRule: isMappedInternational)
+        schedule.commonPeriodTime(period, days: days, classes: classes, visibility: visibility, matchedByRule: isMappedInternational)
     }
 
     private func isMappedInternational(_ subject: String, _ className: String, _ year: Int?) -> Bool {
@@ -226,13 +226,13 @@ struct WidgetSnapshotBuilder {
         guard let midnight = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) else {
             return WidgetSnapshot.Day(day: day.iso8601, dateText: JapaneseDateDisplay.monthDayWithWeekday(day), lessons: [])
         }
-        let plan = schedule.changePlan(on: day, classes: classes, international: international, matchedByRule: isMappedInternational)
+        let plan = schedule.changePlan(on: day, classes: classes, visibility: visibility, matchedByRule: isMappedInternational)
         var lessons = [WidgetSnapshot.Lesson]()
         var hasBlocks = false
         // A change shared by several classes is listed once, as on Home (HomeTodayView.visibleClassBlocks).
         var seen = Set<TimetableSchedule.ExpandedBlock>()
         for className in classes {
-            let blocks = TimetableSchedule.positioned(plan.blocks(for: className, isInternationalStudent: international,
+            let blocks = TimetableSchedule.positioned(plan.blocks(for: className, visibility: visibility,
                                                                   matchedByRule: isMappedInternational)).map(\.block)
             hasBlocks = hasBlocks || !blocks.isEmpty
             for block in blocks {
@@ -306,9 +306,13 @@ struct WidgetSnapshotBuilder {
         let subjects: [String], teacher: String, room: String
         switch block.content {
         case .normal(let lesson):
-            subjects = [TimetableDisplayText.cellSubject(TimetableDisplayText.continuous(lesson.names.cellSubject))]
-            teacher = TimetableDisplayText.continuous(lesson.names.cellTeacher)
-            room = lesson.names.cellRoom
+            let names = names(for: lesson)
+            var spellings = [names]
+            // The art elective's options give way to the printed name in a narrow cell.
+            if names.subject != lesson.names.subject { spellings.append(lesson.names) }
+            subjects = spellings.map { TimetableDisplayText.cellSubject(TimetableDisplayText.continuous($0.cellSubject)) }
+            teacher = TimetableDisplayText.continuous(names.cellTeacher)
+            room = names.cellRoom
         case .special(let item):
             subjects = [TimetableDisplayText.cellSubject(TimetableDisplayText.kana(item.lesson.subject))]
             teacher = TimetableDisplayText.kana(item.lesson.teacher)
@@ -335,13 +339,13 @@ struct WidgetSnapshotBuilder {
         case .normal(let lesson): return names(for: lesson)
         case .special(let item):
             let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
-            return rules?.applying(to: source, className: item.lesson.className) ?? source
+            return rules?.applying(to: source, className: item.lesson.className, special: item.kind) ?? source
         case .change(let change): return names(for: change).after
         }
     }
 
     private func names(for lesson: PDFLesson) -> TimetableLessonNames {
-        rules?.applying(to: lesson.names, className: lesson.className) ?? lesson.names
+        rules?.applying(to: lesson, art: visibility.art(for: lesson.className)) ?? lesson.names
     }
 
     private func names(for change: ScheduleChange) -> ChangePresentation {
@@ -359,7 +363,7 @@ struct WidgetSnapshotBuilder {
                 candidates[period] = slot.baseLessons.map { ChangeBaseCandidate(names: names(for: $0), source: .regular) }
                     + slot.specialLessons.map { item in
                         let source = TimetableLessonNames(subject: item.lesson.subject, teacher: item.lesson.teacher, room: item.lesson.room)
-                        let mapped = rules?.applying(to: source, className: change.displayClassName) ?? source
+                        let mapped = rules?.applying(to: source, className: change.displayClassName, special: item.kind) ?? source
                         return ChangeBaseCandidate(names: mapped, source: item.kind == .exam ? .exam : .examReturn)
                     }
             }
@@ -371,7 +375,7 @@ struct WidgetSnapshotBuilder {
     private func changes(today: SchoolDate) -> [WidgetSnapshot.Change] {
         let filtered = changeClasses.flatMap { className in
             TimetableSchedule.changes(in: schedule.changes, className: className, range: .today, today: today, weekStart: today)
-        }.filter { TimetableSchedule.shouldDisplay($0, isInternationalStudent: international, matchedByRule: isMappedInternational) }
+        }.filter { TimetableSchedule.shouldDisplay($0, visibility: visibility, matchedByRule: isMappedInternational) }
             .sorted { ($0.change_date, $0.firstPeriodNumber, $0.period, $0.displayClassName) <
                       ($1.change_date, $1.firstPeriodNumber, $1.period, $1.displayClassName) }
         return ChangeListRow.rows(filtered, comparison: comparison(for:)).prefix(Self.maximumChanges).compactMap { row in

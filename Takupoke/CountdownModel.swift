@@ -59,11 +59,11 @@ final class CountdownModel: ObservableObject {
 
     private struct ClassSelection {
         let classes: [String]
-        let international: Bool
+        let visibility: LessonVisibility
 
         var scope: String? {
             guard !classes.isEmpty else { return nil }
-            let identity = ([String(international)] + classes.sorted()).joined(separator: "\u{0}")
+            let identity = ([visibility.revision] + classes.sorted()).joined(separator: "\u{0}")
             return SHA256.hash(data: Data(identity.utf8)).hexadecimal
         }
     }
@@ -510,7 +510,7 @@ final class CountdownModel: ObservableObject {
         let defaults = UserDefaults.standard
         let classes = TimetableView.decode(defaults.string(forKey: "timetableSelectedClasses") ?? "")
             .filter(TimetableSchedule.selectableClasses.contains)
-        return ClassSelection(classes: classes, international: defaults.bool(forKey: "timetableInternationalStudent"))
+        return ClassSelection(classes: classes, visibility: LessonVisibility(defaults: defaults))
     }
 
     private func selectedClassCards(_ automatic: CountdownAutomatic, selection: ClassSelection, using app: ApplicationData,
@@ -544,17 +544,16 @@ final class CountdownModel: ObservableObject {
             changes: materials.state.changeAnalysis, events: app.schoolEvents.analysis,
             specials: specials.scheduleAnalyses, includesChanges: true, customTimes: app.times.current?.data,
             sourceIndex: app.scheduleSourceIndex(materials: app.materials, specials: specials, events: app.schoolEvents))
-        let international = selection.international
         let candidates = Set(record.analysis.coveredDates.compactMap(SchoolDate.init(iso8601:))).sorted()
         var results: [CountdownCard] = []
         for candidate in candidates where candidate >= today {
             guard let date = candidate.dateInJapan(), date < expiry else { continue }
-            let subjects = schedule.examSubjects(on: candidate, classes: classes, international: international) { subject, name, year in
+            let subjects = schedule.examSubjects(on: candidate, classes: classes, visibility: selection.visibility) { subject, name, year in
                 app.mappings.current?.rules.isInternationalStudentChangeField(subject, className: name, schoolYear: year) == true
             }
             guard !subjects.isEmpty else { continue }
             let evidence = ([candidate.iso8601, record.digest, app.materials.state.changeAnalysis?.sourceDigest ?? "",
-                app.mappings.current?.revision ?? "", String(international)] + classes + subjects).joined(separator: "\u{0}")
+                app.mappings.current?.revision ?? "", selection.visibility.revision] + classes + subjects).joined(separator: "\u{0}")
             let key = SHA256.hash(data: Data(evidence.utf8)).hexadecimal
             results.append(CountdownCard(id: automatic.id, title: automatic.mode.label,
                 dates: .init(title: automatic.mode.label, ranges: [.init(start: candidate, end: candidate)]),

@@ -1,7 +1,7 @@
 # リンク・検索・設定保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`8a2671e29dca11f85a309dd524a967e6bc43c9960656cf417020a9b539945465`
+`fab8f532e133646d5267b18be83b17b38a4963c3bf132a86cf26dafa6a996d3c`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -40,7 +40,6 @@ python3 -B -m unittest discover -s tests -p test_links_model_lifecycle.py
 - `testStableLinkRowInputsIncludeEveryRenderedValueAndActionOwner`
 - `testLateSearchTermsRemainMatchesWithExactPrefixAndSubstringPriority`
 - `testPreparedSearchPreservesRankingOrderAndCurrentVisibilityAcrossQueries`
-- `testAllPrivateResourceCombinationsUseOneAppropriateAuthentication`
 - `testMappingIDTokenChecksClaimsClockAndRealSignatureSeparately`
 - `testMappingAccessTokenCacheKeepsScopeAndExpirySeparate`
 - `testSyllabusDepartmentAddsDepartmentToDistributedLinkByID`
@@ -48,6 +47,10 @@ python3 -B -m unittest discover -s tests -p test_links_model_lifecycle.py
 - `testLinkOpeningModeUsesHTTPSOnlyAndKeepsOverrideTemporary`
 - `testRecommendationsRespectVisibilityAndAstroOrdering`
 - `testValidatesResponseBeforeAdoptingIt`
+- `testAnEmptyListIsValidOnlyInTheDividedFormatAndANoteIsShort`
+- `testOnlyTheServersOwnAnswerCountsAsOutsideTheSchoolNetwork`
+- `testBothListsBecomeOneWithoutRepeatingALink`
+- `testTheUndividedListStandsInForTheCampusOneUntilThatIsSaved`
 - `testWeakETagComparisonPreservesOpaqueEmbeddedMarker`
 - `test200304AndFailureKeepPreviousResult`
 - `testCacheReplacementOnlyAfterValidSave`
@@ -59,4 +62,4 @@ python3 -B -m unittest discover -s tests -p test_links_model_lifecycle.py
 
 ## [tests/test_links_model_lifecycle.py](../../tests/test_links_model_lifecycle.py)
 
-- `test_corrupt_preferences_remain_visible_after_revision_success_and_can_be_reloaded`
+- `test_lists_update_without_a_login_and_corrupt_preferences_stay_visible`

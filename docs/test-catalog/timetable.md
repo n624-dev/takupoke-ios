@@ -1,12 +1,13 @@
-# 時間割・今日の予定・授業時刻・授業名・シラバス
+# 時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`73a0fc515bbcf3510161046fb8f911a785a80fabae5ac74584a75e085b8183fd`
+`87bdbfc04e51bc735edb0dcd5f79e3f6f2d202cda7c63e8aa4d746d2f5b6b0f5`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
 ```bash
 bash tools/test-parsing.sh
+python3 -B -m unittest discover -s tests -p test_syllabus_model_lifecycle.py
 python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
 ```
@@ -40,6 +41,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - [Takupoke/SyllabusModel.swift](../../Takupoke/SyllabusModel.swift)
 - [Takupoke/SyllabusService.swift](../../Takupoke/SyllabusService.swift)
 - [Takupoke/SyllabusOpenSection.swift](../../Takupoke/SyllabusOpenSection.swift)
+- [Takupoke/SavedRevisionFile.swift](../../Takupoke/SavedRevisionFile.swift)
+- [Takupoke/ArtElective.swift](../../Takupoke/ArtElective.swift)
 - [Takupoke/TimetableRenderCache.swift](../../Takupoke/TimetableRenderCache.swift)
 - [Takupoke/TimetableBoundaryClock.swift](../../Takupoke/TimetableBoundaryClock.swift)
 
@@ -238,6 +241,16 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testValidationRejectsMalformedData`
 - `testOnlySyllabusPagesAreAllowed`
 
+## [tests/test_syllabus_model_lifecycle.py](../../tests/test_syllabus_model_lifecycle.py)
+
+- `test_syllabus_updates_without_a_login_and_keeps_saved_data`
+
+## [tests/ArtElectiveTests.swift](../../tests/ArtElectiveTests.swift)
+
+- `testOptionsAreReadOnlyFromTheElectiveItself`
+- `testChoiceHidesOnlyOtherElectivesOfTheOwnClass`
+- `testSavedChoiceAppliesOnlyWhileTheClassIsInTheFirstYear`
+
 ## [tests/AdaptiveLayoutTests.swift](../../tests/AdaptiveLayoutTests.swift)
 
 - `testTimetablePaneFollowsTheHorizontalSizeClassOnly`
@@ -257,9 +270,9 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 
 ## [tests/TimetableModelTests.swift](../../tests/TimetableModelTests.swift)
 
-- `testActualLinksModelSharesOwnedURLSessionAcrossAutomaticAndManualWaiters`
-- `testFailedLinkRevisionRetainsUnreadableCacheWarningAndBytes`
-- `testLinkDownloadDistinguishesUnavailableInvalidAndChangedResponses`
+- `testLinksModelSharesOneRequestAcrossWaiters`
+- `testNamesDownloadedByEarlierVersionsAreRemoved`
+- `testListSelectionResolvesExplicitAndInferredSubjectsThroughTheNames`
 - `testCorruptTimeCachesCanBeReplacedAndReopened`
 - `testFailedTimeDownloadsPreserveCorruptCacheAndOfferRetry`
 - `testUnavailableDirectoryAndFailedSaveNeverPublishSuccess`

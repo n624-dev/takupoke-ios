@@ -60,9 +60,9 @@ struct SettingsView: View {
                         AccountDataSettingsView()
                     } label: {
                         HStack {
-                            dataLabel("リンク・名称・授業時刻", systemImage: "arrow.down.circle")
+                            dataLabel("リンク・シラバス・授業時刻", systemImage: "arrow.down.circle")
                             Spacer()
-                            DistributedDataIndicator(mappings: mappings)
+                            DistributedDataIndicator()
                         }
                     }
                 }
@@ -121,16 +121,14 @@ struct SettingsView: View {
 }
 
 private struct DistributedDataIndicator: View {
-    @ObservedObject var mappings: MappingModel
     @EnvironmentObject private var links: LinksModel
     @EnvironmentObject private var times: TimetableTimesModel
     @EnvironmentObject private var syllabus: SyllabusModel
 
     var body: some View {
-        if (mappings.current != nil && mappings.updateAvailable) || (links.saved != nil && links.updateAvailable) ||
-            (times.current != nil && times.updateAvailable) || (syllabus.current != nil && syllabus.updateAvailable) {
+        if times.current != nil && times.updateAvailable {
             Text("更新あり").font(.caption).foregroundStyle(.orange)
-        } else if mappings.failed || links.failed || times.failed || syllabus.failed {
+        } else if links.failed || times.failed || syllabus.failed {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
         }
     }

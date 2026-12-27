@@ -128,6 +128,7 @@ struct LinkRow: View, Equatable {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.label).foregroundStyle(.primary)
+                    if let note = item.note { Text(note).font(.caption).foregroundStyle(.secondary) }
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 4)

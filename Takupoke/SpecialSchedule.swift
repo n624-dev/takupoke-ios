@@ -65,6 +65,8 @@ struct SpecialScheduleAnalysis: Codable, Equatable {
     /// Nil denotes an older stored analysis without independent chart evidence.
     var consecutiveTimes: [String: String]? = nil
     var recoveredExamClockEvidence: RecoveredExamClockEvidence? = nil
+    /// The notes under the table that explain its short room names.
+    var legend: RoomLegend? = nil
 
     var hasValidConsecutiveTimes: Bool {
         if let evidence = recoveredExamClockEvidence {

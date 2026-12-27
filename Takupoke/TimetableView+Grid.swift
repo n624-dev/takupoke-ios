@@ -44,7 +44,7 @@ extension TimetableView {
     private func weekPage(on week: SchoolDate) -> some View {
         let days = TimetableSchedule.displayedDays(weekStart: week, classes: selectedClasses,
             timetable: timetable, changes: changes, events: events, includesChanges: includesChanges,
-            isInternationalStudent: isInternationalStudent, specials: specials,
+            visibility: visibility, specials: specials,
             matchedByRule: isMappedInternational, sourceIndex: daySchedule.sourceIndex)
         let columns = days.map(dayLayout)
         let eventsOnly = !columns.isEmpty && columns.allSatisfy { $0.fullDayEventTitle != nil }

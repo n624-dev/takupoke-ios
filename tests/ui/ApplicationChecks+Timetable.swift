@@ -242,8 +242,8 @@ extension ApplicationChecks {
         // The missing download is named instead of a subject that does not match.
         let guidance = app.staticTexts["syllabus-needs-data"]
         XCTAssertTrue(guidance.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.buttons[ui("シラバスの科目データを取得", "Download Syllabus Data")].exists, app.debugDescription)
-        let open = app.buttons["syllabus-open"]
+        _ = visible(app.buttons[ui("シラバスの科目データを取得", "Download Syllabus Data")], navigation: lessonDetails)
+        let open = visible(app.buttons["syllabus-open"], navigation: lessonDetails)
         XCTAssertTrue(open.waitForExistence(timeout: 10) && open.isHittable, app.debugDescription)
         // In 0.1.638 the first opening closed by itself, and closing a later one also closed the lesson.
         for attempt in 1...2 {
@@ -891,7 +891,7 @@ extension ApplicationChecks {
                 speechAvailable = try await awaitSpeech(until: clock.now + .seconds(45))
             }
             print("UI_VOICEOVER phase=speech-observed;value=\(speechAvailable ? 1 : 0)")
-            let subject = "架空科目甲"
+            let subject = "架空甲科目A"
             var card = ""
             if speechAvailable {
                 var utterances: [String] = []
@@ -917,7 +917,7 @@ extension ApplicationChecks {
                 }
                 visibleCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
             }
-            let expected = [subject, "架空教員甲", "架空教室甲", ui("科目", "Subject"),
+            let expected = [subject, "架空教員A 甲", "架空教室甲", ui("科目", "Subject"),
                             ui("時刻", "Time"), ui("教員", "Teacher"), ui("教室", "Room")]
             // The first response can end before the currently focused card finishes speaking.
             // Keep focus on that card and require every field from the native speech service.

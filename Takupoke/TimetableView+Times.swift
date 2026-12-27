@@ -4,11 +4,11 @@ extension TimetableView {
     func commonPeriodTime(_ period: Int, days: [SchoolDate]) -> String? {
         let schedule = daySchedule
         let key = TimetableProjectionCache.ClockKey(period:period,days:days,classes:selectedClasses,
-            includesChanges:includesChanges,international:isInternationalStudent,
+            includesChanges:includesChanges,visibility:visibility,
             mappingRevision:mappings.current?.revision ?? "",timesRevision:times.current?.revision ?? "")
         return ApplicationData.shared.projections.periodTime(for:key,index:schedule.sourceIndex) {
             schedule.commonPeriodTime(period,days:days,classes:selectedClasses,
-                international:isInternationalStudent,matchedByRule:isMappedInternational)
+                visibility:visibility,matchedByRule:isMappedInternational)
         }
     }
 

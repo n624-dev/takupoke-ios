@@ -2,15 +2,7 @@ import SwiftUI
 
 extension LinksModel {
     var acquisitionStatus: StatusPresentation {
-        .downloaded(acquired: saved != nil, updateAvailable: updateAvailable, failed: failed, busy: busy,
-                    confirmation: revisionConfirmation)
-    }
-}
-
-extension MappingModel {
-    var acquisitionStatus: StatusPresentation {
-        .downloaded(acquired: current != nil, updateAvailable: updateAvailable, failed: failed, busy: busy,
-                    confirmation: revisionConfirmation)
+        .downloaded(acquired: acquired, updateAvailable: false, failed: failed, busy: busy, confirmation: revisionConfirmation)
     }
 }
 
@@ -23,8 +15,7 @@ extension TimetableTimesModel {
 
 extension SyllabusModel {
     var acquisitionStatus: StatusPresentation {
-        .downloaded(acquired: current != nil, updateAvailable: updateAvailable, failed: failed, busy: busy,
-                    confirmation: revisionConfirmation)
+        .downloaded(acquired: current != nil, updateAvailable: false, failed: failed, busy: busy, confirmation: revisionConfirmation)
     }
 }
 
@@ -33,73 +24,54 @@ struct AccountDataSettingsView: View {
     @EnvironmentObject private var syllabus: SyllabusModel
     @EnvironmentObject private var account: AccountDataModel
     @EnvironmentObject private var links: LinksModel
-    @EnvironmentObject private var mappings: MappingModel
     var setupMode = false
-    @State private var selectedData: AccountDataSelection = .all
-
-    private var busy: Bool { account.busy || links.busy || mappings.busy || times.busy || syllabus.busy }
 
     var body: some View {
         List {
-            if setupMode {
-                Section("学校アカウントで取得する") {
-                    Text("リンク一覧・名称データ・授業時刻・シラバスをまとめて取得します。")
-                }
-            }
             Section {
-                Toggle("リンク一覧", isOn: selectionBinding(.links)).disabled(busy)
-                Toggle("名称データ", isOn: selectionBinding(.mappings)).disabled(busy)
-                Toggle("授業時刻", isOn: selectionBinding(.times)).disabled(busy)
-                Toggle("シラバス", isOn: selectionBinding(.syllabus)).disabled(busy)
-                let selectionDescription: LocalizedStringKey = selectedData.permitsSchoolNetwork
-                     ? "リンク一覧・シラバスだけ取得します。学内ネットワークではMicrosoft認証を省略できます。"
-                     : "名称データ・授業時刻には学校アカウントでの認証が必要です。選択したデータを1回の認証で取得します。"
-                Text(selectionDescription)
-                    .font(.caption).foregroundStyle(.secondary)
-                if busy {
-                    LoadingRow(title: account.busy ? "取得中⋯" : "更新情報を確認中⋯",
-                        cancel: account.busy ? { account.cancel() } : nil)
-                }
-                let actionTitle: LocalizedStringKey = links.saved == nil || mappings.current == nil || times.current == nil || syllabus.current == nil ?
-                    "学校アカウントで取得" : "更新を確認"
-                Button(actionTitle) {
-                    let selection = selectedData
-                    Task { await account.refresh(mappings: mappings, links: links, times: times, syllabus: syllabus, selection: selection) }
-                }
-                .disabled(busy || selectedData.isEmpty)
-            }
-            Section("データ") {
                 NavigationLink { LinksDataDetailView() } label: {
                     AcquisitionStatusRow(title: "リンク一覧", status: links.acquisitionStatus)
-                }
-                NavigationLink { MappingSettingsView(model: mappings) } label: {
-                    AcquisitionStatusRow(title: "名称データ", status: mappings.acquisitionStatus)
-                }
-                NavigationLink { TimetableTimesDetailView() } label: {
-                    AcquisitionStatusRow(title: "授業時刻", status: times.acquisitionStatus)
                 }
                 NavigationLink { SyllabusDetailView() } label: {
                     AcquisitionStatusRow(title: "シラバス", status: syllabus.acquisitionStatus)
                 }
+            } header: {
+                Text("自動で取得するデータ")
+            } footer: {
+                Text("学校アカウントでの認証は必要ありません。学内限定のリンクは、学内ネットワークに接続しているときに取得します。")
+            }
+            Section {
+                NavigationLink { TimetableTimesDetailView() } label: {
+                    AcquisitionStatusRow(title: "授業時刻", status: times.acquisitionStatus)
+                }
+                if account.busy || times.busy {
+                    LoadingRow(title: account.busy ? "取得中⋯" : "更新情報を確認中⋯",
+                        cancel: account.busy ? { account.cancel() } : nil)
+                }
+                let actionTitle: LocalizedStringKey = times.current == nil ? "学校アカウントで取得" : "更新を確認"
+                Button(actionTitle) { Task { await account.refresh(times: times) } }
+                    .disabled(account.busy || times.busy)
+            } header: {
+                Text("学校アカウントで取得するデータ")
+            } footer: {
+                Text("授業時刻の取得には、学校アカウントでの認証が必要です。")
             }
             LinksPreferencesWarning(model: links)
-            if links.failed || mappings.failed || times.failed || syllabus.failed {
+            if links.failed || times.failed || syllabus.failed {
                 Section("取得・確認のエラー") {
-                    if links.failed, let message = links.message { InlineWarning(verbatim: message) }
-                    if mappings.failed, let message = mappings.message { InlineWarning(verbatim: message) }
+                    if let message = links.message { InlineWarning(verbatim: message) }
                     if times.failed, let message = times.message { InlineWarning(verbatim: message) }
                     if syllabus.failed, let message = syllabus.message { InlineWarning(verbatim: message) }
                 }
             }
         }
         .navigationTitle(setupMode ? String(localized: "データを取得") : String(localized: "accountData.navigationTitle"))
-        .task { links.loadIfNeeded(); mappings.loadIfNeeded(); times.loadIfNeeded(); syllabus.loadIfNeeded() }
-    }
-
-    private func selectionBinding(_ item: AccountDataSelection) -> Binding<Bool> {
-        Binding(get: { selectedData.contains(item) }, set: { selected in
-            if selected { selectedData.insert(item) } else { selectedData.remove(item) }
-        })
+        .task {
+            links.loadIfNeeded(); times.loadIfNeeded(); syllabus.loadIfNeeded()
+            async let linkRefresh: Void = links.refresh()
+            async let syllabusRefresh: Void = syllabus.refresh()
+            _ = await (linkRefresh, syllabusRefresh)
+        }
     }
 }
 
@@ -132,23 +104,35 @@ struct LinksDataDetailView: View {
             LinksPreferencesWarning(model: links)
             Section("状態") {
                 AcquisitionStatusRow(title: "リンク一覧", status: links.acquisitionStatus)
-                if let date = links.revisionConfirmation?.lastSuccess?.checkedAt {
+                if let message = links.storageMessage { InlineWarning(verbatim: message) }
+                if links.ready {
+                    Button("更新を確認") { Task { await links.refresh(force: true) } }.disabled(links.busy)
+                } else {
+                    Button("保存情報を再読み込み") { links.loadIfNeeded() }
+                }
+            }
+            list(.everyone, title: "公開リンク")
+            list(.campus, title: "学内限定のリンク")
+        }
+        .navigationTitle("リンク一覧")
+    }
+
+    @ViewBuilder private func list(_ access: LinkAccess, title: LocalizedStringKey) -> some View {
+        if let state = links.feeds[access] {
+            Section(title) {
+                if let saved = state.saved {
+                    LabeledContent("件数", value: String(localized: "\(saved.payload.categories.flatMap(\.buttons).count)件"))
+                    LabeledContent("最終取得") { Text(saved.checkedAt, format: JapaneseDateDisplay.timestamp) }
+                }
+                if let date = state.confirmation?.lastSuccess?.checkedAt {
                     LabeledContent("最終確認成功") { Text(date, format: JapaneseDateDisplay.timestamp) }
                 }
-                if let message = links.message {
-                    if links.failed { InlineWarning(verbatim: message) }
+                if let message = state.message {
+                    if state.failed { InlineWarning(verbatim: message) }
                     else { Text(message).foregroundStyle(.secondary) }
-                }
-                if !links.ready { Button("保存情報を再読み込み") { links.loadIfNeeded() } }
-            }
-            if let saved = links.saved {
-                Section("取得情報") {
-                    LabeledContent("最終取得") { Text(saved.checkedAt, format: JapaneseDateDisplay.timestamp) }
-                    LabeledContent("件数", value: String(localized: "\(saved.payload.categories.flatMap(\.buttons).count)件"))
                 }
             }
         }
-        .navigationTitle("リンク一覧")
     }
 }
 
@@ -201,7 +185,11 @@ struct SyllabusDetailView: View {
                     if syllabus.failed { InlineWarning(verbatim: message) }
                     else { Text(message).foregroundStyle(.secondary) }
                 }
-                if !syllabus.ready { Button("保存情報を再読み込み") { syllabus.loadIfNeeded() } }
+                if syllabus.ready {
+                    Button("更新を確認") { Task { await syllabus.refresh(force: true) } }.disabled(syllabus.busy)
+                } else {
+                    Button("保存情報を再読み込み") { syllabus.loadIfNeeded() }
+                }
             }
             if let current = syllabus.current {
                 Section("取得情報") {

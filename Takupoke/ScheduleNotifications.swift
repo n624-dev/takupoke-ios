@@ -85,7 +85,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let accepted: ChangeAnalysis?
         let undonePersonalRows: Set<String>
         let manualEvidence: ChangeManualNoticeEvidence?
-        let mapping: @MainActor () -> SavedMapping?
+        let mapping: @MainActor () -> SchoolNames?
         let specials: [String: String]
         let availability: ScheduleNotificationSnapshot.Availability
         let period: SchoolDataPeriod
@@ -381,7 +381,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     func reconcile(state: MaterialLibraryState, records: [SpecialScheduleKind: SpecialScheduleRecord],
                    sources: [SpecialScheduleKind: SpecialScheduleSource], period: SchoolDataPeriod,
                    materialsReady: Bool = true, specialsReady: Bool = true,
-                   mapping: @escaping @MainActor () -> SavedMapping? = { nil }) async {
+                   mapping: @escaping @MainActor () -> SchoolNames? = { nil }) async {
         guard !Task.isCancelled, UIApplication.shared.isProtectedDataAvailable,
               period == SchoolDataPeriod.current() else { return }
         let year = ChangeNormalizer.effectiveSchoolYear(configured: UserDefaults.standard.string(forKey: ChangeNormalizer.schoolYearSettingKey), today: .today())
@@ -466,17 +466,17 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                      changeScope: scope, specials: request.specials, availability: request.availability, period: request.period)
     }
 
-    /// The prepared rows shown under the current name data. Name data replaced in the meantime must not decide with
+    /// The prepared rows shown under the current names and art elective. A choice replaced in the meantime must not decide with
     /// the older rules, so they are applied again, also away from the main actor. Returns nil when the data ended.
-    private func currentVisibility(mapping: @MainActor () -> SavedMapping?) async -> ScheduleNotificationSnapshot.ChangeVisibility? {
+    private func currentVisibility(mapping: @MainActor () -> SchoolNames?) async -> ScheduleNotificationSnapshot.ChangeVisibility? {
         let operation = generation
         while let rows = preparedChanges?.rows {
-            let current = mapping()
+            let current = mapping(), art = LessonVisibility(defaults: .standard)
             if let visibility = preparedVisibility,
-               visibility.mappingRevision == ScheduleNotificationSnapshot.ChangeVisibility.revision(of: current) { return visibility }
+               visibility.mappingRevision == ScheduleNotificationSnapshot.ChangeVisibility.revision(of: current, art: art) { return visibility }
             preparing = true
             let visibility = await Task.detached(priority: .utility) {
-                ScheduleNotificationSnapshot.ChangeVisibility(rows: rows, mapping: current)
+                ScheduleNotificationSnapshot.ChangeVisibility(rows: rows, mapping: current, art: art)
             }.value
             preparing = false
             guard operation == generation, !Task.isCancelled else { return nil }
