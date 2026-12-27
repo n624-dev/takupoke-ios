@@ -116,10 +116,16 @@ final class LinkTransport: URLProtocol, @unchecked Sendable {
         clock += LinksFeed.retryInterval
         await model.refresh()
         check(LinkTransport.takeRequests() == ["campus"], "a refused list is tried again earlier than a current one")
+        check(!model.campusUnavailable, "being away from school is not an outage")
+        LinkTransport.campus = .unavailable
+        await model.refresh(force: true)
+        check(model.campusUnavailable && !model.needsSchoolNetwork && !model.failed && model.message == nil,
+              "an outage before the first download is told apart from being away from school")
+        _ = LinkTransport.takeRequests()
         LinkTransport.campus = .inside
         await model.refresh(force: true)
         check(LinkTransport.takeRequests() == ["campus", "public/revision"], "a forced refresh checks the saved list and downloads the missing one")
-        check(!model.needsSchoolNetwork && Set(model.categories.flatMap(\.buttons).map(\.id)) == ["fictional-first", "fictional-campus"],
+        check(!model.needsSchoolNetwork && !model.campusUnavailable && Set(model.categories.flatMap(\.buttons).map(\.id)) == ["fictional-first", "fictional-campus"],
               "both lists are shown as one")
         let campusSaved = model.feeds[.campus]?.saved
         for state in [LinkTransport.Campus.outside, .unavailable] {
@@ -127,7 +133,7 @@ final class LinkTransport: URLProtocol, @unchecked Sendable {
             await model.refresh(force: true)
             check(model.feeds[.campus]?.saved == campusSaved && campusSaved != nil && model.categories.flatMap(\.buttons).count == 2,
                   "a refusal or an outage never removes the saved campus links")
-            check(!model.failed && model.message == nil, "the campus list does not raise a warning in the list")
+            check(!model.failed && model.message == nil && !model.campusUnavailable, "the campus list does not raise a warning in the list")
             check(model.feeds[.campus]?.failed == (state == .unavailable), "only an outage is a failure of that list")
         }
         LinkTransport.everyoneStatus = 503

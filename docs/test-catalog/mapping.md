@@ -1,7 +1,7 @@
 # 正式名称・教室の凡例・学校アカウントの認証
 
 対応関係・宣言名・実行方法のSHA-256：
-`3183b964e14c4786dc133cc36dd1ba2c5defbe003ffac52b2a6156e713e6d766`
+`f944697687eadd225211664baba7a9d074c6a56f1ca69b4bebf2e4e24eae77ac`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -71,6 +71,9 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 
 - `testAbbreviationsBecomeTheOnlyMatchingFullNames`
 - `testAmbiguousAndUnknownNamesKeepTheFileSpelling`
+- `testATeacherIsNamedOnlyFromTheSubjectsOwnTeachers`
+- `testOnlyTheGeneralSeminarNameMeansTheClasssOwnSeminar`
+- `testThreeRoomsAreTheElectivesOnlyWhereTheyNameThem`
 - `testReturnTimetableUsesItsOwnNotesWhenTheyDiffer`
 - `testChangeRowsAreSeparatedByTheKnownNames`
 - `testFirstYearSubjectsWithADepartmentSuffixAndTheElective`

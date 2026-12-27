@@ -56,6 +56,47 @@ final class SchoolNamesTests: XCTestCase {
             to: .init(subject: "架空実験"), className: "2_CN").detailSubject, "架空実験")
     }
 
+    func testATeacherIsNamedOnlyFromTheSubjectsOwnTeachers() throws {
+        let other = SchoolNames.Lesson(className: "2_CN", subject: "架空化学", teacher: "模擬")
+        let several = SchoolNames.Lesson(className: "2_CN", subject: "架空物理", teacher: "試験・模擬")
+        let commas = SchoolNames.Lesson(className: "2_CN", subject: "架空物理", teacher: "試験、見本")
+        let field = "架空化学（模擬）"
+        let names = try SchoolNames(.init(schoolYear: 2026, weekly: [other, several, commas],
+            changes: [.init(className: "2_CN", text: field, isRoomChange: false)],
+            syllabus: syllabus([subject("架空化学", teachers: ["見本　三郎"]), subject("架空物理", teachers: ["試験　花子", "見本　三郎"]),
+                                subject("架空電子工学", teachers: ["模擬　一郎"])])))
+        // 模擬 is the only one of that surname in the school, but teaches another subject.
+        XCTAssertEqual(shown(names, other)[1], "模擬")
+        XCTAssertEqual(shown(names, several)[1], "試験　花子・模擬")
+        XCTAssertEqual(shown(names, commas)[1], "試験　花子・見本　三郎")
+        // It still separates the field of a change row.
+        let source = names.rules.separatingChangeField(field, className: "2_CN", schoolYear: 2026)
+        XCTAssertEqual([source.subject, source.teacher], ["架空化学", "模擬"])
+        XCTAssertEqual(shown(names, .init(className: "2_CN", subject: source.subject, teacher: source.teacher))[1], "模擬")
+        // A subject only a correction names has its teachers as well.
+        XCTAssertEqual(shown(names, .init(className: "2_CN", subject: "架空電子工学", teacher: "模擬"))[1], "模擬　一郎")
+    }
+
+    func testOnlyTheGeneralSeminarNameMeansTheClasssOwnSeminar() throws {
+        let general = SchoolNames.Lesson(className: "4_CN", subject: "工学セミナー"), special = SchoolNames.Lesson(className: "4_CN", subject: "特別セミナー")
+        let names = try SchoolNames(.init(schoolYear: 2026, weekly: [general, special],
+            syllabus: syllabus([subject("架空通信セミナー", grade: 4), subject("架空化学", grade: 4)])))
+        XCTAssertEqual(shown(names, general)[0], "架空通信セミナー")
+        XCTAssertEqual(shown(names, special)[0], "特別セミナー")
+    }
+
+    func testThreeRoomsAreTheElectivesOnlyWhereTheyNameThem() throws {
+        let legend = RoomLegend(rooms: [.init(alias: "架A", name: "架空教室A", place: nil), .init(alias: "架B", name: "架空教室B", place: nil),
+                                        .init(alias: "架C", name: "架空教室C", place: nil), .init(alias: "重", name: "架空重複室D", place: nil),
+                                        .init(alias: "重", name: "架空重複室E", place: nil)],
+            electives: [.init(option: "音楽", room: "架空音楽室"), .init(option: "美術", room: "架空美術室"), .init(option: "書道", room: "架空書道室")])
+        let rooms = ["架A・架B・架C", "音・美・書", "架A・美・架C", "重"]
+        let lessons = rooms.map { SchoolNames.Lesson(className: "2_CN", subject: "架空化学", room: $0) }
+        let names = try SchoolNames(.init(schoolYear: 2026, weekly: lessons, weeklyLegend: legend))
+        XCTAssertEqual(lessons.map { shown(names, $0)[2] },
+                       ["架空教室A・架空教室B・架空教室C", "架空音楽室・架空美術室・架空書道室", "架空教室A・架空美術室・架空教室C", "重"])
+    }
+
     func testReturnTimetableUsesItsOwnNotesWhenTheyDiffer() throws {
         let lesson = SchoolNames.Lesson(className: "2_CN", subject: "架空化学", room: "架A")
         let names = try SchoolNames(.init(schoolYear: 2026, weekly: [lesson],

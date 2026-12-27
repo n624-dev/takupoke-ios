@@ -143,8 +143,8 @@ enum SchoolNameMatching {
         found = names.filter { name in
             name.key.contains(where: \.isNumber) == numbered && (!strict || name.key.first == alias.first) && isSubsequence(alias, of: name.key)
         }
-        // 「工学セミナー」 of a class whose only seminar is named after its department.
-        if found.isEmpty, !strict, alias.hasSuffix("セミナー") { found = names.filter { $0.key.hasSuffix("セミナー") } }
+        // 「工学セミナー」 of a class whose only seminar is named after its department. Another seminar's name says which one it is.
+        if found.isEmpty, !strict, alias == "工学セミナー" { found = names.filter { $0.key.hasSuffix("セミナー") } }
         return only(found)
     }
 
@@ -214,18 +214,21 @@ extension SchoolNames {
             if let name = single(value) { return name }
             let parts = SchoolNameMatching.parts(value)
             guard !parts.isEmpty, parts.count > 1 || parts[0] != value.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-            if parts.count > 1, parts.count == options.count,
-               zip(parts, options).allSatisfy({ part, option in option.option.hasPrefix(part) || option.room.hasPrefix(part) || single(part) != nil }) {
-                return options.map(\.room).joined(separator: "・")
+            var names = parts.map(single)
+            if parts.count > 1, parts.count == options.count {
+                // The elective's rooms can be shortened to 「音・美・書」, in the order of the options.
+                for (index, option) in options.enumerated() where named[PDFSchoolParser.key(parts[index])] == nil
+                    && (option.option.hasPrefix(parts[index]) || option.room.hasPrefix(parts[index])) {
+                    names[index] = option.room
+                }
             }
-            let names = parts.map(single)
             guard names.contains(where: { $0 != nil }) else { return nil }
             return zip(parts, names).map { $1 ?? TimetableDisplayText.kana($0) }.joined(separator: "・")
         }
 
-        /// Everything the notes name, for a change row that writes it out.
+        /// Everything the notes name in one way only, for a change row that writes it out.
         var entries: [(alias: String, fullName: String)] {
-            every.flatMap { room in room.keys.sorted().map { ($0, room.fullName) } }
+            named.compactMap { key, names in names.count == 1 ? (key, names.first!) : nil }
         }
     }
 
@@ -325,18 +328,11 @@ extension SchoolNames {
             teachers[className]?[MappingRules.comparable(subject)] ?? []
         }
 
-        /// Names of the whole school. A one-letter abbreviation counts only within its own subject (`contextRules`).
+        /// Spellings known to be a teacher, which separate the change rows. They keep their form: only the teachers
+        /// of a subject lead to a full name (`contextRules`), as the same surname elsewhere can be someone else.
         private func teacherRules(_ observed: [String]) -> [String: String] {
-            var rules: [String: String] = [:]
-            for teacher in allTeachers {
-                for alias in [teacher.writtenSurname, teacher.name] {
-                    if let full = SchoolNameMatching.teacher(alias, among: allTeachers, minimumPrefix: 2) { rules[alias] = full }
-                }
-            }
-            for alias in observed where !alias.isEmpty && rules[alias] == nil {
-                rules[alias] = SchoolNameMatching.teacher(alias, among: allTeachers, minimumPrefix: 2) ?? alias
-            }
-            return rules
+            let known = allTeachers.flatMap { [$0.writtenSurname, $0.name] } + observed
+            return Dictionary(known.filter { !$0.isEmpty }.map { ($0, $0) }, uniquingKeysWith: { first, _ in first })
         }
 
         private func contextRules(_ lessons: [Lesson], aliases: [String: [String: String]]) -> [TeacherContextRule] {
@@ -346,11 +342,10 @@ extension SchoolNames {
                 rules[[className, subject, alias].joined(separator: "\u{0}")] = TeacherContextRule(alias: alias, fullName: full,
                     subject: MappingRules.comparable(subject), className: className, schoolYear: input.schoolYear)
             }
-            // A surname several teachers share is told apart by the subject, for every subject of the class.
-            let surnames = Dictionary(grouping: allTeachers, by: \.surname)
+            // Every subject of the class, as a correction can name one the files do not.
             for (className, own) in teachers {
                 for (subject, names) in own {
-                    for teacher in names where surnames[teacher.surname, default: []].count > 1 { add(teacher.writtenSurname, subject, className) }
+                    for teacher in names { add(teacher.writtenSurname, subject, className) }
                 }
             }
             for lesson in Set(lessons) {
@@ -365,12 +360,9 @@ extension SchoolNames {
                     }
                     continue
                 }
-                // 「架A・架B」: one full name for the whole field, as `metadataName` divides only at commas.
-                guard parts.count > 1, !lesson.teacher.contains(where: { ",，、".contains($0) }) else { continue }
-                let names = parts.map {
-                    SchoolNameMatching.teacher($0, among: pool(lesson.className, subject), minimumPrefix: 1)
-                        ?? SchoolNameMatching.teacher($0, among: allTeachers, minimumPrefix: 2)
-                }
+                // 「架A・架B」: one full name for the whole field, whose own spelling is a known one (`teacherRules`).
+                guard parts.count > 1 else { continue }
+                let names = parts.map { SchoolNameMatching.teacher($0, among: pool(lesson.className, subject), minimumPrefix: 1) }
                 guard names.contains(where: { $0 != nil }) else { continue }
                 rules[[lesson.className, subject, lesson.teacher].joined(separator: "\u{0}")] = TeacherContextRule(alias: lesson.teacher,
                     fullName: zip(parts, names).map { $1 ?? $0 }.joined(separator: "・"),

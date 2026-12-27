@@ -590,7 +590,7 @@ extension ApplicationChecks {
         for title in [ui("リンク一覧", "Links"), ui("シラバス", "Syllabus"), ui("授業時刻", "Lesson Times")] {
             let row = app.buttons.matching(
                 NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title,
-                            title == ui("授業時刻", "Lesson Times") ? ui("未取得", "Not Downloaded") : ui("更新確認済み", "Up to Date"))
+                            title == ui("授業時刻", "Lesson Times") ? ui("未取得", "Not Downloaded") : ui("取得済み", "Downloaded"))
             ).firstMatch
             XCTAssertTrue(row.exists, app.debugDescription)
         }
@@ -647,8 +647,8 @@ extension ApplicationChecks {
             XCTAssertTrue(
                 app.buttons.matching(
                     NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title,
-                                // Only the lesson times wait for a sign-in; the others were updated already.
-                                title == ui("授業時刻", "Lesson Times") ? ui("更新あり", "Update Available") : ui("更新確認済み", "Up to Date"))
+                                // Only the lesson times wait for a sign-in; the others were downloaded already.
+                                title == ui("授業時刻", "Lesson Times") ? ui("更新あり", "Update Available") : ui("取得済み", "Downloaded"))
                 ).firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         }
     }
@@ -940,9 +940,14 @@ extension ApplicationChecks {
         screen(ui("学校行事", "School Events"))
         XCTAssertTrue(app.staticTexts["6 / 6"].exists, app.debugDescription)
         captureWarningEvidence("setup-events-normal", anchor: app.navigationBars[ui("学校行事", "School Events")], viewport: app.frame)
+        XCTAssertTrue(app.buttons[ui("はじめる", "Get Started")].exists && !app.buttons[ui("次へ", "Next")].exists, app.debugDescription)
         tapSetupNext(from: ui("学校行事", "School Events"))
         XCTAssertTrue(app.navigationBars[ui("学校行事", "School Events")].waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons[ui("設定", "Settings")].waitForExistence(timeout: 5))
+        // Finished Setup starts from its first page.
+        tap(ui("初期設定", "Setup"))
+        screen(ui("データを取得", "Download Data"))
+        XCTAssertTrue(app.staticTexts["1 / 6"].exists, app.debugDescription)
     }
 }
 
@@ -1594,6 +1599,17 @@ extension ApplicationChecks {
         tap(ui("初期設定", "Setup"))
         screen(data)
         XCTAssertTrue(app.staticTexts["1 / 6"].exists, app.debugDescription)
+
+        // Setup opened from Settings also continues, although the app was set up before.
+        tapSetupNext(from: data)
+        screen(oneDrive)
+        app.launchArguments.removeAll { $0 == "--setup" }
+        launchReady(waitForReadyMarker: false)
+        XCTAssertTrue(app.navigationBars[oneDrive].waitForExistence(timeout: 45), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["2 / 6"].exists, app.debugDescription)
+        tapToolbar(ui("あとで設定", "Set Up Later"), bar: oneDrive)
+        XCTAssertTrue(app.navigationBars[oneDrive].waitForNonExistence(timeout: 10), app.debugDescription)
+        confirmNativeLocale(in: app)
     }
 
     func testArtElectiveChoiceNarrowsTheTimetable() {

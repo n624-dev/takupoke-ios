@@ -8,7 +8,7 @@ struct SchoolEventsSettingsView: View {
         List {
             if setupMode {
                 Section("学校行事を取得する") {
-                    Text("「学校行事を取得」を押すと、今年度の行事を時間割に表示します。")
+                    Text("学校年度を確認して、学校行事を取得または更新してください。空欄の場合は今年度の行事を取得します。")
                 }
             }
             SchoolEventsSettingsSection(model: model)

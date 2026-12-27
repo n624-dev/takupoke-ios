@@ -344,7 +344,7 @@ final class LinksTests: XCTestCase {
         XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(list("v1", nil))))
         var noted = item(); noted.note = "架空の注意"
         XCTAssertEqual(try LinksPayload.decode(JSONEncoder().encode(payload([noted]))).categories[0].buttons[0].note, "架空の注意")
-        for note in ["", " 架空", String(repeating: "架", count: 61)] {
+        for note in ["", " 架空", "架空\u{7}注意", "架空\n注意", String(repeating: "架", count: 61)] {
             noted.note = note
             XCTAssertThrowsError(try LinksPayload.decode(JSONEncoder().encode(payload([noted]))))
         }

@@ -234,6 +234,11 @@ final class LinksModel: ObservableObject {
         guard let state = feeds[.campus] else { return false }
         return state.saved == nil && state.outsideSchoolNetwork
     }
+    /// The campus-only links were never obtained, and the last check failed for another reason.
+    var campusUnavailable: Bool {
+        guard let state = feeds[.campus] else { return false }
+        return state.saved == nil && state.failed && !state.outsideSchoolNetwork
+    }
 
     var visibleFavorites: [LinkItem] {
         categories.flatMap(\.buttons).filter { $0.visible && !isHidden($0.id) && isFavorite($0.id) }

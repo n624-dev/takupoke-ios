@@ -26095,6 +26095,40 @@
         }
       }
     },
+    "学内限定のリンクを取得できませんでした。": {
+      "comment": "Hint below the links when the campus-only ones were never downloaded and the last attempt failed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to download the campus-only links."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学内限定のリンクを取得できませんでした。"
+          }
+        }
+      }
+    },
+    "学校年度を確認して、学校行事を取得または更新してください。空欄の場合は今年度の行事を取得します。": {
+      "comment": "Text in initial setup.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the school year, then download or update the school events. If it is blank, this school year’s events are downloaded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学校年度を確認して、学校行事を取得または更新してください。空欄の場合は今年度の行事を取得します。"
+          }
+        }
+      }
+    },
     "リンク・シラバス・授業時刻": {
       "comment": "Settings row and Help section for the distributed data.",
       "localizations": {
@@ -26568,23 +26602,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "学校行事を取得する"
-          }
-        }
-      }
-    },
-    "「学校行事を取得」を押すと、今年度の行事を時間割に表示します。": {
-      "comment": "Text in initial setup.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap Download School Events to show this school year’s events on the timetable."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「学校行事を取得」を押すと、今年度の行事を時間割に表示します。"
           }
         }
       }

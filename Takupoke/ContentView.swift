@@ -168,8 +168,10 @@ struct ContentView: View {
     }
 
     private func offerSetupIfNeeded() {
-        guard dataReady, !retentionNotice, !setupPresented,
-              materials.ready, specialSchedules.ready, application.times.ready else { return }
+        guard dataReady, !retentionNotice, materials.ready, specialSchedules.ready, application.times.ready else { return }
+        // Setup opened from Settings also continues where iOS ended the app.
+        if SetupView.takeInterruptionAtLaunch() { showingSetup = true; return }
+        guard !setupPresented else { return }
         let hasFiles = materials.state.record(for: .timetable) != nil ||
             materials.state.record(for: .changes) != nil || !specialSchedules.sources.isEmpty
         // Links and the syllabus come by themselves, so they do not show whether the app was set up.

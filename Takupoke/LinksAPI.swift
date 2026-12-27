@@ -237,6 +237,10 @@ struct LinksPayload: Codable, Equatable {
         !value.isEmpty && value.count <= max && value == value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private static func validNote(_ value: String) -> Bool {
+        validText(value, max: 60) && !value.unicodeScalars.contains { $0.properties.generalCategory == .control }
+    }
+
     private static func validURL(_ value: String) -> Bool {
         guard value.utf8.count <= 2048,
               !value.unicodeScalars.contains(where: {
@@ -259,7 +263,7 @@ struct LinksPayload: Codable, Equatable {
             for item in category.buttons {
                 guard Self.validID(item.id), linkIDs.insert(item.id).inserted,
                       item.categoryId == category.id, Self.validText(item.label, max: 80),
-                      Self.validURL(item.href), item.note.map({ Self.validText($0, max: 60) }) ?? true, !item.color.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      Self.validURL(item.href), item.note.map(Self.validNote) ?? true, !item.color.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       item.searchAliases.count <= 20,
                       item.searchAliases.allSatisfy({ Self.validText($0, max: 80) }),
                       !item.searchTerms.isEmpty, item.searchTerms.count <= 5_000 else { return false }

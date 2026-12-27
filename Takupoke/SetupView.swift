@@ -10,6 +10,12 @@ struct SetupView: View {
     /// Preparing OneDrive leaves the app, which iOS may end meanwhile. The reached step is kept until Setup ends.
     private static let stepKey = "setupStep"
     static var isInterrupted: Bool { UserDefaults.standard.integer(forKey: stepKey) > 0 }
+    private static var checkedAtLaunch = false
+    /// Whether the app ended while Setup was open. Asked once, before Setup can be opened again.
+    static func takeInterruptionAtLaunch() -> Bool {
+        defer { checkedAtLaunch = true }
+        return !checkedAtLaunch && isInterrupted
+    }
 
     @ObservedObject var materials: MaterialsModel
     @ObservedObject var specialSchedules: SpecialSchedulesModel

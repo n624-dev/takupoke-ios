@@ -72,9 +72,11 @@ struct LinksView: View {
                     if categories.isEmpty {
                         Section { Text("表示できるリンクがありません。").foregroundStyle(.secondary) }
                     }
-                    if model.needsSchoolNetwork {
+                    if model.needsSchoolNetwork || model.campusUnavailable {
+                        let hint: LocalizedStringKey = model.needsSchoolNetwork
+                            ? "学内ネットワークに接続すると、学内限定のリンクも表示されます。" : "学内限定のリンクを取得できませんでした。"
                         Section {
-                            Text("学内ネットワークに接続すると、学内限定のリンクも表示されます。")
+                            Text(hint)
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
