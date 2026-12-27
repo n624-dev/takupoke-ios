@@ -1,3 +1,16 @@
+## 2026-12-27 ログインなしの取得・端末内の正式名称・芸術の選択科目
+
+- 実装したもの（方針は利用者の決定、2026-12-27。まだ公開していない）：
+  - 公開リンクとシラバスはログインなし、学内限定のリンクは学内ネットワークの判定だけで自動取得する。授業時刻だけは学校アカウントを使う。
+  - 正式名称は、時間割PDFの凡例（教室）とシラバス（科目・教員）から端末内で作る。配信していた名称データとその画面は廃止した。
+  - 1年生の芸術の選択科目を、設定と初期設定に追加した。
+- 仕様は[正式名称とシラバス](mapping-distribution.md)と[リンク一覧](links-tab.md)。
+- 追加したテスト：`RoomLegendTests`、`SchoolNamesTests`、`ArtElectiveTests`、`test_links_model_lifecycle.py`（2つの一覧）、`test_syllabus_model_lifecycle.py`。UIテストは `testCampusLinksAppearAtSchoolAndStayAwayFromIt` と `testArtElectiveChoiceNarrowsTheTimetable`。
+- 削除したテスト：名称データのパッケージの検証（対象の処理がなくなったため）と、名称データの性能を旧ソースと比べる `mapping-performance-baseline`（旧ソースが新しいコードと一緒にコンパイルできないため）。
+- `7480c867` の [Linux CI](https://github.com/n624-dev/takupoke-ios/actions/runs/52114002473) は失敗した。原因はすべてテスト側で、名前や型の変更に合わせていなかった（`TimetableScheduleTests` の引数の型、実際のメソッドを取り出して動かす4つのテストの代役、UIテストの件数と画像の登録）。`TimetableScheduleTests` がビルドできなかったため、Swiftのテストはまだ1件も動いていない。
+- まだ確認していないもの：Macでのビルド、UIテスト、サーバーを本番に入れた後の取得。
+- 記録だけにしたもの：文字の下の下線が本物の仕切りから4ポイント以内にあると、仕切りと区別できない。復旧で採用した結果には凡例がなく、教室は略称のまま表示する。
+
 ## 2026-12-27 点線で分けられた試験
 
 - 直したもの（公開版にもある不具合）：試験の表で、1つの時限の枠を上下に分ける線が、小さな正方形を並べた点線のとき、2つの試験を1つにまとめていた。左右に分ける点線も同じ。Androidから共有された。試験・返却の読み取りと復旧用の読み取りで、点線を罫線として扱う（`testARowOfSmallSquaresIsADivider`、`testDottedDividerSeparatesTwoExams`、`testDottedDividerSeparatesTwoExamsOfOnePeriod`）。PDFから図形を取り出す部分はMacでしか動かないため、まだ確認していない（`testNativeReadersOfExamsReadADottedDivider`）。

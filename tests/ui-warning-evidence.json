@@ -734,9 +734,9 @@
         "position": "current"
       },
       {
-        "id": "localized-empty-links",
+        "id": "localized-first-links",
         "screen": "Links",
-        "state": "not-downloaded",
+        "state": "first-download",
         "position": "current"
       },
       {
@@ -918,12 +918,6 @@
         "position": "current"
       },
       {
-        "id": "mapping-authentication-failed-cached",
-        "screen": "Name mapping",
-        "state": "authentication-failed-cached",
-        "position": "current"
-      },
-      {
         "id": "setup-acquisition-authentication-failed",
         "screen": "Initial setup",
         "state": "acquisition-authentication-failed",
@@ -933,12 +927,6 @@
         "id": "settings-authentication-revision-recovered",
         "screen": "Settings",
         "state": "authentication-revision-recovered",
-        "position": "current"
-      },
-      {
-        "id": "data-links-authentication-failed",
-        "screen": "Distributed data details",
-        "state": "links-authentication-failed",
         "position": "current"
       },
       {
@@ -1146,29 +1134,43 @@
         "position": "current"
       }
     ],
-    "testMappingRejectsInvalidPackageAndWriteFailureThenInstallsValidUpdate": [
+    "testCampusLinksAppearAtSchoolAndStayAwayFromIt": [
       {
-        "id": "mapping-package-invalid",
-        "screen": "Name mapping",
-        "state": "package-invalid",
+        "id": "links-outside-school",
+        "screen": "Links tab",
+        "state": "outside-school",
         "position": "current"
       },
       {
-        "id": "mapping-save-failed",
-        "screen": "Name mapping",
-        "state": "save-failed",
+        "id": "links-outside-school-detail",
+        "screen": "Data & Updates / Links",
+        "state": "outside-school",
         "position": "current"
       },
       {
-        "id": "mapping-cache-unreadable",
-        "screen": "Name mapping",
-        "state": "cache-unreadable",
+        "id": "links-at-school",
+        "screen": "Links tab",
+        "state": "at-school",
+        "position": "current"
+      }
+    ],
+    "testArtElectiveChoiceNarrowsTheTimetable": [
+      {
+        "id": "art-elective-every-option",
+        "screen": "Timetable",
+        "state": "art-elective-not-selected",
         "position": "current"
       },
       {
-        "id": "mapping-acquisition-recovered",
-        "screen": "Name mapping",
-        "state": "acquisition-recovered",
+        "id": "art-elective-chosen",
+        "screen": "Settings / Class",
+        "state": "art-elective-selected",
+        "position": "current"
+      },
+      {
+        "id": "art-elective-timetable",
+        "screen": "Timetable",
+        "state": "art-elective-selected",
         "position": "current"
       }
     ],
@@ -1788,8 +1790,8 @@
         "position": "current"
       },
       {
-        "id": "localized-account-data-names",
-        "screen": "Account data names",
+        "id": "localized-account-data-syllabus",
+        "screen": "Account data syllabus",
         "state": "localized-screen",
         "position": "current"
       },
@@ -2279,7 +2281,6 @@
     "countdown-storage-reset-confirmation",
     "countdown-storage-stop-notices-confirmation",
     "countdown-target-changed",
-    "data-links-authentication-failed",
     "data-links-confirmed",
     "data-times-authentication-failed",
     "data-times-network-revision-failure",
@@ -2363,19 +2364,20 @@
     "ipad-links-columns",
     "ipad-timetable-side-pane-changes",
     "ipad-timetable-side-pane-lesson",
+    "art-elective-chosen",
+    "art-elective-every-option",
+    "art-elective-timetable",
+    "links-at-school",
     "links-cache-unreadable",
     "links-network-failed-cached",
     "links-network-first-failed",
     "links-network-recovered",
     "links-open-app-failed",
+    "links-outside-school",
+    "links-outside-school-detail",
     "links-preferences-partially-recovered",
     "links-preferences-recovered",
     "links-preferences-unreadable",
-    "mapping-acquisition-recovered",
-    "mapping-authentication-failed-cached",
-    "mapping-cache-unreadable",
-    "mapping-package-invalid",
-    "mapping-save-failed",
     "recovery-adoption-write-failed",
     "recovery-exam-preview-merged",
     "recovery-exam-preview-next-day",
@@ -2491,7 +2493,7 @@
     "localized-school-events",
     "localized-account-data",
     "localized-account-data-links",
-    "localized-account-data-names",
+    "localized-account-data-syllabus",
     "localized-account-data-times",
     "localized-countdown",
     "localized-ai-models",
@@ -2525,7 +2527,7 @@
     "localized-license-schedule-csv",
     "localized-license-grdb",
     "localized-empty-home-class",
-    "localized-empty-links",
+    "localized-first-links",
     "localized-empty-hidden-links",
     "localized-empty-timetable",
     "localized-empty-school-events",

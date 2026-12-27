@@ -25,6 +25,9 @@ protocol ObservableObject {}
 extension NSData.WritingOptions { static let completeFileProtection: NSData.WritingOptions = [] }
 #endif
 enum MappingModel { static var protectedDataAvailable = true }
+// Only the shown names use these; the download and the saved file do not.
+enum MappingRules { static func comparable(_ value: String) -> String { value } }
+enum JapaneseDateDisplay { static func schoolYear(_ year: Int) -> String { String(year) } }
 enum LinksFeed { static let interval: TimeInterval = 300; static let retryInterval: TimeInterval = 60 }
 enum LinksModel { static func networkSession() -> URLSession { fatalError("The production network is never used") } }
 

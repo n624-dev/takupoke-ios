@@ -1,3 +1,8 @@
+・リンク一覧とシラバスを、ログインなしで自動で取得するようにしました。学内限定のリンクは、学内ネットワークで一度取得すると、学外でも表示します。
+・科目・教員・教室の正式名称を、時間割のファイルとシラバスから端末内で調べるようにしました。名称データを取得する必要はなくなりました。1つに決まらない名称は、ファイルの表記のまま表示します。
+・1年生のクラスでは、「設定」→「クラス」で芸術の選択科目（音楽・美術・書道）を選び、ほかの選択科目だけの授業・試験・返却・変更を隠せるようにしました。
+・学校アカウントでのログインは、授業時刻の取得だけに使います。
+・利用規約とプライバシーポリシーを、これらの変更に合わせて改定しました。
 ・「設定」→「個人予定」で、カレンダーの共有URLと.icsファイルを追加できるようにしました。端末のカレンダーと連携しなくても、予定を時間割に表示できます。
 ・個人予定の場所は、会議のURLなどが入ることがあるため、ウィジェットとホームには出さず、予定の詳細だけに出すようにしました。ホームの予定を押すと詳細が開きます。
 ・授業変更の確認画面を開いている間に、自動の更新確認で画面が閉じ、入力中の内容が消えることがある不具合を直しました。
@@ -17,6 +22,11 @@
 ・時限ごとに元の記載が違う授業の詳細で、一部の記載が出ない不具合と、シラバスの候補に同じ科目名が並んで見分けられない不具合を直しました。
 ・2つのウインドウで同じカウントダウンやPDFの復旧を開いたとき、互いの内容を上書きしたり止めたりすることがある不具合を直しました。
 
+• Links and the syllabus are now downloaded automatically, without signing in. Campus-only links are downloaded while you are on the school network, and then stay available off campus.
+• Full names of subjects, teachers, and rooms are now worked out on this device from your timetable files and the syllabus, so you no longer need to download name data. A name that cannot be matched to a single full name is shown as written in the file.
+• In first-year classes, you can now choose your art elective (music, art, or calligraphy) in Settings → Class to hide lessons, exams, returned exams, and changes that are only for the other electives.
+• Signing in with your school account is now used only for lesson times.
+• The terms of use and privacy policy have been updated to reflect these changes.
 • You can now add a calendar’s sharing URL or an .ics file in Settings → Personal Events, and see its events on your timetable without linking the calendars on your device.
 • The place of a personal event, which can hold a meeting link, is now shown only in the event details, not in widgets or on Home. Tap an event on Home to open its details.
 • An automatic update check could close the timetable change review while you were editing, losing what you had entered. This is fixed.

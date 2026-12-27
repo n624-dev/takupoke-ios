@@ -34,6 +34,7 @@ import Foundation
     var specialSchedules = (records: 0, sources: 0, ready: true)
     var mappings = (current: 0, ready: true)
     var notifications: App { self }
+    func currentNames() async {}
     var inputs = [[Int]]()
     var release: CheckedContinuation<Void, Never>?
     func reconcile(state: Int, records: Int, sources: Int, period: Int,
@@ -331,7 +332,11 @@ enum FictionalServerError: Error { case unexpected }
         methods = "\n".join(block(source, name) for name in (
             "private struct Request {", "private struct Input {", "private func prepare(", "private func currentVisibility("))
         program = r"""import Foundation
-struct SavedMapping: Sendable { let archive: String }
+struct SchoolNames: Sendable { let archive: String }
+struct LessonVisibility: Sendable {
+    let art: String
+    init(defaults: UserDefaults) { art = defaults.string(forKey: "fictionalArtElective") ?? "" }
+}
 struct ChangeManualNoticeEvidence: Sendable {}
 struct SchoolDataPeriod: Sendable {}
 struct PendingChangeCoverage { init(_ targets: [Int]) {} }
@@ -361,10 +366,10 @@ struct ScheduleNotificationSnapshot {
     }
     struct ChangeVisibility: Sendable {
         let mappingRevision: String
-        init(rows: [Change: Int], mapping: SavedMapping?) {
-            Work.shared.record(row: false); mappingRevision = Self.revision(of: mapping)
+        init(rows: [Change: Int], mapping: SchoolNames?, art: LessonVisibility) {
+            Work.shared.record(row: false); mappingRevision = Self.revision(of: mapping, art: art)
         }
-        static func revision(of mapping: SavedMapping?) -> String { mapping?.archive ?? "none" }
+        static func revision(of mapping: SchoolNames?, art: LessonVisibility) -> String { (mapping?.archive ?? "none") + art.art }
     }
     struct ChangeScope {
         let visibility: ChangeVisibility, international: Bool
@@ -385,7 +390,7 @@ struct ScheduleNotificationSnapshot {
     var generation = UUID(), lastSpecialRemoval = [String: UUID]()
     var preparedChanges: ScheduleNotificationSnapshot.PreparedChanges?
     var preparedVisibility: ScheduleNotificationSnapshot.ChangeVisibility?
-    var names: SavedMapping? = SavedMapping(archive: "fictional-1")
+    var names: SchoolNames? = SchoolNames(archive: "fictional-1")
     var preparing = false
 METHODS
     /// The prepared row, or nil when the request was dropped or had no accepted result.
@@ -403,15 +408,19 @@ METHODS
         precondition(!first.dropped && first.row == 1 && first.names == "fictional-1" && work.counts == [1, 1])
         for _ in 0..<5 { _ = await schedule.run(.init(id: 1)) }
         precondition(work.counts == [1, 1], "An unchanged result must not be hashed again")
-        schedule.names = SavedMapping(archive: "fictional-2")
+        schedule.names = SchoolNames(archive: "fictional-2")
         let renamed = await schedule.run(.init(id: 1))
         precondition(renamed.names == "fictional-2" && work.counts == [1, 2], "New name data only repeats the name rules")
         let replaced = await schedule.run(.init(id: 2))
         precondition(replaced.row == 2 && work.counts == [2, 3], "A new result must never reuse the older rows")
-        let late = await schedule.run(.init(id: 2)) { schedule.names = SavedMapping(archive: "fictional-3") }
+        let late = await schedule.run(.init(id: 2)) { schedule.names = SchoolNames(archive: "fictional-3") }
         precondition(late.names == "fictional-3", "Names replaced after the preparation must decide the visible rows")
         let afterwards = await schedule.run(.init(id: 2))
         precondition(afterwards.names == "fictional-3" && work.counts == [2, 4], "The replaced names must be applied once")
+        UserDefaults.standard.set("-elective", forKey: "fictionalArtElective")
+        let chosen = await schedule.run(.init(id: 2))
+        precondition(chosen.names == "fictional-3-elective" && work.counts == [2, 5], "A new art elective only repeats the name rules")
+        UserDefaults.standard.removeObject(forKey: "fictionalArtElective")
         precondition(!work.usedMainThread, "Rows and name rules must be prepared away from the main thread")
 
         let empty = await schedule.run(nil)
@@ -2728,7 +2737,7 @@ RETENTION_INVALIDATE
         model = (ROOT / "Takupoke/CountdownModel.swift").read_text(encoding="utf-8")
         schedule = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text(encoding="utf-8")
         background = app[app.index("    func refreshInBackground() async {"):
-                         app.index("    private func checkRevisionsInBackground()")]
+                         app.index("    /// The sign-in for the lesson times checks")]
         workers = model[model.index("    func waitForNotificationReconciliation()"):
                         model.index("    private func reconcile(_ plan:")]
         marker = "    private func cancelNotificationReconciliation(_ token: UUID) {\n"
@@ -2818,6 +2827,7 @@ UPDATE_DRAIN
     }
 WORKERS
 }
+enum MappingModel { static func removeDownloadedNames() {} }
 @MainActor final class App {
     let materials = Material(), specialSchedules = Material(), schoolEvents = Material()
     let mappings = Material(), times = Material(), syllabus = Material(), links = Material(), account = Material()
@@ -2832,7 +2842,10 @@ WORKERS
     func prepare() async -> Bool { prepareCalls += 1; return true }
     func activatePublicData() async {}
     func setFileMonitoring(_ enabled: Bool) { precondition(enabled == (UIApplication.shared.applicationState == .active)) }
-    func checkRevisionsInBackground() async {}
+    func refreshDistributedDataInBackground() async {}
+    func checkTimes() async {}
+    func scheduleNames() {}
+    func currentNames() async {}
     func checkNotificationsWhenActive() {}
     var widgetSnapshotUpdate: Task<Void, Never>?
     var widgetSnapshots = 0

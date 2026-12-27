@@ -17,10 +17,10 @@
 | 時間割画面 | `TimetableView` は状態と画面全体。`WeekSection` は週の操作と状態表示、`Grid` はグリッド全体、`GridHeaders` は日付・時限の測定、`DayColumns` は日別の授業・行事カード配置、`Layout` は配置・高さの計算、`Cards` はカード、`Times` は時刻、`Navigation` は週移動、`Changes` は変更一覧、`Details` は詳細。 |
 | 時間割統合 | `TimetableSchedule` は授業枠とクラス規則。`Blocks` は連続授業と重なり、`Events` は行事による日別の扱い、`Weeks` は表示日と週移動範囲。 |
 | ファイル選択・解析結果画面 | `MaterialsView` と `FileSummary`（ファイル状態・要約）、`MaterialDocumentPicker`（標準ピッカーの提示・選択）、`GuidedDocumentPicker`（案内領域とモーダル配置）、`MaterialPickerLayout`（領域計算）、`SpecialScheduleAnalysisView`、`PDFAnalysisView`、`PDFLessonDetail`、`SavedPDFView`、`ChangeAnalysisView`、`ChangePreviewView`。 |
-| 一覧 | `LinksView` は一覧と検索、`LinkRow` は行と色、`SafariLinkView` はブラウザ。`LinksAPI` は応答検証、`LinksStore` は保存。 |
+| 一覧 | `LinksView` は一覧と検索、`LinkRow` は行と色、`SafariLinkView` はブラウザ。`LinksAPI` は応答検証、`LinksModel` は公開・学内限定の自動取得、`LinksStore` は保存。 |
 | 日時表示 | `JapaneseDateDisplay` は取得・確認・解析等の日時を日本時間で表示するFoundationの書式。`TakupokeApp` の環境タイムゾーンも日本時間にそろえる。 |
-| 共通認証・授業時刻 | `AccountDataModel`・`AccountDataSettingsView`は4種類の更新と一回の認証。`TimetableTimesModel`・`TimetableTimesService`は日付別時刻の確認・取得・保存。`SyllabusData`はシラバス科目データの検証と照合、`SyllabusModel`・`SyllabusService`は確認・取得・保存、`SyllabusOpenSection`は授業詳細の「シラバスを開く」。 |
-| 名称データ | `MappingModels` は配信・保存モデル、`MappingRules` は照合規則、`Changes` は変更欄の分解と科目・クラス別教員照合、`MappingPackage` はZIP検証、`MappingStore` はSQLite、`MappingModel` は取得状態、`MappingSettingsView` は設定画面。認証は既存の `MappingOIDC`。 |
+| データの取得・授業時刻 | `AccountDataSettingsView`はリンク一覧・シラバス・授業時刻の状態、`AccountDataModel`は授業時刻の認証と取得。`TimetableTimesModel`・`TimetableTimesService`は日付別時刻の確認・取得・保存。`SyllabusData`はシラバス科目データの検証と照合、`SyllabusModel`・`SyllabusService`は自動の確認・取得・保存、`SavedRevisionFile`は版付きJSONの読み込み、`SyllabusOpenSection`は授業詳細の「シラバスを開く」。 |
+| 正式名称 | `RoomLegend` はPDFの凡例、`SchoolNames` はシラバス・凡例との照合、`MappingRules` は規則の適用、`Changes` は変更欄の分解と科目・クラス別教員照合、`MappingModel` は作成と更新、`ArtElective` は芸術の選択と表示の判定。`MappingModels`・`MappingService` は規則と公開revisionの共通処理、認証は `MappingOIDC`。 |
 | ファイル取得 | `ScopedMaterialSelection` はアクセス権の保持と中止。`MaterialAccess` の `MaterialWorker` は取得・更新、`Analysis` は解析、`Provider` はFile Providerの読み取り。 |
 | 資料保存 | `MaterialModels` は保存モデル、`MaterialLibrary` は原本の確定、`Analysis` は解析結果・失敗記録の保存、`Validation` は検証。DBは接続・初期化、現在の保存、`Snapshot` による検証付き読出し、レコード、DDL、旧形式処理に分離。 |
 | PDF読み取り | `PDFKitReader` はページ読出し、`Diagnostics` は全文診断。`PDFPathReader` は罫線・矢印、`PDFCharacterGeometry` は文字の境界。 |
@@ -43,7 +43,7 @@
 
 画面テストとfixtureのファイル一覧は `tools/ui_test_manifest.py` を共有し、使い捨てXcodeプロジェクトのSwiftコンパイル対象へ全ファイルを登録します。未登録ファイル・ケース欠落・重複は失敗させます。手動訂正テストは専用のケースファイルだけを登録し、通常画面テストのextensionを混ぜません。
 
-Xcodeプロジェクトと `Package.swift` の明示的なソース一覧を両方更新します。`tools/test-materials.sh` はSPMとは別にコンパイルするため、ここにも必要なモデルと処理を登録します。プラットフォームごとの `canImport` 条件とmacOS限定の対応表テストを維持します。
+Xcodeプロジェクトと `Package.swift` の明示的なソース一覧を両方更新します。`tools/test-materials.sh` はSPMとは別にコンパイルするため、ここにも必要なモデルと処理を登録します。プラットフォームごとの `canImport` 条件とmacOS限定の通信テストを維持します。
 
 移動前後の実装行、テスト名一覧、ファイル登録を照合します。CIのSwiftテスト・iPhoneビルドは実機の画面比較とは区別し、結果を[検証記録](verification.md)に残します。
 

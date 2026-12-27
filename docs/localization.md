@@ -64,8 +64,9 @@
 | 通知 | Notifications |
 | アカウント | Account |
 | データ | Data |
-| 名称データ | Name Data |
-| 名称対応表 | Name Mappings |
+| 公開リンク | Public Links |
+| 学内限定のリンク | Campus-Only Links |
+| 芸術の選択科目 | Art Elective |
 | ステータス | Status |
 | 学校行事 | School Events |
 | カウントダウン | Countdown |

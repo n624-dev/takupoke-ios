@@ -237,9 +237,9 @@ final class TimetableScheduleTests: XCTestCase {
                 }
                 for international in [false,true] {
                     let original = TimetableSchedule.blocks(on:day,className:name,timetable:normal,changes:changes,includesChanges:includes,
-                        events:events,specials:sources,visibility:international,matchedByRule:matched)
+                        events:events,specials:sources,visibility:.init(international:international),matchedByRule:matched)
                     let indexed = TimetableSchedule.blocks(on:day,className:name,timetable:normal,changes:changes,includesChanges:includes,
-                        events:events,specials:sources,visibility:international,matchedByRule:matched,sourceIndex:index)
+                        events:events,specials:sources,visibility:.init(international:international),matchedByRule:matched,sourceIndex:index)
                     XCTAssertEqual(indexed,original)
                 }
             } }

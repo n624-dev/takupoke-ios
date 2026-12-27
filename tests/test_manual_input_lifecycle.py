@@ -66,6 +66,7 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
   updatedAt.append(date)
  }
 }
+enum MappingModel { static func removeDownloadedNames() {} }
 @MainActor final class Application {
  var backgroundRefresh:Task<Void,Never>?, backgroundDuringPrepare=false
  var ready=true
@@ -82,6 +83,7 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
   return true
  }
  func activatePublicData() async {}
+ func scheduleNames() {} ; func checkTimes() async { await times.check() }
  func setFileMonitoring(_ active:Bool) { schoolEvents.setSourceChecksActive(active) }
  var notificationChecks=0, widgetSnapshots=0
  func checkNotificationsWhenActive() { notificationChecks += 1 }
@@ -119,14 +121,14 @@ struct Clock { let currentDate=Date(timeIntervalSince1970: 42) }
    UIApplication.shared.isProtectedDataAvailable = true
    let app = Application(), screen = Content(application: app)
    app.ready = false
-   app.mappings.suspendLoad = true
+   app.times.suspendLoad = true
    let loading = Task { await app.activate() }
-   while app.mappings.waiting == nil { await Task.yield() }
+   while app.times.waiting == nil { await Task.yield() }
    precondition(!screen.showsData && !app.schoolEvents.active && app.countdown.updatedAt.isEmpty)
    if stop == 1 { app.mappings.generation = UUID() }
    if stop == 2 { UIApplication.shared.isProtectedDataAvailable = false }
    if stop == 3 { UIApplication.shared.applicationState = .background }
-   app.mappings.waiting?.resume()
+   app.times.waiting?.resume()
    await loading.value
    precondition(screen.showsData == (stop == 0 || stop == 3))
    precondition(app.schoolEvents.refreshes == (stop == 0 ? 1 : 0))
