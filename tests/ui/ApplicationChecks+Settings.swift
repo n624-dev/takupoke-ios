@@ -336,7 +336,7 @@ extension ApplicationChecks {
         tap("使い方")
         screen("使い方")
         for (title, headings) in [
-            ("はじめに", ["1. OneDriveを準備する", "2. データを取得する", "3. 時間割ファイルを選ぶ", "4. 学校行事を取得する", "5. クラスを選ぶ"]),
+            ("はじめに", ["1. データを取得する", "2. OneDriveを準備する", "3. 時間割ファイルを選ぶ", "4. クラスを選ぶ", "5. 通知をオンにする", "6. 学校行事を取得する"]),
             ("時間割を見る", ["今日の予定", "週の時間割", "時間割変更", "個人予定"]),
             ("リンクを使う", ["リンクを開く", "お気に入り・色・非表示"]),
             ("更新と通知", ["ファイルと学校行事", "リンク・シラバス・授業時刻", "通知", "バックグラウンドの確認", "4月・10月の切り替え"]),
@@ -613,6 +613,13 @@ extension ApplicationChecks {
         XCTAssertTrue(acquire.isEnabled && acquire.isHittable)
         captureWarningEvidence("localized-empty-setup-data", anchor: acquire)
         tapSetupNext(from: data)
+        // The link list has no file list here, so the page offers to download it again.
+        let oneDrive = ui("OneDriveの準備", "Set Up OneDrive")
+        captureWarningEvidence("localized-empty-setup-onedrive", anchor: requireWarning(
+            ui("ファイル一覧のリンクを取得できませんでした。", "Unable to download the link to the file list."), screen: oneDrive))
+        let retry = visible(app.buttons[ui("再試行", "Retry")], navigation: oneDrive)
+        XCTAssertTrue(retry.isEnabled && retry.isHittable)
+        tapSetupNext(from: oneDrive)
         let firstFile = visible(app.buttons[ui("通常時間割のファイルを選ぶ", "Select Regular Timetable File")], navigation: files)
         XCTAssertTrue(firstFile.isEnabled && firstFile.isHittable)
         captureWarningEvidence("localized-empty-setup-files", anchor: firstFile)
@@ -910,22 +917,31 @@ extension ApplicationChecks {
         screen(ui("データを取得", "Download Data"))
         XCTAssertTrue(app.buttons[ui("あとで設定", "Set Up Later")].waitForExistence(timeout: 5))
         captureWarningEvidence("setup-acquisition-normal", anchor: app.navigationBars[ui("データを取得", "Download Data")], viewport: app.frame)
+        XCTAssertTrue(app.staticTexts["1 / 6"].exists, app.debugDescription)
         tapSetupNext(from: ui("データを取得", "Download Data"))
+        let oneDrive = ui("OneDriveの準備", "Set Up OneDrive")
+        screen(oneDrive)
+        captureWarningEvidence("setup-onedrive-normal",
+                               anchor: visible(app.buttons[ui("学校のファイル一覧を開く", "Open the School’s File List")], navigation: oneDrive))
+        tapSetupNext(from: oneDrive)
         screen(ui("時間割ファイル", "Timetable Files"))
         for name in [ui("通常時間割", "Regular Timetable"), ui("時間割変更", "Timetable Changes"), ui("試験時間割", "Exam Timetable"), ui("試験返却時間割", "Exam Return Timetable")] {
             _ = visible(app.buttons[ui("\(name)の詳細を見る", "View \(name) Details")], navigation: ui("時間割ファイル", "Timetable Files"))
         }
         captureWarningEvidence("setup-files-normal", anchor: app.buttons[ui("試験返却時間割の詳細を見る", "View Exam Return Timetable Details")])
-        tap(ui("学校行事を取得", "Download School Events"))
-        screen(ui("学校行事", "School Events"))
-        back(to: ui("時間割ファイル", "Timetable Files"))
         tapSetupNext(from: ui("時間割ファイル", "Timetable Files"))
         screen(ui("クラス", "Class"))
-        XCTAssertTrue(app.staticTexts["3 / 4"].exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts["4 / 6"].exists, app.debugDescription)
         tapSetupNext(from: ui("クラス", "Class"))
         screen(ui("通知", "Notifications"))
         XCTAssertTrue(app.buttons[ui("通知をオンにする", "Enable Notifications")].waitForExistence(timeout: 5))
-        tapToolbar(ui("あとで設定", "Set Up Later"), bar: ui("通知", "Notifications"))
+        // The page can be passed without notifications, and the school events are the last thing set up.
+        tapSetupNext(from: ui("通知", "Notifications"))
+        screen(ui("学校行事", "School Events"))
+        XCTAssertTrue(app.staticTexts["6 / 6"].exists, app.debugDescription)
+        captureWarningEvidence("setup-events-normal", anchor: app.navigationBars[ui("学校行事", "School Events")], viewport: app.frame)
+        tapSetupNext(from: ui("学校行事", "School Events"))
+        XCTAssertTrue(app.navigationBars[ui("学校行事", "School Events")].waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons[ui("設定", "Settings")].waitForExistence(timeout: 5))
     }
 }
@@ -1541,6 +1557,45 @@ extension ApplicationChecks {
         XCTAssertFalse(app.staticTexts[hint].exists)
     }
 
+    /// OneDrive is prepared outside the app, so Setup must survive the browser and the end of the app.
+    func testSetupOpensTheFileListAndContinuesWhereItWasLeft() throws {
+        let data = ui("データを取得", "Download Data"), oneDrive = ui("OneDriveの準備", "Set Up OneDrive")
+        let files = ui("時間割ファイル", "Timetable Files"), settings = ui("設定", "Settings")
+        XCTAssertTrue(app.navigationBars[data].waitForExistence(timeout: 45), app.debugDescription)
+        tapSetupNext(from: data)
+        screen(oneDrive)
+        XCTAssertTrue(app.staticTexts["2 / 6"].exists, app.debugDescription)
+        let open = visible(app.buttons[ui("学校のファイル一覧を開く", "Open the School’s File List")], navigation: oneDrive)
+        XCTAssertTrue(open.isEnabled && open.isHittable, app.debugDescription)
+        let requests = try XCTUnwrap(browserFixture).pageRequests
+        open.tap()
+        let page = app.staticTexts[LoopbackBrowserFixture.pageText]
+        XCTAssertTrue(page.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertEqual(browserFixture?.pageRequests, requests + 1)
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10) && close.isHittable, app.debugDescription)
+        close.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(staysOpen(open, seconds: 3), "Closing the browser also closed Setup: " + app.debugDescription)
+        tapSetupNext(from: oneDrive)
+        screen(files)
+
+        app.launchArguments.removeAll { $0 == "--reset-fixture" }
+        launchReady(waitForReadyMarker: false)
+        XCTAssertTrue(app.navigationBars[files].waitForExistence(timeout: 45), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["3 / 6"].exists, app.debugDescription)
+        captureWarningEvidence("setup-continued-files", anchor: app.navigationBars[files], viewport: app.frame)
+        tapToolbar(ui("あとで設定", "Set Up Later"), bar: files)
+        XCTAssertTrue(app.navigationBars[files].waitForNonExistence(timeout: 10), app.debugDescription)
+        confirmNativeLocale(in: app)
+
+        // Setup that was ended starts from its first page again.
+        tab(settings)
+        tap(ui("初期設定", "Setup"))
+        screen(data)
+        XCTAssertTrue(app.staticTexts["1 / 6"].exists, app.debugDescription)
+    }
+
     func testArtElectiveChoiceNarrowsTheTimetable() {
         let timetable = ui("時間割", "Timetable"), settings = ui("設定", "Settings"), classTitle = ui("クラス", "Class")
         let picker = ui("芸術の選択科目", "Art Elective"), none = ui("未選択", "Not Selected"), art = ui("美術", "Art")
@@ -1751,6 +1806,7 @@ extension ApplicationChecks {
         tap(ui("初期設定", "Setup"))
         screen(ui("データを取得", "Download Data"))
         tapSetupNext(from: ui("データを取得", "Download Data"))
+        tapSetupNext(from: ui("OneDriveの準備", "Set Up OneDrive"))
         screen(files)
         openAndCancel(ui("時間割変更", "Timetable Changes"), instruction: ui("時間割変更のExcelファイルを選んでください", "Select the Excel file for Timetable Changes"),
                       checkpoint: "setup-file-picker-cancel")

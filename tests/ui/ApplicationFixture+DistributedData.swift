@@ -18,6 +18,9 @@ enum SimulatorDistributedDataFixture {
         switch access {
         case .everyone:
             items = [link("fictional-link", "架空リンクA", color: "blue", order: 0, recommended: true)]
+            if arguments.contains("--setup-file-list") {
+                items.append(link("fictional-file-list", OneDriveSetupView.fileListLabel, color: "purple", order: 9))
+            }
             // #252: the iPad check needs several rows to observe the link columns.
             if arguments.contains("--link-columns") {
                 items += ["B", "C", "D"].enumerated().map { index, letter in

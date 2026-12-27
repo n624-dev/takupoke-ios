@@ -39,7 +39,7 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 234 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [確認訂正・画像比較・入力変更・実操作](test-catalog/manual.md) | 148 | Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認 |
 | [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 57 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
-| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 373 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
+| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 374 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 33 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 54 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |
 | [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 194 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |
@@ -55,5 +55,5 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [全17クラス・5日・全時限の原PDF2x固定比較](test-catalog/ocr-full-scope-source2x.md) | 9 | Apple SDK26。既使用の独立架空6資料、現行2048 V6の失敗とは別条件 |
 | [従来型Vision・原画素4倍反復の認識器探索](test-catalog/ocr-legacy-line-screen.md) | 5 | Linux比較器／Mac SDK26 Native Vision（研究専用） |
 | [原教室コード・英語専用VisionとEnglishV1の独立比較](test-catalog/ocr-code-english-screen.md) | 14 | Linux契約検査／Mac SDK26 Native Vision（研究専用） |
-| [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 122 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
-| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 115 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |
+| [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 123 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
+| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 116 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |

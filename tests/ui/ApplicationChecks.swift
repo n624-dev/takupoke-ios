@@ -50,6 +50,11 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             "testCampusLinksAppearAtSchoolAndStayAwayFromIt": ["--outside-school"],
             "testArtElectiveChoiceNarrowsTheTimetable": ["--art-elective", "--normal-only"],
             "testSetupAndMaterialsCancelTheNativeFilePicker": ["--empty-fixture"],
+            "testSetupCanBeSkippedAndOffersAllFiles": ["--setup-file-list"],
+            "testNativeLocalizedSupportAndSetupRoutes": ["--setup-file-list"],
+            "testSetupOpensTheFileListAndContinuesWhereItWasLeft": [
+                "--setup", "--empty-fixture", "--setup-file-list", "--loopback-browser-fixture",
+            ],
             "testTimetableTimesRevisionFailureKeepsSavedTimes": [
                 "--warning-times-revision", "--only-distributed-data", "--fixture-input-trace",
             ],
@@ -206,7 +211,9 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             launchReady(waitForReadyMarker: false)
             return
         }
-        if name.contains("testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation") {
+        // Setup covers the ready marker at the first launch.
+        if name.contains("testRetentionShowsStoreReadFailureAndPeriodChangeConfirmation")
+            || name.contains("testSetupOpensTheFileListAndContinuesWhereItWasLeft") {
             launchReady(waitForReadyMarker: false)
             return
         }

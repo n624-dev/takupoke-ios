@@ -776,6 +776,12 @@
         "position": "current"
       },
       {
+        "id": "localized-empty-setup-onedrive",
+        "screen": "Setup / Set Up OneDrive",
+        "state": "file-list-link-unavailable",
+        "position": "current"
+      },
+      {
         "id": "localized-empty-setup-files",
         "screen": "Setup / Timetable Files",
         "state": "no-file-selected",
@@ -860,9 +866,21 @@
         "position": "current"
       },
       {
+        "id": "setup-onedrive-normal",
+        "screen": "Initial setup",
+        "state": "onedrive-normal",
+        "position": "current"
+      },
+      {
         "id": "setup-files-normal",
         "screen": "Initial setup",
         "state": "files-normal",
+        "position": "current"
+      },
+      {
+        "id": "setup-events-normal",
+        "screen": "Initial setup",
+        "state": "events-normal",
         "position": "current"
       }
     ],
@@ -1846,6 +1864,12 @@
         "position": "current"
       },
       {
+        "id": "localized-setup-onedrive",
+        "screen": "Setup OneDrive",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
         "id": "localized-setup-files",
         "screen": "Setup files",
         "state": "localized-screen",
@@ -1860,6 +1884,12 @@
       {
         "id": "localized-setup-notifications",
         "screen": "Setup notifications",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
+        "id": "localized-setup-events",
+        "screen": "Setup school events",
         "state": "localized-screen",
         "position": "current"
       },
@@ -2229,6 +2259,14 @@
         "state": "narrow-window-lesson",
         "position": "current"
       }
+    ],
+    "testSetupOpensTheFileListAndContinuesWhereItWasLeft": [
+      {
+        "id": "setup-continued-files",
+        "screen": "Initial setup",
+        "state": "continued-after-relaunch",
+        "position": "current"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -2420,8 +2458,11 @@
     "settings-distributed-revision-failed",
     "setup-acquisition-authentication-failed",
     "setup-acquisition-normal",
+    "setup-onedrive-normal",
     "setup-file-picker-cancel",
     "setup-files-normal",
+    "setup-events-normal",
+    "setup-continued-files",
     "setup-initial-links-authentication-failed",
     "status-data-confirmed",
     "status-check-completed",
@@ -2499,9 +2540,11 @@
     "localized-ai-models",
     "localized-notification-settings",
     "localized-setup-data",
+    "localized-setup-onedrive",
     "localized-setup-files",
     "localized-setup-class",
     "localized-setup-notifications",
+    "localized-setup-events",
     "localized-help",
     "localized-about",
     "localized-about-terms",
@@ -2534,6 +2577,7 @@
     "localized-empty-countdown",
     "localized-empty-countdown-school-events",
     "localized-empty-setup-data",
+    "localized-empty-setup-onedrive",
     "localized-empty-setup-files",
     "localized-empty-setup-class",
     "localized-main-color-menu",

@@ -2,9 +2,17 @@ import SwiftUI
 
 struct SchoolEventsSettingsView: View {
     @ObservedObject var model: SchoolEventsModel
+    var setupMode = false
 
     var body: some View {
-        List { SchoolEventsSettingsSection(model: model) }
+        List {
+            if setupMode {
+                Section("学校行事を取得する") {
+                    Text("「学校行事を取得」を押すと、今年度の行事を時間割に表示します。")
+                }
+            }
+            SchoolEventsSettingsSection(model: model)
+        }
             .navigationTitle("学校行事")
             .task { model.loadIfNeeded() }
             .scrollDismissesKeyboard(.interactively)

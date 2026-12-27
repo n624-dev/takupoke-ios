@@ -13,9 +13,8 @@ struct MaterialsView: View {
         List {
             if setupMode {
                 Section("ファイルを選ぶ") {
-                    Text("通常時間割のPDFと時間割変更のExcelファイルを選びます。選択後、自動で解析します。")
+                    Text("OneDriveに追加したフォルダーから、通常時間割のPDFと時間割変更のExcelファイルを選びます。選択後、自動で解析します。")
                     Text("試験時間割・試験返却時間割のPDFは、手元にある場合に選んでください。")
-                    NavigationLink("OneDriveの準備") { UsageHelpTopicView(topic: .gettingStarted) }
                 }
             }
             Section("更新確認") {
@@ -49,12 +48,6 @@ struct MaterialsView: View {
             }
             if specialSchedules.ready && specialSchedules.failed && !specialSchedules.lastOperationUsedPipeline, let message = specialSchedules.message {
                 Section("試験・返却時間割") { InlineWarning(verbatim: message) }
-            }
-
-            if setupMode {
-                Section {
-                    NavigationLink("学校行事を取得") { SchoolEventsSettingsView(model: schoolEvents) }
-                }
             }
         }
         .navigationTitle("時間割ファイル")

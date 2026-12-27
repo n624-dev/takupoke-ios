@@ -109,7 +109,8 @@ APP_AREAS = {
         r"SavedPDF\w*\.swift", r"WebPDFDownloader\.swift", r"FilePipeline\.swift", r"FileRefreshDiagnostics\.swift",
         r"PipelineWorkspace\.swift", r"SetupView\.swift", r"ScopedMaterialSelection\.swift"),
         checks=("ApplicationChecks+Settings.swift",),
-        tests=("testSetupAndMaterialsCancelTheNativeFilePicker", "testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",
+        tests=("testSetupAndMaterialsCancelTheNativeFilePicker", "testSetupOpensTheFileListAndContinuesWhereItWasLeft",
+               "testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover",
                "testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails")),
     "pdf-recovery": dict(files=(
         r"PDF\w*(\+\w+)?\.swift", r"Recovery\w*\.swift", r"RecoveryPromptResources", r"\w+RecoveryProvider\.swift",

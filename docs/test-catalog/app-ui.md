@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`3c9b07dedb9e013adfd0a6543a54af8c467530d5d4e8394f19f0766f9646e63e`
+`8d86e2b69ae4c463597249f8cc2b04abe61e77ea317f080172a7121c2d14f23c`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -236,6 +236,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
 - `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
 - `testCampusLinksAppearAtSchoolAndStayAwayFromIt`
+- `testSetupOpensTheFileListAndContinuesWhereItWasLeft`
 - `testArtElectiveChoiceNarrowsTheTimetable`
 - `testFileOperationShowsCancellationAndSaveFailure`
 - `testSetupAndMaterialsCancelTheNativeFilePicker`

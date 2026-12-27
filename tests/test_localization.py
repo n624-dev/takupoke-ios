@@ -218,7 +218,7 @@ private extension Array {{
             "localized-link-opening-saved", "localized-empty-home-class", "localized-first-links",
             "localized-empty-hidden-links", "localized-empty-timetable", "localized-empty-school-events",
             "localized-empty-countdown", "localized-empty-countdown-school-events", "localized-empty-setup-data",
-            "localized-empty-setup-files", "localized-empty-setup-class", "localized-school-events-detail",
+            "localized-empty-setup-files", "localized-empty-setup-class", "localized-empty-setup-onedrive", "localized-school-events-detail",
             "localized-license-zipfoundation", "localized-license-schedule-csv", "localized-license-grdb",
             "events-fetch-in-progress", "recovery-work-in-progress",
         }

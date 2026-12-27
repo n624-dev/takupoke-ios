@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`c52a0906ec0e66bcc6d43b8c0e0c06ee0188c8980060c15c59e7373451a3a556`
+`0cd65be9386b9e6fe5c7f59f91faf1c1d969f18d95990f8d9ccd21706f088590`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -151,6 +151,7 @@ bash tools/test-manual-ui.sh
 - `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
 - `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
 - `testCampusLinksAppearAtSchoolAndStayAwayFromIt`
+- `testSetupOpensTheFileListAndContinuesWhereItWasLeft`
 - `testArtElectiveChoiceNarrowsTheTimetable`
 - `testFileOperationShowsCancellationAndSaveFailure`
 - `testSetupAndMaterialsCancelTheNativeFilePicker`

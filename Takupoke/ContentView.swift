@@ -173,7 +173,8 @@ struct ContentView: View {
         let hasFiles = materials.state.record(for: .timetable) != nil ||
             materials.state.record(for: .changes) != nil || !specialSchedules.sources.isEmpty
         // Links and the syllabus come by themselves, so they do not show whether the app was set up.
-        if !hasFiles && application.times.current == nil { showingSetup = true }
+        // Setup that was left halfway continues, even though some of the data is already here.
+        if SetupView.isInterrupted || (!hasFiles && application.times.current == nil) { showingSetup = true }
         else { setupPresented = true }
     }
 

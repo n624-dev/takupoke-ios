@@ -89,9 +89,13 @@ extension ApplicationChecks {
         print("NATIVE_TOOLBAR bar=\(bar);title=\(title);\(observation)")
         button.tap()
     }
+    /// The button that leaves a setup page; the last page has 「はじめる」 instead of 「次へ」.
+    var setupFooterButton: NSPredicate {
+        NSPredicate(format: "label IN %@", [ui("次へ", "Next"), ui("はじめる", "Get Started")])
+    }
     func tapSetupNext(from title: String) {
         let navigation = app.navigationBars[title]
-        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", ui("次へ", "Next")))
+        let buttons = app.buttons.matching(setupFooterButton)
         guard navigation.waitForExistence(timeout: 45), buttons.count == 1 else {
             XCTFail("Setup must expose one next button on its current page")
             return
@@ -218,7 +222,7 @@ extension ApplicationChecks {
         return ObservedScreenGeometry.excludingFooter(observedSetupFooterFrame(), from: frame)
     }
     private func observedSetupFooterFrame() -> CGRect? {
-        let footers = app.buttons.matching(NSPredicate(format: "label == %@", ui("次へ", "Next")))
+        let footers = app.buttons.matching(setupFooterButton)
             .allElementsBoundByIndex
         XCTAssertLessThanOrEqual(footers.count, 1, "Setup footer geometry must be unique")
         guard !footers.isEmpty else { return nil }
@@ -237,7 +241,7 @@ extension ApplicationChecks {
         }
         guard let bar = bars.first, navigation == nil || bars.count == 1 else { return nil }
         let targets = nodes.filter(matching)
-        let next = ui("次へ", "Next")
+        let footers = [ui("次へ", "Next"), ui("はじめる", "Get Started")]
         guard targets.count <= 1 else {
             XCTFail("Expected one matching control in the current accessibility hierarchy")
             return nil
@@ -247,7 +251,7 @@ extension ApplicationChecks {
         let viewport = ObservedScreenGeometry.bodyViewport(
             app: window, navigation: bar.frame, tab: nodes.first { $0.elementType == .tabBar }?.frame,
             keyboards: nodes.filter { $0.elementType == .keyboard }.map(\.frame),
-            footers: includingFooter ? nodes.filter { $0.elementType == .button && $0.label == next }.map(\.frame) : [],
+            footers: includingFooter ? nodes.filter { $0.elementType == .button && footers.contains($0.label) }.map(\.frame) : [],
             requiresKeyboard: requiresKeyboard
         )
         return (root.frame, viewport, targets.first)

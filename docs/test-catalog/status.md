@@ -1,7 +1,7 @@
 # ステータス・公開監視情報・取消表示
 
 対応関係・宣言名・実行方法のSHA-256：
-`cb59acae884595b4dea6b3a5c9a333b97485bc68e7259c800a779b3ebc44771e`
+`7f2b5dd2620314802f000fdffbf9eada95b3366078ee6fd5d71fe5dfd2a5f31b`
 
 環境：Linux Swift（状態判定）／Apple iOS26/27（画面・通信）
 
@@ -98,6 +98,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=status-performance bash tools/test-a
 - `testMaterialsStoreReadFailureDoesNotBecomeUnselected`
 - `testFirstAcquisitionFailureOpensRecoveryFromListAndSetup`
 - `testCampusLinksAppearAtSchoolAndStayAwayFromIt`
+- `testSetupOpensTheFileListAndContinuesWhereItWasLeft`
 - `testArtElectiveChoiceNarrowsTheTimetable`
 - `testFileOperationShowsCancellationAndSaveFailure`
 - `testSetupAndMaterialsCancelTheNativeFilePicker`

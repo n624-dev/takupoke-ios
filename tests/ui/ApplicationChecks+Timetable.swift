@@ -222,7 +222,7 @@ extension ApplicationChecks {
     /// For the browser, the caller also counts the page requests: one presentation makes exactly one
     /// (all five openings in the logs of 51789628060).
     /// Every miss starts the watch again, so a success always covers the full time without a miss.
-    private func staysOpen(_ element: XCUIElement, seconds: TimeInterval) -> Bool {
+    func staysOpen(_ element: XCUIElement, seconds: TimeInterval) -> Bool {
         for _ in 0..<3 {
             guard element.waitForNonExistence(timeout: seconds) else { return true }
             let returned = element.exists

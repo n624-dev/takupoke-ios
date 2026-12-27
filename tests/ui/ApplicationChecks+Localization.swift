@@ -175,13 +175,14 @@ extension ApplicationChecks {
         enterLocalizedSettings(ui("通知", "Notifications"), capture: "localized-notification-settings")
         back(to: settings)
         tap(ui("初期設定", "Setup"))
-        let pages = [("data", ui("データを取得", "Download Data")), ("files", ui("時間割ファイル", "Timetable Files")),
-                     ("class", ui("クラス", "Class")), ("notifications", ui("通知", "Notifications"))]
+        let pages = [("data", ui("データを取得", "Download Data")), ("onedrive", ui("OneDriveの準備", "Set Up OneDrive")),
+                     ("files", ui("時間割ファイル", "Timetable Files")), ("class", ui("クラス", "Class")),
+                     ("notifications", ui("通知", "Notifications")), ("events", ui("学校行事", "School Events"))]
         for (index, page) in pages.enumerated() {
             captureLocalizedScreen("localized-setup-" + page.0, title: page.1)
             if index < pages.count - 1 { tapSetupNext(from: page.1) }
         }
-        tapToolbar(ui("あとで設定", "Set Up Later"), bar: pages[3].1)
+        tapToolbar(ui("あとで設定", "Set Up Later"), bar: pages[pages.count - 1].1)
         screen(settings)
         let help = ui("使い方", "Help")
         enterLocalizedSettings(help, capture: "localized-help")
