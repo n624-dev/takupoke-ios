@@ -243,7 +243,9 @@ extension ApplicationChecks {
         let guidance = app.staticTexts["syllabus-needs-data"]
         XCTAssertTrue(guidance.waitForExistence(timeout: 10), app.debugDescription)
         _ = visible(app.buttons[ui("シラバスの科目データを取得", "Download Syllabus Data")], navigation: lessonDetails)
-        let open = visible(app.buttons["syllabus-open"], navigation: lessonDetails)
+        // The last row can lie beside the tab bar, which the lesson's sheet covers. The snapshot leaves that bar out.
+        let open = visible(app.buttons["syllabus-open"], navigation: lessonDetails,
+                           matchingSnapshot: { $0.elementType == .button && $0.identifier == "syllabus-open" })
         XCTAssertTrue(open.waitForExistence(timeout: 10) && open.isHittable, app.debugDescription)
         // In 0.1.638 the first opening closed by itself, and closing a later one also closed the lesson.
         for attempt in 1...2 {

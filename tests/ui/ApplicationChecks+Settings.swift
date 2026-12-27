@@ -483,7 +483,8 @@ extension ApplicationChecks {
         screen(ui("リンク一覧", "Links"))
         XCTAssertTrue(app.staticTexts[ui("最終取得", "Last Download")].exists)
         XCTAssertTrue(app.staticTexts[ui("件数", "Count")].exists)
-        captureWarningEvidence("data-links-confirmed", anchor: visible(app.staticTexts[ui("最終取得", "Last Download")]))
+        // The public and the campus-only list each have their own row.
+        captureWarningEvidence("data-links-confirmed", anchor: visible(app.staticTexts[ui("最終取得", "Last Download")].firstMatch))
         back(to: ui("ステータス", "Status"))
         _ = visible(app.buttons["status-files"], navigation: ui("ステータス", "Status"))
         _ = heading(ui("サービス稼働状況", "Service Status"))
@@ -1540,8 +1541,8 @@ extension ApplicationChecks {
         tab(ui("設定", "Settings"))
         tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))
         screen(account)
-        XCTAssertTrue(visible(app.buttons["\(detail), \(ui("更新確認済み", "Up to Date"))"], navigation: account).exists)
-        tap(detail)
+        // By its whole label: the English tab is also called "Links".
+        visible(app.buttons["\(detail), \(ui("更新確認済み", "Up to Date"))"], navigation: account).tap()
         let reason = requireWarning(ui("学内ネットワークに接続すると、学内限定のリンクを自動で取得します。",
                                        "Campus-only links are downloaded automatically when you connect to the school network."), screen: detail)
         captureWarningEvidence("links-outside-school-detail", anchor: reason)
@@ -1589,7 +1590,6 @@ extension ApplicationChecks {
         launchReady(waitForReadyMarker: false)
         XCTAssertTrue(app.navigationBars[files].waitForExistence(timeout: 45), app.debugDescription)
         XCTAssertTrue(app.staticTexts["3 / 6"].exists, app.debugDescription)
-        captureWarningEvidence("setup-continued-files", anchor: app.navigationBars[files], viewport: app.frame)
         tapToolbar(ui("あとで設定", "Set Up Later"), bar: files)
         XCTAssertTrue(app.navigationBars[files].waitForNonExistence(timeout: 10), app.debugDescription)
         confirmNativeLocale(in: app)
@@ -1607,6 +1607,8 @@ extension ApplicationChecks {
         launchReady(waitForReadyMarker: false)
         XCTAssertTrue(app.navigationBars[oneDrive].waitForExistence(timeout: 45), app.debugDescription)
         XCTAssertTrue(app.staticTexts["2 / 6"].exists, app.debugDescription)
+        // Setup covers the marker with the app's language, which an image needs; it was read above, after Setup had closed.
+        captureWarningEvidence("setup-continued-onedrive", anchor: app.navigationBars[oneDrive], viewport: app.frame)
         tapToolbar(ui("あとで設定", "Set Up Later"), bar: oneDrive)
         XCTAssertTrue(app.navigationBars[oneDrive].waitForNonExistence(timeout: 10), app.debugDescription)
         confirmNativeLocale(in: app)
@@ -1632,12 +1634,15 @@ extension ApplicationChecks {
         }
 
         /// The widgets' file names the same options as the timetable, with the printed rooms.
-        func requireWidgets(_ pattern: String) {
+        func requireWidgets(_ electives: String) {
             let label = app.staticTexts["fixture-widget-snapshot"]
-            let written = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "label MATCHES %@", ".*;electives=" + pattern + ";personal=.*"), object: label)
-            XCTAssertEqual(XCTWaiter.wait(for: [written], timeout: 20), .completed,
-                           "Widget snapshot: \(label.exists ? label.label : "no label")")
+            var seen: [String] = []
+            let written = waitThenLookAgain(timeout: 20) {
+                let summary = label.exists ? label.label : "no label"
+                if seen.last != summary { seen.append(summary) }
+                return summary.contains(";electives=" + electives + ";personal=")
+            }
+            XCTAssertTrue(written, "Widget snapshots: " + seen.joined(separator: " | "))
         }
 
         tab(timetable)

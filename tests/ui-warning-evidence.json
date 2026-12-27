@@ -2262,7 +2262,7 @@
     ],
     "testSetupOpensTheFileListAndContinuesWhereItWasLeft": [
       {
-        "id": "setup-continued-files",
+        "id": "setup-continued-onedrive",
         "screen": "Initial setup",
         "state": "continued-after-relaunch",
         "position": "current"
@@ -2462,7 +2462,7 @@
     "setup-file-picker-cancel",
     "setup-files-normal",
     "setup-events-normal",
-    "setup-continued-files",
+    "setup-continued-onedrive",
     "setup-initial-links-authentication-failed",
     "status-data-confirmed",
     "status-check-completed",

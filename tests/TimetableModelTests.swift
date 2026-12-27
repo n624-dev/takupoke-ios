@@ -13,8 +13,12 @@ private final class LinksTransport: URLProtocol {
     static func reset() { lock.lock(); pending = []; paths = []; started = nil; lock.unlock() }
     static var publicPaths: [String] { lock.lock(); defer { lock.unlock() }; return paths }
     static func release() throws {
+        // A category without links is not shown, so it needs one.
+        let link = LinkItem(id: "fictional-link", categoryId: "fictional-category", label: "架空リンク",
+                            href: "https://example.invalid/fictional", color: "sky", visible: true, sortOrder: 0, recommended: false,
+                            recommendationOrder: 0, searchAliases: [], searchTerms: "架空リンク")
         let payload = LinksPayload(version: "v2", access: .everyone, linksVersion: "sha256-" + String(repeating: "a", count: 64),
-                                   categories: [.init(id: "fictional-category", label: "架空分類", sortOrder: 0, buttons: [])])
+                                   categories: [.init(id: "fictional-category", label: "架空分類", sortOrder: 0, buttons: [link])])
         let body = try JSONEncoder().encode(payload)
         lock.lock(); let requests = pending; pending = []; lock.unlock()
         for request in requests {

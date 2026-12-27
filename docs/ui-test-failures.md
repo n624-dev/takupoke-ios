@@ -8480,3 +8480,15 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - 接触の開始と終了はアプリに届いた。失敗時の画面は設定の画面で、「設定」タブも選択済みだった。選択を確かめる照会が08:30:34に始まり、2回やり直して約45秒後も終わらず、45秒の期限を過ぎた。直前の負荷は load 425、空きメモリ54MB。
 - 索引を `Native tab tap did not select` で検索した。47079164489 の2件（期限のあとの画面では選択済み、照会が約86秒止まる）と同じ形。ほかの記録には、接触の取消や残った許可ダイアログが原因のものもあり、すべてが同じ原因ではない。
 - 対応：タブの選択と移動先の画面は、期限のあとに同じ条件でもう1回だけ確かめる（`waitThenLookAgain`、ログは `TAKUPOKE_UI_LOOK_AGAIN`）。CIではまだ動かしていない。
+
+### 短いCI 52129434672（d343534e、2026-12-28）
+
+試行1と自動の再実行（試行2）の両方で、同じ5つのUIテストと1つのモデルのテストが失敗した。アプリの不具合を示すものは見つかっていない。修正後の内容は、Macではまだ動かしていない。
+
+- `testLinksModelSharesOneRequestAcrossWaiters`：架空の一覧の分類にリンクがなかった。リンクのない分類は表示しない仕様（`LinksPayload.merged`）なので、一覧が空になった。架空のリンクを1件入れた。このテストはLinuxでは動かない。
+- `testStatusScreenUsesPublicResourcesAndDataRoutes`：リンク一覧の詳細に「公開リンク」と「学内限定のリンク」の2つの「最終取得」があり、1つに決まらなかった。最初の行を使う。
+- `testCampusLinksAppearAtSchoolAndStayAwayFromIt`（英語だけ）：「Links」で始まるボタンを押す手順が、同じ名前のタブを選んだ。行の全体の名前で押す。
+- `testSetupOpensTheFileListAndContinuesWhereItWasLeft`：画像の保存に必要な言語の確認が、初期設定に隠れて済んでいなかった。確認が済んだあとの、2回目の再開（OneDriveの準備）で撮る。画像の名前は `setup-continued-onedrive`。
+- `testLessonSyllabusStaysOpenAndReturnsToTheLesson`：最後のボタン（下端798）が、シートの後ろにあるタブバーの上端（769）より下にあり、見えていないと判定した。シートの後ろのタブバーを含まない観測（`matchingSnapshot`）で判定する。押せることの確認は変えていない。
+- `testArtElectiveChoiceNarrowsTheTimetable`：ウィジェットのファイルの内容は、失敗の表示では期待と同じ文字だったのに、20秒間の `MATCHES` は一度も成立しなかった。8回とも同じ。原因は未確定。文字列を直接比べ、期限のあとにもう1回確かめ、見えた内容をすべて失敗の表示に出すようにした。
+- `testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`（iOS 26、System UI did not respond）と `testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch`（iOS 27、色の反映を待つ10秒の時間切れ）は、試行2の1回目に失敗し、ジョブ内の再試行で通った。
