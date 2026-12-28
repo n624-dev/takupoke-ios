@@ -8508,4 +8508,9 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `testSetupCanBeSkippedAndOffersAllFiles` は4つの環境すべてで失敗した。OneDriveの準備の図と一緒に足した「スイッチが0個」の確認が誤りで、後ろにある設定画面のスイッチと、図に使った本物のスイッチを数えた。図のスイッチは絵に変え、確認は「手順の行の読み上げが手順の文で終わる」に替えた。
 - `testSetupOpensTheFileListAndContinuesWhereItWasLeft` は、iOS 27の日本語と英語の両方で最初の1回が `ApplicationChecks+Settings.swift:1594` で失敗し、ジョブ内の再試行で通った。「Close」（{16, 62, 44, 44}、丸いボタン）のタップが (20.3, 66.3)、つまり丸の外に入り、ブラウザではなくアプリに届いていた。通った回のタップはアプリに届いていない。XCTestがこの点を選んだ理由はわからない。ブラウザを閉じる3か所を、中央を押す `tapBrowserClose` に替えた。
 - 画像で見つけたこと：図の「オフラインで利用可能にする」が「…」で切れ、薄くするはずのアイコンが黒かった。スイッチを小さくし、入りきらない文字は折り返し、アイコンの色を文字に合わせた。
-- 直した内容は、Macではまだ動かしていない。
+- 直した内容は、次の短いCI 52310207518 で確認した。
+
+### 短いCI 52310207518（793aa771、2026-12-28）
+
+- 初期設定の2つのテストは、iOS 26・27の日本語と英語で通り、試行1ですべてのジョブが成功した。画像で、図の文字切れとアイコンの色が直ったことを確認した。ダークと大きい文字の図は撮っていない。
+- `testSetupOpensTheFileListAndContinuesWhereItWasLeft`（iOS 26、日本語）は、最初の1回が `ApplicationChecks+Settings.swift:1580`（起動直後の「データを取得」の待機）で `Timed out while evaluating UI query` になり、ジョブ内の再試行で通った。直前の負荷は load 468、空きメモリ61MB。アプリは準備完了まで進んでいた。
