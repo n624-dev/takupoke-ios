@@ -1648,7 +1648,8 @@ extension ApplicationChecks {
         tab(timetable)
         XCTAssertTrue(card("芸術（音楽・美術・書道）").waitForExistence(timeout: 30), app.debugDescription)
         requireWidgets("芸術（音楽•美術•書道） a・b・c")
-        captureWarningEvidence("art-elective-every-option", anchor: app.scrollViews["timetable-week-grid"], viewport: app.frame)
+        // The whole grid is taller than the screen, so the image is taken at a card.
+        captureWarningEvidence("art-elective-every-option", anchor: visible(card("芸術（音楽・美術・書道）"), navigation: timetable))
         openClass()
         requireChoice(none)
         let international = app.switches[ui("留学生向けの授業も表示", "Also Show Lessons for International Students")]
@@ -1673,7 +1674,7 @@ extension ApplicationChecks {
             XCTAssertFalse(card("芸術（音楽・美術・書道）").exists, app.debugDescription)
             requireWidgets("芸術（美術） b")
         }
-        captureWarningEvidence("art-elective-timetable", anchor: app.scrollViews["timetable-week-grid"], viewport: app.frame)
+        captureWarningEvidence("art-elective-timetable", anchor: visible(card("芸術（美術）"), navigation: timetable))
     }
 }
 

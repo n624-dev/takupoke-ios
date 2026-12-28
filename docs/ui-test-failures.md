@@ -8494,3 +8494,10 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`（iOS 26、System UI did not respond）と `testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch`（iOS 27、色の反映を待つ10秒の時間切れ）は、試行2の1回目に失敗し、ジョブ内の再試行で通った。
 - 試行1だけの失敗：`testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`（iOS 26、注意の行を押したあと、開いた状態の照会が約32秒かかり時間切れ）と `testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails`（iOS 27、前のアプリの終了に失敗、負荷 load 442）。ジョブ内の再試行と試行2で通った。
 - 画像で見つけたこと：日本語の「リンク・シラバス・授業時刻」が大きな見出しに入りきらず「授…」と切れていた。文字は変えず、小さい見出しにした。
+
+### 短いCI 52234575408（82426466、2026-12-28）
+
+- 上の 52129434672 で直した6件のうち5件と、小さくした見出しの画面はMacで通った。
+- `testArtElectiveChoiceNarrowsTheTimetable` は、ウィジェットの内容の確認は通ったが、その次の画像の保存で失敗した（試行2の8回中7回。残り1回は高負荷でアプリを起動できなかった）。画像の目印にした時間割の表（510〜1155）が画面（852）より長く、全体が見えることを求める確認に合わなかった。授業のカードを目印にする。
+- 52129434672 で `MATCHES` が成立しなかった理由は、わからないまま。直接の比較では、最初の確認で一致した。
+- このテストの、選択科目を選ぶ手順から後は、まだMacで一度も実行できていない。
