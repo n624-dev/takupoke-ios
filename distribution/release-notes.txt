@@ -1,5 +1,5 @@
 ・リンク一覧とシラバスを、ログインなしで自動で取得するようにしました。学内限定のリンクは、学内ネットワークで一度取得すると、学外でも表示します。
-・初期設定を、データの取得、OneDriveの準備、ファイル、クラス、通知、学校行事の順に変えました。学校のファイルをOneDriveに追加する手順もこの中で進められ、途中でほかのアプリに切り替えても続きから始められます。
+・初期設定を、データの取得、OneDriveの準備、ファイル、クラス、通知、学校行事の順に変えました。学校のファイルをOneDriveに追加する手順も、この中で図を見ながら進められ、途中でほかのアプリに切り替えても続きから始められます。
 ・科目・教員・教室の正式名称を、時間割のファイルとシラバスから端末内で調べるようにしました。名称データを取得する必要はなくなりました。1つに決まらない名称は、ファイルの表記のまま表示します。
 ・1年生のクラスでは、「設定」→「クラス」で芸術の選択科目（音楽・美術・書道）を選び、ほかの選択科目だけの授業・試験・返却・変更を隠せるようにしました。
 ・学校アカウントでのログインは、授業時刻の取得だけに使います。
@@ -24,7 +24,7 @@
 ・2つのウインドウで同じカウントダウンやPDFの復旧を開いたとき、互いの内容を上書きしたり止めたりすることがある不具合を直しました。
 
 • Links and the syllabus are now downloaded automatically, without signing in. Campus-only links are downloaded while you are on the school network, and then stay available off campus.
-• Setup now goes in this order: downloading data, OneDrive, files, class, notifications, and school events. It includes the steps for adding the school’s files to OneDrive, and you can switch to other apps and continue where you left off.
+• Setup now goes in this order: downloading data, OneDrive, files, class, notifications, and school events. It includes illustrated steps for adding the school’s files to OneDrive, and you can switch to other apps and continue where you left off.
 • Full names of subjects, teachers, and rooms are now worked out on this device from your timetable files and the syllabus, so you no longer need to download name data. A name that cannot be matched to a single full name is shown as written in the file.
 • In first-year classes, you can now choose your art elective (music, art, or calligraphy) in Settings → Class to hide lessons, exams, returned exams, and changes that are only for the other electives.
 • Signing in with your school account is now used only for lesson times.

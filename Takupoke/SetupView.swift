@@ -169,14 +169,33 @@ struct OneDriveSetupView: View {
             Section {
                 SetupInstruction(1, "下のボタンで学校のファイル一覧を開き、学校アカウントでサインインします。")
                 opening
-                SetupInstruction(2, "「ドキュメント」の右にある「⋯」を押します。")
-                SetupInstruction(3, "「OneDrive へのショートカットの追加」を選びます。")
-                SetupInstruction(4, "「ショートカット」か「マイ ファイル」を選びます。どちらでも構いません。")
+                SetupInstruction(2, "「ドキュメント」の右にある「⋯」を押します。") {
+                    SetupFigure {
+                        SetupFigureRow(Text(verbatim: "デンパポータル")).foregroundStyle(.secondary)
+                        SetupFigureRow(Text("ドキュメント")) { SetupFigureMenuButton() }.fontWeight(.semibold)
+                    }
+                }
+                SetupInstruction(3, "「OneDrive へのショートカットの追加」を選びます。") {
+                    SetupFigure {
+                        SetupFigureRow(Text("OneDrive へのショートカットの追加"), icon: "arrow.up.forward.square").setupFigureTarget()
+                        SetupFigureRow(Text("クイック アクセスにピン留めする"), icon: "pin").foregroundStyle(.secondary)
+                        SetupFigureRow(Text("Excel にエクスポート"), icon: "tablecells").foregroundStyle(.secondary)
+                    }
+                }
+                SetupInstruction(4, "「ショートカット」か「マイ ファイル」を選びます。どちらでも構いません。") {
+                    SetupFigure {
+                        VStack(alignment: .leading, spacing: 0) {
+                            SetupFigureRow(Text("ショートカット"), icon: "arrow.up.forward.square")
+                            SetupFigureRow(Text("マイ ファイル"), icon: "folder.fill")
+                        }
+                        .setupFigureTarget()
+                    }
+                }
             } header: {
                 Text("学校のファイルをOneDriveに追加する")
             }
             Section {
-                OneDriveDeviceInstructions()
+                OneDriveDeviceInstructions(showsFigures: true)
             } header: {
                 Text("この端末で開けるようにする")
             } footer: {
@@ -208,29 +227,125 @@ struct OneDriveSetupView: View {
 
 /// The part done in OneDrive, Files, and the iOS settings. Help shows the same steps.
 struct OneDriveDeviceInstructions: View {
+    var showsFigures = false
+    /// OneDrive names the added folder after the site and its library.
+    private static let siteName = "デンパポータル"
+
     var body: some View {
         SetupInstruction(1, "OneDriveアプリを開き、学校アカウントでサインインします。")
-        SetupInstruction(2, "追加したフォルダーの「⋯」を押し、「オフラインで利用可能にする」をオンにします。中のファイルを1つずつ設定する必要はありません。")
-        SetupInstruction(3, "ダウンロードが完了するまで待ちます。")
-        SetupInstruction(4, "「ファイル」アプリの「ブラウズ」を開き、「⋯」→「編集」でOneDriveをオンにします。")
-        SetupInstruction(5, "端末の「設定」→「一般」→「Appのバックグラウンド更新」で、OneDriveをオンにします。")
+        SetupInstruction(2, "追加したフォルダーの「⋯」を押します。") {
+            if showsFigures {
+                SetupFigure {
+                    SetupFigureRow(Text("\(Self.siteName) - ドキュメント"), icon: "folder.fill") { SetupFigureMenuButton() }
+                }
+            }
+        }
+        SetupInstruction(3, "「オフラインで利用可能にする」をオンにします。中のファイルを1つずつ設定する必要はありません。") {
+            if showsFigures {
+                SetupFigure {
+                    SetupFigureRow(Text("このフォルダーの名前の変更"), icon: "pencil").foregroundStyle(.secondary)
+                    SetupFigureRow(Text("オフラインで利用可能にする"), icon: "arrow.down.circle") {
+                        Toggle(isOn: .constant(true)) { EmptyView() }.labelsHidden()
+                    }
+                    .setupFigureTarget()
+                    SetupFigureRow(Text("ショートカットを削除"), icon: "trash").foregroundStyle(.secondary)
+                }
+            }
+        }
+        SetupInstruction(4, "ダウンロードが完了するまで待ちます。")
+        SetupInstruction(5, "「ファイル」アプリの「ブラウズ」を開き、「⋯」→「編集」でOneDriveをオンにします。")
+        SetupInstruction(6, "端末の「設定」→「一般」→「Appのバックグラウンド更新」で、OneDriveをオンにします。")
     }
 }
 
-struct SetupInstruction: View {
+struct SetupInstruction<Figure: View>: View {
     private let number: Int
     private let text: LocalizedStringKey
+    private let figure: Figure
 
-    init(_ number: Int, _ text: LocalizedStringKey) {
+    init(_ number: Int, _ text: LocalizedStringKey, @ViewBuilder figure: () -> Figure) {
         self.number = number
         self.text = text
+        self.figure = figure()
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(number, format: .number).monospacedDigit().foregroundStyle(.secondary)
-            Text(text)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(text)
+                figure
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension SetupInstruction where Figure == EmptyView {
+    init(_ number: Int, _ text: LocalizedStringKey) {
+        self.init(number, text) { EmptyView() }
+    }
+}
+
+/// The part of another app's screen that a step is about. It cannot be operated, and VoiceOver reads the step instead.
+private struct SetupFigure<Rows: View>: View {
+    @ViewBuilder let rows: Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { rows }
+            .font(.subheadline)
+            .padding(4)
+            .frame(maxWidth: 360, alignment: .leading)
+            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct SetupFigureRow<Accessory: View>: View {
+    private let title: Text
+    private let icon: String?
+    private let accessory: Accessory
+
+    init(_ title: Text, icon: String? = nil, @ViewBuilder accessory: () -> Accessory) {
+        self.title = title
+        self.icon = icon
+        self.accessory = accessory()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon {
+                Image(systemName: icon)
+                    .foregroundStyle(icon == "folder.fill" ? AnyShapeStyle(.yellow) : AnyShapeStyle(.foreground))
+                    .frame(minWidth: 22)
+            }
+            title.frame(maxWidth: .infinity, alignment: .leading)
+            accessory
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .frame(minHeight: 38)
+    }
+}
+
+extension SetupFigureRow where Accessory == EmptyView {
+    init(_ title: Text, icon: String? = nil) {
+        self.init(title, icon: icon) { EmptyView() }
+    }
+}
+
+private struct SetupFigureMenuButton: View {
+    var body: some View {
+        Image(systemName: "ellipsis").frame(minWidth: 34, minHeight: 30).setupFigureTarget()
+    }
+}
+
+private extension View {
+    /// Outlines what to tap.
+    func setupFigureTarget() -> some View {
+        fontWeight(.semibold)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9))
+            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.tint, lineWidth: 2) }
     }
 }

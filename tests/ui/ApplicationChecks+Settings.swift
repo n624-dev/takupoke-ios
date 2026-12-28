@@ -924,6 +924,16 @@ extension ApplicationChecks {
         screen(oneDrive)
         captureWarningEvidence("setup-onedrive-normal",
                                anchor: visible(app.buttons[ui("学校のファイル一覧を開く", "Open the School’s File List")], navigation: oneDrive))
+        // Each figure belongs to its step, and only the step is read out.
+        for (id, step) in [
+            ("setup-onedrive-figure-add", ui("「ショートカット」か「マイ ファイル」を選びます。どちらでも構いません。", "Choose Shortcuts or My Files. Either one works.")),
+            ("setup-onedrive-figure-offline", ui("「オフラインで利用可能にする」をオンにします。中のファイルを1つずつ設定する必要はありません。",
+                                                 "Turn on Make Available Offline. You don’t need to do this for each file inside it.")),
+        ] {
+            let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", step)).firstMatch
+            captureWarningEvidence(id, anchor: visible(row, navigation: oneDrive))
+        }
+        XCTAssertEqual(app.switches.count, 0, app.debugDescription)
         tapSetupNext(from: oneDrive)
         screen(ui("時間割ファイル", "Timetable Files"))
         for name in [ui("通常時間割", "Regular Timetable"), ui("時間割変更", "Timetable Changes"), ui("試験時間割", "Exam Timetable"), ui("試験返却時間割", "Exam Return Timetable")] {

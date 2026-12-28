@@ -25904,19 +25904,19 @@
         }
       }
     },
-    "学校アカウントでの認証は必要ありません。学内限定のリンクは、学内ネットワークに接続しているときに取得します。": {
+    "学内限定のデータは、学内ネットワークに接続しているときに取得します。": {
       "comment": "Explanation of how links, the syllabus and lesson times are downloaded.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You don’t need to sign in with your school account. Campus-only links are downloaded while you are on the school network."
+            "value": "Campus-only data is downloaded while you are on the school network."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学校アカウントでの認証は必要ありません。学内限定のリンクは、学内ネットワークに接続しているときに取得します。"
+            "value": "学内限定のデータは、学内ネットワークに接続しているときに取得します。"
           }
         }
       }
@@ -26232,19 +26232,19 @@
         }
       }
     },
-    "リンク一覧とシラバスは自動で取得します。学内限定のリンクは、学内ネットワークに接続しているときに取得します。": {
+    "リンク一覧とシラバスは自動で取得します。学内限定のデータは、学内ネットワークに接続しているときに取得します。": {
       "comment": "Explanation of how links, the syllabus and lesson times are downloaded.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Links and syllabus data are downloaded automatically. Campus-only links are downloaded while you are on the school network."
+            "value": "Links and syllabus data are downloaded automatically. Campus-only data is downloaded while you are on the school network."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リンク一覧とシラバスは自動で取得します。学内限定のリンクは、学内ネットワークに接続しているときに取得します。"
+            "value": "リンク一覧とシラバスは自動で取得します。学内限定のデータは、学内ネットワークに接続しているときに取得します。"
           }
         }
       }
@@ -26521,19 +26521,206 @@
         }
       }
     },
-    "追加したフォルダーの「⋯」を押し、「オフラインで利用可能にする」をオンにします。中のファイルを1つずつ設定する必要はありません。": {
+    "追加したフォルダーの「⋯」を押します。": {
       "comment": "OneDrive step of initial setup and Help.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap “⋯” on the folder you added and turn on Make Available Offline. You don’t need to do this for each file inside it."
+            "value": "Tap “⋯” on the folder you added."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "追加したフォルダーの「⋯」を押し、「オフラインで利用可能にする」をオンにします。中のファイルを1つずつ設定する必要はありません。"
+            "value": "追加したフォルダーの「⋯」を押します。"
+          }
+        }
+      }
+    },
+    "「オフラインで利用可能にする」をオンにします。中のファイルを1つずつ設定する必要はありません。": {
+      "comment": "OneDrive step of initial setup and Help.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Make Available Offline. You don’t need to do this for each file inside it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「オフラインで利用可能にする」をオンにします。中のファイルを1つずつ設定する必要はありません。"
+          }
+        }
+      }
+    },
+    "ドキュメント": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドキュメント"
+          }
+        }
+      }
+    },
+    "OneDrive へのショートカットの追加": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Shortcut to OneDrive"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OneDrive へのショートカットの追加"
+          }
+        }
+      }
+    },
+    "クイック アクセスにピン留めする": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin to Quick Access"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クイック アクセスにピン留めする"
+          }
+        }
+      }
+    },
+    "Excel にエクスポート": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export to Excel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excel にエクスポート"
+          }
+        }
+      }
+    },
+    "ショートカット": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカット"
+          }
+        }
+      }
+    },
+    "マイ ファイル": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Files"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイ ファイル"
+          }
+        }
+      }
+    },
+    "%@ - ドキュメント": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ - Documents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ - ドキュメント"
+          }
+        }
+      }
+    },
+    "このフォルダーの名前の変更": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename This Folder"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このフォルダーの名前の変更"
+          }
+        }
+      }
+    },
+    "オフラインで利用可能にする": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make Available Offline"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフラインで利用可能にする"
+          }
+        }
+      }
+    },
+    "ショートカットを削除": {
+      "comment": "Item in a figure in the OneDrive step of initial setup, as named in Microsoft’s apps.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Shortcut"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカットを削除"
           }
         }
       }

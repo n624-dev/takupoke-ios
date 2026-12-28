@@ -872,6 +872,18 @@
         "position": "current"
       },
       {
+        "id": "setup-onedrive-figure-add",
+        "screen": "Initial setup",
+        "state": "onedrive-figure-add",
+        "position": "current"
+      },
+      {
+        "id": "setup-onedrive-figure-offline",
+        "screen": "Initial setup",
+        "state": "onedrive-figure-offline",
+        "position": "current"
+      },
+      {
         "id": "setup-files-normal",
         "screen": "Initial setup",
         "state": "files-normal",
@@ -2459,6 +2471,8 @@
     "setup-acquisition-authentication-failed",
     "setup-acquisition-normal",
     "setup-onedrive-normal",
+    "setup-onedrive-figure-add",
+    "setup-onedrive-figure-offline",
     "setup-file-picker-cancel",
     "setup-files-normal",
     "setup-events-normal",

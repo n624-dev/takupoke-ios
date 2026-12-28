@@ -38,7 +38,7 @@ struct AccountDataSettingsView: View {
             } header: {
                 Text("自動で取得するデータ")
             } footer: {
-                Text("学校アカウントでの認証は必要ありません。学内限定のリンクは、学内ネットワークに接続しているときに取得します。")
+                Text("学内限定のデータは、学内ネットワークに接続しているときに取得します。")
             }
             Section {
                 NavigationLink { TimetableTimesDetailView() } label: {

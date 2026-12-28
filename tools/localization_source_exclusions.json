@@ -12,5 +12,12 @@
     "literal": "月日",
     "kind": "parser",
     "reason": "Exact worksheet column header used to find the date column."
+  },
+  {
+    "file": "SetupView.swift",
+    "role": "Text:verbatim",
+    "literal": "デンパポータル",
+    "kind": "school",
+    "reason": "Name of the school's site, shown as it is there."
   }
 ]
