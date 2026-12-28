@@ -260,7 +260,7 @@ extension ApplicationChecks {
                 XCTFail("The browser has no usable close control: " + app.debugDescription)
                 return
             }
-            close.tap()
+            tapBrowserClose(close)
             XCTAssertTrue(page.waitForNonExistence(timeout: 10))
             screen(lessonDetails)
             // A second dismissal would take the lesson away only after the browser's own animation.
@@ -2006,7 +2006,7 @@ extension ApplicationChecks {
         captureWarningEvidence(evidencePrefix + "-timetable-side-pane-lesson", anchor: detail, viewport: windowFrame, systemScreen: true)
         let close = app.buttons["timetable-side-pane-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5) && close.isHittable, app.debugDescription)
-        close.tap()
+        tapBrowserClose(close)
         XCTAssertTrue(detail.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(pane.waitForExistence(timeout: 10), app.debugDescription)
     }

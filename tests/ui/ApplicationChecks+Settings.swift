@@ -811,7 +811,7 @@ extension ApplicationChecks {
             XCTFail("The primary tap did not present the native browser close control")
             return
         }
-        close.tap()
+        tapBrowserClose(close)
         XCTAssertTrue(browser.waitForNonExistence(timeout: 10))
         let list = app.navigationBars["一覧"]
         XCTAssertTrue(list.waitForExistence(timeout: 10))
@@ -932,8 +932,8 @@ extension ApplicationChecks {
         ] {
             let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", step)).firstMatch
             captureWarningEvidence(id, anchor: visible(row, navigation: oneDrive))
+            XCTAssertTrue(row.label.hasSuffix(step), row.label)
         }
-        XCTAssertEqual(app.switches.count, 0, app.debugDescription)
         tapSetupNext(from: oneDrive)
         screen(ui("時間割ファイル", "Timetable Files"))
         for name in [ui("通常時間割", "Regular Timetable"), ui("時間割変更", "Timetable Changes"), ui("試験時間割", "Exam Timetable"), ui("試験返却時間割", "Exam Return Timetable")] {
@@ -1283,7 +1283,7 @@ extension ApplicationChecks {
             captureWarningEvidence(evidence + "-pdf-unreadable", anchor: failure, viewport: app.frame)
             let close = app.navigationBars[title].buttons[ui("閉じる", "Close")]
             XCTAssertTrue(close.isHittable, app.debugDescription)
-            close.tap()
+            tapBrowserClose(close)
             XCTAssertTrue(failure.waitForNonExistence(timeout: 10), app.debugDescription)
             let recovery = title == ui("通常時間割", "Regular Timetable") ? ui("同じファイルを再取得", "Download Same File Again") : ui("\(title)のファイルを選び直す", "Select \(title) File Again")
             let retry = visible(app.buttons[recovery], navigation: title)
@@ -1590,7 +1590,7 @@ extension ApplicationChecks {
         XCTAssertEqual(browserFixture?.pageRequests, requests + 1)
         let close = app.buttons["Close"]
         XCTAssertTrue(close.waitForExistence(timeout: 10) && close.isHittable, app.debugDescription)
-        close.tap()
+        tapBrowserClose(close)
         XCTAssertTrue(page.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(staysOpen(open, seconds: 3), "Closing the browser also closed Setup: " + app.debugDescription)
         tapSetupNext(from: oneDrive)

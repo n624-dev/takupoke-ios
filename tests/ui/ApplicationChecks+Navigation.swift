@@ -2,6 +2,11 @@ import XCTest
 import UIKit
 import CryptoKit
 
+    /// The browser's close button is round. XCTest can choose the corner of its frame, which lies outside it (52294245138).
+    func tapBrowserClose(_ close: XCUIElement) {
+        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
 extension ApplicationChecks {
     func back(to title: String) {
         let old = app.navigationBars.firstMatch

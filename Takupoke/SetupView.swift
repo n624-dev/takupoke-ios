@@ -245,7 +245,7 @@ struct OneDriveDeviceInstructions: View {
                 SetupFigure {
                     SetupFigureRow(Text("このフォルダーの名前の変更"), icon: "pencil").foregroundStyle(.secondary)
                     SetupFigureRow(Text("オフラインで利用可能にする"), icon: "arrow.down.circle") {
-                        Toggle(isOn: .constant(true)) { EmptyView() }.labelsHidden()
+                        SetupFigureSwitch()
                     }
                     .setupFigureTarget()
                     SetupFigureRow(Text("ショートカットを削除"), icon: "trash").foregroundStyle(.secondary)
@@ -316,11 +316,12 @@ private struct SetupFigureRow<Accessory: View>: View {
     var body: some View {
         HStack(spacing: 8) {
             if let icon {
-                Image(systemName: icon)
-                    .foregroundStyle(icon == "folder.fill" ? AnyShapeStyle(.yellow) : AnyShapeStyle(.foreground))
-                    .frame(minWidth: 22)
+                Group {
+                    if icon == "folder.fill" { Image(systemName: icon).foregroundStyle(.yellow) } else { Image(systemName: icon) }
+                }
+                .frame(minWidth: 22)
             }
-            title.frame(maxWidth: .infinity, alignment: .leading)
+            title.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             accessory
         }
         .padding(.horizontal, 8)
@@ -338,6 +339,14 @@ extension SetupFigureRow where Accessory == EmptyView {
 private struct SetupFigureMenuButton: View {
     var body: some View {
         Image(systemName: "ellipsis").frame(minWidth: 34, minHeight: 30).setupFigureTarget()
+    }
+}
+
+/// A drawing of a switch that is on, so that no real switch is found on the page.
+private struct SetupFigureSwitch: View {
+    var body: some View {
+        Capsule().fill(.green).frame(width: 44, height: 26)
+            .overlay(alignment: .trailing) { Capsule().fill(.white).frame(width: 26, height: 22).padding(2) }
     }
 }
 
