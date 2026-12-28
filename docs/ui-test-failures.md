@@ -8492,3 +8492,5 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 - `testLessonSyllabusStaysOpenAndReturnsToTheLesson`：最後のボタン（下端798）が、シートの後ろにあるタブバーの上端（769）より下にあり、見えていないと判定した。シートの後ろのタブバーを含まない観測（`matchingSnapshot`）で判定する。押せることの確認は変えていない。
 - `testArtElectiveChoiceNarrowsTheTimetable`：ウィジェットのファイルの内容は、失敗の表示では期待と同じ文字だったのに、20秒間の `MATCHES` は一度も成立しなかった。8回とも同じ。原因は未確定。文字列を直接比べ、期限のあとにもう1回確かめ、見えた内容をすべて失敗の表示に出すようにした。
 - `testCountdownRegistersFollowsCalendarAndKeepsSourceWarningsConsistent`（iOS 26、System UI did not respond）と `testMainColorUpdatesAlreadyOpenedTimetableWithoutRelaunch`（iOS 27、色の反映を待つ10秒の時間切れ）は、試行2の1回目に失敗し、ジョブ内の再試行で通った。
+- 試行1だけの失敗：`testAuxiliaryReadFailuresKeepLessonsAndWarnUntilFilesRecover`（iOS 26、注意の行を押したあと、開いた状態の照会が約32秒かかり時間切れ）と `testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails`（iOS 27、前のアプリの終了に失敗、負荷 load 442）。ジョブ内の再試行と試行2で通った。
+- 画像で見つけたこと：日本語の「リンク・シラバス・授業時刻」が大きな見出しに入りきらず「授…」と切れていた。文字は変えず、小さい見出しにした。

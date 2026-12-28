@@ -66,6 +66,8 @@ struct AccountDataSettingsView: View {
             }
         }
         .navigationTitle(setupMode ? String(localized: "データを取得") : String(localized: "accountData.navigationTitle"))
+        // The Japanese title is cut off as a large one.
+        .navigationBarTitleDisplayMode(setupMode ? .automatic : .inline)
         .task {
             links.loadIfNeeded(); times.loadIfNeeded(); syllabus.loadIfNeeded()
             async let linkRefresh: Void = links.refresh()
