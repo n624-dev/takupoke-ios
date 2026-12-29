@@ -32,7 +32,7 @@ final class CountdownModel: ObservableObject {
     private let retentionRemovals = NotificationRemovalOwner()
     private let notificationWriter = NotificationWriteOwner()
     private var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
-    private var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
+    private var privateExpiryWrite: NotificationWriteOwner.Active?
     private var request: NoticePlan?
     private var worker: NotificationWork?
     private var applyingPlan: NoticePlan?
@@ -45,14 +45,17 @@ final class CountdownModel: ObservableObject {
         let revision: UUID
         let desired: [CountdownNotice]
         let cards: [CountdownNoticeTarget: CountdownCard]
-        let loadingClassScope: String?
+        /// The class whose exam reservations stay because the exam dates cannot be read now.
+        let keptClassScope: String?
+        let keepsSchoolExams: Bool
         let activeReminderKeys: Set<String>
         let acceptsLegacyClassNotice: Bool
 
         func excluding(_ owners: Set<UUID>, revision: UUID) -> NoticePlan {
             let stopsAutomatic = owners.contains(CountdownAutomatic.identity)
             return NoticePlan(revision: revision, desired: desired.filter { !owners.contains($0.targetID) },
-                cards: cards.filter { !owners.contains($0.key.id) }, loadingClassScope: stopsAutomatic ? nil : loadingClassScope,
+                cards: cards.filter { !owners.contains($0.key.id) }, keptClassScope: stopsAutomatic ? nil : keptClassScope,
+                keepsSchoolExams: !stopsAutomatic && keepsSchoolExams,
                 activeReminderKeys: activeReminderKeys, acceptsLegacyClassNotice: !stopsAutomatic && acceptsLegacyClassNotice)
         }
     }
@@ -345,15 +348,14 @@ final class CountdownModel: ObservableObject {
                 return .init(id: registration.id, title: dates.title, dates: dates,
                              preferences: registration.preferences, availability: .available)
             case .school(let reference, let saved, let alias):
-                let evidence: (availability: CountdownAvailability, freshUntil: Date?)
+                let availability: CountdownAvailability
                 if indexed[reference] == nil {
-                    evidence = (events.saved[reference.year]?.payload.identifiedEvents == nil ? .missingYear : .missingEvent, nil)
+                    availability = events.saved[reference.year]?.payload.identifiedEvents == nil ? .missingYear : .missingEvent
                 } else if indexed[reference]?.dates != saved {
-                    evidence = (.sourcePending, nil)
-                } else { evidence = events.countdownSourceEvidence(year: reference.year, at: now) }
+                    availability = .sourcePending
+                } else { availability = events.countdownSourceState(year: reference.year, at: now) }
                 return .init(id: registration.id, title: alias ?? saved.title, dates: saved,
-                             preferences: registration.preferences, availability: evidence.availability, reference: reference,
-                             publicSourceFreshUntil: evidence.freshUntil)
+                             preferences: registration.preferences, availability: availability, reference: reference)
             }
         }
         let selection = classSelection()
@@ -370,12 +372,14 @@ final class CountdownModel: ObservableObject {
             privateProgress: privateProgress)
         let automaticCards = evaluated.cards
         let schoolExams = evaluated.schoolExams
-        let loadingClassScope = automatic.mode == .selectedClass && automatic.preferences.notifications &&
-            automaticCards.displayed?.availability == .loading ? selection.scope : nil
+        let keepsExams = automatic.preferences.notifications && automaticCards.displayed.map {
+            $0.dates == nil && $0.availability.keepsReservations
+        } == true
+        let keptClassScope = keepsExams && automatic.mode == .selectedClass ? selection.scope : nil
         let currentExam = automaticCards.displayed
         if library.canMigrateProgress(availability: currentExam?.availability) {
             if !decidedLegacyProgressTarget {
-                if let currentExam, currentExam.availability.allowsNotification {
+                if let currentExam, currentExam.availability.usesSavedDates {
                     legacyProgressTarget = currentExam.examProgress?.key
                 }
                 decidedLegacyProgressTarget = true
@@ -406,8 +410,8 @@ final class CountdownModel: ObservableObject {
         let days = CountdownDayCards(fixed: fixed, automatic: automaticCards.ordered)
         if dayCards != days { dayCards = days }
         planNotifications(for: fixed + automaticCards.notificationTargets, at: now,
-                          loadingClassScope: loadingClassScope,
-                          acceptsLegacyClassNotice: loadingClassScope == initialScope)
+                          keptClassScope: keptClassScope, keepsSchoolExams: keepsExams && automatic.mode == .school,
+                          acceptsLegacyClassNotice: keptClassScope == initialScope)
     }
 
     private let publishedEvents = CountdownEventCache()
@@ -442,7 +446,7 @@ final class CountdownModel: ObservableObject {
         let evaluated = evaluateAutomatic(draft, selection: classSelection(), using: app, today: today, now: now,
             events: events, completeYears: completeYears, fixedReferences: fixedReferences, privateProgress: privateProgress)
         let card = evaluated.cards.displayed
-        let progress = card?.availability.allowsNotification == true ? card?.examProgress : nil
+        let progress = card?.availability.usesSavedDates == true ? card?.examProgress : nil
         return AutomaticDraftPreview(progress: progress, availability: card?.availability,
             classProgressUnavailable: progress?.key.isPrivate == true && privateProgress == nil)
     }
@@ -465,13 +469,13 @@ final class CountdownModel: ObservableObject {
                 return (CountdownAutomaticCards([placeholder(automatic, availability)]), [])
             }
             let targets = candidates.map { event in
-                let evidence = events.countdownSourceEvidence(year: event.reference.year, at: now)
                 return CountdownCard(id: automatic.id, title: event.dates.title, dates: event.dates,
-                    preferences: automatic.preferences, availability: evidence.availability,
+                    preferences: automatic.preferences,
+                    availability: events.countdownSourceState(year: event.reference.year, at: now),
                     reference: event.reference, examProgress: resolveProgress(key: .school(event.reference),
                         examStart: event.dates.start, goal: event.dates.start, events: nextEvents,
                         completeYears: completeYears, custom: automatic.customOrigins ?? [],
-                        unconfirmedYear: events.countdownAnnouncementCoverage), publicSourceFreshUntil: evidence.freshUntil)
+                        unconfirmedYear: events.countdownAnnouncementCoverage))
             }
             return (CountdownAutomaticCards(targets, fixedReferences: fixedReferences), candidates)
         case .selectedClass:
@@ -517,7 +521,9 @@ final class CountdownModel: ObservableObject {
                                     today: SchoolDate, now: Date) -> [CountdownCard] {
         guard let classScope = selection.scope else { return [placeholder(automatic, .noClass)] }
         let classes = selection.classes
-        guard app.ready, let period = app.loadedPeriod, period == SchoolDataPeriod(day: today),
+        // The saved files are not open: that says nothing about the exams, and no reservation is later than its period.
+        guard app.ready, let period = app.loadedPeriod else { return [placeholder(automatic, .loading)] }
+        guard period == SchoolDataPeriod(day: today),
               let expiry = period.endsAt, now < expiry else { return [placeholder(automatic, .expired)] }
         let specials = app.specialSchedules
         let materials = app.materials
@@ -525,7 +531,7 @@ final class CountdownModel: ObservableObject {
             failed: materials.failed, schoolYear: materials.automaticChangeSchoolYear,
             rejectedExamRecovery: specials.ready && specials.rejectedRecoveryKinds.contains(.exam),
             renewing: materials.renewsStoredChanges)
-        if let inputIssue, !inputIssue.presentsDatesOnHome {
+        if let inputIssue, !inputIssue.usesSavedDates {
             return [placeholder(automatic, inputIssue)]
         }
         guard specials.ready else { return [placeholder(automatic, specials.failed ? .analysisFailed : .loading)] }
@@ -534,9 +540,11 @@ final class CountdownModel: ObservableObject {
             return [placeholder(automatic, source == nil ? .noDocument : source?.failure != nil ? .analysisFailed : .notAnalysed)]
         }
         guard SchoolDataPeriod.current(at: record.acquiredAt) == period else { return [placeholder(automatic, .expired)] }
-        guard record.digest == record.analysis.sourceDigest, record.analysis.version == SpecialScheduleAnalysis.parserVersion else {
-            // While the saved copy is read again after an app update, the reservations stay.
-            return [placeholder(automatic, (specials.busy || specials.waitsToRenew) && source?.needsRenewal(of: record) == true ? .loading : .analysisFailed)]
+        guard record.digest == record.analysis.sourceDigest else { return [placeholder(automatic, .analysisFailed)] }
+        // While the saved copy is read again after an app update, the reservations stay. If it cannot be
+        // read again, the dates of the previous result are used.
+        if specials.busy || specials.waitsToRenew, source?.needsRenewal(of: record) == true {
+            return [placeholder(automatic, .loading)]
         }
         let examAvailability: CountdownAvailability = specials.availability.state(for: .exam) == .current ? .available : .previousResult
         let availability = inputIssue ?? examAvailability
@@ -558,7 +566,8 @@ final class CountdownModel: ObservableObject {
             results.append(CountdownCard(id: automatic.id, title: automatic.mode.label,
                 dates: .init(title: automatic.mode.label, ranges: [.init(start: candidate, end: candidate)]),
                 preferences: automatic.preferences, availability: availability, expiry: expiry,
-                classSubjects: subjects, evidence: key, classScope: classScope))
+                classSubjects: subjects, evidence: key, classScope: classScope,
+                sourceReplaced: source.map { $0.digest != record.digest } == true))
         }
         return results.isEmpty ? [placeholder(automatic, inputIssue ?? .noExam)] : results
     }
@@ -571,16 +580,23 @@ final class CountdownModel: ObservableObject {
             comment: "Countdown could not verify notification authorization"), tone: .attention) }
     }
 
-    func expirePrivateNotices(removeDelivered: Bool) async -> Bool {
+    /// The saved school data cannot be opened now. The reservations stay: none is due after its period ends.
+    func hidePrivateCards() {
         loadedClassProgress = nil
         if legacyProgressTarget?.isPrivate == true { legacyProgressTarget = nil }
         if automaticProgress?.key.isPrivate == true { automaticProgress = nil }
         cards.removeAll { $0.isPrivate }
         dayCards.automatic.removeAll { $0.isPrivate }
         notificationCards = notificationCards?.filter { !$0.value.isPrivate }
+    }
+
+    /// Removes what belongs to a half-year that ended. If iOS does not answer, the next plan removes the rest.
+    @discardableResult
+    func expirePrivateNotices() async -> Bool {
+        hidePrivateCards()
         // Invalidate the old plan without cancelling an in-flight add. It may
         // be a personal or public reminder that must survive private expiry.
-        invalidatePrivateNotificationPlan(removeDelivered: removeDelivered)
+        invalidatePrivateNotificationPlan()
         guard await worker?.waitForCompletion() != false, !Task.isCancelled else { return false }
         guard await retentionRemovals.waitForCompletion() else { return false }
         let queued = await ScheduleNotifications.readPending(from:center)
@@ -590,24 +606,20 @@ final class CountdownModel: ObservableObject {
                 center.removePendingNotificationRequests(withIdentifiers: pending)
             }) else { return false }
         }
-        if removeDelivered {
-            guard let listed = await ScheduleNotifications.readDelivered(from:center), !Task.isCancelled else { return false }
-            let delivered = listed.map(\.request.identifier).filter { $0.hasPrefix(CountdownNotice.privatePrefix) }
-            guard await retentionRemovals.run(.delivered, identifiers: delivered, { [center] in
-                center.removeDeliveredNotifications(withIdentifiers: delivered)
-            }) else { return false }
-        }
+        guard let listed = await ScheduleNotifications.readDelivered(from:center), !Task.isCancelled else { return false }
+        let delivered = listed.map(\.request.identifier).filter { $0.hasPrefix(CountdownNotice.privatePrefix) }
+        guard await retentionRemovals.run(.delivered, identifiers: delivered, { [center] in
+            center.removeDeliveredNotifications(withIdentifiers: delivered)
+        }) else { return false }
         return queued != nil && !Task.isCancelled
     }
 
-    private func invalidatePrivateNotificationPlan(removeDelivered: Bool) {
+    private func invalidatePrivateNotificationPlan() {
         let nextRevision = UUID()
         let write = notificationWriter.active
         if let write, write.identifier.hasPrefix(CountdownNotice.privatePrefix) {
-            // The expiry applies to this OS write across later cancellations
-            // and plans. A temporary outage must not downgrade a full expiry.
-            let removesHistory = privateExpiryWrite?.write == write && privateExpiryWrite?.removeDelivered == true
-            privateExpiryWrite = (write, removeDelivered || removesHistory)
+            // The expiry applies to this OS write across later cancellations and plans.
+            privateExpiryWrite = write
         }
         let publicWrite = write.flatMap {
             $0.identifier.hasPrefix(CountdownNotice.privatePrefix) ? nil : $0
@@ -624,7 +636,7 @@ final class CountdownModel: ObservableObject {
     }
 
     private func planNotifications(for cards: [CountdownCard], at now: Date,
-                                   loadingClassScope: String?, acceptsLegacyClassNotice: Bool) {
+                                   keptClassScope: String?, keepsSchoolExams: Bool, acceptsLegacyClassNotice: Bool) {
         let indexed: [CountdownNoticeTarget: CountdownCard]
         if let notificationCards, CountdownNotice.matchesIndex(notificationCards, cards: cards) {
             indexed = notificationCards
@@ -634,7 +646,7 @@ final class CountdownModel: ObservableObject {
         }
         let token = UUID(); revision = token
         request = .init(revision: token, desired: CountdownNotice.planned(for: cards, at: now),
-                        cards: indexed, loadingClassScope: loadingClassScope,
+                        cards: indexed, keptClassScope: keptClassScope, keepsSchoolExams: keepsSchoolExams,
                         activeReminderKeys: Set(library.automatic.preferences.reminders.map(\.key)),
                         acceptsLegacyClassNotice: acceptsLegacyClassNotice)
         startNotificationWorker()
@@ -699,14 +711,13 @@ final class CountdownModel: ObservableObject {
         let delivered = await ScheduleNotifications.readDelivered(from:center)
         guard !Task.isCancelled, revision == plan.revision else { return }
         let desired = allowed ? Dictionary(uniqueKeysWithValues: plan.desired.map { ($0.identifier, $0) }) : [:]
-        func holdsWhileLoading(_ existing: UNNotificationRequest) -> Bool {
-            allowed && holdsPendingWhileLoading(existing, for: plan)
-        }
+        func keeps(_ existing: UNNotificationRequest) -> Bool { allowed && keepsReservation(existing, for: plan) }
         let owned = pending.filter { $0.identifier.hasPrefix(CountdownNotice.prefix) }
         let obsolete = owned.filter { existing in
-            if holdsWhileLoading(existing) { return false }
+            if keeps(existing) { return false }
             guard let proposed = desired[existing.identifier] else { return true }
-            return !matches(existing, proposed)
+            // A reservation whose text differs only by its note stays until the new one replaces it.
+            return !reserves(existing, proposed)
         }
         center.removePendingNotificationRequests(withIdentifiers: obsolete.map(\.identifier))
         let outdated = delivered?.map(\.request).filter { existing in
@@ -722,21 +733,25 @@ final class CountdownModel: ObservableObject {
         var statuses: [CountdownNoticeTarget: String] = [:]
         for (target, card) in plan.cards where card.preferences.notifications {
             let expected = desiredByTarget[target] ?? []
-            if card.availability == .loading && plan.loadingClassScope != nil {
+            if !allowed {
+                statuses[target] = NSLocalizedString("端末で通知が許可されていません。", comment: "The device has not authorized countdown notifications")
+            }
+            else if card.availability == .loading && plan.keptClassScope != nil {
                 statuses[target] = NSLocalizedString("資料の読み込み後に予約を確認します。", comment: "Countdown notification status while documents are loading")
             }
-            else if !card.availability.allowsNotification || card.publicSourceFreshUntil.map({ Date() >= $0 }) == true {
-                statuses[target] = NSLocalizedString("通知は保留中です。", comment: "Countdown notifications are on hold")
+            else if card.dates == nil && current.contains(where: keeps) {
+                statuses[target] = NSLocalizedString("前に予約した通知を残しています。",
+                    comment: "Countdown notification status: the dates cannot be read now, so the earlier reservations stay")
             }
-            else if !allowed {
-                statuses[target] = NSLocalizedString("端末で通知が許可されていません。", comment: "The device has not authorized countdown notifications")
+            else if card.dates == nil || !card.availability.usesSavedDates {
+                statuses[target] = NSLocalizedString("通知する日程がありません。", comment: "Countdown notification status: the target has no dates")
             }
             else if expected.isEmpty {
                 statuses[target] = NSLocalizedString("これからの通知日時はありません。",
                     comment: "No countdown notifications will be scheduled because there are no future reminder times")
             }
             else {
-                let count = expected.filter { notice in current.contains { matches($0, notice) } }.count
+                let count = expected.filter { notice in current.contains { reserves($0, notice) } }.count
                 statuses[target] = CountdownNotificationText.reservationStatus(count: count, expected: expected.count)
             }
         }
@@ -746,8 +761,8 @@ final class CountdownModel: ObservableObject {
         for existing in current where existing.identifier.hasPrefix(CountdownNotice.prefix) {
             guard !Task.isCancelled, revision == plan.revision else { return }
             guard CountdownNotificationText.needsLocalization(existing.content) else { continue }
-            if holdsWhileLoading(existing) {
-                await localizePending(existing, classScope: plan.loadingClassScope, for: plan)
+            if keeps(existing) {
+                await localizePending(existing, classScope: plan.keptClassScope, for: plan)
             } else if let notice = desired[existing.identifier], notice.canReserve(at: Date()), matches(existing, notice) {
                 await localizePending(existing, classScope: notice.classScope, for: plan)
             }
@@ -792,7 +807,7 @@ final class CountdownModel: ObservableObject {
                 if delay == .seconds(3) {
                     let now = Date()
                     let eligible = plan.desired.filter { $0.canReserve(at: now) }
-                    let confirmed = Set(eligible.filter { notice in current.contains { matches($0, notice) } }.map(\.identifier))
+                    let confirmed = Set(eligible.filter { notice in current.contains { reserves($0, notice) } }.map(\.identifier))
                     let moved = CountdownNotice.displacedReservations(eligible, confirmed: confirmed)
                     if !moved.isEmpty {
                         observedCapacity = confirmed.count
@@ -839,7 +854,7 @@ final class CountdownModel: ObservableObject {
         content.userInfo = ["countdownID": notice.targetID.uuidString, "targetKey": notice.targetKey,
                             "fireAt": notice.fireAt.timeIntervalSince1970]
         if let scope = notice.classScope { content.userInfo["classScope"] = scope }
-        CountdownNotificationText.apply(to: content, selectedClass: notice.classScope != nil)
+        CountdownNotificationText.apply(to: content, selectedClass: notice.classScope != nil, caveat: notice.caveat)
         let fields = SchoolDate.japanCalendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: notice.fireAt)
         let trigger = UNCalendarNotificationTrigger(dateMatching: fields, repeats: false)
         do {
@@ -875,8 +890,8 @@ final class CountdownModel: ObservableObject {
         if exactRetainedWrite {
             retentionPreservedWrite = nil
         }
-        let expiry = privateExpiryWrite?.write == write ? privateExpiryWrite : nil
-        if expiry != nil { privateExpiryWrite = nil }
+        let expired = write != nil && privateExpiryWrite == write
+        if expired { privateExpiryWrite = nil }
         if !notificationEnabled(for: owner) {
             await undoReservation(identifier, includeDelivered: true)
             return false
@@ -887,13 +902,12 @@ final class CountdownModel: ObservableObject {
             let interrupted = matchesDelivered != nil && interruptedPlan?.invalidation == revision ? interruptedPlan?.plan : nil
             let current = request ?? interrupted
             // A localizing replacement owns a reservation that was already
-            // accepted. A private-data suspension clears its pending slot but
-            // keeps a still-valid delivery unless it is a full expiry.
-            let replacesExpiredReservation = expiry != nil && matchesDelivered != nil
+            // accepted. An expired half-year also ends that reservation.
+            let replacesExpiredReservation = expired && matchesDelivered != nil
             let stillDesired = !replacesExpiredReservation &&
                 (current.map(matchesNext) ?? (preservingDuringRetention && !Task.isCancelled))
             if !stillDesired {
-                let keepHistory = expiry?.removeDelivered != true && current.map { matchesDelivered?($0) == true } == true
+                let keepHistory = !expired && current.map { matchesDelivered?($0) == true } == true
                 await undoReservation(identifier, includeDelivered: !keepHistory)
             }
             return false
@@ -912,7 +926,8 @@ final class CountdownModel: ObservableObject {
               let owner = (request.content.userInfo["countdownID"] as? String).flatMap(UUID.init(uuidString:)),
               let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
         let fireAt = Date(timeIntervalSince1970: rawFireAt)
-        CountdownNotificationText.apply(to: content, selectedClass: classScope != nil)
+        CountdownNotificationText.apply(to: content, selectedClass: classScope != nil,
+                                        caveat: CountdownNotificationText.caveat(of: content))
         var enteredCenter = false
         do {
             try await notificationWriter.add(identifier: request.identifier, revision: plan.revision) {
@@ -932,22 +947,21 @@ final class CountdownModel: ObservableObject {
             self.keepsDelivered(request, for: next) { $0 == classScope }
         }) { next in
             let currentTime = now()
-            if fireAt > currentTime, let classScope, next.loadingClassScope == classScope,
-               holdsPendingWhileLoading(request, for: next) { return true }
+            if fireAt > currentTime, next.keptClassScope == classScope, self.keepsReservation(request, for: next) { return true }
             return next.desired.contains { proposed in
                 proposed.targetID == owner && proposed.classScope == classScope &&
-                    proposed.canReserve(at: currentTime) && matches(request, proposed)
+                    proposed.canReserve(at: currentTime) && self.reserves(request, proposed)
             }
         }
     }
 
     private func keepsDelivered(_ existing: UNNotificationRequest, for plan: NoticePlan,
                                 matchesClassScope: ((String?) -> Bool)? = nil) -> Bool {
-        if holdsPendingWhileLoading(existing, for: plan) { return matchesClassScope?(plan.loadingClassScope) != false }
+        if keepsReservation(existing, for: plan) { return matchesClassScope?(plan.keptClassScope) != false }
         guard let uuid = existing.content.userInfo["countdownID"] as? String, let id = UUID(uuidString: uuid),
               let key = existing.content.userInfo["targetKey"] as? String,
               let card = plan.cards[.init(id: id, key: key)], let start = card.dates?.start,
-              card.preferences.notifications, card.availability.allowsNotification, matchesClassScope?(card.classScope) != false,
+              card.preferences.notifications, card.availability.usesSavedDates, matchesClassScope?(card.classScope) != false,
               CountdownNotificationText.matchesTitle(existing.content, original: card.title, selectedClass: card.classScope != nil)
         else { return false }
         // A valid delivery remains in history when its fire date passes. Match
@@ -958,9 +972,12 @@ final class CountdownModel: ObservableObject {
         }
     }
 
-    private func holdsPendingWhileLoading(_ request: UNNotificationRequest, for plan: NoticePlan) -> Bool {
-        guard let scope = plan.loadingClassScope else { return false }
-        return CountdownNotice.holdsWhileLoading(identifier: request.identifier,
+    private func keepsReservation(_ request: UNNotificationRequest, for plan: NoticePlan) -> Bool {
+        if plan.keepsSchoolExams {
+            return CountdownNotice.keepsSchoolExam(identifier: request.identifier, activeReminderKeys: plan.activeReminderKeys)
+        }
+        guard let scope = plan.keptClassScope else { return false }
+        return CountdownNotice.keepsClassExam(identifier: request.identifier,
             storedScope: request.content.userInfo["classScope"] as? String,
             currentScope: scope, activeReminderKeys: plan.activeReminderKeys,
             acceptsLegacy: plan.acceptsLegacyClassNotice)
@@ -979,6 +996,11 @@ final class CountdownModel: ObservableObject {
     }
 
     private func matches(_ request: UNNotificationRequest, _ notice: CountdownNotice) -> Bool {
+        reserves(request, notice) && CountdownNotificationText.caveat(of: request.content) == notice.caveat
+    }
+
+    /// Whether the request is for the same target and time, with or without the note about an uncertain date.
+    private func reserves(_ request: UNNotificationRequest, _ notice: CountdownNotice) -> Bool {
         request.identifier == notice.identifier &&
             CountdownNotificationText.matchesTitle(request.content, original: notice.title, selectedClass: notice.classScope != nil) &&
             request.content.userInfo["targetKey"] as? String == notice.targetKey &&
@@ -988,10 +1010,15 @@ final class CountdownModel: ObservableObject {
 
 private enum CountdownNotificationText {
     private static let versionKey = "countdownNotificationTextVersion"
+    private static let caveatKey = "caveat"
     private static let selectedClassTitle = "選択クラスの次の試験日"
 
     static func needsLocalization(_ content: UNNotificationContent) -> Bool {
         content.userInfo[versionKey] as? Int != 1
+    }
+
+    static func caveat(of content: UNNotificationContent) -> CountdownCaveat? {
+        (content.userInfo[caveatKey] as? String).flatMap(CountdownCaveat.init(rawValue:))
     }
 
     static func matchesTitle(_ content: UNNotificationContent, original: String, selectedClass: Bool) -> Bool {
@@ -999,13 +1026,15 @@ private enum CountdownNotificationText {
         selectedClass || content.title == original
     }
 
-    static func apply(to content: UNMutableNotificationContent, selectedClass: Bool) {
+    static func apply(to content: UNMutableNotificationContent, selectedClass: Bool, caveat: CountdownCaveat?) {
         // iOS resolves these catalog keys at delivery using the app language.
         // The title stays literal for school events and user-entered names.
         if selectedClass {
             content.title = NSString.localizedUserNotificationString(forKey: selectedClassTitle, arguments: nil)
         }
-        content.body = NSString.localizedUserNotificationString(forKey: "カウントダウンを確認してください。", arguments: nil)
+        content.body = NSString.localizedUserNotificationString(
+            forKey: caveat?.notificationText ?? "カウントダウンを確認してください。", arguments: nil)
+        content.userInfo[caveatKey] = caveat?.rawValue
         content.userInfo[versionKey] = 1
     }
 

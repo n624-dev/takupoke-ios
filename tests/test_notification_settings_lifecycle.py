@@ -356,6 +356,7 @@ final class Work: @unchecked Sendable {
 struct ScheduleNotificationSnapshot {
     struct Change: Hashable, Sendable { let id: Int }
     struct Availability { }
+    struct ReadState { }
     struct PreparedChanges: Sendable {
         let id: Int, rows: [Change: Int], changes: Set<Change>, previousRows: Set<Change>
         init(_ analysis: ChangeAnalysis) {
@@ -396,7 +397,8 @@ METHODS
     /// The prepared row, or nil when the request was dropped or had no accepted result.
     func run(_ analysis: ChangeAnalysis?, afterwards: () -> Void = {}) async -> (dropped: Bool, row: Int?, names: String?) {
         let input = await prepare(Request(changeDocument: nil, personalEdit: false, revision: UUID(), accepted: analysis,
-            undonePersonalRows: [], manualEvidence: nil, mapping: { self.names }, specials: [:], availability: .init(), period: .init()))
+            undonePersonalRows: [], manualEvidence: nil, mapping: { self.names }, specials: [:], availability: .init(),
+            readState: .init(), period: .init()))
         afterwards()
         return (input == nil, input?.changes?.first?.id, await input?.changeScope()?.visibility.mappingRevision)
     }
@@ -451,7 +453,7 @@ METHODS
         source = (ROOT / "Takupoke/ScheduleNotifications.swift").read_text(encoding="utf-8")
         methods = "\n".join(block(source, name) for name in (
             "func setEnabled(", "func applyPreference(", "func confirmAuthorization()",
-            "func disableNotifications(", "func finishDeferredNotificationRemovals(",
+            "func disableNotifications(", "static func identifiers(changes:", "func finishDeferredNotificationRemovals(",
             "func clearDisabledNotifications(", "func removeUpdateNotifications(", "func drainPending()"))
         declarations = next(line for line in source.splitlines() if "static let updateIdentifiers" in line)
         declarations += "\n" + block(source, "enum Status: Equatable {")
@@ -518,6 +520,8 @@ METHODS
         await observe { slow.center.waiting != nil && reenabled.center.waiting != nil }
         let offChanges = Task { await slow.setEnabled(changes:true,value:false) }
         let offExams = Task { await reenabled.setEnabled(changes:false,value:false) }
+        let owned = Schedule.updateIdentifiers
+        precondition(owned.count == 6 && Set(owned).count == 6 && owned.contains("takupoke.unreadable.exam"))
         await observe {
             UserDefaults.standard.values["notifyScheduleChanges"] == false &&
             UserDefaults.standard.values["notifySpecialSchedules"] == false &&
@@ -542,7 +546,7 @@ METHODS
         slow.center.complete()
         await writeChanges.value
         precondition(slow.center.pending == otherNotifications && slow.center.delivered == otherNotifications)
-        precondition(slow.center.removals == [["takupoke.changes"],["takupoke.changes"]])
+        precondition(slow.center.removals == Array(repeating: ["takupoke.changes","takupoke.unreadable.changes"], count: 2))
         precondition(slow.baseline?.pending == ["exam":2,"examReturn":3] && slow.message == nil)
         precondition(slow.baseline?.heldChangeTargets == nil)
         precondition(slow.reconcileTask == nil && slow.disabledNotificationsAwaitingWrite.isEmpty)
@@ -582,6 +586,9 @@ METHODS
 }
 '''.replace("DECLARATIONS", declarations).replace("METHODS", methods)
         program += "\n@MainActor\n" + block(source, "final class NotificationWork {")
+        program += "\n" + "enum ScheduleUpdateNotice {\n" + block(
+            (ROOT / "Takupoke/ScheduleNotificationSnapshot.swift").read_text(encoding="utf-8"),
+            "enum Kind: String, CaseIterable, Sendable {") + "\n}\n"
         self.run_probe(compiler, program, swift_version="6")
 
     def test_countdown_only_withdraws_disabled_owners_after_saving(self):
@@ -689,15 +696,16 @@ struct CountdownCard { let id: UUID; let noticeTarget: CountdownNoticeTarget; le
     private var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
     var revision = UUID()
     var queuedIdentifiers: Set<String> { Set(request?.desired.map(\.identifier) ?? []) }
-    var loadingScope: String? { request?.loadingClassScope }
+    var keepsSchoolExams: Bool? { request?.keepsSchoolExams }
+    var loadingScope: String? { request?.keptClassScope }
     var acceptsLegacy: Bool? { request?.acceptsLegacyClassNotice }
     var interruptedIdentifiers: Set<String> { Set(interruptedPlan?.plan.desired.map(\.identifier) ?? []) }
     init(_ initial: CountdownLibrary) { library = initial }
     func queue(_ pending: [CountdownNotice], applying: [CountdownNotice]) {
         request = .init(revision: revision, desired: pending, cards: notificationCards ?? [:],
-                        loadingClassScope: "fictional-scope", activeReminderKeys: ["7-20-0"], acceptsLegacyClassNotice: true)
+                        keptClassScope: "fictional-scope", keepsSchoolExams: true, activeReminderKeys: ["7-20-0"], acceptsLegacyClassNotice: true)
         applyingPlan = .init(revision: revision, desired: applying, cards: notificationCards ?? [:],
-                             loadingClassScope: nil, activeReminderKeys: [], acceptsLegacyClassNotice: false)
+                             keptClassScope: nil, keepsSchoolExams: false, activeReminderKeys: [], acceptsLegacyClassNotice: false)
     }
     func clearQueuedPlan() { request = nil }
     func suspendPlanForTest() {
@@ -732,14 +740,14 @@ METHODS
         precondition(!h.save(stopped) && h.center.pending == initial && h.center.delivered == initial && h.revision == token)
         h.store!.reject = false
         precondition(h.save(stopped) && h.revision != token)
-        precondition(h.queuedIdentifiers == [secondKey,knownSchool] && h.loadingScope == "fictional-scope" && h.acceptsLegacy == true)
+        precondition(h.queuedIdentifiers == [secondKey,knownSchool] && h.loadingScope == "fictional-scope" && h.keepsSchoolExams == true && h.acceptsLegacy == true)
         precondition(h.center.pending == initial.subtracting([firstKey]) && h.center.delivered == h.center.pending)
         precondition(h.notificationStatuses == [school:"予約済み"])
         precondition(h.delete(second.id) && !h.library.registrations.contains { $0.id == second.id })
         precondition(h.center.pending == [knownSchool,applyingClass,"fixture.unrelated"] && h.queuedIdentifiers == [knownSchool])
         precondition(h.save(CountdownAutomatic(enabled:false)))
         precondition(h.center.pending == ["fixture.unrelated"] && h.center.delivered == h.center.pending)
-        precondition(h.queuedIdentifiers.isEmpty && h.loadingScope == nil && h.acceptsLegacy == false)
+        precondition(h.queuedIdentifiers.isEmpty && h.loadingScope == nil && h.keepsSchoolExams == false && h.acceptsLegacy == false)
         precondition(h.notificationStatuses.isEmpty && h.store!.saves == 3)
 
         let originEdit = Harness(.init(registrations: []))
@@ -816,8 +824,9 @@ enum SchoolDate {
     }
 }
 struct CountdownNoticeTarget: Hashable { let id: UUID; let key: String }
+enum CountdownAutomatic { static let identity = UUID() }
 struct FixtureCard {
-    enum Availability { case loading, available; var allowsNotification: Bool { self == .available } }
+    enum Availability { case loading, available; var usesSavedDates: Bool { self == .available } }
     struct Reminder { let key: String; func fireDate(start: Date) -> Date? { start } }
     struct Preferences { let notifications = true; let reminders: [Reminder] }
     struct Dates { let start: Date }
@@ -825,9 +834,8 @@ struct FixtureCard {
     let classScope: String?
     var isPrivate: Bool { classScope != nil }
     let preferences: Preferences
-    let availability = Availability.available
-    let dates: Dates?
-    let publicSourceFreshUntil: Date? = nil
+    var availability = Availability.available
+    var dates: Dates?
     init(_ notice: CountdownNotice) {
         classScope = notice.classScope
         preferences = Preferences(reminders: [Reminder(key: String(notice.identifier.split(separator: ".").last!))])
@@ -844,19 +852,19 @@ struct CountdownNotice {
     let targetKey: String
     var target: CountdownNoticeTarget { .init(id:targetID,key:targetKey) }
     let classScope: String?
-    let publicSourceFreshUntil: Date?
-    init(_ id: String, fromNow interval: TimeInterval = 3600, freshUntil: Date? = nil, classScope: String? = nil,
+    let caveat: CountdownCaveat?
+    init(_ id: String, fromNow interval: TimeInterval = 3600, caveat: CountdownCaveat? = nil, classScope: String? = nil,
          targetID: UUID = UUID(), fireAt: Date? = nil, targetKey: String = "fictional") {
         identifier = id
         let minute = ((Date().timeIntervalSince1970 + interval) / 60).rounded(.down)
         self.fireAt = fireAt ?? Date(timeIntervalSince1970: minute * 60)
-        publicSourceFreshUntil = freshUntil
+        self.caveat = caveat
         self.classScope = classScope
         self.targetID = targetID
         self.targetKey = targetKey
     }
-    static func holdsWhileLoading(identifier:String, storedScope:String?, currentScope:String,
-                                  activeReminderKeys:Set<String>, acceptsLegacy:Bool) -> Bool { false }
+KEEPS_CLASS_EXAM
+KEEPS_SCHOOL_EXAM
 CAN_RESERVE
 DISPLACED
 }
@@ -962,8 +970,9 @@ struct Settings {
         let revision: UUID
         let desired: [CountdownNotice]
         var cards = [CountdownNoticeTarget:FixtureCard]()
-        let loadingClassScope: String? = nil
-        let activeReminderKeys = Set<String>()
+        var keptClassScope: String? = nil
+        var keepsSchoolExams = false
+        var activeReminderKeys = Set<String>()
         let acceptsLegacyClassNotice = false
     }
     var revision = UUID()
@@ -983,7 +992,7 @@ EXPIRY_STATE
     let notificationWriter: NotificationWriteOwner
     let retentionRemovals = NotificationRemovalOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
-    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
+    var privateExpiryWrite: NotificationWriteOwner.Active?
     init(writer: NotificationWriteOwner? = nil) { notificationWriter = writer ?? NotificationWriteOwner() }
     func notificationEnabled(for id: UUID) -> Bool { !disabledTargets.contains(id) }
     func apply(_ desired: [CountdownNotice], allowed: Bool = true) async -> [String]? {
@@ -993,6 +1002,13 @@ EXPIRY_STATE
                 self.waits.append(delay)
                 try await Task.sleep(for: .milliseconds(30))
             })?.map(\.identifier).sorted()
+    }
+    /// The dates of the automatic countdown cannot be read, so nothing is planned.
+    func reconcileWithoutDates(target: CountdownNoticeTarget, classScope: String?, keepsSchoolExams: Bool, keys: Set<String>) async {
+        var card = FixtureCard(CountdownNotice("fictional", targetID: target.id, targetKey: target.key))
+        card.dates = nil
+        await reconcile(.init(revision: revision, desired: [], cards: [target: card], keptClassScope: classScope,
+                              keepsSchoolExams: keepsSchoolExams, activeReminderKeys: keys))
     }
     func reconcile(_ notice: CountdownNotice) async {
         await reconcile(.init(revision:revision,desired:[notice],cards:[notice.target:FixtureCard(notice)]))
@@ -1013,7 +1029,7 @@ EXPIRY_STATE
         return work
     }
     func interrupt() { cancelNotificationReconciliation(revision) }
-    func invalidateForTest() { invalidatePrivateNotificationPlan(removeDelivered: true) }
+    func invalidateForTest() { invalidatePrivateNotificationPlan() }
 RECONCILE
 REPORT
 RESERVE
@@ -1024,11 +1040,13 @@ FINISH_RESERVATION_WRITE
 KEEPS_DELIVERED
 CANCEL_RECONCILIATION
 PLAN_BEFORE_INTERRUPTION
-HOLDS_PENDING_WHILE_LOADING
+KEEPS_RESERVATION
 UNDO_RESERVATION
 RETENTION_INVALIDATE
+HIDE_PRIVATE_CARDS
 EXPIRE_PRIVATE_NOTICES
 }
+CAVEAT
 COUNTDOWN_NOTIFICATION_TEXT
 @MainActor enum UIApplication {
     static let shared = UIApplicationState()
@@ -1041,7 +1059,7 @@ struct SchoolDataPeriod: Equatable {
 }
 @MainActor struct SchoolDataRetention {
     let root: URL
-    enum Failure: Error, Equatable { case invalidMarker, cleanup, notificationCleanup(recoveringInvalidMarker: Bool) }
+    enum Failure: Error, Equatable { case invalidMarker, cleanup }
     static let privatePaths = [String]()
     static var temporaryFailure = false
     static var replaced = false
@@ -1077,7 +1095,7 @@ enum WidgetSnapshotStore {
 @MainActor final class RetentionUpdateNotifications {
     var calls = [String]()
     func suspendForUnavailableData() async -> Bool { calls.append("suspend"); return true }
-    func resetForRetention() async -> Bool { calls.append("reset"); return true }
+    func resetForRetention() async { calls.append("reset") }
 }
 @MainActor final class RetentionApplication {
     let testRoot = FileManager.default.temporaryDirectory
@@ -1123,9 +1141,9 @@ APPLICATION_STOP_PRIVATE_WORK
         let far = CountdownNotice("far", fromNow: 10800)
         let initial = await limited.apply([mid, far])
         precondition(initial == ["far", "middle"])
-        let reordered = await limited.apply([soon, mid, far, .init("expired-proof", fromNow: 14400, freshUntil: Date())])
+        let reordered = await limited.apply([soon, mid, far, .init("past", fromNow: -120)])
         precondition(reordered == ["middle", "soon"])
-        precondition(limited.center.removals == ["far"] && !limited.center.called.contains("expired-proof"))
+        precondition(limited.center.removals == ["far"] && !limited.center.called.contains("past"))
 
         let late = Harness()
         let revealed = await late.apply([.init("late")])
@@ -1275,6 +1293,52 @@ APPLICATION_STOP_PRIVATE_WORK
             let expectedHistoryRemoval = canReadPending && canReadDelivered ? [obsolete] : []
             precondition(history.center.deliveredRemovals == expectedHistoryRemoval)
             precondition(history.center.delivered.contains { $0.request.identifier == "fictional.external" })
+        }
+
+        // A note about an uncertain date replaces the text in place. The reservation stays when that fails.
+        for note in [CountdownCaveat.dateMayHaveChanged, .changesUnconfirmed] {
+            let noted = Harness()
+            let owner = UUID(), id = CountdownNotice.prefix + "personal." + owner.uuidString + ".1-20-0"
+            func notice(_ caveat: CountdownCaveat?) -> CountdownNotice {
+                .init(id, caveat: caveat, targetID: owner, targetKey: owner.uuidString)
+            }
+            func body(_ key: String) -> String { NSString.localizedUserNotificationString(forKey: key, arguments: nil) }
+            let certain = notice(nil), uncertain = notice(note)
+            await noted.reconcile(certain)
+            precondition(noted.center.requests[id]?.content.body == body("カウントダウンを確認してください。"))
+            if note == .dateMayHaveChanged {
+                noted.center.failPermanently = [id]
+                await noted.reconcile(uncertain)
+                precondition(noted.center.requests[id]?.content.body == body("カウントダウンを確認してください。"))
+                precondition(noted.notificationStatuses[uncertain.target] == "1件予約済み" && noted.center.removals.isEmpty)
+                noted.center.failPermanently = []
+            }
+            await noted.reconcile(uncertain)
+            precondition(noted.center.requests[id]?.content.body == body(note.notificationText))
+            let calls = noted.center.called.count
+            await noted.reconcile(uncertain)
+            precondition(noted.center.called.count == calls, "An unchanged note must not be reserved again")
+            await noted.reconcile(certain)
+            precondition(noted.center.requests[id]?.content.body == body("カウントダウンを確認してください。"))
+            precondition(noted.center.removals.isEmpty && noted.center.deliveredRemovals.isEmpty)
+        }
+
+        // Reservations made before stay while the dates of the automatic countdown cannot be read.
+        for (classScope, storedScope, keepsSchool, keys, stays) in [
+            ("scope", "scope", false, ["1-20-0"], true), ("scope", "other", false, ["1-20-0"], false),
+            ("scope", "scope", false, ["7-20-0"], false), (nil, "scope", false, ["1-20-0"], false),
+            (nil, nil, true, ["1-20-0"], true), (nil, nil, true, ["7-20-0"], false), (nil, nil, false, ["1-20-0"], false)
+        ] as [(String?, String?, Bool, Set<String>, Bool)] {
+            let kept = Harness()
+            let id = (storedScope == nil ? CountdownNotice.prefix + "personal." : CountdownNotice.privatePrefix) +
+                CountdownAutomatic.identity.uuidString + ".fictional-exam.1-20-0"
+            let earlier = CountdownNotice(id, classScope: storedScope, targetID: CountdownAutomatic.identity, targetKey: "fictional-exam")
+            await kept.reconcile(earlier)
+            kept.center.delivered = [.init(request: kept.center.requests[id]!)]
+            let target = CountdownNoticeTarget(id: CountdownAutomatic.identity, key: "fictional-placeholder")
+            await kept.reconcileWithoutDates(target: target, classScope: classScope, keepsSchoolExams: keepsSchool, keys: keys)
+            precondition((kept.center.requests[id] != nil) == stays && kept.center.delivered.isEmpty != stays)
+            precondition(kept.notificationStatuses[target] == (stays ? "前に予約した通知を残しています。" : "通知する日程がありません。"))
         }
 
         for (selectedClass, schoolEvent) in [(false,false), (false,true), (true,false)] {
@@ -1470,7 +1534,20 @@ APPLICATION_STOP_PRIVATE_WORK
             }
 
             if selectedClass {
-                for removeDelivered in [false, true] {
+                // School data that cannot be opened now says nothing about the exams. Their reservations stay.
+                let unavailable = Harness()
+                unavailable.center.requests[id] = existing
+                unavailable.cards = [FixtureCard(reminder)]
+                SchoolDataRetention.replaced = false
+                SchoolDataRetention.temporaryFailure = true
+                let blocked = RetentionApplication(countdown: unavailable)
+                let opened = await blocked.prepare()
+                precondition(!opened && blocked.retentionFailure && !SchoolDataRetention.replaced)
+                precondition(unavailable.cards.isEmpty && blocked.notifications.calls == ["suspend"])
+                precondition(unavailable.center.requests[id] != nil && unavailable.center.removals.isEmpty)
+                SchoolDataRetention.temporaryFailure = false
+
+                do {
                     for delivered in [true, false] {
                         for writeSucceeds in [true, false] {
                             for readsSucceed in [true, false] {
@@ -1491,7 +1568,6 @@ APPLICATION_STOP_PRIVATE_WORK
                                     late.center.deliverWaitingRequest(useOriginal: !writeSucceeds)
                                 }
                                 SchoolDataRetention.replaced = false
-                                SchoolDataRetention.temporaryFailure = !removeDelivered
                                 let app = RetentionApplication(countdown: late)
                                 let previous = late.revision
                                 let preparation = Task { await app.prepare() }
@@ -1502,21 +1578,19 @@ APPLICATION_STOP_PRIVATE_WORK
                                 late.center.unfinishedAdd?.resume()
                                 let prepared = await preparation.value
                                 await replacement.value
-                                let details = "full=\(removeDelivered) delivered=\(delivered) write=\(writeSucceeds) reads=\(readsSucceed)"
-                                let kept = delivered && !removeDelivered
+                                let details = "delivered=\(delivered) write=\(writeSucceeds) reads=\(readsSucceed)"
                                 precondition(late.center.requests.isEmpty, details)
-                                precondition(late.center.delivered.map(\.request.identifier) == (kept ? [id] : []), details)
-                                precondition(late.center.deliveredRemovals == (removeDelivered ? [id] : []), details)
+                                precondition(late.center.delivered.isEmpty && late.center.deliveredRemovals == [id], details)
                                 precondition(late.center.called == [id], details)
-                                precondition(app.notifications.calls == (removeDelivered ? ["reset"] : ["suspend"]), details)
-                                precondition(prepared == (removeDelivered && readsSucceed) && SchoolDataRetention.replaced == prepared, details)
-                                precondition(app.ready == prepared && app.retentionFailure != prepared, details)
+                                precondition(app.notifications.calls == ["reset"], details)
+                                precondition(prepared && SchoolDataRetention.replaced, "The new half-year must not wait for iOS: " + details)
+                                precondition(app.ready && !app.retentionFailure, details)
                             }
                         }
                     }
                 }
 
-                for (firstFull, secondFull) in [(false,false), (true,false), (false,true), (true,true)] {
+                do {
                     for cancellation in ["before", "between", "after"] {
                         for changeTime in [false, true] {
                             let late = Harness()
@@ -1532,7 +1606,7 @@ APPLICATION_STOP_PRIVATE_WORK
                             late.center.deliverWaitingRequest()
                             if cancellation == "before" { late.interrupt() }
                             let beforeFirst = late.revision
-                            let first = Task { await late.expirePrivateNotices(removeDelivered:firstFull) }
+                            let first = Task { await late.expirePrivateNotices() }
                             while late.revision == beforeFirst {
                                 precondition(ContinuousClock.now < deadline); await Task.yield()
                             }
@@ -1541,7 +1615,7 @@ APPLICATION_STOP_PRIVATE_WORK
                             precondition(!firstFinished && late.center.delivered.count == 1)
                             if cancellation == "between" { late.interrupt() }
                             let beforeSecond = late.revision
-                            let second = Task { await late.expirePrivateNotices(removeDelivered:secondFull) }
+                            let second = Task { await late.expirePrivateNotices() }
                             while late.revision == beforeSecond {
                                 precondition(ContinuousClock.now < deadline); await Task.yield()
                             }
@@ -1555,11 +1629,9 @@ APPLICATION_STOP_PRIVATE_WORK
                             late.center.unfinishedAdd?.resume()
                             let secondFinished = await second.value
                             await replacement.value
-                            let removeHistory = firstFull || secondFull || changeTime
-                            let details = "\(firstFull) → \(secondFull), cancel=\(cancellation), moved=\(changeTime)"
+                            let details = "cancel=\(cancellation), moved=\(changeTime)"
                             precondition(secondFinished && late.center.requests.isEmpty && late.center.called == [id], details)
-                            precondition(late.center.delivered.map(\.request.identifier) == (removeHistory ? [] : [id]), details)
-                            precondition(late.center.deliveredRemovals == (removeHistory ? [id] : []), details)
+                            precondition(late.center.delivered.isEmpty && late.center.deliveredRemovals == [id], details)
                         }
                     }
                 }
@@ -1575,7 +1647,7 @@ APPLICATION_STOP_PRIVATE_WORK
                 fresh.center.delivered.append(.init(request: fresh.center.waitingRequest!))
                 fresh.center.deliveredWhileWaiting = true
                 let before = fresh.revision
-                let suspension = Task { await fresh.expirePrivateNotices(removeDelivered:false) }
+                let suspension = Task { await fresh.expirePrivateNotices() }
                 while fresh.revision == before {
                     precondition(ContinuousClock.now < deadline); await Task.yield()
                 }
@@ -1597,11 +1669,15 @@ APPLICATION_STOP_PRIVATE_WORK
     "KEEPS_DELIVERED", block(source, "private func keepsDelivered(")).replace(
     "CANCEL_RECONCILIATION", block(source, "private func cancelNotificationReconciliation(")).replace(
     "PLAN_BEFORE_INTERRUPTION", block(source, "private func planBeforeInterruption(")).replace(
-    "HOLDS_PENDING_WHILE_LOADING", block(source, "private func holdsPendingWhileLoading(")).replace(
+    "KEEPS_RESERVATION", block(source, "private func keepsReservation(")).replace(
     "COUNTDOWN_NOTIFICATION_TEXT", block(source, "private enum CountdownNotificationText {")).replace(
-    "MATCH", block(source, "private func matches(")).replace("UNDO_RESERVATION", block(source, "private func undoReservation(")).replace(
+    "MATCH", block(source, "private func reserves(_ request:") + "\n" + block(source, "private func matches(")).replace("UNDO_RESERVATION", block(source, "private func undoReservation(")).replace(
     "RECONCILE", block(source, "private func reconcile(_ plan:")).replace(
     "EXPIRE_PRIVATE_NOTICES", block(source, "func expirePrivateNotices(")).replace(
+    "HIDE_PRIVATE_CARDS", block(source, "func hidePrivateCards(")).replace(
+    "CAVEAT", block(notice_plan, "enum CountdownCaveat:")).replace(
+    "KEEPS_CLASS_EXAM", block(notice_plan, "static func keepsClassExam(")).replace(
+    "KEEPS_SCHOOL_EXAM", block(notice_plan, "static func keepsSchoolExam(")).replace(
     "EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE).replace(
     "APPLICATION_PREPARE", prepare.replace(original_root, "testRoot")).replace(
     "APPLICATION_STOP_PRIVATE_WORK", block(application, "private func stopPrivateWork(")).replace(
@@ -2239,6 +2315,7 @@ ENABLE
         gate_start = source.index("    private func deliveryAllowed() async -> Bool? {")
         methods = source[gate_start:source.index("    private func changeNotice(", gate_start)]
         methods += "\n" + block(source, "func removeSpecialSchedule(_ kind:")
+        methods += "\n" + block(source, "private var selectedClasses: Set<String> {")
         methods += "\n" + block(source, "enum Status: Equatable {")
         program = r'''import Foundation
 enum Authorization { case denied, authorized, provisional, ephemeral }
@@ -2253,14 +2330,18 @@ final class UNUserNotificationCenter: @unchecked Sendable {
   if let response{completionHandler(response)}
  }
  func getPendingNotificationRequests(completionHandler:@escaping @Sendable ([UNNotificationRequest])->Void){completionHandler([])}
- func getDeliveredNotifications(completionHandler:@escaping @Sendable ([UNNotification])->Void){completionHandler([])}
+ var returnsDelivered=true
+ func getDeliveredNotifications(completionHandler:@escaping @Sendable ([UNNotification])->Void){if returnsDelivered{completionHandler([])}}
 }
 struct UNNotificationRequest { let identifier:String; let content:Content }
 struct Content { let userInfo:[AnyHashable:Any] }
 struct UNNotification { let request:UNNotificationRequest }
 struct SchoolDate { static func today()->Self{Self()} }
 enum SpecialScheduleKind: String, CaseIterable { case exam, examReturn }
-struct ScheduleUpdateNotice { let kind: SpecialScheduleKind }
+struct ScheduleUpdateNotice {
+UPDATE_KIND
+ let kind: Kind
+}
 struct SchoolDataPeriod:Equatable { static func current()->Self{Self()} }
 struct ChangeNormalizer { static func canonicalClassName(_ value:String)->String{value} }
 final class UIApplication { static let shared=UIApplication();var isProtectedDataAvailable=true }
@@ -2276,6 +2357,11 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
   func state(for kind:String)->State{available.contains(kind) ? .available : .unavailable}
  }
  var revision=0;var pending=[String:Pending]()
+ struct ReadState { var unreadable=[String]() }
+ mutating func noteUnreadableUpdates(_ current:ReadState,previous:Self,changesEnabled:Bool,specialsEnabled:Bool){
+  precondition(previous.revision<revision)
+  for key in current.unreadable where key=="unreadable.changes" ? changesEnabled : specialsEnabled {pending[key]=Pending()}
+ }
  static func restoreKnownStructure(at file:URL,with baseline:Self)throws{}
  static func load(from file:URL)throws->Self{preconditionFailure("This permission probe starts with an already loaded baseline")}
  func reconciling(changes:Set<Change>?,specials:[String:String],availability:Availability,today:SchoolDate,classes:Set<String>,changesEnabled:Bool,specialsEnabled:Bool,changeDocument:String?,personalEdit:Bool,scope:ChangeScope?,unresolved:PendingChangeCoverage?,undonePersonalRows:Set<String>)throws->Self{var next=self;next.revision+=1;return next}
@@ -2297,7 +2383,7 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
  var attempted=[String](), removed=[String](), rejected:String?, duringSend:((String)->Void)?
  let root:URL
  init(_ root:URL){self.root=root}
- struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var unresolvedChanges:PendingChangeCoverage?;var undonePersonalRows:Set<String>=[];var changeScope:()async->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability()}
+ struct Input {var changeDocument:String? = nil;var personalEdit=false;var revision:UUID;var period=SchoolDataPeriod.current();var changes:Set<ScheduleNotificationSnapshot.Change>?;var unresolvedChanges:PendingChangeCoverage?;var undonePersonalRows:Set<String>=[];var changeScope:()async->ScheduleNotificationSnapshot.ChangeScope? = { nil };var specials=[String:String]();var availability=ScheduleNotificationSnapshot.Availability();var readState=ScheduleNotificationSnapshot.ReadState()}
  func storageFile()throws->URL{root.appendingPathComponent("fictional-baseline.json")}
  func save(_ value:ScheduleNotificationSnapshot,to file:URL)throws{saves+=1;if failSave{throw CocoaError(.fileWriteNoPermission)};baseline=value}
  func send(kind:String,notice:ScheduleNotificationSnapshot.Pending,revision:UUID)async throws{
@@ -2306,13 +2392,15 @@ struct ScheduleNotificationSnapshot:Codable,Equatable {
   if kind==rejected{throw CocoaError(.fileWriteUnknown)}
  }
  func removeUpdateNotifications(_ ids:[String]){removed += ids}
+ var previousPeriodRemoved=true
+ func removeNoticesOfPreviousPeriod()async->Bool{previousPeriodRemoved}
  func changeNotice(_ targets:[ScheduleNotificationSnapshot.ChangeTarget])throws->ScheduleNotificationSnapshot.Pending{.init()}
 PERMISSION
 BRIDGE
 OBSERVED
 METHODS
- func update(_ available:Set<String> = [],scope:@escaping ()async->ScheduleNotificationSnapshot.ChangeScope? = { nil })async{
-  await apply(Input(revision:latestRevision,changeScope:scope,availability:.init(available:available)))
+ func update(_ available:Set<String> = [],unreadable:[String]=[],scope:@escaping ()async->ScheduleNotificationSnapshot.ChangeScope? = { nil })async{
+  await apply(Input(revision:latestRevision,changeScope:scope,availability:.init(available:available),readState:.init(unreadable:unreadable)))
  }
 }
 @main struct Probe {
@@ -2394,12 +2482,27 @@ METHODS
   removed.baseline?.pending=["exam":.init(),"examReturn":.init()]
   removed.duringSend={ [weak removed] kind in if kind=="exam" { removed?.removeSpecialSchedule(.exam) } }
   await removed.update(["exam","examReturn"])
-  precondition(removed.attempted==["exam"] && removed.removed==["takupoke.exam","takupoke.exam"])
+  precondition(removed.attempted==["exam"] && removed.removed==["takupoke.exam","takupoke.unreadable.exam","takupoke.exam"])
   precondition(removed.baseline?.pending["exam"]==nil && removed.baseline?.pending["examReturn"] != nil)
+
+  let unreadable=Harness(root)
+  unreadable.center.response=UNNotificationSettings(.authorized)
+  unreadable.previousPeriodRemoved=false
+  await unreadable.update(["examReturn"],unreadable:["unreadable.changes","unreadable.exam"])
+  precondition(unreadable.attempted.isEmpty && unreadable.baseline?.pending.count==2,"Nothing is sent before the old notices are removed")
+  unreadable.previousPeriodRemoved=true
+  unreadable.specialsEnabled=false
+  // The list of delivered notices only prevents a second one.
+  unreadable.center.returnsDelivered=false
+  await unreadable.update(unreadable:["unreadable.changes"])
+  precondition(unreadable.attempted==["unreadable.changes"] && unreadable.baseline?.pending["unreadable.changes"]==nil)
   print("Actual permission/apply: denial survives reconcile, storage failure coexists, authorization recovers independently, and disabled settings do not read the OS.")
  }
 }
 '''.replace("PERMISSION", permission).replace("BRIDGE", bridge).replace("OBSERVED", observed).replace("METHODS", methods)
+        program = program.replace("UPDATE_KIND", block(
+            (ROOT / "Takupoke/ScheduleNotificationSnapshot.swift").read_text(encoding="utf-8"),
+            "enum Kind: String, CaseIterable, Sendable {"))
         self.run_probe(compiler, program)
 
     def test_retention_can_retry_private_notification_cleanup_after_unknown_os_reads(self):
@@ -2452,7 +2555,7 @@ struct Card { let isPrivate: Bool }
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
-    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
+    var privateExpiryWrite: NotificationWriteOwner.Active?
     struct NoticePlan { let revision: UUID }
     var applyingPlan: NoticePlan?
     var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
@@ -2482,7 +2585,7 @@ RETENTION_INVALIDATE
         let h = Harness(), center = h.center
         h.begin()
         await waitUntil { center.reads[0] == 1 }
-        let cancelled = Task { await h.expirePrivateNotices(removeDelivered:true) }
+        let cancelled = Task { await h.expirePrivateNotices() }
         await waitUntil { h.request == nil }
         precondition(h.worker?.task.isCancelled == false && center.pending == nil)
         center.settingsCallback?(UNNotificationSettings())
@@ -2498,8 +2601,8 @@ RETENTION_INVALIDATE
         center.respondToPending = true
         let pendingMissing = Harness()
         pendingMissing.center.respondToDelivered = true
-        async let inverse = pendingMissing.expirePrivateNotices(removeDelivered:true)
-        let second = await h.expirePrivateNotices(removeDelivered:true)
+        async let inverse = pendingMissing.expirePrivateNotices()
+        let second = await h.expirePrivateNotices()
         precondition(!second && center.reads == [1,2,1] && center.delivered != nil)
         precondition(center.removed == ["fictional.private.1"] && center.removedDelivered.isEmpty)
         center.delivered?(center.all.map { UNNotification(request:.init(identifier:$0)) })
@@ -2508,17 +2611,14 @@ RETENTION_INVALIDATE
         precondition(pendingMissing.center.removed.isEmpty && pendingMissing.center.removedDelivered == ["fictional.private.1"])
 
         center.respondToDelivered = true
-        let complete = await h.expirePrivateNotices(removeDelivered:true)
+        let complete = await h.expirePrivateNotices()
         precondition(complete && center.reads == [1,3,2])
         precondition(center.removed == ["fictional.private.1", "fictional.private.1"])
-        precondition(center.removedDelivered == ["fictional.private.1"])
-        let suspended = await h.expirePrivateNotices(removeDelivered:false)
-        precondition(suspended && center.reads == [1,4,2])
         precondition(center.removedDelivered == ["fictional.private.1"])
     }
 }
 '''.replace("BRIDGES", bridges).replace("EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE).replace(
-            "EXPIRY", block(model, "func expirePrivateNotices(")).replace(
+            "EXPIRY", block(model, "func hidePrivateCards(") + "\n" + block(model, "func expirePrivateNotices(")).replace(
             "RETENTION_INVALIDATE", block(model, "private func invalidatePrivateNotificationPlan(") + "\n" +
             block(model, "private func planBeforeInterruption(")) + "\n@MainActor\n" + block(
             notifications, "final class NotificationWork {")
@@ -2644,13 +2744,15 @@ final class Center: @unchecked Sendable {
     static func readDelivered(from center: Center) async -> [Request]? { center.saved.map(Request.init) }
 STOP_UPDATES
 RESET_UPDATES
+    var remembersRemoval: Bool { UserDefaults.standard.bool(forKey: Self.previousPeriodKey) }
+    func removeBeforeNextNotice() async -> Bool { await removeNoticesOfPreviousPeriod() }
 }
 @MainActor final class Countdown {
     let center = Center()
     let retentionRemovals = NotificationRemovalOwner()
     let notificationWriter = NotificationWriteOwner()
     var retentionPreservedWrite: (write: NotificationWriteOwner.Active, invalidation: UUID)?
-    var privateExpiryWrite: (write: NotificationWriteOwner.Active, removeDelivered: Bool)?
+    var privateExpiryWrite: NotificationWriteOwner.Active?
     struct NoticePlan { let revision: UUID }
     var applyingPlan: NoticePlan?
     var interruptedPlan: (plan: NoticePlan, invalidation: UUID)?
@@ -2680,21 +2782,22 @@ RETENTION_INVALIDATE
         while countdown.center.commit == nil || publicCountdown.center.commit == nil || updates.center.commit == nil {
             await Task.yield()
         }
-        async let privateExpiry = countdown.expirePrivateNotices(removeDelivered:true)
-        async let publicExpiry = publicCountdown.expirePrivateNotices(removeDelivered:true)
+        async let privateExpiry = countdown.expirePrivateNotices()
+        async let publicExpiry = publicCountdown.expirePrivateNotices()
         async let updateExpiry = updates.resetForRetention()
-        let (removedPrivate, removedPublic, removedUpdates) = await (privateExpiry, publicExpiry, updateExpiry)
-        precondition(!removedPrivate && !removedPublic && !removedUpdates, "an unknown write must leave the period blocked")
+        let (removedPrivate, removedPublic, _) = await (privateExpiry, publicExpiry, updateExpiry)
+        precondition(!removedPrivate && !removedPublic && updates.remembersRemoval, "the removal is still to be done")
         precondition(countdown.worker?.task.isCancelled == false && publicCountdown.worker?.task.isCancelled == false)
         precondition(updates.reconcileTask?.task.isCancelled == true)
-        precondition(countdown.center.pendingReads == 0 && updates.loaded && updates.baseline == 1)
+        precondition(countdown.center.pendingReads == 0 && !updates.loaded && updates.baseline == nil,
+                     "The comparison of the earlier period must not be used while iOS does not answer")
         precondition(countdown.request == nil && updates.pending == nil && countdown.cards.map(\.isPrivate) == [false])
         precondition(countdown.loadedClassProgress == nil && countdown.legacyProgressTarget == nil && countdown.automaticProgress == nil)
         precondition(publicCountdown.loadedClassProgress == nil && publicCountdown.legacyProgressTarget?.isPrivate == false)
         precondition(publicCountdown.automaticProgress?.key.isPrivate == false)
         precondition(countdown.center.removedPending.isEmpty && updates.center.removedPending.isEmpty)
 
-        let retry = Task { await countdown.expirePrivateNotices(removeDelivered:true) }
+        let retry = Task { await countdown.expirePrivateNotices() }
         retry.cancel()
         let cancelled = await retry.value
         precondition(!cancelled && countdown.worker != nil)
@@ -2704,9 +2807,10 @@ RETENTION_INVALIDATE
         await oldCountdown?.value; await oldPublicCountdown?.value; await oldUpdates?.value
         precondition(countdown.center.saved.contains("fictional.private.countdown"))
         precondition(updates.center.saved.contains("fictional.exam"))
-        let retriedPrivate = await countdown.expirePrivateNotices(removeDelivered:true)
-        let retriedPublic = await publicCountdown.expirePrivateNotices(removeDelivered:true)
-        let retriedUpdates = await updates.resetForRetention()
+        let retriedPrivate = await countdown.expirePrivateNotices()
+        let retriedPublic = await publicCountdown.expirePrivateNotices()
+        let retriedUpdates = await updates.removeBeforeNextNotice()
+        precondition(!updates.remembersRemoval)
         precondition(retriedPrivate && retriedPublic && retriedUpdates)
         precondition(countdown.center.removedPending == ["fictional.private.countdown"])
         precondition(updates.center.removedPending == ScheduleNotifications.updateIdentifiers)
@@ -2719,9 +2823,11 @@ RETENTION_INVALIDATE
     }
 }
 '''.replace("STOP_UPDATES", block(notifications, "func suspendForUnavailableData("))
-        program = program.replace("RESET_UPDATES", block(notifications, "func resetForRetention("))
+        program = program.replace("RESET_UPDATES", block(notifications, "func resetForRetention(") + "\n" +
+                                  block(notifications, "private func removeNoticesOfPreviousPeriod(") + "\n" +
+                                  next(line for line in notifications.splitlines() if "static let previousPeriodKey" in line))
         program = program.replace("EXPIRY_STATE", COUNTDOWN_EXPIRY_STATE)
-        program = program.replace("EXPIRE", block(countdown, "func expirePrivateNotices("))
+        program = program.replace("EXPIRE", block(countdown, "func hidePrivateCards(") + "\n" + block(countdown, "func expirePrivateNotices("))
         program = program.replace("RETENTION_INVALIDATE", block(countdown, "private func invalidatePrivateNotificationPlan(") + "\n" +
                                   block(countdown, "private func planBeforeInterruption("))
         program += "\n@MainActor\n" + block(notifications, "final class NotificationWork {")

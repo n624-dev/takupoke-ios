@@ -5013,6 +5013,42 @@
         }
       }
     },
+    "日程が変わった可能性があります。アプリで確認してください。": {
+      "comment": "Body of a scheduled Countdown notification whose source was replaced; its new date is not known yet",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日程が変わった可能性があります。アプリで確認してください。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The date may have changed. Check it in the app."
+          }
+        }
+      }
+    },
+    "時間割変更は未確認です。アプリで確認してください。": {
+      "comment": "Body of a scheduled Countdown notification for an exam of the selected class while the timetable changes cannot be read",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割変更は未確認です。アプリで確認してください。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timetable changes have not been confirmed. Check them in the app."
+          }
+        }
+      }
+    },
     "カウントダウンを移行できません。前の設定を保持しています。": {
       "comment": "Countdown storage migration failed",
       "extractionState": "manual",
@@ -8607,36 +8643,36 @@
         }
       }
     },
-    "保存済みの版と元PDFに差異があります。通知は保留しています。": {
+    "保存済みの版と元PDFに差異があります。日程が変わった可能性があります。": {
       "comment": "Countdown status for sourceDifference.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The saved version differs from the original PDF. Notifications are on hold."
+            "value": "The saved version differs from the original PDF. The dates may have changed."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存済みの版と元PDFに差異があります。通知は保留しています。"
+            "value": "保存済みの版と元PDFに差異があります。日程が変わった可能性があります。"
           }
         }
       }
     },
-    "保存済みの版は元PDFとの一致が未確認です。通知は保留しています。": {
+    "保存済みの版は元PDFとの一致が未確認です。保存済みの日程を使っています。": {
       "comment": "Countdown status for sourcePending.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The saved version has not been checked against the original PDF. Notifications are on hold."
+            "value": "The saved version has not been checked against the original PDF. The saved dates are used."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存済みの版は元PDFとの一致が未確認です。通知は保留しています。"
+            "value": "保存済みの版は元PDFとの一致が未確認です。保存済みの日程を使っています。"
           }
         }
       }
@@ -8966,36 +9002,36 @@
         }
       }
     },
-    "元PDFとの一致を確認できませんでした。通知は保留しています。": {
+    "元PDFとの一致を確認できませんでした。保存済みの日程を使っています。": {
       "comment": "Countdown status for sourceCheckFailed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to confirm that the saved version matches the original PDF. Notifications are on hold."
+            "value": "Unable to confirm that the saved version matches the original PDF. The saved dates are used."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "元PDFとの一致を確認できませんでした。通知は保留しています。"
+            "value": "元PDFとの一致を確認できませんでした。保存済みの日程を使っています。"
           }
         }
       }
     },
-    "元PDFとの一致を確認中です。通知は保留しています。": {
+    "元PDFとの一致を確認中です。保存済みの日程を使っています。": {
       "comment": "Countdown status for sourceChecking.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the saved version against the original PDF. Notifications are on hold."
+            "value": "Checking the saved version against the original PDF. The saved dates are used."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "元PDFとの一致を確認中です。通知は保留しています。"
+            "value": "元PDFとの一致を確認中です。保存済みの日程を使っています。"
           }
         }
       }
@@ -14939,19 +14975,19 @@
         }
       }
     },
-    "時間割変更の結果を確認中です。試験の通知は保留しています。": {
+    "時間割変更の最新の内容は未確認です。保存済みの日程を使っています。": {
       "comment": "Countdown status for changesUnconfirmed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the Timetable Changes result. Exam notifications are on hold."
+            "value": "The latest Timetable Changes have not been confirmed. The saved dates are used."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間割変更の結果を確認中です。試験の通知は保留しています。"
+            "value": "時間割変更の最新の内容は未確認です。保存済みの日程を使っています。"
           }
         }
       }
@@ -15043,19 +15079,19 @@
         }
       }
     },
-    "時間割変更を読み込めません。試験の通知は保留しています。": {
+    "時間割変更を読み込めません。試験時間割の日程を使っています。": {
       "comment": "Countdown status for changesUnavailable.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load Timetable Changes. Exam notifications are on hold."
+            "value": "Unable to load Timetable Changes. The dates of the exam timetable are used."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間割変更を読み込めません。試験の通知は保留しています。"
+            "value": "時間割変更を読み込めません。試験時間割の日程を使っています。"
           }
         }
       }
@@ -16209,24 +16245,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "期間中"
-          }
-        }
-      }
-    },
-    "期限切れの通知を確認しています。iPhoneが応答したら、アプリが自動で復旧を続けます。": {
-      "comment": "School-data retention and recovery warning.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Takupoke is checking expired notifications. Recovery will resume automatically when your iPhone responds."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "期限切れの通知を確認しています。iPhoneが応答したら、アプリが自動で復旧を続けます。"
           }
         }
       }
@@ -20555,6 +20573,42 @@
         }
       }
     },
+    "時間割変更が更新されました": {
+      "comment": "Title of a notification about an updated timetable changes file that could not be read completely",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割変更が更新されました"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timetable Changes Updated"
+          }
+        }
+      }
+    },
+    "読み取れない部分があります。元のファイルを確認してください。": {
+      "comment": "Body of a notification about an updated timetable file that could not be read completely",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取れない部分があります。元のファイルを確認してください。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some parts could not be read. Check the original file."
+          }
+        }
+      }
+    },
     "試験時間割の保存期間が終了しました。": {
       "comment": "Countdown status for expired.",
       "localizations": {
@@ -21917,20 +21971,38 @@
         }
       }
     },
-    "通知は保留中です。": {
-      "comment": "Countdown notifications are on hold",
+    "通知する日程がありません。": {
+      "comment": "Countdown notification status: the target has no dates",
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知は保留中です。"
+            "value": "通知する日程がありません。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications are on hold."
+            "value": "There are no dates to notify you about."
+          }
+        }
+      }
+    },
+    "前に予約した通知を残しています。": {
+      "comment": "Countdown notification status: the dates cannot be read now, so the earlier reservations stay",
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前に予約した通知を残しています。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications scheduled earlier are kept."
           }
         }
       }

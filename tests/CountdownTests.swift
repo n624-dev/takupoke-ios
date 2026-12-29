@@ -22,20 +22,19 @@ final class CountdownTests: XCTestCase {
         XCTAssertTrue(empty.events.isEmpty && empty.completeYears.isEmpty && empty.byReference.isEmpty)
     }
 
-    func testReservationPriorityUsesOnlyObservedSlotsAndExpiresPublicProofBeforeAddition() throws {
+    func testReservationPriorityUsesOnlyObservedSlots() throws {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let target = CountdownNoticeTarget(id: UUID(), key: "fictional")
         let planned = ["near", "middle", "far"].enumerated().map { index, id in
             CountdownNotice(identifier: id, target: target, title: "架空の予定",
                             fireAt: now.addingTimeInterval(600 + Double(index) * 600),
-                            classScope: nil, publicSourceFreshUntil: now.addingTimeInterval(1))
+                            classScope: nil)
         }
         XCTAssertEqual(CountdownNotice.displacedReservations(planned, confirmed: ["middle", "far", "foreign"]), ["far"])
         XCTAssertTrue(CountdownNotice.displacedReservations(planned, confirmed: ["near", "middle"]).isEmpty)
         XCTAssertTrue(CountdownNotice.displacedReservations(planned, confirmed: ["foreign"]).isEmpty)
         XCTAssertTrue(planned.allSatisfy { $0.canReserve(at: now) })
-        XCTAssertFalse(planned.contains { $0.canReserve(at: now.addingTimeInterval(1)) })
-        XCTAssertGreaterThan(planned[0].fireAt, try XCTUnwrap(planned[0].publicSourceFreshUntil))
+        XCTAssertEqual(planned.filter { $0.canReserve(at: planned[0].fireAt) }.map(\.identifier), ["middle", "far"])
     }
 
     private func day(_ value: String) -> SchoolDate { SchoolDate(iso8601: value)! }
@@ -88,18 +87,22 @@ final class CountdownTests: XCTestCase {
         XCTAssertEqual(next.progress(from: today, on: today), .value(0))
     }
 
-    func testNoticeIndexRequiresCurrentEvidenceEvenForTheSameTarget() {
+    func testNoticeIndexFollowsTheAvailabilityOfTheSameTarget() {
         let date = dates("架空予定A", "2032-10-01")
-        var card = CountdownCard(id: UUID(), title: date.title, dates: date, preferences: .init(),
-                                 availability: .available, reference: .init(year: 2032, eventID: "fictional"))
+        let id = UUID()
+        func target(_ availability: CountdownAvailability) -> CountdownCard {
+            .init(id: id, title: date.title, dates: date, preferences: .init(), availability: availability,
+                  reference: .init(year: 2032, eventID: "fictional"))
+        }
+        let card = target(.available), replaced = target(.sourceDifference)
         let index = [card.noticeTarget: card]
         XCTAssertTrue(CountdownNotice.matchesIndex(index, cards: [card]))
-        card.publicSourceFreshUntil = day("2032-09-30").dateInJapan()
-        XCTAssertFalse(CountdownNotice.matchesIndex(index, cards: [card]))
+        XCTAssertEqual(replaced.noticeTarget, card.noticeTarget)
+        XCTAssertFalse(CountdownNotice.matchesIndex(index, cards: [replaced]))
         XCTAssertFalse(CountdownNotice.matchesIndex(index, cards: []))
     }
 
-    func testNotificationDeadlineAndSourcePauseApplyOnlyToTheirOwnTargets() throws {
+    func testNotificationDeadlineAppliesOnlyToItsTargetAndAReplacedSourceKeepsItsNotices() throws {
         let target = dates("架空予定", "2032-10-01")
         let options = CountdownPreferences(notifications: true,
             reminders: [.init(daysBefore: 0, hour: 20, minute: 0), .init(daysBefore: 1, hour: 20, minute: 0)])
@@ -116,7 +119,10 @@ final class CountdownTests: XCTestCase {
         let privateNotices = plan.filter { $0.targetID == restricted.id }
         XCTAssertEqual(privateNotices.map(\.fireAt), [day("2032-09-30").dateInJapan(hour: 20)!])
         XCTAssertTrue(privateNotices.allSatisfy { $0.identifier.hasPrefix(CountdownNotice.privatePrefix) })
-        XCTAssertFalse(plan.contains { $0.targetID == difference.id })
+        let replaced = plan.filter { $0.targetID == difference.id }
+        XCTAssertEqual(replaced.map(\.fireAt), plan.filter { $0.targetID == personal.id }.map(\.fireAt))
+        XCTAssertTrue(replaced.allSatisfy { $0.caveat == .dateMayHaveChanged })
+        XCTAssertTrue(plan.allSatisfy { $0.targetID == difference.id || $0.caveat == nil })
         XCTAssertEqual(CountdownNotice.planned(for: [personal, difference, restricted], at: now), plan)
         XCTAssertTrue(CountdownNotice.planned(for: [personal], at: target.start.dateInJapan(hour: 20)!).isEmpty)
     }
@@ -195,7 +201,8 @@ final class CountdownTests: XCTestCase {
         XCTAssertEqual(assessment.displayed, active)
         let now = try XCTUnwrap(date.dateInJapan(hour: 19))
         let notices = CountdownNotice.planned(for: assessment.notificationTargets + [fixed], at: now)
-        XCTAssertEqual(notices.map(\.target), [next.noticeTarget, next.noticeTarget])
+        XCTAssertEqual(notices.map(\.target), [next, next, pending, pending].map(\.noticeTarget))
+        XCTAssertTrue(notices.allSatisfy { $0.caveat == nil })
         XCTAssertEqual(notices.first?.fireAt, date.dateInJapan(hour: 20))
         XCTAssertTrue(notices.allSatisfy { !$0.identifier.hasPrefix(CountdownNotice.privatePrefix) })
         let fixedFirst = CountdownAutomaticCards([active, next],
@@ -217,18 +224,18 @@ final class CountdownTests: XCTestCase {
         let other = try XCTUnwrap(notices.first { $0.target == personal.noticeTarget })
         XCTAssertEqual(planned.classScope, "fictional-current-class")
         let active = Set(CountdownReminder.defaults.map(\.key))
-        XCTAssertTrue(CountdownNotice.holdsWhileLoading(identifier: planned.identifier, storedScope: planned.classScope,
+        XCTAssertTrue(CountdownNotice.keepsClassExam(identifier: planned.identifier, storedScope: planned.classScope,
             currentScope: "fictional-current-class", activeReminderKeys: active, acceptsLegacy: false))
-        XCTAssertFalse(CountdownNotice.holdsWhileLoading(identifier: planned.identifier, storedScope: planned.classScope,
+        XCTAssertFalse(CountdownNotice.keepsClassExam(identifier: planned.identifier, storedScope: planned.classScope,
             currentScope: "fictional-current-class", activeReminderKeys: ["1-20-0"], acceptsLegacy: false))
-        XCTAssertFalse(CountdownNotice.holdsWhileLoading(identifier: planned.identifier, storedScope: planned.classScope,
+        XCTAssertFalse(CountdownNotice.keepsClassExam(identifier: planned.identifier, storedScope: planned.classScope,
             currentScope: "fictional-other-class", activeReminderKeys: active, acceptsLegacy: true))
-        XCTAssertFalse(CountdownNotice.holdsWhileLoading(identifier: other.identifier, storedScope: nil,
+        XCTAssertFalse(CountdownNotice.keepsClassExam(identifier: other.identifier, storedScope: nil,
             currentScope: "fictional-current-class", activeReminderKeys: active, acceptsLegacy: true))
         let legacyID = CountdownNotice.privatePrefix + CountdownAutomatic.identity.uuidString + ".7-20-0"
-        XCTAssertTrue(CountdownNotice.holdsWhileLoading(identifier: legacyID, storedScope: nil,
+        XCTAssertTrue(CountdownNotice.keepsClassExam(identifier: legacyID, storedScope: nil,
             currentScope: "fictional-current-class", activeReminderKeys: active, acceptsLegacy: true))
-        XCTAssertFalse(CountdownNotice.holdsWhileLoading(identifier: legacyID, storedScope: nil,
+        XCTAssertFalse(CountdownNotice.keepsClassExam(identifier: legacyID, storedScope: nil,
             currentScope: "fictional-other-class", activeReminderKeys: active, acceptsLegacy: false))
     }
 
@@ -580,8 +587,8 @@ extension CountdownTests {
         }
         XCTAssertEqual(issue(ready: false), .loading)
         XCTAssertEqual(issue(ready: false, rejectedExamRecovery: true), .analysisFailed)
-        XCTAssertFalse(CountdownAvailability.analysisFailed.allowsNotification)
-        XCTAssertFalse(CountdownAvailability.analysisFailed.presentsDatesOnHome)
+        XCTAssertFalse(CountdownAvailability.analysisFailed.usesSavedDates)
+        XCTAssertTrue(CountdownAvailability.analysisFailed.keepsReservations)
         XCTAssertEqual(issue(ready: false, failed: true), .changesUnavailable)
         XCTAssertNil(issue(ready: true))
         state.records = [.init(kind: .changes, source: .init(grant: nil, childName: nil, selectionID: "fictional"),
@@ -595,9 +602,44 @@ extension CountdownTests {
         // While the saved file is read again after an app update, the reminders are held.
         XCTAssertEqual(CountdownAvailability.classExamInputIssue(in: state, ready: true, failed: false, schoolYear: 2033, renewing: true), .loading)
         XCTAssertNil(CountdownAvailability.classExamInputIssue(in: state, ready: true, failed: false, schoolYear: 2032, renewing: true))
-        XCTAssertFalse(CountdownAvailability.changesUnavailable.allowsNotification)
-        XCTAssertFalse(CountdownAvailability.changesUnconfirmed.allowsNotification)
-        XCTAssertTrue(CountdownAvailability.changesUnconfirmed.presentsDatesOnHome)
+        XCTAssertTrue(CountdownAvailability.changesUnavailable.usesSavedDates)
+        XCTAssertTrue(CountdownAvailability.changesUnconfirmed.usesSavedDates)
+    }
+
+    /// Only a target that is known to be gone stops its notices.
+    func testUncertainDatesAreNotifiedWithTheirNoteAndUnreadableDatesKeepReservations() throws {
+        let preferences = CountdownPreferences(notifications: true, reminders: [.init(daysBefore: 1, hour: 20, minute: 0)])
+        let now = try XCTUnwrap(day("2032-06-01").dateInJapan())
+        func notice(_ availability: CountdownAvailability, replaced: Bool = false) -> CountdownNotice? {
+            CountdownNotice.planned(for: [.init(id: CountdownAutomatic.identity, title: "架空試験", dates: dates("架空試験", "2032-06-07"),
+                preferences: preferences, availability: availability, evidence: "fictional", sourceReplaced: replaced)], at: now).first
+        }
+        for availability in [CountdownAvailability.available, .previousResult, .missingYear, .sourcePending, .sourceChecking, .sourceCheckFailed] {
+            XCTAssertNotNil(notice(availability), "\(availability)")
+            XCTAssertNil(notice(availability)?.caveat, "\(availability)")
+        }
+        XCTAssertEqual(notice(.sourceDifference)?.caveat, .dateMayHaveChanged)
+        XCTAssertEqual(notice(.previousResult, replaced: true)?.caveat, .dateMayHaveChanged)
+        XCTAssertEqual(notice(.changesUnavailable)?.caveat, .changesUnconfirmed)
+        XCTAssertEqual(notice(.changesUnconfirmed)?.caveat, .changesUnconfirmed)
+        XCTAssertEqual(notice(.changesUnconfirmed, replaced: true)?.caveat, .dateMayHaveChanged)
+        XCTAssertNil(notice(.missingEvent))
+        for availability in [CountdownAvailability.loading, .notAnalysed, .analysisFailed, .changesUnavailable, .missingYear] {
+            XCTAssertTrue(availability.keepsReservations, "\(availability)")
+        }
+        for availability in [CountdownAvailability.missingEvent, .noClass, .noExam, .noDocument, .expired] {
+            XCTAssertFalse(availability.keepsReservations, "\(availability)")
+        }
+
+        let school = CountdownNoticeTarget(id: CountdownAutomatic.identity, key: "2032:fictional")
+        let reminder = preferences.reminders[0], keys: Set<String> = [reminder.key]
+        let reserved = CountdownNotice.identifier(for: school, isPrivate: false, reminder: reminder)
+        XCTAssertTrue(CountdownNotice.keepsSchoolExam(identifier: reserved, activeReminderKeys: keys))
+        XCTAssertFalse(CountdownNotice.keepsSchoolExam(identifier: reserved, activeReminderKeys: ["7-20-0"]))
+        for (target, isPrivate) in [(school, true), (CountdownNoticeTarget(id: UUID(), key: "2032:fictional"), false)] {
+            XCTAssertFalse(CountdownNotice.keepsSchoolExam(
+                identifier: CountdownNotice.identifier(for: target, isPrivate: isPrivate, reminder: reminder), activeReminderKeys: keys))
+        }
     }
 
     func testClassExamHoldsAfterFailedFirstChangeAcquisitionAcrossReopen() throws {

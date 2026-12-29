@@ -38,13 +38,11 @@ struct SchoolDataRetention {
 
     enum Failure: Error, Equatable {
         case invalidMarker, unreadableMarker, cleanup, markerWrite, recovery
-        case notificationCleanup(recoveringInvalidMarker: Bool)
         var message: String {
             switch self {
             case .invalidMarker: return NSLocalizedString("保存期間の管理情報が破損しています。学校データの利用を停止しています。", comment: "School-data retention and recovery warning.")
             case .unreadableMarker: return NSLocalizedString("保存期間の管理情報を読み込めませんでした。端末のロック状態と保存先を確認して再試行してください。", comment: "School-data retention and recovery warning.")
             case .cleanup: return NSLocalizedString("保存データを削除できませんでした。古いデータの利用を停止しています。", comment: "School-data retention and recovery warning.")
-            case .notificationCleanup: return NSLocalizedString("期限切れの通知を確認しています。iPhoneが応答したら、アプリが自動で復旧を続けます。", comment: "School-data retention and recovery warning.")
             case .markerWrite: return NSLocalizedString("保存期間の管理情報を保存できませんでした。学校データの利用を停止しています。", comment: "School-data retention and recovery warning.")
             case .recovery: return NSLocalizedString("保存期間の管理情報を隔離できませんでした。保存データは利用せず、復旧を中止しました。", comment: "School-data retention and recovery warning.")
             }

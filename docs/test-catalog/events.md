@@ -1,7 +1,7 @@
 # 学校行事API・年度別保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`fcfb4d93a072bac7d3a1f748be1ba3f0f84c457d497198b6fd5890e4e72e8c55`
+`79aa09a2a2ca2d5589580cabd094a3cc3e6b51a44cdc505e6c1722e65dff009e`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -75,6 +75,7 @@ bash tools/test-parsing.sh
 - `testNewSchoolYearStopsAutomaticChecksButKeepsSavedEventsAndManualRefresh`
 - `testEndedComparisonClearsTheWaitWithoutRetriesOrLosingEvents`
 - `testCheckingAutomaticallyBecomesMatchedWithoutFetchingEventsAgain`
+- `testCheckingWithAnOldResultIsAskedAgainAfterAMinuteWithoutAWarning`
 - `testManualCheckingFollowsUpWithinSixtySecondsDuringEachPriorFailureBackoff`
 - `testManualCancellationDoesNotImmediatelyRestartExpiredAutomaticBodyRequest`
 - `testManualSchoolEventsCancellationAfterJoiningStatusAlsoStopsTheBodyRequest`
@@ -93,5 +94,5 @@ bash tools/test-parsing.sh
 - `testV2MigrationUsesAnIndependentValidatorAndPreservesV1UntilValidatedSave`
 - `testBodyTimeoutBackoffAndRepeated200RespectPersistedConfirmation`
 - `testDifferencePersistsAndMismatchRecoveryOnlyChecksOneBody`
-- `testCountdownChecksFreshnessWhenItPlansAFuturePublicNotice`
+- `testAPublicNoticeIsPlannedEvenAfterItsSourceCheckIsADayOld`
 - `testCountdownDistinguishesAnActiveSourceCheckFromUnknownAndFailure`

@@ -261,6 +261,25 @@ final class SchoolEventsSourceModelTests: XCTestCase {
         XCTAssertEqual(f.network.unexpected, 0)
     }
 
+    /// The first request a day after the last check returns the old result and starts the check.
+    func testCheckingWithAnOldResultIsAskedAgainAfterAMinuteWithoutAWarning() async throws {
+        let f = try Fixture(), clock = RetryClock()
+        defer { f.clean(); clock.cancel() }
+        f.model = f.makeModel(waitForSourceRetry: clock.wait); f.model.loadIfNeeded()
+        f.network.checking = true; f.network.stale = true
+        await f.model.checkSource(year: 2032)?.value
+        try await pendingRetry(clock)
+        let store = try SchoolEventsStore(root: f.root.appendingPathComponent("SchoolEventsAPI"))
+        XCTAssertEqual(try store.loadRefreshState(year: 2032)?.followUpAt, f.now.addingTimeInterval(60))
+        XCTAssertNil(try store.loadRefreshState(year: 2032)?.source.firstFailureAt)
+        XCTAssertFalse(try XCTUnwrap(f.model.sourcePresentation(year: 2032)).warning)
+        f.network.checking = false; f.network.stale = false
+        try await finishRetry(f, clock)
+        XCTAssertEqual(f.network.count(path: "/events/source-status", year: 2032), 2)
+        XCTAssertFalse(try XCTUnwrap(f.model.sourcePresentation(year: 2032)).warning)
+        XCTAssertEqual(f.network.unexpected, 0)
+    }
+
     func testManualCheckingFollowsUpWithinSixtySecondsDuringEachPriorFailureBackoff() async throws {
         for failures in 1...3 {
             let f = try Fixture(), clock = RetryClock()
@@ -818,7 +837,7 @@ extension SchoolEventsSourceModelTests {
         XCTAssertEqual(f.network.count(path: "/events/source-status", year: 2032), 3)
     }
 
-    func testCountdownChecksFreshnessWhenItPlansAFuturePublicNotice() async throws {
+    func testAPublicNoticeIsPlannedEvenAfterItsSourceCheckIsADayOld() async throws {
         let f = try Fixture()
         defer { f.clean() }
         f.network.successAt = "2032-05-01T03:04:05Z"
@@ -834,18 +853,16 @@ extension SchoolEventsSourceModelTests {
         let preferences = CountdownPreferences(notifications: true, reminders: [.init(daysBefore: 1, hour: 20, minute: 0)])
         let id = UUID()
         func card(at now: Date) -> CountdownCard {
-            let evidence = f.model.countdownSourceEvidence(year: 2032, at: now)
-            return CountdownCard(id: id, title: date.title, dates: date, preferences: preferences,
-                availability: evidence.availability, reference: reference, publicSourceFreshUntil: evidence.freshUntil)
+            CountdownCard(id: id, title: date.title, dates: date, preferences: preferences,
+                availability: f.model.countdownSourceState(year: 2032, at: now), reference: reference)
         }
         XCTAssertEqual(card(at: beforeLimit).availability, .available)
         let reservation = try XCTUnwrap(CountdownNotice.planned(for: [card(at: beforeLimit)], at: beforeLimit).first)
         XCTAssertEqual(reservation.fireAt, try XCTUnwrap(due.addingDays(-1)?.dateInJapan(hour: 20)))
         XCTAssertGreaterThan(reservation.fireAt, limit)
-        XCTAssertTrue(reservation.canReserve(at: beforeLimit))
-        XCTAssertFalse(reservation.canReserve(at: limit))
+        XCTAssertTrue(reservation.canReserve(at: limit))
         XCTAssertEqual(card(at: limit).availability, .sourcePending)
-        XCTAssertTrue(CountdownNotice.planned(for: [card(at: limit)], at: limit).isEmpty)
+        XCTAssertEqual(CountdownNotice.planned(for: [card(at: limit)], at: limit), [reservation])
         XCTAssertEqual(f.network.unexpected, 0)
     }
 
@@ -869,8 +886,7 @@ extension SchoolEventsSourceModelTests {
         defer { restored.cancel() }
         XCTAssertEqual(restored.countdownSourceState(year: 2032, at: f.now), .sourcePending)
         for status: CountdownAvailability in [.sourcePending, .sourceChecking, .sourceCheckFailed, .sourceDifference] {
-            XCTAssertFalse(status.allowsNotification)
-            XCTAssertTrue(status.presentsDatesOnHome)
+            XCTAssertTrue(status.usesSavedDates)
         }
     }
 }

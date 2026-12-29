@@ -6,7 +6,8 @@ import UserNotifications
 
 @MainActor
 final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
-    static let updateIdentifiers = ["takupoke.changes", "takupoke.exam", "takupoke.examReturn"]
+    static let updateIdentifiers = ScheduleUpdateNotice.Kind.allCases.flatMap(\.identifiers)
+    private static let previousPeriodKey = "scheduleNoticesOfPreviousPeriodRemain"
 
     enum Status: Equatable {
         case confirmingCancellation, saveFailed, awaitingMaterials, unsupportedFormat, loadFailed, deliveryFailed, unconfirmedDelivery
@@ -88,6 +89,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let mapping: @MainActor () -> SchoolNames?
         let specials: [String: String]
         let availability: ScheduleNotificationSnapshot.Availability
+        let readState: ScheduleNotificationSnapshot.ReadState
         let period: SchoolDataPeriod
     }
 
@@ -101,6 +103,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let changeScope: @MainActor () async -> ScheduleNotificationSnapshot.ChangeScope?
         let specials: [String: String]
         let availability: ScheduleNotificationSnapshot.Availability
+        let readState: ScheduleNotificationSnapshot.ReadState
         let period: SchoolDataPeriod
     }
 
@@ -177,7 +180,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     }
 
     private func disableNotifications(changes: Bool) async {
-        let ids = changes ? ["takupoke.changes"] : ["takupoke.exam", "takupoke.examReturn"]
+        let ids = Self.identifiers(changes: changes)
         guard let worker = reconcileTask else { clearDisabledNotifications(ids); return }
         // Remove notices already in the center even when the in-flight add
         // cannot finish. Remove again once that write has actually stopped.
@@ -191,10 +194,15 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         }
     }
 
+    private static func identifiers(changes: Bool) -> [String] {
+        ScheduleUpdateNotice.Kind.allCases.filter { ($0 == .changes) == changes }.flatMap(\.identifiers)
+    }
+
     private func finishDeferredNotificationRemovals() {
+        let changes = Self.identifiers(changes: true)
         let ids = Self.updateIdentifiers.filter { id in
             disabledNotificationsAwaitingWrite.contains(id) &&
-                (id == "takupoke.changes" ? !changesEnabled : !specialsEnabled)
+                (changes.contains(id) ? !changesEnabled : !specialsEnabled)
         }
         disabledNotificationsAwaitingWrite.removeAll()
         if status == .confirmingCancellation { status = nil }
@@ -217,12 +225,12 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
     }
 
     func removeSpecialSchedule(_ kind: SpecialScheduleKind) {
-        let key = kind.rawValue, identifier = "takupoke." + key
+        let key = kind.rawValue, notice: ScheduleUpdateNotice.Kind = kind == .exam ? .exam : .examReturn
         latestRevision = UUID()
         pending = nil
         lastSpecialRemoval[key] = latestRevision
         specialComparisonsToReset.insert(key)
-        removeUpdateNotifications([identifier])
+        removeUpdateNotifications(notice.identifiers)
         if openedUpdate?.kind.rawValue == key { openedUpdate = nil }
         do {
             let file = try storageFile()
@@ -363,19 +371,28 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         pending = nil
         preparedChanges = nil
         preparedVisibility = nil
-        guard await reconcileTask?.stop() != false, !Task.isCancelled else { return false }
+        // Work that still waits for iOS belongs to the earlier generation and no longer uses the comparison.
         baseline = nil
         loaded = false
-        return true
+        return await reconcileTask?.stop() != false && !Task.isCancelled
     }
 
-    func resetForRetention() async -> Bool {
-        guard await suspendForUnavailableData() else { return false }
+    /// The new half-year does not wait for iOS. What it did not remove yet is removed before the next notice.
+    func resetForRetention() async {
+        UserDefaults.standard.set(true, forKey: Self.previousPeriodKey)
+        guard await suspendForUnavailableData() else { return }
+        _ = await removeNoticesOfPreviousPeriod()
+    }
+
+    private func removeNoticesOfPreviousPeriod() async -> Bool {
+        guard UserDefaults.standard.bool(forKey: Self.previousPeriodKey) else { return true }
         let identifiers = Self.updateIdentifiers
-        return await retentionRemovals.run(.all, identifiers: identifiers) { [center] in
+        guard await retentionRemovals.run(.all, identifiers: identifiers, { [center] in
             center.removePendingNotificationRequests(withIdentifiers: identifiers)
             center.removeDeliveredNotifications(withIdentifiers: identifiers)
-        }
+        }) else { return false }
+        UserDefaults.standard.removeObject(forKey: Self.previousPeriodKey)
+        return true
     }
 
     func reconcile(state: MaterialLibraryState, records: [SpecialScheduleKind: SpecialScheduleRecord],
@@ -395,12 +412,20 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         var availability = ScheduleNotificationSnapshot.availability(materialsReady: materialsReady, specialsReady: specialsReady,
             state: state, records: records, sources: sources)
         if accepted == nil && availability.changes == .available { availability.changes = .unavailable }
+        let readState = ScheduleNotificationSnapshot.readState(materialsReady: materialsReady, specialsReady: specialsReady, state: state,
+            schoolYear: year, sources: sources, acceptedChanges: accepted, acceptedSpecials: specials,
+            classes: selectedClasses, today: .today())
         let document = state.record(for: .changes).map { ($0.source.selectionID ?? $0.storedName) + "/" + $0.digest }
         pending = Request(changeDocument: document, personalEdit: state.changeAnalysis?.personalEdit == true, revision:latestRevision,
                           accepted: accepted, undonePersonalRows: Set(state.changeAnalysis?.undonePersonalNoticeFingerprints ?? []),
                           manualEvidence: state.changeAnalysis?.manualNoticeEvidence, mapping: mapping, specials: specials,
-                          availability: availability, period: period)
+                          availability: availability, readState: readState, period: period)
         await drainPending()
+    }
+
+    private var selectedClasses: Set<String> {
+        Set((UserDefaults.standard.string(forKey: "timetableSelectedClasses") ?? "")
+            .split(separator: "|").map { ChangeNormalizer.canonicalClassName(String($0)) })
     }
 
     private func drainPending() async {
@@ -463,7 +488,8 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         let unresolved = request.accepted.flatMap { $0.isPartial ? PendingChangeCoverage($0.pendingTargets) : nil }
         return Input(changeDocument: request.changeDocument, personalEdit: request.personalEdit, revision: request.revision,
                      changes: prepared?.changes, unresolvedChanges: unresolved, undonePersonalRows: request.undonePersonalRows,
-                     changeScope: scope, specials: request.specials, availability: request.availability, period: request.period)
+                     changeScope: scope, specials: request.specials, availability: request.availability,
+                     readState: request.readState, period: request.period)
     }
 
     /// The prepared rows shown under the current names and art elective. A choice replaced in the meantime must not decide with
@@ -562,12 +588,13 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             for kind in SpecialScheduleKind.allCases where specialComparisonsToReset.contains(kind.rawValue) {
                 next.removeSpecialSchedule(kind)
             }
-            let classes = Set((UserDefaults.standard.string(forKey: "timetableSelectedClasses") ?? "")
-                .split(separator: "|").map { ChangeNormalizer.canonicalClassName(String($0)) })
+            let previous = next
             next = try next.reconciling(changes: input.changes, specials: input.specials, availability: input.availability,
-                today: .today(), classes: classes, changesEnabled: changesEnabled && allowed, specialsEnabled: specialsEnabled && allowed,
+                today: .today(), classes: selectedClasses, changesEnabled: changesEnabled && allowed, specialsEnabled: specialsEnabled && allowed,
                 changeDocument: input.changeDocument, personalEdit: input.personalEdit, scope: scope,
                 unresolved: input.unresolvedChanges, undonePersonalRows: input.undonePersonalRows)
+            next.noteUnreadableUpdates(input.readState, previous: previous, changesEnabled: changesEnabled && allowed,
+                                       specialsEnabled: specialsEnabled && allowed)
             guard operation == generation, input.period == SchoolDataPeriod.current(),
                   UIApplication.shared.isProtectedDataAvailable else { return }
             try Task.checkCancellation()
@@ -576,16 +603,20 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             // can be retried without recomputing or losing the data difference.
             if next != baseline { try save(next, to: file) }
             specialComparisonsToReset.removeAll()
-            func enabled(_ kind: String) -> Bool { kind == "changes" ? changesEnabled : specialsEnabled }
+            // A removal that iOS answers later must not take a new notice with it.
+            guard await removeNoticesOfPreviousPeriod(), mayContinue() else { return }
+            func enabled(_ kind: String) -> Bool { kind.hasSuffix("changes") ? changesEnabled : specialsEnabled }
             var failedKinds: [String] = []
-            for kind in ["changes", "exam", "examReturn"] {
-                guard enabled(kind), input.availability.state(for: kind) == .available,
+            for (kind, source) in ScheduleUpdateNotice.Kind.allCases.map({ ($0.rawValue, $0.rawValue) }) +
+                ScheduleUpdateNotice.Kind.allCases.map({ ($0.unreadableKey, $0.rawValue) }) {
+                guard enabled(kind), kind != source || input.availability.state(for: kind) == .available,
                       var notice = next.pending[kind] else { continue }
                 try Task.checkCancellation()
                 guard operation == generation, input.period == SchoolDataPeriod.current(),
                       UIApplication.shared.isProtectedDataAvailable else { return }
-                guard let queued = await Self.readPending(from:center),
-                      let deliveredNotifications = await Self.readDelivered(from:center) else { return }
+                // These lists only prevent a second notice. An update is sent even if iOS does not return them.
+                let queued = await Self.readPending(from:center) ?? []
+                let deliveredNotifications = await Self.readDelivered(from:center) ?? []
                 let currentScope = kind == "changes" ? await input.changeScope() : nil
                 try Task.checkCancellation()
                 guard mayContinue() else { return }
@@ -598,14 +629,12 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 // Selection or midnight may change while the notification service
                 // suspends. Revalidate the exact slots immediately before delivery.
                 if kind == "changes" {
-                    let currentClasses = Set((UserDefaults.standard.string(forKey:"timetableSelectedClasses") ?? "")
-                        .split(separator:"|").map { ChangeNormalizer.canonicalClassName(String($0)) })
                     guard latestRevision == input.revision else { return }
                     // Save any earlier acknowledgement before a new notice takes
                     // the shared Notification Center identifier.
                     next.acknowledgeHeldChanges(acceptedRevisions: acceptedRevisions)
                     let valid = next.validTargets(notice.changeTargets ?? [], in: input.changes ?? [], today: .today(),
-                                                    classes: currentClasses, scope: currentScope)
+                                                    classes: selectedClasses, scope: currentScope)
                     let targets = next.undeliveredTargets(valid, acceptedRevisions: acceptedRevisions)
                     if targets.isEmpty { next.pending.removeValue(forKey:kind); try save(next,to:file); continue }
                     notice = try changeNotice(targets); next.pending[kind] = notice; try save(next,to:file)
@@ -617,9 +646,9 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
                 if !alreadySent {
                     // A setting may change while this write is in the OS.
                     // Clean up this identifier before the next kind can wait.
-                    let previousRemoval = lastSpecialRemoval[kind]
+                    let previousRemoval = lastSpecialRemoval[source]
                     defer {
-                        if !enabled(kind) || lastSpecialRemoval[kind] != previousRemoval {
+                        if !enabled(kind) || lastSpecialRemoval[source] != previousRemoval {
                             removeUpdateNotifications([identifier])
                         }
                     }
@@ -662,20 +691,23 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
             content.title = String(localized: "時間割変更があります", comment: "Title of a notification about updated timetable changes")
             content.body = String(localized: "\(notice.count)件の時間割変更を確認してください。",
                 comment: "Body of a timetable change notification, with the count of changes")
-        case "exam":
+        case "unreadable.changes":
+            content.title = String(localized: "時間割変更が更新されました", comment: "Title of a notification about an updated timetable changes file that could not be read completely")
+        case "exam", "unreadable.exam":
             content.title = String(localized: "試験時間割が更新されました", comment: "Title of an exam timetable update notification")
         default:
             content.title = String(localized: "試験返却時間割が更新されました", comment: "Title of an exam return timetable update notification")
         }
-        if kind != "changes" {
+        if kind.hasPrefix("unreadable.") {
+            content.body = String(localized: "読み取れない部分があります。元のファイルを確認してください。",
+                comment: "Body of a notification about an updated timetable file that could not be read completely")
+        } else if kind != "changes" {
             content.body = String(localized: "時間割で更新内容を確認してください。", comment: "Body of an exam or exam return timetable update notification")
         }
         var information: [String: Any] = ["revision": notice.fingerprint]
         if kind == "changes", let targets = notice.changeTargets, let document = baseline?.changeDocument {
             information["document"] = ScheduleUpdateNotice.digest(document)
-            let classes = Set((UserDefaults.standard.string(forKey: "timetableSelectedClasses") ?? "")
-                .split(separator: "|").map { ChangeNormalizer.canonicalClassName(String($0)) })
-            information["selectedClassesVersion"] = ScheduleUpdateNotice.selectedClassesRevision(classes,
+            information["selectedClassesVersion"] = ScheduleUpdateNotice.selectedClassesRevision(selectedClasses,
                 international: UserDefaults.standard.bool(forKey: "timetableInternationalStudent"),
                 mappingRevision: baseline?.changeVisibility?.mappingRevision ?? "no-mapping")
             information["targetDays"] = Array(Set(targets.map(\.date)).sorted().prefix(366))
@@ -684,7 +716,7 @@ final class ScheduleNotifications: NSObject, ObservableObject, UNUserNotificatio
         content.sound = .default
         let identifier = "takupoke." + kind
         try await notificationWriter.add(identifier: identifier, revision: revision, responseUnconfirmed: { [weak self] in
-            guard let self, kind == "changes" ? self.changesEnabled : self.specialsEnabled else { return }
+            guard let self, kind.hasSuffix("changes") ? self.changesEnabled : self.specialsEnabled else { return }
             self.status = .unconfirmedDelivery
         }) {
             try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))

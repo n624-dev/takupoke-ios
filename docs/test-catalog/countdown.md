@@ -1,7 +1,7 @@
 # カウントダウン・日付・通知・保存
 
 対応関係・宣言名・実行方法のSHA-256：
-`f4ee419f3d19ad9bfb10017a319b0e0d9c08091743e267c4e7315295fae5c25d`
+`9316dd8b0739c6c659849ab2877017afc7f2dd832347c45a405ac55565809e28`
 
 環境：Linux Swift／iOS 26.5・27.0シミュレータ
 
@@ -19,11 +19,11 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 ## [tests/CountdownTests.swift](../../tests/CountdownTests.swift)
 
 - `testEventIndexReusesOnlyEqualPayloadsAndTracksCompleteYears`
-- `testReservationPriorityUsesOnlyObservedSlotsAndExpiresPublicProofBeforeAddition`
+- `testReservationPriorityUsesOnlyObservedSlots`
 - `testJapaneseCalendarPhaseCoversLeapDayYearBoundaryAndSplitRanges`
 - `testHomeFilteringAndProgressDoNotDependOnReservation`
-- `testNoticeIndexRequiresCurrentEvidenceEvenForTheSameTarget`
-- `testNotificationDeadlineAndSourcePauseApplyOnlyToTheirOwnTargets`
+- `testNoticeIndexFollowsTheAvailabilityOfTheSameTarget`
+- `testNotificationDeadlineAppliesOnlyToItsTargetAndAReplacedSourceKeepsItsNotices`
 - `testCountdownsOfLaterDaysGoOnToTheNextExam`
 - `testAutomaticClassExamReservesEveryDayWithoutReplacingTodaysCard`
 - `testSchoolAutomaticPlansLaterPeriodsAndHonorsFixedAndUnconfirmedEvents`
@@ -43,6 +43,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 - `testProgressLabelDistinguishesDefaultAndWhitespaceAcrossStorage`
 - `testCustomOriginFollowsExamIdentityWithoutChangingNotificationDates`
 - `testClassExamDistinguishesAbsentUnloadedAndUnconfirmedChanges`
+- `testUncertainDatesAreNotifiedWithTheirNoteAndUnreadableDatesKeepReservations`
 - `testClassExamHoldsAfterFailedFirstChangeAcquisitionAcrossReopen`
 - `testClassExamUsesAcceptedSlotsVisibilityAndAppliedChanges`
 - `testClassExamSubjectsAndCommonClockUseTheConfirmedSharedLessonProjection`
@@ -53,6 +54,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 - `testNewSchoolYearStopsAutomaticChecksButKeepsSavedEventsAndManualRefresh`
 - `testEndedComparisonClearsTheWaitWithoutRetriesOrLosingEvents`
 - `testCheckingAutomaticallyBecomesMatchedWithoutFetchingEventsAgain`
+- `testCheckingWithAnOldResultIsAskedAgainAfterAMinuteWithoutAWarning`
 - `testManualCheckingFollowsUpWithinSixtySecondsDuringEachPriorFailureBackoff`
 - `testManualCancellationDoesNotImmediatelyRestartExpiredAutomaticBodyRequest`
 - `testManualSchoolEventsCancellationAfterJoiningStatusAlsoStopsTheBodyRequest`
@@ -71,7 +73,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=countdown bash tools/test-app-ui.sh
 - `testV2MigrationUsesAnIndependentValidatorAndPreservesV1UntilValidatedSave`
 - `testBodyTimeoutBackoffAndRepeated200RespectPersistedConfirmation`
 - `testDifferencePersistsAndMismatchRecoveryOnlyChecksOneBody`
-- `testCountdownChecksFreshnessWhenItPlansAFuturePublicNotice`
+- `testAPublicNoticeIsPlannedEvenAfterItsSourceCheckIsADayOld`
 - `testCountdownDistinguishesAnActiveSourceCheckFromUnknownAndFailure`
 
 ## [tests/ui/ApplicationChecks+Events.swift](../../tests/ui/ApplicationChecks+Events.swift)

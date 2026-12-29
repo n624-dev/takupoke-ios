@@ -555,7 +555,7 @@ print("Verified actual stale/missing/review callback rejection and current callb
         stopping = application.split("private func stopPrivateWork(")[1].split("func recoverRetention()")[0]
         self.assertIn("recovery.cancel()", stopping)
 
-    def test_retention_waits_for_confirmed_notifications_before_advancing_or_resetting_marker(self):
+    def test_retention_advances_once_even_if_ios_does_not_answer_the_notification_removal(self):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:
             self.skipTest("Swift required to execute the production retention lifecycle")
@@ -580,7 +580,7 @@ struct SchoolDataPeriod: Equatable {
 }
 @MainActor struct SchoolDataRetention {
     let root: URL
-    enum Failure: Error, Equatable { case invalidMarker, cleanup; case notificationCleanup(recoveringInvalidMarker:Bool) }
+    enum Failure: Error, Equatable { case invalidMarker, cleanup }
     static let privatePaths = ["fictional-private"]
     static var installed: SchoolDataPeriod? = .init(half:1)
     static var corrupt = false, replaced = 0, quarantined = 0
@@ -616,17 +616,15 @@ enum WidgetSnapshotStore {
     func resetForRetention() { resets += 1 }
 }
 @MainActor final class UpdateNotifications {
-    var response = true
-    func suspendForUnavailableData() async -> Bool { response }
-    func resetForRetention() async -> Bool { response }
+    var resets = 0
+    func suspendForUnavailableData() async -> Bool { true }
+    func resetForRetention() async { resets += 1 }
 }
 @MainActor final class Countdown {
     var response = false
-    var includesDelivered = [Bool]()
-    func expirePrivateNotices(removeDelivered: Bool) async -> Bool {
-        includesDelivered.append(removeDelivered)
-        return response
-    }
+    var expired = 0, hidden = 0
+    @discardableResult func expirePrivateNotices() async -> Bool { expired += 1; return response }
+    func hidePrivateCards() { hidden += 1 }
 }
 @MainActor final class Application {
     let testRoot: URL
@@ -657,7 +655,7 @@ STOP
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:root) }
         try Data("fictional".utf8).write(to:root.appendingPathComponent("fictional-private"))
-        for (corrupt, countdownResponds, updatesRespond) in [(false,false,true), (true,false,true), (false,true,false), (true,true,false)] {
+        for (corrupt, countdownResponds) in [(false,false), (true,false), (false,true), (true,true)] {
             SchoolDataRetention.installed = .init(half:1)
             SchoolDataRetention.corrupt = corrupt
             SchoolDataRetention.replaced = 0
@@ -665,33 +663,26 @@ STOP
             SchoolDataRetention.quarantined = 0
             let app = Application(root:root)
             app.countdown.response = countdownResponds
-            app.notifications.response = updatesRespond
-            let blocked = await app.prepare()
-            precondition(!blocked && !app.ready && app.loadedPeriod == nil && !app.preparing)
-            precondition(app.retentionFailure && app.retentionFailureReason == .notificationCleanup(recoveringInvalidMarker:corrupt))
-            precondition(app.canRecoverRetention == corrupt)
-            precondition(SchoolDataRetention.corrupt == corrupt)
-            precondition(SchoolDataRetention.installed?.half == 1 && SchoolDataRetention.replaced == 0)
-            precondition(SchoolDataRetention.quarantined == 0 && app.materials.resumed == 0)
-            precondition(app.account.closed == 1 && app.materials.closed == 1 && app.specialSchedules.closed == 1)
-            precondition(app.schoolEvents.resets == 1 && app.mappings.resets == 1 && app.syllabus.resets == 1)
-            precondition(app.links.resets == 1 && app.times.resets == 1 && app.countdown.includesDelivered == [true])
-            app.countdown.response = true
-            app.notifications.response = true
             app.scenePhase = .background
             app.boundaryTick()
-            precondition(app.scheduled == nil && !app.ready)
+            precondition(app.scheduled == nil && SchoolDataRetention.replaced == 0)
             app.scenePhase = .active
             app.boundaryTick()
             precondition(app.scheduled != nil)
             await app.scheduled?.value
-            precondition(app.ready && !app.retentionFailure && app.retentionFailureReason == nil)
+            precondition(app.ready && !app.retentionFailure && app.retentionFailureReason == nil && !app.canRecoverRetention)
             precondition(app.loadedPeriod?.half == 2 && app.retentionNotice == !corrupt && !app.preparing)
             precondition((app.recoveredRetention != nil) == corrupt)
             precondition(SchoolDataRetention.replaced == 1 && SchoolDataRetention.quarantined == (corrupt ? 1 : 0))
-            // #251: the widgets' snapshot is removed on the switch (again on each retried attempt).
-            precondition(WidgetSnapshotStore.removed >= 1)
-            precondition(app.countdown.includesDelivered == [true,true])
+            precondition(app.account.closed == 1 && app.materials.closed == 1 && app.specialSchedules.closed == 1)
+            precondition(app.schoolEvents.resets == 1 && app.mappings.resets == 1 && app.syllabus.resets == 1)
+            precondition(app.links.resets == 1 && app.times.resets == 1)
+            precondition(app.countdown.expired == 1 && app.countdown.hidden == 0 && app.notifications.resets == 1)
+            // #251: the widgets' snapshot is removed on the switch.
+            precondition(WidgetSnapshotStore.removed == 1)
+            app.boundaryTick()
+            await app.scheduled?.value
+            precondition(app.ready && SchoolDataRetention.replaced == 1 && app.countdown.expired == 1)
         }
     }
 }

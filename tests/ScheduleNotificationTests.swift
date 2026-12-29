@@ -751,6 +751,94 @@ final class ScheduleNotificationTests: XCTestCase {
         XCTAssertFalse(prepared.matches(analysis(resolved.records, at: parsed.addingTimeInterval(1))))
     }
 
+    func testAnUpdatedFileThatCannotBeReadIsAnnouncedOnce() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        typealias Kind = ScheduleUpdateNotice.Kind
+        func note(_ previous: Snapshot, _ current: Snapshot.ReadState, changes: Bool = true, specials: Bool = true) -> Snapshot {
+            var next = previous
+            next.noteUnreadableUpdates(current, previous: previous, changesEnabled: changes, specialsEnabled: specials)
+            return next
+        }
+        for kind in Kind.allCases {
+            func file(_ digest: String, readable: Bool) -> Snapshot.ReadState {
+                .init(files: [kind: .init(digest: digest, readable: readable)], unresolvedRows: readable && kind == .changes ? [] : nil)
+            }
+            XCTAssertTrue(note(.init(), file("a", readable: false)).pending.isEmpty, "The first file is not an update")
+            let read = note(.init(), file("a", readable: true))
+            XCTAssertTrue(note(read, file("a", readable: false)).pending.isEmpty, "Only the app changed")
+            XCTAssertEqual(note(read, .init()), read, "A file that is still being read decides nothing")
+            var failed = note(read, file("b", readable: false))
+            XCTAssertEqual(failed.pending, [kind.unreadableKey: .init(fingerprint: "b", count: 1)])
+            XCTAssertEqual(note(failed, file("b", readable: false)).pending, failed.pending, "An unsent notice stays")
+            failed.pending = [:]
+            failed = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(failed))
+            XCTAssertTrue(note(failed, file("b", readable: false)).pending.isEmpty)
+            XCTAssertEqual(note(failed, file("c", readable: false)).pending[kind.unreadableKey]?.fingerprint, "c")
+            XCTAssertTrue(note(note(read, file("b", readable: false)), file("b", readable: true)).pending.isEmpty)
+            let off = note(read, file("b", readable: false), changes: kind != .changes, specials: kind == .changes)
+            XCTAssertTrue(off.pending.isEmpty)
+            XCTAssertTrue(note(off, file("b", readable: false)).pending.isEmpty)
+            let removed = note(failed, .init(absent: [kind]))
+            XCTAssertTrue(note(removed, file("d", readable: false)).pending.isEmpty)
+            // A record of an earlier version knows only the last file that was read.
+            var earlier = Snapshot()
+            if kind == .changes { earlier.changeDocument = "fictional/a" } else { earlier.specialDigests = [kind.rawValue: "a"] }
+            XCTAssertTrue(note(earlier, file("a", readable: false)).pending.isEmpty)
+            XCTAssertEqual(note(earlier, file("b", readable: false)).pending[kind.unreadableKey]?.fingerprint, "b")
+            XCTAssertEqual(ScheduleUpdateNotice(identifier: kind.unreadableIdentifier, revision: nil)?.kind, kind)
+        }
+    }
+
+    func testARowWithoutDecidedClassesIsAnnouncedOnceWhileItStaysInLaterFiles() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        func note(_ previous: Snapshot, _ digest: String, _ rows: [(String, Bool)]) -> Snapshot {
+            var next = previous
+            next.pending = [:]
+            next.noteUnreadableUpdates(.init(files: [.changes: .init(digest: digest, readable: true)],
+                unresolvedRows: rows.map { .init(fingerprint: $0.0, concernsUser: $0.1) }),
+                previous: previous, changesEnabled: true, specialsEnabled: false)
+            return next
+        }
+        let key = ScheduleUpdateNotice.Kind.changes.unreadableKey
+        let first = note(.init(), "a", [("row 1", true)])
+        XCTAssertTrue(first.pending.isEmpty)
+        XCTAssertTrue(note(first, "b", [("row 1", true)]).pending.isEmpty)
+        XCTAssertTrue(note(first, "b", [("row 1", true), ("row 2", false)]).pending.isEmpty)
+        let second = note(first, "b", [("row 1", true), ("row 2", true)])
+        XCTAssertEqual(second.pending[key]?.fingerprint, "b")
+        XCTAssertTrue(note(second, "c", [("row 2", true)]).pending.isEmpty)
+    }
+
+    func testReadStateLeavesOutFilesThatAreStillBeingRead() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        let today = try XCTUnwrap(SchoolDate(iso8601: "2032-05-24"))
+        var state = MaterialLibraryState()
+        func read(_ sources: [SpecialScheduleKind: SpecialScheduleSource] = [:], accepted: ChangeAnalysis? = nil) -> Snapshot.ReadState {
+            Snapshot.readState(materialsReady: true, specialsReady: true, state: state, schoolYear: 2032, sources: sources,
+                               acceptedChanges: accepted, acceptedSpecials: [:], classes: ["1_1"], today: today)
+        }
+        XCTAssertEqual(read(), .init(absent: [.changes, .exam, .examReturn]))
+        XCTAssertEqual(Snapshot.readState(materialsReady: false, specialsReady: false, state: state, schoolYear: 2032, sources: [:],
+            acceptedChanges: nil, acceptedSpecials: [:], classes: [], today: today), .init())
+        state.records = [.init(kind: .changes, source: .init(grant: nil, childName: nil), originalName: "fictional.xlsx",
+            storedName: "fictional.xlsx", byteCount: 10, digest: "fictional", sourceModifiedAt: nil, acquiredAt: Date())]
+        var exam = SpecialScheduleSource(kind: .exam, originalName: "fictional.pdf", storedName: "fictional.pdf", byteCount: 10,
+                                         digest: "fictional-exam", acquiredAt: Date(), attemptParserVersion: SpecialScheduleAnalysis.parserVersion)
+        XCTAssertEqual(read([.exam: exam]), .init(absent: [.examReturn]))
+        for (code, settled) in [(ChangeParseError.Code.headers, true), (.cancelled, false), (.storage, false)] {
+            state.changeParseAttempt = .init(date: Date(), sourceDigest: "fictional", defaultYear: 2032,
+                failure: .init(code: code), parserVersion: ChangeAnalysis.parserVersion)
+            XCTAssertEqual(read([.exam: exam]).files[.changes], settled ? .init(digest: "fictional", readable: false) : nil)
+        }
+        exam.failure = .init(code: .unsupported)
+        XCTAssertEqual(read([.exam: exam]).files[.exam], .init(digest: "fictional-exam", readable: false))
+        exam.attemptParserVersion = SpecialScheduleAnalysis.parserVersion - 1
+        XCTAssertNil(read([.exam: exam]).files[.exam])
+        let analysis = ChangeAnalysis(sourceDigest: "fictional", sourceName: "fictional.xlsx", defaultYear: 2032, parsedAt: Date(), records: [])
+        XCTAssertEqual(read(accepted: analysis).files[.changes], .init(digest: "fictional", readable: true))
+        XCTAssertEqual(read(accepted: analysis).unresolvedRows, [])
+    }
+
     func testInvalidDateCannotNotify() {
         let saved = ScheduleNotificationSnapshot(changes: [])
         XCTAssertEqual(saved.changeCount(comparedWith: [change("a", date: "invalid")], today: today, classes: ["3_XY"]), 0)

@@ -21,6 +21,10 @@ struct ScheduleUpdateNotice: Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {
         case changes, exam, examReturn
         var identifier: String { "takupoke." + rawValue }
+        /// The key and the identifier of the notice about an updated file that could not be read completely.
+        var unreadableKey: String { "unreadable." + rawValue }
+        var unreadableIdentifier: String { "takupoke." + unreadableKey }
+        var identifiers: [String] { [identifier, unreadableIdentifier] }
     }
 
     enum Edition: Equatable { case same, replaced, unavailable }
@@ -33,7 +37,7 @@ struct ScheduleUpdateNotice: Equatable, Sendable {
 
     init?(identifier: String, revision: String?, documentRevision: String? = nil,
           classRevision: String? = nil, days: [String] = []) {
-        guard let kind = Kind.allCases.first(where: { $0.identifier == identifier }) else { return nil }
+        guard let kind = Kind.allCases.first(where: { $0.identifiers.contains(identifier) }) else { return nil }
         self.kind = kind
         self.revision = Self.verifiedRevision(revision)
         self.documentRevision = Self.verifiedRevision(documentRevision)
@@ -300,6 +304,10 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
     var heldChangeTargets: [ChangeTarget]? = nil
     var specialDigests: [String: String] = [:]
     var pending: [String: Pending] = [:]
+    /// The digest of the last file seen for each kind, whether it could be read or not.
+    var seenFiles: [String: String]? = nil
+    /// The rows without decided classes that were in the last changes file read.
+    var seenUnresolvedRows: [String]? = nil
     var formatVersion: Int? = currentFormat
 
     static func load(from file: URL) throws -> Self {
@@ -655,7 +663,93 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
 
     mutating func removeSpecialSchedule(_ kind: SpecialScheduleKind) {
         pending.removeValue(forKey: kind.rawValue)
+        if let notice = ScheduleUpdateNotice.Kind(rawValue: kind.rawValue) { pending.removeValue(forKey: notice.unreadableKey) }
         specialDigests.removeValue(forKey: kind.rawValue)
+        seenFiles?.removeValue(forKey: kind.rawValue)
+    }
+
+    /// The files selected now and what could not be read in them. Files that are still being read are left out.
+    struct ReadState: Equatable {
+        struct File: Equatable {
+            let digest: String
+            let readable: Bool
+        }
+        struct UnresolvedRow: Equatable {
+            let fingerprint: String
+            let concernsUser: Bool
+        }
+        var files: [ScheduleUpdateNotice.Kind: File] = [:]
+        /// Nil while the changes file is not read.
+        var unresolvedRows: [UnresolvedRow]? = nil
+        var absent: Set<ScheduleUpdateNotice.Kind> = []
+    }
+
+    static func readState(materialsReady: Bool, specialsReady: Bool, state: MaterialLibraryState, schoolYear: Int?,
+                          sources: [SpecialScheduleKind: SpecialScheduleSource], acceptedChanges: ChangeAnalysis?,
+                          acceptedSpecials: [String: String], classes: Set<String>, today: SchoolDate) -> ReadState {
+        var result = ReadState()
+        if materialsReady {
+            if let source = state.record(for: .changes) {
+                let attempt = state.changeParseAttempt
+                if let acceptedChanges {
+                    result.files[.changes] = .init(digest: source.digest, readable: true)
+                    result.unresolvedRows = acceptedChanges.pendingTargets.map { row in
+                        .init(fingerprint: ScheduleUpdateNotice.digest([row.date, row.period, row.original].joined(separator: "\u{0}")),
+                              concernsUser: SchoolDate(iso8601: row.date).map { $0 >= today } == true &&
+                                  classes.contains(where: row.scope.includes))
+                    }
+                } else if attempt?.matches(digest: source.digest, defaultYear: schoolYear) == true, let failure = attempt?.failure,
+                          failure.code != .cancelled, failure.code != .storage {
+                    result.files[.changes] = .init(digest: source.digest, readable: false)
+                }
+            } else { result.absent.insert(.changes) }
+        }
+        if specialsReady {
+            for (kind, notice) in [(SpecialScheduleKind.exam, ScheduleUpdateNotice.Kind.exam), (.examReturn, .examReturn)] {
+                guard let source = sources[kind] else { result.absent.insert(notice); continue }
+                if acceptedSpecials[kind.rawValue] != nil {
+                    result.files[notice] = .init(digest: source.digest, readable: true)
+                } else if source.attemptParserVersion == SpecialScheduleAnalysis.parserVersion, let failure = source.failure,
+                          failure.code != .cancelled, failure.code != .storage {
+                    result.files[notice] = .init(digest: source.digest, readable: false)
+                }
+            }
+        }
+        return result
+    }
+
+    /// Queues one notice for each updated file that could not be read completely. The first file of a kind and
+    /// a file that only a newer version of the app cannot read were not updated.
+    /// `previous` is the snapshot before this comparison.
+    mutating func noteUnreadableUpdates(_ current: ReadState, previous: Self, changesEnabled: Bool, specialsEnabled: Bool) {
+        for kind in ScheduleUpdateNotice.Kind.allCases {
+            let key = kind.unreadableKey, enabled = kind == .changes ? changesEnabled : specialsEnabled
+            if !enabled { pending.removeValue(forKey: key) }
+            if current.absent.contains(kind) {
+                pending.removeValue(forKey: key)
+                seenFiles?.removeValue(forKey: kind.rawValue)
+                if kind == .changes { seenUnresolvedRows = nil }
+            }
+            guard let file = current.files[kind] else { continue }
+            // Records of earlier versions have only the last file that could be read.
+            let known = previous.seenFiles?[kind.rawValue] ?? (kind == .changes
+                ? previous.changeDocument?.split(separator: "/").last.map(String.init) : previous.specialDigests[kind.rawValue])
+            let updated = known != nil && known != file.digest
+            if file.readable {
+                pending.removeValue(forKey: key)
+                if kind == .changes, let rows = current.unresolvedRows {
+                    // A row that stays undecided in later files is announced once.
+                    let new = rows.filter { !(seenUnresolvedRows ?? []).contains($0.fingerprint) }
+                    if enabled, updated, new.contains(where: \.concernsUser) {
+                        pending[key] = Pending(fingerprint: file.digest, count: 1)
+                    }
+                    seenUnresolvedRows = rows.map(\.fingerprint)
+                }
+            } else if updated {
+                pending[key] = enabled ? Pending(fingerprint: file.digest, count: 1) : nil
+            } else if pending[key]?.fingerprint != file.digest { pending.removeValue(forKey: key) }
+            seenFiles = (seenFiles ?? [:]).merging([kind.rawValue: file.digest]) { $1 }
+        }
     }
 
     static func acceptedChanges(in state: MaterialLibraryState) -> [ScheduleChange]? {

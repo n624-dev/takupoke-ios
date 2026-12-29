@@ -433,13 +433,13 @@ enum CountdownAvailability: Equatable {
         case .missingEvent:
             return NSLocalizedString("元の行事を確認できません。対象を選び直してください。", comment: "Countdown status for missingEvent.")
         case .sourcePending:
-            return NSLocalizedString("保存済みの版は元PDFとの一致が未確認です。通知は保留しています。", comment: "Countdown status for sourcePending.")
+            return NSLocalizedString("保存済みの版は元PDFとの一致が未確認です。保存済みの日程を使っています。", comment: "Countdown status for sourcePending.")
         case .sourceChecking:
-            return NSLocalizedString("元PDFとの一致を確認中です。通知は保留しています。", comment: "Countdown status for sourceChecking.")
+            return NSLocalizedString("元PDFとの一致を確認中です。保存済みの日程を使っています。", comment: "Countdown status for sourceChecking.")
         case .sourceCheckFailed:
-            return NSLocalizedString("元PDFとの一致を確認できませんでした。通知は保留しています。", comment: "Countdown status for sourceCheckFailed.")
+            return NSLocalizedString("元PDFとの一致を確認できませんでした。保存済みの日程を使っています。", comment: "Countdown status for sourceCheckFailed.")
         case .sourceDifference:
-            return NSLocalizedString("保存済みの版と元PDFに差異があります。通知は保留しています。", comment: "Countdown status for sourceDifference.")
+            return NSLocalizedString("保存済みの版と元PDFに差異があります。日程が変わった可能性があります。", comment: "Countdown status for sourceDifference.")
         case .noClass:
             return NSLocalizedString("時間割でクラスを選択してください。", comment: "Countdown status for noClass.")
         case .noExam:
@@ -455,15 +455,25 @@ enum CountdownAvailability: Equatable {
         case .previousResult:
             return NSLocalizedString("試験時間割は前回の正常な解析結果です。", comment: "Countdown status for previousResult.")
         case .changesUnavailable:
-            return NSLocalizedString("時間割変更を読み込めません。試験の通知は保留しています。", comment: "Countdown status for changesUnavailable.")
+            return NSLocalizedString("時間割変更を読み込めません。試験時間割の日程を使っています。", comment: "Countdown status for changesUnavailable.")
         case .changesUnconfirmed:
-            return NSLocalizedString("時間割変更の結果を確認中です。試験の通知は保留しています。", comment: "Countdown status for changesUnconfirmed.")
+            return NSLocalizedString("時間割変更の最新の内容は未確認です。保存済みの日程を使っています。", comment: "Countdown status for changesUnconfirmed.")
         }
     }
-    var allowsNotification: Bool { self == .available || self == .previousResult }
-    var presentsDatesOnHome: Bool {
-        self == .available || self == .sourcePending || self == .sourceChecking || self == .sourceCheckFailed || self == .sourceDifference ||
-            self == .previousResult || self == .changesUnconfirmed
+    /// Saved dates stay in use while they cannot be confirmed. Only a target that is known to be gone has none.
+    var usesSavedDates: Bool {
+        switch self {
+        case .available, .previousResult, .missingYear, .sourcePending, .sourceChecking, .sourceCheckFailed, .sourceDifference,
+             .changesUnavailable, .changesUnconfirmed: return true
+        case .loading, .missingEvent, .noClass, .noExam, .noDocument, .notAnalysed, .analysisFailed, .expired: return false
+        }
+    }
+    /// The dates cannot be read now, which does not mean that the exams are gone. Reservations made before stay.
+    var keepsReservations: Bool {
+        switch self {
+        case .loading, .missingYear, .notAnalysed, .analysisFailed, .changesUnavailable, .changesUnconfirmed: return true
+        default: return false
+        }
     }
 
     static func classExamInputIssue(in state: MaterialLibraryState, ready: Bool, failed: Bool,
@@ -475,6 +485,18 @@ enum CountdownAvailability: Equatable {
         }
         return state.changeAnalysis?.matches(record: source, defaultYear: schoolYear) == true
             ? nil : renewing ? .loading : .changesUnconfirmed
+    }
+}
+
+/// What a notification says when its date is known not to be certain.
+enum CountdownCaveat: String {
+    case dateMayHaveChanged, changesUnconfirmed
+
+    var notificationText: String {
+        switch self {
+        case .dateMayHaveChanged: return "日程が変わった可能性があります。アプリで確認してください。"
+        case .changesUnconfirmed: return "時間割変更は未確認です。アプリで確認してください。"
+        }
     }
 }
 
@@ -490,8 +512,13 @@ struct CountdownCard: Identifiable, Equatable {
     var evidence: String = ""
     var classScope: String?
     var examProgress: CountdownExamProgress?
-    var publicSourceFreshUntil: Date?
+    /// The exam timetable was replaced by a file whose dates are not known yet.
+    var sourceReplaced = false
 
+    var caveat: CountdownCaveat? {
+        if sourceReplaced || availability == .sourceDifference { return .dateMayHaveChanged }
+        return availability == .changesUnavailable || availability == .changesUnconfirmed ? .changesUnconfirmed : nil
+    }
     var targetKey: String { reference?.key ?? (expiry == nil ? id.uuidString : evidence) }
     var noticeTarget: CountdownNoticeTarget { .init(id: id, key: targetKey) }
     var isPrivate: Bool { expiry != nil }
@@ -503,7 +530,7 @@ struct CountdownCard: Identifiable, Equatable {
     }
 
     func isFinished(on today: SchoolDate) -> Bool {
-        availability.presentsDatesOnHome && dates?.phase(on: today) == .finished
+        availability.usesSavedDates && dates?.phase(on: today) == .finished
     }
 
     static func sorted(_ cards: [Self], today: SchoolDate) -> [Self] {
@@ -522,7 +549,7 @@ struct CountdownCard: Identifiable, Equatable {
 
     static func home(_ cards: [Self], today: SchoolDate) -> [Self] {
         Array(sorted(cards.filter { card in
-            guard card.preferences.showsOnHome, card.availability.presentsDatesOnHome, let dates = card.dates else { return false }
+            guard card.preferences.showsOnHome, card.availability.usesSavedDates, let dates = card.dates else { return false }
             return card.preferences.lookahead.includes(dates.phase(on: today))
         }, today: today).prefix(3))
     }
@@ -569,12 +596,12 @@ struct CountdownNotice: Equatable {
     let title: String
     let fireAt: Date
     let classScope: String?
-    var publicSourceFreshUntil: Date? = nil
+    var caveat: CountdownCaveat? = nil
     var targetID: UUID { target.id }
     var targetKey: String { target.key }
 
     func canReserve(at now: Date) -> Bool {
-        fireAt > now && publicSourceFreshUntil.map { now < $0 } != false
+        fireAt > now
     }
 
     static func identifier(for target: CountdownNoticeTarget, isPrivate: Bool, reminder: CountdownReminder) -> String {
@@ -584,8 +611,9 @@ struct CountdownNotice: Equatable {
         return scope + identity + "." + reminder.key
     }
 
-    static func holdsWhileLoading(identifier: String, storedScope: String?, currentScope: String,
-                                  activeReminderKeys: Set<String>, acceptsLegacy: Bool) -> Bool {
+    /// Whether a reservation for an exam of the selected class stays although its date cannot be read now.
+    static func keepsClassExam(identifier: String, storedScope: String?, currentScope: String,
+                               activeReminderKeys: Set<String>, acceptsLegacy: Bool) -> Bool {
         let automaticClassPrefix = privatePrefix + CountdownAutomatic.identity.uuidString + "."
         guard identifier.hasPrefix(automaticClassPrefix),
               let reminder = identifier.split(separator: ".").last,
@@ -593,7 +621,13 @@ struct CountdownNotice: Equatable {
         return storedScope.map { $0 == currentScope } ?? acceptsLegacy
     }
 
-    /// Targets are unique within a plan. Even a freshness-only change requires a new card.
+    static func keepsSchoolExam(identifier: String, activeReminderKeys: Set<String>) -> Bool {
+        guard identifier.hasPrefix(prefix + "personal." + CountdownAutomatic.identity.uuidString + "."),
+              let reminder = identifier.split(separator: ".").last else { return false }
+        return activeReminderKeys.contains(String(reminder))
+    }
+
+    /// Targets are unique within a plan. A change of only the availability also requires a new card.
     static func matchesIndex(_ index: [CountdownNoticeTarget: CountdownCard], cards: [CountdownCard]) -> Bool {
         index.count == cards.count && cards.allSatisfy { index[$0.noticeTarget] == $0 }
     }
@@ -601,15 +635,14 @@ struct CountdownNotice: Equatable {
     static func planned(for cards: [CountdownCard], at now: Date) -> [Self] {
         let today = TimetableDaySchedule.schoolDay(at: now)
         return cards.flatMap { card -> [Self] in
-            guard card.preferences.notifications, card.availability.allowsNotification, let dates = card.dates,
-                  card.publicSourceFreshUntil.map({ now < $0 }) != false,
+            guard card.preferences.notifications, card.availability.usesSavedDates, let dates = card.dates,
                   dates.phase(on: today) != .finished else { return [] }
             return card.preferences.reminders.compactMap { reminder in
                 guard let fireAt = reminder.fireDate(start: dates.start), fireAt > now,
                       card.expiry.map({ fireAt < $0 && now < $0 }) != false else { return nil }
                 let target = card.noticeTarget
                 return Self(identifier: identifier(for: target, isPrivate: card.isPrivate, reminder: reminder), target: target,
-                            title: card.title, fireAt: fireAt, classScope: card.classScope, publicSourceFreshUntil: card.publicSourceFreshUntil)
+                            title: card.title, fireAt: fireAt, classScope: card.classScope, caveat: card.caveat)
             }
         }.sorted { ($0.fireAt, $0.identifier) < ($1.fireAt, $1.identifier) }
     }

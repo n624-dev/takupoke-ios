@@ -44,9 +44,7 @@ final class ApplicationData: ObservableObject {
     @Published var retentionNotice = false
     @Published var recoveredRetention: String?
     @Published private(set) var retentionFailureReason: SchoolDataRetention.Failure?
-    var canRecoverRetention: Bool {
-        retentionFailureReason == .invalidMarker || retentionFailureReason == .notificationCleanup(recoveringInvalidMarker:true)
-    }
+    var canRecoverRetention: Bool { retentionFailureReason == .invalidMarker }
     var retentionFailureMessage: String { retentionFailureReason?.message ?? SchoolDataRetention.Failure.cleanup.message }
     private var preparing = false
     private var backgroundRefresh: Task<Bool, Never>?  // true when the run checked something (#261)
@@ -263,7 +261,7 @@ final class ApplicationData: ObservableObject {
         }
     }
 
-    func prepare(recoverInvalidMarker: Bool = false) async -> Bool {
+    func prepare() async -> Bool {
         guard UIApplication.shared.isProtectedDataAvailable else { return false }
         guard !preparing else { return false }
         preparing = true
@@ -293,12 +291,9 @@ final class ApplicationData: ObservableObject {
                 guard await WidgetSnapshotStore.remove() else {
                     throw invalid ? SchoolDataRetention.Failure.invalidMarker : SchoolDataRetention.Failure.cleanup
                 }
-                guard await stopPrivateWork(resetNotifications: true) else {
-                    retentionFailure = !Task.isCancelled
-                    retentionFailureReason = retentionFailure ? .notificationCleanup(recoveringInvalidMarker: invalid || recoverInvalidMarker) : nil
-                    loadedPeriod = nil
-                    return false
-                }
+                // iOS may not answer the removal of the old notices. The switch does not wait for it: no countdown
+                // of the old period is due later, and both notification owners remove the rest at their next update.
+                await stopPrivateWork(resetNotifications: true)
                 try Task.checkCancellation()
                 // Protected data can become unavailable while workers unwind.
                 guard UIApplication.shared.isProtectedDataAvailable else { return false }
@@ -331,12 +326,13 @@ final class ApplicationData: ObservableObject {
             retentionFailure = !Task.isCancelled
             retentionFailureReason = error as? SchoolDataRetention.Failure
             loadedPeriod = nil
-            _ = await stopPrivateWork()
+            await stopPrivateWork()
             return false
         }
     }
 
-    private func stopPrivateWork(resetNotifications: Bool = false) async -> Bool {
+    /// Without `resetNotifications` the saved data only cannot be opened now, so the reserved notices stay.
+    private func stopPrivateWork(resetNotifications: Bool = false) async {
         projections.suspend()
         textMeasurements.suspend()
         homeClock.suspend()
@@ -348,20 +344,22 @@ final class ApplicationData: ObservableObject {
         mappings.resetForRetention()
         times.resetForRetention()
         syllabus.resetForRetention()
-        let countdownCleared = await countdown.expirePrivateNotices(removeDelivered: resetNotifications)
-        let updatesCleared: Bool
-        if resetNotifications { updatesCleared = await notifications.resetForRetention() }
-        else { updatesCleared = await notifications.suspendForUnavailableData() }
+        if resetNotifications {
+            await countdown.expirePrivateNotices()
+            await notifications.resetForRetention()
+        } else {
+            countdown.hidePrivateCards()
+            _ = await notifications.suspendForUnavailableData()
+        }
         await account.stopForRetention()
         await materials.closeForRetention()
         await specialSchedules.closeForRetention()
         links.resetForRetention()
-        return countdownCleared && updatesCleared
     }
 
     func recoverRetention() async {
         guard canRecoverRetention, UIApplication.shared.isProtectedDataAvailable else { return }
-        if await prepare(recoverInvalidMarker: true) { await activate() }
+        if await prepare() { await activate() }
     }
 
     func activate() async {

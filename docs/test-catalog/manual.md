@@ -1,7 +1,7 @@
 # 確認訂正・画像比較・入力変更・実操作
 
 対応関係・宣言名・実行方法のSHA-256：
-`1609e3a56c5c237508fb2bfa1d8394df9acadbc894415ab998927a323890ee74`
+`a30cbbce6690a4cea2ade6c32006adb6c2f38ac0bf94c31f392cb54c3a6b536d`
 
 環境：Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認
 
@@ -86,7 +86,7 @@ bash tools/test-manual-ui.sh
 - `test_actual_preview_resume_checks_in_place_file_changes_before_adoption`
 - `test_actual_field_callbacks_reject_replaced_missing_and_reviewed_drafts`
 - `test_retention_route_keeps_explicit_draft_cancellation`
-- `test_retention_waits_for_confirmed_notifications_before_advancing_or_resetting_marker`
+- `test_retention_advances_once_even_if_ios_does_not_answer_the_notification_removal`
 
 ## [tests/test_manual_review_controls.py](../../tests/test_manual_review_controls.py)
 
