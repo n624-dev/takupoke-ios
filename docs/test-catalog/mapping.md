@@ -1,7 +1,7 @@
 # 正式名称・教室の凡例・学校アカウントの認証
 
 対応関係・宣言名・実行方法のSHA-256：
-`f944697687eadd225211664baba7a9d074c6a56f1ca69b4bebf2e4e24eae77ac`
+`b4e3f2954162a93c000cc177860ff3d834aab8c8100ceabb548643e50a3da9a5`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -86,6 +86,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testAMarkInsideTheTableAndASentenceAreNotNotes`
 - `testRowKeepsTheDrawingOrderWithinEachRun`
 - `testLimitsRejectOversizedNotes`
+- `testExamNotesWithoutAMarkGiveRooms`
+- `testExamRemarksNameTheRoomOfADepartmentsExam`
 
 ## [tests/TimetableModelTests.swift](../../tests/TimetableModelTests.swift)
 

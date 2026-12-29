@@ -32,7 +32,8 @@ struct RoomLegend: Codable, Equatable, Sendable {
     }
 
     /// The notes never decide whether a timetable is accepted: anything unexpected is left out.
-    static func read(_ pages: [PDFPageLayout], check: () throws -> Void = {}) throws -> RoomLegend? {
+    /// `unmarked`: the notes of an exam timetable are in a box and have no 「*」.
+    static func read(_ pages: [PDFPageLayout], unmarked: Bool = false, check: () throws -> Void = {}) throws -> RoomLegend? {
         var rooms: [Room] = [], electives: [Elective] = []
         for page in pages {
             try check()
@@ -43,6 +44,7 @@ struct RoomLegend: Codable, Equatable, Sendable {
                     electives.append(elective)
                 }
             }
+            if unmarked { for room in unmarkedRooms(of: page) where !rooms.contains(room) { rooms.append(room) } }
         }
         let legend = RoomLegend(rooms: rooms, electives: electives)
         return legend.isValid ? legend : nil
@@ -62,9 +64,24 @@ struct RoomLegend: Codable, Equatable, Sendable {
         }
     }
 
+    /// Without a mark, a row counts only when every part is written 「架A:架空教室A(架空棟1階)」.
+    private static func unmarkedRooms(of page: PDFPageLayout) -> [Room] {
+        for rows in [try? PDFGrid.contentRows(page.glyphs), PDFGrid.rows(page.glyphs).map(ordered)].compactMap({ $0 }) {
+            let rooms = rows.flatMap { row -> [Room] in
+                let text = row.map(\.text).joined()
+                let found = parse(text).rooms
+                guard found.count == PDFSchoolParser.key(text).split(separator: "/").count,
+                      found.allSatisfy({ $0.alias != nil && $0.place?.contains(where: { "棟階".contains($0) }) == true }) else { return [] }
+                return found
+            }
+            if !rooms.isEmpty { return rooms }
+        }
+        return []
+    }
+
     /// Small voicing marks overlap the letter before them, so the drawing order decides within a run of
     /// text. A clear step back to the left starts another run; the runs follow their position.
-    private static func ordered(_ row: [PDFGlyph]) -> [PDFGlyph] {
+    static func ordered(_ row: [PDFGlyph]) -> [PDFGlyph] {
         guard row.allSatisfy({ $0.sourceOrder != nil }), Set(row.compactMap(\.sourceOrder)).count == row.count else {
             return row.sorted { $0.cx < $1.cx }
         }
@@ -108,5 +125,66 @@ struct RoomLegend: Codable, Equatable, Sendable {
         guard value.hasSuffix(")"), let open = value.lastIndex(of: "(") else { return (value, nil) }
         let place = String(value[value.index(after: open)..<value.index(before: value.endIndex)])
         return place.isEmpty ? (value, nil) : (String(value[..<open]), place)
+    }
+}
+
+/// The remarks under the first year's exam table that name the classroom of a department's exam, for example
+/// 「4月1日(水)の架空演習ITの試験は、1年3組教室で架空学科のみ実施します。」 and
+/// 「4月2日(木)の架空基礎の試験会場は、CNが1年1組、ESが1年2組、ITが1年3組です。」.
+/// Anything written in another way is left out, so the room stays blank as in the table.
+struct ExamRoomNotes: Equatable {
+    struct Note: Hashable {
+        let month: Int
+        let day: Int
+        /// The subject as compared, with the department when the remark names one for each room.
+        let subject: String
+        let room: String
+    }
+
+    let notes: Set<Note>
+
+    init(_ page: PDFPageLayout) {
+        // A row's punctuation can stand off its middle, so the lines of the PDF's text are read as well.
+        let readings = [PDFGrid.rows(page.glyphs).map(RoomLegend.ordered), try? PDFGrid.contentRows(page.glyphs)].compactMap { $0 }
+        notes = readings.reduce(into: []) { $0.formUnion(Self.parse($1.flatMap { $0 }.map(\.text).joined())) }
+    }
+
+    /// nil when the remarks do not name exactly one room for the exam.
+    func room(date: String, subject: String) -> String? {
+        guard let day = SchoolDate(iso8601: date) else { return nil }
+        let subject = Self.subjectKey(subject)
+        let rooms = Set(notes.filter { $0.month == day.month && $0.day == day.day && $0.subject == subject }.map(\.room))
+        return rooms.count == 1 ? rooms.first : nil
+    }
+
+    static func parse(_ text: String) -> Set<Note> {
+        var result: Set<Note> = []
+        for match in matches("(?<![0-9])([0-9]{1,2})月([0-9]{1,2})日(?:\\([月火水木金土日]\\))?の([^。、,]{1,40}?)の試験(?:会場)?は[、,]?([^。]{1,200})。",
+                             in: PDFSchoolParser.key(text)) {
+            guard let month = Int(match[1]), let day = Int(match[2]) else { continue }
+            let subject = subjectKey(match[3]), body = match[4]
+            if let room = matches("^([1-5]年[1-9]組)(?:教室)?で(?:[^0-9、,。]{1,30}のみ)?(?:実施します|実施する|行います|行う)$", in: body).first?[1] {
+                result.insert(Note(month: month, day: day, subject: subject, room: room))
+                continue
+            }
+            let pair = "(CN|ES|IT)が([1-5]年[1-9]組)(?:教室)?"
+            guard !matches("^" + pair + "(?:[、,]" + pair + ")*です$", in: body).isEmpty else { continue }
+            for item in matches(pair, in: body) {
+                result.insert(Note(month: month, day: day, subject: subject + item[1], room: item[2]))
+            }
+        }
+        return result
+    }
+
+    /// 「架空基礎(IT)」 and 「架空基礎IT」 are the same exam.
+    private static func subjectKey(_ value: String) -> String {
+        PDFSchoolParser.key(value).filter { !"()・".contains($0) }
+    }
+
+    private static func matches(_ pattern: String, in text: String) -> [[String]] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).map { match in
+            (0..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
+        }
     }
 }

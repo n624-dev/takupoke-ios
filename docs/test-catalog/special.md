@@ -1,7 +1,7 @@
 # 試験・返却PDF
 
 対応関係・宣言名・実行方法のSHA-256：
-`28221dc88b91fd923b58d476b67da8f0d6d54b2c4e4f2c09dae23b3f96938549`
+`5fdd32c8cb0a81fd9722542b037d1926cfb63f1ce4e4399948c80141cc28f52f`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -45,6 +45,7 @@ python3 -B -m unittest discover -s tests -p test_change_preview_actions.py -k sp
 - `testSameBytesProviderRenamePreservesOriginalAnalysisAndPendingFailure`
 - `testPreviousVersionAnalysisStillProvidesSelectedSource`
 - `testReturnClockDateAndLegacyRawTimesSurviveSqliteReopen`
+- `testRoomOfTheRemarksReachesTheDepartmentsExamAndIsSaved`
 
 ## [tests/SpecialScheduleTests.swift](../../tests/SpecialScheduleTests.swift)
 

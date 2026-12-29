@@ -18,7 +18,15 @@ enum SpecialScheduleParser {
                       name: String, check: () throws -> Void = {}) throws -> SpecialScheduleAnalysis {
         var analysis = try PDF239SpecialScheduleParser.parse(pages,kind:kind,digest:digest,name:name,check:check)
         analysis.lessons = analysis.lessons.map(PDFClassAssignment.assign)
-        analysis.legend = try RoomLegend.read(pages, check: check)
+        analysis.legend = try RoomLegend.read(pages, unmarked: kind == .exam, check: check)
+        if kind == .exam {
+            let notes = try pages.map { page in try check(); return ExamRoomNotes(page) }
+            for index in analysis.lessons.indices {
+                let lesson = analysis.lessons[index]
+                guard lesson.cellRoom.isEmpty, pages.indices.contains(lesson.page - 1) else { continue }
+                analysis.lessons[index].noteRoom = notes[lesson.page - 1].room(date: lesson.date, subject: lesson.subject)
+            }
+        }
         return analysis
     }
 

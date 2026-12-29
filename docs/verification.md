@@ -1,3 +1,9 @@
+## 2026-12-29 試験PDFの備考にある教室
+
+- 直したもの（公開版にもある不足）：1年の学科別の試験は、教室が表の下の備考だけに書かれていて、アプリでは空欄だった。備考の教室を試験に表示する。試験PDFの教室の説明は「*」がないため読んでいなかったが、読むようにした。
+- 追加したテスト：`testExamRemarksNameTheRoomOfADepartmentsExam`、`testExamNotesWithoutAMarkGiveRooms`、`testRoomOfTheRemarksReachesTheDepartmentsExamAndIsSaved`。
+- まだ確認していないもの：Macでのビルドと、PDFKitで実際のPDFの備考を読むこと。
+
 ## 2026-12-27 レビュー後の修正（正式名称・初期設定の続き・学内限定のリンク）
 
 - 教員の正式名称は、その科目のシラバスの担当者だけから決める（利用者の方針どおり）。これまでは、科目の担当者で決まらないと学校全体で1人だけの姓を使い、別人の可能性がある名前を出すことがあった。担当者にいない教員は、ファイルの表記のままにする。変更欄を科目と教員に分けるときだけ、学校全体の姓を使う（`testATeacherIsNamedOnlyFromTheSubjectsOwnTeachers`）。

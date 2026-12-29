@@ -686,6 +686,9 @@ final class SpecialScheduleStore {
         }
         for lesson in analysis.lessons {
             guard (1...count).contains(lesson.period) else { return false }
+            if let room = lesson.noteRoom {
+                guard analysis.kind == .exam, lesson.cellRoom.isEmpty, !room.isEmpty, room.count <= RoomLegend.maximumLength else { return false }
+            }
             guard (1...lesson.period).contains(lesson.spanStart),
                   (lesson.period...count).contains(lesson.spanEnd) else { return false }
             guard dates.contains(lesson.date), classes.contains(lesson.sourceClassName ?? lesson.className) else { return false }

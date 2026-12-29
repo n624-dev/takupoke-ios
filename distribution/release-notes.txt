@@ -2,6 +2,7 @@
 ・初期設定を、データの取得、OneDriveの準備、ファイル、クラス、通知、学校行事の順に変えました。学校のファイルをOneDriveに追加する手順も、この中で図を見ながら進められ、途中でほかのアプリに切り替えても続きから始められます。
 ・科目・教員・教室の正式名称を、時間割のファイルとシラバスから端末内で調べるようにしました。名称データを取得する必要はなくなりました。1つに決まらない名称は、ファイルの表記のまま表示します。
 ・1年生のクラスでは、「設定」→「クラス」で芸術の選択科目（音楽・美術・書道）を選び、ほかの選択科目だけの授業・試験・返却・変更を隠せるようにしました。
+・1年生の学科別の試験で、試験時間割の備考だけに書かれている教室も表示するようにしました。
 ・学校アカウントでのログインは、授業時刻の取得だけに使います。
 ・利用規約とプライバシーポリシーを、これらの変更に合わせて改定しました。
 ・「設定」→「個人予定」で、カレンダーの共有URLと.icsファイルを追加できるようにしました。端末のカレンダーと連携しなくても、予定を時間割に表示できます。
@@ -27,6 +28,7 @@
 • Setup now goes in this order: downloading data, OneDrive, files, class, notifications, and school events. It includes illustrated steps for adding the school’s files to OneDrive, and you can switch to other apps and continue where you left off.
 • Full names of subjects, teachers, and rooms are now worked out on this device from your timetable files and the syllabus, so you no longer need to download name data. A name that cannot be matched to a single full name is shown as written in the file.
 • In first-year classes, you can now choose your art elective (music, art, or calligraphy) in Settings → Class to hide lessons, exams, returned exams, and changes that are only for the other electives.
+• For first-year exams held by department, the app now also shows a room that is given only in the notes of the exam timetable.
 • Signing in with your school account is now used only for lesson times.
 • The terms of use and privacy policy have been updated to reflect these changes.
 • You can now add a calendar’s sharing URL or an .ics file in Settings → Personal Events, and see its events on your timetable without linking the calendars on your device.

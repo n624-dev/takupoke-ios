@@ -20,10 +20,14 @@ struct SpecialScheduleLesson: Codable, Equatable {
     let lines: [String]
     let page: Int
     var sourceClassName: String? = nil
+    /// The classroom given only in the remarks under the table; nil when the cell has a room of its own.
+    var noteRoom: String? = nil
 
     var subject: String { lines.first ?? "" }
     var teacher: String { lines.count > 1 ? lines[1] : "" }
-    var room: String { lines.count > 2 ? lines[2] : "" }
+    /// As printed in the lesson's own cell.
+    var cellRoom: String { lines.count > 2 ? lines[2] : "" }
+    var room: String { cellRoom.isEmpty ? noteRoom ?? "" : cellRoom }
 }
 
 /// Scope comes from each parsed table, including its empty slots. Keeping class
@@ -134,7 +138,7 @@ struct SpecialScheduleAnalysis: Codable, Equatable {
             try check()
             let slot = Comparison.sourceSlot(className: lesson.className, sourceClassName: lesson.sourceClassName,
                                              day: lesson.date, period: lesson.period)
-            entries[slot, default: []].append(.init(subject: lesson.subject, teacher: lesson.teacher, room: lesson.room,
+            entries[slot, default: []].append(.init(subject: lesson.subject, teacher: lesson.teacher, room: lesson.cellRoom,
                 spanStart: lesson.spanStart, spanEnd: lesson.spanEnd, time: timeRange(for: lesson)))
         }
         let documentKind: RecoveryDocumentKind = kind == .exam ? .exam : .return
@@ -240,6 +244,7 @@ extension PDFClassAssignment {
         let target = destination(sourceClass: origin, rawSubject: lesson.subject)
         return SpecialScheduleLesson(date: lesson.date, className: target, period: lesson.period,
             spanStart: lesson.spanStart, spanEnd: lesson.spanEnd, timeRange: lesson.timeRange,
-            lines: lesson.lines, page: lesson.page, sourceClassName: target == origin ? nil : origin)
+            lines: lesson.lines, page: lesson.page, sourceClassName: target == origin ? nil : origin,
+            noteRoom: lesson.noteRoom)
     }
 }

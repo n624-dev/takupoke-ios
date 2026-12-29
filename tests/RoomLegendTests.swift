@@ -49,4 +49,34 @@ final class RoomLegendTests: XCTestCase {
         XCTAssertFalse(RoomLegend(rooms: many, electives: []).isValid)
         XCTAssertTrue(RoomLegend(rooms: Array(many.dropLast()), electives: []).isValid)
     }
+
+    /// The notes of an exam timetable are in a box and have no mark.
+    func testExamNotesWithoutAMarkGiveRooms() throws {
+        let notes = glyphs("青色の科目は以下の教室で試験を実施。", x: 40, y: 480) +
+            glyphs("架A：架空教室A（架空棟1階）/(9)：架空教室B（架空棟2階）", x: 40, y: 500, order: 100) +
+            glyphs("１時限目 ８：５０ ～ ９：３５", x: 40, y: 520, order: 200) +
+            glyphs("架空の連絡：当日に確認すること（架空）", x: 40, y: 540, order: 300)
+        let legend = try XCTUnwrap(RoomLegend.read([page(notes)], unmarked: true))
+        XCTAssertEqual(legend.rooms, [.init(alias: "架A", name: "架空教室A", place: "架空棟1階"),
+                                      .init(alias: "(9)", name: "架空教室B", place: "架空棟2階")])
+        XCTAssertNil(try RoomLegend.read([page(notes)]))
+    }
+
+    func testExamRemarksNameTheRoomOfADepartmentsExam() {
+        func rooms(_ text: String, _ subjects: [String], date: String = "2026-04-02") -> [String?] {
+            let notes = ExamRoomNotes(page(glyphs(text, x: 40, y: 500)))
+            return subjects.map { notes.room(date: date, subject: $0) }
+        }
+        let each = "1年全学科 ４月２日（木）の架空基礎の試験会場は、CNが１年１組、ESが１年２組、ITが１年３組です。"
+        XCTAssertEqual(rooms(each, ["架空基礎CN", "架空基礎ES", "架空基礎（IT）", "架空基礎", "架空応用ES"]),
+                       ["1年1組", "1年2組", "1年3組", nil, nil])
+        XCTAssertEqual(rooms(each, ["架空基礎ES"], date: "2026-04-01"), [nil])
+        XCTAssertEqual(rooms("1年架空学科 ４月２日（木）の架空演習ITの試験は、１年３組教室で架空学科のみ実施します。", ["架空演習IT", "架空演習ES"]), ["1年3組", nil])
+        // Another wording, or two different rooms, tells nothing.
+        for text in ["４月２日（木）の架空演習ITの試験は、１年３組教室で実施しません。",
+                     "４月２日（木）の架空演習ITの試験は、１年３組教室または１年２組教室で実施します。",
+                     "４月２日（木）の架空演習ITの試験は、１年３組教室で実施します。４月２日（木）の架空演習ITの試験は、１年２組教室で実施します。"] {
+            XCTAssertEqual(rooms(text, ["架空演習IT"]), [nil], text)
+        }
+    }
 }

@@ -574,4 +574,50 @@ extension SpecialScheduleTests {
         XCTAssertEqual(try queue.read { try Data.fetchOne($0, sql: "SELECT payload FROM specialSchedule WHERE kind='examReturn'") }, oldBytes)
     }
 
+
+    /// A first-year exam of one department is held in a room only the remarks below the table name.
+    func testRoomOfTheRemarksReachesTheDepartmentsExamAndIsSaved() throws {
+        func page(remarks: Bool, cellRoom: Bool = false) -> PDFPageLayout {
+            var page = flexibleExamPage(["1-1", "1-2"], days: [1, 2])
+            page.glyphs.removeAll { $0.y > 176 && $0.y < 260 && $0.x > 90 }
+            var line = 1000, order = 100_000
+            func write(_ text: String, _ x: Double, _ y: Double) {
+                for (index, character) in text.enumerated() {
+                    page.glyphs.append(PDFGlyph(text: String(character), x: x + Double(index) * 3, y: y, width: 3, height: 4,
+                                                sourceLine: line, sourceOrder: order))
+                    order += 1
+                }
+                line += 1
+            }
+            for (column, department) in ["CN", "ES"].enumerated() {
+                for row in 0..<2 {
+                    let x = 94 + Double(column) * 240, y = 182 + Double(row) * 45
+                    write("架空基礎" + department, x, y); write("架空教員乙", x, y + 9)
+                    if cellRoom { write("架空教室丙", x, y + 18) }
+                }
+            }
+            if remarks {
+                write("1年全学科", 12, 400)
+                write("４月２日（木）の架空基礎の試験会場は、CNが１年１組、ESが１年２組です。", 60, 400)
+                write("架空教室丙：架空大教室（架空棟1階）", 12, 420)
+            }
+            return page
+        }
+        func parse(_ page: PDFPageLayout) throws -> SpecialScheduleAnalysis {
+            try SpecialScheduleParser.parse([page], kind: .exam, digest: String(repeating: "a", count: 64), name: "exam.pdf")
+        }
+        func rooms(_ analysis: SpecialScheduleAnalysis) -> [String] {
+            analysis.lessons.sorted { ($0.date, $0.className) < ($1.date, $1.className) }.map { "\($0.date) \($0.className) \($0.room)" }
+        }
+        let noted = try parse(page(remarks: true))
+        XCTAssertEqual(rooms(noted), ["2026-04-01 1_CN ", "2026-04-01 1_ES ", "2026-04-02 1_CN 1年1組", "2026-04-02 1_ES 1年2組"])
+        XCTAssertEqual(noted.legend?.rooms, [.init(alias: "架空教室丙", name: "架空大教室", place: "架空棟1階")])
+        XCTAssertEqual(noted.lessons.map(PDFClassAssignment.assign), noted.lessons)
+        XCTAssertEqual(try JSONDecoder().decode(SpecialScheduleAnalysis.self, from: JSONEncoder().encode(noted)).lessons, noted.lessons)
+        XCTAssertEqual(rooms(try parse(page(remarks: false))).filter { $0.hasSuffix("組") }, [])
+        XCTAssertTrue(try parse(page(remarks: true, cellRoom: true)).lessons.allSatisfy { $0.room == "架空教室丙" && $0.noteRoom == nil })
+        // What was compared for recovery stays what the cells say.
+        XCTAssertEqual(try XCTUnwrap(noted.strictComparisonSnapshot()).entries,
+                       try XCTUnwrap(parse(page(remarks: false)).strictComparisonSnapshot()).entries)
+    }
 }
