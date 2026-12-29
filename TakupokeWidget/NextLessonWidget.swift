@@ -772,7 +772,9 @@ private struct SpreadRows<Row: View>: View {
         if showsEveryRow || stacksRows {
             rows(most)
         } else {
-            let counts = Array(stride(from: min(most, total), to: 0, by: -columns))
+            // After the largest count, only full lines: one row fewer would not make the list lower.
+            let largest = min(most, total)
+            let counts = [largest] + stride(from: (largest - 1) / columns * columns, to: 0, by: -columns)
             ViewThatFits(in: .vertical) {
                 ForEach(Array(counts.enumerated()), id: \.offset) { _, count in rows(count) }
                 MoreRows(count: total)
@@ -1013,8 +1015,9 @@ private struct FirstLesson: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
                 Text("\(lesson.periodText)  \(lesson.timeText)").monospacedDigit().layoutPriority(1)
-                Text([lesson.cell?.teacher ?? "", showsClass ? lesson.className : ""].filter { !$0.isEmpty }.joined(separator: "  "))
-                    .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                // Several teachers end in 「…」, before the class.
+                Text(lesson.cell?.teacher ?? "").frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                if showsClass { Text(lesson.className).layoutPriority(1) }
             }
             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             if lesson.changed { ChangedBadge() }
