@@ -141,7 +141,7 @@ enum RenderCheck {
                 for (name, value) in images {
                     guard let data = value?.pngData(),
                           (try? data.write(to: folder.appending(path: "\(variant)\(kind.name)-\(family)-\(name).png"))) != nil else {
-                        print("TAKUPOKE_WIDGET_IMAGE missing widget=\(variant)\(kind.name) family=\(family) image=\(name)")
+                        print("TAKUPOKE_WIDGET_IMAGE missing widget=\(variant)\(kind.name) family=\(family) image=\(name) drawn=\(value != nil)")
                         passed = false
                         continue
                     }

@@ -1013,16 +1013,41 @@ private struct FirstLesson: View {
                     Text(names.room).font(.headline.weight(.regular)).lineLimit(1).accessibilityLabel(lesson.room).padding(.leading, Self.spacing)
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
-                Text("\(lesson.periodText)  \(lesson.timeText)").monospacedDigit().layoutPriority(1)
-                // Several teachers end in 「…」, before the class.
-                Text(lesson.cell?.teacher ?? "").frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .trailing)
-                if showsClass { Text(lesson.className).layoutPriority(1) }
+            Group {
+                if timeBeside {
+                    line("\(lesson.periodText)  \(lesson.timeText)", teacher: true, className: showsClass)
+                } else {
+                    line(lesson.periodText, teacher: true, className: false)
+                    line(lesson.timeText, teacher: false, className: showsClass)
+                }
             }
             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             if lesson.changed { ChangedBadge() }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var metrics: LessonRowMetrics { LessonRowMetrics(lesson, width: width, size: typeSize, small: false) }
+    private var classWidth: CGFloat { showsClass ? metrics.detail(lesson.className, .subheadline) + Self.spacing : 0 }
+
+    /// The time moves below the periods where its end would be cut. A line that is too wide is refused as enlarged text.
+    private var timeBeside: Bool {
+        isEnlarged || metrics.digits("\(lesson.periodText)  \(lesson.timeText)", scale: 1) + classWidth + 2 <= width
+    }
+
+    private func line(_ text: String, teacher showsTeacher: Bool, className showsClass: Bool) -> some View {
+        let metrics = self.metrics, teacher = lesson.cell?.teacher ?? ""
+        let free = width - metrics.digits(text, scale: 1) - (showsClass ? classWidth : 0) - Self.spacing - 2
+        // Several teachers end in 「…」, before the class; they are left out where hardly a name would be seen.
+        // One point more than measured, so that rounding does not cut the text.
+        let whole = metrics.detail(teacher, .subheadline) + 1
+        let fits = showsTeacher && !teacher.isEmpty && free >= min(whole, LessonRowMetrics.cutWidth * 2)
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(text).monospacedDigit().layoutPriority(1)
+            Spacer(minLength: 0)
+            if fits { Text(teacher).frame(width: min(whole, free), alignment: .trailing) }
+            if showsClass { Text(lesson.className).layoutPriority(1).padding(.leading, Self.spacing) }
+        }
     }
 
     /// The first spellings that fit the line. Text is enlarged only while the full names fit.
