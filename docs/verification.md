@@ -3,7 +3,7 @@
 - 利用者の決定：資料を確認できないことだけを理由に、通知・表示・データを止めたり消したりしない。保存済みの内容で続け、不確かなときは書き添える。
 - 通知：元PDFの未確認・確認中・確認失敗でも保存済みの日程で予約する。元PDFの差異と時間割変更の未確認は本文に書き添える。資料を読めない間は前の予約を残す（`testUncertainDatesAreNotifiedWithTheirNoteAndUnreadableDatesKeepReservations`、`test_notification_settings_lifecycle.py`）。読み取れない更新は同じ更新につき1回だけ知らせる（`testAnUpdatedFileThatCannotBeReadIsAnnouncedOnce`、`testARowWithoutDecidedClassesIsAnnouncedOnceWhileItStaysInLaterFiles`）。
 - 半期の切り替え：通知の取り消しにiOSが応答しなくても進み、取り消しは後でやり直す。
-- ウィジェット：学校行事とカウントダウンは14日目以降も保存期間の最終日まで続ける（`testEventsAndCountdownsGoOnAfterTheDaysUntilThePeriodEnds`、`testCountdownsOfLaterDaysGoOnToTheNextExam`）。特大の「今日の予定」は1つの一覧のまま、教室と教員を右側の列に出す。拡張の名前を「Widget」にした。
+- ウィジェット：学校行事とカウントダウンは14日目以降も保存期間の最終日まで続ける（`testEventsAndCountdownsGoOnAfterTheDaysUntilThePeriodEnds`、`testCountdownsOfLaterDaysGoOnToTheNextExam`）。大・特大の「次の授業」「今日の予定」「時間割変更一覧」「学校行事」は、空いていた右側と下側を使う並びに作り直した（見本の図で利用者が了承。「今日の予定」は1つの一覧のまま、見出しは中でも消す）。拡張の名前を「Widget」にした。
 - `42eed06b` のレビューで2件を直した：送れなかった「読み取れない更新」の通知が次の照合で消えること、予約の追加中に資料を読めなくなると、その予約を取り消すこと。
 - まだ確認していないもの：Macでのビルド、ウィジェットの画像（ライトとダーク）、実機での通知。
 

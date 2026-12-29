@@ -56,7 +56,7 @@ enum RenderCheck {
         var passed = true
         // The first text and image load fonts and the renderer, which is not a widget's own cost.
         _ = image(AnyView(Text(verbatim: "架空")), size: CGSize(width: 100, height: 100), scheme: .light, type: .large)
-        // The third round measures the most rows with a line for every teacher.
+        // The third round measures the most rows, with teachers but no rooms.
         var rounds: [(kind: Kind, personal: Bool, roomless: Bool)] = kinds.map { ($0, false, false) }
         rounds += kinds.filter { $0.personal }.map { ($0, true, false) }
         rounds += kinds.filter { $0.personal && $0.lessons }.map { ($0, true, true) }
@@ -98,6 +98,12 @@ enum RenderCheck {
                     // Two lessons without rooms, one with several teachers, and a full day of them.
                     images["no-rooms"] = draw(date(21, 10, 35), of: withoutRooms(snapshot, lessons: 1..<3))
                     images["no-rooms-full"] = draw(now, of: withoutRooms(snapshot, lessons: 0..<4))
+                }
+                if kind.name == "next" && [.systemLarge, .systemExtraLarge].contains(family) {
+                    // One later lesson, and none.
+                    images["third"] = draw(date(21, 12, 30))
+                    images["last"] = draw(date(21, 14, 25))
+                    images["last-dark"] = draw(date(21, 14, 25), scheme: .dark)
                 }
                 if home.contains(family) { images["large-text"] = draw(now, type: .accessibility2) }
                 if ["events", "countdown"].contains(kind.name) {

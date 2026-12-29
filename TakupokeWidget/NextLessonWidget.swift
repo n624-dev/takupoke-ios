@@ -206,40 +206,41 @@ private struct LessonRowMetrics {
 private extension View {
     /// Larger text while everything still fits; never smaller than the user's text size.
     /// `wraps` is for text that may take more lines, where only the height counts.
-    /// `teacherLines` is for lists whose lessons get a line for the teacher who does not fit beside the room, where every row still fits.
-    func enlargedToFit(_ enabled: Bool = true, wraps: Bool = false, teacherLines: Bool = false) -> some View {
-        modifier(EnlargedToFit(enabled: enabled, axes: wraps ? .vertical : [.horizontal, .vertical], teacherLines: teacherLines))
+    /// `stacks` is for the extra-large list of a day, whose rows have two lines while every row still fits, or else one.
+    func enlargedToFit(_ enabled: Bool = true, wraps: Bool = false, stacks: Bool = false) -> some View {
+        modifier(EnlargedToFit(enabled: enabled, axes: wraps ? .vertical : [.horizontal, .vertical], stacks: stacks))
     }
 }
 
 private extension EnvironmentValues {
     /// Set while a larger text size is tried, so that enlarging never hides a row.
     @Entry var showsEveryRow = false
-    /// Set while the lines for teachers alone are tried. Like enlarging, they never hide a row.
-    @Entry var addsTeacherLines = false
+    /// Set while rows of two lines are tried in the extra-large list of a day. Like enlarging, they never hide a row.
+    @Entry var stacksRows = false
 }
 
 private struct EnlargedToFit: ViewModifier {
     @Environment(\.dynamicTypeSize) private var size
     let enabled: Bool
     let axes: Axis.Set
-    let teacherLines: Bool
+    let stacks: Bool
 
     func body(content: Content) -> some View {
         if enabled {
             // Every choice is written out: with a loop and conditions here, the largest text was drawn even where it did not fit.
-            if teacherLines {
-                // The larger text comes first, then the added lines, so that a teacher never makes the text smaller.
+            if stacks {
+                // The larger text comes first.
                 ViewThatFits(in: axes) {
-                    enlarged(content, .accessibility1).environment(\.addsTeacherLines, true)
+                    enlarged(content, .accessibility2).environment(\.stacksRows, true)
+                    enlarged(content, .accessibility1).environment(\.stacksRows, true)
                     enlarged(content, .accessibility1)
-                    enlarged(content, .xxxLarge).environment(\.addsTeacherLines, true)
+                    enlarged(content, .xxxLarge).environment(\.stacksRows, true)
                     enlarged(content, .xxxLarge)
-                    enlarged(content, .xLarge).environment(\.addsTeacherLines, true)
+                    enlarged(content, .xLarge).environment(\.stacksRows, true)
                     enlarged(content, .xLarge)
                     // At the user's own size names may be cut, so only the height decides.
                     ViewThatFits(in: .vertical) {
-                        content.environment(\.addsTeacherLines, true)
+                        content.environment(\.stacksRows, true)
                         content
                     }
                 }
@@ -267,16 +268,14 @@ private struct LessonRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.rowWidth) private var width
     @Environment(\.showsEveryRow) private var isEnlarged
-    @Environment(\.addsTeacherLines) private var addsTeacherLines
     let lesson: WidgetSnapshot.Lesson
     let showsClass: Bool
     var ended = false
-    /// Adds the teacher where the line below the subject has room for it, or in a line of its own where every
-    /// row still fits (#251).
+    /// Adds the teacher where the line below the subject has room for it (#251).
     var showsTeacher = false
 
     var body: some View {
-        let layout = layout
+        let layout = self.layout
         HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
             LeadingLabel(text: lesson.periodText, widest: LessonRowMetrics.widestPeriod, small: small)
             if layout.timeBeside { LeadingLabel(text: lesson.timeText, widest: LessonRowMetrics.widestTime, small: small) }
@@ -290,13 +289,6 @@ private struct LessonRow: View {
                     Text(layout.details).font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(typeSize.isAccessibilitySize && family != .systemMedium ? 2 : 1)
                         .accessibilityLabel(details(lesson.room, teacher: layout.teacher, timeBeside: layout.timeBeside))
-                }
-                if showsTeacher, addsTeacherLines, layout.teacher.isEmpty, let teacher = lesson.cell?.teacher, !teacher.isEmpty {
-                    // Several teachers are cut at the end of the line instead of keeping the whole list from fitting.
-                    let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: small)
-                    let free = width - metrics.period - metrics.time - LessonRowMetrics.spacing - LessonRowMetrics.badgeSpacing
-                    Text(teacher).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        .frame(idealWidth: max(0, min(metrics.detail(teacher), free)), alignment: .leading)
                 }
             }
             Spacer(minLength: 0)
@@ -512,8 +504,8 @@ private struct PersonalEventDot: View {
     var body: some View { Circle().fill(event.tint).frame(width: size, height: size).accessibilityHidden(true) }
 }
 
-/// The day's all-day events in one line: the first name and how many more. The extra-large size has room for more
-/// names side by side.
+/// The day's all-day events in one line: the first name and how many more. The large sizes show as many
+/// names side by side as fit.
 private struct AllDayLine: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -529,10 +521,10 @@ private struct AllDayLine: View {
                     HStack(spacing: LessonRowMetrics.badgeSpacing) {
                         PersonalEventDot(event: events[index])
                         Text(verbatim: events[index].title).lineLimit(1)
-                        if family != .systemExtraLarge { more(events.count - shown) }
+                        if family == .systemMedium { more(events.count - shown) }
                     }
                 }
-                if family == .systemExtraLarge { more(events.count - shown) }
+                if family != .systemMedium { more(events.count - shown) }
             }
             .font(.caption.weight(.semibold))
             .accessibilityElement(children: .ignore)
@@ -546,7 +538,7 @@ private struct AllDayLine: View {
 
     /// As many names as fit with the number of the others behind them, at least one.
     private var shown: Int {
-        guard family == .systemExtraLarge else { return 1 }
+        guard family != .systemMedium else { return 1 }
         let metrics = LessonRowMetrics(nil, width: width, size: typeSize, small: false)
         let names = events.map { metrics.allDayEvent($0.title) }
         return (1...events.count).last { count in
@@ -556,7 +548,7 @@ private struct AllDayLine: View {
     }
 }
 
-/// The columns at the end of the extra-large rows of 「今日の予定」, the same for every lesson of the day.
+/// The columns at the end of the one-line rows of 「今日の予定」 in the extra-large size, the same for every lesson of the day.
 @MainActor
 private struct TodayColumns {
     static let spacing: CGFloat = 14
@@ -567,7 +559,7 @@ private struct TodayColumns {
     let teacher: CGFloat
     let className: CGFloat
 
-    /// nil where even the shortest spellings do not stand beside each other; the room then stays below the subject.
+    /// nil where even the shortest spellings do not stand beside each other; the room then goes below the subject.
     init?(_ lessons: [WidgetSnapshot.Lesson], showsClass: Bool, width: CGFloat, size: DynamicTypeSize, enlarged: Bool) {
         let rows = lessons.map { LessonRowMetrics($0, width: width, size: size, small: false) }
         guard let metrics = rows.first else { return nil }
@@ -647,10 +639,181 @@ private struct WideLessonRow: View {
     }
 }
 
+/// One lesson in two lines over the whole width: the periods above the time, the subject, and the room above the
+/// teacher at the end.
+private struct StackedLessonRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    @Environment(\.showsEveryRow) private var isEnlarged
+    static let gap: CGFloat = 10
+    let lesson: WidgetSnapshot.Lesson
+    let showsClass: Bool
+    var ended = false
+
+    var body: some View {
+        let layout = self.layout
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                LeadingLabel(text: lesson.periodText, widest: LessonRowMetrics.widestPeriod, small: false)
+                LeadingLabel(text: lesson.timeText, widest: LessonRowMetrics.widestTime, small: false)
+            }
+            .padding(.trailing, Self.gap)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: LessonRowMetrics.badgeSpacing) {
+                    Text(layout.subject).font(.subheadline.weight(.medium)).lineLimit(1).accessibilityLabel(lesson.subject)
+                    if lesson.changed && layout.badgeBeside { ChangedBadge() }
+                }
+                if lesson.changed && !layout.badgeBeside { ChangedBadge() }
+            }
+            Spacer(minLength: 0)
+            if layout.end > 0 {
+                VStack(alignment: .trailing, spacing: 0) {
+                    if !layout.room.isEmpty { Text(layout.room).accessibilityLabel(lesson.room) }
+                    if !teacher.isEmpty { Text(teacher) }
+                    if showsClass { Text(lesson.className) }
+                }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .frame(width: layout.end, alignment: .trailing)
+                .padding(.leading, Self.gap)
+            }
+        }
+        .opacity(ended ? 0.5 : 1)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var teacher: String { lesson.cell?.teacher ?? "" }
+
+    private var layout: (subject: String, badgeBeside: Bool, room: String, end: CGFloat) {
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: false)
+        let whole = width - max(metrics.period, metrics.time) + LessonRowMetrics.spacing - Self.gap
+        /// One point more than measured, so that rounding does not cut the text.
+        func measured(_ text: String) -> CGFloat { text.isEmpty ? 0 : metrics.detail(text, .caption1) + 1 }
+        // Several teachers end in 「…」 instead of taking the subject's room.
+        let others = max(min(measured(teacher), whole * 0.35), showsClass ? measured(lesson.className) : 0)
+        func end(_ room: String) -> CGFloat { max(measured(room), others) }
+        func free(_ room: String) -> CGFloat { whole - (end(room) > 0 ? end(room) + Self.gap : 0) - 1 }
+        func fits(_ subject: String, _ room: String) -> Bool { metrics.subject(subject) <= free(room) }
+        func result(_ subject: String, _ room: String, end: CGFloat) -> (subject: String, badgeBeside: Bool, room: String, end: CGFloat) {
+            (subject, metrics.subject(subject) + metrics.badge <= free(room), room, end)
+        }
+        if isEnlarged {
+            // Text is enlarged only while the full subject fits; a row that is too wide is refused.
+            let room = lesson.rooms.first { fits(lesson.subject, $0) } ?? lesson.rooms.last ?? lesson.room
+            return result(lesson.subject, room, end: end(room))
+        }
+        if let shown = lesson.spellings(fitting: fits) { return result(shown.subject, shown.room, end: end(shown.room)) }
+        let room = lesson.rooms.last ?? lesson.room
+        return result(lesson.subjects.last ?? lesson.subject, room, end: min(end(room), whole * 0.5))
+    }
+}
+
+/// A personal event beside `StackedLessonRow`s: the dot above the time, and the name up to the edge.
+private struct StackedEventRow: View {
+    let event: WidgetSnapshot.Personal
+    let ended: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                LeadingLabel(text: "", widest: LessonRowMetrics.widestPeriod, small: false)
+                    .overlay(alignment: .leading) { PersonalEventDot(event: event) }
+                LeadingLabel(text: event.timeText, widest: LessonRowMetrics.widestTime, small: false)
+            }
+            .padding(.trailing, StackedLessonRow.gap)
+            Text(verbatim: event.title).font(.subheadline.weight(.medium)).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .opacity(ended ? 0.5 : 1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Columns of one width. As its ideal width each column has the widest one's, so that text is not enlarged until
+/// one of them is cut.
+private struct EqualColumns: Layout {
+    static let spacing: CGFloat = 28
+
+    private func column(_ width: CGFloat, _ count: Int) -> CGFloat {
+        max(0, (width - Self.spacing * CGFloat(count - 1)) / CGFloat(max(1, count)))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let count = CGFloat(subviews.count)
+        let widest = subviews.map { $0.sizeThatFits(.init(width: nil, height: proposal.height)).width }.max() ?? 0
+        let width = proposal.width ?? (widest * count + Self.spacing * (count - 1))
+        let column = self.column(width, subviews.count)
+        return CGSize(width: width, height: subviews.map { $0.sizeThatFits(.init(width: column, height: proposal.height)).height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = self.column(bounds.width, subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (column + Self.spacing), y: bounds.minY),
+                          proposal: .init(width: column, height: bounds.height))
+        }
+    }
+}
+
+/// The rows of the large sizes: as many as fit, with lines between them, spread over the height, and the rest counted below.
+private struct SpreadRows<Row: View>: View {
+    @Environment(\.showsEveryRow) private var showsEveryRow
+    @Environment(\.stacksRows) private var stacksRows
+    /// Few rows stay together at the top.
+    @ScaledMetric(relativeTo: .subheadline) private var highest: CGFloat = 84
+    let most: Int
+    let total: Int
+    var columns = 1
+    /// The rows to show when only so many fit; the first ones without it.
+    var shown: ((Int) -> [Int])? = nil
+    @ViewBuilder let row: (Int) -> Row
+
+    var body: some View {
+        if showsEveryRow || stacksRows {
+            rows(most)
+        } else {
+            let counts = Array(stride(from: min(most, total), to: 0, by: -columns))
+            ViewThatFits(in: .vertical) {
+                ForEach(Array(counts.enumerated()), id: \.offset) { _, count in rows(count) }
+                MoreRows(count: total)
+            }
+        }
+    }
+
+    private func rows(_ count: Int) -> some View {
+        let shown = self.shown?(count) ?? Array(0..<min(count, total))
+        let height = (shown.count + columns - 1) / columns
+        return VStack(alignment: .leading, spacing: 2) {
+            if columns == 1 {
+                column(shown, height: height)
+            } else {
+                EqualColumns {
+                    ForEach(0..<columns, id: \.self) { column(Array(shown.dropFirst($0 * height).prefix(height)), height: height) }
+                }
+            }
+            MoreRows(count: total - shown.count)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A shorter column keeps the height of its rows.
+    private func column(_ shown: [Int], height: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<height, id: \.self) { index in
+                if index > 0 { Divider().opacity(index < shown.count ? 1 : 0) }
+                Group {
+                    if index < shown.count { row(shown[index]) } else { Color.clear }
+                }
+                .padding(.vertical, 1)
+                .frame(maxWidth: .infinity, maxHeight: highest, alignment: .leading)
+            }
+        }
+    }
+}
+
 /// As many rows as fit the height, trying the larger counts first, with the rest counted below.
 private struct FittingRows<Row: View>: View {
     @Environment(\.showsEveryRow) private var showsEveryRow
-    @Environment(\.addsTeacherLines) private var addsTeacherLines
     let counts: [Int]
     let total: Int
     var spacing: CGFloat = 5
@@ -661,7 +824,7 @@ private struct FittingRows<Row: View>: View {
     @ViewBuilder let row: (Int) -> Row
 
     var body: some View {
-        if showsEveryRow || addsTeacherLines {
+        if showsEveryRow {
             rows(counts.first ?? 0)
         } else {
             ViewThatFits(in: .vertical) {
@@ -708,7 +871,7 @@ struct NextLessonView: View {
         case .accessoryCircular: circular.widgetFrame()
         case .accessoryRectangular: rectangular.widgetFrame(.leading)
         case .systemSmall: small.measuresRowWidth().widgetFrame()
-        default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage, teacherLines: !showsMessage).measuresRowWidth().widgetFrame()
+        default: list.enlargedToFit(family != .systemMedium, wraps: showsMessage).measuresRowWidth().widgetFrame()
         }
     }
 
@@ -799,23 +962,25 @@ struct NextLessonView: View {
     /// Medium and larger: the current or next lesson, then the ones after it.
     @ViewBuilder private var list: some View {
         if case .lessons(let lessons, let inProgress, let showsClass) = today, let lesson = lessons.first {
-            let limit = 7
             let later = Array(lessons.dropFirst())
-            let medium = family == .systemMedium
-            // The medium size is just high enough for both headings and a day of four lessons.
-            VStack(alignment: .leading, spacing: medium ? 4 : 6) {
-                WidgetHeading(text: heading(inProgress))
-                if medium {
+            switch family {
+            case .systemMedium:
+                // The medium size is just high enough for both headings and a day of four lessons.
+                VStack(alignment: .leading, spacing: 4) {
+                    WidgetHeading(text: heading(inProgress))
                     CompactLessonRow(lesson: lesson, showsClass: showsClass)
-                } else {
-                    LessonRow(lesson: lesson, showsClass: showsClass, showsTeacher: true)
+                    if !later.isEmpty {
+                        WidgetHeading(text: NextLessonWidgetText.later)
+                        FittingRows(counts: [4, 3, 2, 1], total: later.count, spacing: 3) { CompactLessonRow(lesson: later[$0], showsClass: showsClass) }
+                    }
                 }
-                if !later.isEmpty && medium {
-                    WidgetHeading(text: NextLessonWidgetText.later)
-                    FittingRows(counts: [4, 3, 2, 1], total: later.count, spacing: 3) { CompactLessonRow(lesson: later[$0], showsClass: showsClass) }
-                } else if !later.isEmpty {
-                    WidgetHeading(text: NextLessonWidgetText.later)
-                    FittingRows(counts: Array((1...limit).reversed()), total: later.count) { LessonRow(lesson: later[$0], showsClass: showsClass, showsTeacher: true) }
+            case .systemExtraLarge where !later.isEmpty:
+                NextLessonPanes(lesson: lesson, later: later, heading: heading(inProgress), showsClass: showsClass)
+            default:
+                VStack(alignment: .leading, spacing: 6) {
+                    WidgetHeading(text: heading(inProgress))
+                    FirstLesson(lesson: lesson, showsClass: showsClass)
+                    if !later.isEmpty { LaterLessons(lessons: later, showsClass: showsClass) }
                 }
             }
         } else {
@@ -823,6 +988,103 @@ struct NextLessonView: View {
                 WidgetHeading(text: NextLessonWidgetText.name)
                 WidgetMessage(text: message)
             }
+        }
+    }
+}
+
+/// The current or next lesson over the whole width of the large sizes.
+private struct FirstLesson: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    @Environment(\.showsEveryRow) private var isEnlarged
+    private static let spacing: CGFloat = 10
+    let lesson: WidgetSnapshot.Lesson
+    let showsClass: Bool
+
+    var body: some View {
+        let names = self.names
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(names.subject).font(.title2.weight(.semibold)).lineLimit(1).accessibilityLabel(lesson.subject)
+                Spacer(minLength: 0)
+                if !names.room.isEmpty {
+                    Text(names.room).font(.headline.weight(.regular)).lineLimit(1).accessibilityLabel(lesson.room).padding(.leading, Self.spacing)
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
+                Text("\(lesson.periodText)  \(lesson.timeText)").monospacedDigit().layoutPriority(1)
+                Text([lesson.cell?.teacher ?? "", showsClass ? lesson.className : ""].filter { !$0.isEmpty }.joined(separator: "  "))
+                    .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            if lesson.changed { ChangedBadge() }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The first spellings that fit the line. Text is enlarged only while the full names fit.
+    private var names: (subject: String, room: String) {
+        if isEnlarged { return (lesson.subject, lesson.room) }
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: false)
+        let shown = lesson.spellings { subject, room in
+            // The subject is a little bolder than measured.
+            metrics.subject(subject, .title2) * 1.03 + (room.isEmpty ? 0 : metrics.detail(room, .headline) + Self.spacing) + 2 <= width
+        }
+        return shown ?? (lesson.subjects.last ?? lesson.subject, lesson.rooms.last ?? lesson.room)
+    }
+}
+
+/// The lessons after the first one in the large sizes.
+private struct LaterLessons: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let lessons: [WidgetSnapshot.Lesson]
+    let showsClass: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WidgetHeading(text: NextLessonWidgetText.later)
+            SpreadRows(most: 7, total: lessons.count) { index in
+                if typeSize > .accessibility1 {
+                    LessonRow(lesson: lessons[index], showsClass: showsClass, showsTeacher: true)
+                } else {
+                    StackedLessonRow(lesson: lessons[index], showsClass: showsClass)
+                }
+            }
+        }
+    }
+}
+
+/// The extra-large size: the current or next lesson at the left, the ones after it at the right.
+private struct NextLessonPanes: View {
+    @Environment(\.rowWidth) private var width
+    let lesson: WidgetSnapshot.Lesson
+    let later: [WidgetSnapshot.Lesson]
+    let heading: String
+    let showsClass: Bool
+
+    var body: some View {
+        let first = width * 0.32, gap: CGFloat = 20
+        HStack(alignment: .top, spacing: gap) {
+            VStack(alignment: .leading, spacing: 6) {
+                WidgetHeading(text: heading)
+                Spacer(minLength: 0)
+                Text(lesson.subject).font(.title2.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.7)
+                if lesson.changed { ChangedBadge() }
+                Text("\(lesson.periodText)\n\(lesson.timeText)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                if !lesson.room.isEmpty { Text(lesson.room).font(.headline.weight(.regular)).lineLimit(1).minimumScaleFactor(0.7) }
+                ForEach([lesson.cell?.teacher ?? "", showsClass ? lesson.className : ""].filter { !$0.isEmpty }, id: \.self) {
+                    Text($0).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(width: first, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Divider()
+            LaterLessons(lessons: later, showsClass: showsClass)
+                // A little less than what is left beside the divider.
+                .environment(\.rowWidth, max(0, width - first - gap * 2 - 2))
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -852,7 +1114,6 @@ struct TodayTimetableView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            WidgetHeading(text: NextLessonWidgetText.todayName)
             if let snapshot = entry.snapshot, let day = snapshot.today(at: entry.date) {
                 if let note = day.note { Text(note).font(.caption.weight(.semibold)).lineLimit(1) }
                 AllDayLine(events: day.allDayEvents)
@@ -866,47 +1127,71 @@ struct TodayTimetableView: View {
                     let showsClass = snapshot.showsClass(on: day), priority = snapshot.personalPriority ?? .earliest
                     // Lessons alone are at most eight; events can fill what is left of the height.
                     let most = family == .systemMedium ? 6 : min(14, max(8, rows.count))
-                    TodayColumnsReader(lessons: family == .systemExtraLarge ? day.lessons : [], showsClass: showsClass) { columns in
+                    if family == .systemMedium {
                         FittingRows(counts: Array((1...most).reversed()), total: rows.count,
                                     shown: { WidgetSnapshot.shownRows(rows, count: $0, priority: priority) },
-                                    short: family == .systemMedium ? shortRows(rows, priority: priority) : []) { index in
+                                    short: shortRows(rows, priority: priority)) { index in
                             switch rows[index].content {
-                            case .personal(let event):
-                                PersonalEventRow(event: event, ended: rows[index].ended)
-                            case .lesson(let lesson):
-                                if family == .systemMedium {
-                                    CompactLessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
-                                } else if let columns {
-                                    WideLessonRow(lesson: lesson, columns: columns, ended: rows[index].ended)
-                                } else {
-                                    LessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended, showsTeacher: true)
-                                }
+                            case .personal(let event): PersonalEventRow(event: event, ended: rows[index].ended)
+                            case .lesson(let lesson): CompactLessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
                             }
                         }
+                    } else {
+                        TodaySpreadRows(rows: rows, most: most, showsClass: showsClass, priority: priority)
                     }
                 }
             } else {
                 WidgetMessage(text: NextLessonWidgetText.stale)
             }
         }
-        // The extra-large size has a column for the teachers instead of lines.
-        .enlargedToFit(family != .systemMedium, wraps: showsMessage, teacherLines: !showsMessage && family != .systemExtraLarge)
+        .enlargedToFit(family != .systemMedium, wraps: showsMessage, stacks: !showsMessage && family == .systemExtraLarge)
         .measuresRowWidth()
         .widgetFrame()
     }
 }
 
-/// Measures the columns once for all rows, at the text size being tried.
-private struct TodayColumnsReader<Content: View>: View {
+/// The rows of the large sizes. The large size has two lines in a row. The extra-large size has them while every row
+/// fits, and else one line with columns, which are measured once for all rows at the text size being tried.
+private struct TodaySpreadRows: View {
+    @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.rowWidth) private var width
     @Environment(\.showsEveryRow) private var isEnlarged
-    let lessons: [WidgetSnapshot.Lesson]
+    @Environment(\.stacksRows) private var stacksRows
+    let rows: [WidgetSnapshot.TodayRow]
+    let most: Int
     let showsClass: Bool
-    @ViewBuilder let content: (TodayColumns?) -> Content
+    let priority: PersonalEventWidgetPriority
 
     var body: some View {
-        content(TodayColumns(lessons, showsClass: showsClass, width: width, size: typeSize, enlarged: isEnlarged))
+        // At the largest text sizes the large size has no width for a room beside the subject.
+        let stacked = family == .systemExtraLarge ? stacksRows : typeSize <= .accessibility1
+        let columns = stacked || family != .systemExtraLarge ? nil
+            : TodayColumns(lessons, showsClass: showsClass, width: width, size: typeSize, enlarged: isEnlarged)
+        SpreadRows(most: most, total: rows.count, shown: { WidgetSnapshot.shownRows(rows, count: $0, priority: priority) }) { index in
+            switch rows[index].content {
+            case .personal(let event):
+                if stacked {
+                    StackedEventRow(event: event, ended: rows[index].ended)
+                } else {
+                    PersonalEventRow(event: event, ended: rows[index].ended)
+                }
+            case .lesson(let lesson):
+                if stacked {
+                    StackedLessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
+                } else if let columns {
+                    WideLessonRow(lesson: lesson, columns: columns, ended: rows[index].ended)
+                } else {
+                    LessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended, showsTeacher: true)
+                }
+            }
+        }
+    }
+
+    private var lessons: [WidgetSnapshot.Lesson] {
+        rows.compactMap { row in
+            if case .lesson(let lesson) = row.content { lesson } else { nil }
+        }
     }
 }
 
@@ -1364,7 +1649,7 @@ struct TimetableChangesView: View {
                             }
                         }
                     } else {
-                        FittingRows(counts: Array((1...6).reversed()), total: changes.count) { index in
+                        SpreadRows(most: family == .systemExtraLarge ? 12 : 6, total: changes.count, columns: family == .systemExtraLarge ? 2 : 1) { index in
                             VStack(alignment: .leading, spacing: 0) {
                                 Text([changes[index].dateText, changes[index].period, changes[index].classes].filter { !$0.isEmpty }.joined(separator: "  "))
                                     .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
@@ -1395,11 +1680,31 @@ struct SchoolEventsWidget: Widget {
     }
 }
 
+/// The name with the date at the end, or below it where the name would be cut.
+private struct EventRow: View {
+    let event: WidgetSnapshot.Event
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(event.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 0)
+                date.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(event.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                date
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var date: some View { Text(event.dateText).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+}
+
 struct SchoolEventsView: View {
     @Environment(\.widgetFamily) private var family
     let entry: SnapshotEntry
-
-    private var limit: Int { family == .systemSmall ? 2 : 8 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1418,12 +1723,16 @@ struct SchoolEventsView: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
-                    } else {
-                        FittingRows(counts: Array((1...limit).reversed()), total: events.count) { index in
+                    } else if family == .systemSmall {
+                        FittingRows(counts: [2, 1], total: events.count) { index in
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(events[index].dateText).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                                Text(events[index].title).font(.subheadline).lineLimit(family == .systemSmall ? 2 : 1)
+                                Text(events[index].title).font(.subheadline).lineLimit(2)
                             }
+                        }
+                    } else {
+                        SpreadRows(most: family == .systemExtraLarge ? 14 : 8, total: events.count, columns: family == .systemExtraLarge ? 2 : 1) { index in
+                            EventRow(event: events[index])
                         }
                     }
                 }

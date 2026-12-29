@@ -3,7 +3,8 @@
 ・アプリの更新後に試験のPDFを読み直せなかったときも、前の結果の日程で試験の通知を届けるようにしました。
 ・学校行事の元のPDFが確認中のとき、アプリを開いている間は1分後に自動で確認し直すようにしました。
 ・通知の履歴を読めないときも、更新の通知を送るようにしました。
-・特大の「今日の予定」ウィジェットで、教室と教員を右側の列に移し、文字を大きくしました。終日の予定は、入る分だけ名前を並べて表示します。
+・大と特大の「次の授業」「今日の予定」「時間割変更一覧」「学校行事」ウィジェットを、余白が大きく空かないように並べ直しました。教室と教員、行事の日付は右端に表示し、特大の時間割変更と学校行事は2列になります。
+・「今日の予定」ウィジェットの見出しをなくし、その分を一覧に使うようにしました。大と特大では、終日の予定を入る分だけ並べて表示します。
 ・学校行事とカウントダウンのウィジェットが、アプリを2週間開かなくても表示を続けるようにしました。
 ・4月と10月の切り替えのとき、iPhoneが通知の取り消しに応答しなくても、アプリを使えるようにしました。
 
@@ -12,6 +13,7 @@
 • If the exam PDF cannot be read again after an app update, exam notifications now use the dates from the previous result.
 • While the original PDF of the school events is being checked, the app now checks again after one minute as long as it is open.
 • Update notifications are now sent even when the notification history cannot be read.
-• In the extra-large Today’s Timetable widget, rooms and teachers are now in columns on the right and the text is larger. All-day events are listed side by side as far as they fit.
+• The large and extra-large Next Lesson, Today’s Timetable, Timetable Changes, and School Events widgets are rearranged so that they no longer leave large empty areas. Rooms, teachers, and event dates are at the right edge, and the extra-large Timetable Changes and School Events widgets have two columns.
+• The Today’s Timetable widget no longer has a heading, which leaves more room for the list. In the large and extra-large sizes, all-day events are listed side by side as far as they fit.
 • The School Events and Countdown widgets now keep working even if you do not open the app for two weeks.
 • When the school term changes in April and October, the app can now be used even if your iPhone does not respond to the removal of old notifications.
