@@ -308,6 +308,8 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
     var seenFiles: [String: String]? = nil
     /// The rows without decided classes that were in the last changes file read.
     var seenUnresolvedRows: [String]? = nil
+    /// The rows of the notice that waits in `pending`; without that notice they were announced.
+    var unsentUnresolvedRows: [String]? = nil
     var formatVersion: Int? = currentFormat
 
     static func load(from file: URL) throws -> Self {
@@ -736,12 +738,17 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 ? previous.changeDocument?.split(separator: "/").last.map(String.init) : previous.specialDigests[kind.rawValue])
             let updated = known != nil && known != file.digest
             if file.readable {
-                let unsent = pending.removeValue(forKey: key) != nil
+                let unsent = pending.removeValue(forKey: key) == nil ? [] : Set(unsentUnresolvedRows ?? [])
+                unsentUnresolvedRows = nil
                 if kind == .changes, let rows = current.unresolvedRows {
                     // A row that stays undecided in later files is announced once; a notice that was not sent yet stays.
-                    let new = rows.filter { !(seenUnresolvedRows ?? []).contains($0.fingerprint) }
-                    if enabled, (updated && new.contains(where: \.concernsUser)) || (unsent && rows.contains(where: \.concernsUser)) {
+                    let waiting = rows.filter { row in
+                        row.concernsUser && (unsent.contains(row.fingerprint)
+                            || updated && !(seenUnresolvedRows ?? []).contains(row.fingerprint))
+                    }
+                    if enabled, !waiting.isEmpty {
                         pending[key] = Pending(fingerprint: file.digest, count: 1)
+                        unsentUnresolvedRows = waiting.map(\.fingerprint)
                     }
                     seenUnresolvedRows = rows.map(\.fingerprint)
                 }

@@ -811,6 +811,7 @@ final class ScheduleNotificationTests: XCTestCase {
         XCTAssertEqual(note(second, "b", [("row 1", true), ("row 2", true)], sent: false).pending[key]?.fingerprint, "b")
         XCTAssertEqual(note(second, "c", [("row 2", true)], sent: false).pending[key]?.fingerprint, "c")
         XCTAssertTrue(note(second, "c", [("row 3", false)], sent: false).pending.isEmpty)
+        XCTAssertTrue(note(second, "c", [("row 1", true)], sent: false).pending.isEmpty, "Row 1 was in the first file")
     }
 
     func testReadStateLeavesOutFilesThatAreStillBeingRead() throws {
