@@ -8514,3 +8514,7 @@ Linux Swift 6.1.2・Xcodeなし、基点3236cc3。2026-12-02に `python3 -B -m u
 
 - 初期設定の2つのテストは、iOS 26・27の日本語と英語で通り、試行1ですべてのジョブが成功した。画像で、図の文字切れとアイコンの色が直ったことを確認した。ダークと大きい文字の図は撮っていない。
 - `testSetupOpensTheFileListAndContinuesWhereItWasLeft`（iOS 26、日本語）は、最初の1回が `ApplicationChecks+Settings.swift:1580`（起動直後の「データを取得」の待機）で `Timed out while evaluating UI query` になり、ジョブ内の再試行で通った。直前の負荷は load 468、空きメモリ61MB。アプリは準備完了まで進んでいた。
+
+### 短いCI 52503952356（8f6dfe82、2026-12-29）
+
+- すべてのジョブが成功した。`testChangedOriginalCannotSubmitOrReplaceLastGood`（iOS 26）は、最初の1回が `ManualAssistanceChecks+Input.swift:36` で `Timed out while evaluating UI query` になり、ジョブ内の再試行で通った。直前の負荷は load 352、空きメモリ59MB。負荷が原因かは確かめていない。

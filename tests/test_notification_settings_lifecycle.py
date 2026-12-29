@@ -1341,6 +1341,28 @@ APPLICATION_STOP_PRIVATE_WORK
             precondition(kept.notificationStatuses[target] == (stays ? "前に予約した通知を残しています。" : "通知する日程がありません。"))
         }
 
+        // Also a reservation that iOS accepts only after the dates became unreadable.
+        for (classScope, keepsSchool, storedScope, stays) in [
+            ("scope", false, "scope", true), ("other", false, "scope", false), (nil, true, nil, true), (nil, false, nil, false)
+        ] as [(String?, Bool, String?, Bool)] {
+            let late = Harness()
+            let id = (storedScope == nil ? CountdownNotice.prefix + "personal." : CountdownNotice.privatePrefix) +
+                CountdownAutomatic.identity.uuidString + ".fictional-exam.1-20-0"
+            late.center.pausesAdd = true
+            let writing = late.startFreshReservation(CountdownNotice(id, classScope: storedScope,
+                targetID: CountdownAutomatic.identity, targetKey: "fictional-exam"))
+            let deadline = ContinuousClock.now.advanced(by:.seconds(3))
+            while late.center.unfinishedAdd == nil {
+                precondition(ContinuousClock.now < deadline); await Task.yield()
+            }
+            late.revision = UUID()
+            late.request = .init(revision: late.revision, desired: [], keptClassScope: classScope,
+                                 keepsSchoolExams: keepsSchool, activeReminderKeys: ["1-20-0"])
+            late.center.unfinishedAdd?.resume()
+            await writing.value
+            precondition((late.center.requests[id] != nil) == stays && late.center.removals.isEmpty == stays)
+        }
+
         for (selectedClass, schoolEvent) in [(false,false), (false,true), (true,false)] {
             let migration = Harness()
             let owner = UUID()

@@ -2,7 +2,8 @@ import os
 import Foundation
 
 /// #251: builds the widgets' snapshot from the same sources, names and rules as Home and the timetable
-/// tab, for the days from Monday of the shown week through 13 days after today.
+/// tab, for the days from Monday of the shown week through 13 days after today, and the countdowns until the
+/// school-data period ends.
 struct WidgetSnapshotBuilder {
     /// Changes, events and countdowns are cut to what the largest widget can show.
     static let maximumChanges = 20
@@ -145,9 +146,8 @@ struct WidgetSnapshotBuilder {
         var current: SchoolDate? = first
         var countdowns = [WidgetSnapshot.Countdown]()
         var countdownIndexes = [CountdownNoticeTarget: Int]()
-        while let day = current, let last = today.addingDays(13), day <= last, lastDay.map({ day <= $0 }) ?? true {
-            var entry = self.day(day)
-            entry.countdowns = self.countdowns.home(on: day).compactMap { card in
+        func indexes(_ cards: [CountdownCard]) -> [Int] {
+            cards.compactMap { card in
                 if let index = countdownIndexes[card.noticeTarget] { return index }
                 guard let dates = card.dates else { return nil }
                 countdownIndexes[card.noticeTarget] = countdowns.count
@@ -155,6 +155,10 @@ struct WidgetSnapshotBuilder {
                     dateText: JapaneseDateDisplay.nearPeriod(iso8601: dates.start.iso8601, dates.end.iso8601, today: today)))
                 return countdowns.count - 1
             }
+        }
+        while let day = current, let last = today.addingDays(13), day <= last, lastDay.map({ day <= $0 }) ?? true {
+            var entry = self.day(day)
+            entry.countdowns = indexes(self.countdowns.home(on: day))
             entry.shortDateText = JapaneseDateDisplay.numericWithWeekday(day)
             days.append(entry)
             current = day.addingDays(1)
@@ -170,6 +174,11 @@ struct WidgetSnapshotBuilder {
             }
         }
         if let personal { add(personal, to: &days) }
+        var laterCountdowns: [WidgetSnapshot.LaterCountdowns]?
+        if let lastDay, let first = today.addingDays(14), first <= lastDay {
+            laterCountdowns = self.countdowns.homeChanges(from: first, through: lastDay)
+                .map { .init(day: $0.day.iso8601, countdowns: indexes($0.cards)) }
+        }
         let todayText = today.iso8601
         let events = events.filter { $0.endDate >= todayText }
             .sorted { ($0.startDate, $0.endDate, $0.title) < ($1.startDate, $1.endDate, $1.title) }
@@ -177,7 +186,7 @@ struct WidgetSnapshotBuilder {
             .map { WidgetSnapshot.Event(start: $0.startDate, end: $0.endDate,
                                         dateText: JapaneseDateDisplay.nearPeriod(iso8601: $0.startDate, $0.endDate, today: today), title: $0.title) }
         return WidgetSnapshot(days: days, changes: changes(today: today), events: Array(events), countdowns: countdowns,
-                              writtenOn: todayText, lacksChanges: schedule.changes == nil ? true : nil,
+                              laterCountdowns: laterCountdowns, lastDay: lastDay?.iso8601, writtenOn: todayText, lacksChanges: schedule.changes == nil ? true : nil,
                               lacksEvents: eventYears.contains(day: today) ? nil : true,
                               language: language, personalStyle: personal?.style, personalPriority: personal?.priority)
     }

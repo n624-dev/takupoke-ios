@@ -190,9 +190,14 @@ private struct LessonRowMetrics {
     func digits(_ text: String, scale: CGFloat) -> CGFloat {
         measured(text, .monospacedDigitSystemFont(ofSize: size(.subheadline) * scale, weight: .regular))
     }
-    func detail(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.caption2))) }
+    func detail(_ text: String, _ style: UIFont.TextStyle = .caption2) -> CGFloat { measured(text, .systemFont(ofSize: size(style))) }
     var badge: CGFloat {
         lesson?.changed == true ? Self.badgeSpacing + measured(NextLessonWidgetText.changed, .systemFont(ofSize: size(.caption2), weight: .semibold)) : 0
+    }
+    func allDayText(_ text: String) -> CGFloat { measured(text, .systemFont(ofSize: size(.caption1), weight: .semibold)) }
+    /// The dot and the name of an all-day event.
+    func allDayEvent(_ title: String) -> CGFloat {
+        UIFontMetrics(forTextStyle: .caption1).scaledValue(for: PersonalEventDot.diameter, compatibleWith: traits) + Self.badgeSpacing + allDayText(title)
     }
     /// The symbol of a change; a little more than its width.
     var symbol: CGFloat { lesson?.changed == true ? Self.spacing + size(.caption2) * 1.5 : 0 }
@@ -500,26 +505,144 @@ private struct PersonalEventRow: View {
 }
 
 private struct PersonalEventDot: View {
-    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 8
+    static let diameter: CGFloat = 8
+    @ScaledMetric(relativeTo: .caption) private var size = PersonalEventDot.diameter
     let event: WidgetSnapshot.Personal
 
     var body: some View { Circle().fill(event.tint).frame(width: size, height: size).accessibilityHidden(true) }
 }
 
-/// The day's all-day events in one line: the first name and how many more.
+/// The day's all-day events in one line: the first name and how many more. The extra-large size has room for more
+/// names side by side.
 private struct AllDayLine: View {
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    private static let spacing: CGFloat = 12
     let events: [WidgetSnapshot.Personal]
 
     var body: some View {
         if let first = events.first {
-            HStack(spacing: LessonRowMetrics.badgeSpacing) {
-                PersonalEventDot(event: first)
-                Text(verbatim: first.title).lineLimit(1)
-                if events.count > 1 { Text(NextLessonWidgetText.moreLessons(events.count - 1)).foregroundStyle(.secondary).fixedSize() }
+            let shown = shown
+            HStack(spacing: Self.spacing) {
+                ForEach(0..<shown, id: \.self) { index in
+                    HStack(spacing: LessonRowMetrics.badgeSpacing) {
+                        PersonalEventDot(event: events[index])
+                        Text(verbatim: events[index].title).lineLimit(1)
+                        if family != .systemExtraLarge { more(events.count - shown) }
+                    }
+                }
+                if family == .systemExtraLarge { more(events.count - shown) }
             }
             .font(.caption.weight(.semibold))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(([first.timeText] + events.map(\.title)).joined(separator: " "))
+        }
+    }
+
+    @ViewBuilder private func more(_ count: Int) -> some View {
+        if count > 0 { Text(NextLessonWidgetText.moreLessons(count)).foregroundStyle(.secondary).fixedSize() }
+    }
+
+    /// As many names as fit with the number of the others behind them, at least one.
+    private var shown: Int {
+        guard family == .systemExtraLarge else { return 1 }
+        let metrics = LessonRowMetrics(nil, width: width, size: typeSize, small: false)
+        let names = events.map { metrics.allDayEvent($0.title) }
+        return (1...events.count).last { count in
+            let others = count < events.count ? Self.spacing + metrics.allDayText(NextLessonWidgetText.moreLessons(events.count - count)) : 0
+            return names.prefix(count).reduce(0, +) + Self.spacing * CGFloat(count - 1) + others <= width
+        } ?? 1
+    }
+}
+
+/// The columns at the end of the extra-large rows of 「今日の予定」, the same for every lesson of the day.
+@MainActor
+private struct TodayColumns {
+    static let spacing: CGFloat = 14
+    static let style = UIFont.TextStyle.subheadline
+    let subject: CGFloat
+    /// 0 where no lesson has one.
+    let room: CGFloat
+    let teacher: CGFloat
+    let className: CGFloat
+
+    /// nil where even the shortest spellings do not stand beside each other; the room then stays below the subject.
+    init?(_ lessons: [WidgetSnapshot.Lesson], showsClass: Bool, width: CGFloat, size: DynamicTypeSize, enlarged: Bool) {
+        let rows = lessons.map { LessonRowMetrics($0, width: width, size: size, small: false) }
+        guard let metrics = rows.first else { return nil }
+        // One point more than measured, so that rounding does not cut the longest text.
+        func column(_ texts: [String]) -> CGFloat { texts.filter { !$0.isEmpty }.map { metrics.detail($0, Self.style) + 1 }.max() ?? 0 }
+        func taken(_ column: CGFloat) -> CGFloat { column > 0 ? column + Self.spacing : 0 }
+        func subjects(_ text: (WidgetSnapshot.Lesson) -> String) -> CGFloat {
+            zip(lessons, rows).map { $1.subject(text($0)) + $1.badge }.max() ?? 0
+        }
+        let period = rows.map(\.period).max() ?? 0, time = rows.map(\.time).max() ?? 0
+        // The last spacing stands for the gaps of a row that are not counted elsewhere.
+        let whole = width - period - time - LessonRowMetrics.spacing
+        let classes = showsClass ? column(lessons.map(\.className)) : 0
+        let free = whole - taken(classes)
+        // Several teachers end in 「…」 instead of taking the names' room.
+        let teachers = min(column(lessons.map { $0.cell?.teacher ?? "" }), whole * 0.3)
+        let fullRooms = column(lessons.map(\.room)), fullSubjects = subjects { $0.subject }
+        if enlarged {
+            // Text is enlarged only while the full names fit; a row that is too wide is refused.
+            room = fullRooms
+            teacher = teachers
+            subject = max(fullSubjects, free - taken(fullRooms) - taken(teachers))
+        } else {
+            let shortSubjects = subjects { $0.subjects.last ?? $0.subject }
+            let shortRooms = column(lessons.map { $0.rooms.last ?? $0.room })
+            guard let rooms = [fullRooms, shortRooms].first(where: { shortSubjects + taken($0) <= free }) else { return nil }
+            let left = free - taken(rooms)
+            // The teacher takes what the subjects leave, and nothing where hardly a name would be seen.
+            let beside = min(teachers, left - min(fullSubjects, left) - Self.spacing)
+            let shown = beside >= min(teachers, LessonRowMetrics.cutWidth * 2) ? max(0, beside) : 0
+            room = rooms
+            teacher = shown
+            subject = left - taken(shown)
+        }
+        className = classes
+    }
+}
+
+/// One lesson in one line of the extra-large size, with the room and the teacher in columns at the end.
+private struct WideLessonRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    @Environment(\.showsEveryRow) private var isEnlarged
+    let lesson: WidgetSnapshot.Lesson
+    let columns: TodayColumns
+    let ended: Bool
+
+    var body: some View {
+        let metrics = LessonRowMetrics(lesson, width: width, size: typeSize, small: false)
+        let subject = isEnlarged ? lesson.subject
+            : lesson.subjects.first { metrics.subject($0) + metrics.badge <= columns.subject } ?? lesson.subjects.last ?? lesson.subject
+        let room = isEnlarged ? lesson.room
+            : lesson.rooms.first { metrics.detail($0, TodayColumns.style) <= columns.room } ?? lesson.rooms.last ?? lesson.room
+        HStack(alignment: .firstTextBaseline, spacing: TodayColumns.spacing) {
+            HStack(alignment: .firstTextBaseline, spacing: LessonRowMetrics.spacing) {
+                LeadingLabel(text: lesson.periodText, widest: LessonRowMetrics.widestPeriod, small: false)
+                LeadingLabel(text: lesson.timeText, widest: LessonRowMetrics.widestTime, small: false)
+                HStack(spacing: LessonRowMetrics.badgeSpacing) {
+                    Text(subject).font(.subheadline.weight(.medium)).lineLimit(1).accessibilityLabel(lesson.subject)
+                    if lesson.changed { ChangedBadge() }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            column(room, width: columns.room, label: lesson.room)
+            column(lesson.cell?.teacher ?? "", width: columns.teacher)
+            column(lesson.className, width: columns.className)
+        }
+        .opacity(ended ? 0.5 : 1)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func column(_ text: String, width: CGFloat, label: String? = nil) -> some View {
+        if width > 0 {
+            Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel(label ?? text)
+                .frame(width: width, alignment: .leading)
         }
     }
 }
@@ -743,17 +866,21 @@ struct TodayTimetableView: View {
                     let showsClass = snapshot.showsClass(on: day), priority = snapshot.personalPriority ?? .earliest
                     // Lessons alone are at most eight; events can fill what is left of the height.
                     let most = family == .systemMedium ? 6 : min(14, max(8, rows.count))
-                    FittingRows(counts: Array((1...most).reversed()), total: rows.count,
-                                shown: { WidgetSnapshot.shownRows(rows, count: $0, priority: priority) },
-                                short: family == .systemMedium ? shortRows(rows, priority: priority) : []) { index in
-                        switch rows[index].content {
-                        case .personal(let event):
-                            PersonalEventRow(event: event, ended: rows[index].ended)
-                        case .lesson(let lesson):
-                            if family == .systemMedium {
-                                CompactLessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
-                            } else {
-                                LessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended, showsTeacher: true)
+                    TodayColumnsReader(lessons: family == .systemExtraLarge ? day.lessons : [], showsClass: showsClass) { columns in
+                        FittingRows(counts: Array((1...most).reversed()), total: rows.count,
+                                    shown: { WidgetSnapshot.shownRows(rows, count: $0, priority: priority) },
+                                    short: family == .systemMedium ? shortRows(rows, priority: priority) : []) { index in
+                            switch rows[index].content {
+                            case .personal(let event):
+                                PersonalEventRow(event: event, ended: rows[index].ended)
+                            case .lesson(let lesson):
+                                if family == .systemMedium {
+                                    CompactLessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended)
+                                } else if let columns {
+                                    WideLessonRow(lesson: lesson, columns: columns, ended: rows[index].ended)
+                                } else {
+                                    LessonRow(lesson: lesson, showsClass: showsClass, ended: rows[index].ended, showsTeacher: true)
+                                }
                             }
                         }
                     }
@@ -762,9 +889,24 @@ struct TodayTimetableView: View {
                 WidgetMessage(text: NextLessonWidgetText.stale)
             }
         }
-        .enlargedToFit(family != .systemMedium, wraps: showsMessage, teacherLines: !showsMessage)
+        // The extra-large size has a column for the teachers instead of lines.
+        .enlargedToFit(family != .systemMedium, wraps: showsMessage, teacherLines: !showsMessage && family != .systemExtraLarge)
         .measuresRowWidth()
         .widgetFrame()
+    }
+}
+
+/// Measures the columns once for all rows, at the text size being tried.
+private struct TodayColumnsReader<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rowWidth) private var width
+    @Environment(\.showsEveryRow) private var isEnlarged
+    let lessons: [WidgetSnapshot.Lesson]
+    let showsClass: Bool
+    @ViewBuilder let content: (TodayColumns?) -> Content
+
+    var body: some View {
+        content(TodayColumns(lessons, showsClass: showsClass, width: width, size: typeSize, enlarged: isEnlarged))
     }
 }
 

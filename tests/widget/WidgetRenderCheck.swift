@@ -100,6 +100,22 @@ enum RenderCheck {
                     images["no-rooms-full"] = draw(now, of: withoutRooms(snapshot, lessons: 0..<4))
                 }
                 if home.contains(family) { images["large-text"] = draw(now, type: .accessibility2) }
+                if ["events", "countdown"].contains(kind.name) {
+                    // Four weeks later, when the snapshot has no lessons.
+                    images["later"] = draw(date(48, 9, 0))
+                }
+                if personal && kind.lessons && family == .systemExtraLarge {
+                    images["afternoon-dark"] = draw(date(21, 14, 25), scheme: .dark)
+                    // Two classes, and more all-day events than fit.
+                    var crowded = snapshot
+                    crowded.days[0].personal?.append(contentsOf: (1...9).map { WidgetSnapshot.Personal(title: "架空の終日の予定\($0)", timeText: "終日", minutes: nil, color: nil) })
+                    for var other in snapshot.days[0].lessons.prefix(2) {
+                        other.className = "架空3-2"
+                        crowded.days[0].lessons.append(other)
+                    }
+                    images["crowded"] = draw(now, of: crowded)
+                    images["crowded-dark"] = draw(now, of: crowded, scheme: .dark)
+                }
                 if personal {
                     if kind.lessons {
                         // Late in the day, when the choices leave out different rows, and a day without lessons.
@@ -272,7 +288,7 @@ enum RenderCheck {
             return WidgetSnapshot.Day(day: month, dateText: label, shortDateText: label,
                                       lessons: weekday < 5 ? (0..<4).map { lesson(day, $0) } : [], countdowns: [0, 1])
         }
-        return WidgetSnapshot(days: days,
+        var snapshot = WidgetSnapshot(days: days,
             changes: (22...29).map { .init(day: "2026-12-\($0)", dateText: "12月\($0)日", classes: "架空3-1", period: "3〜4限",
                                            summary: "架空の科目B → 架空の長い科目名D") },
             events: [("架空行事A", 25, 25), ("架空行事B", 26, 26), ("架空の長い行事C", 26, 30), ("架空行事D", 28, 28), ("架空行事E", 29, 29), ("架空行事F", 30, 30)].map {
@@ -280,6 +296,12 @@ enum RenderCheck {
             },
             countdowns: [.init(title: "架空の期間A", start: "2026-12-26", end: "2026-12-30", dateText: "12月26日〜12月30日"),
                          .init(title: "架空の行事日B", start: "2026-12-31", end: "2026-12-31", dateText: "12月31日")])
+        // What the widgets still show after the two weeks.
+        snapshot.events.append(.init(start: "2027-02-10", end: "2027-02-10", dateText: "2月10日", title: "架空行事G"))
+        snapshot.countdowns.append(.init(title: "架空の行事日C", start: "2027-02-10", end: "2027-02-10", dateText: "2月10日"))
+        snapshot.laterCountdowns = [.init(day: "2027-01-04", countdowns: [2])]
+        snapshot.lastDay = "2027-03-31"
+        return snapshot
     }
 }
 

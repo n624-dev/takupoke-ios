@@ -736,11 +736,11 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 ? previous.changeDocument?.split(separator: "/").last.map(String.init) : previous.specialDigests[kind.rawValue])
             let updated = known != nil && known != file.digest
             if file.readable {
-                pending.removeValue(forKey: key)
+                let unsent = pending.removeValue(forKey: key) != nil
                 if kind == .changes, let rows = current.unresolvedRows {
-                    // A row that stays undecided in later files is announced once.
+                    // A row that stays undecided in later files is announced once; a notice that was not sent yet stays.
                     let new = rows.filter { !(seenUnresolvedRows ?? []).contains($0.fingerprint) }
-                    if enabled, updated, new.contains(where: \.concernsUser) {
+                    if enabled, (updated && new.contains(where: \.concernsUser)) || (unsent && rows.contains(where: \.concernsUser)) {
                         pending[key] = Pending(fingerprint: file.digest, count: 1)
                     }
                     seenUnresolvedRows = rows.map(\.fingerprint)

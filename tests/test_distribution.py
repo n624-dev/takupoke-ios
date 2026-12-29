@@ -190,7 +190,7 @@ class IPAFixture(unittest.TestCase):
                         "CFBundleShortVersionString": self.info["CFBundleShortVersionString"],
                         "CFBundleVersion": self.info["CFBundleVersion"], "CFBundlePackageType": "XPC!",
                         "CFBundleExecutable": "TakupokeWidget",
-                        "CFBundleDisplayName": "Takupoke", "CFBundleName": "TakupokeWidget",
+                        "CFBundleDisplayName": "Widget", "CFBundleName": "TakupokeWidget",
                         "NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}
                 info.update(widget_info or {})
                 archive.writestr(plugin + "Info.plist", plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
@@ -281,6 +281,14 @@ class DistributionTests(IPAFixture):
                     release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
         self.write_ipa()
         release.inspect_ipa(self.output / "takupoke.ipa", self.config, "0.1.12", "12.1", COMMIT)
+
+    def test_the_app_and_widget_app_ids_have_different_names(self):
+        # AltStore puts the app's name before the extension's: "Takupoke" and "Takupoke Widget".
+        names = []
+        for path in ("Takupoke/Info.plist", "TakupokeWidget/Info.plist"):
+            with (ROOT / path).open("rb") as stream:
+                names.append(plistlib.load(stream)["CFBundleDisplayName"])
+        self.assertEqual(names, ["Takupoke", "Widget"])
 
     def test_background_update_keys_are_required(self):
         # #261: both keys must reach the distributed app, with the identifier the app schedules.

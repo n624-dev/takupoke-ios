@@ -871,7 +871,10 @@ final class CountdownModel: ObservableObject {
             // The actual pending list decides what has been reserved.
         }
         return await finishReservationWrite(identifier: notice.identifier, owner: notice.targetID, for: plan) { next in
-            next.desired.contains {
+            // The next plan can have no dates and only keep what was reserved.
+            let request = UNNotificationRequest(identifier: notice.identifier, content: content, trigger: trigger)
+            if notice.canReserve(at: Date()), self.keepsReservation(request, for: next) { return true }
+            return next.desired.contains {
                 $0.identifier == notice.identifier && $0.fireAt == notice.fireAt && $0.target == notice.target
                     && $0.classScope == notice.classScope && ($0.classScope != nil || $0.title == notice.title)
                     && $0.canReserve(at: Date())

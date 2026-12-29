@@ -581,6 +581,19 @@ struct CountdownDayCards: Equatable {
         let current = CountdownAutomaticCards(coming, fixedReferences: Set(fixed.compactMap(\.reference))).displayed
         return CountdownCard.home(fixed + (current.map { [$0] } ?? []), today: day)
     }
+
+    /// What Home shows from `first` through `last`: the first day, and then each day on which it changes.
+    func homeChanges(from first: SchoolDate, through last: SchoolDate) -> [(day: SchoolDate, cards: [CountdownCard])] {
+        guard !fixed.isEmpty || !automatic.isEmpty else { return [] }
+        var result = [(day: SchoolDate, cards: [CountdownCard])]()
+        var current: SchoolDate? = first
+        while let day = current, day <= last {
+            let cards = home(on: day)
+            if result.last.map({ $0.cards != cards }) ?? true { result.append((day, cards)) }
+            current = day.addingDays(1)
+        }
+        return result
+    }
 }
 
 struct CountdownNoticeTarget: Hashable {

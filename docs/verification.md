@@ -1,3 +1,17 @@
+## 2026-12-30 確認できないだけでは通知・表示を止めない
+
+- 利用者の決定：資料を確認できないことだけを理由に、通知・表示・データを止めたり消したりしない。保存済みの内容で続け、不確かなときは書き添える。
+- 通知：元PDFの未確認・確認中・確認失敗でも保存済みの日程で予約する。元PDFの差異と時間割変更の未確認は本文に書き添える。資料を読めない間は前の予約を残す（`testUncertainDatesAreNotifiedWithTheirNoteAndUnreadableDatesKeepReservations`、`test_notification_settings_lifecycle.py`）。読み取れない更新は同じ更新につき1回だけ知らせる（`testAnUpdatedFileThatCannotBeReadIsAnnouncedOnce`、`testARowWithoutDecidedClassesIsAnnouncedOnceWhileItStaysInLaterFiles`）。
+- 半期の切り替え：通知の取り消しにiOSが応答しなくても進み、取り消しは後でやり直す。
+- ウィジェット：学校行事とカウントダウンは14日目以降も保存期間の最終日まで続ける（`testEventsAndCountdownsGoOnAfterTheDaysUntilThePeriodEnds`、`testCountdownsOfLaterDaysGoOnToTheNextExam`）。特大の「今日の予定」は1つの一覧のまま、教室と教員を右側の列に出す。拡張の名前を「Widget」にした。
+- `42eed06b` のレビューで2件を直した：送れなかった「読み取れない更新」の通知が次の照合で消えること、予約の追加中に資料を読めなくなると、その予約を取り消すこと。
+- まだ確認していないもの：Macでのビルド、ウィジェットの画像（ライトとダーク）、実機での通知。
+
+## 2026-12-29 0.1.689 の公開
+
+- `8f6dfe82` の[短いCI](https://github.com/n624-dev/takupoke-ios/actions/runs/52503952356)はすべて成功し、利用者の承認で全体のCIを省いて 0.1.689（689.1）を[公開](https://github.com/n624-dev/takupoke-ios/actions/runs/52520765529)した。
+- ジョブ内の再試行が1件あった（[UIテストの失敗の記録](ui-test-failures.md)）。
+
 ## 2026-12-29 試験PDFの備考にある教室
 
 - 直したもの（公開版にもある不足）：1年の学科別の試験は、教室が表の下の備考だけに書かれていて、アプリでは空欄だった。備考の教室を試験に表示する。試験PDFの教室の説明は「*」がないため読んでいなかったが、読むようにした。

@@ -791,9 +791,9 @@ final class ScheduleNotificationTests: XCTestCase {
 
     func testARowWithoutDecidedClassesIsAnnouncedOnceWhileItStaysInLaterFiles() throws {
         typealias Snapshot = ScheduleNotificationSnapshot
-        func note(_ previous: Snapshot, _ digest: String, _ rows: [(String, Bool)]) -> Snapshot {
+        func note(_ previous: Snapshot, _ digest: String, _ rows: [(String, Bool)], sent: Bool = true) -> Snapshot {
             var next = previous
-            next.pending = [:]
+            if sent { next.pending = [:] }
             next.noteUnreadableUpdates(.init(files: [.changes: .init(digest: digest, readable: true)],
                 unresolvedRows: rows.map { .init(fingerprint: $0.0, concernsUser: $0.1) }),
                 previous: previous, changesEnabled: true, specialsEnabled: false)
@@ -807,6 +807,10 @@ final class ScheduleNotificationTests: XCTestCase {
         let second = note(first, "b", [("row 1", true), ("row 2", true)])
         XCTAssertEqual(second.pending[key]?.fingerprint, "b")
         XCTAssertTrue(note(second, "c", [("row 2", true)]).pending.isEmpty)
+        // A notice that could not be sent stays until its rows are decided.
+        XCTAssertEqual(note(second, "b", [("row 1", true), ("row 2", true)], sent: false).pending[key]?.fingerprint, "b")
+        XCTAssertEqual(note(second, "c", [("row 2", true)], sent: false).pending[key]?.fingerprint, "c")
+        XCTAssertTrue(note(second, "c", [("row 3", false)], sent: false).pending.isEmpty)
     }
 
     func testReadStateLeavesOutFilesThatAreStillBeingRead() throws {

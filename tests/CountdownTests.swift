@@ -141,6 +141,12 @@ final class CountdownTests: XCTestCase {
         XCTAssertEqual(cards.home(on: day("2032-06-09")), [own, exams[2]])
         XCTAssertEqual(cards.home(on: day("2032-06-10")), [exams[2]])
         XCTAssertEqual(cards.home(on: day("2032-06-11")), [])
+        // Only the days on which Home changes are listed.
+        let changes = cards.homeChanges(from: day("2032-06-07"), through: day("2032-06-20"))
+        XCTAssertEqual(changes.map(\.day), ["2032-06-07", "2032-06-08", "2032-06-09", "2032-06-10", "2032-06-11"].map(day))
+        XCTAssertEqual(changes.map(\.cards), changes.map { cards.home(on: $0.day) })
+        XCTAssertTrue(cards.homeChanges(from: day("2032-06-08"), through: day("2032-06-07")).isEmpty)
+        XCTAssertTrue(CountdownDayCards().homeChanges(from: day("2032-06-07"), through: day("2032-06-20")).isEmpty)
     }
 
     func testAutomaticClassExamReservesEveryDayWithoutReplacingTodaysCard() throws {

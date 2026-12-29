@@ -1,7 +1,7 @@
 # IPA・AltStore・公開ゲート・ビルド・一時領域
 
 対応関係・宣言名・実行方法のSHA-256：
-`528f7e14e97347a385086319c1ed277e504fd448f195b19540f94a6f56d2b77e`
+`5abc0ffff1c68fa84187baa7a77d9f798e0c16d2e94a57a74166a1ef01bb6982`
 
 環境：Linux Python／Apple iPhone SDK。AltStore導入は実機限定
 
@@ -70,6 +70,7 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - `testWeekShowsMondayToFridayAndTheNextWeekOnWeekends`
 - `testWeekOfThePeriodsLastDayKeepsItsLaterWeekdaysOnlyForTheWeekWidget`
 - `testChangesEventsAndCountdownsFromTheDayOfTheEntry`
+- `testEventsAndCountdownsGoOnAfterTheDaysUntilThePeriodEnds`
 - `testTimelineEndsWithTheNextDaySoThatWidgetKitDrawsFewEntriesAtOnce`
 - `testARowTriesTheShortSubjectBeforeItCutsAnything`
 - `testSnapshotInAnotherLanguageIsStale`
@@ -168,6 +169,7 @@ bash tools/test-parsing.sh --filter WidgetSnapshotTests
 - `test_missing_or_empty_notes_stop_generation`
 - `test_metadata_mismatches_fail_before_source_generation`
 - `test_app_and_widget_names_are_valid_app_id_names`
+- `test_the_app_and_widget_app_ids_have_different_names`
 - `test_background_update_keys_are_required`
 - `test_undeclared_permissions_and_profiles_fail`
 - `test_source_declares_exactly_the_permissions_of_the_app`

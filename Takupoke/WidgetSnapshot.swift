@@ -6,7 +6,8 @@ import WidgetKit
 /// What the Home Screen and Lock Screen widgets show (#251). The app writes this small JSON into the
 /// App Group; the SQLite database is never shared with the extension. Days are school days in Japan
 /// time (yyyy-MM-dd). The app writes the days from Monday of the shown week through 13 days after the
-/// day it wrote them, so the widgets keep working for a week without opening the app.
+/// day it wrote them, so the widgets keep working for a week without opening the app. The school events and the
+/// countdowns, whose dates are saved, go on after these days until the school-data period ends.
 struct WidgetSnapshot: Codable, Equatable {
     struct Lesson: Codable, Equatable {
         /// The class name as the app displays it.
@@ -138,6 +139,12 @@ struct WidgetSnapshot: Codable, Equatable {
         var dateText: String? = nil
     }
 
+    /// The countdowns of Home after `days`, from `day` until the next entry.
+    struct LaterCountdowns: Codable, Equatable {
+        var day: String
+        var countdowns: [Int]
+    }
+
     static let currentVersion = 2
     var version = WidgetSnapshot.currentVersion
     var days: [Day]
@@ -146,6 +153,10 @@ struct WidgetSnapshot: Codable, Equatable {
     /// School events that had not ended on the day the snapshot was written, by start date.
     var events: [Event] = []
     var countdowns: [Countdown] = []
+    var laterCountdowns: [LaterCountdowns]? = nil
+    /// The last day of the school-data period, after which nothing is shown (nil in an older app's snapshot,
+    /// whose lists end with `days`).
+    var lastDay: String? = nil
     /// The day the snapshot was written: the changes and events before it are left out (nil in an older app's snapshot).
     var writtenOn: String? = nil
     /// Whether the app has no changes or no school events to show, so that an empty list does not mean that there are none.
@@ -208,6 +219,12 @@ struct WidgetSnapshot: Codable, Equatable {
     private func entry(for day: String) -> Day? {
         guard readable else { return nil }
         return days.first { $0.day == day && !$0.outsidePeriod }
+    }
+
+    /// Whether `day` comes after `days` and is still in the school-data period.
+    private func isLater(_ day: String) -> Bool {
+        guard readable, let lastDay, day <= lastDay, let covered = days.last(where: { !$0.outsidePeriod })?.day else { return false }
+        return day > covered
     }
 
     enum Today: Equatable {
@@ -429,9 +446,11 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The school events widget: events that have not ended by the day of `date`.
     func upcomingEvents(at date: Date) -> [Event]? {
-        guard listsCover(date) else { return nil }
-        let today = Self.dayString(date)
-        return events.filter { $0.end >= today }
+        let today = Self.dayString(date), later = isLater(today)
+        guard later || listsCover(date) else { return nil }
+        let upcoming = events.filter { $0.end >= today }
+        // The list is cut to a number of events: after a long time, an empty one does not mean that there are none.
+        return later && upcoming.isEmpty ? nil : upcoming
     }
 
     /// The phase of a countdown on a day, as on Home (Countdown.swift `CountdownPhase`, without `finished`).
@@ -447,9 +466,9 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The countdown widget: the Home countdowns that have not finished, with their phase on the day of `date`.
     func countdowns(at date: Date) -> [(countdown: Countdown, phase: CountdownPhase)]? {
-        guard version == Self.currentVersion, covers(date) else { return nil }
         let today = Self.dayString(date)
-        guard let shown = entry(for: today)?.countdowns else { return nil }
+        guard let shown = entry(for: today)?.countdowns
+            ?? (isLater(today) ? laterCountdowns?.last { $0.day <= today }?.countdowns ?? [] : nil) else { return nil }
         return shown.compactMap { index in
             guard countdowns.indices.contains(index) else { return nil }
             let countdown = countdowns[index]
@@ -475,7 +494,7 @@ struct WidgetSnapshot: Codable, Equatable {
     /// time or memory, so they do not go on to the end of the snapshot; `reloadDate` asks for the next ones.
     /// With `events`, also when a personal event of the day of `date` ends; the next day's follow after `reloadDate`.
     func timelineDates(after date: Date, lessons: Bool, events: Bool = false) -> [Date] {
-        guard covers(date) else { return [] }
+        guard covers(date) || isLater(Self.dayString(date)) else { return [] }
         let midnights = [1, 2].compactMap { Self.day(Self.dayString(date), adding: $0).flatMap(Self.date(of:)) }
         guard let end = midnights.last else { return [] }
         let boundaries = lessons ? days.flatMap { $0.lessons.flatMap { $0.activeParts.flatMap { [$0.start, $0.end] } } } : []

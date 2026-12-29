@@ -172,6 +172,38 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.countdowns(at: time(9, 0, day: 23))?.count, 0)
     }
 
+    func testEventsAndCountdownsGoOnAfterTheDaysUntilThePeriodEnds() throws {
+        // The days end on 2027-01-03.
+        var snapshot = snapshot([lesson("架空科目A", (8, 50), (10, 20))])
+        snapshot.events = [.init(start: "2027-01-05", end: "2027-01-06", dateText: "1/5〜1/6", title: "架空行事A")]
+        setCountdowns([.init(title: "架空試験", start: "2027-01-08", end: "2027-01-08"),
+                       .init(title: "架空行事", start: "2027-01-12", end: "2027-01-13")], in: &snapshot)
+        let later = time(9, 0, day: 35) // 2027-01-04
+        XCTAssertNil(snapshot.upcomingEvents(at: later))
+        XCTAssertNil(snapshot.countdowns(at: later))
+        snapshot.lastDay = "2027-01-12"
+        snapshot.laterCountdowns = [.init(day: "2027-01-04", countdowns: [0, 1]), .init(day: "2027-01-09", countdowns: [1])]
+        snapshot = try XCTUnwrap(WidgetAppGroup.decode(WidgetAppGroup.encode(snapshot)))
+        XCTAssertEqual(snapshot.upcomingEvents(at: later)?.map(\.title), ["架空行事A"])
+        XCTAssertNil(snapshot.upcomingEvents(at: time(9, 0, day: 38)), "The saved list has ended, which does not mean that there is no event")
+        XCTAssertEqual(snapshot.countdowns(at: later)?.map(\.phase), [.before(days: 4), .before(days: 8)])
+        XCTAssertEqual(snapshot.countdowns(at: time(9, 0, day: 39))?.map(\.countdown.title), ["架空試験", "架空行事"])
+        XCTAssertEqual(snapshot.countdowns(at: time(9, 0, day: 40))?.map(\.countdown.title), ["架空行事"])
+        XCTAssertEqual(snapshot.countdowns(at: time(9, 0, day: 43))?.map(\.phase), [.firstDay])
+        // Lessons and changes ask for the app, and after the period nothing is shown.
+        XCTAssertEqual(snapshot.upcoming(at: later), .stale)
+        XCTAssertNil(snapshot.today(at: later))
+        XCTAssertNil(snapshot.upcomingChanges(at: later))
+        XCTAssertNil(snapshot.countdowns(at: time(0, 0, day: 44)))
+        XCTAssertNil(snapshot.upcomingEvents(at: time(0, 0, day: 44)))
+        XCTAssertEqual(snapshot.timelineDates(after: later, lessons: false), [time(0, 0, day: 36), time(0, 0, day: 37)])
+        XCTAssertEqual(snapshot.timelineDates(after: time(0, 0, day: 44), lessons: false), [])
+        snapshot.laterCountdowns = nil
+        XCTAssertEqual(snapshot.countdowns(at: later)?.count, 0)
+        snapshot.language = "xx"
+        XCTAssertNil(snapshot.countdowns(at: later))
+    }
+
     func testTimelineEndsWithTheNextDaySoThatWidgetKitDrawsFewEntriesAtOnce() {
         let snapshot = snapshot([lesson("架空科目A", (8, 50), (10, 20)), lesson("架空科目B", (10, 20), (12, 0))], count: 14)
         XCTAssertEqual(snapshot.timelineDates(after: time(9, 0), lessons: true),

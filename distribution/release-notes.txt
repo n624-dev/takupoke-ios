@@ -1,51 +1,17 @@
-・リンク一覧とシラバスを、ログインなしで自動で取得するようにしました。学内限定のリンクは、学内ネットワークで一度取得すると、学外でも表示します。
-・初期設定を、データの取得、OneDriveの準備、ファイル、クラス、通知、学校行事の順に変えました。学校のファイルをOneDriveに追加する手順も、この中で図を見ながら進められ、途中でほかのアプリに切り替えても続きから始められます。
-・科目・教員・教室の正式名称を、時間割のファイルとシラバスから端末内で調べるようにしました。名称データを取得する必要はなくなりました。1つに決まらない名称は、ファイルの表記のまま表示します。
-・1年生のクラスでは、「設定」→「クラス」で芸術の選択科目（音楽・美術・書道）を選び、ほかの選択科目だけの授業・試験・返却・変更を隠せるようにしました。
-・1年生の学科別の試験で、試験時間割の備考だけに書かれている教室も表示するようにしました。
-・学校アカウントでのログインは、授業時刻の取得だけに使います。
-・利用規約とプライバシーポリシーを、これらの変更に合わせて改定しました。
-・「設定」→「個人予定」で、カレンダーの共有URLと.icsファイルを追加できるようにしました。端末のカレンダーと連携しなくても、予定を時間割に表示できます。
-・個人予定の場所は、会議のURLなどが入ることがあるため、ウィジェットとホームには出さず、予定の詳細だけに出すようにしました。ホームの予定を押すと詳細が開きます。
-・授業変更の確認画面を開いている間に、自動の更新確認で画面が閉じ、入力中の内容が消えることがある不具合を直しました。
-・授業変更の訂正を取り消したり直したりした後に、前の訂正の結果が時間割に残ることがある不具合を直しました。
-・使わない列の見出しを空にして保存すると、次の確認で訂正が外れる不具合を直しました。
-・まだ確認が必要な行がある授業変更で、古い版の内容が新しい版より優先されることがある不具合を直しました。
-・線で上下に分かれた授業の上側が時間割から抜けることがある不具合と、試験・試験返却のPDFの見えない線のために表を正しく読めないことがある不具合を直しました。
-・「時間割ファイル」の更新確認が終わったり中止されたりした後も、「ファイルを取得中」などの表示が残ることがある不具合を直しました。
-・自動確認を一時停止していても、アプリを開いていない間にファイルの更新を確認することがある不具合を直しました。
-・日付の見出しや更新日時の列が2つある授業変更のExcelを、正しく読み込めないことがある不具合を直しました。
-・試験・試験返却のPDFで、罫線が途中で途切れていると、2つの授業が1つになったり、表を読めなかったりすることがある不具合を直しました。点線で分けられた2つの授業が1つになる不具合も直しました。
-・アプリの更新で時間割の読み取り方が変わったとき、保存済みのファイルを自動で読み直すようにしました。
-・ウィジェットで、休み時間を「授業中」としたり、資料がない日や確認が済んでいない日に「授業はありません。」と出したりすることがある不具合を直しました。
-・補講がまだ登録されていない補講日に、ホームで「授業はありません。」と出る不具合を直し、「補講の登録はありません。」と出すようにしました。
-・授業変更の確認画面で、反映している間の入力や、見出しを選び直す前の入力が消えることがある不具合を直しました。
-・同じ時限で変更の取り消しが続いたとき、2回目の通知が届かないことがある不具合を直しました。
-・時限ごとに元の記載が違う授業の詳細で、一部の記載が出ない不具合と、シラバスの候補に同じ科目名が並んで見分けられない不具合を直しました。
-・2つのウインドウで同じカウントダウンやPDFの復旧を開いたとき、互いの内容を上書きしたり止めたりすることがある不具合を直しました。
+・カウントダウンの通知を、資料を確認できないだけで取り消さないようにしました。保存済みの日程で届け、日程が変わった可能性があるときや時間割変更が未確認のときは、通知にそう書き添えます。
+・時間割変更や試験・試験返却のファイルが新しくなったのに読み取れない部分があるとき、同じ更新につき1回だけ通知するようにしました。
+・アプリの更新後に試験のPDFを読み直せなかったときも、前の結果の日程で試験の通知を届けるようにしました。
+・学校行事の元のPDFが確認中のとき、アプリを開いている間は1分後に自動で確認し直すようにしました。
+・通知の履歴を読めないときも、更新の通知を送るようにしました。
+・特大の「今日の予定」ウィジェットで、教室と教員を右側の列に移し、文字を大きくしました。終日の予定は、入る分だけ名前を並べて表示します。
+・学校行事とカウントダウンのウィジェットが、アプリを2週間開かなくても表示を続けるようにしました。
+・4月と10月の切り替えのとき、iPhoneが通知の取り消しに応答しなくても、アプリを使えるようにしました。
 
-• Links and the syllabus are now downloaded automatically, without signing in. Campus-only links are downloaded while you are on the school network, and then stay available off campus.
-• Setup now goes in this order: downloading data, OneDrive, files, class, notifications, and school events. It includes illustrated steps for adding the school’s files to OneDrive, and you can switch to other apps and continue where you left off.
-• Full names of subjects, teachers, and rooms are now worked out on this device from your timetable files and the syllabus, so you no longer need to download name data. A name that cannot be matched to a single full name is shown as written in the file.
-• In first-year classes, you can now choose your art elective (music, art, or calligraphy) in Settings → Class to hide lessons, exams, returned exams, and changes that are only for the other electives.
-• For first-year exams held by department, the app now also shows a room that is given only in the notes of the exam timetable.
-• Signing in with your school account is now used only for lesson times.
-• The terms of use and privacy policy have been updated to reflect these changes.
-• You can now add a calendar’s sharing URL or an .ics file in Settings → Personal Events, and see its events on your timetable without linking the calendars on your device.
-• The place of a personal event, which can hold a meeting link, is now shown only in the event details, not in widgets or on Home. Tap an event on Home to open its details.
-• An automatic update check could close the timetable change review while you were editing, losing what you had entered. This is fixed.
-• After you withdrew or changed a correction to a timetable change, the result of the earlier correction could stay on the timetable. This is fixed.
-• After you saved an unused column with an empty heading, your corrections could be dropped at the next check. This is fixed.
-• While some timetable changes still needed review, an older version of a change could take priority over a newer one. This is fixed.
-• The upper of two lessons divided by a line could be missing from the timetable, and invisible lines in an exam or exam return PDF could keep its table from being read correctly. Both are fixed.
-• On Timetable Files, a status such as "Downloading File…" could stay on screen after an update check had finished or been canceled. This is fixed.
-• While automatic checks were paused, the app could still check your files in the background. This is fixed.
-• Timetable change workbooks with two date headings or two update-time columns could be read incorrectly or not at all. This is fixed.
-• In exam and exam return PDFs, interrupted table lines could merge two lessons into one or keep the table from being read, and two lessons divided by a dotted line were merged. Both are fixed.
-• When an app update improves how timetables are read, your saved files are now read again automatically.
-• Widgets could show a break as a lesson in progress, or say that there are no lessons on a day with missing files or unconfirmed changes. This is fixed.
-• On a make-up lesson day with nothing registered yet, Home said "No lessons." It now says that no make-up lessons are registered.
-• In the timetable change review, what you entered while changes were being applied, or before choosing the same heading row again, could be lost. This is fixed.
-• When changes in the same period were withdrawn one after another, the second notification could be missing. This is fixed.
-• Lesson details could leave out part of the original text when it differed between periods, and syllabus choices with the same name could not be told apart. Both are fixed.
-• Opening the same countdown or PDF recovery in two windows could overwrite or stop the other one. This is fixed.
+• Countdown notifications are no longer canceled just because a document cannot be checked. They are sent for the saved dates, with a note when the date may have changed or timetable changes are unconfirmed.
+• When an updated file for timetable changes, exams, or returned exams has parts that cannot be read, you are now notified once for that update.
+• If the exam PDF cannot be read again after an app update, exam notifications now use the dates from the previous result.
+• While the original PDF of the school events is being checked, the app now checks again after one minute as long as it is open.
+• Update notifications are now sent even when the notification history cannot be read.
+• In the extra-large Today’s Timetable widget, rooms and teachers are now in columns on the right and the text is larger. All-day events are listed side by side as far as they fit.
+• The School Events and Countdown widgets now keep working even if you do not open the app for two weeks.
+• When the school term changes in April and October, the app can now be used even if your iPhone does not respond to the removal of old notifications.
