@@ -1,3 +1,5 @@
-・対象のクラスを読み取れない時間割変更の通知をすぐに送れなかったとき、試験や試験返却のPDFも選んでいると、送り直さずに取り消すことがあったのを直しました。
+・「一覧」タブを「学習」に変えました。自分の学科と学年のシラバスをアプリ内で見られ、科目とリンクをまとめて検索できます。リンクは「学習」の「リンク」から開けます。
+・時間割の授業の詳細から、その科目のシラバスをアプリ内で開けるようにしました。
 
-• Fixed an issue where a notification about timetable changes whose classes cannot be read, if it could not be sent right away, could be canceled instead of being sent again when an exam or returned-exam PDF was also selected.
+• The Links tab is now Learning. View the syllabus for your department and year in the app, and search subjects and links together. Your links are under Links in the Learning tab.
+• Lesson details now open the subject's syllabus in the app.

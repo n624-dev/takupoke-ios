@@ -1,3 +1,11 @@
+## 2027-01-02 学習タブとアプリ内のシラバス
+
+- 実装したもの（利用者の決定、まだ公開していない）：「一覧」タブを「学習」に変え、自分の学科と学年のシラバス、科目詳細、科目とリンクの検索を追加した。授業の詳細の「シラバスを開く」も同じ科目詳細を開く。データは学科ごとの `/v3/syllabus` から取得する。仕様は[学習タブ](links-tab.md)。
+- 追加したテスト：`SyllabusDepartmentTests`（学科と学年の決定、年度の境目、形式の検証、空欄、検索）、`test_syllabus_department_lifecycle.py`（404・失敗・年度違い・学科の変更・削除と再取得）、`testTheSyllabusOfTheDepartmentIsRemovedWithTheOtherSyllabusData`。UIテストは `testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks` と `testLearningTabAsksForTheClassUntilTheDepartmentIsKnown`。
+- 変えたテスト：リンクを使うUIテストは「学習」→「リンク」から開く。`SyllabusTests` の照合は新しいデータで同じ結果を確かめる。データや学科がないときの案内は廃止したため、その確認は、欄を出すかどうかを決める学科・年度の判定のテストに置き換えた。
+- 失敗の記録は `testLessonSyllabusStaysOpenAndReturnsToTheLesson`、`testLinkPreferencesSurviveRelaunch`、`syllabus-open`、`fullScreenCover` で検索した。授業の詳細で開いた画面が一緒に閉じる件と、タブバーの横のボタンを押せない件に合わせ、移動先は一覧に1つずつ付け、ボタンは画面の実際の位置で確かめる。
+- まだ確認していないもの：すべてのテストの実行、Macでのビルド、画面の見た目（ライトとダーク、大きい文字、iPad）、本番の `/v3/syllabus`。
+
 ## 2027-01-01 送れなかった通知を試験のPDFの処理で消さない
 
 - 直したもの（0.1.692 にある不具合）：対象クラスを読み取れない行の通知を送れなかったとき、同じ確認の中で読めた試験・試験返却のPDFを処理すると、送り直すための記録も消え、次の確認で通知を取り消していた。この記録は時間割変更のときだけ読み書きする。

@@ -57,7 +57,8 @@
 |---|---|
 | たくポケ | Takupoke |
 | ホーム | Home |
-| 一覧 | Links |
+| 学習 | Learning |
+| リンク | Links |
 | 時間割 | Timetable |
 | 設定 | Settings |
 | 初期設定 | Setup |
