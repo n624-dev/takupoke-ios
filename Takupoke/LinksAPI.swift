@@ -87,22 +87,16 @@ enum SyllabusLinkPolicy {
         .init(id: "19", name: "情報工学科（2018年度以前入学者）")
     ]
 
-    /// The `adjustment` of the distributed syllabus link. Its short link opens the department
-    /// list, or the subject list when `department_id` and `year` are forwarded (#232). No short
-    /// path is written in the app: the URL always comes from the distributed links data.
-    static let adjustment = "syllabusDepartmentYear"
-    /// The syllabus link in a list without `adjustment`: one saved earlier, or distributed before the field.
+    /// The distributed syllabus link (#232). Its short link opens the department list, or the
+    /// subject list when `department_id` and `year` are forwarded. No short path is written in
+    /// the app: the URL always comes from the distributed links data.
     static let linkID = "legacy-280"
-
-    private static func isSyllabus(_ item: LinkItem) -> Bool {
-        item.adjustment.map { $0 == adjustment } ?? (item.id == linkID)
-    }
 
     /// The URL to open for `item`. Only the syllabus link with a known department gets the
     /// department and the calendar year added. Anything else, including an invalid URL, opens
     /// the item's own URL.
     static func resolve(item: LinkItem, original: URL, departmentID: String, year: Int) -> URL {
-        guard isSyllabus(item), departments.contains(where: { $0.id == departmentID }), (1900...9999).contains(year),
+        guard item.id == linkID, departments.contains(where: { $0.id == departmentID }), (1900...9999).contains(year),
               let url = withDepartment(original, departmentID: departmentID, year: year) else { return original }
         return url
     }
@@ -172,8 +166,6 @@ struct LinkItem: Codable, Equatable, Identifiable, Sendable {
     let searchTerms: String
     /// A short remark, for example that the page opens only on the school network.
     var note: String? = nil
-    /// How the app completes the URL when opening it. An unknown value means no change.
-    var adjustment: String? = nil
 
     var url: URL? { URL(string: href) }
     var displayColor: String { LinksPayload.colors.contains(color) ? color : "gray" }
