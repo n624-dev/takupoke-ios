@@ -1,7 +1,7 @@
 # リンク・検索・設定保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`fab8f532e133646d5267b18be83b17b38a4963c3bf132a86cf26dafa6a996d3c`
+`1b67c31300f758d304738d56d2dcc4d53f7c6ab0602c6f51f923d5b06276a572`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -43,6 +43,7 @@ python3 -B -m unittest discover -s tests -p test_links_model_lifecycle.py
 - `testMappingIDTokenChecksClaimsClockAndRealSignatureSeparately`
 - `testMappingAccessTokenCacheKeepsScopeAndExpirySeparate`
 - `testSyllabusDepartmentAddsDepartmentToDistributedLinkByID`
+- `testSyllabusAdjustmentFollowsTheDistributedFieldAndOlderListsUseTheID`
 - `testSourceHasNoRealShortLinkPaths`
 - `testLinkOpeningModeUsesHTTPSOnlyAndKeepsOverrideTemporary`
 - `testRecommendationsRespectVisibilityAndAstroOrdering`

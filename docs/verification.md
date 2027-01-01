@@ -1,3 +1,9 @@
+## 2027-01-01 シラバスのリンクを配信データの項目で見分ける
+
+- API #89 に合わせ、リンクの任意項目 `adjustment` が `syllabusDepartmentYear` のときに学科と年を加える。項目がないリンク（以前の保存済み一覧や、項目の配信が始まる前の一覧）は、これまでどおりリンクIDで見分ける。知らない値は調整しない。加え方とURLの条件は変えていない。
+- 追加したテスト: `testSyllabusAdjustmentFollowsTheDistributedFieldAndOlderListsUseTheID`（IDの変更、項目なし、知らない値、同じホストの別リンク、保存後の読み直し）。既存の `testSyllabusDepartmentAddsDepartmentToDistributedLinkByID` は項目なしの場合の確認として残した。画面は変えていない。`docs/ui-test-failures.md` に「LinksAPI」「SyllabusLink」「シラバスのリンク」の該当はない。
+- 実行環境: テストはLinuxのCI（`test-tools.yml`）で確認する。シミュレーターと実機では確認していない。本番の一覧にはまだこの項目がない。
+
 ## 2027-01-01 送れなかった通知を試験のPDFの処理で消さない
 
 - 直したもの（0.1.692 にある不具合）：対象クラスを読み取れない行の通知を送れなかったとき、同じ確認の中で読めた試験・試験返却のPDFを処理すると、送り直すための記録も消え、次の確認で通知を取り消していた。この記録は時間割変更のときだけ読み書きする。

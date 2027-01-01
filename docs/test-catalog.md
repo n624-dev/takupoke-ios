@@ -29,8 +29,8 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [原本取得・更新・保存・File Provider](test-catalog/material.md) | 80 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [ローカルDB・移行・半期削除](test-catalog/database.md) | 47 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [日本時間・学校年度・日付表示](test-catalog/date.md) | 19 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
-| [リンク・検索・設定保持](test-catalog/links.md) | 35 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
-| [正式名称・教室の凡例・学校アカウントの認証](test-catalog/mapping.md) | 95 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [リンク・検索・設定保持](test-catalog/links.md) | 36 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
+| [正式名称・教室の凡例・学校アカウントの認証](test-catalog/mapping.md) | 96 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [学校行事API・年度別保存](test-catalog/events.md) | 68 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [カウントダウン・日付・通知・保存](test-catalog/countdown.md) | 67 | Linux Swift／iOS 26.5・27.0シミュレータ |
 | [時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス](test-catalog/timetable.md) | 216 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |

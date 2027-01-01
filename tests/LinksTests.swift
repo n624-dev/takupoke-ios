@@ -264,6 +264,34 @@ final class LinksTests: XCTestCase {
         }
     }
 
+    func testSyllabusAdjustmentFollowsTheDistributedFieldAndOlderListsUseTheID() throws {
+        func opened(_ id: String, _ adjustment: String?) throws -> String {
+            let field = adjustment.map { #","adjustment":"\#($0)""# } ?? ""
+            let list = Data(#"""
+                {"version":"v2","access":"public","linksVersion":"sha256-\#(String(repeating: "a", count: 64))","categories":[
+                {"id":"fictional-category","label":"架空カテゴリA","sortOrder":1,"buttons":[{"id":"\#(id)",
+                "categoryId":"fictional-category","label":"架空リンクA","href":"https://l.n624.jp/fictional-link","color":"sky",
+                "visible":true,"sortOrder":1,"recommended":false,"recommendationOrder":0,"searchAliases":[],"searchTerms":"架空"\#(field)}]}]}
+                """#.utf8)
+            let received = SavedLinks(payload: try LinksPayload.decode(list), apiETag: tag, checkedAt: Date(timeIntervalSince1970: 1))
+            // The field also survives being saved.
+            let saved = try JSONDecoder().decode(SavedLinks.self, from: JSONEncoder().encode(received))
+            XCTAssertEqual(saved, received)
+            let item = saved.payload.categories[0].buttons[0]
+            XCTAssertEqual(item.adjustment, adjustment)
+            return SyllabusLinkPolicy.resolve(item: item, original: try XCTUnwrap(item.url), departmentID: "49", year: 2033).absoluteString
+        }
+        let delivered = "https://l.n624.jp/fictional-link", adjusted = delivered + "?department_id=49&year=2033"
+        XCTAssertEqual(try opened("fictional-renewed-id", "syllabusDepartmentYear"), adjusted)
+        XCTAssertEqual(try opened(SyllabusLinkPolicy.linkID, "syllabusDepartmentYear"), adjusted)
+        XCTAssertEqual(try opened(SyllabusLinkPolicy.linkID, nil), adjusted)
+        // Another link on the same host, and a value this version does not know, open as delivered.
+        XCTAssertEqual(try opened("fictional-other", nil), delivered)
+        for id in ["fictional-other", SyllabusLinkPolicy.linkID] {
+            XCTAssertEqual(try opened(id, "fictionalUnknown"), delivered)
+        }
+    }
+
     func testSourceHasNoRealShortLinkPaths() throws {
         // #232: short paths come only from the authenticated links data. Paths in the repository
         // must be fictional, so a real path cannot be learned from the public source.
