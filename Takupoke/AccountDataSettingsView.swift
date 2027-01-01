@@ -19,9 +19,19 @@ extension SyllabusModel {
     }
 }
 
+extension SyllabusDepartmentModel {
+    /// The department the settings and the class lead to; another one's saved data does not count.
+    var acquisitionStatus: StatusPresentation {
+        let acquired = library(for: .current()) != nil
+        return .downloaded(acquired: acquired, updateAvailable: false, failed: failed, busy: busy,
+                           confirmation: acquired ? revisionConfirmation : nil)
+    }
+}
+
 struct AccountDataSettingsView: View {
     @EnvironmentObject private var times: TimetableTimesModel
     @EnvironmentObject private var syllabus: SyllabusModel
+    @EnvironmentObject private var syllabusDepartment: SyllabusDepartmentModel
     @EnvironmentObject private var account: AccountDataModel
     @EnvironmentObject private var links: LinksModel
     var setupMode = false
@@ -33,7 +43,8 @@ struct AccountDataSettingsView: View {
                     AcquisitionStatusRow(title: "リンク一覧", status: links.acquisitionStatus)
                 }
                 NavigationLink { SyllabusDetailView() } label: {
-                    AcquisitionStatusRow(title: "シラバス", status: syllabus.acquisitionStatus)
+                    AcquisitionStatusRow(title: "シラバス", status: !syllabus.failed && syllabusDepartment.failed
+                        ? syllabusDepartment.acquisitionStatus : syllabus.acquisitionStatus)
                 }
             } header: {
                 Text("自動で取得するデータ")
@@ -57,11 +68,13 @@ struct AccountDataSettingsView: View {
                 Text("授業時刻の取得には、学校アカウントでの認証が必要です。")
             }
             LinksPreferencesWarning(model: links)
-            if links.failed || times.failed || syllabus.failed {
+            if links.failed || times.failed || syllabus.failed || syllabusDepartment.failed {
                 Section("取得・確認のエラー") {
                     if let message = links.message { InlineWarning(verbatim: message) }
                     if times.failed, let message = times.message { InlineWarning(verbatim: message) }
                     if syllabus.failed, let message = syllabus.message { InlineWarning(verbatim: message) }
+                    if syllabusDepartment.failed, let message = syllabusDepartment.message,
+                       !syllabus.failed || message != syllabus.message { InlineWarning(verbatim: message) }
                 }
             }
         }
@@ -72,7 +85,8 @@ struct AccountDataSettingsView: View {
             links.loadIfNeeded(); times.loadIfNeeded(); syllabus.loadIfNeeded()
             async let linkRefresh: Void = links.refresh()
             async let syllabusRefresh: Void = syllabus.refresh()
-            _ = await (linkRefresh, syllabusRefresh)
+            async let departmentRefresh: Void = syllabusDepartment.refresh()
+            _ = await (linkRefresh, syllabusRefresh, departmentRefresh)
         }
     }
 }
@@ -175,6 +189,7 @@ struct TimetableTimesDetailView: View {
 /// The syllabus subjects of the public syllabus site, per department and opening year (#253).
 struct SyllabusDetailView: View {
     @EnvironmentObject private var syllabus: SyllabusModel
+    @EnvironmentObject private var syllabusDepartment: SyllabusDepartmentModel
 
     var body: some View {
         List {
@@ -188,11 +203,17 @@ struct SyllabusDetailView: View {
                     else { Text(message).foregroundStyle(.secondary) }
                 }
                 if syllabus.ready {
-                    Button("更新を確認") { Task { await syllabus.refresh(force: true) } }.disabled(syllabus.busy)
+                    Button("更新を確認") {
+                        Task { await syllabus.refresh(force: true) }
+                        Task { await syllabusDepartment.refresh(force: true) }
+                    }
+                    .disabled(syllabus.busy || syllabusDepartment.busy)
                 } else {
                     Button("保存情報を再読み込み") { syllabus.loadIfNeeded() }
                 }
             }
+            let scope = SyllabusScope.current()
+            if scope.departmentID != nil { department(syllabusDepartment.library(for: scope)) }
             if let current = syllabus.current {
                 Section("取得情報") {
                     LabeledContent("最終取得") { Text(current.fetchedAt, format: JapaneseDateDisplay.timestamp) }
@@ -208,5 +229,19 @@ struct SyllabusDetailView: View {
         }
         .navigationTitle("シラバス")
         .task { syllabus.loadIfNeeded() }
+    }
+
+    /// What the Learning tab shows, for the department in use.
+    private func department(_ library: SyllabusLibrary?) -> some View {
+        Section("シラバスの内容") {
+            AcquisitionStatusRow(title: "シラバスの内容", status: syllabusDepartment.acquisitionStatus)
+            if syllabusDepartment.failed, let message = syllabusDepartment.message { InlineWarning(verbatim: message) }
+            if let library {
+                if let date = syllabusDepartment.revisionConfirmation?.lastSuccess?.checkedAt {
+                    LabeledContent("最終確認成功") { Text(date, format: JapaneseDateDisplay.timestamp) }
+                }
+                LabeledContent("最終取得") { Text(library.saved.fetchedAt, format: JapaneseDateDisplay.timestamp) }
+            }
+        }
     }
 }

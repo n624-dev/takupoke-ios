@@ -316,8 +316,8 @@ def instrument_timetable_date(text, filename):
     return ''.join(lines)
 
 
-BROWSER_COVER = '''                SafariLinkView(url: page.url) { safariPage = nil }
-                    .ignoresSafeArea()
+BROWSER_COVER = '''            SafariLinkView(url: page.url) { safariPage = nil }
+                .ignoresSafeArea()
 '''
 BROWSER_COVER_TRACE = '''                    .onAppear {
                         if ProcessInfo.processInfo.arguments.contains("--loopback-browser-fixture") {

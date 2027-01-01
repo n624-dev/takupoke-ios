@@ -1,58 +1,28 @@
 import SwiftUI
 
-/// Opens the syllabus page of a lesson (#253). Uses the distributed syllabus data and the
-/// syllabus department chosen in Settings; falls back to the subject list when no subject matches.
-/// A Section is flattened into List rows, so it holds no browser or alert: with the cover on the Section,
-/// 0.1.638 closed the browser at once together with the lesson's sheet. `LessonDetailList` presents them.
+/// Leads from a lesson to its subject in the syllabus (#253). Without syllabus data it shows nothing.
+/// A Section is flattened into List rows, so it holds no browser, alert or page: with the cover on the
+/// Section, 0.1.638 closed the browser at once together with the lesson's sheet. `LessonDetailList` presents them.
 private struct SyllabusOpenSection: View {
-    let subject: String
-    let className: String
-    let date: SchoolDate
-    @Binding var safariPage: SafariPage?
-    @Binding var openFailed: Bool
-    @EnvironmentObject private var syllabus: SyllabusModel
-    @AppStorage(SyllabusLinkPolicy.storageKey) private var departmentID = ""
-    @AppStorage("linkOpeningMode") private var linkOpeningMode = LinkOpeningMode.inApp.rawValue
-    @Environment(\.openURL) private var openURL
-    @State private var candidates: [SyllabusDestination.Candidate] = []
+    let destination: SyllabusDestination
+    let show: (SyllabusEntry) -> Void
+    let openList: (URL) -> Void
     @State private var choosing = false
-
-    private var destination: SyllabusDestination {
-        SyllabusLookup.destination(subject: subject, className: className, departmentID: departmentID,
-                                   schoolYear: date.schoolYear, data: syllabus.current?.data)
-    }
 
     var body: some View {
         Section {
             switch destination {
-            case .needsDepartment:
-                Text("設定の「時間割・学習」で「シラバスの学科」を選ぶと、この授業のシラバスを開けます。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("syllabus-needs-department")
-            case .subject(let url):
-                openButton("シラバスを開く") { open(url) }
+            case .subject(let entry):
+                openButton("シラバスを開く", showsPage: true) { show(entry) }
             case .candidates(let list):
-                openButton("シラバスを開く") { candidates = list; choosing = true }
+                openButton("シラバスを開く", showsPage: true) { choosing = true }
                     .confirmationDialog("開く科目を選択", isPresented: $choosing, titleVisibility: .visible) {
-                        ForEach(candidates) { candidate in
-                            Button(candidate.name) { open(candidate.url) }
+                        ForEach(list) { candidate in
+                            Button(candidate.name) { show(candidate.entry) }
                         }
                     }
-            case .needsData(let url):
-                Group {
-                    if let warning = syllabus.storedReadWarning { InlineWarning(verbatim: warning) }
-                    else { Text("シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。") }
-                    if syllabus.failed, let message = syllabus.message, syllabus.storedReadWarning == nil { InlineWarning(verbatim: message) }
-                }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("syllabus-needs-data")
-                if syllabus.busy { LoadingRow(title: "取得中⋯") }
-                Button("シラバスの科目データを取得") { Task { await syllabus.refresh(force: true) } }.disabled(syllabus.busy)
-                openButton("科目一覧を開く") { open(url) }
             case .subjectList(let url):
-                openButton("科目一覧を開く") { open(url) }
+                openButton("科目一覧を開く") { openList(url) }
             }
         } header: {
             Text("シラバス")
@@ -63,45 +33,65 @@ private struct SyllabusOpenSection: View {
         }
     }
 
-    private func openButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func openButton(_ title: LocalizedStringKey, showsPage: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: "book")
+            if showsPage {
+                HStack {
+                    Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: "book") }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+            } else {
+                Label(title, systemImage: "book")
+            }
         }
         .accessibilityIdentifier("syllabus-open")
     }
-
-    private func open(_ url: URL) {
-        guard SyllabusLookup.allowed(url) else { openFailed = true; return }
-        switch (LinkOpeningMode(rawValue: linkOpeningMode) ?? .inApp).destination(for: url) {
-        case .inApp:
-            safariPage = SafariPage(url: url)
-        case .external:
-            openURL(url) { accepted in
-                if !accepted { DispatchQueue.main.async { openFailed = true } }
-            }
-        }
-    }
 }
 
-/// A lesson's detail fields with its syllabus section (#253). The browser and the alert belong to the
-/// single List, so each is presented once and the lesson's sheet stays open behind it.
+/// A lesson's detail fields with its syllabus section (#253). The subject's page, the browser and the alert
+/// belong to the single List, so each is presented once and the lesson stays open behind it.
 struct LessonDetailList<Fields: View>: View {
+    let selectionID: UUID
     let subject: String
     let className: String
     let date: SchoolDate
     @ViewBuilder let fields: () -> Fields
+    @EnvironmentObject private var syllabus: SyllabusDepartmentModel
+    @AppStorage(SyllabusLinkPolicy.storageKey) private var departmentID = ""
+    @AppStorage("timetableSelectedClasses") private var selectedClasses = ""
+    @AppStorage("linkOpeningMode") private var linkOpeningMode = LinkOpeningMode.inApp.rawValue
+    @Environment(\.openURL) private var openURL
+    @State private var shown: SyllabusEntry?
     @State private var safariPage: SafariPage?
     @State private var openFailed = false
+
+    private var destination: SyllabusDestination? {
+        let scope = SyllabusScope(setting: departmentID, selectedClasses: selectedClasses, schoolYear: date.schoolYear)
+        return syllabus.library(for: scope).map {
+            SyllabusLookup.destination(subject: subject, className: className, library: $0)
+        }
+    }
 
     var body: some View {
         List {
             fields()
-            SyllabusOpenSection(subject: subject, className: className, date: date,
-                                safariPage: $safariPage, openFailed: $openFailed)
+            if let destination {
+                SyllabusOpenSection(destination: destination, show: { shown = $0 }, openList: open)
+            }
         }
+        .navigationDestination(item: $shown) { SyllabusSubjectView(entry: $0) }
+        // The side pane keeps this list when another lesson is chosen beside it.
+        .onChange(of: selectionID) { _, _ in shown = nil }
         .alert("シラバスを開けませんでした", isPresented: $openFailed) {
             Button("閉じる", role: .cancel) {}
         }
         .background(SafariPresenter(page: $safariPage))
+    }
+
+    private func open(_ url: URL) {
+        guard SyllabusLookup.allowed(url) else { openFailed = true; return }
+        SyllabusText.open(url, mode: linkOpeningMode, openURL: openURL, page: $safariPage, failed: $openFailed)
     }
 }

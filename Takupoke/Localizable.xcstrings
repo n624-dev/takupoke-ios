@@ -5394,40 +5394,6 @@
         }
       }
     },
-    "シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。": {
-      "comment": "Syllabus section in timetable lesson details.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The syllabus data has not been downloaded yet. Download it to open the syllabus for this lesson."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "シラバスの科目データが未取得です。取得すると、この授業のシラバスを開けます。"
-          }
-        }
-      }
-    },
-    "シラバスの科目データを取得": {
-      "comment": "Syllabus section in timetable lesson details.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download Syllabus Data"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "シラバスの科目データを取得"
-          }
-        }
-      }
-    },
     "シラバスの科目データの形式を確認できませんでした。": {
       "comment": "User-facing Syllabus or authentication error.",
       "extractionState": "manual",
@@ -6794,23 +6760,6 @@
         }
       }
     },
-    "一覧": {
-      "comment": "Label in main navigation and setup. Screen title in Links.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Links"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一覧"
-          }
-        }
-      }
-    },
     "一覧のデータを確認できませんでした。": {
       "comment": "Invalid data response in Links. User-facing download and storage errors for Links.",
       "extractionState": "manual",
@@ -7040,19 +6989,19 @@
         }
       }
     },
-    "一覧タブでリンクを押します。検索欄から名前を探せます。": {
+    "学習タブの「リンク」を開き、リンクを押します。検索欄から名前を探せます。": {
       "comment": "Text in Help.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a link in the Links tab. Use the search field to find links by name."
+            "value": "Open Links in the Learning tab and tap a link. Use the search field to find links by name."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "一覧タブでリンクを押します。検索欄から名前を探せます。"
+            "value": "学習タブの「リンク」を開き、リンクを押します。検索欄から名前を探せます。"
           }
         }
       }
@@ -20311,23 +20260,6 @@
         }
       }
     },
-    "設定の「時間割・学習」で「シラバスの学科」を選ぶと、この授業のシラバスを開けます。": {
-      "comment": "Syllabus section in timetable lesson details.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose Syllabus Department under Timetable & Study in Settings to open the syllabus for this lesson."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定の「時間割・学習」で「シラバスの学科」を選ぶと、この授業のシラバスを開けます。"
-          }
-        }
-      }
-    },
     "設定期間の経過率": {
       "comment": "Default label for the fraction of the selected countdown period that has elapsed.",
       "localizations": {
@@ -22986,19 +22918,19 @@
         }
       }
     },
-    "非表示にしたリンクは、一覧タブ右上の非表示アイコンから「再表示」で戻せます。": {
+    "非表示にしたリンクは、「リンク」の画面右上の非表示アイコンから「再表示」で戻せます。": {
       "comment": "Text in Help.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To restore a hidden link, tap the Hidden Links icon at the top right of the Links tab and select Show."
+            "value": "To restore a hidden link, tap the Hidden Links icon at the top right of the Links screen and select Show."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "非表示にしたリンクは、一覧タブ右上の非表示アイコンから「再表示」で戻せます。"
+            "value": "非表示にしたリンクは、「リンク」の画面右上の非表示アイコンから「再表示」で戻せます。"
           }
         }
       }
@@ -26984,19 +26916,19 @@
         }
       }
     },
-    "一覧タブの「デンパポータル ファイル一覧」を開き、「ドキュメント」の右にある「⋯」から「OneDrive へのショートカットの追加」を選びます。追加先は「ショートカット」と「マイ ファイル」のどちらでも構いません。": {
+    "学習タブの「リンク」で「デンパポータル ファイル一覧」を開き、「ドキュメント」の右にある「⋯」から「OneDrive へのショートカットの追加」を選びます。追加先は「ショートカット」と「マイ ファイル」のどちらでも構いません。": {
       "comment": "Text in Help.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open the school’s file list from the Links tab, tap “⋯” to the right of Documents, and choose Add Shortcut to OneDrive. You can add it to either Shortcuts or My Files."
+            "value": "Open the school’s file list from Links in the Learning tab, tap “⋯” to the right of Documents, and choose Add Shortcut to OneDrive. You can add it to either Shortcuts or My Files."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "一覧タブの「デンパポータル ファイル一覧」を開き、「ドキュメント」の右にある「⋯」から「OneDrive へのショートカットの追加」を選びます。追加先は「ショートカット」と「マイ ファイル」のどちらでも構いません。"
+            "value": "学習タブの「リンク」で「デンパポータル ファイル一覧」を開き、「ドキュメント」の右にある「⋯」から「OneDrive へのショートカットの追加」を選びます。追加先は「ショートカット」と「マイ ファイル」のどちらでも構いません。"
           }
         }
       }
@@ -27065,6 +26997,533 @@
           "stringUnit": {
             "state": "translated",
             "value": "ファイル一覧のリンクを取得できませんでした。"
+          }
+        }
+      }
+    },
+    "学習": {
+      "comment": "Tab and screen title for the syllabus and the links.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learning"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学習"
+          }
+        }
+      }
+    },
+    "リンク": {
+      "comment": "Row, screen title and search section for the links.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンク"
+          }
+        }
+      }
+    },
+    "科目・リンクを検索": {
+      "comment": "Search prompt in the Learning tab.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Subjects and Links"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目・リンクを検索"
+          }
+        }
+      }
+    },
+    "科目を検索": {
+      "comment": "Search prompt in the syllabus.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Subjects"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目を検索"
+          }
+        }
+      }
+    },
+    "追加クラスで学科を選んでください": {
+      "comment": "Note under the class in the Learning tab for first-year students.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose your department as the additional class"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加クラスで学科を選んでください"
+          }
+        }
+      }
+    },
+    "見つかりませんでした。": {
+      "comment": "No search results in the Learning tab or the syllabus.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No results found."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "見つかりませんでした。"
+          }
+        }
+      }
+    },
+    "科目詳細": {
+      "comment": "Screen title of one syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject Details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目詳細"
+          }
+        }
+      }
+    },
+    "科目番号": {
+      "comment": "Field label of a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject Number"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目番号"
+          }
+        }
+      }
+    },
+    "単位": {
+      "comment": "Field label of a syllabus subject: kind and number of credits.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credits"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "単位"
+          }
+        }
+      }
+    },
+    "必修・選択": {
+      "comment": "Field label of a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required or Elective"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必修・選択"
+          }
+        }
+      }
+    },
+    "開設期": {
+      "comment": "Field label of a syllabus subject, and the choice of a term in its plan.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開設期"
+          }
+        }
+      }
+    },
+    "週時間数": {
+      "comment": "Field label of a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly Hours"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "週時間数"
+          }
+        }
+      }
+    },
+    "授業形態": {
+      "comment": "Field label of a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lesson Format"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授業形態"
+          }
+        }
+      }
+    },
+    "担当教員": {
+      "comment": "Field label of a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teachers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "担当教員"
+          }
+        }
+      }
+    },
+    "概要": {
+      "comment": "Heading in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overview"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要"
+          }
+        }
+      }
+    },
+    "教科書": {
+      "comment": "Heading in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textbook"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教科書"
+          }
+        }
+      }
+    },
+    "授業計画": {
+      "comment": "Row and screen title in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lesson Plan"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授業計画"
+          }
+        }
+      }
+    },
+    "評価": {
+      "comment": "Row and screen title in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evaluation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "評価"
+          }
+        }
+      }
+    },
+    "進め方・注意点": {
+      "comment": "Row and screen title in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Methods and Notes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進め方・注意点"
+          }
+        }
+      }
+    },
+    "進め方": {
+      "comment": "Heading in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Methods"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進め方"
+          }
+        }
+      }
+    },
+    "注意点": {
+      "comment": "Heading in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points to Note"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注意点"
+          }
+        }
+      }
+    },
+    "割合": {
+      "comment": "Heading of the evaluation table of a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weighting"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "割合"
+          }
+        }
+      }
+    },
+    "到達目標": {
+      "comment": "Heading in a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goals"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到達目標"
+          }
+        }
+      }
+    },
+    "ルーブリック": {
+      "comment": "Heading of the rubric of a syllabus subject.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rubric"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルーブリック"
+          }
+        }
+      }
+    },
+    "高専Webシラバスで開く": {
+      "comment": "Button that opens a subject on the public site.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in KOSEN Web Syllabus"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高専Webシラバスで開く"
+          }
+        }
+      }
+    },
+    "シラバスの内容": {
+      "comment": "Status of the saved syllabus in the data settings.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syllabus Contents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シラバスの内容"
+          }
+        }
+      }
+    },
+    "学習タブの「シラバス」で、クラスの学科と学年の科目を確認できます。ほかの学年は上の切り替えで選びます。": {
+      "comment": "Text in Help.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syllabus in the Learning tab shows the subjects of your class’s department and year. Use the control at the top to choose another year."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学習タブの「シラバス」で、クラスの学科と学年の科目を確認できます。ほかの学年は上の切り替えで選びます。"
+          }
+        }
+      }
+    },
+    "時間割やホームの授業を押して「シラバスを開く」を選ぶと、その科目を開きます。": {
+      "comment": "Text in Help.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a lesson in the timetable or on Home and choose Open Syllabus to open its subject."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間割やホームの授業を押して「シラバスを開く」を選ぶと、その科目を開きます。"
+          }
+        }
+      }
+    },
+    "学科はクラスから決まります。「設定」→「シラバスの学科」で選んだ学科があれば、そちらを優先します。1年生は追加クラスで学科を選べます。": {
+      "comment": "Text in Help.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The department follows from your class. A department chosen in Settings → Syllabus Department comes first. First-year students can choose theirs as the additional class."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学科はクラスから決まります。「設定」→「シラバスの学科」で選んだ学科があれば、そちらを優先します。1年生は追加クラスで学科を選べます。"
+          }
+        }
+      }
+    },
+    "%@単位": {
+      "comment": "Number of credits of a syllabus subject. The argument is the number.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credits: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@単位"
+          }
+        }
+      }
+    },
+    "目標：%@": {
+      "comment": "Spoken label of the goal of one week in a lesson plan. The argument is the goal.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目標：%@"
           }
         }
       }

@@ -53,6 +53,20 @@ final class SchoolDataRetentionTests: XCTestCase {
         XCTAssertEqual(try retention.installedPeriod(), second)
     }
 
+    func testTheSyllabusOfTheDepartmentIsRemovedWithTheOtherSyllabusData() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? manager.removeItem(at: root) }
+        let retention = SchoolDataRetention(root: root)
+        try retention.replace(with: SchoolDataPeriod(day: try XCTUnwrap(SchoolDate(iso8601: "2032-04-01"))))
+        let folder = root.appendingPathComponent("Syllabus/Department")
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["current.json", "download-fictional"] { try Data("fictional".utf8).write(to: folder.appendingPathComponent(name)) }
+        try retention.replace(with: SchoolDataPeriod(day: try XCTUnwrap(SchoolDate(iso8601: "2032-10-01"))))
+        XCTAssertFalse(manager.fileExists(atPath: folder.path))
+        XCTAssertFalse(manager.fileExists(atPath: folder.deletingLastPathComponent().path))
+    }
+
     func testAutomaticMarkerRecoveryKeepsCurrentDataOrArchivesUnverifiedDataAndRetries() throws {
         let manager = FileManager.default
         let current = SchoolDataPeriod(day: try XCTUnwrap(SchoolDate(iso8601: "2032-10-01")))

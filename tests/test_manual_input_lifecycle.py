@@ -73,7 +73,7 @@ enum MappingModel { static func removeDownloadedNames() {} }
  var loadedPeriod: SchoolDataPeriod? = .current()
  var preparing = false
  var heldWork: CheckedContinuation<Void, Never>?
- let materials=Unit(),specialSchedules=Unit(),schoolEvents=Unit(),mappings=Unit(),times=Unit(),syllabus=Unit(),links=Unit(),account=Unit()
+ let materials=Unit(),specialSchedules=Unit(),schoolEvents=Unit(),mappings=Unit(),times=Unit(),syllabus=Unit(),syllabusDepartment=Unit(),links=Unit(),account=Unit()
  let countdown=Countdown()
  let homeClock=Clock()
  func prepare() async -> Bool {
@@ -632,7 +632,7 @@ enum WidgetSnapshotStore {
     let projections = Unit(), textMeasurements = Unit(), homeClock = Unit(), recovery = Unit()
     let notifications = UpdateNotifications(), account = Unit(), materials = Unit(), specialSchedules = Unit()
     let schoolEvents = Unit()
-    let mappings = Unit(), links = Unit(), times = Unit(), syllabus = Unit(), countdown = Countdown()
+    let mappings = Unit(), links = Unit(), times = Unit(), syllabus = Unit(), syllabusDepartment = Unit(), countdown = Countdown()
     var ready = true, preparing = false, retentionNotice = false, retentionFailure = false
     var retentionFailureReason: SchoolDataRetention.Failure?
     var recoveredRetention: String?
@@ -677,6 +677,8 @@ STOP
             precondition(app.account.closed == 1 && app.materials.closed == 1 && app.specialSchedules.closed == 1)
             precondition(app.schoolEvents.resets == 1 && app.mappings.resets == 1 && app.syllabus.resets == 1)
             precondition(app.links.resets == 1 && app.times.resets == 1)
+            // Its write is waited for before the folder is removed.
+            precondition(app.syllabusDepartment.resets == 1 && app.syllabusDepartment.closed == 1)
             precondition(app.countdown.expired == 1 && app.countdown.hidden == 0 && app.notifications.resets == 1)
             // #251: the widgets' snapshot is removed on the switch.
             precondition(WidgetSnapshotStore.removed == 1)

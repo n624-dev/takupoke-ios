@@ -171,7 +171,7 @@ class SyllabusModelLifecycleTests(unittest.TestCase):
             for name in ("SyllabusService.swift", "MappingService.swift"):
                 files.append(copied(name, source(name).replace("import Foundation", "import Foundation\n" + NETWORKING, 1)))
             files += [str(ROOT / "Takupoke" / name) for name in
-                      ("SyllabusData.swift", "LinksAPI.swift", "SavedRevisionFile.swift", "BoundedHTTPResponse.swift")]
+                      ("SyllabusData.swift", "SyllabusDepartmentData.swift", "LinkSearch.swift", "LinksAPI.swift", "SavedRevisionFile.swift", "BoundedHTTPResponse.swift")]
             subprocess.run([compiler, "-swift-version", "5", "-parse-as-library", "-module-cache-path", str(root / "modules"),
                             *files, "-o", str(root / "probe")], check=True, timeout=120)
             subprocess.run([str(root / "probe"), str(root / "data")], check=True, timeout=30)

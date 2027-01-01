@@ -12,9 +12,24 @@ final class SyllabusTests: XCTestCase {
     private func data(_ subjects: [SyllabusData.Subject], department: String = "37", openingYear: Int = 2032) -> SyllabusData {
         .init(schemaVersion: 2, schoolId: 39, departments: [.init(departmentId: department, openingYear: openingYear, subjects: subjects)])
     }
-    private func destination(_ name: String, className: String = "3_IT", department: String = "37", year: Int = 2032,
-                             _ data: SyllabusData?) -> SyllabusDestination {
-        SyllabusLookup.destination(subject: name, className: className, departmentID: department, schoolYear: year, data: data)
+    /// The same subjects as the app holds them for one department.
+    private func library(_ subjects: [SyllabusData.Subject], department: String = "37", openingYear: Int = 2032) -> SyllabusLibrary {
+        let table = SyllabusDepartmentData.Table(columns: [], rows: [])
+        return SyllabusLibrary(.init(revision: String(repeating: "S", count: 43), fetchedAt: Date(timeIntervalSince1970: 0), data: .init(
+            schemaVersion: 3, schoolId: 39, departmentId: department, openingYear: openingYear, subjects: subjects.map {
+                .init(subjectCode: $0.subjectCode, linkParameter: $0.linkParameter, linkYear: $0.linkYear, name: $0.name,
+                      category: $0.category, requirement: $0.requirement, grades: $0.grades, teachers: $0.teachers, creditType: "", credits: nil,
+                      term: "", weeklyHours: "", classFormat: "", overview: "", method: "", notes: "", textbook: "", goals: "",
+                      plan: [], evaluation: table, rubric: table)
+            })))
+    }
+    private func destination(_ name: String, className: String = "3_IT", _ library: SyllabusLibrary) -> SyllabusDestination {
+        SyllabusLookup.destination(subject: name, className: className, library: library)
+    }
+    /// The page of the subject a lesson leads to.
+    private func page(_ name: String, className: String = "3_IT", _ library: SyllabusLibrary) -> URL? {
+        if case .subject(let entry) = destination(name, className: className, library) { return entry.url }
+        return nil
     }
     private func url(_ code: String, parameter: String = "subject_code", year: Int = 2030, department: String = "37") -> URL {
         URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=39&department_id=\(department)&\(parameter)=\(code)&year=\(year)&lang=ja")!
@@ -22,19 +37,19 @@ final class SyllabusTests: XCTestCase {
     private let list = URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSubjects?school_id=39&department_id=37&year=2032&lang=ja")!
 
     func testExactSubjectUsesCodeParameterAndLinkYear() {
-        let syllabus = data([subject("9001", "架空科目Ⅰ"), subject("9002", "架空演習", parameter: "subject_id", year: 2029)])
-        XCTAssertEqual(destination("架空科目Ⅰ", syllabus), .subject(url("9001")))
+        let syllabus = library([subject("9001", "架空科目Ⅰ"), subject("9002", "架空演習", parameter: "subject_id", year: 2029)])
+        XCTAssertEqual(page("架空科目Ⅰ", syllabus), url("9001"))
         // Width and compatibility forms are compared as the mapping rules compare them.
-        XCTAssertEqual(destination(" 架空科目Ⅰ ", syllabus), .subject(url("9001")))
-        XCTAssertEqual(destination("架空演習", syllabus), .subject(url("9002", parameter: "subject_id", year: 2029)))
+        XCTAssertEqual(page(" 架空科目Ⅰ ", syllabus), url("9001"))
+        XCTAssertEqual(page("架空演習", syllabus), url("9002", parameter: "subject_id", year: 2029))
         XCTAssertTrue(SyllabusLookup.allowed(url("9001")))
         XCTAssertTrue(SyllabusLookup.allowed(list))
     }
 
     func testGradeSelectsAmongSameNamedSubjects() {
-        let syllabus = data([subject("9101", "架空体育", grades: [2], year: 2031), subject("9102", "架空体育", grades: [3], year: 2030)])
-        XCTAssertEqual(destination("架空体育", className: "3_IT", syllabus), .subject(url("9102")))
-        XCTAssertEqual(destination("架空体育", className: "2_IT", syllabus), .subject(url("9101", year: 2031)))
+        let syllabus = library([subject("9101", "架空体育", grades: [2], year: 2031), subject("9102", "架空体育", grades: [3], year: 2030)])
+        XCTAssertEqual(page("架空体育", className: "3_IT", syllabus), url("9102"))
+        XCTAssertEqual(page("架空体育", className: "2_IT", syllabus), url("9101", year: 2031))
         // A class without a known grade sees both.
         if case .candidates(let both) = destination("架空体育", className: "unknown", syllabus) { XCTAssertEqual(both.count, 2) }
         else { XCTFail("Expected candidates") }
@@ -44,7 +59,7 @@ final class SyllabusTests: XCTestCase {
 
     func testCandidatesWithTheSameNameShowWhatDiffers() {
         func names(_ subjects: [SyllabusData.Subject]) -> [String] {
-            if case .candidates(let candidates) = destination("架空体育", className: "unknown", data(subjects)) { return candidates.map(\.name) }
+            if case .candidates(let candidates) = destination("架空体育", className: "unknown", library(subjects)) { return candidates.map(\.name) }
             return []
         }
         XCTAssertEqual(names([subject("9101", "架空体育", grades: [2]), subject("9102", "架空体育", grades: [3])]),
@@ -57,39 +72,30 @@ final class SyllabusTests: XCTestCase {
     func testElectivesListEveryOptionOrTheNamedOnes() {
         let options = [subject("9201", "架空芸術（音楽）", grades: [1]), subject("9202", "架空芸術（美術）", grades: [1]),
                        subject("9203", "架空芸術（書道）", grades: [1]), subject("9204", "架空芸術論", grades: [1])]
-        let syllabus = data(options, department: "51")
+        let syllabus = library(options, department: "51")
         func names(_ destination: SyllabusDestination) -> [String] {
             if case .candidates(let candidates) = destination { return candidates.map(\.name) }
             return []
         }
-        XCTAssertEqual(names(destination("架空芸術", className: "1_2", department: "51", syllabus)),
+        XCTAssertEqual(names(destination("架空芸術", className: "1_2", syllabus)),
                        ["架空芸術（音楽）", "架空芸術（美術）", "架空芸術（書道）"])
-        XCTAssertEqual(names(destination("架空芸術（美術・書道）", className: "1_2", department: "51", syllabus)),
+        XCTAssertEqual(names(destination("架空芸術（美術・書道）", className: "1_2", syllabus)),
                        ["架空芸術（美術）", "架空芸術（書道）"])
-        XCTAssertEqual(destination("架空芸術（音楽）", className: "1_2", department: "51", syllabus),
-                       .subject(url("9201", department: "51")))
+        XCTAssertEqual(page("架空芸術（音楽）", className: "1_2", syllabus),
+                       url("9201", department: "51"))
         // One remaining option opens directly.
-        XCTAssertEqual(destination("架空芸術（書道・工芸）", className: "1_2", department: "51", syllabus),
-                       .subject(url("9203", department: "51")))
+        XCTAssertEqual(page("架空芸術（書道・工芸）", className: "1_2", syllabus),
+                       url("9203", department: "51"))
     }
 
-    func testUnknownSubjectsOpenTheSubjectListAndMissingDataGuidesToTheDownload() {
-        let syllabus = data([subject("9001", "架空科目Ⅰ")])
+    func testUnknownSubjectsOpenTheSubjectListOfTheirDepartmentAndYear() {
+        let syllabus = library([subject("9001", "架空科目Ⅰ")])
         XCTAssertEqual(destination("架空活動", syllabus), .subjectList(list))
         XCTAssertEqual(destination("", syllabus), .subjectList(list))
-        // Without the data no subject can be said not to match.
-        XCTAssertEqual(destination("架空科目Ⅰ", nil), .needsData(list))
-        XCTAssertEqual(destination("架空科目Ⅰ", department: "", nil), .needsDepartment)
-        XCTAssertEqual(destination("架空科目Ⅰ", year: 2033, syllabus),
+        XCTAssertEqual(destination("架空科目Ⅰ", library([], openingYear: 2033)),
                        .subjectList(URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSubjects?school_id=39&department_id=37&year=2033&lang=ja")!))
-        // Another department in the settings has no data here.
-        XCTAssertEqual(destination("架空科目Ⅰ", department: "36", syllabus),
+        XCTAssertEqual(destination("架空科目Ⅰ", library([], department: "36")),
                        .subjectList(URL(string: "https://syllabus.kosen-k.go.jp/Pages/PublicSubjects?school_id=39&department_id=36&year=2032&lang=ja")!))
-    }
-
-    func testNoDepartmentGuidesToSettings() {
-        XCTAssertEqual(destination("架空科目Ⅰ", department: "", data([])), .needsDepartment)
-        XCTAssertEqual(destination("架空科目Ⅰ", department: "999", data([])), .needsDepartment)
     }
 
     func testGradesOfClasses() {

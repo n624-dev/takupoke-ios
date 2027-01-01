@@ -2,7 +2,7 @@
 import PackageDescription
 
 #if os(macOS)
-let mappingSources = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
+let mappingSources = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "SyllabusDepartmentService.swift", "SyllabusDepartmentModel.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
 let mappingTests = ["TimetableTimesServiceTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
 let mappingExcludes: [String] = []
 let mappingTestExcludes: [String] = []
@@ -10,7 +10,7 @@ let mappingTestExcludes: [String] = []
 // CryptoKit and URLSession host tests run on the macOS release runner.
 let mappingSources: [String] = []
 let mappingTests: [String] = []
-let mappingExcludes = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
+let mappingExcludes = ["ScopedMaterialSelection.swift", "SelectedFileProvider.swift", "TimetableTimesService.swift", "SyllabusService.swift", "SyllabusModel.swift", "SyllabusDepartmentService.swift", "SyllabusDepartmentModel.swift", "MappingService.swift", "TimetableTimesModel.swift", "LinksModel.swift", "MappingModel.swift", "TimetablePresentation.swift", "SchoolEventsModel.swift"]
 let mappingTestExcludes = ["TimetableTimesServiceTests.swift", "MappingServiceTests.swift", "TimetableModelTests.swift", "SchoolEventsSourceModelTests.swift"]
 #endif
 
@@ -85,7 +85,7 @@ let package = Package(
                     "MappingOIDC.swift",
                     "LinksView.swift",
                     "SafariLinkView.swift",
-                    "SyllabusOpenSection.swift", "WidgetSnapshotBuilder.swift", "PersonalEventsModel.swift", "PersonalEventsView.swift", "PersonalEventsRegisteredModel.swift", "PersonalEventsRegisteredView.swift",
+                    "SyllabusOpenSection.swift", "SyllabusView.swift", "LearningView.swift", "WidgetSnapshotBuilder.swift", "PersonalEventsModel.swift", "PersonalEventsView.swift", "PersonalEventsRegisteredModel.swift", "PersonalEventsRegisteredView.swift",
                     "LinkRow.swift",
                     "Takupoke.entitlements",
                 ] + mappingExcludes,
@@ -146,7 +146,7 @@ let package = Package(
                     "SchoolDataRetention.swift",
                     "ScheduleNotificationSnapshot.swift",
                     "TimetableSchedule.swift",
-                    "TimetableDaySchedule.swift", "TimetableRenderCache.swift", "TimetableBoundaryClock.swift", "TimetableTimes.swift", "PersonalEvents.swift", "PersonalEventsRecurrence.swift", "PersonalEventsCalendarFile.swift", "PersonalEventsRegistration.swift", "PersonalEventsLibrary.swift", "SyllabusData.swift",
+                    "TimetableDaySchedule.swift", "TimetableRenderCache.swift", "TimetableBoundaryClock.swift", "TimetableTimes.swift", "PersonalEvents.swift", "PersonalEventsRecurrence.swift", "PersonalEventsCalendarFile.swift", "PersonalEventsRegistration.swift", "PersonalEventsLibrary.swift", "SyllabusData.swift", "SyllabusDepartmentData.swift", "SyllabusScope.swift",
                     "TimetableSchedule+Blocks.swift",
                     "TimetableSchedule+Events.swift",
                     "TimetableSchedule+Weeks.swift",
@@ -219,7 +219,7 @@ let package = Package(
                     "SchoolDataRetentionTests.swift", "SchoolDataRecoveryTests.swift",
                     "ScheduleNotificationTests.swift",
                     "TimetableScheduleTests.swift",
-                    "HomeScheduleTests.swift", "PersonalEventsTests.swift", "PersonalCalendarFileTests.swift", "RegisteredCalendarTests.swift", "TimetableTimesTests.swift", "SyllabusTests.swift", "TimetableClockEvidenceTests.swift", "SpecialAvailabilityTests.swift",
+                    "HomeScheduleTests.swift", "PersonalEventsTests.swift", "PersonalCalendarFileTests.swift", "RegisteredCalendarTests.swift", "TimetableTimesTests.swift", "SyllabusTests.swift", "SyllabusDepartmentTests.swift", "TimetableClockEvidenceTests.swift", "SpecialAvailabilityTests.swift",
                     "TimetableScheduleTests+Changes.swift",
                     "TimetableScheduleTests+Blocks.swift",
                     "TimetableScheduleTests+Events.swift",

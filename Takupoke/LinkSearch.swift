@@ -123,7 +123,7 @@ enum LinkSearch {
         return score(prepared:prepareTerms(terms),query:query)
     }
 
-    private static func prepareTerms(_ terms: String) -> [String] {
+    static func prepareTerms(_ terms: String) -> [String] {
         var expanded: [String] = []
         for term in terms.split(separator: "|", omittingEmptySubsequences: false) {
             guard !term.isEmpty else { continue }
@@ -140,7 +140,7 @@ enum LinkSearch {
         return expanded
     }
 
-    private static func score(prepared: [String], query: String) -> Int {
+    static func score(prepared: [String], query: String) -> Int {
         prepared.enumerated().reduce(-1) { best, entry in
             let (index, term) = entry
             guard !term.isEmpty else { return best }

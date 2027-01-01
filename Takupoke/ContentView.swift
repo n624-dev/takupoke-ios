@@ -3,7 +3,7 @@ import Combine
 import UIKit
 
 struct ContentView: View {
-    private enum Tab: Hashable { case home, links, timetable, settings }
+    private enum Tab: Hashable { case home, learning, timetable, settings }
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: Tab = .home
@@ -60,6 +60,7 @@ struct ContentView: View {
         .environmentObject(application.countdown)
         .environmentObject(application.times)
         .environmentObject(application.syllabus)
+        .environmentObject(application.syllabusDepartment)
         .onChange(of: scenePhase) { phase in
             if phase == .active { BackgroundRefresh.noteForeground(); Task { await activate() } }
             // #252: with several iPad windows, one window moving to the background must not stop the
@@ -123,6 +124,7 @@ struct ContentView: View {
                 .environmentObject(application.notifications)
                 .environmentObject(application.times)
                 .environmentObject(application.syllabus)
+                .environmentObject(application.syllabusDepartment)
         }
         .alert("保存データを削除しました", isPresented: $application.retentionNotice) {
             Button("設定する") { showingSetup = true }
@@ -187,15 +189,17 @@ struct ContentView: View {
                 selectedTab = .timetable
             }
                 .tabItem { Label("ホーム", systemImage: "house") }.tag(Tab.home)
-            LinksView(model: links)
-                .tabItem { Label("一覧", systemImage: "list.bullet") }.tag(Tab.links)
+            LearningView(links: links)
+                .tabItem { Label("学習", systemImage: "books.vertical") }.tag(Tab.learning)
             TimetableView(model: materials, specialSchedules: specialSchedules, schoolEvents: schoolEvents, mappings: mappings, todayRequest: $timetableTodayRequest, updateRequest: $timetableUpdateRequest)
                 .tabItem { Label("時間割", systemImage: "calendar") }.tag(Tab.timetable)
             SettingsView(materials: materials, specialSchedules: specialSchedules, schoolEvents: schoolEvents, mappings: mappings)
                 .tabItem { Label("設定", systemImage: "gearshape") }.tag(Tab.settings)
         }
         .onChange(of: selectedTab) { tab in
-            if tab == .links { Task { await links.refresh() } }
+            guard tab == .learning else { return }
+            Task { await links.refresh() }
+            Task { await application.syllabusDepartment.refresh() }
         }
     }
 

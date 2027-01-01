@@ -52,19 +52,19 @@ struct SyllabusData: Codable, Equatable {
         return self
     }
 
-    private static func digits(_ value: String, maximum: Int) -> Bool {
+    static func digits(_ value: String, maximum: Int) -> Bool {
         !value.isEmpty && value.utf8.count <= maximum && value.utf8.allSatisfy { (48...57).contains($0) }
     }
-    private static func validCode(_ value: String) -> Bool {
+    static func validCode(_ value: String) -> Bool {
         !value.isEmpty && value.utf8.count <= 32 && value.utf8.allSatisfy {
             (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
         }
     }
-    private static func validText(_ value: String, maximum: Int) -> Bool {
+    static func validText(_ value: String, maximum: Int) -> Bool {
         !value.isEmpty && value.count <= maximum && value.trimmingCharacters(in: .whitespacesAndNewlines) == value &&
             !value.unicodeScalars.contains { $0.properties.generalCategory == .control }
     }
-    private static func validYear(_ value: Int) -> Bool { (1990...2100).contains(value) }
+    static func validYear(_ value: Int) -> Bool { (1990...2100).contains(value) }
 }
 
 enum SyllabusError: Error, LocalizedError {
@@ -84,23 +84,19 @@ struct SavedSyllabus: Codable, Equatable {
     let data: SyllabusData
 }
 
-/// Where "Open Syllabus" goes for one lesson (#253).
+/// Where the syllabus section of one lesson leads (#253).
 enum SyllabusDestination: Equatable {
     struct Candidate: Equatable, Identifiable {
         let name: String
-        let url: URL
-        var id: String { url.absoluteString }
+        let entry: SyllabusEntry
+        var id: String { entry.id }
     }
-    /// The subject was found; open its syllabus.
-    case subject(URL)
+    /// The subject was found; show its syllabus.
+    case subject(SyllabusEntry)
     /// The timetable names several elective subjects; let the user choose (#253 decision).
     case candidates([Candidate])
-    /// No subject matches (activities, or the data lacks the department or year): open the subject list.
+    /// No subject matches (activities): open the subject list of the public site.
     case subjectList(URL)
-    /// The syllabus data is not on this device yet; guide to its download, and offer the subject list.
-    case needsData(URL)
-    /// No syllabus department is selected; guide to Settings.
-    case needsDepartment
 }
 
 enum SyllabusLookup {
@@ -115,58 +111,51 @@ enum SyllabusLookup {
         return nil
     }
 
-    static func destination(subject: String, className: String, departmentID: String, schoolYear: Int,
-                            data: SyllabusData?, schoolID: Int = 39) -> SyllabusDestination {
-        guard SyllabusLinkPolicy.departments.contains(where: { $0.id == departmentID }) else { return .needsDepartment }
-        let school = data?.schoolId ?? schoolID
-        let list = subjectListURL(school: school, departmentID: departmentID, year: schoolYear)
-        guard let data else { return .needsData(list) }
-        guard let department = data.departments.first(where: { $0.departmentId == departmentID && $0.openingYear == schoolYear }) else {
-            return .subjectList(list)
-        }
+    static func destination(subject: String, className: String, library: SyllabusLibrary) -> SyllabusDestination {
+        let data = library.saved.data
+        let list = subjectListURL(school: data.schoolId, departmentID: data.departmentId, year: data.openingYear)
         let grade = grade(of: className)
         // Prefer the class's grade; a subject listed only for another grade still counts.
-        let inGrade = department.subjects.filter { grade == nil || $0.grades.contains(grade!) }
-        func matches(_ name: String) -> [SyllabusData.Subject] {
+        let inGrade = library.entries.filter { grade == nil || $0.subject.grades.contains(grade!) }
+        func matches(_ name: String) -> [SyllabusEntry] {
             let key = MappingRules.comparable(name)
-            let found = inGrade.filter { MappingRules.comparable($0.name) == key }
-            return found.isEmpty ? department.subjects.filter { MappingRules.comparable($0.name) == key } : found
+            let found = inGrade.filter { MappingRules.comparable($0.subject.name) == key }
+            return found.isEmpty ? library.entries.filter { MappingRules.comparable($0.subject.name) == key } : found
         }
-        func candidates(_ subjects: [SyllabusData.Subject]) -> [SyllabusDestination.Candidate] {
+        func candidates(_ entries: [SyllabusEntry]) -> [SyllabusDestination.Candidate] {
             var seen = Set<String>()
-            let found = subjects.compactMap { subject -> (subject: SyllabusData.Subject, url: URL)? in
-                guard let url = subjectURL(school: school, departmentID: departmentID, subject: subject),
-                      seen.insert(url.absoluteString).inserted else { return nil }
-                return (subject, url)
+            let found = entries.filter { entry in
+                guard let url = entry.url else { return false }
+                return seen.insert(url.absoluteString).inserted
             }
             // Subjects with the same name differ only in their code, or in the year their page belongs to.
             return found.map { item in
                 let same = found.filter { $0.subject.name == item.subject.name }
-                guard same.count > 1 else { return .init(name: item.subject.name, url: item.url) }
+                guard same.count > 1 else { return .init(name: item.subject.name, entry: item) }
                 let code = item.subject.subjectCode
                 let name = same.filter { $0.subject.subjectCode == code }.count > 1
                     ? String.localizedStringWithFormat(NSLocalizedString("%1$@（科目コード%2$@・%3$@）", comment: "A syllabus subject that shares its name and code with another one. The arguments are its name, code and school year."), item.subject.name, code, JapaneseDateDisplay.schoolYear(item.subject.linkYear))
                     : String.localizedStringWithFormat(NSLocalizedString("%1$@（科目コード%2$@）", comment: "A syllabus subject that shares its name with another one. The arguments are its name and subject code."), item.subject.name, code)
-                return .init(name: name, url: item.url)
+                return .init(name: name, entry: item)
             }
         }
         let name = MappingRules.comparable(subject)
         guard !name.isEmpty else { return .subjectList(list) }
         let exact = candidates(matches(name))
-        if exact.count == 1 { return .subject(exact[0].url) }
+        if exact.count == 1 { return .subject(exact[0].entry) }
         if exact.count > 1 { return .candidates(exact) }
         // Electives: "芸術" lists every "芸術（…）"; "芸術（美術・書道）" lists the named ones (#253 decision).
         let (base, options) = electiveParts(name)
-        let electives = inGrade.isEmpty ? department.subjects : inGrade
-        let named: [SyllabusData.Subject]
+        let electives = inGrade.isEmpty ? library.entries : inGrade
+        let named: [SyllabusEntry]
         if options.isEmpty {
-            named = electives.filter { electiveParts(MappingRules.comparable($0.name)).base == base &&
-                !electiveParts(MappingRules.comparable($0.name)).options.isEmpty }
+            named = electives.filter { electiveParts(MappingRules.comparable($0.subject.name)).base == base &&
+                !electiveParts(MappingRules.comparable($0.subject.name)).options.isEmpty }
         } else {
-            named = options.flatMap { option in electives.filter { MappingRules.comparable($0.name) == "\(base)(\(option))" } }
+            named = options.flatMap { option in electives.filter { MappingRules.comparable($0.subject.name) == "\(base)(\(option))" } }
         }
         let found = candidates(named)
-        if found.count == 1 { return .subject(found[0].url) }
+        if found.count == 1 { return .subject(found[0].entry) }
         return found.isEmpty ? .subjectList(list) : .candidates(found)
     }
 
@@ -179,7 +168,7 @@ enum SyllabusLookup {
         return (String(name[..<open]).trimmingCharacters(in: .whitespaces), options)
     }
 
-    static func subjectURL(school: Int, departmentID: String, subject: SyllabusData.Subject) -> URL? {
+    static func subjectURL(school: Int, departmentID: String, subject: SyllabusDepartmentData.Subject) -> URL? {
         guard ["subject_code", "subject_id"].contains(subject.linkParameter) else { return nil }
         var components = URLComponents()
         components.scheme = "https"; components.host = host; components.path = "/Pages/PublicSyllabus"

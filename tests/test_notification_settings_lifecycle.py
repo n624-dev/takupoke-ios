@@ -1105,7 +1105,7 @@ enum WidgetSnapshotStore {
     let projections = RetentionDependency(), textMeasurements = RetentionDependency(), homeClock = RetentionDependency()
     let recovery = RetentionDependency(), account = RetentionDependency(), materials = RetentionDependency()
     let schoolEvents = RetentionDependency()
-    let specialSchedules = RetentionDependency(), mappings = RetentionDependency(), links = RetentionDependency(), times = RetentionDependency(), syllabus = RetentionDependency()
+    let specialSchedules = RetentionDependency(), mappings = RetentionDependency(), links = RetentionDependency(), times = RetentionDependency(), syllabus = RetentionDependency(), syllabusDepartment = RetentionDependency()
     var ready = true, preparing = false, retentionFailure = false, retentionNotice = false
     var retentionFailureReason: SchoolDataRetention.Failure?
     var loadedPeriod: SchoolDataPeriod?
@@ -2958,7 +2958,7 @@ WORKERS
 enum MappingModel { static func removeDownloadedNames() {} }
 @MainActor final class App {
     let materials = Material(), specialSchedules = Material(), schoolEvents = Material()
-    let mappings = Material(), times = Material(), syllabus = Material(), links = Material(), account = Material()
+    let mappings = Material(), times = Material(), syllabus = Material(), syllabusDepartment = Material(), links = Material(), account = Material()
     let notifications = ScheduleNotices(), countdown = Countdown()
     struct Period: Equatable { static func current() -> Period { Period() } }
     var loadedPeriod: Period? = .current()

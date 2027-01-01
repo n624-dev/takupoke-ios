@@ -42,89 +42,87 @@ struct LinksView: View {
     var body: some View {
         let request = SearchRequest(query:LinkSearch.normalize(query),revision:model.searchRevision,
                                     hidden:model.preferences.hiddenIDs)
-        NavigationStack {
-            List {
-                LinksPreferencesWarning(model: model)
-                if model.acquired, let message = model.message {
-                    Section {
-                        InlineWarning(verbatim: message)
+        List {
+            LinksPreferencesWarning(model: model)
+            if model.acquired, let message = model.message {
+                Section {
+                    InlineWarning(verbatim: message)
+                    retryButton
+                }
+            }
+            if !model.acquired {
+                Section {
+                    if model.busy || !model.ready && !model.failed { LoadingRow(title: "一覧を取得中⋯") }
+                    else {
+                        if let message = model.message { InlineWarning(verbatim: message) }
+                        else { Text("一覧はまだ取得されていません。").foregroundStyle(.secondary) }
                         retryButton
                     }
                 }
-                if !model.acquired {
+            } else if request.query.isEmpty {
+                let categories = visibleCategories
+                ForEach(categories) { entry in
+                    Section(entry.category.label) {
+                        LinkColumns(items: entry.items, columns: columns) { item in
+                            LinkRow(item: item, model: model, actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }.equatable()
+                        }
+                    }
+                }
+                if categories.isEmpty {
+                    Section { Text("表示できるリンクがありません。").foregroundStyle(.secondary) }
+                }
+                if model.needsSchoolNetwork || model.campusUnavailable {
+                    let hint: LocalizedStringKey = model.needsSchoolNetwork
+                        ? "学内ネットワークに接続すると、学内限定のリンクも表示されます。" : "学内限定のリンクを取得できませんでした。"
                     Section {
-                        if model.busy || !model.ready && !model.failed { LoadingRow(title: "一覧を取得中⋯") }
-                        else {
-                            if let message = model.message { InlineWarning(verbatim: message) }
-                            else { Text("一覧はまだ取得されていません。").foregroundStyle(.secondary) }
-                            retryButton
-                        }
+                        Text(hint)
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
-                } else if request.query.isEmpty {
-                    let categories = visibleCategories
-                    ForEach(categories) { entry in
-                        Section(entry.category.label) {
-                            LinkColumns(items: entry.items, columns: columns) { item in
-                                LinkRow(item: item, model: model, actionOwner: linkActionOwner) { safariPage = SafariPage(url: $0) }.equatable()
-                            }
-                        }
-                    }
-                    if categories.isEmpty {
-                        Section { Text("表示できるリンクがありません。").foregroundStyle(.secondary) }
-                    }
-                    if model.needsSchoolNetwork || model.campusUnavailable {
-                        let hint: LocalizedStringKey = model.needsSchoolNetwork
-                            ? "学内ネットワークに接続すると、学内限定のリンクも表示されます。" : "学内限定のリンクを取得できませんでした。"
-                        Section {
-                            Text(hint)
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                } else {
-                    Section("検索結果") {
-                        if let completedSearch, completedSearch.request == request {
-                            if completedSearch.hits.isEmpty {
-                                Text("該当するリンクがありません。").foregroundStyle(.secondary)
-                            } else {
-                                LinkColumns(items: completedSearch.hits, columns: columns) { hit in
-                                    LinkRow(item: hit.item, subtitle: hit.category, model: model, actionOwner: linkActionOwner) {
-                                        safariPage = SafariPage(url: $0)
-                                    }.equatable()
-                                }
-                            }
+                }
+            } else {
+                Section("検索結果") {
+                    if let completedSearch, completedSearch.request == request {
+                        if completedSearch.hits.isEmpty {
+                            Text("該当するリンクがありません。").foregroundStyle(.secondary)
                         } else {
-                            ProgressView("検索中⋯")
+                            LinkColumns(items: completedSearch.hits, columns: columns) { hit in
+                                LinkRow(item: hit.item, subtitle: hit.category, model: model, actionOwner: linkActionOwner) {
+                                    safariPage = SafariPage(url: $0)
+                                }.equatable()
+                            }
                         }
+                    } else {
+                        ProgressView("検索中⋯")
                     }
                 }
             }
-            .onGeometryChange(for: LinkListGeometry.self) { proxy in
-                LinkListGeometry(width: proxy.size.width, verticalFold:
-                    AdaptiveLayout.verticalFold(AdaptiveLayout.activeFold(in: proxy), width: proxy.size.width) != nil)
-            } action: { listGeometry = $0 }
-            .navigationTitle("一覧")
-            .searchable(text: $query, prompt: "リンクを検索")
-            .task(id:request) {
-                guard !request.query.isEmpty else { completedSearch = nil; return }
-                guard completedSearch?.request != request else { return }
-                guard let hits = await model.search(normalizedQuery:request.query,revision:request.revision,excluding:request.hidden),
-                      !Task.isCancelled else { return }
-                completedSearch = (request, hits)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    NavigationLink {
-                        HiddenLinksView(model: model)
-                    } label: {
-                        Image(systemName: "eye.slash")
-                    }
-                    .accessibilityLabel("非表示のリンク")
+        }
+        .onGeometryChange(for: LinkListGeometry.self) { proxy in
+            LinkListGeometry(width: proxy.size.width, verticalFold:
+                AdaptiveLayout.verticalFold(AdaptiveLayout.activeFold(in: proxy), width: proxy.size.width) != nil)
+        } action: { listGeometry = $0 }
+        .navigationTitle("リンク")
+        .searchable(text: $query, prompt: "リンクを検索")
+        .task(id:request) {
+            guard !request.query.isEmpty else { completedSearch = nil; return }
+            guard completedSearch?.request != request else { return }
+            guard let hits = await model.search(normalizedQuery:request.query,revision:request.revision,excluding:request.hidden),
+                  !Task.isCancelled else { return }
+            completedSearch = (request, hits)
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                NavigationLink {
+                    HiddenLinksView(model: model)
+                } label: {
+                    Image(systemName: "eye.slash")
                 }
+                .accessibilityLabel("非表示のリンク")
             }
-            .fullScreenCover(item: $safariPage) { page in
-                SafariLinkView(url: page.url) { safariPage = nil }
-                    .ignoresSafeArea()
-            }
+        }
+        .fullScreenCover(item: $safariPage) { page in
+            SafariLinkView(url: page.url) { safariPage = nil }
+                .ignoresSafeArea()
         }
     }
 }

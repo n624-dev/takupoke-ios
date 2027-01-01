@@ -19,6 +19,7 @@ final class ApplicationData: ObservableObject {
     let links = LinksModel()
     let times = TimetableTimesModel()
     let syllabus = SyllabusModel()
+    let syllabusDepartment = SyllabusDepartmentModel()
     let account = AccountDataModel()
     let notifications = ScheduleNotifications()
     let countdown = CountdownModel()
@@ -124,6 +125,18 @@ final class ApplicationData: ObservableObject {
                 self?.checkNotificationsWhenActive()
                 self?.scheduleWidgetSnapshot()
             }.store(in: &observations)
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: RunLoop.main)
+            .map { _ in
+                ["timetableSelectedClasses", SyllabusLinkPolicy.storageKey].map { UserDefaults.standard.string(forKey: $0) ?? "" }
+            }.removeDuplicates()
+            .sink { [weak self] _ in self?.followSyllabusSettings() }.store(in: &observations)
+    }
+
+    /// A changed class or department needs the syllabus of another department.
+    private func followSyllabusSettings() {
+        guard readyForCurrentPeriod, UIApplication.shared.applicationState != .background else { return }
+        Task { await syllabusDepartment.refresh() }
     }
 
     private var namesScheduled = false
@@ -344,6 +357,7 @@ final class ApplicationData: ObservableObject {
         mappings.resetForRetention()
         times.resetForRetention()
         syllabus.resetForRetention()
+        syllabusDepartment.resetForRetention()
         if resetNotifications {
             await countdown.expirePrivateNotices()
             await notifications.resetForRetention()
@@ -351,6 +365,7 @@ final class ApplicationData: ObservableObject {
             countdown.hidePrivateCards()
             _ = await notifications.suspendForUnavailableData()
         }
+        await syllabusDepartment.closeForRetention()
         await account.stopForRetention()
         await materials.closeForRetention()
         await specialSchedules.closeForRetention()
@@ -382,6 +397,9 @@ final class ApplicationData: ObservableObject {
         mappings.resumeAfterRetention()
         times.resumeAfterRetention()
         syllabus.resumeAfterRetention()
+        syllabusDepartment.resumeAfterRetention()
+        // The tabs open without waiting for this one; it appears once it is read.
+        syllabusDepartment.beginLoading()
         // These read on their own queues, alongside the saved syllabus and times.
         materials.loadIfNeeded()
         specialSchedules.loadIfNeeded()
@@ -413,7 +431,8 @@ final class ApplicationData: ObservableObject {
         async let linkCheck: Void = links.refresh()
         async let timeCheck: Void = checkTimes()
         async let syllabusCheck: Void = syllabus.refresh()
-        _ = await (linkCheck, timeCheck, syllabusCheck)
+        async let departmentCheck: Void = syllabusDepartment.refresh()
+        _ = await (linkCheck, timeCheck, syllabusCheck, departmentCheck)
         checkNotificationsWhenActive()
     }
 
@@ -457,6 +476,7 @@ final class ApplicationData: ObservableObject {
             self.mappings.resumeAfterRetention()
             self.times.resumeAfterRetention()
             self.syllabus.resumeAfterRetention()
+            self.syllabusDepartment.resumeAfterRetention()
             let generation = self.mappings.generation
             self.setFileMonitoring(false)
             // Lesson times need the school account, so only their public revision is checked here.
@@ -507,6 +527,7 @@ final class ApplicationData: ObservableObject {
         async let links: Void = self.links.refresh()
         async let times: Void = checkTimes()
         async let syllabus: Void = self.syllabus.refresh()
-        _ = await (links, times, syllabus)
+        async let department: Void = self.syllabusDepartment.refresh()
+        _ = await (links, times, syllabus, department)
     }
 }
