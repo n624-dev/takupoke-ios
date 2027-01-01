@@ -156,11 +156,23 @@ private extension Array {{
         self.assertTrue(self.catalog(key, unit(key), unit("Check the classes included in “全” and 名前.")))
 
     def test_labels_quoted_from_the_public_syllabus_keep_its_words(self):
-        self.assertFalse(self.catalog("担当教員", unit("担当教員"), unit("Instructor")))
-        self.assertTrue(self.catalog("担当教員", unit("担当教員"), unit("Teacher")))
+        document = self.root / "localization.md"
+        document.write_text("""## 英語統一用語集
+### シラバスの項目
+| 日本語 | 英語 |
+|---|---|
+| 担当教員 | Instructor |
+### 同じ概念に使わない語
+| 概念 | 統一する用語 | 同じ意味では使用しない用語 |
+|---|---|---|
+| 教員 | Teacher | Instructor |
+""", encoding="utf-8")
+        terms = check.glossary(document)
+        self.assertEqual(list(check.english_errors("担当教員", "Instructor", terms)), [])
+        self.assertTrue(list(check.english_errors("担当教員", "Teacher", terms)))
         # Only those labels: every other text follows the common terms.
-        self.assertTrue(self.catalog("担当教員を表示", unit("担当教員を表示"), unit("Show Instructor")))
-        self.assertTrue(self.catalog("教員", unit("教員"), unit("Instructor")))
+        self.assertTrue(list(check.english_errors("担当教員を表示", "Show Instructor", terms)))
+        self.assertTrue(list(check.english_errors("教員", "Instructor", terms)))
 
     def test_duplicate_json_keys_are_rejected(self):
         path = self.root / "Localizable.xcstrings"
