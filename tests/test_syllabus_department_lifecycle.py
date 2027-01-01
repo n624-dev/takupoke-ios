@@ -325,6 +325,8 @@ class SyllabusScreenSourceTests(unittest.TestCase):
             "進め方": "Style",
             "注意点": "Notice",
             "専1": "Adv. 1st", "専2": "Adv. 2nd",
+            # Words of that site, joined for the app.
+            "必修・選択": "Compulsory or Elective", "進め方・注意点": "Style and Notice",
         }.items():
             with self.subTest(key=key):
                 self.assertEqual(strings[key]["localizations"]["en"]["stringUnit"]["value"], english)

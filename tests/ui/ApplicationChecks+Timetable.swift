@@ -424,7 +424,7 @@ extension ApplicationChecks {
         requireNote(under: "架空の概要です。", on: details, count: 2)
         openPage("syllabus-plan", ui("授業計画", "Course Plan"), showing: "架空の内容1", altered: "架空の内容8", capture: "syllabus-plan")
         openPage("syllabus-evaluation", ui("評価", "Evaluation"), showing: "架空の評価", altered: "架空の目標", capture: "syllabus-evaluation")
-        openPage("syllabus-method", ui("進め方・注意点", "Methods and Notes"), showing: "架空の進め方", altered: "架空の注意点です。", capture: "syllabus-method")
+        openPage("syllabus-method", ui("進め方・注意点", "Style and Notice"), showing: "架空の進め方", altered: "架空の注意点です。", capture: "syllabus-method")
         XCTAssertTrue(visible(app.buttons["syllabus-web"], navigation: details).isHittable, app.debugDescription)
         _ = visible(app.staticTexts["syllabus-year"], navigation: details)
         back(to: syllabus)
