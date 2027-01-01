@@ -730,7 +730,7 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
             if current.absent.contains(kind) {
                 pending.removeValue(forKey: key)
                 seenFiles?.removeValue(forKey: kind.rawValue)
-                if kind == .changes { seenUnresolvedRows = nil }
+                if kind == .changes { seenUnresolvedRows = nil; unsentUnresolvedRows = nil }
             }
             guard let file = current.files[kind] else { continue }
             // Records of earlier versions have only the last file that could be read.
@@ -738,8 +738,10 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                 ? previous.changeDocument?.split(separator: "/").last.map(String.init) : previous.specialDigests[kind.rawValue])
             let updated = known != nil && known != file.digest
             if file.readable {
-                let unsent = pending.removeValue(forKey: key) == nil ? [] : Set(unsentUnresolvedRows ?? [])
-                unsentUnresolvedRows = nil
+                let waited = pending.removeValue(forKey: key) != nil
+                // Only the changes file has these rows. The other kinds must leave its unsent notice alone.
+                let unsent = waited && kind == .changes ? Set(unsentUnresolvedRows ?? []) : []
+                if kind == .changes { unsentUnresolvedRows = nil }
                 if kind == .changes, let rows = current.unresolvedRows {
                     // A row that stays undecided in later files is announced once; a notice that was not sent yet stays.
                     let waiting = rows.filter { row in
@@ -753,6 +755,8 @@ struct ScheduleNotificationSnapshot: Codable, Equatable {
                     seenUnresolvedRows = rows.map(\.fingerprint)
                 }
             } else if updated {
+                // The rows of a notice that was sent must not count as unsent beside the new one.
+                if kind == .changes, pending[key] == nil { unsentUnresolvedRows = nil }
                 pending[key] = enabled ? Pending(fingerprint: file.digest, count: 1) : nil
             } else if pending[key]?.fingerprint != file.digest { pending.removeValue(forKey: key) }
             seenFiles = (seenFiles ?? [:]).merging([kind.rawValue: file.digest]) { $1 }

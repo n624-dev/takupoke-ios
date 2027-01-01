@@ -1,7 +1,7 @@
 # 通知許可・実配信・設定・バックグラウンド
 
 対応関係・宣言名・実行方法のSHA-256：
-`e0bdf8380b972ac9a3a360d21d05119949e2ea0f26dd8f64ded75a6865c6d404`
+`0356070d00a9dc3a203677f1f377281c4bfa95b18553b090593f87a619eacb90`
 
 環境：Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定
 
@@ -51,6 +51,7 @@ python3 -B -m unittest discover -s tests -p test_notification_settings_lifecycle
 - `testPreparedChangesHoldTheAcceptedRowsAndMatchOnlyTheSameResult`
 - `testAnUpdatedFileThatCannotBeReadIsAnnouncedOnce`
 - `testARowWithoutDecidedClassesIsAnnouncedOnceWhileItStaysInLaterFiles`
+- `testAnUnsentNoticeAboutRowsStaysWhenExamFilesAreReadToo`
 - `testReadStateLeavesOutFilesThatAreStillBeingRead`
 - `testInvalidDateCannotNotify`
 - `testFailedParseCannotReplaceNotificationBaselineWithPreviousAnalysis`

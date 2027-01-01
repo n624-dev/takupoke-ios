@@ -814,6 +814,37 @@ final class ScheduleNotificationTests: XCTestCase {
         XCTAssertTrue(note(second, "c", [("row 1", true)], sent: false).pending.isEmpty, "Row 1 was in the first file")
     }
 
+    func testAnUnsentNoticeAboutRowsStaysWhenExamFilesAreReadToo() throws {
+        typealias Snapshot = ScheduleNotificationSnapshot
+        func note(_ previous: Snapshot, _ digest: String, _ rows: [String]?, exams: Bool = true) throws -> Snapshot {
+            var next = previous
+            var files: [ScheduleUpdateNotice.Kind: Snapshot.ReadState.File] = [.changes: .init(digest: digest, readable: rows != nil)]
+            for kind in [ScheduleUpdateNotice.Kind.exam, .examReturn] { files[kind] = .init(digest: "exam", readable: exams) }
+            next.noteUnreadableUpdates(.init(files: files, unresolvedRows: rows?.map { .init(fingerprint: $0, concernsUser: true) }),
+                                       previous: previous, changesEnabled: true, specialsEnabled: true)
+            return try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(next))
+        }
+        let key = ScheduleUpdateNotice.Kind.changes.unreadableKey
+        for exams in [true, false] {
+            let first = try note(.init(), "a", [], exams: exams)
+            let waiting = try note(first, "b", ["row 1"], exams: exams)
+            XCTAssertEqual(waiting.pending[key]?.fingerprint, "b")
+            let again = try note(waiting, "b", ["row 1"], exams: exams)
+            XCTAssertEqual(again.pending[key]?.fingerprint, "b", "The notice was not sent yet")
+            XCTAssertEqual(try note(again, "c", ["row 1"], exams: exams).pending[key]?.fingerprint, "c")
+            XCTAssertNil(try note(again, "c", [], exams: exams).pending[key], "The row was decided")
+            // An unreadable file after the notice was sent does not announce its rows a second time.
+            var sent = again
+            sent.pending = [:]
+            XCTAssertNil(try note(sent, "b", ["row 1"], exams: exams).pending[key])
+            let unreadable = try note(sent, "c", nil, exams: exams)
+            XCTAssertEqual(unreadable.pending[key]?.fingerprint, "c")
+            XCTAssertNil(try note(unreadable, "d", ["row 1"], exams: exams).pending[key])
+            // A row whose notice was still waiting then is announced once the file can be read.
+            XCTAssertEqual(try note(note(again, "c", nil, exams: exams), "d", ["row 1"], exams: exams).pending[key]?.fingerprint, "d")
+        }
+    }
+
     func testReadStateLeavesOutFilesThatAreStillBeingRead() throws {
         typealias Snapshot = ScheduleNotificationSnapshot
         let today = try XCTUnwrap(SchoolDate(iso8601: "2032-05-24"))
