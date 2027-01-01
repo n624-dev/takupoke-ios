@@ -124,11 +124,12 @@ private struct DistributedDataIndicator: View {
     @EnvironmentObject private var links: LinksModel
     @EnvironmentObject private var times: TimetableTimesModel
     @EnvironmentObject private var syllabus: SyllabusModel
+    @EnvironmentObject private var syllabusDepartment: SyllabusDepartmentModel
 
     var body: some View {
         if times.current != nil && times.updateAvailable {
             Text("更新あり").font(.caption).foregroundStyle(.orange)
-        } else if links.failed || times.failed || syllabus.failed {
+        } else if links.failed || times.failed || syllabus.failed || syllabusDepartment.failed {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
         }
     }

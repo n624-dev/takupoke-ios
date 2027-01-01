@@ -14,7 +14,7 @@ final class SyllabusDepartmentModel: ObservableObject {
     }
 
     @Published private(set) var current: SyllabusLibrary?
-    /// Set when the class is not enough yet but a syllabus is distributed, so choosing it leads somewhere.
+    /// Set when the class is not enough yet but a syllabus of this school year is distributed, so choosing it leads somewhere.
     @Published private(set) var distributed = false
     @Published private(set) var ready = false
     @Published private(set) var busy = false
@@ -31,8 +31,6 @@ final class SyllabusDepartmentModel: ObservableObject {
     /// Automatic checks before this time are left out.
     private var nextCheck: TimeInterval = 0
     private var target: Target?
-    /// A revision for another school year that did not replace data still in use.
-    private var passedRevision: String?
     private var file: URL?
     private var storedReadWarning: String?
     private var retired = false
@@ -139,7 +137,6 @@ final class SyllabusDepartmentModel: ObservableObject {
         revisions.reset()
         target = next
         nextCheck = 0
-        passedRevision = nil
         busy = false
         distributed = false
         failed = storedReadWarning != nil
@@ -156,26 +153,21 @@ final class SyllabusDepartmentModel: ObservableObject {
             guard let departmentID = target.departmentID else {
                 // The data itself is obtained once the department is known.
                 if let sample = target.sampleDepartmentID {
-                    _ = try await service.revision(departmentID: sample, installed: nil)
+                    let answer = try await service.revision(departmentID: sample, installed: nil)
                     try checkOperation(operation)
-                    distributed = true
+                    distributed = answer.openingYear == target.schoolYear
                 }
                 finishCheck()
                 return
             }
-            if let current, current.saved.data.departmentId == departmentID {
-                let result = try await service.revision(departmentID: departmentID, installed: passedRevision ?? current.saved.revision)
-                try checkOperation(operation)
-                if result == .unchanged { confirmCurrent(); return }
-            }
-            let download = try await service.download(departmentID: departmentID)
+            let saved = current.flatMap { $0.saved.data.departmentId == departmentID ? $0 : nil }
+            let answer = try await service.revision(departmentID: departmentID, installed: saved?.saved.revision)
             try checkOperation(operation)
-            if let current, current.belongs(to: departmentID, schoolYear: target.schoolYear),
-               !download.library.belongs(to: departmentID, schoolYear: target.schoolYear) {
-                passedRevision = download.library.saved.revision
-                confirmCurrent()
-                return
-            }
+            // The syllabus of another school year is not used, so its text is not obtained either.
+            guard answer.openingYear == target.schoolYear else { finishCheck(); return }
+            if answer.result == .unchanged { confirmCurrent(); return }
+            let download = try await service.download(departmentID: departmentID, openingYear: target.schoolYear)
+            try checkOperation(operation)
             try await save(download, operation: operation)
         } catch is SyllabusDepartmentService.NotDistributed {
             try checkOperation(operation)
@@ -202,7 +194,6 @@ final class SyllabusDepartmentModel: ObservableObject {
         }
         let saved = download.library.saved
         current = download.library
-        passedRevision = nil
         storedReadWarning = nil
         record(.init(adopted: .init(revision: saved.revision, acquiredAt: saved.fetchedAt), at: saved.fetchedAt))
         finishCheck(NSLocalizedString("シラバスの科目データを更新しました。", comment: "Status of the saved syllabus data and its update."))
@@ -241,7 +232,7 @@ final class SyllabusDepartmentModel: ObservableObject {
         message = storedReadWarning.map { String.localizedStringWithFormat(NSLocalizedString("%1$@\n%2$@", comment: "The saved-data warning on its own line before the update error."), $0, description) } ?? description
     }
 
-    /// `nil` when a newer search replaced this one. The texts are prepared at the first search.
+    /// `nil` when a newer search replaced this one. The names are prepared at the first search.
     func search(normalizedQuery: String, in library: SyllabusLibrary) async -> [SyllabusEntry]? {
         guard !normalizedQuery.isEmpty, !Task.isCancelled else { return nil }
         if searchPreparation?.libraryID != library.id {
@@ -260,7 +251,7 @@ final class SyllabusDepartmentModel: ObservableObject {
         retired = true
         loader.discard()
         generation = UUID(); current = nil; file = nil; ready = false; busy = false
-        revisions.reset(); nextCheck = 0; target = nil; passedRevision = nil; distributed = false
+        revisions.reset(); nextCheck = 0; target = nil; distributed = false
         searchPreparation?.task.cancel(); searchPreparation = nil
         storedReadWarning = nil
         revisionConfirmation = nil

@@ -7,6 +7,9 @@ struct SyllabusScope: Equatable, Sendable {
     /// `nil` while the class is not enough to tell.
     let departmentID: String?
     let grade: Int?
+    /// The class's grade in the list of `departmentID`; `nil` when Settings names a department of the other course,
+    /// main or advanced, whose years are not the class's.
+    let gradeInDepartment: Int?
     let schoolYear: Int
     /// A department the class could belong to, for asking whether any syllabus is distributed yet.
     let sampleDepartmentID: String?
@@ -23,6 +26,7 @@ struct SyllabusScope: Equatable, Sendable {
         let grade = SyllabusLookup.grade(of: primary)
         departmentID = department
         self.grade = grade
+        gradeInDepartment = department.flatMap { SyllabusLookup.grade(of: primary, inDepartment: $0) }
         self.schoolYear = schoolYear
         sampleDepartmentID = department ??
             SchoolNameMatching.departmentIDs(className: grade == nil ? "1_1" : primary, schoolYear: schoolYear).min()

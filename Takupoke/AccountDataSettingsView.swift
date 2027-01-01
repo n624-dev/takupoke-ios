@@ -28,6 +28,13 @@ extension SyllabusDepartmentModel {
     }
 }
 
+extension SyllabusModel {
+    /// One row stands for both kinds of syllabus data, so it also warns about the shown syllabus.
+    func acquisitionStatus(with department: SyllabusDepartmentModel) -> StatusPresentation {
+        !failed && department.failed ? department.acquisitionStatus : acquisitionStatus
+    }
+}
+
 struct AccountDataSettingsView: View {
     @EnvironmentObject private var times: TimetableTimesModel
     @EnvironmentObject private var syllabus: SyllabusModel
@@ -43,8 +50,7 @@ struct AccountDataSettingsView: View {
                     AcquisitionStatusRow(title: "リンク一覧", status: links.acquisitionStatus)
                 }
                 NavigationLink { SyllabusDetailView() } label: {
-                    AcquisitionStatusRow(title: "シラバス", status: !syllabus.failed && syllabusDepartment.failed
-                        ? syllabusDepartment.acquisitionStatus : syllabus.acquisitionStatus)
+                    AcquisitionStatusRow(title: "シラバス", status: syllabus.acquisitionStatus(with: syllabusDepartment))
                 }
             } header: {
                 Text("自動で取得するデータ")

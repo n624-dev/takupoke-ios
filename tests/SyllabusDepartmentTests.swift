@@ -9,10 +9,11 @@ final class SyllabusDepartmentTests: XCTestCase {
 
     private func subject(_ code: String, _ name: String, grades: [Int] = [3], category: String = "専門", teachers: [String] = [],
                          credits: Double? = 2, textbook: String = "", plan: [Data3.PlanRow] = [], goals: String = "",
-                         method: String = "", notes: String = "", evaluation: Data3.Table = empty, rubric: Data3.Table = empty) -> Data3.Subject {
+                         method: String = "", notes: String = "", evaluation: Data3.Table = empty, rubric: Data3.Table = empty,
+                         altered: [String]? = nil) -> Data3.Subject {
         .init(subjectCode: code, linkParameter: "subject_code", linkYear: 2032, name: name, category: category, requirement: "必修",
               grades: grades, teachers: teachers, creditType: "履修単位", credits: credits, term: "通年", weeklyHours: "2", classFormat: "講義",
-              overview: "", method: method, notes: notes, textbook: textbook, goals: goals, plan: plan, evaluation: evaluation, rubric: rubric)
+              overview: "", method: method, notes: notes, textbook: textbook, goals: goals, plan: plan, evaluation: evaluation, rubric: rubric, alteredFields: altered)
     }
     private func data(_ subjects: [Data3.Subject], department: String = "37", year: Int = 2032, schema: Int = 3, school: Int = 39) -> Data3 {
         .init(schemaVersion: schema, schoolId: school, departmentId: department, openingYear: year, subjects: subjects)
@@ -116,8 +117,46 @@ final class SyllabusDepartmentTests: XCTestCase {
         XCTAssertNil(syllabus.grade(chosen: nil, own: 1))
         XCTAssertEqual(syllabus.grade(chosen: 5, own: 1), 5)
         XCTAssertNil(syllabus.grade(chosen: nil, own: nil))
-        XCTAssertEqual(library([subject("F1", "架空一年", grades: [1])], department: "51").grade(chosen: nil, own: 3), 1)
+        XCTAssertTrue(syllabus.offersGrades(own: 3))
+        // A single grade is no exception: another one than the class's is shown only when it is chosen.
+        let single = library([subject("F1", "架空一年", grades: [1])], department: "51")
+        for own in [3, nil] {
+            XCTAssertNil(single.grade(chosen: nil, own: own))
+            XCTAssertEqual(single.grade(chosen: 1, own: own), 1)
+            XCTAssertTrue(single.offersGrades(own: own))
+        }
+        XCTAssertEqual(single.grade(chosen: nil, own: 1), 1)
+        XCTAssertFalse(single.offersGrades(own: 1), "The class's grade alone needs no switch")
+        XCTAssertFalse(library([]).offersGrades(own: 1))
         XCTAssertEqual(syllabus.groups(grade: 5).flatMap(\.entries).map(\.subject.name), ["架空上級"])
+    }
+
+    func testTheAdvancedCourseCountsItsOwnYears() {
+        XCTAssertEqual([1, 2].map { SyllabusLookup.gradeName($0, departmentID: "38") }, ["専1", "専2"])
+        for department in ["35", "36", "37", "49", "50", "51"] {
+            XCTAssertEqual(SyllabusLookup.gradeName(1, departmentID: department), "1年", department)
+        }
+        // The same number is the class's grade only within its own course.
+        XCTAssertEqual(scope("AI_1").gradeInDepartment, 1)
+        XCTAssertEqual(scope("1_2|1_IT").gradeInDepartment, 1)
+        XCTAssertEqual(scope("3_IT", setting: "36").gradeInDepartment, 3)
+        XCTAssertNil(scope("").gradeInDepartment)
+        let advanced = library([subject("F1", "架空特論", grades: [1]), subject("F2", "架空特論", grades: [2])], department: "38")
+        let main = library([subject("F1", "架空基礎", grades: [1]), subject("F2", "架空基礎", grades: [2])], department: "51")
+        for (classes, setting, syllabus) in [("1_2", "38", advanced), ("2_IT", "38", advanced), ("AI_1", "51", main), ("AI_2", "51", main)] {
+            let found = scope(classes, setting: setting)
+            XCTAssertTrue(found.isComplete, classes)
+            XCTAssertNil(found.gradeInDepartment, classes)
+            XCTAssertNil(syllabus.grade(chosen: nil, own: found.gradeInDepartment), classes)
+            XCTAssertTrue(syllabus.offersGrades(own: found.gradeInDepartment), classes)
+            // A lesson of that class does not pick one of the two years either.
+            guard case .candidates(let both) = SyllabusLookup.destination(
+                subject: syllabus.entries[0].subject.name, className: classes, library: syllabus) else { XCTFail(classes); continue }
+            XCTAssertEqual(both.count, 2, classes)
+        }
+        XCTAssertEqual(advanced.grade(chosen: nil, own: scope("AI_1").gradeInDepartment), 1)
+        guard case .subject(let own) = SyllabusLookup.destination(subject: "架空特論", className: "AI_2", library: advanced) else { return XCTFail() }
+        XCTAssertEqual(own.subject.subjectCode, "F2")
     }
 
     func testSubjectsAreGroupedInTheOrderOfThePublicList() {
@@ -155,6 +194,9 @@ final class SyllabusDepartmentTests: XCTestCase {
         let found = try XCTUnwrap(decoded.subjects.first)
         XCTAssertEqual(found.credits, 1.5)
         XCTAssertEqual(found.teachers, ["架空 花子"])
+        // Without the list nothing is marked as changed.
+        XCTAssertNil(found.alteredFields)
+        XCTAssertFalse(Data3.Field.allCases.contains { found.isAltered($0) })
         // Repeated and blank column names stay separate.
         XCTAssertEqual(found.evaluation.columns, ["試験", "", "試験"])
         XCTAssertEqual(found.evaluation.cells(of: found.evaluation.rows[0]), [.init(column: "試験", value: "60"), .init(column: "試験", value: "40")])
@@ -210,32 +252,47 @@ final class SyllabusDepartmentTests: XCTestCase {
         XCTAssertTrue(subject("F1", "架空科目", rubric: wide).hasEvaluation)
     }
 
+    func testEveryShownFieldCanBeMarkedAsChanged() throws {
+        // The names are those of the distributed data.
+        let keys = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(subject("F1", "架空科目", altered: []))) as? [String: Any])
+        XCTAssertEqual(Set(Data3.Field.allCases.map(\.rawValue)), Set(keys.keys).subtracting(["linkParameter", "linkYear", "alteredFields"]))
+        for field in Data3.Field.allCases {
+            let changed = subject("F1", "架空科目", altered: [field.rawValue, "futureField"])
+            XCTAssertEqual(Data3.Field.allCases.filter { changed.isAltered($0) }, [field])
+        }
+        let json = Self.json.replacingOccurrences(of: #""futureField":["架空"],"#, with: #""alteredFields":["notes","plan"],"#)
+        let decoded = try XCTUnwrap(JSONDecoder().decode(Data3.self, from: Data(json.utf8)).validated().subjects.first)
+        XCTAssertTrue(decoded.isAltered(.notes))
+        XCTAssertTrue(decoded.isAltered(.plan))
+        XCTAssertFalse(decoded.isAltered(.overview, .method))
+    }
+
+    func testTextThatWasLeftOutEntirelyIsStillMentioned() {
+        XCTAssertFalse(subject("F1", "架空科目", altered: []).hasPlan)
+        XCTAssertTrue(subject("F1", "架空科目", altered: ["plan"]).hasPlan)
+        for field in ["notes", "method"] { XCTAssertTrue(subject("F1", "架空科目", altered: [field]).hasMethodOrNotes, field) }
+        for field in ["goals", "evaluation", "rubric"] { XCTAssertTrue(subject("F1", "架空科目", altered: [field]).hasEvaluation, field) }
+        XCTAssertFalse(subject("F1", "架空科目", altered: ["overview"]).hasEvaluation)
+    }
+
     // MARK: Search
 
-    func testSearchFindsNamesTeachersTextbooksAndLessonContentInEveryGrade() throws {
+    func testSearchFindsOnlyTheNamesOfSubjectsInEveryGrade() throws {
         let syllabus = library([
-            subject("F1", "架空演習", grades: [5], plan: [row("前期", "1stQ", "1週", "三角の応用")]),
-            subject("F2", "応用架空", grades: [2], teachers: ["架空 花子"]),
-            subject("F3", "架空実験", grades: [3], textbook: "やさしい応用"),
-            subject("F4", "架空ゼミ", grades: [4], teachers: ["応用 太郎"]),
+            subject("F1", "架空演習応用", grades: [5]),
+            subject("F2", "応用架空", grades: [2]),
+            subject("F3", "架空実験", grades: [3], teachers: ["応用 太郎"], textbook: "やさしい応用",
+                    plan: [row("前期", "1stQ", "1週", "三角の応用")], goals: "応用できる。", method: "応用する。", notes: "応用のみ"),
+            subject("F4", "架空ゼミ", grades: [4]),
         ])
         let index = try SyllabusSearchIndex(syllabus.entries)
         func codes(_ query: String) throws -> [String] {
             try index.search(normalizedQuery: LinkSearch.normalize(query)).map(\.subject.subjectCode)
         }
-        // Name, teacher, then the texts in the order of the public list.
-        XCTAssertEqual(try codes("応用"), ["F2", "F4", "F1", "F3"])
-        XCTAssertEqual(try codes("架空花子"), ["F2"])
+        XCTAssertEqual(try codes("応用"), ["F2", "F1"], "A name that starts with it comes first; other texts are not searched")
+        XCTAssertEqual(try codes("架空"), ["F1", "F3", "F4", "F2"])
         XCTAssertEqual(try codes("ｾﾞﾐ"), ["F4"])
-        XCTAssertEqual(try codes("やさしい"), ["F3"])
-        XCTAssertEqual(try codes("存在しない語"), [])
-        XCTAssertEqual(try codes("  "), [])
-        // Two separate texts are not read as one.
-        let apart = library([subject("F5", "架空", textbook: "甲乙", plan: [row("", "", "", "丙丁"), row("", "", "", "戊己")])])
-        let separate = try SyllabusSearchIndex(apart.entries)
-        XCTAssertTrue(try separate.search(normalizedQuery: LinkSearch.normalize("丁戊")).isEmpty)
-        XCTAssertTrue(try separate.search(normalizedQuery: LinkSearch.normalize("乙丙")).isEmpty)
-        XCTAssertEqual(try separate.search(normalizedQuery: LinkSearch.normalize("丙丁")).count, 1)
+        for query in ["太郎", "やさしい", "三角", "  "] { XCTAssertEqual(try codes(query), [], query) }
     }
 
     func testACancelledSearchStops() async {

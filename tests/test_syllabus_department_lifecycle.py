@@ -1,6 +1,7 @@
 """Run the actual model and service of the shown syllabus with fictional responses."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -23,6 +24,7 @@ final class DepartmentTransport: URLProtocol, @unchecked Sendable {
     static var requests = [String]()
     static var bodies = [String: Data]()
     static var revisions = [String: String]()
+    static var years = [String: String]()
     static var status = 200
     /// The next request to this path is never answered.
     static var silentPath: String?
@@ -48,9 +50,11 @@ final class DepartmentTransport: URLProtocol, @unchecked Sendable {
         var status = Self.status
         if status == 200, Self.bodies[parts[0]] == nil { status = 404 }
         if status == 200, isRevision, request.value(forHTTPHeaderField: "If-None-Match") == tag { status = 304 }
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields:
-            status >= 400 ? [:] : ["ETag": isRevision ? tag : "\"body\"", "Content-Type": "application/json; charset=utf-8",
-                                   "X-Syllabus-Revision": revision])!
+        var headers = ["ETag": isRevision ? tag : "\"body\"", "Content-Type": "application/json; charset=utf-8",
+                       "X-Syllabus-Revision": revision]
+        headers["X-Syllabus-Year"] = Self.years[parts[0]]
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                       headerFields: status >= 400 ? [:] : headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: isRevision || status != 200 ? Data() : Self.bodies[parts[0]]!)
         client?.urlProtocolDidFinishLoading(self)
@@ -77,6 +81,7 @@ final class DepartmentTransport: URLProtocol, @unchecked Sendable {
         }
         func serve(_ id: String, _ letter: String, _ data: SyllabusDepartmentData) throws {
             Transport.bodies[id] = try JSONEncoder().encode(data); Transport.revisions[id] = revision(letter)
+            Transport.years[id] = String(data.openingYear)
         }
         var clock: TimeInterval = 1000
         var setting = "", classes = "", year = 2032
@@ -99,6 +104,14 @@ final class DepartmentTransport: URLProtocol, @unchecked Sendable {
         check(model.ready && !model.distributed && !model.failed && model.message == nil && model.current == nil, "404 is not a failure")
         check(Transport.take().allSatisfy { $0.hasSuffix("/revision") }, "nothing is downloaded without a department")
         let sample = scope().sampleDepartmentID!
+        // Only the syllabus of this school year makes the class worth asking for.
+        for year in ["2031", "2033", nil, "", "32", "02032", "２０３２", "2032年"] {
+            try serve(sample, "P", syllabus(sample, "架空科目P"))
+            Transport.years[sample] = year
+            await model.refresh(force: true)
+            check(!model.distributed && !model.failed && model.message == nil, "another or unreadable year is no syllabus: \(year ?? "none")")
+        }
+        check(Transport.take().allSatisfy { $0 == sample + "/revision" }, "no text is obtained for these years")
         try serve(sample, "P", syllabus(sample, "架空科目P"))
         await model.refresh()
         check(Transport.take().isEmpty, "the answer is kept for the interval")
@@ -116,18 +129,19 @@ final class DepartmentTransport: URLProtocol, @unchecked Sendable {
         let it = scope().departmentID!
         await model.refresh()
         check(name(model) == nil && !model.failed && !model.distributed, "404 of the department shows nothing")
-        check(Transport.take().last == it, "its own department is asked")
+        check(Transport.take() == [it + "/revision"], "its own department is asked")
         try serve(it, "A", syllabus(it, "架空科目A"))
         clock += LinksFeed.interval
         await model.refresh()
         check(name(model) == "架空科目A" && !model.busy && !model.failed && staged().isEmpty, "it appears when distributed")
+        check(Transport.take() == [it + "/revision", it], "its year is known before its text is obtained")
         _ = Transport.take()
         await model.refresh()
         check(Transport.take().isEmpty, "the interval holds")
         clock += LinksFeed.interval
         await model.refresh()
         check(Transport.take() == [it + "/revision"], "an unchanged revision is not downloaded again")
-        let found = await model.search(normalizedQuery: LinkSearch.normalize("教科書"), in: model.current!)
+        let found = await model.search(normalizedQuery: LinkSearch.normalize("科目A"), in: model.current!)
         check(found?.count == 1, "the saved syllabus is searched")
 
         // Every failure keeps what is saved.
@@ -152,14 +166,21 @@ final class DepartmentTransport: URLProtocol, @unchecked Sendable {
             check(model.failed, reason + " is refused")
             try keeps(reason)
         }
-        // Next year's data arrives early: this year's stays, and it is not downloaded at every check.
+        // The header and the text must name the same year.
+        try serve(it, "M", syllabus(it, "架空科目M", year: 2033))
+        Transport.years[it] = "2032"
+        await model.refresh(force: true)
+        check(model.failed, "a text of another year than announced is refused")
+        try keeps("a wrong announcement")
+        // Next year's data arrives early: this year's stays, and its text is never obtained.
         try serve(it, "N", syllabus(it, "架空科目N", year: 2033))
         _ = Transport.take()
         await model.refresh(force: true)
         try keeps("another school year")
-        check(Transport.take() == [it + "/revision", it] && !model.failed, "it was looked at once")
-        await model.refresh(force: true)
-        check(Transport.take() == [it + "/revision"], "and then compared by its revision")
+        check(Transport.take() == [it + "/revision"] && !model.failed, "only its year was looked at")
+        let restarted = makeModel()
+        await restarted.refresh()
+        check(Transport.take() == [it + "/revision"] && name(restarted) == "架空科目A", "a restart does not obtain it either")
         // With the new school year the class has another entry year, hence a setting keeps the department here.
         setting = it; year = 2033
         check(name(model) == nil, "last year's syllabus is not shown")
@@ -257,6 +278,51 @@ class SyllabusDepartmentLifecycleTests(unittest.TestCase):
             subprocess.run([compiler, "-swift-version", "5", "-parse-as-library", "-module-cache-path", str(root / "modules"),
                             *files, "-o", str(root / "probe")], check=True, timeout=180)
             subprocess.run([str(root / "probe"), str(root / "data")], check=True, timeout=60)
+
+
+class SyllabusScreenSourceTests(unittest.TestCase):
+    """What the screens must connect, checked in the source; the UI tests look at the result."""
+
+    def source(self, name):
+        return (ROOT / "Takupoke" / name).read_text(encoding="utf-8")
+
+    def test_every_field_has_its_note_and_no_value_is_cut_to_one_line(self):
+        view = self.source("SyllabusView.swift")
+        fields = block(self.source("SyllabusDepartmentData.swift"), "    enum Field: String")
+        names = [name.strip() for line in fields.splitlines() if line.strip().startswith("case ")
+                 for name in line.strip()[5:].split(",")]
+        self.assertEqual(len(names), 19)
+        noted = "".join(re.findall(r"isAltered\(([^)]*)\)", view)).replace(" ", "")
+        for name in names:
+            with self.subTest(name=name):
+                self.assertRegex(noted, rf"\.{name}(?![A-Za-z])")
+        self.assertNotIn("lineLimit", view)
+
+    def test_every_grade_is_named_by_its_department(self):
+        view = self.source("SyllabusView.swift")
+        # The switch, and the one place the rows and the details take their text from.
+        self.assertEqual(view.count("SyllabusLookup.gradeName($0, departmentID:"), 2)
+        self.assertEqual(view.count("SyllabusText.grades(entry)"), 2)
+        self.assertNotIn(")年", view)
+        self.assertIn("ownGrade: scope.gradeInDepartment", view)
+
+    def test_settings_and_status_follow_the_shown_syllabus(self):
+        settings = self.source("SettingsView.swift")
+        indicator = settings[settings.index("private struct DistributedDataIndicator"):]
+        self.assertIn("syllabusDepartment.failed", block(indicator, "    var body: some View"))
+        status = self.source("AppStatusView.swift")
+        center = status[status.index("final class StatusCheckCenter"):]
+        self.assertIn("models.syllabusDepartment.refresh(force: true)", block(center, "    func start("))
+        self.assertIn("departmentCheck)", block(center, "    func start("))
+        self.assertIn("models.syllabus.failed || models.syllabusDepartment.failed", block(center, "    private func finish("))
+        self.assertIn("syllabusDepartment.refresh()", block(status, "    private func refreshDistributedData("))
+
+    def test_the_two_entries_of_the_learning_tab_are_separate_buttons(self):
+        view = self.source("LearningView.swift")
+        entries = view[view.index("private struct LearningEntries"):]
+        # A row of the list opens every navigation link it holds.
+        self.assertNotIn("NavigationLink", entries)
+        self.assertIn(".buttonStyle(.plain)", block(entries, "    private func button("))
 
 
 if __name__ == "__main__":

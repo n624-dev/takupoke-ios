@@ -26,6 +26,7 @@ struct LearningView: View {
     @State private var result: SearchResult?
     @State private var safariPage: SafariPage?
     @State private var linkActionOwner = UUID()
+    @State private var path = NavigationPath()
 
     private var scope: SyllabusScope {
         SyllabusScope(setting: departmentID, selectedClasses: selectedClasses, schoolYear: SchoolDate.today().schoolYear)
@@ -36,11 +37,11 @@ struct LearningView: View {
         let library = syllabus.library(for: scope)
         let request = SearchRequest(query: LinkSearch.normalize(query), linksRevision: links.searchRevision,
                                     hiddenLinks: links.preferences.hiddenIDs, syllabusID: library?.id)
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if request.query.isEmpty {
                     LearningEntries(scope: scope, selectedClasses: selectedClasses, hasSyllabus: library != nil,
-                                    distributed: syllabus.distributed)
+                                    distributed: syllabus.distributed) { path.append($0) }
                 } else if let result, result.request == request {
                     results(result)
                 } else {
@@ -66,7 +67,7 @@ struct LearningView: View {
         if !result.subjects.isEmpty {
             Section("科目") {
                 ForEach(result.subjects) { entry in
-                    NavigationLink(value: entry) { SyllabusSubjectRow(subject: entry.subject, showsGrade: true) }
+                    NavigationLink(value: entry) { SyllabusSubjectRow(entry: entry, showsGrade: true) }
                 }
             }
         }
@@ -98,36 +99,73 @@ struct LearningView: View {
     }
 }
 
-/// What the tab shows before a search. Only the arrangement of its entries belongs here.
+/// What the tab shows before a search: one large button each, side by side in a single row without its own
+/// background. They are buttons and not navigation links, because a row opens all the links it holds at once.
 private struct LearningEntries: View {
     let scope: SyllabusScope
     let selectedClasses: String
     let hasSyllabus: Bool
     let distributed: Bool
+    let open: (LearningView.Destination) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        if hasSyllabus, scope.isComplete {
-            NavigationLink(value: LearningView.Destination.syllabus) { Label("シラバス", systemImage: "book") }
-                .accessibilityIdentifier("learning-syllabus")
-        } else if !scope.isComplete, hasSyllabus || distributed {
-            NavigationLink(value: LearningView.Destination.classes) { classLabel }
-                .accessibilityIdentifier("learning-class")
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            if hasSyllabus, scope.isComplete {
+                button(.syllabus, icon: "book") { Text("シラバス") }
+                    .accessibilityIdentifier("learning-syllabus")
+            } else if !scope.isComplete, hasSyllabus || distributed {
+                button(.classes, icon: "person.2") { classLabel }
+                    .accessibilityIdentifier("learning-class")
+            }
+            button(.links, icon: "link") { Text("リンク") }
+                .accessibilityIdentifier("learning-links")
         }
-        NavigationLink(value: LearningView.Destination.links) { Label("リンク", systemImage: "link") }
-            .accessibilityIdentifier("learning-links")
+        // Each is as high as the higher one, and they do not spread over the whole width of an iPad.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private func button(_ destination: LearningView.Destination, icon: String, @ViewBuilder label: () -> some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        let content = label()
+        return Button { open(destination) } label: {
+            VStack(spacing: 10) {
+                Image(systemName: icon).font(.title).foregroundStyle(.tint).accessibilityHidden(true)
+                content
+            }
+            .multilineTextAlignment(.center)
+            .padding(.vertical, 22)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
     }
 
     private var classLabel: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                LabeledContent("クラス", value: selectedClasses.isEmpty ? String(localized: "未選択") :
-                    TimetableDisplayText.classNames(selectedClasses.split(separator: "|").map(String.init)))
-                if scope.needsAdditionalClass {
-                    Text("追加クラスで学科を選んでください").font(.footnote).foregroundStyle(.secondary)
-                }
+        VStack(spacing: 6) {
+            // The value moves below the name when both do not fit on one line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { className }
+                VStack(spacing: 2) { className }
             }
-        } icon: {
-            Image(systemName: "person.2")
+            if scope.needsAdditionalClass {
+                Text("追加クラスで学科を選んでください").font(.footnote).foregroundStyle(.secondary)
+            }
         }
+    }
+
+    @ViewBuilder private var className: some View {
+        Text("クラス")
+        Text(verbatim: selectedClasses.isEmpty ? String(localized: "未選択") :
+            TimetableDisplayText.classNames(selectedClasses.split(separator: "|").map(String.init)))
+            .foregroundStyle(.secondary)
     }
 }

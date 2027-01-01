@@ -14,14 +14,26 @@ struct SyllabusDepartmentService {
     let baseURL: URL
     let network: URLSession
 
-    func revision(departmentID: String, installed: String?) async throws -> MappingRevisionResult {
-        try await MappingService(baseURL: baseURL, network: network)
-            .checkRevision(installed: installed, path: "v3/syllabus/\(departmentID)/revision", failure: { status, _ in
+    /// The state of the distributed syllabus, with the school year it is for. The year is `nil` when the
+    /// answer does not name one in the agreed form.
+    func revision(departmentID: String, installed: String?) async throws -> (result: MappingRevisionResult, openingYear: Int?) {
+        var openingYear: Int?
+        let result = try await MappingService(baseURL: baseURL, network: network)
+            .checkRevision(installed: installed, path: "v3/syllabus/\(departmentID)/revision", inspect: {
+                openingYear = Self.openingYear($0.value(forHTTPHeaderField: "X-Syllabus-Year"))
+            }, failure: { status, _ in
                 status == 404 ? NotDistributed() : SyllabusError.unavailable
             })
+        return (result, openingYear)
     }
 
-    func download(departmentID: String) async throws -> Download {
+    private static func openingYear(_ text: String?) -> Int? {
+        guard let text, text.utf8.count == 4, SyllabusData.digits(text, maximum: 4), let year = Int(text),
+              SyllabusData.validYear(year) else { return nil }
+        return year
+    }
+
+    func download(departmentID: String, openingYear: Int) async throws -> Download {
         var request = URLRequest(url: baseURL.appendingPathComponent("v3/syllabus/\(departmentID)"))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (body, response) = try await BoundedHTTPResponse.read(request, using: network, maximum: SyllabusDepartmentData.maximumBytes)
@@ -38,7 +50,7 @@ struct SyllabusDepartmentService {
             let data: SyllabusDepartmentData
             do { data = try JSONDecoder().decode(SyllabusDepartmentData.self, from: body).validated() }
             catch { throw SyllabusError.invalidData }
-            guard data.departmentId == departmentID else { throw SyllabusError.invalidData }
+            guard data.departmentId == departmentID, data.openingYear == openingYear else { throw SyllabusError.invalidData }
             let saved = SavedSyllabusDepartment(revision: revision, fetchedAt: Date(), data: data)
             let encoder = JSONEncoder()
             encoder.outputFormatting = .withoutEscapingSlashes

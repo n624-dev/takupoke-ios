@@ -60,6 +60,14 @@ struct SyllabusDepartmentData: Codable, Equatable, Sendable {
         let plan: [PlanRow]
         let evaluation: Table
         let rubric: Table
+        /// The names of the fields whose text differs from the public site. Data without the list has none.
+        var alteredFields: [String]? = nil
+    }
+
+    /// The fields the app shows, by their names in the data.
+    enum Field: String, CaseIterable {
+        case subjectCode, name, category, requirement, grades, teachers, creditType, credits, term, weeklyHours, classFormat
+        case overview, method, notes, textbook, goals, plan, evaluation, rubric
     }
 
     let schemaVersion: Int
@@ -114,12 +122,21 @@ extension SyllabusDepartmentData.Subject {
         return terms
     }
 
+    /// Whether any of these fields differs from the public site.
+    func isAltered(_ fields: SyllabusDepartmentData.Field...) -> Bool {
+        fields.contains { alteredFields?.contains($0.rawValue) == true }
+    }
+
+    // An item without text is not offered, unless the public site has some that was left out.
+    var hasPlan: Bool { !plan.isEmpty || isAltered(.plan) }
+
     var hasEvaluation: Bool {
-        !evaluation.filledRows.isEmpty || !rubric.filledRows.isEmpty || !SyllabusDepartmentData.trimmed(goals).isEmpty
+        !evaluation.filledRows.isEmpty || !rubric.filledRows.isEmpty || !SyllabusDepartmentData.trimmed(goals).isEmpty ||
+            isAltered(.evaluation, .rubric, .goals)
     }
 
     var hasMethodOrNotes: Bool {
-        !SyllabusDepartmentData.trimmed(method).isEmpty || !SyllabusDepartmentData.trimmed(notes).isEmpty
+        !SyllabusDepartmentData.trimmed(method).isEmpty || !SyllabusDepartmentData.trimmed(notes).isEmpty || isAltered(.method, .notes)
     }
 }
 
@@ -179,11 +196,13 @@ struct SyllabusLibrary: Identifiable, Sendable {
     }
 
     /// The grade to show: the user's choice, else the class's grade. `nil` leaves the choice to the user,
-    /// when the department chosen in Settings has several grades but not the class's.
+    /// when the department chosen in Settings does not have the class's grade.
     func grade(chosen: Int?, own: Int?) -> Int? {
-        if grades.count == 1 { return grades.first }
-        return [chosen, own].compactMap { $0 }.first { grades.contains($0) }
+        [chosen, own].compactMap { $0 }.first { grades.contains($0) }
     }
+
+    /// Whether there is a grade to choose: nothing is when the class's grade is the only one.
+    func offersGrades(own: Int?) -> Bool { !grades.isEmpty && grades != [own].compactMap { $0 } }
 
     /// The data of another department or school year is not used.
     func belongs(to departmentID: String?, schoolYear: Int) -> Bool {
@@ -191,42 +210,25 @@ struct SyllabusLibrary: Identifiable, Sendable {
     }
 }
 
-/// Finds subjects of every grade by name, teacher, textbook and lesson content.
+/// Finds subjects of every grade by their names.
 struct SyllabusSearchIndex: Sendable {
-    private struct Terms: Sendable {
-        let entry: SyllabusEntry
-        let name: [String]
-        let teachers: [String]
-        /// Each text is normalized by itself, so that a query cannot match across two of them.
-        let texts: String
-    }
-
-    private let terms: [Terms]
+    private let names: [(entry: SyllabusEntry, terms: [String])]
 
     init(_ entries: [SyllabusEntry]) throws {
-        terms = try entries.map { entry in
+        names = try entries.map { entry in
             try Task.checkCancellation()
-            let subject = entry.subject
-            let texts = [subject.textbook] + subject.plan.map(\.content)
-            return Terms(entry: entry, name: LinkSearch.prepareTerms(subject.name),
-                         teachers: subject.teachers.flatMap { LinkSearch.prepareTerms($0) },
-                         texts: texts.map { LinkSearch.normalize($0) }.joined(separator: "\n"))
+            return (entry, LinkSearch.prepareTerms(entry.subject.name))
         }
     }
 
-    /// Names come first, then teachers, then the texts; the order of the public list decides the rest.
+    /// The closest names come first; the order of the public list decides the rest.
     func search(normalizedQuery query: String) throws -> [SyllabusEntry] {
         guard !query.isEmpty else { return [] }
         var found: [(entry: SyllabusEntry, score: Int, position: Int)] = []
-        for (position, item) in terms.enumerated() {
+        for (position, item) in names.enumerated() {
             try Task.checkCancellation()
-            let name = LinkSearch.score(prepared: item.name, query: query)
-            let score: Int
-            if name >= 0 { score = 10_000 + name }
-            else if item.teachers.contains(where: { $0.contains(query) }) { score = 2 }
-            else if item.texts.contains(query) { score = 1 }
-            else { continue }
-            found.append((item.entry, score, position))
+            let score = LinkSearch.score(prepared: item.terms, query: query)
+            if score >= 0 { found.append((item.entry, score, position)) }
         }
         return found.sorted { $0.score == $1.score ? $0.position < $1.position : $0.score > $1.score }.map(\.entry)
     }

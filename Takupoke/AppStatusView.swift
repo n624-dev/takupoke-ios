@@ -11,6 +11,7 @@ struct AppStatusEvidence {
     let links: LinksModel
     let times: TimetableTimesModel
     let syllabus: SyllabusModel
+    let syllabusDepartment: SyllabusDepartmentModel
     let services: ServiceStatusModel
     let application: ApplicationData
     let year: Int?
@@ -79,7 +80,7 @@ struct AppStatusEvidence {
         times.acquisitionStatus
     }
     @MainActor var syllabusStatus: StatusPresentation {
-        syllabus.acquisitionStatus
+        syllabus.acquisitionStatus(with: syllabusDepartment)
     }
     @MainActor var summary: StatusPresentation {
         let missing = missingRequiredDocuments
@@ -92,7 +93,8 @@ struct AppStatusEvidence {
                                   failed: times.failed, busy: times.busy || !times.ready && !times.failed,
                                   confirmation: times.revisionConfirmation)),
             (String(localized: "シラバス"), .distributed(acquired: syllabus.current != nil, updateAvailable: false,
-                                  failed: syllabus.failed, busy: syllabus.busy || !syllabus.ready && !syllabus.failed,
+                                  failed: syllabus.failed || syllabusDepartment.failed,
+                                  busy: syllabus.busy || syllabusDepartment.busy || !syllabus.ready && !syllabus.failed,
                                   confirmation: syllabus.revisionConfirmation)),
         ] + materialUpdates(missing: missing) + specialUpdates(missing: missing))
     }
@@ -215,6 +217,7 @@ struct AppStatusSummaryRow: View {
     @EnvironmentObject private var links: LinksModel
     @EnvironmentObject private var times: TimetableTimesModel
     @EnvironmentObject private var syllabus: SyllabusModel
+    @EnvironmentObject private var syllabusDepartment: SyllabusDepartmentModel
     @ObservedObject private var services = ApplicationData.shared.serviceStatus
     @ObservedObject private var application = ApplicationData.shared
     @ObservedObject private var fileStages = FileStageActivity.shared
@@ -223,7 +226,7 @@ struct AppStatusSummaryRow: View {
 
     var body: some View {
         let evidence = AppStatusEvidence(materials: materials, specials: specialSchedules, events: schoolEvents,
-            links: links, times: times, syllabus: syllabus, services: services, application: application,
+            links: links, times: times, syllabus: syllabus, syllabusDepartment: syllabusDepartment, services: services, application: application,
             year: AppStatusEvidence.selectedYear(yearValue, today: SchoolDate.today()), selectedClasses: selectedClasses)
         VStack(alignment: .leading, spacing: 4) {
             StatusLabel(value: evidence.summary)
@@ -244,6 +247,7 @@ struct AppStatusView: View {
     @EnvironmentObject private var links: LinksModel
     @EnvironmentObject private var times: TimetableTimesModel
     @EnvironmentObject private var syllabus: SyllabusModel
+    @EnvironmentObject private var syllabusDepartment: SyllabusDepartmentModel
     @EnvironmentObject private var account: AccountDataModel
     @ObservedObject private var application = ApplicationData.shared
     @ObservedObject private var fileStages = FileStageActivity.shared
@@ -259,7 +263,7 @@ struct AppStatusView: View {
 
     private var evidence: AppStatusEvidence {
         .init(materials: materials, specials: specialSchedules, events: schoolEvents,
-              links: links, times: times, syllabus: syllabus, services: services, application: application,
+              links: links, times: times, syllabus: syllabus, syllabusDepartment: syllabusDepartment, services: services, application: application,
               year: AppStatusEvidence.selectedYear(yearValue, today: SchoolDate.today()), selectedClasses: selectedClasses)
     }
 
@@ -418,7 +422,7 @@ struct AppStatusView: View {
     private func startStatusCheck() {
         guard visible, scenePhase == .active else { return }
         statusCheck.start(.init(materials: materials, specials: specialSchedules, events: schoolEvents,
-                                links: links, times: times, syllabus: syllabus, account: account, services: services, application: application,
+                                links: links, times: times, syllabus: syllabus, syllabusDepartment: syllabusDepartment, account: account, services: services, application: application,
                                 year: evidence.year))
     }
 
@@ -428,7 +432,8 @@ struct AppStatusView: View {
         async let linkCheck: Void = links.refresh()
         async let timesCheck: Void = times.check()
         async let syllabusCheck: Void = syllabus.refresh()
-        _ = await (linkCheck, timesCheck, syllabusCheck)
+        async let departmentCheck: Void = syllabusDepartment.refresh()
+        _ = await (linkCheck, timesCheck, syllabusCheck, departmentCheck)
     }
 }
 
@@ -553,6 +558,7 @@ final class StatusCheckCenter: ObservableObject {
         let links: LinksModel
         let times: TimetableTimesModel
         let syllabus: SyllabusModel
+        let syllabusDepartment: SyllabusDepartmentModel
         let account: AccountDataModel
         let services: ServiceStatusModel
         let application: ApplicationData
@@ -595,7 +601,8 @@ final class StatusCheckCenter: ObservableObject {
                 async let linkCheck: Void = models.links.refresh(force: true)
                 async let timesCheck: Void = models.times.check()
                 async let syllabusCheck: Void = models.syllabus.refresh(force: true)
-                _ = await (linkCheck, timesCheck, syllabusCheck)
+                async let departmentCheck: Void = models.syllabusDepartment.refresh(force: true)
+                _ = await (linkCheck, timesCheck, syllabusCheck, departmentCheck)
                 self.distributedChecked = !Task.isCancelled
             }
             // Only a year that is already saved; a first download stays an explicit operation.
@@ -671,7 +678,7 @@ final class StatusCheckCenter: ObservableObject {
             let distributed: [(String, Bool, Bool)] = [
                 (String(localized: "リンク一覧"), false, models.links.failed),
                 (String(localized: "授業時刻"), models.times.current != nil && models.times.updateAvailable, models.times.failed),
-                (String(localized: "シラバス"), false, models.syllabus.failed),
+                (String(localized: "シラバス"), false, models.syllabus.failed || models.syllabusDepartment.failed),
             ]
             let separator = NSLocalizedString("、", comment: "Separator between file type names.")
             let updates = distributed.filter { $0.1 }.map(\.0), failures = distributed.filter { $0.2 }.map(\.0)

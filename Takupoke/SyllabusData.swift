@@ -111,10 +111,23 @@ enum SyllabusLookup {
         return nil
     }
 
+    /// The class's grade in the list of a department. Grade 1 of the main course and of the advanced course are
+    /// different years, so a class has no grade in the list of the other course.
+    static func grade(of className: String, inDepartment departmentID: String) -> Int? {
+        className.hasPrefix("AI_") == ["38", "27"].contains(departmentID) ? grade(of: className) : nil
+    }
+
+    /// A grade as the public site writes it: the advanced course counts its own years.
+    static func gradeName(_ grade: Int, departmentID: String) -> String {
+        departmentID == "38"
+            ? String.localizedStringWithFormat(NSLocalizedString("専%lld", comment: "Year of study in the advanced course, on the syllabus pages. Argument is the year."), grade)
+            : String.localizedStringWithFormat(NSLocalizedString("%lld年", comment: "Year group in a class selector. Argument is the year of study."), grade)
+    }
+
     static func destination(subject: String, className: String, library: SyllabusLibrary) -> SyllabusDestination {
         let data = library.saved.data
         let list = subjectListURL(school: data.schoolId, departmentID: data.departmentId, year: data.openingYear)
-        let grade = grade(of: className)
+        let grade = grade(of: className, inDepartment: data.departmentId)
         // Prefer the class's grade; a subject listed only for another grade still counts.
         let inGrade = library.entries.filter { grade == nil || $0.subject.grades.contains(grade!) }
         func matches(_ name: String) -> [SyllabusEntry] {

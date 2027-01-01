@@ -13149,6 +13149,23 @@
         }
       }
     },
+    "専%lld": {
+      "comment": "Year of study in the advanced course, on the syllabus pages. Argument is the year.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced Course Year %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "専%lld"
+          }
+        }
+      }
+    },
     "専攻科": {
       "comment": "Class selection group for advanced course students.",
       "localizations": {
@@ -27524,6 +27541,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "目標：%@"
+          }
+        }
+      }
+    },
+    "原文から一部を変更しています。「高専Webシラバスで開く」から原文を読めます。": {
+      "comment": "Small note directly under a syllabus item that is not exactly the text of the public site. The quoted words are the button that opens that site.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parts of the original text were changed. Read the original with “Open in KOSEN Web Syllabus.”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文から一部を変更しています。「高専Webシラバスで開く」から原文を読めます。"
           }
         }
       }

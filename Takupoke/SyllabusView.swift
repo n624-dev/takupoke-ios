@@ -21,11 +21,11 @@ struct SyllabusView: View {
         let request = SearchRequest(query: LinkSearch.normalize(query), libraryID: library?.id)
         List {
             if let library {
-                if request.query.isEmpty { subjects(library, ownGrade: scope.grade) }
+                if request.query.isEmpty { subjects(library, ownGrade: scope.gradeInDepartment) }
                 else if let result, result.request == request {
                     if result.entries.isEmpty { Text("見つかりませんでした。").foregroundStyle(.secondary) }
                     ForEach(result.entries) { entry in
-                        NavigationLink(value: entry) { SyllabusSubjectRow(subject: entry.subject, showsGrade: true) }
+                        NavigationLink(value: entry) { SyllabusSubjectRow(entry: entry, showsGrade: true) }
                     }
                 } else {
                     ProgressView("検索中⋯")
@@ -44,11 +44,13 @@ struct SyllabusView: View {
 
     @ViewBuilder private func subjects(_ library: SyllabusLibrary, ownGrade: Int?) -> some View {
         let grade = library.grade(chosen: chosenGrade, own: ownGrade)
-        // Only the grades the department has; a single one needs no switch.
-        if library.grades.count > 1 {
+        // Only the grades the department has; the class's own alone needs no switch.
+        if library.offersGrades(own: ownGrade) {
             Section {
                 Picker("学年", selection: Binding(get: { grade }, set: { chosenGrade = $0 })) {
-                    ForEach(library.grades, id: \.self) { Text(SyllabusText.grade($0)).tag(Int?.some($0)) }
+                    ForEach(library.grades, id: \.self) {
+                        Text(verbatim: SyllabusLookup.gradeName($0, departmentID: library.saved.data.departmentId)).tag(Int?.some($0))
+                    }
                 }
                 .pickerStyle(.segmented)
                 .listRowInsets(EdgeInsets())
@@ -60,10 +62,12 @@ struct SyllabusView: View {
             ForEach(library.groups(grade: grade), id: \.category) { group in
                 Section {
                     ForEach(group.entries) { entry in
-                        NavigationLink(value: entry) { SyllabusSubjectRow(subject: entry.subject) }
+                        NavigationLink(value: entry) { SyllabusSubjectRow(entry: entry) }
                     }
                 } header: {
                     if !group.category.isEmpty { Text(verbatim: group.category) }
+                } footer: {
+                    if group.entries.contains(where: { $0.subject.isAltered(.category) }) { SyllabusAlteredNote() }
                 }
             }
         }
@@ -71,12 +75,8 @@ struct SyllabusView: View {
 }
 
 enum SyllabusText {
-    static func grade(_ grade: Int) -> String {
-        String(localized: "\(grade)年", comment: "Year group in a class selector. Argument is the year of study.")
-    }
-
-    static func grades(_ subject: SyllabusDepartmentData.Subject) -> String {
-        subject.grades.map { grade($0) }.joined(separator: String(localized: "・"))
+    static func grades(_ entry: SyllabusEntry) -> String {
+        entry.subject.grades.map { SyllabusLookup.gradeName($0, departmentID: entry.departmentID) }.joined(separator: String(localized: "・"))
     }
 
     static func teachers(_ subject: SyllabusDepartmentData.Subject) -> String {
@@ -95,13 +95,14 @@ enum SyllabusText {
 }
 
 struct SyllabusSubjectRow: View {
-    let subject: SyllabusDepartmentData.Subject
+    let entry: SyllabusEntry
     /// Search results come from every grade, so each row names its own.
     var showsGrade = false
 
     var body: some View {
+        let subject = entry.subject
         let details = SyllabusText.summary(showsGrade
-            ? [SyllabusText.grades(subject), subject.requirement, SyllabusText.teachers(subject)]
+            ? [SyllabusText.grades(entry), subject.requirement, SyllabusText.teachers(subject)]
             : [subject.requirement, SyllabusText.credits(subject), SyllabusText.teachers(subject)])
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: subject.name)
@@ -128,20 +129,22 @@ struct SyllabusSubjectView: View {
                     .font(.title3)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("syllabus-subject-name")
-                field("科目番号", subject.subjectCode)
-                field("単位", SyllabusText.summary([subject.creditType, SyllabusText.credits(subject)]))
-                field("必修・選択", subject.requirement)
-                field("学年", SyllabusText.grades(subject))
-                field("開設期", subject.term)
-                field("週時間数", subject.weeklyHours)
-                field("授業形態", subject.classFormat)
-                field("担当教員", SyllabusText.teachers(subject))
+                if subject.isAltered(.name) { SyllabusAlteredNote() }
+                field("科目番号", subject.subjectCode, altered: subject.isAltered(.subjectCode))
+                field("単位", SyllabusText.summary([subject.creditType, SyllabusText.credits(subject)]),
+                      altered: subject.isAltered(.creditType, .credits))
+                field("必修・選択", subject.requirement, altered: subject.isAltered(.requirement))
+                field("学年", SyllabusText.grades(entry), altered: subject.isAltered(.grades))
+                field("開設期", subject.term, altered: subject.isAltered(.term))
+                field("週時間数", subject.weeklyHours, altered: subject.isAltered(.weeklyHours))
+                field("授業形態", subject.classFormat, altered: subject.isAltered(.classFormat))
+                field("担当教員", SyllabusText.teachers(subject), altered: subject.isAltered(.teachers))
             }
-            SyllabusTextSection(title: "概要", text: subject.overview)
-            SyllabusTextSection(title: "教科書", text: subject.textbook)
-            if !subject.plan.isEmpty || subject.hasEvaluation || subject.hasMethodOrNotes {
+            SyllabusTextSection(title: "概要", text: subject.overview, altered: subject.isAltered(.overview))
+            SyllabusTextSection(title: "教科書", text: subject.textbook, altered: subject.isAltered(.textbook))
+            if subject.hasPlan || subject.hasEvaluation || subject.hasMethodOrNotes {
                 Section {
-                    if !subject.plan.isEmpty {
+                    if subject.hasPlan {
                         NavigationLink("授業計画") { SyllabusPlanView(subject: subject) }
                             .accessibilityIdentifier("syllabus-plan")
                     }
@@ -171,9 +174,16 @@ struct SyllabusSubjectView: View {
         .background(SafariPresenter(page: $safariPage))
     }
 
-    @ViewBuilder private func field(_ title: LocalizedStringKey, _ value: String) -> some View {
+    @ViewBuilder private func field(_ title: LocalizedStringKey, _ value: String, altered: Bool) -> some View {
         let value = SyllabusDepartmentData.trimmed(value)
-        if !value.isEmpty { LabeledContent(title, value: value) }
+        if altered {
+            VStack(alignment: .leading, spacing: 4) {
+                LabeledContent(title, value: value)
+                SyllabusAlteredNote()
+            }
+        } else if !value.isEmpty {
+            LabeledContent(title, value: value)
+        }
     }
 
     private func open() {
@@ -197,15 +207,29 @@ extension SyllabusText {
     }
 }
 
+/// Stands directly under every item whose text is not exactly that of the public site.
+private struct SyllabusAlteredNote: View {
+    var body: some View {
+        Text("原文から一部を変更しています。「高専Webシラバスで開く」から原文を読めます。")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("syllabus-altered")
+    }
+}
+
 /// Text of the syllabus under its heading; nothing when it is empty.
 private struct SyllabusTextSection: View {
     let title: LocalizedStringKey
     let text: String
+    let altered: Bool
 
     var body: some View {
         let text = SyllabusDepartmentData.trimmed(text)
-        if !text.isEmpty {
-            Section(title) { Text(verbatim: text).textSelection(.enabled) }
+        if !text.isEmpty || altered {
+            Section(title) {
+                if !text.isEmpty { Text(verbatim: text).textSelection(.enabled) }
+                if altered { SyllabusAlteredNote() }
+            }
         }
     }
 }
@@ -239,6 +263,7 @@ private struct SyllabusPlanView: View {
                     }
                 }
             }
+            if subject.isAltered(.plan) { Section { SyllabusAlteredNote() } }
         }
         .navigationTitle("授業計画")
         .navigationBarTitleDisplayMode(.inline)
@@ -278,18 +303,19 @@ private struct SyllabusEvaluationView: View {
 
     var body: some View {
         List {
-            table("割合", subject.evaluation)
-            SyllabusTextSection(title: "到達目標", text: subject.goals)
-            table("ルーブリック", subject.rubric)
+            table("割合", subject.evaluation, altered: subject.isAltered(.evaluation))
+            SyllabusTextSection(title: "到達目標", text: subject.goals, altered: subject.isAltered(.goals))
+            table("ルーブリック", subject.rubric, altered: subject.isAltered(.rubric))
         }
         .navigationTitle("評価")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     /// Each row of the table is one list row with every column under it, so nothing scrolls sideways.
-    @ViewBuilder private func table(_ title: LocalizedStringKey, _ table: SyllabusDepartmentData.Table) -> some View {
+    @ViewBuilder private func table(_ title: LocalizedStringKey, _ table: SyllabusDepartmentData.Table,
+                                    altered: Bool) -> some View {
         let rows = table.filledRows
-        if !rows.isEmpty {
+        if !rows.isEmpty || altered {
             Section(title) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     VStack(alignment: .leading, spacing: 8) {
@@ -301,12 +327,13 @@ private struct SyllabusEvaluationView: View {
                     }
                     .padding(.vertical, 2)
                 }
+                if altered { SyllabusAlteredNote() }
             }
         }
     }
 }
 
-/// A short value stands beside its column name, a long one below it.
+/// A value that fits on the line stands beside its column name, a longer one below it. Every line of it is shown.
 private struct SyllabusTableCell: View {
     let cell: SyllabusDepartmentData.Table.Cell
 
@@ -319,7 +346,6 @@ private struct SyllabusTableCell: View {
                 }
                 Text(verbatim: cell.value)
             }
-            .lineLimit(1)
             VStack(alignment: .leading, spacing: 2) {
                 if !cell.column.isEmpty { Text(verbatim: cell.column).font(.caption).foregroundStyle(.secondary) }
                 Text(verbatim: cell.value)
@@ -335,8 +361,8 @@ private struct SyllabusMethodView: View {
 
     var body: some View {
         List {
-            SyllabusTextSection(title: "進め方", text: subject.method)
-            SyllabusTextSection(title: "注意点", text: subject.notes)
+            SyllabusTextSection(title: "進め方", text: subject.method, altered: subject.isAltered(.method))
+            SyllabusTextSection(title: "注意点", text: subject.notes, altered: subject.isAltered(.notes))
         }
         .navigationTitle("進め方・注意点")
         .navigationBarTitleDisplayMode(.inline)
