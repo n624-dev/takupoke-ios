@@ -109,22 +109,29 @@ private struct LearningEntries: View {
     let open: (LearningView.Destination) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// The button beside "Links"; `nil` while no syllabus of this school year is distributed.
+    private var first: LearningView.Destination? {
+        if scope.isComplete { return hasSyllabus ? .syllabus : nil }
+        return hasSyllabus || distributed ? .classes : nil
+    }
+
     var body: some View {
+        let first = first
         let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            if hasSyllabus, scope.isComplete {
+            if first == .syllabus {
                 button(.syllabus, icon: "book") { Text("シラバス") }
                     .accessibilityIdentifier("learning-syllabus")
-            } else if !scope.isComplete, hasSyllabus || distributed {
+            } else if first == .classes {
                 button(.classes, icon: "person.2") { classLabel }
                     .accessibilityIdentifier("learning-class")
             }
             button(.links, icon: "link") { Text("リンク") }
                 .accessibilityIdentifier("learning-links")
         }
-        // Each is as high as the higher one, and they do not spread over the whole width of an iPad.
+        // Each is as high as the higher one. Two do not spread over the whole width of an iPad; "Links" alone fills it.
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: 640)
+        .frame(maxWidth: first == nil ? .infinity : 640)
         .frame(maxWidth: .infinity)
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)

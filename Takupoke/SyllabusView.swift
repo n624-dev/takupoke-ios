@@ -65,9 +65,13 @@ struct SyllabusView: View {
                         NavigationLink(value: entry) { SyllabusSubjectRow(entry: entry) }
                     }
                 } header: {
-                    if !group.category.isEmpty { Text(verbatim: group.category) }
-                } footer: {
-                    if group.entries.contains(where: { $0.subject.isAltered(.category) }) { SyllabusAlteredNote() }
+                    let altered = group.entries.contains { $0.subject.isAltered(.category) }
+                    if altered || !group.category.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if !group.category.isEmpty { Text(verbatim: group.category) }
+                            if altered { SyllabusAlteredNote() }
+                        }
+                    }
                 }
             }
         }

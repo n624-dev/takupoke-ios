@@ -323,6 +323,14 @@ class SyllabusScreenSourceTests(unittest.TestCase):
         # A row of the list opens every navigation link it holds.
         self.assertNotIn("NavigationLink", entries)
         self.assertIn(".buttonStyle(.plain)", block(entries, "    private func button("))
+        # Only two of them are kept from spreading.
+        self.assertIn(".frame(maxWidth: first == nil ? .infinity : 640)", entries)
+
+    def test_the_note_of_a_category_stands_in_its_heading(self):
+        subjects = block(self.source("SyllabusView.swift"), "    @ViewBuilder private func subjects(")
+        self.assertNotIn("footer:", subjects)
+        heading = subjects[subjects.index("header:"):]
+        self.assertLess(heading.index("Text(verbatim: group.category)"), heading.index("SyllabusAlteredNote()"))
 
 
 if __name__ == "__main__":

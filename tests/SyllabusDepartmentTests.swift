@@ -291,7 +291,9 @@ final class SyllabusDepartmentTests: XCTestCase {
         }
         XCTAssertEqual(try codes("応用"), ["F2", "F1"], "A name that starts with it comes first; other texts are not searched")
         XCTAssertEqual(try codes("架空"), ["F1", "F3", "F4", "F2"])
-        XCTAssertEqual(try codes("ｾﾞﾐ"), ["F4"])
+        for query in ["ｾﾞﾐ", "ぜみ", "zemi"] { XCTAssertEqual(try codes(query), ["F4"], query) }
+        // The data has no readings, so kanji are found only as they are written.
+        for query in ["おうよう", "ouyou"] { XCTAssertEqual(try codes(query), [], query) }
         for query in ["太郎", "やさしい", "三角", "  "] { XCTAssertEqual(try codes(query), [], query) }
     }
 
