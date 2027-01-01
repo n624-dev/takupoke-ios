@@ -364,14 +364,14 @@ class ScreenshotEvidenceTests(unittest.TestCase):
                     review.check_coverage(without_lesson)
 
     def test_dark_standard_size_tabs_are_required_from_the_japanese_small_job_only(self):
-        # #243: home, links, timetable and settings in dark at the standard text size.
+        # #243: home, learning, its links, timetable and settings in dark at the standard text size.
         test = "testMainTabsStayReadableInPortraitAndLandscape"
         self.assertEqual(ui_test_manifest.DARK_STANDARD_SIZE_TESTS, (ui_test_manifest.TIMETABLE_WARNING_TEST, test))
         job = next(entry for entry in ci_scope.EVIDENCE_MATRIX if entry["profile"] == "small-dark-timetable")
         self.assertEqual((job["appearance"], job["text_size"]), ("dark", "large"))
         self.assertEqual(ui_test_manifest.probe_groups()[job["probe"]], ui_test_manifest.DARK_STANDARD_SIZE_TESTS)
         registered = {key: entry for key, entry in evidence.checkpoints().items() if entry[0] == test}
-        self.assertEqual(len(registered), 8)
+        self.assertEqual(len(registered), 10)
         complete = {(key, major, "light", "large", "iPhone 16", language) for key in registered
                     for major in (26, 27) for language in ("ja", "en")}
         dark = {(key, 26, "dark", "large", "iPhone SE (3rd generation)", "ja") for key in registered}

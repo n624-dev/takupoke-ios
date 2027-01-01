@@ -342,6 +342,8 @@ SHARDS = {
         "testPersonalEventsFollowTheLinkTheCalendarsAndEachLayer",
         "testACalendarAddedByItsAddressShowsItsEventsWithoutTheLink",
         "testLessonSyllabusStaysOpenAndReturnsToTheLesson",
+        "testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks",
+        "testLearningTabAsksForTheClassUntilTheDepartmentIsKnown",
         VOICEOVER_TEST,
         "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption",
         "testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption",

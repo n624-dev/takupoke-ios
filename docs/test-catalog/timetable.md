@@ -1,13 +1,14 @@
 # 時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`2a8e9861e477081e72856cc562cdb322687bf61cffe9eec69a39dbd572a95fbc`
+`baa9d545637a819602c44d802863342ffec3884f6c064bcae02f515de9950f59`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
 ```bash
 bash tools/test-parsing.sh
 python3 -B -m unittest discover -s tests -p test_syllabus_model_lifecycle.py
+python3 -B -m unittest discover -s tests -p test_syllabus_department_lifecycle.py
 python3 -B -m unittest discover -s tests -p test_timetable_change_names.py
 TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-app-ui.sh
 ```
@@ -41,6 +42,11 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - [Takupoke/SyllabusModel.swift](../../Takupoke/SyllabusModel.swift)
 - [Takupoke/SyllabusService.swift](../../Takupoke/SyllabusService.swift)
 - [Takupoke/SyllabusOpenSection.swift](../../Takupoke/SyllabusOpenSection.swift)
+- [Takupoke/SyllabusDepartmentData.swift](../../Takupoke/SyllabusDepartmentData.swift)
+- [Takupoke/SyllabusDepartmentModel.swift](../../Takupoke/SyllabusDepartmentModel.swift)
+- [Takupoke/SyllabusDepartmentService.swift](../../Takupoke/SyllabusDepartmentService.swift)
+- [Takupoke/SyllabusScope.swift](../../Takupoke/SyllabusScope.swift)
+- [Takupoke/SyllabusView.swift](../../Takupoke/SyllabusView.swift)
 - [Takupoke/SavedRevisionFile.swift](../../Takupoke/SavedRevisionFile.swift)
 - [Takupoke/ArtElective.swift](../../Takupoke/ArtElective.swift)
 - [Takupoke/TimetableRenderCache.swift](../../Takupoke/TimetableRenderCache.swift)
@@ -235,15 +241,35 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testGradeSelectsAmongSameNamedSubjects`
 - `testCandidatesWithTheSameNameShowWhatDiffers`
 - `testElectivesListEveryOptionOrTheNamedOnes`
-- `testUnknownSubjectsOpenTheSubjectListAndMissingDataGuidesToTheDownload`
-- `testNoDepartmentGuidesToSettings`
+- `testUnknownSubjectsOpenTheSubjectListOfTheirDepartmentAndYear`
 - `testGradesOfClasses`
 - `testValidationRejectsMalformedData`
 - `testOnlySyllabusPagesAreAllowed`
 
+## [tests/SyllabusDepartmentTests.swift](../../tests/SyllabusDepartmentTests.swift)
+
+- `testEveryClassHasItsDepartmentAndGradeInEachSchoolYear`
+- `testAdvancedCourseFollowsTheEntryYear`
+- `testFirstYearNeedsTheAdditionalClassOrTheSetting`
+- `testTheSettingAlwaysComesFirstAndNeverDecidesTheGrade`
+- `testWithoutAClassNothingIsGuessed`
+- `testTheGradeShownIsTheClassUnlessTheUserSwitches`
+- `testSubjectsAreGroupedInTheOrderOfThePublicList`
+- `testDataOfAnotherYearOrDepartmentIsNotUsed`
+- `testUnknownFieldsAreIgnoredAndTheRestIsKeptAsWritten`
+- `testMalformedDataIsRefused`
+- `testThePlanKeepsThePageOrderByTermAndQuarter`
+- `testBlankItemsAreNotOffered`
+- `testSearchFindsNamesTeachersTextbooksAndLessonContentInEveryGrade`
+- `testACancelledSearchStops`
+
 ## [tests/test_syllabus_model_lifecycle.py](../../tests/test_syllabus_model_lifecycle.py)
 
 - `test_syllabus_updates_without_a_login_and_keeps_saved_data`
+
+## [tests/test_syllabus_department_lifecycle.py](../../tests/test_syllabus_department_lifecycle.py)
+
+- `test_the_syllabus_follows_the_department_and_keeps_usable_data`
 
 ## [tests/ArtElectiveTests.swift](../../tests/ArtElectiveTests.swift)
 

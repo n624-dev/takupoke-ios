@@ -1,7 +1,7 @@
 # ローカルDB・移行・半期削除
 
 対応関係・宣言名・実行方法のSHA-256：
-`8357cbd008bf332cefbaf93146c3149cace2b3800116fef43ac19adc90f19d5b`
+`d23f4ccab5ef0228fa7b3608393efdf2f7de31e3eb39e43e43872082ff3fc807`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -69,6 +69,7 @@ bash tools/test-parsing.sh
 - `testJapanBoundariesIncludeOctoberAndAprilButNotJanuary`
 - `testDeletesOnlyOwnedPrivateDataAndCommitsPeriodAfterCleanup`
 - `testFailureDoesNotCommitNewPeriodAndRetryCompletes`
+- `testTheSyllabusOfTheDepartmentIsRemovedWithTheOtherSyllabusData`
 - `testAutomaticMarkerRecoveryKeepsCurrentDataOrArchivesUnverifiedDataAndRetries`
 - `testHalfYearDeletionPreservesPreferencesPublicEventsAndExternalOriginal`
 

@@ -1,7 +1,7 @@
 # リンク・検索・設定保持
 
 対応関係・宣言名・実行方法のSHA-256：
-`fab8f532e133646d5267b18be83b17b38a4963c3bf132a86cf26dafa6a996d3c`
+`c56d47acc5ac2be29560e458066acc157379c31503e72c4d617db0f06ad500d8`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）
 
@@ -18,6 +18,7 @@ python3 -B -m unittest discover -s tests -p test_links_model_lifecycle.py
 - [Takupoke/LinksModel.swift](../../Takupoke/LinksModel.swift)
 - [Takupoke/LinksStore.swift](../../Takupoke/LinksStore.swift)
 - [Takupoke/LinksView.swift](../../Takupoke/LinksView.swift)
+- [Takupoke/LearningView.swift](../../Takupoke/LearningView.swift)
 - [tests/support_swift_http.py](../../tests/support_swift_http.py)
 
 ## [tests/BoundedHTTPResponseTests.swift](../../tests/BoundedHTTPResponseTests.swift)

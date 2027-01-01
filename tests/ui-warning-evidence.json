@@ -735,13 +735,13 @@
       },
       {
         "id": "localized-first-links",
-        "screen": "Links",
+        "screen": "Learning / Links",
         "state": "first-download",
         "position": "current"
       },
       {
         "id": "localized-empty-hidden-links",
-        "screen": "Links / Hidden Links",
+        "screen": "Learning / Links / Hidden Links",
         "state": "no-hidden-links",
         "position": "current"
       },
@@ -899,7 +899,7 @@
     "testDistributedFailuresKeepSavedDataAndClearAfterRetry": [
       {
         "id": "links-network-failed-cached",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "network-failed-cached",
         "position": "current"
       },
@@ -929,7 +929,7 @@
       },
       {
         "id": "links-network-recovered",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "network-recovered",
         "position": "current"
       },
@@ -1019,25 +1019,25 @@
     "testLinksCacheAndPreferencesWarningsRemainDistinct": [
       {
         "id": "links-preferences-unreadable",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "preferences-unreadable",
         "position": "current"
       },
       {
         "id": "links-cache-unreadable",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "cache-unreadable",
         "position": "current"
       },
       {
         "id": "links-preferences-partially-recovered",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "preferences-partially-recovered",
         "position": "current"
       },
       {
         "id": "links-preferences-recovered",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "preferences-recovered",
         "position": "current"
       }
@@ -1045,7 +1045,7 @@
     "testUnhandledLinkAndBundleErrorsShowTheirOwnMessages": [
       {
         "id": "links-open-app-failed",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "open-app-failed",
         "position": "current"
       },
@@ -1153,7 +1153,7 @@
     "testFirstAcquisitionFailureOpensRecoveryFromListAndSetup": [
       {
         "id": "links-network-first-failed",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "network-first-failed",
         "position": "current"
       },
@@ -1167,7 +1167,7 @@
     "testCampusLinksAppearAtSchoolAndStayAwayFromIt": [
       {
         "id": "links-outside-school",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "outside-school",
         "position": "current"
       },
@@ -1179,7 +1179,7 @@
       },
       {
         "id": "links-at-school",
-        "screen": "Links tab",
+        "screen": "Learning / Links",
         "state": "at-school",
         "position": "current"
       }
@@ -1319,7 +1319,7 @@
       },
       {
         "id": "ipad-links-columns",
-        "screen": "Links",
+        "screen": "Learning / Links",
         "state": "link-columns",
         "position": "current"
       }
@@ -1722,8 +1722,14 @@
         "position": "current"
       },
       {
+        "id": "localized-learning",
+        "screen": "Learning",
+        "state": "localized-screen",
+        "position": "current"
+      },
+      {
         "id": "localized-links",
-        "screen": "Links",
+        "screen": "Learning / Links",
         "state": "localized-screen",
         "position": "current"
       },
@@ -2222,14 +2228,26 @@
         "position": "current"
       },
       {
+        "id": "main-learning-portrait",
+        "screen": "Learning",
+        "state": "main-portrait",
+        "position": "current"
+      },
+      {
+        "id": "main-learning-landscape",
+        "screen": "Learning",
+        "state": "main-landscape",
+        "position": "current"
+      },
+      {
         "id": "main-links-portrait",
-        "screen": "Links",
+        "screen": "Learning / Links",
         "state": "main-portrait",
         "position": "current"
       },
       {
         "id": "main-links-landscape",
-        "screen": "Links",
+        "screen": "Learning / Links",
         "state": "main-landscape",
         "position": "current"
       },
@@ -2277,6 +2295,70 @@
         "id": "setup-continued-onedrive",
         "screen": "Initial setup",
         "state": "continued-after-relaunch",
+        "position": "current"
+      }
+    ],
+    "testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks": [
+      {
+        "id": "learning-syllabus-ready",
+        "screen": "Learning",
+        "state": "syllabus-ready",
+        "position": "current"
+      },
+      {
+        "id": "syllabus-own-grade",
+        "screen": "Learning / Syllabus",
+        "state": "own-grade",
+        "position": "current"
+      },
+      {
+        "id": "syllabus-subject",
+        "screen": "Subject Details",
+        "state": "subject",
+        "position": "current"
+      },
+      {
+        "id": "syllabus-plan",
+        "screen": "Subject Details / Lesson Plan",
+        "state": "plan",
+        "position": "current"
+      },
+      {
+        "id": "syllabus-evaluation",
+        "screen": "Subject Details / Evaluation",
+        "state": "evaluation",
+        "position": "current"
+      },
+      {
+        "id": "syllabus-method",
+        "screen": "Subject Details / Methods and Notes",
+        "state": "methods",
+        "position": "current"
+      },
+      {
+        "id": "learning-search-results",
+        "screen": "Learning",
+        "state": "search-results",
+        "position": "current"
+      },
+      {
+        "id": "learning-search-empty",
+        "screen": "Learning",
+        "state": "no-search-results",
+        "position": "current"
+      }
+    ],
+    "testLearningTabAsksForTheClassUntilTheDepartmentIsKnown": [
+      {
+        "id": "learning-class-missing",
+        "screen": "Learning",
+        "state": "class-missing",
+        "position": "current"
+      },
+      {
+        "id": "learning-class-needs-department",
+        "screen": "Learning",
+        "state": "class-without-department",
         "position": "current"
       }
     ]
@@ -2534,6 +2616,7 @@
     "week-warning-recovered-single-crop",
     "week-weekend-makeup-and-event",
     "localized-home",
+    "localized-learning",
     "localized-links",
     "localized-hidden-links",
     "localized-timetable",
@@ -2620,6 +2703,8 @@
     "registered-calendar-details",
     "main-home-portrait",
     "main-home-landscape",
+    "main-learning-portrait",
+    "main-learning-landscape",
     "main-links-portrait",
     "main-links-landscape",
     "main-timetable-portrait",
@@ -2627,6 +2712,16 @@
     "main-settings-portrait",
     "main-settings-landscape",
     "ipad-narrow-timetable",
-    "ipad-narrow-timetable-lesson"
+    "ipad-narrow-timetable-lesson",
+    "learning-syllabus-ready",
+    "syllabus-own-grade",
+    "syllabus-subject",
+    "syllabus-plan",
+    "syllabus-evaluation",
+    "syllabus-method",
+    "learning-search-results",
+    "learning-search-empty",
+    "learning-class-missing",
+    "learning-class-needs-department"
   ]
 }

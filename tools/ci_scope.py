@@ -75,8 +75,8 @@ APP_AREAS = {
     "lesson-times": dict(files=(r"TimetableTimes\w*\.swift",),
         checks=("ApplicationChecks+Timetable.swift",),
         tests=("testTimetableTimesRevisionFailureKeepsSavedTimes",)),
-    # #253: syllabus data (distributed like lesson times) and the lesson-detail syllabus section.
-    "syllabus": dict(files=(r"Syllabus\w*\.swift", r"SavedRevisionFile\.swift"),
+    # #253: syllabus data (distributed like lesson times), the Learning tab and the lesson-detail syllabus section.
+    "syllabus": dict(files=(r"Syllabus\w*\.swift", r"LearningView\.swift", r"SavedRevisionFile\.swift"),
         checks=("ApplicationChecks+Timetable.swift", "ApplicationChecks+Settings.swift"),
         tests=()),
     "changes": dict(files=(r"Change\w*(\+\w+)?\.swift", r"XLSXReader(\+\w+)?\.swift"),

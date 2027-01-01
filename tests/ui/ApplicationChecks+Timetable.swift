@@ -239,12 +239,12 @@ extension ApplicationChecks {
         let card = visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目")).firstMatch)
         card.tap()
         screen(lessonDetails)
-        // The missing download is named instead of a subject that does not match.
-        let guidance = app.staticTexts["syllabus-needs-data"]
-        XCTAssertTrue(guidance.waitForExistence(timeout: 10), app.debugDescription)
-        _ = visible(app.buttons[ui("シラバスの科目データを取得", "Download Syllabus Data")], navigation: lessonDetails)
+        // No subject of the saved syllabus matches, so the subject list of the public site opens.
+        _ = visible(app.staticTexts[ui("この授業に当てはまる科目が見つからないため、学科の科目一覧を開きます。",
+                                       "No subject matches this lesson, so the department's subject list opens instead.")],
+                    navigation: lessonDetails)
         // The last row can lie beside the tab bar, which the lesson's sheet covers. The snapshot leaves that bar out.
-        let open = visible(app.buttons["syllabus-open"], navigation: lessonDetails,
+        let open = visible(app.buttons["syllabus-open"], navigation: lessonDetails, searchEarlierRows: true,
                            matchingSnapshot: { $0.elementType == .button && $0.identifier == "syllabus-open" })
         XCTAssertTrue(open.waitForExistence(timeout: 10) && open.isHittable, app.debugDescription)
         // In 0.1.638 the first opening closed by itself, and closing a later one also closed the lesson.
@@ -270,6 +270,133 @@ extension ApplicationChecks {
                 return
             }
         }
+    }
+    /// The syllabus, one subject with its pages, the search over subjects and links, and the same page from a lesson.
+    func testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks() {
+        let learning = ui("学習", "Learning"), syllabus = ui("シラバス", "Syllabus"), details = ui("科目詳細", "Subject Details")
+        func subject(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        }
+        func openPage(_ identifier: String, _ title: String, showing text: String, capture: String) {
+            visible(app.buttons[identifier], navigation: details).tap()
+            screen(title)
+            let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            captureWarningEvidence(capture, anchor: visible(shown, navigation: title))
+            back(to: details)
+        }
+
+        tab(learning)
+        let entry = app.buttons["learning-syllabus"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(app.buttons["learning-class"].exists)
+        XCTAssertTrue(app.buttons["learning-links"].exists)
+        captureWarningEvidence("learning-syllabus-ready", anchor: entry)
+
+        // Only the grade of the class, 3_IT, until the user switches.
+        entry.tap()
+        screen(syllabus)
+        XCTAssertTrue(subject("架空科目A").waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(subject("架空二年科目").exists)
+        captureWarningEvidence("syllabus-own-grade", anchor: subject("架空科目A"))
+        let grades = app.segmentedControls["syllabus-grade"]
+        XCTAssertTrue(grades.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(grades.buttons.count, 2, "Only the grades in the data")
+        grades.buttons[ui("2年", "Year 2")].tap()
+        XCTAssertTrue(subject("架空二年科目").waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(subject("架空科目A").exists)
+        back(to: learning)
+        entry.tap()
+        screen(syllabus)
+        XCTAssertTrue(subject("架空科目A").waitForExistence(timeout: 10), "Opening the page again returns to the class's grade")
+
+        subject("架空科目A").tap()
+        screen(details)
+        let name = app.staticTexts["syllabus-subject-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10) && name.label == "架空科目A", app.debugDescription)
+        // The fixture leaves the weekly hours blank.
+        XCTAssertFalse(app.staticTexts[ui("週時間数", "Weekly Hours")].exists)
+        captureWarningEvidence("syllabus-subject", anchor: name)
+        openPage("syllabus-plan", ui("授業計画", "Lesson Plan"), showing: "架空の内容1", capture: "syllabus-plan")
+        openPage("syllabus-evaluation", ui("評価", "Evaluation"), showing: "架空の評価", capture: "syllabus-evaluation")
+        openPage("syllabus-method", ui("進め方・注意点", "Methods and Notes"), showing: "架空の進め方", capture: "syllabus-method")
+        XCTAssertTrue(visible(app.buttons["syllabus-web"], navigation: details).isHittable, app.debugDescription)
+        _ = visible(app.staticTexts["syllabus-year"], navigation: details)
+        back(to: syllabus)
+        back(to: learning)
+
+        // Both kinds of results, from every grade, and the plain sentence when there is none.
+        func search(_ text: String) {
+            let field = app.searchFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
+            tapForKeyboard { field.tap() }
+            field.typeText(text)
+        }
+        search("F")
+        XCTAssertTrue(subject("架空科目F").waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "架空リンクF")).firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["learning-links"].exists)
+        captureWarningEvidence("learning-search-results", anchor: subject("架空科目F"), viewport: app.frame)
+        search("ZZZZ")
+        let none = app.staticTexts[ui("見つかりませんでした。", "No results found.")]
+        XCTAssertTrue(none.waitForExistence(timeout: 15), app.debugDescription)
+        captureWarningEvidence("learning-search-empty", anchor: none, viewport: app.frame)
+        // The keyboard covers the tab bar until the search is submitted.
+        app.searchFields.firstMatch.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+
+        tab(ui("時間割", "Timetable"))
+        let lessonDetails = ui("授業詳細", "Lesson Details")
+        visible(app.scrollViews["timetable-week-grid"].buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch).tap()
+        screen(lessonDetails)
+        let open = visible(app.buttons["syllabus-open"], navigation: lessonDetails,
+                           matchingSnapshot: { $0.elementType == .button && $0.identifier == "syllabus-open" })
+        open.tap()
+        screen(details)
+        XCTAssertEqual(name.label, "架空科目A")
+        back(to: lessonDetails)
+    }
+
+    /// Without a class the syllabus row is replaced by the class, which explains what a first-year class still lacks.
+    func testLearningTabAsksForTheClassUntilTheDepartmentIsKnown() {
+        let learning = ui("学習", "Learning"), classTitle = ui("クラス", "Class")
+        let note = ui("追加クラスで学科を選んでください", "Choose your department as the additional class")
+        func choose(_ row: String, _ value: String) {
+            let picker = visible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch, navigation: classTitle)
+            picker.tap()
+            let option = app.buttons[value].firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 10) && option.isHittable, app.debugDescription)
+            option.tap()
+            let shown = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", value, value), object: picker)
+            XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 10), .completed, app.debugDescription)
+        }
+
+        tab(learning)
+        let row = app.buttons["learning-class"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(row.label.contains(ui("未選択", "Not Selected")), row.label)
+        XCTAssertFalse(row.label.contains(note) || app.staticTexts[note].exists)
+        XCTAssertFalse(app.buttons["learning-syllabus"].exists)
+        captureWarningEvidence("learning-class-missing", anchor: row)
+
+        row.tap()
+        screen(classTitle)
+        choose(classTitle, "1-2")
+        back(to: learning)
+        let explained = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            row.exists && (row.label.contains(note) || self.app.staticTexts[note].exists)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [explained], timeout: 15), .completed, app.debugDescription)
+        captureWarningEvidence("learning-class-needs-department", anchor: row)
+
+        row.tap()
+        screen(classTitle)
+        choose(ui("追加クラス", "Additional Class"), "1-IT")
+        // The row that led here is gone by now; the page stays until the user leaves it.
+        XCTAssertTrue(staysOpen(app.navigationBars[classTitle], seconds: 3), app.debugDescription)
+        back(to: learning)
+        XCTAssertTrue(app.buttons["learning-syllabus"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(row.exists)
     }
     func testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork() {
         let home = ui("ホーム", "Home")
@@ -1465,7 +1592,7 @@ extension ApplicationChecks {
                        "Require the native iPad window, not the iPhone viewport")
         try requireTimetableSidePane(evidencePrefix: "ipad")
 
-        tab(ui("一覧", "Links"))
+        openLinks()
         let rows = ["A", "B", "C", "D"].map { letter in
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "架空リンク" + letter)).firstMatch
         }
@@ -1526,7 +1653,7 @@ extension ApplicationChecks {
         corner.press(forDuration: 0.3, thenDragTo: origin.withOffset(CGVector(dx: target.x, dy: target.y)))
     }
 
-    /// #243, #252: the four tabs turn with the phone and keep their rows, title and tabs in the window. Clipped
+    /// #243, #252: the four tabs and the links turn with the phone and keep their rows, title and tabs in the window. Clipped
     /// or cut text is judged from the screenshots. The same check runs on the small dark phone, at the largest
     /// text it checks and at the standard size, and on the largest phone (warning-boundaries, warning-dark-standard-size).
     func testMainTabsStayReadableInPortraitAndLandscape() {
@@ -1535,11 +1662,12 @@ extension ApplicationChecks {
         addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         device.orientation = .portrait
         for (id, name, title) in [("home", ui("ホーム", "Home"), ui("たくポケ", "Takupoke")),
-                                  ("links", ui("一覧", "Links"), ui("一覧", "Links")),
+                                  ("learning", ui("学習", "Learning"), ui("学習", "Learning")),
+                                  ("links", ui("学習", "Learning"), ui("リンク", "Links")),
                                   ("timetable", ui("時間割", "Timetable"), ui("時間割", "Timetable")),
                                   ("settings", ui("設定", "Settings"), ui("設定", "Settings"))] {
             // Tabs are chosen upright, where the shared tab contact is already checked.
-            tab(name)
+            if id == "links" { openLinks() } else { tab(name) }
             for (suffix, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
                 device.orientation = orientation
                 guard let layout = settledTabLayout(title: title, sideways: orientation == .landscapeLeft) else {

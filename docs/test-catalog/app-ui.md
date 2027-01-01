@@ -1,7 +1,7 @@
 # 通常画面・設定・実Switch・UI fixture・登録一覧
 
 対応関係・宣言名・実行方法のSHA-256：
-`8d86e2b69ae4c463597249f8cc2b04abe61e77ea317f080172a7121c2d14f23c`
+`634709dc0f44f225b5fbb8fd65669ba2f878f9a620d0c054020431c5255b41bb`
 
 環境：Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査
 
@@ -252,6 +252,8 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testFirstFailedSpecialDocumentsWarnOnHomeAndWeekAndOpenTheirDetails`
 - `testMergedCardsFromAllSources`
 - `testLessonSyllabusStaysOpenAndReturnsToTheLesson`
+- `testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks`
+- `testLearningTabAsksForTheClassUntilTheDepartmentIsKnown`
 - `testHomeAndTimetableDetailsCloseForSavedUpdatesButRemainDuringBusyWork`
 - `testHomeTimetableAndWeekCalendar`
 - `testChangedRoomInHomeWeekAndList`

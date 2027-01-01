@@ -3,7 +3,7 @@ import UIKit
 
 extension ApplicationChecks {
     func testNativeLocalizedTabRoutesKeepSchoolData() {
-        let links = ui("一覧", "Links")
+        let links = ui("リンク", "Links")
         let timetable = ui("時間割", "Timetable")
         captureLocalizedScreen("localized-home", title: ui("たくポケ", "Takupoke"))
         if NativeUILanguage.language == "en" {
@@ -12,7 +12,10 @@ extension ApplicationChecks {
             XCTAssertEqual(date.count, 1)
         }
 
-        tab(links)
+        let learning = ui("学習", "Learning")
+        tab(learning)
+        captureLocalizedScreen("localized-learning", title: learning)
+        openLinks()
         let schoolLink = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch
         XCTAssertTrue(schoolLink.waitForExistence(timeout: 10), app.debugDescription)
         captureLocalizedScreen("localized-links", title: links)

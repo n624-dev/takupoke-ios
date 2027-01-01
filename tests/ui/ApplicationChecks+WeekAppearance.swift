@@ -170,7 +170,7 @@ extension ApplicationChecks {
                 back(to: settings)
                 try assertYellowSettingsIcon(contrast: "standard")
                 try assertYellowTab(settings, identifier: "settings", appearance: "standard")
-                for (title, identifier) in [(ui("ホーム", "Home"), "home"), (ui("一覧", "Links"), "links")] {
+                for (title, identifier) in [(ui("ホーム", "Home"), "home"), (ui("学習", "Learning"), "learning")] {
                     tab(title)
                     try assertYellowTab(title, identifier: identifier, appearance: "standard")
                 }

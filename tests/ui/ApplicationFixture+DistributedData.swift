@@ -21,6 +21,7 @@ enum SimulatorDistributedDataFixture {
             if arguments.contains("--setup-file-list") {
                 items.append(link("fictional-file-list", OneDriveSetupView.fileListLabel, color: "purple", order: 9))
             }
+            if arguments.contains("--syllabus-pages") { items.append(link("fictional-link-f", "架空リンクF", color: "teal", order: 5)) }
             // #252: the iPad check needs several rows to observe the link columns.
             if arguments.contains("--link-columns") {
                 items += ["B", "C", "D"].enumerated().map { index, letter in
@@ -43,6 +44,32 @@ enum SimulatorDistributedDataFixture {
                              teachers: mapped ? ["架空教員A 甲"] : [])])])
     }
 
+    /// Whether the syllabus the app shows is distributed. Without these arguments the API answers 404.
+    private static var showsSyllabus: Bool { arguments.contains("--syllabus-pages") || arguments.contains("--syllabus-browser-fixture") }
+
+    /// The syllabus of one department. `--syllabus-browser-fixture` leaves the lessons without their subject.
+    static func department(_ id: String, schoolYear: Int) -> SyllabusDepartmentData {
+        let empty = SyllabusDepartmentData.Table(columns: [], rows: [])
+        func subject(_ code: String, _ name: String, grade: Int, category: String = "架空専門", requirement: String = "必修") -> SyllabusDepartmentData.Subject {
+            .init(subjectCode: code, linkParameter: "subject_code", linkYear: schoolYear, name: name, category: category,
+                  requirement: requirement, grades: [grade], teachers: ["架空教員A"], creditType: "履修単位", credits: 2, term: "通年",
+                  weeklyHours: "", classFormat: "講義", overview: "架空の概要です。", method: "架空の進め方です。", notes: "架空の注意点です。",
+                  textbook: "架空の教科書", goals: "1. 架空の目標\n2. 架空の応用",
+                  plan: (1...16).map { week in
+                      .init(term: week <= 8 ? "前期" : "後期", quarter: week <= 8 ? "1stQ" : "3rdQ", week: "\(week)週",
+                            content: "架空の内容\(week)", goal: week == 8 ? "" : "架空の目標\(week)を説明できる。")
+                  },
+                  evaluation: .init(columns: ["試験", "課題", "", "合計"], rows: [.init(name: "架空の評価割合", values: ["80", "20", "", "100"])]),
+                  rubric: code == "F101" ? .init(columns: ["標準的な到達レベル", "未到達レベル"],
+                                                rows: [.init(name: "架空の評価項目", values: ["架空の問題を自分の言葉で説明しながら解くことができる。", "架空の問題を解けない。"])]) : empty)
+        }
+        let lessons = arguments.contains("--syllabus-browser-fixture") ? "架空未掲載科目" : "架空科目A"
+        return SyllabusDepartmentData(schemaVersion: 3, schoolId: 1, departmentId: id, openingYear: schoolYear, subjects: [
+            subject("F101", lessons, grade: 3), subject("F102", "架空科目F", grade: 3, category: "架空一般", requirement: "選択"),
+            subject("F103", "架空二年科目", grade: 2), subject("F104", "架空一年科目", grade: 1),
+        ].filter { $0.grades != [1] || ["49", "50", "51"].contains(id) })
+    }
+
     static func seed(_ base: URL, schoolYear: Int) throws {
         let root = base.appendingPathComponent("LinksAPI")
         for access in [LinkAccess.everyone, .campus] {
@@ -60,13 +87,16 @@ enum SimulatorDistributedDataFixture {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("current.json")
         if arguments.contains("--syllabus-browser-fixture") {
-            // A department is chosen but the syllabus was never downloaded.
+            // A department is chosen in Settings, and its syllabus has no subject for the lessons.
             UserDefaults.standard.set("37", forKey: SyllabusLinkPolicy.storageKey)
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         } else {
             let data = try syllabus(schoolYear: schoolYear, mapped: arguments.contains("--mapped-names")).validated()
             try JSONEncoder().encode(SavedSyllabus(revision: String(repeating: "S", count: 43), fetchedAt: Date(), data: data)).write(to: file)
         }
+        // The department itself is fetched from the fixture's API, as on a first start.
+        let department = directory.appendingPathComponent("Department")
+        if FileManager.default.fileExists(atPath: department.path) { try FileManager.default.removeItem(at: department) }
     }
 
     static func reply(to transport: URLProtocol) -> Bool {
@@ -74,7 +104,7 @@ enum SimulatorDistributedDataFixture {
         guard let url = request.url, url.host == "fixture.example.test", request.httpMethod == "GET",
               request.value(forHTTPHeaderField: "Authorization") == nil else { return false }
         let parts = url.path.split(separator: "/").map(String.init)
-        guard parts.first == "v2" else { return false }
+        guard parts.first == "v2" || parts.starts(with: ["v3", "syllabus"]) else { return false }
         func answer(_ status: Int, _ headers: [String: String] = [:], _ body: Data = Data()) -> Bool {
             var headers = headers
             if status != 304 { headers["Content-Length"] = String(body.count) }
@@ -90,6 +120,12 @@ enum SimulatorDistributedDataFixture {
         }
         let tag = "\"" + newRevision + "\"", installed = request.value(forHTTPHeaderField: "If-None-Match")
         let headers = ["Content-Type": "application/json", "ETag": tag, "X-Links-Revision": newRevision, "X-Syllabus-Revision": newRevision]
+        if parts.first == "v3" {
+            guard showsSyllabus, parts.count >= 3, !outsideSchool else { return answer(404) }
+            if parts.last == "revision" { return installed == tag ? answer(304, ["ETag": tag]) : answer(200, ["ETag": tag]) }
+            do { return answer(200, headers, try JSONEncoder().encode(department(parts[2], schoolYear: SchoolDate.today().schoolYear))) }
+            catch { return answer(503) }
+        }
         do {
             switch path {
             case "links/public/revision", "links/campus/revision", "syllabus/revision":

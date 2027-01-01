@@ -27,19 +27,19 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 |---|---:|---|
 | [時間割変更・曜日・行除外・原文保持](test-catalog/xlsx.md) | 110 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [原本取得・更新・保存・File Provider](test-catalog/material.md) | 80 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
-| [ローカルDB・移行・半期削除](test-catalog/database.md) | 47 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
+| [ローカルDB・移行・半期削除](test-catalog/database.md) | 48 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [日本時間・学校年度・日付表示](test-catalog/date.md) | 19 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [リンク・検索・設定保持](test-catalog/links.md) | 35 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [正式名称・教室の凡例・学校アカウントの認証](test-catalog/mapping.md) | 95 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [学校行事API・年度別保存](test-catalog/events.md) | 68 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [カウントダウン・日付・通知・保存](test-catalog/countdown.md) | 67 | Linux Swift／iOS 26.5・27.0シミュレータ |
-| [時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス](test-catalog/timetable.md) | 216 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス](test-catalog/timetable.md) | 230 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [試験・返却PDF](test-catalog/special.md) | 106 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [Strict PDF・文字・位置・罫線](test-catalog/pdf.md) | 140 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 234 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [確認訂正・画像比較・入力変更・実操作](test-catalog/manual.md) | 148 | Apple iOS26/27＋Linux契約検査。実機・モデル品質は別確認 |
 | [通知許可・実配信・設定・バックグラウンド](test-catalog/notifications.md) | 61 | Apple iOS26/27 UI＋Native。自然なバックグラウンドは実機限定 |
-| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 374 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
+| [通常画面・設定・実Switch・UI fixture・登録一覧](test-catalog/app-ui.md) | 376 | Apple iOS26/27。LinuxはPython契約検査と生成Swiftの構文検査 |
 | [ファイル選択・再選択・背景・キャンセル](test-catalog/picker.md) | 33 | Apple iOS26/27 UI＋Nativeレイアウト |
 | [シミュレーター失敗時の画面記録](test-catalog/simulator-failure-screenshot.md) | 54 | macOS Simulator。Linuxは架空コマンドによる撮影・削除順とログの検査 |
 | [警告・エラーの実画面・撮影・直接レビュー](test-catalog/ui-warning-evidence.md) | 195 | Apple iOS 26.5／27.0 Simulator。Linuxは架空のxcresult出力・manifest・画像・公開判定の契約検査。 |

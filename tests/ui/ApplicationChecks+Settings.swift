@@ -547,7 +547,7 @@ extension ApplicationChecks {
 
     func testEmptyDataCanBeConfigured() {
         let home = ui("たくポケ", "Takupoke"), settings = ui("設定", "Settings")
-        let links = ui("一覧", "Links"), hidden = ui("非表示のリンク", "Hidden Links")
+        let links = ui("リンク", "Links"), hidden = ui("非表示のリンク", "Hidden Links")
         let timetable = ui("時間割", "Timetable"), events = ui("学校行事", "School Events")
         let countdown = ui("カウントダウン", "Countdown"), files = ui("時間割ファイル", "Timetable Files")
         func captureEmptyText(_ id: String, _ text: String, on page: String) {
@@ -559,7 +559,7 @@ extension ApplicationChecks {
         XCTAssertTrue(selectClass.isEnabled && selectClass.isHittable, app.debugDescription)
         captureWarningEvidence("localized-empty-home-class", anchor: selectClass)
 
-        tab(links)
+        openLinks()
         // No sign-in is needed for the links, so the first launch already shows them.
         captureWarningEvidence("localized-first-links", anchor: visible(app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH %@", "架空リンクA")).firstMatch, navigation: links))
@@ -768,7 +768,7 @@ extension ApplicationChecks {
         XCTAssertTrue(app.buttons.matching(predicate).firstMatch.exists, app.debugDescription)
     }
     func testLinkPreferencesSurviveRelaunch() {
-        tab("一覧")
+        openLinks()
         let linkName = "架空リンクA"
         let link = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", linkName)).firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 10), app.debugDescription)
@@ -776,8 +776,8 @@ extension ApplicationChecks {
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-fixture" }
         launchReady()
-        XCTAssertTrue(app.tabBars.buttons["一覧"].waitForExistence(timeout: 30))
-        tab("一覧")
+        XCTAssertTrue(app.tabBars.buttons["学習"].waitForExistence(timeout: 30))
+        openLinks()
         let restored = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", linkName)).firstMatch
         XCTAssertTrue(restored.waitForExistence(timeout: 10))
         linkContextAction(restored, title: "お気に入りに追加")
@@ -813,12 +813,12 @@ extension ApplicationChecks {
         }
         tapBrowserClose(close)
         XCTAssertTrue(browser.waitForNonExistence(timeout: 10))
-        let list = app.navigationBars["一覧"]
+        let list = app.navigationBars["リンク"]
         XCTAssertTrue(list.waitForExistence(timeout: 10))
         XCTAssertTrue(list.isHittable)
     }
     private func linkContextAction(_ link: XCUIElement, title: String) {
-        let bar = app.navigationBars["一覧"]
+        let bar = app.navigationBars["リンク"]
         let tabs = app.tabBars.firstMatch
         recoveryScreenshot("link-context-before-" + title)
         // Bound existence separately. A predicate with seven AX queries can
@@ -971,12 +971,12 @@ extension ApplicationChecks {
     }
 
     func testDistributedFailuresKeepSavedDataAndClearAfterRetry() {
-        let links = ui("一覧", "Links")
+        let links = ui("リンク", "Links")
         let retained = ui("保存済みの一覧を表示しています。", "Showing the saved links.")
         let status = ui("ステータス", "Status")
         let failure = ui("情報を更新できませんでした。現在の状況は未確認です。", "Unable to update the information. The current status is unchecked.")
 
-        tab(links)
+        openLinks()
         screen(links)
         captureWarningEvidence("links-network-failed-cached", anchor: requireWarning(retained, screen: links))
         let retry = visible(app.buttons[ui("再試行", "Retry")], navigation: links)
@@ -1007,7 +1007,7 @@ extension ApplicationChecks {
 
         app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--warning-network-failure" }
         launchReady()
-        tab(links)
+        openLinks()
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", retained)).firstMatch.exists)
         let savedLink = app.collectionViews.buttons.matching(
             NSPredicate(format: "label BEGINSWITH %@", "架空リンクA"))
@@ -1332,12 +1332,12 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testLinksCacheAndPreferencesWarningsRemainDistinct() {
-        let list = ui("一覧", "Links")
+        let list = ui("リンク", "Links")
         let storedReadFailure = ui("保存済みの一覧を読み込めませんでした。", "Unable to load the saved links.")
         let preferencesFailure = ui("一覧の設定を読み込めませんでした。保存済みの設定は変更していません。", "Unable to load the links settings. Saved settings are unchanged.")
         let recovered = ui("読み取れた一覧設定を引き継ぎ、元の設定を端末に保全しました。", "Recovered links settings are in use. The original settings are kept on this device.")
 
-        tab(list)
+        openLinks()
         captureWarningEvidence("links-preferences-unreadable", anchor: requireWarning(preferencesFailure, screen: list))
         captureWarningEvidence("links-cache-unreadable", anchor: requireWarning(storedReadFailure, screen: list))
         let acquire = app.buttons[ui("再試行", "Retry")]
@@ -1348,7 +1348,7 @@ extension ApplicationChecks {
         }
         app.launchArguments.append("--warning-links-preferences-recoverable")
         launchReady()
-        tab(list)
+        openLinks()
         captureWarningEvidence("links-preferences-partially-recovered", anchor: requireWarning(recovered, screen: list))
         tap(ui("一覧の個人設定を再読み込み", "Reload Links Preferences"))
         XCTAssertTrue(app.staticTexts[recovered].waitForNonExistence(timeout: 10), app.debugDescription)
@@ -1360,7 +1360,7 @@ extension ApplicationChecks {
     }
 
     func testUnhandledLinkAndBundleErrorsShowTheirOwnMessages() {
-        tab(ui("一覧", "Links"))
+        openLinks()
         let target = visible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空リンクA")).firstMatch)
         XCTAssertTrue(target.isHittable, app.debugDescription)
         target.tap()
@@ -1371,7 +1371,7 @@ extension ApplicationChecks {
         captureWarningEvidence("links-open-app-failed", anchor: guidance, viewport: app.frame)
         failure.buttons[ui("閉じる", "Close")].tap()
         XCTAssertTrue(failure.waitForNonExistence(timeout: 10), app.debugDescription)
-        screen(ui("一覧", "Links"))
+        screen(ui("リンク", "Links"))
 
         tab(ui("設定", "Settings"))
         tap(ui("このアプリについて", "About"))
@@ -1498,10 +1498,10 @@ extension ApplicationChecks {
 
 extension ApplicationChecks {
     func testFirstAcquisitionFailureOpensRecoveryFromListAndSetup() {
-        let list = ui("一覧", "Links"), data = ui("リンク・シラバス・授業時刻", "Data & Updates")
+        let list = ui("リンク", "Links"), data = ui("リンク・シラバス・授業時刻", "Data & Updates")
         let network = ui("一覧を取得できませんでした。通信状態を確認して再試行してください。",
                          "Unable to download the links. Check your connection and retry.")
-        tab(list)
+        openLinks()
         let warnings = app.collectionViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", network))
         let warning = visible(warnings.element, navigation: list, matchingSnapshot: {
             $0.elementType == .staticText && $0.label.contains(network)
@@ -1518,7 +1518,7 @@ extension ApplicationChecks {
         app.launchArguments.append("--warning-authentication-failure")
         launchReady()
         // The links recover without a sign-in, although the school account is refused.
-        tab(list)
+        openLinks()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "架空リンクA")).firstMatch
             .waitForExistence(timeout: 15), app.debugDescription)
         tab(ui("設定", "Settings"))
@@ -1537,13 +1537,13 @@ extension ApplicationChecks {
 extension ApplicationChecks {
     /// The campus-only links need the school network once; the app asks for no sign-in and opens no browser.
     func testCampusLinksAppearAtSchoolAndStayAwayFromIt() {
-        let list = ui("一覧", "Links"), account = ui("リンク・シラバス・授業時刻", "Data & Updates"), detail = ui("リンク一覧", "Links")
+        let list = ui("リンク", "Links"), account = ui("リンク・シラバス・授業時刻", "Data & Updates"), detail = ui("リンク一覧", "Links")
         let hint = ui("学内ネットワークに接続すると、学内限定のリンクも表示されます。", "Connect to the school network to see campus-only links as well.")
         func link(_ title: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         }
 
-        tab(list)
+        openLinks()
         XCTAssertTrue(visible(link("架空リンクA"), navigation: list).exists)
         captureWarningEvidence("links-outside-school", anchor: visible(app.staticTexts[hint], navigation: list))
         XCTAssertFalse(link("架空学内リンク").exists)
@@ -1551,7 +1551,7 @@ extension ApplicationChecks {
         tab(ui("設定", "Settings"))
         tap(ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))
         screen(account)
-        // By its whole label: the English tab is also called "Links".
+        // By its whole label: other rows start with the same word.
         visible(app.buttons["\(detail), \(ui("更新確認済み", "Up to Date"))"], navigation: account).tap()
         let reason = requireWarning(ui("学内ネットワークに接続すると、学内限定のリンクを自動で取得します。",
                                        "Campus-only links are downloaded automatically when you connect to the school network."), screen: detail)
@@ -1559,7 +1559,7 @@ extension ApplicationChecks {
 
         app.launchArguments.removeAll { $0 == "--reset-fixture" || $0 == "--outside-school" }
         launchReady()
-        tab(list)
+        openLinks()
         let campus = link("架空学内リンク")
         XCTAssertTrue(campus.waitForExistence(timeout: 15), app.debugDescription)
         captureWarningEvidence("links-at-school", anchor: visible(app.staticTexts["架空の説明"], navigation: list))
@@ -1567,7 +1567,7 @@ extension ApplicationChecks {
 
         app.launchArguments.append("--outside-school")
         launchReady()
-        tab(list)
+        openLinks()
         XCTAssertTrue(visible(link("架空リンクA"), navigation: list).exists)
         XCTAssertTrue(visible(campus, navigation: list).exists, "The saved campus-only links stay")
         XCTAssertFalse(app.staticTexts[hint].exists)

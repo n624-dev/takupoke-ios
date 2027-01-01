@@ -21,6 +21,19 @@ extension ApplicationChecks {
         guard pressNativeTabIcon(title, in: app, timeout: 45) else { return }
         requireSelectedTab(title)
     }
+    /// Opens the links in the Learning tab. They stay open there while another tab is shown.
+    func openLinks() {
+        let learning = ui("学習", "Learning"), links = ui("リンク", "Links")
+        guard pressNativeTabIcon(learning, in: app, timeout: 45) else { return }
+        guard waitForSelectedNativeTab(learning, in: app, timeout: 45) else {
+            XCTFail("Native tab tap did not select the Learning tab: " + app.debugDescription)
+            return
+        }
+        if !app.navigationBars[links].waitForExistence(timeout: 2) {
+            visible(app.buttons["learning-links"], navigation: learning).tap()
+        }
+        screen(links)
+    }
     func requireSelectedTab(_ title: String) {
         let destination = title == ui("ホーム", "Home") ? ui("たくポケ", "Takupoke") : title
         guard waitForSelectedNativeTab(title, in: app, timeout: 45) else {
