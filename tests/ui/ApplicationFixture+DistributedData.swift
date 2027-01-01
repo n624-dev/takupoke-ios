@@ -53,19 +53,23 @@ enum SimulatorDistributedDataFixture {
     /// The syllabus of one department. `--syllabus-browser-fixture` leaves the lessons without their subject.
     static func department(_ id: String, schoolYear: Int) -> SyllabusDepartmentData {
         let empty = SyllabusDepartmentData.Table(columns: [], rows: [])
+        let plan = (1...16).map { (week: Int) -> SyllabusDepartmentData.PlanRow in
+            let first = week <= 8
+            return .init(term: first ? "前期" : "後期", quarter: first ? "1stQ" : "3rdQ", week: "\(week)週",
+                         content: "架空の内容\(week)", goal: week == 8 ? "" : "架空の目標\(week)を説明できる。")
+        }
+        let evaluation = SyllabusDepartmentData.Table(
+            columns: ["試験", "課題", "", "合計"], rows: [.init(name: "架空の評価割合", values: ["80", "架空の一行目\n架空の二行目", "", "100"])])
+        let rubric = SyllabusDepartmentData.Table(
+            columns: ["標準的な到達レベル", "未到達レベル"],
+            rows: [.init(name: "架空の評価項目", values: ["架空の問題を自分の言葉で説明しながら解くことができる。", "架空の問題を解けない。"])])
+        let altered = ["F101": ["teachers", "overview", "plan", "goals", "notes"], "F102": ["category"]]
         func subject(_ code: String, _ name: String, grade: Int, category: String = "架空専門", requirement: String = "必修") -> SyllabusDepartmentData.Subject {
             .init(subjectCode: code, linkParameter: "subject_code", linkYear: schoolYear, name: name, category: category,
                   requirement: requirement, grades: [grade], teachers: ["架空教員A"], creditType: "履修単位", credits: 2, term: "通年",
                   weeklyHours: "", classFormat: "講義", overview: "架空の概要です。", method: "架空の進め方です。", notes: "架空の注意点です。",
                   textbook: "架空の教科書", goals: "1. 架空の目標\n2. 架空の応用",
-                  plan: (1...16).map { week in
-                      .init(term: week <= 8 ? "前期" : "後期", quarter: week <= 8 ? "1stQ" : "3rdQ", week: "\(week)週",
-                            content: "架空の内容\(week)", goal: week == 8 ? "" : "架空の目標\(week)を説明できる。")
-                  },
-                  evaluation: .init(columns: ["試験", "課題", "", "合計"], rows: [.init(name: "架空の評価割合", values: ["80", "架空の一行目\n架空の二行目", "", "100"])]),
-                  rubric: code == "F101" ? .init(columns: ["標準的な到達レベル", "未到達レベル"],
-                                                rows: [.init(name: "架空の評価項目", values: ["架空の問題を自分の言葉で説明しながら解くことができる。", "架空の問題を解けない。"])]) : empty,
-                  alteredFields: code == "F101" ? ["teachers", "overview", "plan", "goals", "notes"] : code == "F102" ? ["category"] : [])
+                  plan: plan, evaluation: evaluation, rubric: code == "F101" ? rubric : empty, alteredFields: altered[code] ?? [])
         }
         let lessons = arguments.contains("--syllabus-browser-fixture") ? "架空未掲載科目" : "架空科目A"
         return SyllabusDepartmentData(schemaVersion: 3, schoolId: 1, departmentId: id, openingYear: schoolYear, subjects: [

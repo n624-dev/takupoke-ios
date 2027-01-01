@@ -22,7 +22,8 @@ struct SyllabusDepartmentService {
             .checkRevision(installed: installed, path: "v3/syllabus/\(departmentID)/revision", inspect: {
                 openingYear = Self.openingYear($0.value(forHTTPHeaderField: "X-Syllabus-Year"))
             }, failure: { status, _ in
-                status == 404 ? NotDistributed() : SyllabusError.unavailable
+                if status == 404 { return NotDistributed() }
+                return SyllabusError.unavailable
             })
         return (result, openingYear)
     }

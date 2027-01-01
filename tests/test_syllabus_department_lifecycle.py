@@ -123,6 +123,7 @@ final class DepartmentTransport: URLProtocol, @unchecked Sendable {
         Transport.status = 503
         await model.refresh(force: true)
         check(!model.failed && model.message == nil, "a failed question is not shown")
+        check(Transport.take() == [sample + "/revision"], "it is asked once")
         Transport.status = 200
 
         // A chosen class is followed at once.

@@ -1,3 +1,13 @@
+## 学科のシラバスのLinuxテストが、アプリのコードの型の不一致でコンパイルできない（2027-01-02）
+
+`fe2639bf`、[実行 53164355197](https://github.com/n624-dev/takupoke-ios/actions/runs/53164355197) の `Python tests / others-2`（Linux）。270件中1件だけの失敗。
+
+- `test_the_syllabus_follows_the_department_and_keeps_usable_data`：`SyllabusDepartmentService.swift:28:33`（テスト用の写しの行番号）で `result values in '? :' expression have mismatching types 'SyllabusDepartmentService.NotDistributed' and 'SyllabusError'`。404のときだけ別のエラーを返す閉じた式で、`? :` の両側の型が違っていた。テストの中の確認は一度も動いていない。
+- 照合：`mismatching types|コンパイル|型検査`。#220・#247 と同じく、構文だけの検査では型の不一致が見つからない。今回の型の組み合わせと同じ記録はなかった。
+- 対応：`if` と `return` に分けた。返すエラーは同じ。学科のシラバスの取得・保存・画面のほかの `? :` は両側の型がそろっていることを読んで確かめた。
+- あわせて見つけた誤り：同じテストは、直前の失敗の確認で送った要求を記録から除かずに次の回数を比べていて、コンパイルできても失敗した。その要求が1回だけであることを確かめてから次へ進むようにした。
+- 修正後の実行は未確認。
+
 ## 短いCI 51980892665 の失敗（2026-12-27）
 
 `ac28ca42`、[実行 51980892665](https://github.com/n624-dev/takupoke-ios/actions/runs/51980892665)。どれもアプリではなくテスト側を直した。Macでは [実行 52049202635](https://github.com/n624-dev/takupoke-ios/actions/runs/52049202635)（`0f3ce3f0`）で4件とも通った。この実行では、記録で確かめられた範囲で7件のテストが2回目で成功した（アプリの起動の失敗、画面の応答や撮影の時間切れなど）。アプリの不具合を示す記録はなく、原因は確定していない。
