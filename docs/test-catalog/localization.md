@@ -1,7 +1,7 @@
 # 日本語・英語の文言、OS言語選択、実画面と配布リソース
 
 対応関係・宣言名・実行方法のSHA-256：
-`0cd65be9386b9e6fe5c7f59f91faf1c1d969f18d95990f8d9ccd21706f088590`
+`56d6165a1f626eb298135456ee56b7f9b144426195ddbc3bbcfd59461ad0efd5`
 
 環境：Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。
 
@@ -28,6 +28,7 @@ bash tools/test-manual-ui.sh
 - `test_plural_forms_require_singular_plural_and_original_numeric_types`
 - `test_multiple_plural_variables_have_distinct_correct_positions`
 - `test_english_glossary_american_spelling_and_missing_localizations`
+- `test_labels_quoted_from_the_public_syllabus_keep_its_words`
 - `test_duplicate_json_keys_are_rejected`
 - `test_literal_audit_covers_localizable_verbatim_and_state_inputs`
 - `test_compiled_resources_require_native_fallback_identity_and_both_languages`

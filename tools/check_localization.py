@@ -119,17 +119,20 @@ def glossary(path):
     entries = []
     concepts = False
     in_glossary = False
+    # Labels quoted from the public site keep its words; None marks them.
+    aliases = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line == "## 英語統一用語集":
             in_glossary = True
         if in_glossary and line.startswith("### "):
             concepts = line == "### 同じ概念に使わない語"
+            aliases = None if line == "### シラバスの項目" else []
         if in_glossary and line.startswith("| "):
             cells = [cell.strip().strip('`') for cell in line.strip('|').split('|')]
             if len(cells) == 3 and cells[0] not in ("概念", "日本語"):
                 entries.append((cells[0], cells[1], re.split(r"[、,] *", cells[2])))
             elif len(cells) == 2 and cells[0] != "日本語":
-                entries.append((cells[0], cells[1], []))
+                entries.append((cells[0], cells[1], aliases))
     return entries
 
 
@@ -143,6 +146,8 @@ def english_errors(key, value, terms):
         yield "English app-owned translation contains Japanese text"
     for word in ENGLISH_SPELLING.findall(value):
         yield f"use American spelling in {word!r}"
+    if any(aliases is None and source == key and value == preferred for source, preferred, aliases in terms):
+        return
     for source, preferred, aliases in terms:
         if not aliases:
             if source == key and value != preferred:

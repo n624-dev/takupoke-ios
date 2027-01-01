@@ -119,9 +119,15 @@ enum SyllabusLookup {
 
     /// A grade as the public site writes it: the advanced course counts its own years.
     static func gradeName(_ grade: Int, departmentID: String) -> String {
-        departmentID == "38"
-            ? String.localizedStringWithFormat(NSLocalizedString("専%lld", comment: "Year of study in the advanced course, on the syllabus pages. Argument is the year."), grade)
-            : String.localizedStringWithFormat(NSLocalizedString("%lld年", comment: "Year group in a class selector. Argument is the year of study."), grade)
+        // Two strings, because English writes the years as ordinals.
+        switch (departmentID, grade) {
+        case ("38", 1):
+            return NSLocalizedString("専1", comment: "Year of study in the advanced course, as the English pages of the KOSEN Web Syllabus write it.")
+        case ("38", 2):
+            return NSLocalizedString("専2", comment: "Year of study in the advanced course, as the English pages of the KOSEN Web Syllabus write it.")
+        default:
+            return String.localizedStringWithFormat(NSLocalizedString("%lld年", comment: "Year group in a class selector. Argument is the year of study."), grade)
+        }
     }
 
     static func destination(subject: String, className: String, library: SyllabusLibrary) -> SyllabusDestination {

@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`31fd0788676ded0b90773f9fa0f1089d0e1236c07c61bea5c7821d02d9eacd9f`
+`006a0bcb51255ce6583fe1b266e53cb61dbf2b648cf978ee28c1c7b7909f2026`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -275,6 +275,7 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `test_the_syllabus_follows_the_department_and_keeps_usable_data`
 - `test_every_field_has_its_note_and_no_value_is_cut_to_one_line`
 - `test_every_grade_is_named_by_its_department`
+- `test_the_english_items_are_those_of_the_public_site`
 - `test_settings_and_status_follow_the_shown_syllabus`
 - `test_the_two_entries_of_the_learning_tab_are_separate_buttons`
 - `test_the_note_of_a_category_stands_in_its_heading`

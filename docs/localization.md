@@ -120,6 +120,29 @@
 | 次の週 | Next Week |
 | 週を選ぶ | Select Week |
 
+### シラバスの項目
+
+出典は[高専Webシラバス](https://syllabus.kosen-k.go.jp/)の英語表示です。別の訳に言い換えません。「学習」タブのシラバスだけで使い、ほかの画面の用語は変えません。下の「用語の統一規則」より、この表を優先します。
+
+| 日本語 | 英語 |
+|---|---|
+| 科目番号 | Course Code |
+| 単位 | Credits |
+| 開設期 | Term |
+| 週時間数 | Classes per Week |
+| 授業形態 | Class Format |
+| 担当教員 | Instructor |
+| 概要 | Outline |
+| 教科書 | Textbook and/or Teaching Materials |
+| 授業計画 | Course Plan |
+| 割合 | Evaluation Method and Weight (%) |
+| 到達目標 | Course Objectives |
+| ルーブリック | Rubric |
+| 進め方 | Style |
+| 注意点 | Notice |
+| 専1 | Adv. 1st |
+| 専2 | Adv. 2nd |
+
 ### 操作関連
 
 | 日本語 | 英語 |

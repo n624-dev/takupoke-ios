@@ -1,4 +1,5 @@
 """Run the actual model and service of the shown syllabus with fictional responses."""
+import json
 import os
 from pathlib import Path
 import re
@@ -305,6 +306,28 @@ class SyllabusScreenSourceTests(unittest.TestCase):
         self.assertEqual(view.count("SyllabusText.grades(entry)"), 2)
         self.assertNotIn(")年", view)
         self.assertIn("ownGrade: scope.gradeInDepartment", view)
+
+    def test_the_english_items_are_those_of_the_public_site(self):
+        strings = json.loads(self.source("Localizable.xcstrings"))["strings"]
+        for key, english in {
+            "科目番号": "Course Code",
+            "単位": "Credits",
+            "開設期": "Term",
+            "週時間数": "Classes per Week",
+            "授業形態": "Class Format",
+            "担当教員": "Instructor",
+            "概要": "Outline",
+            "教科書": "Textbook and/or Teaching Materials",
+            "授業計画": "Course Plan",
+            "割合": "Evaluation Method and Weight (%)",
+            "到達目標": "Course Objectives",
+            "ルーブリック": "Rubric",
+            "進め方": "Style",
+            "注意点": "Notice",
+            "専1": "Adv. 1st", "専2": "Adv. 2nd",
+        }.items():
+            with self.subTest(key=key):
+                self.assertEqual(strings[key]["localizations"]["en"]["stringUnit"]["value"], english)
 
     def test_settings_and_status_follow_the_shown_syllabus(self):
         settings = self.source("SettingsView.swift")

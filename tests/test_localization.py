@@ -155,6 +155,13 @@ private extension Array {{
         self.assertFalse(self.catalog(key, unit(key), unit("Check the classes included in “全.”")))
         self.assertTrue(self.catalog(key, unit(key), unit("Check the classes included in “全” and 名前.")))
 
+    def test_labels_quoted_from_the_public_syllabus_keep_its_words(self):
+        self.assertFalse(self.catalog("担当教員", unit("担当教員"), unit("Instructor")))
+        self.assertTrue(self.catalog("担当教員", unit("担当教員"), unit("Teacher")))
+        # Only those labels: every other text follows the common terms.
+        self.assertTrue(self.catalog("担当教員を表示", unit("担当教員を表示"), unit("Show Instructor")))
+        self.assertTrue(self.catalog("教員", unit("教員"), unit("Instructor")))
+
     def test_duplicate_json_keys_are_rejected(self):
         path = self.root / "Localizable.xcstrings"
         path.write_text('{"sourceLanguage":"ja","sourceLanguage":"en"}', encoding="utf-8")

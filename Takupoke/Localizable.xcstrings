@@ -13149,19 +13149,36 @@
         }
       }
     },
-    "専%lld": {
-      "comment": "Year of study in the advanced course, on the syllabus pages. Argument is the year.",
+    "専1": {
+      "comment": "Year of study in the advanced course, as the English pages of the KOSEN Web Syllabus write it.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Advanced Course Year %lld"
+            "value": "Adv. 1st"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "専%lld"
+            "value": "専1"
+          }
+        }
+      }
+    },
+    "専2": {
+      "comment": "Year of study in the advanced course, as the English pages of the KOSEN Web Syllabus write it.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adv. 2nd"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "専2"
           }
         }
       }
@@ -27143,7 +27160,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subject Number"
+            "value": "Course Code"
           }
         },
         "ja": {
@@ -27211,7 +27228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Weekly Hours"
+            "value": "Classes per Week"
           }
         },
         "ja": {
@@ -27228,7 +27245,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lesson Format"
+            "value": "Class Format"
           }
         },
         "ja": {
@@ -27245,7 +27262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teachers"
+            "value": "Instructor"
           }
         },
         "ja": {
@@ -27262,7 +27279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overview"
+            "value": "Outline"
           }
         },
         "ja": {
@@ -27279,7 +27296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Textbook"
+            "value": "Textbook and/or Teaching Materials"
           }
         },
         "ja": {
@@ -27296,7 +27313,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lesson Plan"
+            "value": "Course Plan"
           }
         },
         "ja": {
@@ -27347,7 +27364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Methods"
+            "value": "Style"
           }
         },
         "ja": {
@@ -27364,7 +27381,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Points to Note"
+            "value": "Notice"
           }
         },
         "ja": {
@@ -27381,7 +27398,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Weighting"
+            "value": "Evaluation Method and Weight (%)"
           }
         },
         "ja": {
@@ -27398,7 +27415,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Goals"
+            "value": "Course Objectives"
           }
         },
         "ja": {

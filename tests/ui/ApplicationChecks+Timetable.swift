@@ -371,6 +371,8 @@ extension ApplicationChecks {
             let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
             captureWarningEvidence(capture, anchor: visible(shown, navigation: title))
             if identifier == "syllabus-evaluation" {
+                // The percent sign of the English heading is shown as it is.
+                _ = visible(app.staticTexts[ui("割合", "Evaluation Method and Weight (%)")], navigation: title, searchEarlierRows: true)
                 // Both lines of a value are shown, not only announced.
                 func cell(_ text: String) -> XCUIElement {
                     visible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch, navigation: title)
@@ -416,11 +418,11 @@ extension ApplicationChecks {
         let name = app.staticTexts["syllabus-subject-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10) && name.label == "架空科目A", app.debugDescription)
         // The fixture leaves the weekly hours blank.
-        XCTAssertFalse(app.staticTexts[ui("週時間数", "Weekly Hours")].exists)
+        XCTAssertFalse(app.staticTexts[ui("週時間数", "Classes per Week")].exists)
         captureWarningEvidence("syllabus-subject", anchor: name)
         requireNote(under: "架空教員A", on: details, count: 2)
         requireNote(under: "架空の概要です。", on: details, count: 2)
-        openPage("syllabus-plan", ui("授業計画", "Lesson Plan"), showing: "架空の内容1", altered: "架空の内容8", capture: "syllabus-plan")
+        openPage("syllabus-plan", ui("授業計画", "Course Plan"), showing: "架空の内容1", altered: "架空の内容8", capture: "syllabus-plan")
         openPage("syllabus-evaluation", ui("評価", "Evaluation"), showing: "架空の評価", altered: "架空の目標", capture: "syllabus-evaluation")
         openPage("syllabus-method", ui("進め方・注意点", "Methods and Notes"), showing: "架空の進め方", altered: "架空の注意点です。", capture: "syllabus-method")
         XCTAssertTrue(visible(app.buttons["syllabus-web"], navigation: details).isHittable, app.debugDescription)

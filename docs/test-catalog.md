@@ -33,7 +33,7 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [正式名称・教室の凡例・学校アカウントの認証](test-catalog/mapping.md) | 95 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [学校行事API・年度別保存](test-catalog/events.md) | 68 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [カウントダウン・日付・通知・保存](test-catalog/countdown.md) | 67 | Linux Swift／iOS 26.5・27.0シミュレータ |
-| [時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス](test-catalog/timetable.md) | 238 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
+| [時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス](test-catalog/timetable.md) | 239 | Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測） |
 | [試験・返却PDF](test-catalog/special.md) | 106 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [Strict PDF・文字・位置・罫線](test-catalog/pdf.md) | 140 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
 | [PDF復旧・OCR・構造・Validator・端末内Provider](test-catalog/recovery.md) | 234 | Linux Swift／Apple Native（PDFKit・VisionはApple限定） |
@@ -56,4 +56,4 @@ CIはpushのbefore、PRのbase、手動実行ではHEADの親を比較する。
 | [従来型Vision・原画素4倍反復の認識器探索](test-catalog/ocr-legacy-line-screen.md) | 5 | Linux比較器／Mac SDK26 Native Vision（研究専用） |
 | [原教室コード・英語専用VisionとEnglishV1の独立比較](test-catalog/ocr-code-english-screen.md) | 14 | Linux契約検査／Mac SDK26 Native Vision（研究専用） |
 | [ステータス・公開監視情報・取消表示](test-catalog/status.md) | 123 | Linux Swift（状態判定）／Apple iOS26/27（画面・通信） |
-| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 116 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |
+| [日本語・英語の文言、OS言語選択、実画面と配布リソース](test-catalog/localization.md) | 117 | Linuxでカタログ・ソース・撮影契約。iOS 26.5／27.0 Simulatorと配布SDKで描画・言語・リソースを検証。 |

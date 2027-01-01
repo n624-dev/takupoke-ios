@@ -2319,7 +2319,7 @@
       },
       {
         "id": "syllabus-plan",
-        "screen": "Subject Details / Lesson Plan",
+        "screen": "Subject Details / Course Plan",
         "state": "plan",
         "position": "current"
       },
