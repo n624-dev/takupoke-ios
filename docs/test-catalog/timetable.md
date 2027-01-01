@@ -1,7 +1,7 @@
 # 時間割・今日の予定・授業時刻・授業名・芸術の選択・シラバス
 
 対応関係・宣言名・実行方法のSHA-256：
-`baa9d545637a819602c44d802863342ffec3884f6c064bcae02f515de9950f59`
+`c3cb807ca273b4392dd0e789640530c3c038583fb6116388e85d7cd2d290ad65`
 
 環境：Linux Swift／Apple Native（PDFKit・VisionはApple限定）／iOS 26.5・27.0 Simulator（限定計測）
 
@@ -254,13 +254,16 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 - `testTheSettingAlwaysComesFirstAndNeverDecidesTheGrade`
 - `testWithoutAClassNothingIsGuessed`
 - `testTheGradeShownIsTheClassUnlessTheUserSwitches`
+- `testTheAdvancedCourseCountsItsOwnYears`
 - `testSubjectsAreGroupedInTheOrderOfThePublicList`
 - `testDataOfAnotherYearOrDepartmentIsNotUsed`
 - `testUnknownFieldsAreIgnoredAndTheRestIsKeptAsWritten`
 - `testMalformedDataIsRefused`
 - `testThePlanKeepsThePageOrderByTermAndQuarter`
 - `testBlankItemsAreNotOffered`
-- `testSearchFindsNamesTeachersTextbooksAndLessonContentInEveryGrade`
+- `testEveryShownFieldCanBeMarkedAsChanged`
+- `testTextThatWasLeftOutEntirelyIsStillMentioned`
+- `testSearchFindsOnlyTheNamesOfSubjectsInEveryGrade`
 - `testACancelledSearchStops`
 
 ## [tests/test_syllabus_model_lifecycle.py](../../tests/test_syllabus_model_lifecycle.py)
@@ -270,6 +273,10 @@ TKPK_UI_RELAUNCH_PROBE=1 TKPK_UI_PROBE_CASE=mapping-performance bash tools/test-
 ## [tests/test_syllabus_department_lifecycle.py](../../tests/test_syllabus_department_lifecycle.py)
 
 - `test_the_syllabus_follows_the_department_and_keeps_usable_data`
+- `test_every_field_has_its_note_and_no_value_is_cut_to_one_line`
+- `test_every_grade_is_named_by_its_department`
+- `test_settings_and_status_follow_the_shown_syllabus`
+- `test_the_two_entries_of_the_learning_tab_are_separate_buttons`
 
 ## [tests/ArtElectiveTests.swift](../../tests/ArtElectiveTests.swift)
 

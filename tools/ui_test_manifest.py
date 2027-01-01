@@ -344,6 +344,7 @@ SHARDS = {
         "testLessonSyllabusStaysOpenAndReturnsToTheLesson",
         "testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks",
         "testLearningTabAsksForTheClassUntilTheDepartmentIsKnown",
+        "testAFailedSyllabusIsShownInSettingsAndByTheStatusCheck",
         VOICEOVER_TEST,
         "testSpecialRecoveryShowsMergedAndDifferentDayClocksBeforeAdoption",
         "testRecoveryPreviewOriginalBlankFieldsAndExplicitAdoption",

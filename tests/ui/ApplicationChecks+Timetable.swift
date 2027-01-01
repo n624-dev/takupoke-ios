@@ -271,17 +271,52 @@ extension ApplicationChecks {
             }
         }
     }
+    /// The entries of the Learning tab are two buttons of the same size, side by side, or one below the other at
+    /// the accessibility text sizes.
+    private func requireSeparateLearningButtons(_ first: XCUIElement, withoutScrolling: Bool = true) {
+        let links = app.buttons["learning-links"]
+        XCTAssertTrue(links.exists && first.exists, app.debugDescription)
+        if withoutScrolling { XCTAssertTrue(links.isHittable && first.isHittable, app.debugDescription) }
+        let left = first.frame, right = links.frame
+        XCTAssertFalse(left.insetBy(dx: 1, dy: 1).intersects(right), "\(left) \(right)")
+        XCTAssertEqual(left.width, right.width, accuracy: 1)
+        if UIScreen.main.traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+            XCTAssertGreaterThanOrEqual(right.minY, left.maxY - 1)
+        } else {
+            XCTAssertGreaterThanOrEqual(right.minX, left.maxX - 1)
+            XCTAssertEqual(left.minY, right.minY, accuracy: 1)
+            XCTAssertEqual(left.height, right.height, accuracy: 1)
+        }
+    }
+
     /// The syllabus, one subject with its pages, the search over subjects and links, and the same page from a lesson.
     func testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks() {
         let learning = ui("学習", "Learning"), syllabus = ui("シラバス", "Syllabus"), details = ui("科目詳細", "Subject Details")
         func subject(_ name: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         }
-        func openPage(_ identifier: String, _ title: String, showing text: String, capture: String) {
+        /// The note directly under an item that is not exactly the original text.
+        func requireNote(on title: String, count: Int) {
+            let note = ui("原文から一部を変更しています。「高専Webシラバスで開く」から原文を読めます。",
+                          "Parts of the original text were changed. Read the original with “Open in KOSEN Web Syllabus.”")
+            let notes = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", note))
+            _ = visible(notes.firstMatch, navigation: title)
+            XCTAssertLessThanOrEqual(notes.count, count, "Only under the changed items")
+        }
+        func openPage(_ identifier: String, _ title: String, showing text: String, notes: Int, capture: String) {
             visible(app.buttons[identifier], navigation: details).tap()
             screen(title)
             let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
             captureWarningEvidence(capture, anchor: visible(shown, navigation: title))
+            if identifier == "syllabus-evaluation" {
+                // Both lines of a value are shown, not only announced.
+                func cell(_ text: String) -> XCUIElement {
+                    visible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch, navigation: title)
+                }
+                let oneLine = cell("80").frame.height
+                XCTAssertGreaterThan(cell("架空の二行目").frame.height, oneLine * 1.5)
+            }
+            requireNote(on: title, count: notes)
             back(to: details)
         }
 
@@ -289,8 +324,12 @@ extension ApplicationChecks {
         let entry = app.buttons["learning-syllabus"]
         XCTAssertTrue(entry.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(app.buttons["learning-class"].exists)
-        XCTAssertTrue(app.buttons["learning-links"].exists)
+        requireSeparateLearningButtons(entry)
         captureWarningEvidence("learning-syllabus-ready", anchor: entry)
+        // Each button opens its own page and nothing else.
+        app.buttons["learning-links"].tap()
+        screen(ui("リンク", "Links"))
+        back(to: learning)
 
         // Only the grade of the class, 3_IT, until the user switches.
         entry.tap()
@@ -316,9 +355,10 @@ extension ApplicationChecks {
         // The fixture leaves the weekly hours blank.
         XCTAssertFalse(app.staticTexts[ui("週時間数", "Weekly Hours")].exists)
         captureWarningEvidence("syllabus-subject", anchor: name)
-        openPage("syllabus-plan", ui("授業計画", "Lesson Plan"), showing: "架空の内容1", capture: "syllabus-plan")
-        openPage("syllabus-evaluation", ui("評価", "Evaluation"), showing: "架空の評価", capture: "syllabus-evaluation")
-        openPage("syllabus-method", ui("進め方・注意点", "Methods and Notes"), showing: "架空の進め方", capture: "syllabus-method")
+        requireNote(on: details, count: 2)
+        openPage("syllabus-plan", ui("授業計画", "Lesson Plan"), showing: "架空の内容1", notes: 1, capture: "syllabus-plan")
+        openPage("syllabus-evaluation", ui("評価", "Evaluation"), showing: "架空の評価", notes: 1, capture: "syllabus-evaluation")
+        openPage("syllabus-method", ui("進め方・注意点", "Methods and Notes"), showing: "架空の進め方", notes: 1, capture: "syllabus-method")
         XCTAssertTrue(visible(app.buttons["syllabus-web"], navigation: details).isHittable, app.debugDescription)
         _ = visible(app.staticTexts["syllabus-year"], navigation: details)
         back(to: syllabus)
@@ -356,6 +396,26 @@ extension ApplicationChecks {
         back(to: lessonDetails)
     }
 
+    /// Only the syllabus the app shows cannot be obtained: Settings and the status check both say so.
+    func testAFailedSyllabusIsShownInSettingsAndByTheStatusCheck() {
+        let settings = ui("設定", "Settings"), status = ui("ステータス", "Status")
+        tab(settings)
+        let data = visible(app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@", ui("リンク・シラバス・授業時刻", "Links, Syllabus, and Lesson Times"))).firstMatch, navigation: settings)
+        captureWarningEvidence("settings-syllabus-failed", anchor: data)
+        visible(app.buttons["settings-status"], navigation: settings, searchEarlierRows: true).tap()
+        screen(status)
+        visible(app.buttons["status-check"], navigation: status).tap()
+        let result = app.descendants(matching: .any)["status-check-result"].firstMatch
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", ui("に完了", "Finished at")), object: result)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 90), .completed, app.debugDescription)
+        XCTAssertTrue(result.label.contains(ui("シラバスの更新状況を確認できませんでした。", "Unable to check Syllabus for updates.")), result.label)
+        captureWarningEvidence("status-check-syllabus-failed", anchor: visible(result, navigation: status))
+        // The symbol beside the title announces the state.
+        let row = visible(app.buttons["status-syllabus"], navigation: status)
+        XCTAssertTrue(row.label.contains(ui("要確認", "Needs Attention")), row.label)
+    }
+
     /// Without a class the syllabus row is replaced by the class, which explains what a first-year class still lacks.
     func testLearningTabAsksForTheClassUntilTheDepartmentIsKnown() {
         let learning = ui("学習", "Learning"), classTitle = ui("クラス", "Class")
@@ -377,6 +437,7 @@ extension ApplicationChecks {
         XCTAssertTrue(row.label.contains(ui("未選択", "Not Selected")), row.label)
         XCTAssertFalse(row.label.contains(note) || app.staticTexts[note].exists)
         XCTAssertFalse(app.buttons["learning-syllabus"].exists)
+        requireSeparateLearningButtons(row)
         captureWarningEvidence("learning-class-missing", anchor: row)
 
         row.tap()
@@ -387,6 +448,7 @@ extension ApplicationChecks {
             row.exists && (row.label.contains(note) || self.app.staticTexts[note].exists)
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [explained], timeout: 15), .completed, app.debugDescription)
+        requireSeparateLearningButtons(row)
         captureWarningEvidence("learning-class-needs-department", anchor: row)
 
         row.tap()
@@ -1675,6 +1737,12 @@ extension ApplicationChecks {
                     return
                 }
                 XCTAssertTrue(waitForNativeTab(name, in: app, timeout: 10), app.debugDescription)
+                if id == "learning" {
+                    let first = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["learning-syllabus", "learning-class"])).firstMatch
+                    XCTAssertTrue(first.waitForExistence(timeout: 15), app.debugDescription)
+                    // Sideways, the largest texts need scrolling to the second one.
+                    requireSeparateLearningButtons(first, withoutScrolling: orientation == .portrait)
+                }
                 for row in layout.rows {
                     XCTAssertTrue(row.minX >= layout.window.minX - 1 && row.maxX <= layout.window.maxX + 1,
                                   "\(id) \(suffix) row=\(row) window=\(layout.window)")

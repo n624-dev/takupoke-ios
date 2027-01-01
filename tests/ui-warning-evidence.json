@@ -2361,6 +2361,20 @@
         "state": "class-without-department",
         "position": "current"
       }
+    ],
+    "testAFailedSyllabusIsShownInSettingsAndByTheStatusCheck": [
+      {
+        "id": "settings-syllabus-failed",
+        "screen": "Settings",
+        "state": "syllabus-failed",
+        "position": "current"
+      },
+      {
+        "id": "status-check-syllabus-failed",
+        "screen": "Status",
+        "state": "syllabus-failed",
+        "position": "current"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -2722,6 +2736,8 @@
     "learning-search-results",
     "learning-search-empty",
     "learning-class-missing",
-    "learning-class-needs-department"
+    "learning-class-needs-department",
+    "settings-syllabus-failed",
+    "status-check-syllabus-failed"
   ]
 }

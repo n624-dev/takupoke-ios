@@ -28,6 +28,8 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks": ["--normal-only", "--syllabus-pages"],
             "testLearningTabAsksForTheClassUntilTheDepartmentIsKnown": ["--only-distributed-data", "--syllabus-pages"],
+            "testAFailedSyllabusIsShownInSettingsAndByTheStatusCheck": ["--syllabus-pages-unavailable"],
+            "testMainTabsStayReadableInPortraitAndLandscape": ["--syllabus-pages"],
             "testSettingsAccountDataAndFileDetails": ["--ai-feature-probe", "--fixture-input-trace"],
             "testDistributedFailuresKeepSavedDataAndClearAfterRetry": ["--warning-network-failure"],
             "testAuthenticationFailureIsVisibleInSettingsAndSetup": ["--warning-authentication-failure"],

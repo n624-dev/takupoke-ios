@@ -47,6 +47,9 @@ enum SimulatorDistributedDataFixture {
     /// Whether the syllabus the app shows is distributed. Without these arguments the API answers 404.
     private static var showsSyllabus: Bool { arguments.contains("--syllabus-pages") || arguments.contains("--syllabus-browser-fixture") }
 
+    /// The syllabus the app shows cannot be obtained, while everything else can.
+    private static var failsSyllabus: Bool { arguments.contains("--syllabus-pages-unavailable") }
+
     /// The syllabus of one department. `--syllabus-browser-fixture` leaves the lessons without their subject.
     static func department(_ id: String, schoolYear: Int) -> SyllabusDepartmentData {
         let empty = SyllabusDepartmentData.Table(columns: [], rows: [])
@@ -59,9 +62,10 @@ enum SimulatorDistributedDataFixture {
                       .init(term: week <= 8 ? "前期" : "後期", quarter: week <= 8 ? "1stQ" : "3rdQ", week: "\(week)週",
                             content: "架空の内容\(week)", goal: week == 8 ? "" : "架空の目標\(week)を説明できる。")
                   },
-                  evaluation: .init(columns: ["試験", "課題", "", "合計"], rows: [.init(name: "架空の評価割合", values: ["80", "20", "", "100"])]),
+                  evaluation: .init(columns: ["試験", "課題", "", "合計"], rows: [.init(name: "架空の評価割合", values: ["80", "架空の一行目\n架空の二行目", "", "100"])]),
                   rubric: code == "F101" ? .init(columns: ["標準的な到達レベル", "未到達レベル"],
-                                                rows: [.init(name: "架空の評価項目", values: ["架空の問題を自分の言葉で説明しながら解くことができる。", "架空の問題を解けない。"])]) : empty)
+                                                rows: [.init(name: "架空の評価項目", values: ["架空の問題を自分の言葉で説明しながら解くことができる。", "架空の問題を解けない。"])]) : empty,
+                  alteredFields: code == "F101" ? ["teachers", "overview", "plan", "goals", "notes"] : [])
         }
         let lessons = arguments.contains("--syllabus-browser-fixture") ? "架空未掲載科目" : "架空科目A"
         return SyllabusDepartmentData(schemaVersion: 3, schoolId: 1, departmentId: id, openingYear: schoolYear, subjects: [
@@ -83,6 +87,7 @@ enum SimulatorDistributedDataFixture {
             if access == .campus { payload = .init(version: payload.version, access: access, linksVersion: payload.linksVersion, categories: []) }
             try store.save(.init(payload: payload, apiETag: "\"fictional\"", checkedAt: Date(), revision: String(repeating: "L", count: 43)))
         }
+        if failsSyllabus { UserDefaults.standard.set("37", forKey: SyllabusLinkPolicy.storageKey) }
         let directory = base.appendingPathComponent("Syllabus")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("current.json")
@@ -121,9 +126,11 @@ enum SimulatorDistributedDataFixture {
         let tag = "\"" + newRevision + "\"", installed = request.value(forHTTPHeaderField: "If-None-Match")
         let headers = ["Content-Type": "application/json", "ETag": tag, "X-Links-Revision": newRevision, "X-Syllabus-Revision": newRevision]
         if parts.first == "v3" {
+            if failsSyllabus { return answer(503) }
             guard showsSyllabus, parts.count >= 3, !outsideSchool else { return answer(404) }
-            if parts.last == "revision" { return installed == tag ? answer(304, ["ETag": tag]) : answer(200, ["ETag": tag]) }
-            do { return answer(200, headers, try JSONEncoder().encode(department(parts[2], schoolYear: SchoolDate.today().schoolYear))) }
+            let schoolYear = SchoolDate.today().schoolYear, year = ["X-Syllabus-Year": String(schoolYear)]
+            if parts.last == "revision" { return answer(installed == tag ? 304 : 200, year.merging(["ETag": tag]) { $1 }) }
+            do { return answer(200, headers.merging(year) { $1 }, try JSONEncoder().encode(department(parts[2], schoolYear: schoolYear))) }
             catch { return answer(503) }
         }
         do {
