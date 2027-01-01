@@ -289,21 +289,83 @@ extension ApplicationChecks {
         }
     }
 
+    /// The first text below a changed item is the note, so it is missing neither there nor under another item.
+    /// `count` is the number of changed items on the page.
+    private func requireNote(under item: String, on title: String, count: Int) {
+        let text = ui("原文から一部を変更しています。「高専Webシラバスで開く」から原文を読めます。",
+                      "Parts of the original text were changed. Read the original with “Open in KOSEN Web Syllabus.”")
+        _ = visible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", item)).firstMatch, navigation: title)
+        for _ in 0..<5 {
+            guard let root = try? app.snapshot() else { continue }
+            let lists = (snapshotNodes(in: root) ?? []).filter { $0.elementType == .collectionView }
+            let pages = lists.map { list in
+                (snapshotNodes(in: list) ?? []).filter {
+                    [.staticText, .textView, .button].contains($0.elementType) && !$0.label.isEmpty && usable($0.frame)
+                }
+            }
+            guard let texts = pages.last(where: { $0.contains { $0.label.contains(item) } }),
+                  let bottom = texts.filter({ $0.label.contains(item) }).map({ $0.frame.maxY }).max() else {
+                XCTFail("\(item) is not on the page: " + app.debugDescription)
+                return
+            }
+            XCTAssertLessThanOrEqual(texts.filter { $0.identifier == "syllabus-altered" }.count, count, "Only under the changed items")
+            if let below = texts.filter({ $0.frame.minY >= bottom - 1 }).min(by: { $0.frame.minY < $1.frame.minY }) {
+                XCTAssertEqual(below.identifier, "syllabus-altered", "Below \(item): \(below.label)")
+                XCTAssertEqual(below.label, text)
+                return
+            }
+            // The list has not built the row below yet.
+            let body = bodyViewport(navigation: title), window = app.frame
+            guard usable(body) else { continue }
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: body.midX - window.minX, dy: body.midY - window.minY))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -body.height * 0.2)),
+                        withVelocity: .slow, thenHoldForDuration: 0)
+        }
+        XCTFail("Nothing stands below \(item): " + app.debugDescription)
+    }
+
+    /// While the API answers 404 the tab is the links alone, as wide as the page, and nothing else is offered.
+    private func requireOnlyTheLinks() {
+        let learning = ui("学習", "Learning")
+        tab(learning)
+        let links = app.buttons["learning-links"]
+        XCTAssertTrue(links.waitForExistence(timeout: 15) && links.isHittable, app.debugDescription)
+        // The answer arrives while the tab is open.
+        let other = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["learning-syllabus", "learning-class"])).firstMatch
+        XCTAssertFalse(other.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertGreaterThan(links.frame.width, app.frame.width * 0.8)
+    }
+
+    /// Without a class, and without a syllabus to show, the tab does not ask for the class.
+    func testLearningTabDoesNotAskForTheClassWithoutADistributedSyllabus() {
+        requireOnlyTheLinks()
+    }
+
+    /// The class is known, but its syllabus is not distributed.
+    func testWithoutADistributedSyllabusOnlyTheLinksAndThePlainLessonRemain() {
+        requireOnlyTheLinks()
+        captureWarningEvidence("learning-links-only", anchor: app.buttons["learning-links"])
+        tab(ui("時間割", "Timetable"))
+        visible(app.scrollViews["timetable-week-grid"].buttons.matching(NSPredicate(format: "label CONTAINS %@", "架空科目A")).firstMatch).tap()
+        screen(ui("授業詳細", "Lesson Details"))
+        // The section would be the last one of the list.
+        let open = app.buttons["syllabus-open"]
+        XCTAssertFalse(open.waitForExistence(timeout: 5), app.debugDescription)
+        for _ in 0..<3 {
+            app.swipeUp()
+            XCTAssertFalse(open.exists, app.debugDescription)
+        }
+        screen(ui("授業詳細", "Lesson Details"))
+    }
+
     /// The syllabus, one subject with its pages, the search over subjects and links, and the same page from a lesson.
     func testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks() {
         let learning = ui("学習", "Learning"), syllabus = ui("シラバス", "Syllabus"), details = ui("科目詳細", "Subject Details")
         func subject(_ name: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         }
-        /// The note directly under an item that is not exactly the original text.
-        func requireNote(on title: String, count: Int) {
-            let note = ui("原文から一部を変更しています。「高専Webシラバスで開く」から原文を読めます。",
-                          "Parts of the original text were changed. Read the original with “Open in KOSEN Web Syllabus.”")
-            let notes = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", note))
-            _ = visible(notes.firstMatch, navigation: title)
-            XCTAssertLessThanOrEqual(notes.count, count, "Only under the changed items")
-        }
-        func openPage(_ identifier: String, _ title: String, showing text: String, notes: Int, capture: String) {
+        func openPage(_ identifier: String, _ title: String, showing text: String, altered item: String, capture: String) {
             visible(app.buttons[identifier], navigation: details).tap()
             screen(title)
             let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -316,7 +378,7 @@ extension ApplicationChecks {
                 let oneLine = cell("80").frame.height
                 XCTAssertGreaterThan(cell("架空の二行目").frame.height, oneLine * 1.5)
             }
-            requireNote(on: title, count: notes)
+            requireNote(under: item, on: title, count: 1)
             back(to: details)
         }
 
@@ -347,18 +409,20 @@ extension ApplicationChecks {
         entry.tap()
         screen(syllabus)
         XCTAssertTrue(subject("架空科目A").waitForExistence(timeout: 10), "Opening the page again returns to the class's grade")
+        requireNote(under: "架空一般", on: syllabus, count: 1)
 
-        subject("架空科目A").tap()
+        visible(subject("架空科目A"), navigation: syllabus, searchEarlierRows: true).tap()
         screen(details)
         let name = app.staticTexts["syllabus-subject-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10) && name.label == "架空科目A", app.debugDescription)
         // The fixture leaves the weekly hours blank.
         XCTAssertFalse(app.staticTexts[ui("週時間数", "Weekly Hours")].exists)
         captureWarningEvidence("syllabus-subject", anchor: name)
-        requireNote(on: details, count: 2)
-        openPage("syllabus-plan", ui("授業計画", "Lesson Plan"), showing: "架空の内容1", notes: 1, capture: "syllabus-plan")
-        openPage("syllabus-evaluation", ui("評価", "Evaluation"), showing: "架空の評価", notes: 1, capture: "syllabus-evaluation")
-        openPage("syllabus-method", ui("進め方・注意点", "Methods and Notes"), showing: "架空の進め方", notes: 1, capture: "syllabus-method")
+        requireNote(under: "架空教員A", on: details, count: 2)
+        requireNote(under: "架空の概要です。", on: details, count: 2)
+        openPage("syllabus-plan", ui("授業計画", "Lesson Plan"), showing: "架空の内容1", altered: "架空の内容8", capture: "syllabus-plan")
+        openPage("syllabus-evaluation", ui("評価", "Evaluation"), showing: "架空の評価", altered: "架空の目標", capture: "syllabus-evaluation")
+        openPage("syllabus-method", ui("進め方・注意点", "Methods and Notes"), showing: "架空の進め方", altered: "架空の注意点です。", capture: "syllabus-method")
         XCTAssertTrue(visible(app.buttons["syllabus-web"], navigation: details).isHittable, app.debugDescription)
         _ = visible(app.staticTexts["syllabus-year"], navigation: details)
         back(to: syllabus)

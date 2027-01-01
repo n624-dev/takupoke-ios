@@ -65,7 +65,7 @@ enum SimulatorDistributedDataFixture {
                   evaluation: .init(columns: ["試験", "課題", "", "合計"], rows: [.init(name: "架空の評価割合", values: ["80", "架空の一行目\n架空の二行目", "", "100"])]),
                   rubric: code == "F101" ? .init(columns: ["標準的な到達レベル", "未到達レベル"],
                                                 rows: [.init(name: "架空の評価項目", values: ["架空の問題を自分の言葉で説明しながら解くことができる。", "架空の問題を解けない。"])]) : empty,
-                  alteredFields: code == "F101" ? ["teachers", "overview", "plan", "goals", "notes"] : [])
+                  alteredFields: code == "F101" ? ["teachers", "overview", "plan", "goals", "notes"] : code == "F102" ? ["category"] : [])
         }
         let lessons = arguments.contains("--syllabus-browser-fixture") ? "架空未掲載科目" : "架空科目A"
         return SyllabusDepartmentData(schemaVersion: 3, schoolId: 1, departmentId: id, openingYear: schoolYear, subjects: [

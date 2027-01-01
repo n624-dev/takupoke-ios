@@ -28,6 +28,8 @@ final class ApplicationChecks: SimulatorIdentityTestCase {
             ],
             "testLearningTabShowsTheSyllabusAndSearchesSubjectsAndLinks": ["--normal-only", "--syllabus-pages"],
             "testLearningTabAsksForTheClassUntilTheDepartmentIsKnown": ["--only-distributed-data", "--syllabus-pages"],
+            "testLearningTabDoesNotAskForTheClassWithoutADistributedSyllabus": ["--only-distributed-data"],
+            "testWithoutADistributedSyllabusOnlyTheLinksAndThePlainLessonRemain": ["--normal-only"],
             "testAFailedSyllabusIsShownInSettingsAndByTheStatusCheck": ["--syllabus-pages-unavailable"],
             "testMainTabsStayReadableInPortraitAndLandscape": ["--syllabus-pages"],
             "testSettingsAccountDataAndFileDetails": ["--ai-feature-probe", "--fixture-input-trace"],

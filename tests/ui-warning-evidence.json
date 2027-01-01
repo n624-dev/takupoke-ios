@@ -2375,6 +2375,14 @@
         "state": "syllabus-failed",
         "position": "current"
       }
+    ],
+    "testWithoutADistributedSyllabusOnlyTheLinksAndThePlainLessonRemain": [
+      {
+        "id": "learning-links-only",
+        "screen": "Learning",
+        "state": "syllabus-not-distributed",
+        "position": "current"
+      }
     ]
   },
   "requiredCheckpoints": [
@@ -2738,6 +2746,7 @@
     "learning-class-missing",
     "learning-class-needs-department",
     "settings-syllabus-failed",
-    "status-check-syllabus-failed"
+    "status-check-syllabus-failed",
+    "learning-links-only"
   ]
 }
